@@ -186,7 +186,7 @@ export function InboxPage() {
 
   const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
   const message =
-    shown?.source === "automation" && shown.item.kind === "message" && shown.item.doneAt === null
+    shown?.source === "automation" && shown.item.kind !== "approval" && shown.item.doneAt === null
       ? shown
       : null;
   const messageEnvironment = message?.environmentId ?? null;

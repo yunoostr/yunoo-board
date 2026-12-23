@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
 import { runMigrations } from "../persistence/Migrations.ts";
@@ -25,6 +26,8 @@ interface Started {
 
 const setup = Effect.fnUntraced(function* (options: { readonly on?: boolean } = {}) {
   const started: Array<Started> = [];
+  /** Starts that fail before one goes through, as an engine busy restarting does. */
+  const failing = { starts: 0 };
   const tracker = fakeTracker();
   const settings = ServerSettings.layerTest({ automationsEnabled: options.on ?? true });
   const layer = AutomationRuns.layerTest.pipe(
@@ -32,9 +35,13 @@ const setup = Effect.fnUntraced(function* (options: { readonly on?: boolean } = 
     Layer.provide(
       Layer.mock(Workflows.Workflows)({
         start: (_workflow, input, start) =>
-          Effect.sync(() => {
+          Effect.suspend(() => {
+            if (failing.starts > 0) {
+              failing.starts -= 1;
+              return Effect.die(new Error("The engine is restarting."));
+            }
             started.push({ key: start.idempotencyKey, trigger: input });
-            return { runId: `run-${started.length}` };
+            return Effect.succeed({ runId: `run-${started.length}` });
           }),
       }),
     ),
@@ -55,7 +62,7 @@ const setup = Effect.fnUntraced(function* (options: { readonly on?: boolean } = 
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provideMerge(SqlitePersistence.layerMemory),
   );
-  return { started, tracker, layer };
+  return { started, failing, tracker, layer };
 });
 
 const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(iso)));
@@ -450,7 +457,7 @@ describe("new issues and pull requests", () => {
         assert.strictEqual(refused._tag, "AutomationGraphError");
         assert.deepStrictEqual(
           refused._tag === "AutomationGraphError" ? refused.problems.map((p) => p.message) : [],
-          ["Yunoo cannot watch new pull requests on this service yet."],
+          ["Yunoo cannot watch new pull requests on git.example.com yet."],
         );
       }).pipe(Effect.provide(layer));
     }),
@@ -511,7 +518,13 @@ describe("new issues and pull requests", () => {
             runId,
             step: "file",
             automationId: id,
-            intent: { kind: "issueCreate", target: "project-1", body: title, after: null },
+            intent: {
+              kind: "issueCreate",
+              target: "project-1",
+              body: title,
+              after: null,
+              afterAt: null,
+            },
           });
         }
         yield* inbox.claim("run-1", "file", made.url);
@@ -579,6 +592,59 @@ describe("new issues and pull requests", () => {
     }),
   );
 
+  it.effect(
+    "let a stalled step hide its issue only about when it tried, and forget what is old",
+    () =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const inbox = yield* AutomationInbox.AutomationInbox;
+          const sql = yield* SqlClient.SqlClient;
+          yield* at("2026-12-23T09:00:00.000Z");
+          const id = yield* automationWith(opened("project-1"));
+          yield* runs.sweep;
+          // A run paused at 09:00 after it tried to file "Suivi".
+          yield* sql`
+          INSERT INTO workflow_runs (
+            run_id, workflow, version, engine_tag, idempotency_key, title, status,
+            started_at, updated_at
+          ) VALUES (
+            'run-2', ${Automations.workflowName(id)}, 1, 'tag', 'run-2', 'held', 'paused',
+            '2026-12-23T09:00:00.000Z', '2026-12-23T09:00:00.000Z'
+          )
+        `;
+          yield* inbox.intend({
+            runId: "run-2",
+            step: "file",
+            automationId: id,
+            intent: {
+              kind: "issueCreate",
+              target: "project-1",
+              body: "Suivi",
+              after: null,
+              afterAt: null,
+            },
+          });
+          yield* inbox.attempt("run-2", "file");
+          // Hours later, someone files an issue of that title: it is new.
+          yield* at("2026-12-23T12:00:00.000Z");
+          tracker.issues.push(
+            issueOf({ key: "5", createdAt: "2026-12-23T11:59:00.000Z", title: "Suivi" }),
+          );
+          yield* runs.sweep;
+          assert.lengthOf(started, 1);
+
+          // What a workflow made a month and more ago is let go.
+          yield* inbox.made("https://linear.app/atelier/issue/VEL-1");
+          yield* at("2027-02-01T12:00:00.000Z");
+          yield* runs.sweep;
+          assert.lengthOf(yield* sql`SELECT url FROM automation_made`, 0);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
   it.effect("start on a pull request opened in the project", () =>
     Effect.gen(function* () {
       const { started, tracker, layer } = yield* setup();
@@ -597,6 +663,311 @@ describe("new issues and pull requests", () => {
           started.map((run) => run.key),
           [`opened:${id}:https://github.com/acme/web/pull/7`],
         );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+});
+
+const changedTo = (to: string, project = "project-1"): AutomationGraph["trigger"] => ({
+  type: "issueChanged",
+  project,
+  change: "state",
+  to,
+});
+
+/** Every half minute from `from`, `minutes` long, sweeping each time. */
+const sweepFor = (from: string, minutes: number) =>
+  Effect.gen(function* () {
+    const runs = yield* AutomationRuns.AutomationRuns;
+    for (let tick = 0; tick <= minutes * 2; tick++) {
+      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(from)) + tick * 30_000);
+      yield* runs.sweep;
+    }
+  });
+
+const moved = (key: string, createdAt: string, updatedAt: string, state = "Triage") =>
+  issueOf({ key, createdAt, updatedAt, state });
+
+describe("an issue that changes", () => {
+  it.effect("starts once it moves to the state, and not on the issues already there", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        // Fifty issues already in triage when it is turned on.
+        for (let index = 0; index < 50; index++) {
+          tracker.issues.push(
+            issueOf({ key: String(index), createdAt: "2026-12-23T08:30:00.000Z" }),
+          );
+        }
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues.push(
+          issueOf({ key: "100", createdAt: "2026-12-23T09:01:20.000Z", state: "Backlog" }),
+        );
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        assert.lengthOf(started, 0);
+        // Backlog, then triage: once.
+        tracker.issues[50] = moved("100", "2026-12-23T09:01:20.000Z", "2026-12-23T09:03:30.000Z");
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 3);
+        assert.deepStrictEqual(
+          started.map((run) => run.key),
+          [`changed:${id}:https://linear.app/atelier/issue/VEL-100:2026-12-23T09:03:30.000Z`],
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("starts on an old issue from the far end of a big project once it moves", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        for (let index = 0; index < 1500; index++) {
+          tracker.issues.push(
+            issueOf({
+              key: String(index),
+              createdAt: "2026-01-01T00:00:00.000Z",
+              updatedAt: "2026-12-23T08:59:00.000Z",
+              state: index % 10 === 0 ? "Triage" : "Backlog",
+            }),
+          );
+        }
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        // The oldest of all, never in a first page, moves to triage.
+        tracker.issues[1499] = moved(
+          "1499",
+          "2026-01-01T00:00:00.000Z",
+          "2026-12-23T09:01:40.000Z",
+        );
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 2);
+        assert.deepStrictEqual(
+          started.map((run) => run.key.split(":")[3]),
+          ["//linear.app/atelier/issue/VEL-1499"],
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("starts again on a change whose start failed once", () =>
+    Effect.gen(function* () {
+      const { started, failing, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(
+          issueOf({ key: "1", createdAt: "2026-12-22T00:00:00.000Z", state: "Backlog" }),
+        );
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues[0] = moved("1", "2026-12-22T00:00:00.000Z", "2026-12-23T09:01:30.000Z");
+        failing.starts = 1;
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 3);
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("starts on nothing an automation changed, and again once a person does it", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const issue = issueOf({
+          key: "1",
+          createdAt: "2026-12-22T00:00:00.000Z",
+          state: "Backlog",
+        });
+        tracker.issues.push(issue);
+        yield* automationWith({
+          type: "issueChanged",
+          project: "project-1",
+          change: "label",
+          to: "bug",
+        });
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        // Another automation puts the label: noted before it writes.
+        yield* inbox.noteChange(issue.url, "label", "bug");
+        const labelled = (labels: ReadonlyArray<string>, updatedAt: string) => ({
+          ...issue,
+          labels: labels.map((name) => ({ name, color: null })),
+          updatedAt,
+        });
+        tracker.issues[0] = labelled(["bug"], "2026-12-23T09:01:30.000Z");
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 2);
+        assert.lengthOf(started, 0);
+        const noted = yield* sql<{ readonly reason: string }>`SELECT reason FROM automation_events`;
+        assert.include(noted[0]?.reason ?? "", "An automation made the change");
+        // A person takes it off, then puts it back.
+        tracker.issues[0] = labelled([], "2026-12-23T09:04:30.000Z");
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 1);
+        tracker.issues[0] = labelled(["bug"], "2026-12-23T09:06:30.000Z");
+        yield* sweepFor("2026-12-23T09:07:00.000Z", 2);
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("says a state gone from the tracker, and refuses to publish one it never had", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.can.states = ["Backlog", "Todo"];
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        const [item] = (yield* inbox.list.pipe(Stream.take(1), Stream.runCollect))[0]!.items;
+        assert.deepStrictEqual(item?.kind === "failure" ? [item.trouble, item.gone] : [], [
+          "missingState",
+          "Triage",
+        ]);
+        const created = yield* automations.create({
+          name: "Tri",
+          graph: {
+            trigger: changedTo("Triage"),
+            steps: [{ id: "tell", title: "", type: "notify", message: [{ text: "Oui" }] }],
+            links: [{ from: "trigger", to: "tell" }],
+          },
+        });
+        const refused = yield* Effect.flip(
+          runs.publish({ id: created.id, baseVersion: null, revision: 0 }, false),
+        );
+        assert.deepStrictEqual(
+          refused._tag === "AutomationGraphError" ? refused.problems.map((p) => p.message) : [],
+          ['The state "Triage" does not exist in project-1.'],
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("says a label gone, and starts none of its issues once it is back", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.can.labels = ["bug", "feature"];
+        const labelled = (label: string, updatedAt: string) =>
+          ["1", "2", "3"].map((key) =>
+            issueOf({ key, createdAt: "2026-12-20T00:00:00.000Z", updatedAt, labels: [label] }),
+          );
+        tracker.issues.push(...labelled("bug", "2026-12-20T00:00:00.000Z"));
+        yield* automationWith({
+          type: "issueChanged",
+          project: "project-1",
+          change: "label",
+          to: "bug",
+        });
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        // Renamed in the tracker: every issue that carried it carries the new name.
+        tracker.can.labels = ["defect", "feature"];
+        tracker.issues.splice(0, 3, ...labelled("defect", "2026-12-23T09:01:30.000Z"));
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        const items = inbox.list.pipe(
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.map((lists) => lists[0]!.items),
+        );
+        const [item] = yield* items;
+        assert.deepStrictEqual(item?.kind === "failure" ? [item.trouble, item.gone] : [], [
+          "missingLabel",
+          "bug",
+        ]);
+        // Named back: the three issues carry it again, as they did when it was turned on.
+        tracker.can.labels = ["bug", "feature"];
+        tracker.issues.splice(0, 3, ...labelled("bug", "2026-12-23T09:03:30.000Z"));
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 2);
+        assert.lengthOf(started, 0);
+        assert.isNotNull((yield* items)[0]?.doneAt ?? null, "it goes by itself once it is back");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("says once, for every automation of an account, when it cannot read, then clears", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith(changedTo("Triage"));
+        const second = yield* automationWith(opened("project-1"));
+        const draft = yield* automations.get({ id: second });
+        yield* automations.updateDraft({
+          id: second,
+          revision: draft.draft.revision,
+          name: "Nouvelles issues",
+        });
+        tracker.failing.reads = "Could not list issues: unauthenticated";
+        // Every half minute for ten minutes: tried at 0, 2 and 6 minutes, then not before 14.
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 10);
+        assert.lengthOf(tracker.listings, 6);
+        const list = (yield* inbox.list.pipe(Stream.take(1), Stream.runCollect))[0]!.items;
+        assert.lengthOf(list, 1);
+        const [item] = list;
+        assert.deepStrictEqual(
+          item?.kind === "failure"
+            ? { trouble: item.trouble, service: item.service, automations: item.automations.length }
+            : {},
+          { trouble: "disconnected", service: "linear", automations: 2 },
+        );
+        const problems = (yield* automations.list).automations.map((each) => each.problem);
+        assert.deepStrictEqual(problems, ["disconnected", "disconnected"]);
+
+        tracker.failing.reads = null;
+        yield* sweepFor("2026-12-23T09:30:00.000Z", 1);
+        assert.isUndefined((yield* automations.list).automations[0]?.problem);
+        const after = (yield* inbox.list.pipe(Stream.take(1), Stream.runCollect))[0]!.items;
+        assert.isNotNull(after[0]?.doneAt, "it goes by itself once it reads again");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("never starts on a change of an issue an automation created", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        const made = issueOf({ key: "7", createdAt: "2026-12-23T09:01:10.000Z", state: "Backlog" });
+        tracker.issues.push(made);
+        yield* inbox.intend({
+          runId: "run-0",
+          step: "file",
+          automationId: id,
+          intent: {
+            kind: "issueCreate",
+            target: "project-1",
+            body: made.title,
+            after: null,
+            afterAt: null,
+          },
+        });
+        yield* inbox.claim("run-0", "file", made.url);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        tracker.issues[0] = {
+          ...made,
+          state: { name: "Triage", category: "open" },
+          updatedAt: "2026-12-23T09:03:30.000Z",
+        };
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 2);
+        assert.lengthOf(started, 0);
       }).pipe(Effect.provide(layer));
     }),
   );

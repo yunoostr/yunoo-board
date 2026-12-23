@@ -146,6 +146,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       list: plain(trackers.issues.list),
       listPage: plain(trackers.issues.listPage),
       listsByCreation: plain(trackers.issues.listsByCreation),
+      stateNames: plain(trackers.issues.stateNames),
+      labelNames: plain(trackers.issues.labelNames),
       read: plain(trackers.issues.read),
       comment: plain(trackers.issues.comment),
       setState: plain(trackers.issues.setState),
@@ -155,7 +157,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     pullRequests: {
       list: plain(trackers.pullRequests.list),
       listPage: plain(trackers.pullRequests.listPage),
-      listsByCreation: plain(trackers.pullRequests.listsByCreation),
+      notListingByCreation: plain(trackers.pullRequests.notListingByCreation),
       read: plain(trackers.pullRequests.read),
       comment: plain(trackers.pullRequests.comment),
       comments: plain(trackers.pullRequests.comments),

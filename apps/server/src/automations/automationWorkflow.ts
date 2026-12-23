@@ -32,7 +32,12 @@ import {
 } from "../workflows/workflow.ts";
 import { ask } from "../workflows/workflowAgent.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import type { AutomationInbox, Intent } from "./AutomationInbox.ts";
+import {
+  type AutomationInbox,
+  changeValue,
+  type Intent,
+  type IssueField,
+} from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
@@ -168,6 +173,25 @@ interface Writing {
 type IssueStep = Extract<AutomationStep, { readonly type: "issue" }>;
 type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>;
 
+/**
+ * What an automation changes starts no automation: noted before it writes, kept once the write
+ * went through, dropped if it failed. Stopped in between, the step's resumption settles it.
+ */
+const ownChange = <A, E, R>(
+  writing: Writing,
+  url: string,
+  field: IssueField,
+  values: ReadonlyArray<string>,
+  write: Effect.Effect<A, E, R>,
+) =>
+  Effect.forEach(values, (value) => writing.inbox.noteChange(url, field, value), {
+    discard: true,
+  }).pipe(
+    Effect.andThen(write),
+    Effect.tapError(() => writing.inbox.settleChange(url, field, values, false)),
+    Effect.tap(() => writing.inbox.settleChange(url, field, values, true)),
+  );
+
 const addressOf = (
   each: IssueStep | PullRequestStep,
   results: ReadonlyMap<string, Schema.Json>,
@@ -176,9 +200,20 @@ const addressOf = (
   url: resolve(each.type === "issue" ? each.issue : each.pullRequest, results).trim(),
 });
 
-/** What follows `after` in a conversation, oldest first; all of it when `after` is gone. */
-const since = <A extends { readonly id: string }>(items: ReadonlyArray<A>, after: string | null) =>
-  items.slice(items.findIndex((item) => item.id === after) + 1);
+/**
+ * What came after the item an intent noted, oldest first. Once that item is gone, what the tracker
+ * dates from its time on: never an older twin of the same text.
+ */
+const since = <A extends { readonly id: string; readonly createdAt: string }>(
+  items: ReadonlyArray<A>,
+  intent: Intent,
+) => {
+  if (intent.after === null) return items;
+  const at = items.findIndex((item) => item.id === intent.after);
+  if (at >= 0) return items.slice(at + 1);
+  const afterAt = intent.afterAt;
+  return afterAt === null ? [] : items.filter((item) => item.createdAt >= afterAt);
+};
 
 /**
  * What a step that writes is about to write, with the last item the tracker had before: noted
@@ -193,11 +228,13 @@ const intentOf = Effect.fnUntraced(function* (
   const address = addressOf(each, results);
   if (each.type === "issue" && each.action === "comment") {
     const detail = yield* forge.issues.read(address);
+    const last = detail.comments.at(-1);
     return {
       kind: "issueComment",
       target: detail.url,
       body: resolve(each.body, results),
-      after: detail.comments.at(-1)?.id ?? null,
+      after: last?.id ?? null,
+      afterAt: last?.createdAt ?? null,
     } satisfies Intent;
   }
   if (each.type === "issue" && each.action === "create") {
@@ -212,15 +249,18 @@ const intentOf = Effect.fnUntraced(function* (
       target: address.project,
       body: resolve(each.issueTitle, results),
       after: newest?.url ?? null,
+      afterAt: newest?.createdAt ?? null,
     } satisfies Intent;
   }
   if (each.type === "pullRequest" && each.action === "comment") {
     const read = yield* forge.pullRequests.comments(address);
+    const last = read.comments.at(-1);
     return {
       kind: "pullRequestComment",
       target: address.url,
       body: resolve(each.body, results),
-      after: read.comments.at(-1)?.id ?? null,
+      after: last?.id ?? null,
+      afterAt: last?.createdAt ?? null,
     } satisfies Intent;
   }
   return null;
@@ -269,7 +309,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
     case "comment": {
       const ours = (intent: Intent) =>
         Effect.map(forge.issues.read(address), (detail) =>
-          since(detail.comments, intent.after)
+          since(detail.comments, intent)
             .filter(
               (comment) =>
                 detail.viewer !== null &&
@@ -286,12 +326,20 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
     case "setState": {
       const state = each.state ?? "";
       const detail = yield* forge.issues.read(address);
-      if (!detail.states.some((known) => known.name === state)) {
+      const target = detail.states.find((known) => known.name === state);
+      if (target === undefined) {
         return yield* Effect.fail(
           `The state "${state}" no longer exists for ${detail.displayKey}. Its states are ${detail.states.map((known) => known.name).join(", ")}.`,
         );
       }
-      yield* forge.issues.setState(address, state);
+      const names = (yield* forge.issues.stateNames(project)) !== null;
+      yield* ownChange(
+        writing,
+        detail.url,
+        "state",
+        [changeValue("state", target, names)],
+        forge.issues.setState(address, state),
+      );
       return { state };
     }
     case "setPriority":
@@ -305,12 +353,29 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         yield* forge.issues.update(address, { priority: each.priority });
       }
       return { priority: each.priority ?? null };
-    case "replaceLabels":
-      yield* forge.issues.update(address, { labels: each.labels ?? [] });
-      return { labels: [...(each.labels ?? [])] };
+    case "replaceLabels": {
+      const labels = each.labels ?? [];
+      const detail = yield* forge.issues.read(address);
+      const carried = new Set(detail.labels.map((label) => label.name));
+      // Only a label it adds is its change: one already there was put by someone else.
+      yield* ownChange(
+        writing,
+        detail.url,
+        "label",
+        labels.filter((label) => !carried.has(label)),
+        forge.issues.update(address, { labels }),
+      );
+      return { labels: [...labels] };
+    }
     case "replaceAssignees": {
       const assignee = resolve(each.assignee, results).trim();
-      yield* forge.issues.update(address, { assignees: [assignee] });
+      yield* ownChange(
+        writing,
+        address.url,
+        "assignee",
+        [assignee],
+        forge.issues.update(address, { assignees: [assignee] }),
+      );
       return { assignee };
     }
     case "create": {
@@ -323,9 +388,19 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
           sort: "created",
           limit: 50,
         });
+        // Newest first: what came after the one it noted, or, once that one is gone, after its date.
         const at = listed.findIndex((issue) => issue.url === intent.after);
+        const afterAt = intent.afterAt;
+        const newer =
+          intent.after === null
+            ? listed
+            : at >= 0
+              ? listed.slice(0, at)
+              : afterAt === null
+                ? []
+                : listed.filter((issue) => issue.createdAt >= afterAt);
         const found: Array<string> = [];
-        for (const issue of at < 0 ? listed : listed.slice(0, at)) {
+        for (const issue of newer) {
           if (!sameText(issue.title, intent.body)) continue;
           const detail = yield* forge.issues.read(issue);
           if (detail.viewer !== null && detail.author?.login === detail.viewer) {
@@ -379,7 +454,7 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
     case "comment": {
       const ours = (intent: Intent) =>
         Effect.map(forge.pullRequests.comments(address), (read) =>
-          since(read.comments, intent.after)
+          since(read.comments, intent)
             .filter(
               (comment) =>
                 read.viewer !== undefined &&

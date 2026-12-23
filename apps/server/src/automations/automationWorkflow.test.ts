@@ -743,6 +743,209 @@ it.effect("a run stopped before it wrote hides nothing: the same title by hand s
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a step whose noted comment is gone does not take an older twin for its own", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    tracker.issues.push(issueOf({ key: "75", createdAt: "2026-12-22T09:00:00Z" }));
+    const by = { login: VIEWER, name: null, avatarUrl: null };
+    tracker.issueComments.set(issueUrl("75"), [
+      { id: "twin", author: by, body: "Merci !", createdAt: "2026-12-22T10:00:00.000Z", url: null },
+      { id: "noted", author: by, body: "Vu.", createdAt: "2026-12-22T11:00:00.000Z", url: null },
+    ]);
+    yield* automationWith(
+      onIssue({
+        id: "thanks",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "project-1",
+        issue: fromTrigger,
+        body: text("Merci !"),
+      }),
+    ).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        // The tracker refuses the comment, then the one the step noted is deleted.
+        tracker.can.comment = false;
+        const { runId } = yield* startOn({ url: issueUrl("75") }, "gone");
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        tracker.issueComments.set(
+          issueUrl("75"),
+          (tracker.issueComments.get(issueUrl("75")) ?? []).filter((each) => each.id !== "noted"),
+        );
+        tracker.can.comment = true;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+      }),
+    );
+    assert.deepStrictEqual(
+      (tracker.issueComments.get(issueUrl("75")) ?? []).map((comment) => comment.body),
+      ["Merci !", "Merci !"],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("two automations that answer each other run twice at most, then nothing", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const issue = issueOf({ key: "95", createdAt: "2026-12-22T09:00:00Z", state: "Backlog" });
+    tracker.issues.push(issue);
+    // A puts "b" when "a" comes; B puts "a" back when "b" comes.
+    const answering = (on: string, labels: ReadonlyArray<string>): AutomationGraph => ({
+      trigger: { type: "issueChanged", project: "project-1", change: "label", to: on },
+      steps: [
+        {
+          id: "label",
+          title: "",
+          type: "issue",
+          action: "replaceLabels",
+          project: "project-1",
+          issue: fromTrigger,
+          labels: [...labels],
+        },
+      ],
+      links: [{ from: "trigger", to: "label" }],
+    });
+    yield* automationWith(answering("a", ["a", "b"])).pipe(Effect.provide(storage));
+    yield* automationWith(answering("b", ["b"])).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        yield* runs.sweep;
+        // A person puts "a".
+        tracker.issues[0] = {
+          ...issue,
+          labels: [{ name: "a", color: null }],
+          updatedAt: "2026-12-23T09:00:30.000Z",
+        };
+        for (let minute = 0; minute < 15; minute++) {
+          yield* TestClock.adjust("1 minute");
+          yield* runs.sweep;
+          yield* workflows.sweep;
+        }
+        assert.isAtMost((yield* workflows.list()).length, 2);
+        assert.lengthOf(yield* workflows.list(), 1, "B does not answer what A did");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a write that failed leaves no trace: a person's same change then starts", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const issue = issueOf({ key: "96", createdAt: "2026-12-22T09:00:00Z", state: "Backlog" });
+    tracker.issues.push(issue);
+    const onLabel = (on: string, labels: ReadonlyArray<string>): AutomationGraph => ({
+      trigger: { type: "issueChanged", project: "project-1", change: "label", to: on },
+      steps: [
+        {
+          id: "label",
+          title: "",
+          type: "issue",
+          action: "replaceLabels",
+          project: "project-1",
+          issue: fromTrigger,
+          labels: [...labels],
+        },
+      ],
+      links: [{ from: "trigger", to: "label" }],
+    });
+    // A tries to put "b", and the tracker refuses; B starts when "b" comes.
+    yield* automationWith(onLabel("a", ["a", "b"])).pipe(Effect.provide(storage));
+    yield* automationWith(onLabel("b", ["b"])).pipe(Effect.provide(storage));
+    tracker.can.write = false;
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const sweeps = Effect.gen(function* () {
+          for (let minute = 0; minute < 5; minute++) {
+            yield* TestClock.adjust("1 minute");
+            yield* runs.sweep;
+            yield* workflows.sweep;
+          }
+        });
+        yield* runs.sweep;
+        tracker.issues[0] = {
+          ...issue,
+          labels: [{ name: "a", color: null }],
+          updatedAt: "2026-12-23T09:00:30.000Z",
+        };
+        yield* sweeps;
+        assert.lengthOf(yield* workflows.list(), 1, "A ran, and its write failed");
+        // A person puts "b": nothing an automation wrote stands in the way.
+        tracker.issues[0] = {
+          ...issue,
+          labels: [
+            { name: "a", color: null },
+            { name: "b", color: null },
+          ],
+          updatedAt: "2026-12-23T09:06:30.000Z",
+        };
+        yield* sweeps;
+        assert.lengthOf(yield* workflows.list(), 2, "B starts on the person's change");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a state written as Closed is the closed another automation waits for", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    tracker.can.states = null;
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const issue = issueOf({ key: "97", createdAt: "2026-12-22T09:00:00Z", state: "Closed" });
+    tracker.issues.push({ ...issue, state: { name: "Closed", category: "closed" } });
+    const onState = (on: string, state: string): AutomationGraph => ({
+      trigger: { type: "issueChanged", project: "project-1", change: "state", to: on },
+      steps: [
+        {
+          id: "state",
+          title: "",
+          type: "issue",
+          action: "setState",
+          project: "project-1",
+          issue: fromTrigger,
+          state,
+        },
+      ],
+      links: [{ from: "trigger", to: "state" }],
+    });
+    // B closes what opens; A opens what closes.
+    yield* automationWith(onState("Open", "Closed")).pipe(Effect.provide(storage));
+    yield* automationWith(onState("closed", "Open")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        yield* runs.sweep;
+        // A person opens it.
+        tracker.issues[0] = {
+          ...issue,
+          state: { name: "Open", category: "open" },
+          updatedAt: "2026-12-23T09:00:30.000Z",
+        };
+        for (let minute = 0; minute < 10; minute++) {
+          yield* TestClock.adjust("1 minute");
+          yield* runs.sweep;
+          yield* workflows.sweep;
+        }
+        assert.deepStrictEqual(tracker.states, ["Closed"], "A does not answer what B did");
+        assert.lengthOf(yield* workflows.list(), 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a pull request comment is posted once after a cut", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();

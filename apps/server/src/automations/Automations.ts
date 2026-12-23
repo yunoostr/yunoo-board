@@ -118,6 +118,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       createdAt: fields.createdAt,
       updatedAt: fields.updatedAt,
       watching: Schema.NullOr(Schema.Number),
+      problem: Schema.NullOr(Schema.String),
     })),
   ),
 );
@@ -242,19 +243,23 @@ const make = Effect.gen(function* () {
           a.created_at AS "createdAt",
           a.updated_at AS "updatedAt",
           CASE
-            WHEN json_extract(v.graph_json, '$.trigger.type') IN ('issueOpened', 'pullRequestOpened')
+            WHEN json_extract(v.graph_json, '$.trigger.type')
+              IN ('issueOpened', 'issueChanged', 'pullRequestOpened')
             THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = a.automation_id)
-          END AS "watching"
+          END AS "watching",
+          f.failure AS "problem"
         FROM automations a
         LEFT JOIN automation_versions v
           ON v.automation_id = a.automation_id AND v.version = a.published_version
+        LEFT JOIN automation_failures f ON f.automation_id = a.automation_id
         ORDER BY a.created_at, a.automation_id
       `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
       return {
-        automations: rows.map(({ watching, ...row }) => ({
+        automations: rows.map(({ watching, problem, ...row }) => ({
           ...row,
           enabled: row.enabled === 1,
           ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
+          ...(problem === null ? {} : { problem }),
         })),
       };
     }).pipe(Effect.withSpan("Automations.list")),

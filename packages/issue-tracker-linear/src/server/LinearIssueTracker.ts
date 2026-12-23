@@ -58,6 +58,7 @@ const CAPABILITIES: IssueCapabilities = {
   linkedPullRequests: true,
   events: true,
   search: true,
+  filtersStateName: true,
   createState: true,
   createPriority: true,
   updatePriority: true,
@@ -460,6 +461,7 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, LinearApi.Lin
             ? []
             : [{ assignee: { displayName: { eq: input.assignee } } }]),
           ...(input.labels ?? []).map((name) => ({ labels: { some: { name: { eq: name } } } })),
+          ...(input.stateName === undefined ? [] : [{ state: { name: { eq: input.stateName } } }]),
         ];
         const filter: LinearApi.IssueFilter = {
           team: { key: { eq: team } },
