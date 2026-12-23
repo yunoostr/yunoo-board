@@ -242,7 +242,7 @@ function MachineFilter(props: {
   );
 }
 
-export function AutomationsBreadcrumb() {
+function AutomationsBreadcrumb() {
   return (
     <WorkspaceBreadcrumbItem current className="gap-1.5">
       <WorkflowIcon aria-hidden className="size-4 shrink-0" />

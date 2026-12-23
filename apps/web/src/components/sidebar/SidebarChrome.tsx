@@ -196,7 +196,7 @@ function SidebarUtilityItem({
     <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon" className="size-7">
+          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon" className="size-6">
             {icon}
           </SidebarMenuButton>
         }
@@ -281,8 +281,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const inbox = <SidebarInboxEntry active={isOnInbox} onOpen={handleInboxClick} />;
 
   return (
-    // Tight, so six places and the inbox's "99+" fit the narrowest sidebar (13rem).
-    <SidebarMenu className="flex-row items-center gap-0">
+    // Small icons, so six places and the inbox's "99+" fit the narrowest sidebar (13rem).
+    <SidebarMenu className="flex-row items-center">
       {isOnUtilityPage ? (
         <>
           <SidebarMenuItem className="min-w-0 flex-1">
@@ -344,7 +344,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
                         <SidebarMenuButton
                           aria-label={gt`More`}
                           size="icon"
-                          className="size-7"
+                          className="size-6"
                           isActive={isOnMoreEntry}
                           aria-current={isOnMoreEntry ? "page" : undefined}
                         />
