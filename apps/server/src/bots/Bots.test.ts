@@ -7,6 +7,7 @@ import {
   BotSkillName,
   ProjectId,
   ProviderInstanceId,
+  ThreadId,
 } from "@yunoo/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -1437,6 +1438,60 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           (skill) => skill.name === "z",
         );
         assert.strictEqual(entry?.versions.length, 1);
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps a skill draft apart from the skills, and gives its trial the draft", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* writeSkill(home, ".claude/skills", "changelog");
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const bot = yield* bots.create({ name: "Hugo", skills: ["changelog"] });
+        const ref = { botId: bot.id, id: "0b5e2c1a-7d8f-4e3b-9a6c-1f2d3e4c5b6a" };
+        const threadId = ThreadId.make("skill-draft:hugo:1");
+        const { folder } = yield* bots.createSkillDraft({
+          ...ref,
+          request: "A changelog",
+          threadId,
+        });
+        assert.strictEqual((yield* bots.skillDrafts)[0]?.name, "");
+        // The bot writes it in its folder; the editor reads and writes it back.
+        yield* fs.writeFileString(
+          path.join(folder, "SKILL.md"),
+          "---\nname: changelog\ndescription: Writes it.\n---\n\n# Changelog\n",
+        );
+        const read = yield* bots.readSkillDraft(ref);
+        assert.deepStrictEqual([read.name, read.description], ["changelog", "Writes it."]);
+        yield* bots.writeSkillDraft({
+          ...ref,
+          name: "changelog",
+          description: "Writes the week's changelog.",
+          files: [...read.files, { path: "example.md", content: "Example" }],
+        });
+        assert.strictEqual((yield* bots.readSkillDraft(ref)).files.length, 2);
+        // Never a version of the library, nor of the bot's sheet.
+        const library = yield* bots.skillLibrary({ projectRoots: [] });
+        assert.strictEqual(library.find((entry) => entry.name === "changelog")?.versions.length, 1);
+        // Its trial gets the draft; the other version goes off.
+        const trialId = ThreadId.make("skill-trial:hugo:1");
+        yield* bots.setSkillDraftTrial(ref, { threadId: trialId, projectId: ProjectId.make("p") });
+        const plan = yield* bots.skillPlan({
+          id: bot.id,
+          agent: "claude",
+          projectRoot: null,
+          projectRoots: [],
+          threadId: trialId,
+        });
+        assert.deepStrictEqual(plan.prompt, [
+          { name: "changelog", path: path.join(folder, "SKILL.md") },
+        ]);
+        assert.deepStrictEqual(plan.offNames, ["changelog"]);
+        yield* bots.removeSkillDraft(ref);
+        assert.deepStrictEqual(yield* bots.skillDrafts, []);
       }).pipe(Effect.provide(layerBotsAt(home)));
     }).pipe(Effect.scoped),
   );
