@@ -2104,7 +2104,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       yield* fs.makeDirectory(locked);
       yield* fs.chmod(locked, 0o555);
       yield* Effect.addFinalizer(() => fs.chmod(locked, 0o755).pipe(Effect.ignore));
-      yield* fs.symlink(path.join(locked, "sub", "bot7.json"), path.join(settingsDir, "bot7.json"));
+      for (const id of ["bot7", "bot8", "bot9"]) {
+        yield* fs.symlink(
+          path.join(locked, "sub", `${id}.json`),
+          path.join(settingsDir, `${id}.json`),
+        );
+      }
 
       // What the app reads at each start, before anything else.
       const look = Effect.gen(function* () {
@@ -2115,30 +2120,58 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         return { list, rights: rights.map((map) => map.size) };
       });
 
-      const first = yield* look.pipe(Effect.provide(start));
+      const first = yield* Effect.gen(function* () {
+        const seen = yield* look;
+        // Once their settings can be written, a person sets bot8 and the server gives bot9 a
+        // project: both start from their old settings.
+        yield* fs.remove(path.join(settingsDir, "bot8.json"));
+        yield* fs.remove(path.join(settingsDir, "bot9.json"));
+        const bots = yield* Bots.Bots;
+        yield* bots.update({ id: "bot8" as BotId, permissions: "auto" });
+        yield* bots.update({ id: "bot9" as BotId, addProjects: [ProjectId.make("project-extra")] });
+        return seen;
+      }).pipe(Effect.provide(start));
       assert.deepStrictEqual(first.list.broken, [{ id: "bot3" }]);
       const seven = first.list.bots.find((bot) => bot.id === "bot7")!;
       assert.include(seven, { permissions: "approval-required", settingsNotice: "missing" });
       assert.strictEqual(first.rights[first.list.bots.indexOf(seven)], 0);
 
+      // bot3's bot.json changes after the failure: it waits for the person.
       yield* fs.writeFileString(path.join(base, "bots", "bot3", "bot.json"), botJson(3));
       const second = yield* look.pipe(Effect.provide(start));
-      assert.isUndefined(second.list.bots.find((bot) => bot.id === "bot3")!.settingsNotice);
+      assert.strictEqual(
+        second.list.bots.find((bot) => bot.id === "bot3")!.settingsNotice,
+        "changed",
+      );
       assert.strictEqual(
         second.list.bots.find((bot) => bot.id === "bot7")!.settingsNotice,
         "missing",
       );
 
       yield* fs.remove(path.join(settingsDir, "bot7.json"));
-      const third = yield* look.pipe(Effect.provide(start));
+      const third = yield* Effect.gen(function* () {
+        const before = yield* look;
+        assert.strictEqual(
+          before.list.bots.find((bot) => bot.id === "bot3")!.settingsNotice,
+          "changed",
+        );
+        yield* (yield* Bots.Bots).update({ id: "bot3" as BotId, takeOldSettings: true });
+        return yield* look;
+      }).pipe(Effect.provide(start));
       assert.deepStrictEqual(third.list.broken, []);
+      const expected = (index: number) =>
+        index === 8
+          ? { ...fixture(8), permissions: "auto" }
+          : index === 9
+            ? { ...fixture(9), projects: ["project-9", "project-extra"] }
+            : fixture(index);
       for (const [index, id] of ids.entries()) {
         const bot = third.list.bots.find((entry) => entry.id === id)!;
         assert.isUndefined(bot.settingsNotice, id);
         const { permissions, mergesAlone, projects, skills, createdAt } = bot;
         assert.deepStrictEqual(
           { permissions, mergesAlone, projects: [...projects], skills: [...skills], createdAt },
-          fixture(index),
+          expected(index),
           id,
         );
       }
@@ -2154,7 +2187,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("sets aside the settings of a bot folder gone, not of a bots' folder gone", () =>
+  it.effect("sets aside the settings of a bot folder gone, and gives them back to it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -2162,6 +2195,10 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       const start = Bots.layer.pipe(
         Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
       );
+      const get = (id: string) =>
+        Effect.gen(function* () {
+          return yield* (yield* Bots.Bots).get(id as BotId);
+        }).pipe(Effect.provide(start));
       const bots = path.join(base, "bots");
       const settingsDir = path.join(base, "userdata", "bot-settings");
       yield* Effect.gen(function* () {
@@ -2169,27 +2206,96 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         yield* (yield* Bots.Bots).create({ name: "Thomas", permissions: "full-access" });
       }).pipe(Effect.provide(start));
 
-      // The bots' folder missing, as a disk not plugged in: nothing moves.
+      // The bots' folder missing or empty, as a disk not plugged in: nothing moves.
       yield* fs.rename(bots, `${bots}-away`);
       yield* Effect.provide(Effect.void, start);
+      yield* fs.makeDirectory(bots);
+      yield* Effect.provide(Effect.void, start);
       assert.isTrue(yield* fs.exists(path.join(settingsDir, "arthur.json")));
+      yield* fs.remove(bots, { recursive: true });
       yield* fs.rename(`${bots}-away`, bots);
 
-      // Arthur's folder removed by hand, then another made under the same name.
-      const copy = yield* fs.readFileString(path.join(bots, "arthur", "bot.json"));
-      yield* fs.remove(path.join(bots, "arthur"), { recursive: true });
+      // Arthur's folder away at a start: his settings are set aside, and a folder of another
+      // bot under his name does not take them.
+      yield* fs.rename(path.join(bots, "arthur"), path.join(base, "arthur-away"));
       yield* Effect.provide(Effect.void, start);
       yield* fs.makeDirectory(path.join(bots, "arthur"));
-      yield* fs.writeFileString(path.join(bots, "arthur", "bot.json"), copy);
-      const arthur = yield* Effect.gen(function* () {
-        return yield* (yield* Bots.Bots).get("arthur" as BotId);
-      }).pipe(Effect.provide(start));
-      assert.include(arthur, { permissions: "approval-required", settingsNotice: "missing" });
-      const aside = (yield* fs.readDirectory(settingsDir)).filter((name) =>
-        name.startsWith("arthur.json.orphan-"),
+      const other = JSON.parse(
+        yield* fs.readFileString(path.join(base, "arthur-away", "bot.json")),
       );
-      assert.strictEqual(aside.length, 1);
+      yield* fs.writeFileString(
+        path.join(bots, "arthur", "bot.json"),
+        JSON.stringify({ ...other, createdAt: "2027-01-01T00:00:00.000Z" }),
+      );
+      yield* Effect.provide(Effect.void, start);
+      assert.include(yield* get("arthur"), {
+        permissions: "approval-required",
+        settingsNotice: "missing",
+      });
+
+      // His own folder back: so are his settings, at the next start.
+      yield* fs.remove(path.join(bots, "arthur"), { recursive: true });
+      yield* fs.rename(path.join(base, "arthur-away"), path.join(bots, "arthur"));
+      yield* Effect.provide(Effect.void, start);
+      const arthur = yield* get("arthur");
+      assert.isUndefined(arthur.settingsNotice);
+      assert.strictEqual(arthur.permissions, "full-access");
       assert.isTrue(yield* fs.exists(path.join(settingsDir, "thomas.json")));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("sets an unreadable marker aside and takes the bots without settings again", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-marker-" });
+      const start = Bots.layer.pipe(
+        Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+      );
+      const settingsDir = path.join(base, "userdata", "bot-settings");
+      const marker = path.join(settingsDir, ".imported-from-bot-json");
+      const bot = yield* Effect.gen(function* () {
+        return yield* (yield* Bots.Bots).create({ name: "Arthur", permissions: "full-access" });
+      }).pipe(Effect.provide(start));
+      yield* fs.remove(path.join(settingsDir, "arthur.json"));
+      yield* fs.writeFileString(marker, "{ not json");
+
+      const read = yield* Effect.gen(function* () {
+        return yield* (yield* Bots.Bots).get(bot.id);
+      }).pipe(Effect.provide(start));
+      assert.include(read, { permissions: "full-access" });
+      assert.isUndefined(read.settingsNotice);
+      assert.isTrue(
+        (yield* fs.readDirectory(settingsDir)).some((name) =>
+          name.startsWith(".imported-from-bot-json.damaged-"),
+        ),
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps the bots still to take when the first bot is made on an empty folder", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-first-" });
+      const settingsDir = path.join(base, "userdata", "bot-settings");
+      const marker = path.join(settingsDir, ".imported-from-bot-json");
+      yield* fs.makeDirectory(settingsDir, { recursive: true });
+      const pending = JSON.stringify({
+        at: "2026-01-01T00:00:00.000Z",
+        pending: [{ id: "arthur", hash: "h" }],
+      });
+      yield* fs.writeFileString(marker, pending);
+      yield* Effect.gen(function* () {
+        yield* (yield* Bots.Bots).create({ name: "Thomas" });
+      }).pipe(
+        Effect.provide(
+          Bots.layer.pipe(
+            Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+          ),
+        ),
+      );
+      assert.strictEqual(yield* fs.readFileString(marker), pending);
     }).pipe(Effect.scoped),
   );
 });

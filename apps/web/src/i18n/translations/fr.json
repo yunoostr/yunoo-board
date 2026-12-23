@@ -15753,11 +15753,17 @@
   ],
   "d70b4159cda5342e": "Donnez un nom au bot.",
   "15d0d352573f3830": "Les modifications sont enregistrées pendant la saisie.",
+  "bdb121c40129e804": [
+    "Les anciens réglages de ce bot ont changé depuis que Yunoo a essayé de les reprendre, peut-être par le bot lui-même : ",
+    ["name"],
+    " reste en Supervisé, sans projet ni skill partagé, en attendant votre décision."
+  ],
   "626440f0828cd61b": [
     "Yunoo n'a pas retrouvé les réglages de ce bot : ",
     ["name"],
     " repart en Supervisé, sans projet ni skill partagé."
   ],
+  "41f776882fc442a0": "Reprendre les anciens réglages",
   "9fe3434a9900a0b3": "Revoir ses réglages",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nom",

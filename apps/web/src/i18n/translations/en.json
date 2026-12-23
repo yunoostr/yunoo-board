@@ -15521,11 +15521,16 @@
   ],
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",
+  "bdb121c40129e804": [
+    ["name"],
+    "'s old settings changed since Yunoo tried to take them, maybe by the bot itself. They run on Supervised, with no project and no shared skill, until you decide."
+  ],
   "626440f0828cd61b": [
     "Yunoo did not find ",
     ["name"],
     "'s settings. They start again on Supervised, with no project and no shared skill."
   ],
+  "41f776882fc442a0": "Take the old settings",
   "9fe3434a9900a0b3": "Review their settings",
   "063404cd5a667474": "Profile",
   "1381f649a54865d2": "Name",

@@ -17021,11 +17021,17 @@
   ],
   "d70b4159cda5342e": "Nadaj botowi nazwę.",
   "15d0d352573f3830": "Zmiany zapisują się w trakcie pisania.",
+  "bdb121c40129e804": [
+    "Stare ustawienia bota ",
+    ["name"],
+    " zmieniły się, odkąd Yunoo próbował je przejąć, być może przez samego bota. Do czasu Twojej decyzji działa jako Nadzorowany, bez projektu i wspólnego skilla."
+  ],
   "626440f0828cd61b": [
     "Yunoo nie znalazł ustawień bota ",
     ["name"],
     ". Zaczyna od nowa jako Nadzorowany, bez projektu i wspólnego skilla."
   ],
+  "41f776882fc442a0": "Przejmij stare ustawienia",
   "9fe3434a9900a0b3": "Przejrzyj ustawienia",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nazwa",

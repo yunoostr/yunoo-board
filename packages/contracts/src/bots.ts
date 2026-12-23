@@ -113,10 +113,11 @@ export const BotModel = Schema.Struct({
 });
 
 /**
- * Why a bot runs on the most cautious settings until the person changes one: its settings file
- * was not found, or could not be read and was kept aside.
+ * Why a bot runs on the most cautious settings until the person sets it up: its settings file was
+ * not found, or does not read, or its old settings in `bot.json` changed since Yunoo last tried
+ * to take them, so the person decides whether to take them.
  */
-export const BotSettingsNotice = Schema.Literals(["missing", "damaged"]);
+export const BotSettingsNotice = Schema.Literals(["missing", "damaged", "changed"]);
 export type BotSettingsNotice = typeof BotSettingsNotice.Type;
 
 /**
@@ -200,6 +201,8 @@ export const BotUpdateInput = Schema.Struct({
   removeProjects: Schema.optionalKey(Schema.Array(ProjectId)),
   addSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   removeSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  /** The person takes the old settings of a bot's `bot.json` that changed since Yunoo tried. */
+  takeOldSettings: Schema.optionalKey(Schema.Literal(true)),
 });
 export type BotUpdateInput = typeof BotUpdateInput.Type;
 

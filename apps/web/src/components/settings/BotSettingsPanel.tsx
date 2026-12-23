@@ -550,6 +550,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
     value.trim() === "" ? Promise.resolve(gt`Give the bot a name.`) : save({ name: value.trim() }),
   );
   const role = useAutosave(bot.role, (value) => save({ role: value.trim() }));
+  const [takeError, setTakeError] = useState<string | null>(null);
 
   return (
     <SettingsPageContainer className="gap-8">
@@ -562,24 +563,40 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
             {gt`Changes save as you type.`}
           </p>
           {/* Settings missing or unreadable: the bot started over on the most cautious ones. */}
-          {bot.settingsNotice === undefined ? null : (
+          {bot.settingsNotice === undefined ? null : bot.settingsNotice === "changed" ? (
+            <p className="text-sm text-warning">
+              {gt`${{ name: bot.name }}'s old settings changed since Yunoo tried to take them, maybe by the bot itself. They run on Supervised, with no project and no shared skill, until you decide.`}
+            </p>
+          ) : (
             <p className="text-sm text-warning">
               {gt`Yunoo did not find ${{ name: bot.name }}'s settings. They start again on Supervised, with no project and no shared skill.`}
             </p>
           )}
+          <BotFieldError message={takeError} />
         </div>
         {bot.settingsNotice === undefined ? null : (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              const work = document.getElementById("bot-work");
-              work?.scrollIntoView({ behavior: "smooth", block: "start" });
-              work?.focus({ preventScroll: true });
-            }}
-          >
-            {gt`Review their settings`}
-          </Button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {bot.settingsNotice === "changed" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => setTakeError(await save({ takeOldSettings: true }))}
+              >
+                {gt`Take the old settings`}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const work = document.getElementById("bot-work");
+                work?.scrollIntoView({ behavior: "smooth", block: "start" });
+                work?.focus({ preventScroll: true });
+              }}
+            >
+              {gt`Review their settings`}
+            </Button>
+          </div>
         )}
       </div>
       <SettingsSection id="bot-profile" title={gt`Profile`}>

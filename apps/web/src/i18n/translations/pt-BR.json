@@ -15731,11 +15731,17 @@
   ],
   "d70b4159cda5342e": "Dê um nome ao bot.",
   "15d0d352573f3830": "As alterações são salvas enquanto você digita.",
+  "bdb121c40129e804": [
+    "As configurações antigas de ",
+    ["name"],
+    " mudaram desde que o Yunoo tentou recuperá-las, talvez pelo próprio bot. Ele fica em Supervisionado, sem projeto nem skill compartilhada, até você decidir."
+  ],
   "626440f0828cd61b": [
     "O Yunoo não encontrou as configurações de ",
     ["name"],
     ". Recomeça em Supervisionado, sem projeto nem skill compartilhada."
   ],
+  "41f776882fc442a0": "Recuperar as configurações antigas",
   "9fe3434a9900a0b3": "Revisar configurações",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nome",
