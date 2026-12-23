@@ -162,7 +162,9 @@ server's secret files on every system, one operation at a time. On macOS and Lin
 600 in a 700 directory. On Windows, where those modes do not apply, what protects it is the access
 list of the user's profile folder, which holds the data directory: the user, administrators and the
 system. Secret files are written whole under a temporary name created with their final
-permissions, and a temporary file a crash leaves behind is removed at the next start. The key never
+permissions, flushed to the disk before they take their name, and a temporary file a crash leaves
+behind is removed at the next start. An empty key file reads as no key, and on Windows a key file
+another program holds is reported as such, the previous key staying. The key never
 goes into a log, a settings backup or an environment variable. A system vault would hand it to any
 program of the session all the same: separating agents from the user is what protects it.
 
@@ -174,7 +176,9 @@ asks for no return address: Composio shows its own last page and the server foll
 deletes only an account of this environment, read again just before, and never the Composio copy of
 a tracker Yunoo connects itself. The catalog, this environment's accounts and connections still
 pending are saved to `userdata/composio.json` (mode 600) under a hash of the key, so they show
-without network for that key only, and a pending connection is cleaned up after a restart.
+without network for that key only. The file is written one change at a time under a temporary
+name. A pending connection past its link is cleaned up every minute until Composio answers, after a
+restart too, and forgotten after three days without a working key.
 
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:

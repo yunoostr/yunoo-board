@@ -15690,6 +15690,12 @@
   ],
   "d70b4159cda5342e": "Ge boten ett namn.",
   "15d0d352573f3830": "Ändringar sparas medan du skriver.",
+  "626440f0828cd61b": [
+    "Yunoo hittade inte inställningarna för ",
+    ["name"],
+    ". Boten börjar om som Övervakat, utan projekt och utan delad skill."
+  ],
+  "9fe3434a9900a0b3": "Granska inställningarna",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Namn",
   "cded8c830f65d560": "Dess förnamn, som visas i sidofältet och i trådar.",

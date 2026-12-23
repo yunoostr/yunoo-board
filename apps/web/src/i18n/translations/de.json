@@ -15814,6 +15814,12 @@
   ],
   "d70b4159cda5342e": "Gib dem Bot einen Namen.",
   "15d0d352573f3830": "Änderungen werden beim Tippen gespeichert.",
+  "626440f0828cd61b": [
+    "Yunoo hat die Einstellungen von ",
+    ["name"],
+    " nicht gefunden. Der Bot startet neu als Beaufsichtigt, ohne Projekt und ohne geteilten Skill."
+  ],
+  "9fe3434a9900a0b3": "Einstellungen prüfen",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Name",
   "cded8c830f65d560": "Sein Vorname, angezeigt in der Seitenleiste und in Threads.",
