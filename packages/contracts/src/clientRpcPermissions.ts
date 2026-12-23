@@ -102,6 +102,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.botsSetSkillCategory]: AuthSettingsWriteScope,
   [WS_METHODS.botsShareSkill]: AuthSettingsWriteScope,
   [WS_METHODS.botsSaveSkill]: AuthSettingsWriteScope,
+  // Hands back every file of the folder, as an edit does.
+  [WS_METHODS.botsReadSkillFiles]: AuthSettingsWriteScope,
   // Read and done are the owner's triage of decisions on threads, as visiting a thread is.
   [WS_METHODS.inboxMarkRead]: AuthOrchestrationOperateScope,
   [WS_METHODS.inboxMarkDone]: AuthOrchestrationOperateScope,
