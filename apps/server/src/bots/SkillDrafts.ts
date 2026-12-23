@@ -53,7 +53,7 @@ export class SkillDrafts extends Context.Service<
 >()("yunoo/bots/SkillDrafts") {}
 
 /** Model-facing: the first message of a draft's writing thread. */
-export const draftRequestMessage = (request: string) =>
+const draftRequestMessage = (request: string) =>
   [
     // The sentence first: the chat shows the start of this message.
     request,
@@ -65,7 +65,7 @@ export const draftRequestMessage = (request: string) =>
   ].join("\n");
 
 /** Model-facing: the first message of a trial. */
-export const draftTrialMessage = (name: string, file: string) =>
+const draftTrialMessage = (name: string, file: string) =>
   [
     `Try the skill \`${name}\` on real work in this project, as the user would use it: read ${file} and follow it.`,
     "This is a trial. Do not change any file of the project, and do not commit, push or send anything. Where the skill writes a file, show what you would write instead.",
