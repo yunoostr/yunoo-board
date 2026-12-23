@@ -1,0 +1,347 @@
+import { assert, describe, it } from "@effect/vitest";
+import * as Schema from "effect/Schema";
+
+import {
+  type AutomationGraph,
+  AutomationProblem,
+  type AutomationValue,
+  AutomationGraph as AutomationGraphSchema,
+  automationProblems,
+  whileRunningOf,
+} from "./automation.ts";
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(AutomationGraphSchema));
+const fromJson = Schema.decodeSync(Schema.fromJsonString(AutomationGraphSchema));
+const decode = Schema.decodeUnknownSync(AutomationGraphSchema);
+const encode = Schema.encodeSync(AutomationGraphSchema);
+const decodeProblem = Schema.decodeSync(AutomationProblem);
+
+const text = (value: string) => [{ text: value }];
+const ref = (step: string, ...path: Array<string>) => [{ ref: { step, path } }];
+
+// Every trigger and step type, as a published version stores it. A version is read again for as
+// long as a run may need it: a change that stops one of these from decoding breaks stored data.
+const EXAMPLES: ReadonlyArray<AutomationGraph> = [
+  { trigger: { type: "manual" }, steps: [], links: [] },
+  { trigger: { type: "interval", everyMinutes: 15 }, steps: [], links: [], whileRunning: "queue" },
+  {
+    trigger: { type: "time", time: "16:00", weekdays: [5], timeZone: "Europe/Paris" },
+    steps: [
+      {
+        id: "changes",
+        title: "Des changements visibles ?",
+        type: "condition",
+        match: "any",
+        rules: [
+          { left: ref("trigger", "scheduledAt"), operator: "isNotEmpty", right: [] },
+          { left: text("3"), operator: "greaterThan", right: text("2") },
+        ],
+      },
+      {
+        id: "ask",
+        title: "Demander mon accord",
+        type: "approval",
+        question: text("Écrire aux clients ?"),
+        approveLabel: "Écrire",
+        refuseLabel: "Attendre",
+        timeout: { amount: 2, unit: "days" },
+        onTimeout: "refuse",
+      },
+      { id: "pause", title: "Attendre", type: "wait", duration: { amount: 3, unit: "days" } },
+      { id: "tell", title: "Me prévenir", type: "notify", message: text("Prêt.") },
+      {
+        id: "deploy",
+        title: "Déployer",
+        type: "workflow",
+        workflow: "release",
+        payload: [...text("Version du "), ...ref("trigger", "scheduledAt")],
+      },
+    ],
+    links: [
+      { from: "trigger", to: "changes" },
+      { from: "changes", to: "ask", branch: "yes" },
+      { from: "changes", to: "tell", branch: "no" },
+      { from: "ask", to: "pause", branch: "yes" },
+      { from: "pause", to: "deploy" },
+    ],
+  },
+];
+
+describe("AutomationGraph", () => {
+  it("reads back every example as it was stored", () => {
+    for (const graph of EXAMPLES) {
+      assert.deepStrictEqual(fromJson(toJson(graph)), graph);
+      assert.deepStrictEqual(automationProblems(graph, { publishing: true }), []);
+    }
+  });
+
+  it("keeps a step and a trigger of a type it does not know, and gives them back unchanged", () => {
+    const stored = {
+      trigger: { type: "issueOpened", tracker: "linear", filters: { team: "VEL" } },
+      steps: [
+        {
+          id: "hugo",
+          title: "Hugo étudie l'issue",
+          type: "bot",
+          botId: "bot-hugo",
+          answers: [{ key: "missing", kind: "boolean" }],
+        },
+      ],
+      links: [{ from: "trigger", to: "hugo" }],
+    };
+    const graph = decode(stored);
+    assert.strictEqual(graph.trigger?.type, "unsupported");
+    assert.strictEqual(graph.steps[0]?.type, "unsupported");
+    assert.deepStrictEqual(encode(graph), stored);
+    assert.deepStrictEqual(
+      automationProblems(graph, { publishing: false }),
+      [],
+      "a draft with a newer step still saves",
+    );
+    assert.deepStrictEqual(
+      automationProblems(graph, { publishing: true }).map((problem) => [
+        problem.code,
+        problem.step,
+      ]),
+      [
+        ["unsupported", "trigger"],
+        ["unsupported", "hugo"],
+      ],
+    );
+  });
+
+  it("keeps fields it does not know on the types it knows", () => {
+    const stored = {
+      trigger: { type: "manual", note: "from a newer client" },
+      steps: [
+        {
+          id: "pause",
+          title: "Attendre 3 jours",
+          type: "wait",
+          duration: { amount: 3, unit: "days", businessDays: true },
+          unlessReply: { from: "author" },
+        },
+      ],
+      links: [{ from: "trigger", to: "pause", color: "green" }],
+      layout: "vertical",
+    };
+    assert.deepStrictEqual(encode(decode(stored)), stored);
+  });
+
+  it("refuses a known type with a setting it cannot read, rather than keeping it as unknown", () => {
+    assert.throws(() =>
+      decode({
+        trigger: null,
+        steps: [{ id: "pause", title: "", type: "wait", duration: { amount: "three" } }],
+        links: [],
+      }),
+    );
+    assert.throws(() =>
+      decode({
+        trigger: null,
+        steps: [{ id: "trigger", title: "", type: "wait" }],
+        links: [],
+      }),
+    );
+  });
+
+  it("queues events and skips times while a run is not over, unless told", () => {
+    assert.strictEqual(whileRunningOf(EXAMPLES[2]!), "skip");
+    assert.strictEqual(whileRunningOf(EXAMPLES[1]!), "queue");
+    assert.strictEqual(whileRunningOf(EXAMPLES[0]!), "queue");
+  });
+});
+
+const codes = (graph: AutomationGraph, publishing: boolean) =>
+  automationProblems(graph, { publishing }).map(
+    (problem) => `${problem.code}:${problem.step}${problem.detail ? `:${problem.detail}` : ""}`,
+  );
+
+const notify = (id: string, message: AutomationValue = text("ok")) =>
+  ({ id, title: id, type: "notify", message }) as const;
+
+describe("automationProblems", () => {
+  it("refuses a loop and a link to a step that is not there, even in a draft", () => {
+    assert.deepStrictEqual(
+      codes(
+        {
+          trigger: { type: "manual" },
+          steps: [notify("a"), notify("b")],
+          links: [
+            { from: "trigger", to: "a" },
+            { from: "a", to: "b" },
+            { from: "b", to: "a" },
+          ],
+        },
+        false,
+      ),
+      ["loop:a"],
+    );
+    assert.deepStrictEqual(
+      codes(
+        {
+          trigger: { type: "manual" },
+          steps: [notify("a")],
+          links: [{ from: "a", to: "gone" }],
+        },
+        false,
+      ),
+      ["missingStep:gone"],
+    );
+  });
+
+  it("gives a condition one link per branch and any other step one link out", () => {
+    assert.deepStrictEqual(
+      codes(
+        {
+          trigger: { type: "manual" },
+          steps: [{ id: "c", title: "", type: "condition", rules: [] }, notify("a"), notify("b")],
+          links: [
+            { from: "trigger", to: "c" },
+            { from: "c", to: "a" },
+            { from: "c", to: "a", branch: "yes" },
+            { from: "c", to: "b", branch: "yes" },
+            { from: "a", to: "b", branch: "no" },
+          ],
+        },
+        false,
+      ),
+      ["branchRequired:c", "branchTaken:c", "linkFromBranchless:a"],
+    );
+  });
+
+  it("saves an incomplete draft and refuses to publish it, naming what is missing", () => {
+    const draft: AutomationGraph = {
+      trigger: { type: "time", weekdays: [1] },
+      steps: [
+        { id: "pause", title: "Attendre", type: "wait" },
+        notify("tell", []),
+        { id: "c", title: "", type: "condition", rules: [{ left: [], right: [] }] },
+      ],
+      links: [
+        { from: "trigger", to: "pause" },
+        { from: "pause", to: "tell" },
+      ],
+    };
+    assert.deepStrictEqual(codes(draft, false), []);
+    assert.deepStrictEqual(codes(draft, true), [
+      "required:trigger:time",
+      "required:trigger:timeZone",
+      "required:pause:duration",
+      "required:tell:message",
+      "unreachable:c",
+      "required:c:rules.0.left",
+      "required:c:rules.0.operator",
+      "required:c:rules.0.right",
+    ]);
+    assert.deepStrictEqual(codes({ ...draft, trigger: null, steps: [], links: [] }, true), [
+      "noTrigger:trigger",
+    ]);
+  });
+
+  it("lets a step use only what runs before it on every path", () => {
+    // The twelve-step mockup: two paths join before the deploy step.
+    const graph: AutomationGraph = {
+      trigger: { type: "manual" },
+      steps: [
+        notify("plume"),
+        {
+          id: "c",
+          title: "",
+          type: "condition",
+          rules: [{ left: ref("plume"), operator: "isEmpty", right: [] }],
+        },
+        notify("notion"),
+        notify("slack"),
+        notify("deploy", [...ref("plume", "summary"), ...ref("c"), ...ref("notion")]),
+        notify("later", ref("gone")),
+      ],
+      links: [
+        { from: "trigger", to: "plume" },
+        { from: "plume", to: "c" },
+        { from: "c", to: "notion", branch: "yes" },
+        { from: "c", to: "slack", branch: "no" },
+        { from: "notion", to: "deploy" },
+        { from: "slack", to: "deploy" },
+        { from: "deploy", to: "later" },
+      ],
+    };
+    assert.deepStrictEqual(codes(graph, false), []);
+    assert.deepStrictEqual(codes(graph, true), [
+      "referenceNotBefore:deploy:notion",
+      "missingReference:later:gone",
+    ]);
+  });
+});
+
+describe("values a newer version added", () => {
+  const stored = {
+    trigger: { type: "manual" },
+    whileRunning: "replace",
+    steps: [
+      {
+        id: "c",
+        title: "Une règle",
+        type: "condition",
+        match: "none",
+        rules: [{ left: [{ text: "a" }], operator: "startsWith", right: [{ text: "b" }] }],
+      },
+      { id: "pause", title: "", type: "wait", duration: { amount: 2, unit: "weeks" } },
+      {
+        id: "ask",
+        title: "",
+        type: "approval",
+        question: [{ text: "Ok ?" }],
+        timeout: { amount: 1, unit: "days" },
+        onTimeout: "escalate",
+      },
+      { id: "odd", title: "", type: "unsupported", note: "a type named unsupported" },
+    ],
+    links: [
+      { from: "trigger", to: "c" },
+      { from: "c", to: "pause", branch: "yes" },
+      { from: "c", to: "ask", branch: "error" },
+    ],
+  };
+
+  it("reads them, writes them back as they came, and refuses to publish them", () => {
+    const graph = decode(stored);
+    assert.deepStrictEqual(encode(graph), stored);
+    assert.deepStrictEqual(codes(graph, false), []);
+    assert.deepStrictEqual(codes(graph, true), [
+      "unsupported:trigger:whileRunning",
+      "unsupported:c:branch",
+      "unsupported:c:match",
+      "unsupported:c:rules.0.operator",
+      "unsupported:pause:duration.unit",
+      "unsupported:ask:onTimeout",
+      "unsupported:odd",
+    ]);
+    assert.strictEqual(whileRunningOf(graph), "queue");
+  });
+
+  it("saves a draft where a step of a newer type has several ways out", () => {
+    const graph = decode({
+      trigger: { type: "manual" },
+      steps: [
+        { id: "bot", title: "Hugo", type: "bot", answers: [] },
+        { id: "a", title: "", type: "notify", message: [{ text: "a" }] },
+        { id: "b", title: "", type: "notify", message: [{ text: "b" }] },
+        { id: "c", title: "", type: "notify", message: [{ text: "c" }] },
+      ],
+      links: [
+        { from: "trigger", to: "bot" },
+        { from: "bot", to: "a", branch: "yes" },
+        { from: "bot", to: "b", branch: "no" },
+        { from: "bot", to: "c" },
+      ],
+    });
+    assert.deepStrictEqual(codes(graph, false), []);
+    assert.deepStrictEqual(codes(graph, true), ["unsupported:bot"]);
+  });
+
+  it("reads a problem code it does not know", () => {
+    const problem = { code: "tooDeep", step: "a", message: "Too deep." };
+    assert.deepStrictEqual(decodeProblem(problem), problem);
+  });
+});

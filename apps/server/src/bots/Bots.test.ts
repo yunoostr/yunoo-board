@@ -713,6 +713,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           yield* fs.writeFileString(path.join(skills, name, "SKILL.md"), text);
         });
       yield* write("fine", "---\nname: fine\n---\n");
+      // The sheet never read `category`: one that is not text changes nothing there.
+      yield* write(
+        "cat-list",
+        "---\nname: catlist\ndescription: d\ncategory: [writing, docs]\n---\n",
+      );
+      yield* write("cat-num", "---\nname: catnum\ndescription: d\ncategory: 5\n---\n");
       yield* write("torn", "---\nname: [torn\ndescription: {\n---\n");
       // A description of the wrong type leaves the name in place.
       yield* write("half", "---\nname: halved\ndescription: [1, 2]\n---\n");
@@ -737,6 +743,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
             broken: versions[0]?.broken,
           })),
           [
+            { name: "catlist", length: 1, broken: undefined },
+            { name: "catnum", length: 1, broken: undefined },
             { name: "fine", length: 0, broken: undefined },
             { name: "halved", length: 0, broken: undefined },
             ...(locks ? [{ name: "locked", length: 0, broken: "unreadable" }] : []),
@@ -754,6 +762,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
             ({ name, description }) => ({ name, length: description.length }),
           ),
           [
+            { name: "catlist", length: 1 },
+            { name: "catnum", length: 1 },
             { name: "fine", length: 0 },
             { name: "half", length: 0 },
             { name: "long", length: 1000 },
