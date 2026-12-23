@@ -963,6 +963,146 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("writes a new skill to the shared skills, with its header, for its bots", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const bot = yield* bots.create({ name: "Hugo" });
+        const name = BotSkillName.make("weekly-changelog");
+        const save = (files: ReadonlyArray<{ path: string; content: string }>) =>
+          bots.saveSkill({
+            name,
+            description: "Writes the changelog: on Fridays.",
+            files,
+            target: { kind: "new", botIds: [bot.id] },
+            projectRoots: [],
+          });
+        for (const bad of ["../out.md", "CON.txt", "a:b.md", "notes/ ", "x/./y.md"]) {
+          const refused = yield* save([
+            { path: "SKILL.md", content: "# Hi" },
+            { path: bad, content: "x" },
+          ]).pipe(Effect.flip);
+          assert.strictEqual(refused._tag, "BotSkillRejectedError");
+        }
+        const saved = yield* save([
+          { path: "SKILL.md", content: "# Changelog\n" },
+          { path: "examples/one.md", content: "One" },
+        ]);
+        const dir = path.join(home, ".agents", "skills", "weekly-changelog");
+        assert.strictEqual(saved.path, path.join(dir, "SKILL.md"));
+        assert.strictEqual(
+          yield* fs.readFileString(saved.path),
+          '---\nname: weekly-changelog\ndescription: "Writes the changelog: on Fridays."\n---\n\n# Changelog\n',
+        );
+        assert.strictEqual(yield* fs.readFileString(path.join(dir, "examples", "one.md")), "One");
+        assert.deepStrictEqual((yield* bots.get(bot.id)).skills, ["weekly-changelog"]);
+        const again = yield* save([{ path: "SKILL.md", content: "# Again" }]).pipe(Effect.flip);
+        assert.strictEqual(again._tag === "BotSkillRejectedError" && again.reason, "exists");
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "edits a skill in place, keeps its other header keys, and sees a change made meanwhile",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+        const dir = path.join(home, ".codex", "skills", "review");
+        yield* fs.makeDirectory(path.join(dir, "refs"), { recursive: true });
+        const file = path.join(dir, "SKILL.md");
+        yield* fs.writeFileString(
+          file,
+          "---\nname: review\ndescription: Old.\nallowed-tools: Read\n---\n\n# Review\n",
+        );
+        yield* fs.writeFileString(path.join(dir, "refs", "old.md"), "old");
+        yield* Effect.gen(function* () {
+          const bots = yield* Bots.Bots;
+          const read = yield* bots.readSkillFiles({ path: file, projectRoots: [] });
+          assert.deepStrictEqual(
+            { name: read.name, description: read.description, files: read.files },
+            {
+              name: "review",
+              description: "Old.",
+              files: [
+                { path: "SKILL.md", content: "# Review\n" },
+                { path: "refs/old.md", content: "old" },
+              ],
+            },
+          );
+          const edit = (token: string | null) =>
+            bots.saveSkill({
+              name: BotSkillName.make("review"),
+              description: "New.",
+              files: [{ path: "SKILL.md", content: "# Review, again\n" }],
+              target: { kind: "edit", path: file, token },
+              projectRoots: [],
+            });
+          // Someone else writes the folder meanwhile: the save says so and writes nothing.
+          yield* fs.writeFileString(path.join(dir, "refs", "new.md"), "new");
+          const changed = yield* edit(read.token).pipe(Effect.flip);
+          assert.strictEqual(changed._tag === "BotSkillRejectedError" && changed.reason, "changed");
+          assert.include(yield* fs.readFileString(file), "Old.");
+          yield* edit(null);
+          assert.strictEqual(
+            yield* fs.readFileString(file),
+            "---\nname: review\ndescription: New.\nallowed-tools: Read\n---\n\n# Review, again\n",
+          );
+          // The folder is the saved one: a file taken out in the editor is gone.
+          assert.isFalse(yield* fs.exists(path.join(dir, "refs")));
+        }).pipe(Effect.provide(layerBotsAt(home)));
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("edits a linked skill folder where it really is, and opens none with a link out", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* writeSkill(home, ".agents/skills", "shared");
+      yield* fs.makeDirectory(path.join(home, ".claude", "skills"), { recursive: true });
+      const linked = path.join(home, ".claude", "skills", "linked");
+      yield* fs.symlink(path.join(home, ".agents", "skills", "shared"), linked);
+      yield* writeSkill(home, ".agents/skills", "leaky");
+      yield* fs.writeFileString(path.join(home, "elsewhere.txt"), "plain text");
+      yield* fs.symlink(
+        path.join(home, "elsewhere.txt"),
+        path.join(home, ".agents", "skills", "leaky", "notes.txt"),
+      );
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const file = path.join(linked, "SKILL.md");
+        const read = yield* bots.readSkillFiles({ path: file, projectRoots: [] });
+        yield* bots.saveSkill({
+          name: BotSkillName.make("shared"),
+          description: "Edited through the link.",
+          files: read.files,
+          target: { kind: "edit", path: file, token: read.token },
+          projectRoots: [],
+        });
+        assert.isTrue((yield* fs.readLink(linked)) !== "");
+        assert.include(
+          yield* fs.readFileString(path.join(home, ".agents", "skills", "shared", "SKILL.md")),
+          "Edited through the link.",
+        );
+        const refused = yield* bots
+          .readSkillFiles({
+            path: path.join(home, ".agents", "skills", "leaky", "SKILL.md"),
+            projectRoots: [],
+          })
+          .pipe(Effect.flip);
+        assert.strictEqual(
+          refused._tag === "BotSkillRejectedError" && refused.reason,
+          "unsafe-link",
+        );
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("lists 250 skills", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

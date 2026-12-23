@@ -30,6 +30,9 @@ import {
   type BotUpdateInput,
   type BotShareSkillInput,
   type SkillContent,
+  type SkillFile,
+  type SkillFiles,
+  type SkillSaveInput,
   type SkillLibrary,
   type SkillReadInput,
   type SkillLibraryEntry,
@@ -41,6 +44,7 @@ import {
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { splitSkillMarkdown } from "@yunoo/shared/skillMarkdown";
 import { suggestAccessory } from "@yunoo/shared/botAccessory";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -59,6 +63,7 @@ import * as ServerConfig from "../config.ts";
 import { parseBase64DataUrl } from "../imageMime.ts";
 import { discoverClaudeSkills } from "../provider/Drivers/ClaudeSkills.ts";
 import { readSkillFrontmatter, skillCategory, skillMarkdown } from "./botSkills.ts";
+import { composeSkillMarkdown, skillFileParts } from "./skillFolder.ts";
 
 const BOT_FILE = "bot.json";
 const SOUL_FILE = "SOUL.md";
@@ -192,6 +197,16 @@ const topicSlug = (topic: string) =>
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
+/** The bytes as text, or undefined when they are not UTF-8: such a file travels as base64. */
+const utf8Text = (bytes: Uint8Array): string | undefined => {
+  try {
+    return strictUtf8.decode(bytes);
+  } catch {
+    return undefined;
+  }
+};
+
 /** A SKILL.md as read from its folder, with what the library needs beyond `BotSkill`. */
 interface FoundSkill extends SkillVersion {
   readonly name: string;
@@ -263,6 +278,20 @@ export class Bots extends Context.Service<
       input: BotShareSkillInput,
     ) => Effect.Effect<
       void,
+      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    /** The files of a skill folder the library lists, for the editor, with its SKILL.md split. */
+    readonly readSkillFiles: (
+      input: SkillReadInput & { readonly projectRoots: ReadonlyArray<string> },
+    ) => Effect.Effect<SkillFiles, BotSkillRejectedError | BotStorageError>;
+    /**
+     * Writes a skill folder whole: a new one in `~/.agents/skills`, turned on for its bots, or an
+     * edited one in place, refused when it changed since its token unless the token is null.
+     */
+    readonly saveSkill: (
+      input: SkillSaveInput & { readonly projectRoots: ReadonlyArray<string> },
+    ) => Effect.Effect<
+      SkillReadInput,
       BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
     >;
     readonly setSkillCategory: (
@@ -779,6 +808,21 @@ const make = Effect.gen(function* () {
     return [...entries, ...missing];
   });
 
+  /**
+   * Whether a path's real place is inside a skill folder's real place. A SKILL.md or a file that
+   * leads out is not read; a folder that is itself a link, as from ~/.claude/skills to
+   * ~/.agents/skills, compares its real paths and reads as usual.
+   */
+  const insideOf = Effect.fn("Bots.insideOf")(function* (dir: string) {
+    const realDir = yield* fs.realPath(dir).pipe(Effect.option);
+    return (entry: string) =>
+      Effect.map(fs.realPath(entry).pipe(Effect.option), (real) => {
+        if (Option.isNone(real) || Option.isNone(realDir)) return false;
+        const relative = path.relative(realDir.value, real.value);
+        return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+      });
+  });
+
   const readSkill: Bots["Service"]["readSkill"] = Effect.fn("Bots.readSkill")(function* ({
     path: file,
     projectRoots,
@@ -787,16 +831,8 @@ const make = Effect.gen(function* () {
     if (!library.some((entry) => entry.versions.some((version) => version.path === file))) {
       return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
     }
-    // A SKILL.md or a file that leads out of its skill folder is not read: a folder that is
-    // itself a link, as from ~/.claude/skills to ~/.agents/skills, compares its real paths.
     const dir = path.dirname(file);
-    const realDir = yield* fs.realPath(dir).pipe(Effect.option);
-    const inside = (entry: string) =>
-      Effect.map(fs.realPath(entry).pipe(Effect.option), (real) => {
-        if (Option.isNone(real) || Option.isNone(realDir)) return false;
-        const relative = path.relative(realDir.value, real.value);
-        return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
-      });
+    const inside = yield* insideOf(dir);
     if (!(yield* inside(file))) {
       return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
     }
@@ -833,6 +869,208 @@ const make = Effect.gen(function* () {
       files,
       addedAt: Option.match(added, { onNone: () => null, onSome: (date) => date.toISOString() }),
     };
+  });
+
+  /** The regular files of a folder, `/`-separated and sorted, dot entries left out. */
+  const folderFiles = Effect.fn("Bots.folderFiles")(function* (dir: string) {
+    const entries = yield* fs
+      .readDirectory(dir, { recursive: true })
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const files: Array<{ readonly path: string; readonly size: number; readonly mtime: number }> =
+      [];
+    for (const entry of entries.toSorted()) {
+      if (entry.split(path.sep).some((part) => part.startsWith("."))) continue;
+      const info = yield* fs.stat(path.join(dir, entry)).pipe(Effect.option);
+      if (Option.isNone(info) || info.value.type !== "File") continue;
+      files.push({
+        path: entry.split(path.sep).join("/"),
+        size: Number(info.value.size),
+        mtime: Option.match(info.value.mtime, {
+          onNone: () => 0,
+          onSome: (date) => date.getTime(),
+        }),
+      });
+    }
+    return files;
+  });
+
+  /** Names the state of a folder: any file added, removed, resized or touched changes it. */
+  const folderToken = (files: ReadonlyArray<{ path: string; size: number; mtime: number }>) =>
+    files.map((file) => `${file.path}:${file.size}:${file.mtime}`).join("|");
+
+  /** The library entry whose version this SKILL.md is, refused for an unknown or plugin path. */
+  const editableVersion = Effect.fn("Bots.editableVersion")(function* (
+    file: string,
+    projectRoots: ReadonlyArray<string>,
+  ) {
+    const library = yield* skillLibrary({ projectRoots });
+    const version = library
+      .flatMap((entry) => entry.versions)
+      .find((candidate) => candidate.path === file);
+    if (version === undefined) {
+      return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
+    }
+    if (version.origin === "plugin")
+      return yield* new BotSkillRejectedError({ reason: "read-only" });
+    return version;
+  });
+
+  const readSkillFiles: Bots["Service"]["readSkillFiles"] = Effect.fn("Bots.readSkillFiles")(
+    function* ({ path: file, projectRoots }) {
+      yield* editableVersion(file, projectRoots);
+      const dir = path.dirname(file);
+      const listed = (yield* folderFiles(dir)).slice(0, BOT_SKILL_IMPORT_MAX_FILES);
+      // A save writes the folder whole: one holding a link out is not opened, so none is lost.
+      const inside = yield* insideOf(dir);
+      for (const entry of listed) {
+        if (!(yield* inside(path.join(dir, ...entry.path.split("/"))))) {
+          return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+        }
+      }
+      const files: Array<SkillFile> = [];
+      let total = 0;
+      let header = "";
+      for (const entry of listed) {
+        total += entry.size;
+        if (total > BOT_SKILL_IMPORT_MAX_BYTES) {
+          return yield* new BotSkillRejectedError({ reason: "too-large" });
+        }
+        const bytes = yield* fs
+          .readFile(path.join(dir, ...entry.path.split("/")))
+          .pipe(Effect.mapError(storageError("read")));
+        const text = utf8Text(bytes);
+        if (entry.path === SKILL_FILE && text !== undefined) {
+          const split = splitSkillMarkdown(text);
+          header = split.header;
+          files.push({ path: entry.path, content: split.body });
+        } else if (text === undefined) {
+          files.push({
+            path: entry.path,
+            content: Buffer.from(bytes).toString("base64"),
+            base64: true,
+          });
+        } else {
+          files.push({ path: entry.path, content: text });
+        }
+      }
+      const fields = readSkillFrontmatter(`---\n${header}\n---\n`);
+      return {
+        name: fields.name?.trim() || path.basename(dir),
+        description: fields.description?.trim() ?? "",
+        files,
+        token: folderToken(listed),
+      };
+    },
+  );
+
+  const saveSkill: Bots["Service"]["saveSkill"] = Effect.fn("Bots.saveSkill")(function* ({
+    name,
+    description,
+    files,
+    target,
+    projectRoots,
+  }) {
+    const rejected = (reason: BotSkillRejectedError["reason"]) =>
+      Effect.fail(new BotSkillRejectedError({ reason }));
+    // Paths are checked as Windows would take them: case-insensitive, and the strictest names.
+    const parts = files.map((file) => skillFileParts(file.path));
+    const keys = files.map((file) => file.path.toLowerCase());
+    if (
+      parts.some(Option.isNone) ||
+      new Set(keys).size !== keys.length ||
+      files.filter((file) => file.path === SKILL_FILE).length !== 1
+    ) {
+      return yield* rejected("invalid-path");
+    }
+    const bytes = files.map((file) =>
+      file.base64 === true
+        ? Uint8Array.from(Buffer.from(file.content, "base64"))
+        : new TextEncoder().encode(file.content),
+    );
+    const folders = new Set(
+      files.flatMap((file) =>
+        file.path
+          .split("/")
+          .slice(0, -1)
+          .map((_, index, all) => all.slice(0, index + 1).join("/")),
+      ),
+    );
+    if (
+      bytes.reduce((sum, file) => sum + file.length, 0) > BOT_SKILL_IMPORT_MAX_BYTES ||
+      folders.size > BOT_SKILL_IMPORT_MAX_DIRECTORIES ||
+      files.some((file) => file.path.split("/").length > BOT_SKILL_IMPORT_MAX_DEPTH)
+    ) {
+      return yield* rejected("too-large");
+    }
+
+    return yield* locked(
+      Effect.gen(function* () {
+        let dir: string;
+        let previousHeader = "";
+        if (target.kind === "new") {
+          dir = path.join(home, ".agents", SKILLS_DIR, name);
+          const library = yield* skillLibrary({ projectRoots });
+          if ((yield* fs.exists(dir)) || library.some((entry) => entry.name === name)) {
+            return yield* rejected("exists");
+          }
+        } else {
+          yield* editableVersion(target.path, projectRoots);
+          // A skill folder that is a link is written where it really is, and the link stays.
+          dir = yield* fs.realPath(path.dirname(target.path));
+          if (target.token !== null && folderToken(yield* folderFiles(dir)) !== target.token) {
+            return yield* rejected("changed");
+          }
+          previousHeader = splitSkillMarkdown(
+            yield* fs
+              .readFileString(path.join(dir, SKILL_FILE))
+              .pipe(Effect.orElseSucceed(() => "")),
+          ).header;
+        }
+        // The whole folder is written aside, then swapped in: a failure leaves the old one whole.
+        const parent = path.dirname(dir);
+        yield* fs.makeDirectory(parent, { recursive: true });
+        const staging = yield* fs.makeTempDirectory({ directory: parent, prefix: `.${name}-` });
+        yield* Effect.gen(function* () {
+          for (const [index, file] of files.entries()) {
+            const to = path.join(staging, ...file.path.split("/"));
+            yield* fs.makeDirectory(path.dirname(to), { recursive: true });
+            if (file.path === SKILL_FILE) {
+              yield* fs.writeFileString(
+                to,
+                composeSkillMarkdown({ name, description, body: file.content, previousHeader }),
+              );
+            } else {
+              yield* fs.writeFile(to, bytes[index]!);
+            }
+          }
+          // A temporary folder is private; a skill folder reads like any other.
+          yield* fs.chmod(staging, 0o755);
+          if (target.kind === "new") {
+            yield* fs.rename(staging, dir);
+          } else {
+            const old = `${staging}-old`;
+            yield* fs.rename(dir, old);
+            yield* fs
+              .rename(staging, dir)
+              .pipe(Effect.onError(() => fs.rename(old, dir).pipe(Effect.ignore)));
+            yield* fs.remove(old, { recursive: true }).pipe(Effect.ignore);
+          }
+        }).pipe(Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)));
+        if (target.kind === "new") {
+          for (const botId of target.botIds) {
+            yield* enableSkill(yield* readBot(botId), name);
+          }
+        }
+        yield* libraryChanged;
+        return {
+          path: target.kind === "new" ? path.join(dir, SKILL_FILE) : target.path,
+        };
+      }).pipe(
+        Effect.catchTags({
+          PlatformError: (error) => Effect.fail(storageError("write")(error)),
+        }),
+      ),
+    );
   });
 
   const shareSkill: Bots["Service"]["shareSkill"] = Effect.fn("Bots.shareSkill")(function* ({
@@ -1278,6 +1516,8 @@ const make = Effect.gen(function* () {
     skillLibrary,
     readSkill,
     shareSkill,
+    readSkillFiles,
+    saveSkill,
     setSkillCategory,
     createSkill,
     importSkill,

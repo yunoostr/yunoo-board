@@ -21,6 +21,7 @@ import {
   useBotLayouts,
   useBotsOf,
   useSkillContent,
+  useSkillFiles,
   useSkillLibrary,
 } from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -42,6 +43,7 @@ import {
 } from "../ui/menu";
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { AtelierBreadcrumb } from "./AtelierPage";
+import { SkillEditor } from "./SkillEditor";
 import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
 import { useGiveSkill } from "./useGiveSkill";
 
@@ -128,6 +130,37 @@ function SkillMenu(props: {
   );
 }
 
+/** "Modify": reads the folder fresh, then opens it in the editor. */
+function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path: string }) {
+  const [open, setOpen] = useState(false);
+  const files = useSkillFiles(props.environmentId, open ? props.path : null);
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <T>Modify</T>
+      </Button>
+      {open && files.error !== null ? (
+        <span role="alert" className="text-sm text-destructive-foreground">
+          {files.error}
+        </span>
+      ) : null}
+      {open && files.data !== null ? (
+        <SkillEditor
+          environmentId={props.environmentId}
+          initial={{
+            name: files.data.name,
+            description: files.data.description,
+            files: files.data.files,
+            edit: { path: props.path, token: files.data.token },
+          }}
+          onClose={() => setOpen(false)}
+          onSaved={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function SkillBody(props: {
   readonly skill: SkillLibraryEntry;
   readonly environmentId: EnvironmentId;
@@ -178,6 +211,9 @@ function SkillBody(props: {
             <p className="mt-1 text-base text-muted-foreground">{skill.description}</p>
           )}
         </div>
+        {first === undefined || first.origin === "plugin" ? null : (
+          <EditSkill environmentId={props.environmentId} path={first.path} />
+        )}
         <SkillMenu
           skill={skill}
           environmentId={props.environmentId}

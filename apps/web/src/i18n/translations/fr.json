@@ -8812,25 +8812,14 @@
   "7464ee9e2bc32568": "Les plus utilisés",
   "81bcabfc3450cf51": "Fil d'Ariane de l'Atelier",
   "9d40334d5855c751": "Chercher un skill",
+  "d7715e5da50c6184": "Écrire un skill à la main",
+  "db43b1ebcfe2909e": "Importer un dossier",
   "85dce58cc95211df": "Montrer",
   "c317fa79a76d4963": "Source",
   "4247e939405e707a": "Ce qu'a un bot",
-  "62537d1988f6c16a": [
-    "Ce qu'a ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "d5b1363fe2637879": "Tous les bots",
-  "f1e3e467b3a73ee5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " les a"
-  ],
-  "bdd34c9cca581c90": "Les autres",
+  "0762498c370df2ee": "Ses skills",
+  "308799282d90848b": "Les autres skills",
   "4f30e398c456ae43": "Aucun ordinateur n'est connecté.",
   "e33cc030fe668516": "Lecture des skills…",
   "e22e8a1dda9750b8": "Aucun skill sur cette machine pour l'instant.",
@@ -8841,7 +8830,49 @@
   "3b23e39a43de1d91": "Catégories",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Donnez vos skills à vos bots.",
+  "4297fcd4169f1b48": "Ce dossier n'a pas de SKILL.md à sa racine.",
+  "0fb448fdfad0b624": "Ce dossier est trop gros pour être importé.",
+  "5c298070947a8037": "Déposez un dossier, pas un fichier.",
+  "50a5b3b56f79a810": "Importer un dossier",
+  "cb235bb7261a1687": "Un dossier avec un fichier SKILL.md, et ce qu'il utilise.",
+  "530f9dd366662989": "Déposez le dossier ici",
+  "c647474ebb5e8958": "Choisir un dossier",
+  "27a891745be4bb6a": ["Contenu de ", ["file"]],
+  "d22c5460e496919f": "Utilisez des minuscules, des chiffres et des tirets.",
+  "fad5159292ee6c2d": "Un skill porte déjà ce nom.",
+  "93622f95bcb0102c": "nouveau skill",
+  "f1b07f6969cbae2f": "Nom du fichier",
+  "d51ed9d6d48600ea": "Afficher en",
+  "a375dcd0b23c850d": "Aperçu",
+  "6b0dacdd39a950c0": "Code",
+  "24a8a926f6345bf0": ["Supprimer ", ["file"]],
+  "4c5b1f82eadba8e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot choisi"],
+        "other": [["count"], " bots choisis"]
+      }
+    ]
+  ],
+  "70f8420ffdcd45fe": "Fermer sans enregistrer ?\nVos modifications seront perdues.",
   "18865ce4acde83e9": "Impossible d’enregistrer.",
+  "83c92ffe99d8f5cc": "Ce fichier n'est pas du texte. Il est gardé tel quel.",
+  "c3e2b5d19996f2ac": "Écrire un skill",
+  "62c91ed6d74f7f51": "Ce qu'il fait, et quand s'en servir",
+  "744aedccf96bdaca": "Ajouter un fichier",
+  "3887f174e327fb8a": "Vos bots lisent le nom et la phrase pour savoir quand s'en servir.",
+  "f8109a429aa5e5b3": [
+    "Qui aura ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "e04711b6da25d49d": "Vous pourrez changer ça depuis sa page.",
+  "a78369edda900217": "Enregistrer quand même",
   "cbc8c349c33c0b8b": "Plus",
   "bad8bbecdafdfe0a": "Catégorie",
   "7c445a233928c822": "Partager avec tous les bots",
@@ -8854,6 +8885,7 @@
   "57fadd01d135b491": "Donner à un bot",
   "5ff40664b9522eb2": "Donner à un autre bot",
   "da538f16f19de0d3": "Chargement…",
+  "dacf6177fe6548f3": "Modifier",
   "b67f7e6a8a77ed20": "Ce skill n'est plus sur cet ordinateur. Ses bots l'ont encore.",
   "b7821f48d0e9e7fb": "Retirer de ses bots",
   "55988449bff9f444": "Mes bots",
@@ -21739,7 +21771,6 @@
   "b84ceb271c31d4d2": "Supprimé, mais ce qui s’exécute n’a pas encore suivi.",
   "26fbf055c91139cc": "Non supprimé. Rien n’a changé sur le serveur.",
   "975bae8637348e11": "Ces fichiers ne sont pas cohérents entre eux. Ce qui s’exécutait avant continue de s’exécuter.",
-  "f1b07f6969cbae2f": "Nom du fichier",
   "3a7cb50c01031bdc": "Ne définit aucun workflow",
   "40fb3e84f3a54aca": [
     "Ligne ",

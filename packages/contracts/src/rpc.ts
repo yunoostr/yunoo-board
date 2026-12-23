@@ -507,6 +507,8 @@ import {
   SkillReadInput,
   SkillContent,
   BotShareSkillInput,
+  SkillFiles,
+  SkillSaveInput,
   BotUpdateInput,
 } from "./bots.ts";
 import {
@@ -776,6 +778,8 @@ export const WS_METHODS = {
   botsSetSkillCategory: "bots.setSkillCategory",
   botsReadSkill: "bots.readSkill",
   botsShareSkill: "bots.shareSkill",
+  botsReadSkillFiles: "bots.readSkillFiles",
+  botsSaveSkill: "bots.saveSkill",
   botsSkillLibraryChanges: "bots.skillLibraryChanges",
   botsCreateSkill: "bots.createSkill",
   botsImportSkill: "bots.importSkill",
@@ -2844,6 +2848,18 @@ const WsBotsShareSkillRpc = Rpc.make(WS_METHODS.botsShareSkill, {
   error: BotRpcError,
 });
 
+const WsBotsReadSkillFilesRpc = Rpc.make(WS_METHODS.botsReadSkillFiles, {
+  payload: SkillReadInput,
+  success: SkillFiles,
+  error: BotRpcError,
+});
+
+const WsBotsSaveSkillRpc = Rpc.make(WS_METHODS.botsSaveSkill, {
+  payload: SkillSaveInput,
+  success: SkillReadInput,
+  error: BotRpcError,
+});
+
 const WsBotsCreateSkillRpc = Rpc.make(WS_METHODS.botsCreateSkill, {
   payload: BotCreateSkillInput,
   success: BotSkill,
@@ -3198,6 +3214,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetSkillCategoryRpc,
   WsBotsReadSkillRpc,
   WsBotsShareSkillRpc,
+  WsBotsReadSkillFilesRpc,
+  WsBotsSaveSkillRpc,
   WsBotsCreateSkillRpc,
   WsBotsImportSkillRpc,
   WsBotsCreateRpc,

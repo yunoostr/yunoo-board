@@ -308,6 +308,15 @@ export function useSkillContent(environmentId: EnvironmentId | null, path: strin
   );
 }
 
+/** A skill folder for the editor; a null path reads nothing. */
+export function useSkillFiles(environmentId: EnvironmentId | null, path: string | null) {
+  return useEnvironmentQuery(
+    environmentId === null || path === null
+      ? null
+      : botEnvironment.skillFiles({ environmentId, input: { path } }),
+  );
+}
+
 /** `MEMORY.md` or one file of `memory/`; a null path reads nothing. */
 export function useBotMemory(
   environmentId: EnvironmentId | null,

@@ -228,6 +228,10 @@
       "types": "./src/botAccessory.ts",
       "import": "./src/botAccessory.ts"
     },
+    "./skillMarkdown": {
+      "types": "./src/skillMarkdown.ts",
+      "import": "./src/skillMarkdown.ts"
+    },
     "./String": {
       "types": "./src/String.ts",
       "import": "./src/String.ts"

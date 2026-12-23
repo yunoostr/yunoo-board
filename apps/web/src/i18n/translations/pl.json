@@ -9699,25 +9699,14 @@
   "7464ee9e2bc32568": "Najczęściej używane",
   "81bcabfc3450cf51": "Ścieżka nawigacji Atelier",
   "9d40334d5855c751": "Szukaj skilla",
+  "d7715e5da50c6184": "Napisz skill ręcznie",
+  "db43b1ebcfe2909e": "Importuj folder",
   "85dce58cc95211df": "Pokaż",
   "c317fa79a76d4963": "Źródło",
   "4247e939405e707a": "Co ma bot",
-  "62537d1988f6c16a": [
-    "Co ma ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "d5b1363fe2637879": "Wszystkie boty",
-  "f1e3e467b3a73ee5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " je ma"
-  ],
-  "bdd34c9cca581c90": "Pozostałe",
+  "0762498c370df2ee": "Jego skille",
+  "308799282d90848b": "Pozostałe skille",
   "4f30e398c456ae43": "Żaden komputer nie jest połączony.",
   "e33cc030fe668516": "Wczytywanie skilli…",
   "e22e8a1dda9750b8": "Na tym komputerze nie ma jeszcze skilli.",
@@ -9728,7 +9717,51 @@
   "3b23e39a43de1d91": "Kategorie",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Przekaż swoje skille swoim botom.",
+  "4297fcd4169f1b48": "Ten folder nie ma SKILL.md na najwyższym poziomie.",
+  "0fb448fdfad0b624": "Ten folder jest za duży, by go zaimportować.",
+  "5c298070947a8037": "Upuść folder, nie plik.",
+  "50a5b3b56f79a810": "Importuj folder",
+  "cb235bb7261a1687": "Folder z plikiem SKILL.md i tym, czego używa.",
+  "530f9dd366662989": "Upuść folder tutaj",
+  "c647474ebb5e8958": "Wybierz folder",
+  "27a891745be4bb6a": ["Zawartość ", ["file"]],
+  "d22c5460e496919f": "Używaj małych liter, cyfr i myślników.",
+  "fad5159292ee6c2d": "Skill o tej nazwie już istnieje.",
+  "93622f95bcb0102c": "nowy skill",
+  "f1b07f6969cbae2f": "Nazwa pliku",
+  "d51ed9d6d48600ea": "Pokaż jako",
+  "a375dcd0b23c850d": "Podgląd",
+  "6b0dacdd39a950c0": "Kod",
+  "24a8a926f6345bf0": ["Usuń ", ["file"]],
+  "4c5b1f82eadba8e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wybrany bot"],
+        "few": ["Wybrane boty: ", ["count"]],
+        "many": ["Wybrane boty: ", ["count"]],
+        "other": ["Wybrane boty: ", ["count"]]
+      }
+    ]
+  ],
+  "70f8420ffdcd45fe": "Zamknąć bez zapisywania?\nTwoje zmiany przepadną.",
   "18865ce4acde83e9": "Nie udało się zapisać.",
+  "83c92ffe99d8f5cc": "Ten plik nie jest tekstem. Zostaje bez zmian.",
+  "c3e2b5d19996f2ac": "Napisz skill",
+  "62c91ed6d74f7f51": "Co robi i kiedy go używać",
+  "744aedccf96bdaca": "Dodaj plik",
+  "3887f174e327fb8a": "Boty czytają nazwę i zdanie, by wiedzieć, kiedy go użyć.",
+  "f8109a429aa5e5b3": [
+    "Kto dostanie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "e04711b6da25d49d": "Możesz to zmienić na jego stronie.",
+  "a78369edda900217": "Zapisz mimo to",
   "cbc8c349c33c0b8b": "Więcej",
   "bad8bbecdafdfe0a": "Kategoria",
   "7c445a233928c822": "Udostępnij wszystkim botom",
@@ -9741,6 +9774,7 @@
   "57fadd01d135b491": "Daj botowi",
   "5ff40664b9522eb2": "Daj innemu botowi",
   "da538f16f19de0d3": "Wczytywanie…",
+  "dacf6177fe6548f3": "Edytuj",
   "b67f7e6a8a77ed20": "Tego skilla nie ma już na tym komputerze. Jego boty nadal go mają.",
   "b7821f48d0e9e7fb": "Odbierz go botom",
   "55988449bff9f444": "Moje boty",
@@ -23206,7 +23240,6 @@
   "b84ceb271c31d4d2": "Usunięto, ale to, co działa, jeszcze nie nadrobiło zaległości.",
   "26fbf055c91139cc": "Nie usunięto. Na serwerze nic się nie zmieniło.",
   "975bae8637348e11": "Te pliki nie pasują do siebie. To, co działało wcześniej, nadal działa.",
-  "f1b07f6969cbae2f": "Nazwa pliku",
   "3a7cb50c01031bdc": "Nie definiuje workflowów",
   "40fb3e84f3a54aca": [
     "Wiersz ",

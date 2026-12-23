@@ -3154,6 +3154,14 @@ export const layerWsRpc = (
             bots.readSkill({ path: input.path, projectRoots }),
           ),
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
+        [WS_METHODS.botsReadSkillFiles]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            bots.readSkillFiles({ path: input.path, projectRoots }),
+          ),
+        [WS_METHODS.botsSaveSkill]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            bots.saveSkill({ ...input, projectRoots }),
+          ),
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),
