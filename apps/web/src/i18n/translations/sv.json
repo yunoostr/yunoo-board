@@ -15613,6 +15613,12 @@
   ],
   "d70b4159cda5342e": "Ge boten ett namn.",
   "15d0d352573f3830": "Ändringar sparas medan du skriver.",
+  "626440f0828cd61b": [
+    "Yunoo hittade inte inställningarna för ",
+    ["name"],
+    ". Boten börjar om som Övervakat, utan projekt och utan delad skill."
+  ],
+  "9fe3434a9900a0b3": "Granska inställningarna",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Namn",
   "cded8c830f65d560": "Dess förnamn, som visas i sidofältet och i trådar.",
@@ -15630,9 +15636,6 @@
   "62d7839d8df2c8e6": "Den här boten finns inte.",
   "86d1c4ced7da09d8": "Tillbaka till botar",
   "aba29e77e52bca46": "Ta bort",
-  "60aa4138c7d68e2c": "Den här boten börjar om med de försiktigaste inställningarna",
-  "b203bcacb8d868a6": "Yunoo kunde inte läsa dess inställningsfil, så boten är Övervakat, mergar inte själv och har inget projekt och ingen delad skill. Den skadade filen ligger kvar bredvid de andra, i userdata/bot-settings. Ändra en inställning under Arbete för att ställa in den igen.",
-  "8cf3f25d7ea22695": "Yunoo hittade inga inställningar för den, så boten är Övervakat, mergar inte själv och har inget projekt och ingen delad skill. Dess gamla bot.json läses aldrig för det. Ändra en inställning under Arbete för att ställa in den igen.",
   "adc38e05912cb062": [
     [
       "count",

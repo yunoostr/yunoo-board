@@ -15521,6 +15521,12 @@
   ],
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",
+  "626440f0828cd61b": [
+    "Yunoo did not find ",
+    ["name"],
+    "'s settings. They start again on Supervised, with no project and no shared skill."
+  ],
+  "9fe3434a9900a0b3": "Review their settings",
   "063404cd5a667474": "Profile",
   "1381f649a54865d2": "Name",
   "cded8c830f65d560": "Their first name, shown in the sidebar and in threads.",
@@ -15538,9 +15544,6 @@
   "62d7839d8df2c8e6": "This bot does not exist.",
   "86d1c4ced7da09d8": "Back to Bots",
   "aba29e77e52bca46": "Delete",
-  "60aa4138c7d68e2c": "This bot starts over on the most cautious settings",
-  "b203bcacb8d868a6": "Yunoo could not read its settings file, so the bot is Supervised, does not merge alone, and has no project and no shared skill. The damaged file is kept beside the others, in userdata/bot-settings. Change a setting under Work to set it up again.",
-  "8cf3f25d7ea22695": "Yunoo found no settings for it, so the bot is Supervised, does not merge alone, and has no project and no shared skill. Its old bot.json is never read for them. Change a setting under Work to set it up again.",
   "adc38e05912cb062": [
     [
       "count",
