@@ -15,6 +15,7 @@ import {
   YUNOO_DARK_THEME_COLORS,
   RESERVED_THEME_IDS,
   THEME_COLOR_ROLES,
+  readableThemeColorOn as readableOnSurface,
   type ThemeAppearance,
   type ThemeColorRole,
   type ThemeColors,
@@ -586,23 +587,8 @@ function themeOklchToThemeColor(color: ThemeOklch): string {
   return formatOklchThemeColor(mapThemeOklchToSrgbGamut(color));
 }
 
-/**
- * Moves only the lightness, so a color that is too dim on `surface` keeps its
- * hue instead of collapsing to black or white.
- */
 export function readableThemeColorOn(color: string, surface: string, minContrast: number): string {
-  const parsedColor = parseThemeColor(color);
-  const parsedSurface = parseThemeColor(surface);
-  if (!parsedColor || !parsedSurface) return color;
-  const surfaceRgb = themeOklchToRgb(parsedSurface.color);
-  if (themeContrastRatio(themeOklchToRgb(parsedColor.color), surfaceRgb) >= minContrast) {
-    return color;
-  }
-  const direction = themeRelativeLuminance(surfaceRgb) < 0.179 ? "lighter" : "darker";
-  const solved = solveOklchLightness(parsedColor.color, [surfaceRgb], minContrast, direction);
-  // Return the 8-bit color the solver measured: the unrounded OKLCH can round
-  // to a neighbor just under the target once it is stored and read back.
-  return themeRgbToHexColor(themeOklchToRgb(solved));
+  return readableOnSurface(color, surface, minContrast, parseThemeColor);
 }
 
 /** A chip kind's per-theme contrast-solved lightness with `color`'s hue and chroma. */

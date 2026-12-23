@@ -936,22 +936,38 @@ export function getThemeColorsForAppearance(
 /** Text aims a little above 4.5:1 so storing a color in 8 bits never drops it under AA. */
 export const TEXT_CONTRAST_TARGET = 4.55;
 
+type ParsedThemeColor = { color: ThemeOklch; alpha: number };
+
 // ponytail: palettes are written in hex or OKLCH only; the web editor parses any CSS color.
-function parseThemeColor(value: string): { color: ThemeOklch; alpha: number } | null {
-  const oklch = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+(-?[\d.]+)\s*\)$/.exec(value);
+function parseThemeColor(value: string): ParsedThemeColor | null {
+  const oklch = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+(-?[\d.]+)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/.exec(
+    value,
+  );
   if (oklch) {
-    return { color: { L: Number(oklch[1]), C: Number(oklch[2]), h: Number(oklch[3]) }, alpha: 1 };
+    const alpha = oklch[4]?.endsWith("%")
+      ? Number.parseFloat(oklch[4]) / 100
+      : Number(oklch[4] ?? 1);
+    return { color: { L: Number(oklch[1]), C: Number(oklch[2]), h: Number(oklch[3]) }, alpha };
   }
-  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(value);
+  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i.exec(value);
   if (!hex) return null;
   const [r, g, b] = [hex[1]!, hex[2]!, hex[3]!].map((channel) => Number.parseInt(channel, 16));
-  return { color: themeRgbToOklch({ r: r!, g: g!, b: b! }), alpha: 1 };
+  const alpha = hex[4] === undefined ? 1 : Number.parseInt(hex[4], 16) / 255;
+  return { color: themeRgbToOklch({ r: r!, g: g!, b: b! }), alpha };
 }
 
-/** Moves only the lightness of `color` until it reaches `minContrast` on `surface`. */
-function readableThemeColorOn(color: string, surface: string, minContrast: number): string {
-  const parsedColor = parseThemeColor(color);
-  const parsedSurface = parseThemeColor(surface);
+/**
+ * Moves only the lightness, so a color that is too dim on `surface` keeps its hue instead of
+ * collapsing to black or white. A color with alpha is measured as if opaque.
+ */
+export function readableThemeColorOn(
+  color: string,
+  surface: string,
+  minContrast: number,
+  parse: (value: string) => ParsedThemeColor | null = parseThemeColor,
+): string {
+  const parsedColor = parse(color);
+  const parsedSurface = parse(surface);
   if (!parsedColor || !parsedSurface) return color;
   const surfaceRgb = themeOklchToRgb(parsedSurface.color);
   if (themeContrastRatio(themeOklchToRgb(parsedColor.color), surfaceRgb) >= minContrast) {

@@ -83,7 +83,7 @@ export function WelcomeScreen() {
             <Step number={2}>
               <T>
                 On the machine, run <Text className="font-mono bg-subtle">yunoo pair</Text> or open
-                Settings → Connections.
+                Settings → Sharing & access.
               </T>
             </Step>
             <Step number={3}>

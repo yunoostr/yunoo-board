@@ -193,7 +193,7 @@ public final class YunooTerminalView: ExpoView, UITextFieldDelegate, UIEditMenuI
   private var sentInput = ""
 
   private var surfaceCreationFailed = false
-  private var backgroundColorValue = UIColor(hexString: "#24292e")
+  private var backgroundColorValue = UIColor(hexString: "#212226")
 
   let onInput = EventDispatcher()
   let onResize = EventDispatcher()
@@ -301,19 +301,19 @@ public final class YunooTerminalView: ExpoView, UITextFieldDelegate, UIEditMenuI
     }
   }
 
-  var backgroundColorHex: String = "#24292e" {
+  var backgroundColorHex: String = "#212226" {
     didSet {
       backgroundColorValue = UIColor(hexString: backgroundColorHex)
       applyTheme()
     }
   }
 
-  var foregroundColorHex: String = "#d1d5da" {
+  var foregroundColorHex: String = "#ececf0" {
     didSet {
       updateVTTheme()
     }
   }
-  var mutedForegroundColorHex: String = "#959da5"
+  var mutedForegroundColorHex: String = "#a3a4ad"
 
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
