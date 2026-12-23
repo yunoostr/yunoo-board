@@ -9736,9 +9736,14 @@
   "cb235bb7261a1687": "Folder z plikiem SKILL.md i tym, czego używa.",
   "530f9dd366662989": "Upuść folder tutaj",
   "c647474ebb5e8958": "Wybierz folder",
+  "c1fd0e57c22529a3": "Nie udało się wysłać.",
   "2106c6c828226506": "Poproś o zmianę",
+  "0c74d1bfbb308dbd": "Odpowiedz",
   "ce3ab78c217d6376": ["Poproś ", ["name"], " o zmianę"],
+  "dea2502f06f15321": ["Odpowiedz: ", ["name"]],
   "3c1b66a2c683daa3": "Wyślij",
+  "ee2e4562ff3c6874": "Oczekuje",
+  "0be6b2546df12f66": "Zatrzymaj",
   "5f0b99b28452e27f": [
     {
       "i": 1,
@@ -9767,6 +9772,11 @@
         "other": ["Wybrane boty: ", ["count"]]
       }
     ]
+  ],
+  "d1f7fb86eb6d81b8": [
+    "Wątek ",
+    ["name"],
+    " nie chce się zatrzymać. Szkic zostaje; spróbuj ponownie za chwilę."
   ],
   "f5c16cd98e84eec0": "Odrzucić ten szkic?\nZamknij zamiast tego okno, aby go zachować i wznowić z Atelier.",
   "70f8420ffdcd45fe": "Zamknąć bez zapisywania?\nTwoje zmiany przepadną.",
@@ -9809,7 +9819,6 @@
     },
     " pisze. Pola odblokują się, gdy skończy."
   ],
-  "0be6b2546df12f66": "Zatrzymaj",
   "d4938db4bc24955d": [
     {
       "i": 1,

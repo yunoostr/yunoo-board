@@ -235,6 +235,44 @@ describe("CodexAdapterV2 runtime policy", () => {
     }),
   );
 
+  it.effect("keeps a skill's writing thread in Codex's sandbox, with no way out asked", () =>
+    Effect.gen(function* () {
+      const build = (runtimeMode: "auto-accept-edits" | "full-access") =>
+        CodexAdapterV2.buildCodexTurnStartParams({
+          nativeThreadId: `native-draft-${runtimeMode}`,
+          codexInput: [{ type: "text", text: "test" }],
+          runtimePolicy: {
+            runtimeMode,
+            interactionMode: "default",
+            cwd: "/bots/hugo/skill-drafts/d",
+            bot: {
+              instructions: "",
+              soulPath: "/bots/hugo/SOUL.md",
+              memoryDir: "/bots/hugo/memory",
+              memoryIndexPath: "/bots/hugo/MEMORY.md",
+              skillsDir: "/bots/hugo/skills",
+              skills: [],
+              ownSkillDirs: [],
+              skillDraft: true,
+            },
+          },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        });
+      for (const params of [yield* build("auto-accept-edits"), yield* build("full-access")]) {
+        assert.equal(params.sandboxPolicy?.type, "workspaceWrite");
+        assert.deepEqual(params.approvalPolicy, {
+          granular: {
+            mcp_elicitations: true,
+            request_permissions: false,
+            rules: false,
+            sandbox_approval: false,
+            skill_approval: false,
+          },
+        });
+      }
+    }),
+  );
+
   it.effect("grants a multi-folder thread's other folders only to a writable sandbox", () =>
     Effect.gen(function* () {
       const workspace = {

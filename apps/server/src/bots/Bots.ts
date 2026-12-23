@@ -378,7 +378,15 @@ export class Bots extends Context.Service<
      * Before each run of a draft's writing thread: takes away the agent settings a bot could leave
      * in the draft folder (`.claude`, `.codex`, `.mcp.json`…), which its agent would load there.
      */
-    readonly clearDraftAgentSettings: (threadId: ThreadId) => Effect.Effect<void>;
+    readonly clearDraftAgentSettings: (ref: SkillDraftRef) => Effect.Effect<void>;
+    /**
+     * The draft a thread writes or tries, read from the drafts themselves rather than from its id;
+     * a thread opened under one (its root) counts as it.
+     */
+    readonly skillDraftThread: (thread: {
+      readonly id: ThreadId;
+      readonly rootThreadId: ThreadId;
+    }) => Effect.Effect<{ readonly role: "draft" | "trial"; readonly draft: SkillDraft } | null>;
     /** Writes `skills/<name>/SKILL.md` and turns the skill on. */
     readonly createSkill: (
       input: BotCreateSkillInput,
@@ -1201,10 +1209,17 @@ const make = Effect.gen(function* () {
       if (Option.isSome(old) && sameBytes(old.value, next)) continue;
       writes.push({ to, bytes: next, added: Option.isNone(old) });
     }
-    // A new file's folders: none may lead out through a link.
-    for (const { to } of writes) {
+    // Seen without following links: a link to a file that does not exist reads as absent.
+    const lstat = (file: string) => fs.lstat(file).pipe(Effect.option);
+    // A new file is no link, and none of its folders leads out through one; the write would
+    // follow it.
+    for (const { to, added } of writes) {
+      const self = yield* lstat(to);
+      if (added && Option.isSome(self) && self.value.type === "SymbolicLink") {
+        return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+      }
       let folder = path.dirname(to);
-      while (folder !== dir && !(yield* fs.exists(folder))) folder = path.dirname(folder);
+      while (folder !== dir && Option.isNone(yield* lstat(folder))) folder = path.dirname(folder);
       if (folder !== dir && !(yield* inside(folder))) {
         return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
       }
@@ -1604,26 +1619,32 @@ const make = Effect.gen(function* () {
             folderName: "",
           });
           return { token: folderToken(yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1)) };
-        }).pipe(
-          Effect.catchTags({
-            PlatformError: (error) => Effect.fail(storageError("write", botId)(error)),
-          }),
-        ),
+        }),
       );
     },
   );
 
   const clearDraftAgentSettings: Bots["Service"]["clearDraftAgentSettings"] = Effect.fn(
     "Bots.clearDraftAgentSettings",
-  )(function* (threadId) {
-    // `skill-draft:<bot>:<draft>`, as SkillDrafts names the thread.
-    const [, botId, id] = threadId.split(":");
-    if (botId === undefined || id === undefined || !isBotId(botId) || !isSkillDraftId(id)) return;
-    const folder = draftFolder({ botId: BotId.make(botId), id });
+  )(function* (ref) {
+    const folder = draftFolder(ref);
     for (const entry of DRAFT_AGENT_SETTINGS) {
       yield* fs.remove(path.join(folder, entry), { recursive: true }).pipe(Effect.ignore);
     }
   });
+
+  const skillDraftThread: Bots["Service"]["skillDraftThread"] = Effect.fn("Bots.skillDraftThread")(
+    function* (thread) {
+      const drafts = yield* skillDrafts.pipe(Effect.orElseSucceed(() => []));
+      for (const id of new Set([thread.id, thread.rootThreadId])) {
+        const draft = drafts.find((entry) => entry.threadId === id);
+        if (draft !== undefined) return { role: "draft" as const, draft };
+        const trial = drafts.find((entry) => entry.trial?.threadId === id);
+        if (trial !== undefined) return { role: "trial" as const, draft: trial };
+      }
+      return null;
+    },
+  );
 
   const removeSkillDraft: Bots["Service"]["removeSkillDraft"] = (ref) =>
     Effect.all([
@@ -2082,6 +2103,7 @@ const make = Effect.gen(function* () {
     writeSkillDraft,
     removeSkillDraft,
     clearDraftAgentSettings,
+    skillDraftThread,
     setSkillCategory,
     createSkill,
     importSkill,

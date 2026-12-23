@@ -1118,6 +1118,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           // Links need a privilege on Windows: there the rest is checked without them.
           yield* fs.symlink("notes.md", path.join(dir, "same-notes.md"));
           yield* fs.symlink("..", path.join(dir, "up"));
+          // A link to a file that does not exist yet, out of the folder.
+          yield* fs.symlink(path.join(home, "outside", "ghost.md"), path.join(dir, "ghost.md"));
         }
         // Every entry, links read as links, with its mode and bytes.
         const snapshot = Effect.gen(function* () {
@@ -1160,6 +1162,18 @@ it.layer(NodeServices.layer)("Bots", (it) => {
             });
           yield* save(asEdited, read.description);
           assert.deepStrictEqual(yield* snapshot, before);
+          if (!windows) {
+            // A new file at the dangling link's path is refused, not written where it points.
+            const ghost = yield* save(
+              [...asEdited, { path: "ghost.md", content: "Out" }],
+              read.description,
+            ).pipe(Effect.flip);
+            assert.strictEqual(
+              ghost._tag === "BotSkillRejectedError" && ghost.reason,
+              "unsafe-link",
+            );
+            assert.isFalse(yield* fs.exists(path.join(home, "outside")));
+          }
 
           const lines = () => Effect.map(fs.readFileString(file), (text) => text.split("\r\n"));
           const old = yield* lines();
@@ -1704,11 +1718,20 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           { name: "changelog", path: path.join(folder, "SKILL.md") },
         ]);
         assert.deepStrictEqual(plan.offNames, ["changelog"]);
+        // The trial is known from the draft, and so is a thread opened under it; an id alone is not.
+        const roleOf = (id: string, root = id) =>
+          bots
+            .skillDraftThread({ id: ThreadId.make(id), rootThreadId: ThreadId.make(root) })
+            .pipe(Effect.map((found) => found?.role ?? null));
+        assert.strictEqual(yield* roleOf(trialId), "trial");
+        assert.strictEqual(yield* roleOf("child", trialId), "trial");
+        assert.strictEqual(yield* roleOf("skill-trial:hugo:2"), null);
+        assert.strictEqual(yield* roleOf(threadId), "draft");
         // Settings the bot left in its working folder go before its next run; the skill stays.
         yield* fs.makeDirectory(path.join(folder, ".claude"), { recursive: true });
         yield* fs.writeFileString(path.join(folder, ".claude", "settings.json"), "{}");
         yield* fs.writeFileString(path.join(folder, ".mcp.json"), "{}");
-        yield* bots.clearDraftAgentSettings(ThreadId.make(`skill-draft:${bot.id}:${ref.id}`));
+        yield* bots.clearDraftAgentSettings({ botId: bot.id, id: ref.id });
         assert.isFalse(yield* fs.exists(path.join(folder, ".claude")));
         assert.isFalse(yield* fs.exists(path.join(folder, ".mcp.json")));
         assert.isTrue(yield* fs.exists(path.join(folder, "SKILL.md")));

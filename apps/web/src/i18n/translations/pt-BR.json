@@ -8848,9 +8848,14 @@
   "cb235bb7261a1687": "Uma pasta com um arquivo SKILL.md e o que ele usa.",
   "530f9dd366662989": "Solte a pasta aqui",
   "c647474ebb5e8958": "Escolher uma pasta",
+  "c1fd0e57c22529a3": "Não foi possível enviar.",
   "2106c6c828226506": "Pedir uma mudança",
+  "0c74d1bfbb308dbd": "Responder",
   "ce3ab78c217d6376": ["Peça uma mudança a ", ["name"]],
+  "dea2502f06f15321": ["Responda a ", ["name"]],
   "3c1b66a2c683daa3": "Enviar",
+  "ee2e4562ff3c6874": "Aguardando",
+  "0be6b2546df12f66": "Parar",
   "5f0b99b28452e27f": [
     {
       "i": 1,
@@ -8877,6 +8882,11 @@
         "other": [["count"], " bots escolhidos"]
       }
     ]
+  ],
+  "d1f7fb86eb6d81b8": [
+    "A conversa de ",
+    ["name"],
+    " não para. O rascunho foi mantido; tente de novo em instantes."
   ],
   "f5c16cd98e84eec0": "Descartar este rascunho?\nFeche a janela em vez disso para mantê-lo e retomá-lo pelo Atelier.",
   "70f8420ffdcd45fe": "Fechar sem salvar?\nSuas alterações serão perdidas.",
@@ -8919,7 +8929,6 @@
     },
     " está escrevendo. Os campos ficam livres quando terminar."
   ],
-  "0be6b2546df12f66": "Parar",
   "d4938db4bc24955d": [
     {
       "i": 1,

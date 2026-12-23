@@ -8849,9 +8849,14 @@
   "cb235bb7261a1687": "Un dossier avec un fichier SKILL.md, et ce qu'il utilise.",
   "530f9dd366662989": "Déposez le dossier ici",
   "c647474ebb5e8958": "Choisir un dossier",
+  "c1fd0e57c22529a3": "L’envoi n’a pas abouti.",
   "2106c6c828226506": "Demander un changement",
+  "0c74d1bfbb308dbd": "Répondre",
   "ce3ab78c217d6376": ["Demandez un changement à ", ["name"]],
+  "dea2502f06f15321": ["Répondez à ", ["name"]],
   "3c1b66a2c683daa3": "Envoyer",
+  "ee2e4562ff3c6874": "En attente",
+  "0be6b2546df12f66": "Arrêter",
   "5f0b99b28452e27f": [
     {
       "i": 1,
@@ -8878,6 +8883,11 @@
         "other": [["count"], " bots choisis"]
       }
     ]
+  ],
+  "d1f7fb86eb6d81b8": [
+    "Le fil de ",
+    ["name"],
+    " refuse de s’arrêter. Le brouillon est gardé ; réessayez dans un instant."
   ],
   "f5c16cd98e84eec0": "Jeter ce brouillon ?\nFermez plutôt la fenêtre pour le garder et le reprendre depuis l’Atelier.",
   "70f8420ffdcd45fe": "Fermer sans enregistrer ?\nVos modifications seront perdues.",
@@ -8920,7 +8930,6 @@
     },
     " écrit. Les champs se libèrent quand il a fini."
   ],
-  "0be6b2546df12f66": "Arrêter",
   "d4938db4bc24955d": [
     {
       "i": 1,

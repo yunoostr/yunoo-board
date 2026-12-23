@@ -18,6 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -48,7 +49,7 @@ export class SkillDrafts extends Context.Service<
     readonly start: (input: SkillDraftStartInput) => Effect.Effect<SkillDraft, DraftError>;
     /**
      * A trial of the draft: a thread of the bot in the project, supervised, so no file of the
-     * project changes without the user's approval. A trial already running stops first.
+     * project changes without the user's approval. While one runs, it stays and is returned.
      */
     readonly try: (input: SkillDraftTryInput) => Effect.Effect<SkillDraft, DraftError>;
     /** Stops the trial's thread and archives it. */
@@ -163,18 +164,27 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const tryDraft: SkillDrafts["Service"]["try"] = Effect.fn("SkillDrafts.try")(function* ({
+  const tryDraftUnlocked = Effect.fn("SkillDrafts.try")(function* ({
     botId,
     id,
     projectId,
-  }) {
-    const draft = yield* endTrial({ botId, id });
-    // The name goes in the trial's instructions: only a skill name does.
-    if (!isSkillName(draft.name)) {
+  }: SkillDraftTryInput) {
+    const current = yield* bots.skillDraft({ botId, id });
+    // The name goes in the trial's instructions: only a skill name does. Checked before the
+    // trial running is closed, so a refused one leaves it be.
+    if (!isSkillName(current.name)) {
       return yield* new SkillDraftThreadError({
         reason: "the skill needs a name in lowercase letters, digits and dashes first.",
       });
     }
+    // A second "Try it" while a trial runs, as a double click sends: the one running stays.
+    if (current.trial !== undefined) {
+      const shell = yield* threads
+        .getThreadShell(current.trial.threadId)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (shell !== null && shell.archivedAt === null) return current;
+    }
+    const draft = yield* endTrial({ botId, id });
     const bot = yield* bots.get(botId);
     const modelSelection = yield* modelOf(bot, projectId);
     const threadId = ThreadId.make(`${SKILL_TRIAL_THREAD_PREFIX}${bot.id}:${yield* uuid}`);
@@ -206,6 +216,13 @@ const make = Effect.gen(function* () {
     return named;
   });
 
+  // ponytail: one lock for every draft's trials; per draft if trials ever pile up.
+  const trials = yield* Semaphore.make(1);
+  const tryDraft: SkillDrafts["Service"]["try"] = (input) =>
+    trials.withPermits(1)(tryDraftUnlocked(input));
+  const endTrialLocked: SkillDrafts["Service"]["endTrial"] = (ref) =>
+    trials.withPermits(1)(endTrial(ref));
+
   const discard: SkillDrafts["Service"]["discard"] = Effect.fn("SkillDrafts.discard")(
     function* (ref) {
       const draft = yield* bots.skillDraft(ref);
@@ -223,7 +240,7 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return SkillDrafts.of({ start, try: tryDraft, endTrial, discard, discardAll });
+  return SkillDrafts.of({ start, try: tryDraft, endTrial: endTrialLocked, discard, discardAll });
 });
 
 export const layer = Layer.effect(SkillDrafts, make);
