@@ -667,7 +667,7 @@ function useBotDraft(
               <T>Back to the skill</T>
             </Button>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col px-8 pt-4">
+          <div className="flex min-h-0 flex-1 flex-col px-8 pt-4 pb-6">
             <SimpleThread
               environmentId={environmentId}
               threadRef={scopeThreadRef(environmentId, session.trial.threadId)}

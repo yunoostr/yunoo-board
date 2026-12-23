@@ -10,19 +10,10 @@ import {
   type Bot,
   type EnvironmentId,
   type SkillLibraryEntry,
-  type SkillVersion,
 } from "@yunoo/contracts";
-import { pickSkillVersion } from "@yunoo/shared/skillPlan";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
-import {
-  AlertTriangleIcon,
-  FileTextIcon,
-  FolderIcon,
-  LockIcon,
-  MoreHorizontalIcon,
-  XIcon,
-} from "lucide-react";
+import { AlertTriangleIcon, FileTextIcon, LockIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -37,7 +28,6 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { BotPicker } from "../catalog/BotPicker";
 import { CatalogColumns, CatalogPage, CatalogSection } from "../catalog/Catalog";
 import ChatMarkdown from "../ChatMarkdown";
-import { ClaudeAI, OpenAI } from "../Icons";
 import { Button } from "../ui/button";
 import {
   Menu,
