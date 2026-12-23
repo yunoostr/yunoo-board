@@ -132,8 +132,9 @@ export default mergeConfig(
               // Node SEA useCodeCache breaks import(), which the server needs.
               seaConfig: {
                 useCodeCache: false,
-                // The bootstrap loads the embedded CLI with require(esm).
-                execArgv: ["--require-module"],
+                // The bootstrap loads the embedded CLI with require(esm). SIGUSR1 would open
+                // Node's inspector to any program of the same user.
+                execArgv: ["--require-module", "--disable-sigusr1"],
                 assets: cliAssets(cliAssetDir),
               },
             },
