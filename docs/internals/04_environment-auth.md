@@ -166,6 +166,12 @@ write it, leaving no copy. On Windows and Linux it always lives in those files (
 directory): their vaults hand a secret to any program of the session, so they would protect it no
 better. The key never goes into a log, a settings backup or an environment variable.
 
+The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
+the key for each request and sends it in a header Effect redacts from traces. It keeps none of a
+response it cannot decode, since an account's body can hold tokens. The catalog and this
+environment's accounts are saved to `userdata/composio.json` (mode 600) so they still show without
+network.
+
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 
