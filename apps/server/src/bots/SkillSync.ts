@@ -405,24 +405,33 @@ const make = Effect.gen(function* () {
     const found = yield* readState(name);
     if (Option.isNone(found)) return null;
     const sync = found.value;
-    const statusOf = (dir: string, print: string) =>
-      fs.exists(dir).pipe(
-        Effect.flatMap((exists) =>
-          exists
-            ? Effect.map(fingerprint(dir), (now) =>
-                now === print ? ("synced" as const) : ("modified" as const),
-              )
-            : Effect.succeed("missing" as const),
-        ),
-        Effect.orElseSucceed(() => "missing" as const),
-      );
+    /** The last write among a folder's visible files, to date a change made elsewhere. */
+    const changedAt = Effect.fnUntraced(function* (dir: string) {
+      let last = 0;
+      for (const file of yield* visibleFiles(dir)) {
+        const info = yield* fs.stat(path.join(dir, ...file.split("/"))).pipe(Effect.option);
+        if (Option.isSome(info) && Option.isSome(info.value.mtime)) {
+          last = Math.max(last, info.value.mtime.value.getTime());
+        }
+      }
+      return last === 0 ? null : DateTime.formatIso(DateTime.makeUnsafe(last));
+    });
+    const statusOf = Effect.fnUntraced(function* (dir: string, print: string) {
+      const exists = yield* fs.exists(dir).pipe(Effect.orElseSucceed(() => false));
+      if (!exists) return { status: "missing" as const, changedAt: null };
+      if ((yield* fingerprint(dir)) === print)
+        return { status: "synced" as const, changedAt: null };
+      return { status: "modified" as const, changedAt: yield* changedAt(dir) };
+    });
+    const kept = yield* statusOf(sync.keptDir, sync.keptFingerprint);
     return {
       kept: sync.kept,
-      keptStatus: yield* statusOf(sync.keptDir, sync.keptFingerprint),
+      keptStatus: kept.status,
+      keptChangedAt: kept.changedAt,
       copies: yield* Effect.forEach(sync.copies, (copy) =>
-        Effect.map(statusOf(copy.dir, copy.fingerprint), (status) => ({
+        Effect.map(statusOf(copy.dir, copy.fingerprint), (found) => ({
           path: copy.path,
-          status,
+          ...found,
         })),
       ),
       syncedAt: sync.syncedAt,

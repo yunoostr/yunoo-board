@@ -272,6 +272,33 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsReadSkill,
       staleTimeMs: 0,
     }),
+    skillSyncPlan: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:skill-sync-plan",
+      tag: WS_METHODS.botsSkillSyncPlan,
+      concurrency,
+    }),
+    skillSyncApply: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:skill-sync-apply",
+      tag: WS_METHODS.botsSkillSyncApply,
+      concurrency,
+    }),
+    skillSyncRestore: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:skill-sync-restore",
+      tag: WS_METHODS.botsSkillSyncRestore,
+      concurrency,
+    }),
+    skillSyncRevert: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:skill-sync-revert",
+      tag: WS_METHODS.botsSkillSyncRevert,
+      concurrency,
+    }),
+    /** Which version a skill keeps and whether a copy changed; read on every visit, as disk may change. */
+    skillSyncState: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:skill-sync-state",
+      tag: WS_METHODS.botsSkillSyncState,
+      staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
+    }),
     /** `MEMORY.md` or one note, read on every visit: the bot writes them between visits. */
     memory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:memory",

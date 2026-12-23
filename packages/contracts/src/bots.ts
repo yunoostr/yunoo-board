@@ -404,7 +404,15 @@ const SkillSyncStatus = Schema.Literals(["synced", "modified", "missing"]);
 export const SkillSyncState = Schema.Struct({
   kept: Schema.String,
   keptStatus: SkillSyncStatus,
-  copies: Schema.Array(Schema.Struct({ path: Schema.String, status: SkillSyncStatus })),
+  /** When a changed version was last written, outside Yunoo. */
+  keptChangedAt: Schema.NullOr(Schema.String),
+  copies: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      status: SkillSyncStatus,
+      changedAt: Schema.NullOr(Schema.String),
+    }),
+  ),
   syncedAt: Schema.String,
 });
 export type SkillSyncState = typeof SkillSyncState.Type;

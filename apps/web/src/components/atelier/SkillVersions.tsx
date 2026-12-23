@@ -1,0 +1,541 @@
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import type {
+  Bot,
+  BotSkillName,
+  EnvironmentId,
+  SkillSyncPlan,
+  SkillSyncState,
+  SkillVersion,
+} from "@yunoo/contracts";
+import { pickSkillVersion } from "@yunoo/shared/skillPlan";
+import { T, useGT, useLocale, useMessages } from "gt-react";
+import { FolderIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+
+import { botEnvironment, useSkillContent, useSkillSyncState } from "~/state/bots";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { StillBotAvatar } from "../bots/BotAvatar";
+import { ClaudeAI, OpenAI } from "../Icons";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../ui/dialog";
+import { Radio, RadioGroup } from "../ui/radio-group";
+import { toastManager } from "../ui/toast";
+import { fileVersions, useSourceLabels } from "./skillPresentation";
+
+/** One version as the page names it: whose it is, who gets it, its picture. */
+export type VersionRow = {
+  readonly version: SkillVersion;
+  readonly name: string;
+  readonly use: string;
+  readonly icon: ReactNode;
+};
+
+const fileOf = (version: SkillVersion) => version.realPath ?? version.path;
+const segments = (file: string) => file.split(/[\\/]/);
+/** `<project>/.claude/skills/<name>/SKILL.md`: the project folder, with `depth` parents. */
+const projectName = (file: string, depth: number) => segments(file).slice(-5 - depth, -4).join("/");
+
+/** One row per file, however many places it is found at, named the same way everywhere. */
+export function useVersionRows(
+  versions: ReadonlyArray<SkillVersion>,
+  environmentId: EnvironmentId,
+  bots: ReadonlyMap<string, Bot>,
+): ReadonlyArray<VersionRow> {
+  const gt = useGT();
+  const sourceLabels = useSourceLabels();
+  // Outside a project and a bot's own folder, which version each agent's bots get.
+  const shared = versions.filter((version) => version.botId === undefined);
+  const claude = pickSkillVersion(shared, { agent: "claude", botId: null, projectRoot: null });
+  const codex = pickSkillVersion(shared, { agent: "codex", botId: null, projectRoot: null });
+  const rows = fileVersions(versions);
+  const projects = rows.filter((version) => version.origin === "project");
+  // Two projects in folders of the same name: the parent folders tell them apart.
+  const depthOf = (file: string) => {
+    let depth = 0;
+    while (
+      depth < segments(file).length - 5 &&
+      projects.some(
+        (other) =>
+          other.path !== file && projectName(other.path, depth) === projectName(file, depth),
+      )
+    ) {
+      depth += 1;
+    }
+    return depth;
+  };
+  return rows.map((version) => {
+    const bot = version.botId === undefined ? undefined : bots.get(version.botId);
+    const forClaude = claude !== undefined && fileOf(claude) === fileOf(version);
+    const forCodex = codex !== undefined && fileOf(codex) === fileOf(version);
+    const name =
+      version.origin === "project"
+        ? projectName(version.path, depthOf(version.path))
+        : version.botId !== undefined
+          ? (bot?.name ?? sourceLabels.bot)
+          : version.origin === "claude"
+            ? "Claude Code"
+            : (sourceLabels[version.origin as keyof typeof sourceLabels] ?? version.origin);
+    const use =
+      version.broken !== undefined
+        ? gt`Cannot be read`
+        : version.origin === "project"
+          ? gt`For every bot, in this project`
+          : version.botId !== undefined
+            ? gt`For ${{ name }} only`
+            : forClaude && forCodex
+              ? gt`For your bots on Claude and Codex`
+              : forClaude
+                ? gt`For your bots on Claude`
+                : forCodex
+                  ? gt`For your bots on Codex`
+                  : gt`Not used by your bots`;
+    const icon =
+      bot !== undefined ? (
+        <StillBotAvatar environmentId={environmentId} bot={bot} size={30} />
+      ) : version.origin === "codex" ? (
+        <OpenAI aria-hidden />
+      ) : version.origin === "claude" || version.origin === "plugin" ? (
+        <ClaudeAI aria-hidden />
+      ) : (
+        <FolderIcon aria-hidden className="text-muted-foreground" />
+      );
+    return { version, name, use, icon };
+  });
+}
+
+function RowIcon(props: { readonly children: ReactNode }) {
+  return (
+    <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full border bg-card [&>svg]:size-4">
+      {props.children}
+    </span>
+  );
+}
+
+const rowFor = (rows: ReadonlyArray<VersionRow>, path: string) =>
+  rows.find((row) => row.version.path === path || fileOf(row.version) === path);
+
+/** A SKILL.md shown whole in a column, with the folder's other files under it. */
+function VersionText(props: { readonly environmentId: EnvironmentId; readonly path: string }) {
+  const gt = useGT();
+  const content = useSkillContent(props.environmentId, props.path);
+  if (content.data === null) {
+    return <p className="text-sm text-muted-foreground">{content.error ?? gt`Loading…`}</p>;
+  }
+  const others = content.data.files.filter((file) => file !== "SKILL.md");
+  return (
+    <>
+      <pre className="font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+        {content.data.text}
+      </pre>
+      {others.length === 0 ? null : (
+        <ul className="mt-4 border-t pt-3 font-mono text-xs text-muted-foreground">
+          {others.map((file) => (
+            <li key={file} className="truncate">
+              {file}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** The versions side by side; the one picked goes to the confirmation. */
+function CompareVersions(props: {
+  readonly name: string;
+  readonly rows: ReadonlyArray<VersionRow>;
+  readonly environmentId: EnvironmentId;
+  readonly initial: string;
+  /** The versions changed outside Yunoo since one was kept: keeping one keeps that change. */
+  readonly changed: ReadonlyArray<string>;
+  readonly onClose: () => void;
+  readonly onKeep: (row: VersionRow) => void;
+}) {
+  const gt = useGT();
+  const [picked, setPicked] = useState(props.initial);
+  const row = rowFor(props.rows, picked);
+  const others = props.rows.length - 1;
+  return (
+    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
+      <DialogPopup className="sm:max-w-[min(1200px,calc(100vw-4rem))]">
+        <DialogHeader>
+          <DialogTitle>{gt`Keep one version of ${{ name: props.name }}`}</DialogTitle>
+          <DialogDescription>
+            {gt`The one you keep replaces the ${{ count: others }} others. Then a change is copied everywhere.`}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          <RadioGroup
+            value={picked}
+            onValueChange={(value) => typeof value === "string" && setPicked(value)}
+            aria-label={gt`Version to keep`}
+            className="grid auto-cols-fr grid-flow-col gap-4 overflow-x-auto"
+          >
+            {props.rows.map((option) => (
+              <label
+                key={option.version.path}
+                data-picked={option.version.path === picked || undefined}
+                className="flex min-h-[420px] min-w-[240px] cursor-pointer flex-col rounded-2xl border has-focus-visible:ring-2 has-focus-visible:ring-ring data-picked:border-primary"
+              >
+                <span className="flex items-center gap-3 border-b px-4 py-3">
+                  <RowIcon>{option.icon}</RowIcon>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{option.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {props.changed.includes(option.version.path)
+                        ? gt`Changed outside Yunoo`
+                        : option.use}
+                    </span>
+                  </span>
+                  <Radio value={option.version.path} />
+                </span>
+                <span className="block min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                  <VersionText environmentId={props.environmentId} path={option.version.path} />
+                </span>
+              </label>
+            ))}
+          </RadioGroup>
+        </DialogPanel>
+        <DialogFooter>
+          <Button variant="ghost" onClick={props.onClose}>
+            <T>Cancel</T>
+          </Button>
+          <Button disabled={row === undefined} onClick={() => row && props.onKeep(row)}>
+            {row !== undefined && props.changed.includes(row.version.path)
+              ? gt`Keep this change`
+              : gt`Keep the one from ${{ name: row?.name ?? "" }}`}
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+/** Names every folder that is about to be replaced; a file git tracks may be left aside. */
+function ConfirmReplace(props: {
+  readonly name: BotSkillName;
+  readonly keep: VersionRow;
+  readonly rows: ReadonlyArray<VersionRow>;
+  readonly environmentId: EnvironmentId;
+  readonly onBack: () => void;
+  readonly onDone: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const planOf = useAtomCommand(botEnvironment.skillSyncPlan, { reportFailure: false });
+  const apply = useAtomCommand(botEnvironment.skillSyncApply, { reportFailure: false });
+  const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
+  const [plan, setPlan] = useState<SkillSyncPlan | null>(null);
+  const [skip, setSkip] = useState<ReadonlyArray<string>>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const { environmentId, name } = props;
+  const keep = props.keep.version.path;
+  useEffect(() => {
+    let live = true;
+    void planOf({ environmentId, input: { name, keep } }).then((result) => {
+      if (!live) return;
+      if (result._tag === "Success") setPlan(result.value);
+      else setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`);
+    });
+    return () => {
+      live = false;
+    };
+  }, [planOf, environmentId, name, keep, m, gt]);
+  const count = (plan?.copies.length ?? 0) - skip.length;
+  const replace = async () => {
+    setPending(true);
+    const result = await apply({ environmentId, input: { name, keep, skip } });
+    setPending(false);
+    if (result._tag !== "Success") {
+      setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
+      return;
+    }
+    const { replaced, failed } = result.value;
+    toastManager.add({
+      type: failed.length === 0 ? "success" : "warning",
+      title: gt`${{ count: replaced.length }} files replaced.`,
+      description:
+        failed.length === 0
+          ? undefined
+          : gt`Could not write: ${{ paths: failed.map((copy) => copy.path).join(", ") }}`,
+      actionProps: {
+        children: gt`Undo`,
+        onClick: () => void revert({ environmentId, input: { name } }),
+      },
+    });
+    props.onDone();
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && props.onBack()}>
+      <DialogPopup className="sm:max-w-[560px]">
+        <DialogHeader>
+          <DialogTitle>{gt`Replace ${{ count }} files?`}</DialogTitle>
+          <DialogDescription>
+            {gt`The version from ${{ name: props.keep.name }} takes their place.`}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          {plan === null ? (
+            <p className="text-sm text-muted-foreground">{error ?? gt`Loading…`}</p>
+          ) : (
+            <ul>
+              {plan.copies.map((copy) => {
+                const row = rowFor(props.rows, copy.path);
+                const left = skip.includes(copy.path);
+                return (
+                  <li key={copy.path} className="flex items-start gap-3 border-b py-3 last:border-b-0">
+                    <RowIcon>{row?.icon ?? <FolderIcon aria-hidden />}</RowIcon>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">
+                        {gt`The version from ${{ name: row?.name ?? copy.origin }}`}
+                      </span>
+                      <span className="block font-mono text-xs break-all text-muted-foreground">
+                        {copy.path}
+                      </span>
+                      {copy.gitTracked ? (
+                        <label className="mt-2 flex items-center gap-2 text-xs text-warning-foreground">
+                          <Checkbox
+                            checked={!left}
+                            onCheckedChange={(checked) =>
+                              setSkip((now) =>
+                                checked
+                                  ? now.filter((path) => path !== copy.path)
+                                  : [...now, copy.path],
+                              )
+                            }
+                          />
+                          <T>Git tracks this file in its project. Replace it anyway.</T>
+                        </label>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
+              {plan.leftAside.map((copy) => (
+                <li key={copy.path} className="border-b py-3 text-sm text-muted-foreground last:border-b-0">
+                  {gt`Left as it is, Yunoo does not write there: ${{ path: copy.path }}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-4 text-sm text-muted-foreground">
+            <T>Yunoo keeps a copy of the old files. You can go back from the skill's page.</T>
+          </p>
+          {plan !== null && error !== null ? (
+            <p role="alert" className="mt-3 text-sm text-destructive-foreground">
+              {error}
+            </p>
+          ) : null}
+        </DialogPanel>
+        <DialogFooter>
+          <Button variant="ghost" onClick={props.onBack}>
+            <T>Back</T>
+          </Button>
+          <Button disabled={plan === null || count === 0 || pending} onClick={() => void replace()}>
+            <T>Replace</T>
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+const changedPaths = (sync: SkillSyncState) => [
+  ...(sync.keptStatus === "synced" ? [] : [sync.kept]),
+  ...sync.copies.filter((copy) => copy.status !== "synced").map((copy) => copy.path),
+];
+
+/**
+ * The versions of a name: each in its place until one is kept, then the one kept everywhere,
+ * or the one changed outside Yunoo with a way to put the kept one back.
+ */
+export function SkillVersions(props: {
+  readonly name: BotSkillName;
+  readonly versions: ReadonlyArray<SkillVersion>;
+  readonly environmentId: EnvironmentId;
+  readonly bots: ReadonlyMap<string, Bot>;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useLocale();
+  const rows = useVersionRows(props.versions, props.environmentId, props.bots);
+  const sync = useSkillSyncState(props.environmentId, props.name).data;
+  const restore = useAtomCommand(botEnvironment.skillSyncRestore, { reportFailure: false });
+  const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
+  const [comparing, setComparing] = useState<string | null>(null);
+  const [keeping, setKeeping] = useState<VersionRow | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const changed = sync === null ? [] : changedPaths(sync);
+  const kept = sync === null ? undefined : rowFor(rows, sync.kept);
+  const run = async (command: typeof restore) => {
+    setError(null);
+    const result = await command({ environmentId: props.environmentId, input: { name: props.name } });
+    if (result._tag !== "Success") {
+      setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
+    } else if (result.value.failed.length > 0) {
+      setError(
+        gt`Could not write: ${{ paths: result.value.failed.map((copy) => copy.path).join(", ") }}`,
+      );
+    }
+  };
+  const statusOf = (row: VersionRow) => {
+    const path = row.version.path;
+    const status =
+      sync === null
+        ? "synced"
+        : path === sync.kept
+          ? sync.keptStatus
+          : (sync.copies.find((copy) => copy.path === path)?.status ?? "synced");
+    return status;
+  };
+
+  let body: ReactNode;
+  if (sync === null || kept === undefined) {
+    body = (
+      <>
+        <h2 className="mb-2 text-base font-semibold">
+          {gt`${{ count: rows.length }} versions, each in its place`}
+        </h2>
+        <ul>
+          {rows.map((row) => (
+            <li key={row.version.path} className="flex items-center gap-3 border-b py-3">
+              <RowIcon>{row.icon}</RowIcon>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.name}</span>
+              <span className="shrink-0 text-end text-sm text-muted-foreground">{row.use}</span>
+            </li>
+          ))}
+        </ul>
+        <Button
+          variant="outline"
+          className="mt-4"
+          onClick={() => setComparing(rows[0]?.version.path ?? null)}
+        >
+          <T>Keep one version</T>
+        </Button>
+      </>
+    );
+  } else if (changed.length === 0) {
+    const copies = sync.copies.flatMap((copy) => rowFor(rows, copy.path)?.name ?? []);
+    body = (
+      <>
+        <h2 className="mb-2 text-base font-semibold">
+          <T>One version</T>
+        </h2>
+        <div className="flex items-center gap-3 border-b py-3">
+          <RowIcon>{kept.icon}</RowIcon>
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="font-medium">{gt`The one from ${{ name: kept.name }}`}</span>
+            <span className="text-muted-foreground">
+              {gt`, copied for ${{ names: new Intl.ListFormat(locale).format(copies) }}`}
+            </span>
+          </span>
+          <span className="shrink-0 text-sm text-muted-foreground">
+            <T>Up to date everywhere</T>
+          </span>
+        </div>
+        <Button variant="link" className="mt-3 px-0" onClick={() => void run(revert)}>
+          {gt`Go back to the ${{ count: rows.length }} versions`}
+        </Button>
+      </>
+    );
+  } else {
+    const first = rowFor(rows, changed[0] ?? "");
+    const changedAt =
+      sync.kept === changed[0]
+        ? sync.keptChangedAt
+        : (sync.copies.find((copy) => copy.path === changed[0])?.changedAt ?? null);
+    const date =
+      changedAt === null
+        ? null
+        : new Date(changedAt).toLocaleDateString(locale, { day: "numeric", month: "long" });
+    body = (
+      <>
+        <h2 className="mb-1 text-base font-semibold">
+          <T>A version changed</T>
+        </h2>
+        <p className="mb-2 text-sm text-warning-foreground">
+          {date === null
+            ? gt`The version from ${{ name: first?.name ?? "" }} changed outside Yunoo. It is no longer the one you kept.`
+            : gt`The version from ${{ name: first?.name ?? "" }} changed outside Yunoo on ${{ date }}. It is no longer the one you kept.`}
+        </p>
+        <ul>
+          {rows.map((row) => {
+            const status = statusOf(row);
+            return (
+              <li key={row.version.path} className="flex items-center gap-3 border-b py-3">
+                <RowIcon>{row.icon}</RowIcon>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.name}</span>
+                <span
+                  className={
+                    status === "synced"
+                      ? "shrink-0 text-end text-sm text-muted-foreground"
+                      : "shrink-0 text-end text-sm text-warning-foreground"
+                  }
+                >
+                  {status === "modified" ? gt`Changed` : status === "missing" ? gt`Missing` : row.use}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-4 flex gap-2">
+          <Button onClick={() => void run(restore)}>
+            <T>Put the kept version back</T>
+          </Button>
+          <Button variant="ghost" onClick={() => setComparing(changed[0] ?? null)}>
+            <T>Compare</T>
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <section>
+      {body}
+      {error === null ? null : (
+        <p role="alert" className="mt-3 text-sm text-destructive-foreground">
+          {error}
+        </p>
+      )}
+      {comparing === null ? null : (
+        <CompareVersions
+          name={props.name}
+          rows={rows}
+          environmentId={props.environmentId}
+          initial={comparing}
+          changed={changed}
+          onClose={() => setComparing(null)}
+          onKeep={(row) => {
+            setComparing(null);
+            setKeeping(row);
+          }}
+        />
+      )}
+      {keeping === null ? null : (
+        <ConfirmReplace
+          name={props.name}
+          keep={keeping}
+          rows={rows}
+          environmentId={props.environmentId}
+          onBack={() => {
+            setComparing(keeping.version.path);
+            setKeeping(null);
+          }}
+          onDone={() => setKeeping(null)}
+        />
+      )}
+    </section>
+  );
+}
