@@ -1,5 +1,7 @@
 import type { EnvironmentInboxItem, InboxItemRef } from "@yunoo/client-runtime/state/inbox";
 import {
+  AutomationId,
+  type AutomationInboxItem,
   BotMessageId,
   EnvironmentId,
   type InboxItem,
@@ -15,6 +17,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   adjacentInboxItem,
+  inboxPage,
   isInboxItemWaiting,
   selectedInboxItem,
   waitingIssuePlan,
@@ -125,5 +128,43 @@ describe("requests hidden behind a more urgent one of their ticket", () => {
     expect(isInboxItemWaiting(inbox, ref(mac, "plan"))).toBe(true);
     expect(isInboxItemWaiting({ items: inbox.items, hidden: [] }, ref(mac, "plan"))).toBe(false);
     expect(isInboxItemWaiting(inbox, ref(vps, "plan"))).toBe(false);
+  });
+});
+
+describe("inboxPage", () => {
+  const approval = (id: string, createdAt: string): AutomationInboxItem => ({
+    id,
+    automationId: AutomationId.make("auto-1"),
+    automationName: "Doublons d'issues",
+    runId: "run-1",
+    step: "ok",
+    createdAt,
+    doneAt: null,
+    kind: "approval",
+    question: "Fermer VEL-55 ?",
+    approveLabel: "Fermer VEL-55",
+    refuseLabel: "Garder les deux",
+    deadline: null,
+    outcome: null,
+  });
+
+  it("mixes the threads' items and the automations' requests, newest first", () => {
+    const page = inboxPage(
+      [onMac(question("q1"))],
+      [
+        { environmentId: vps, item: approval("run-1:ok", "2026-12-10T10:00:00.000Z") },
+        { environmentId: mac, item: approval("run-2:ok", "2026-12-10T08:00:00.000Z") },
+      ],
+      "createdAt",
+    );
+    expect(page.map((entry) => [entry.source, entry.environmentId, entry.item.id])).toEqual([
+      ["automation", vps, "run-1:ok"],
+      ["thread", mac, "q1"],
+      ["automation", mac, "run-2:ok"],
+    ]);
+    expect(adjacentInboxItem(page, { environmentId: mac, id: "q1" }, 1)?.item.id).toBe("run-2:ok");
+    expect(selectedInboxItem(page, { environmentId: mac, id: "run-1:ok" })?.environmentId).toBe(
+      vps,
+    );
   });
 });

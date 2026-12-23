@@ -107,19 +107,20 @@ export function BotPanel(props: { readonly threadRef: ScopedThreadRef; readonly 
             empty(gt`Nothing from ${{ name: bot.name }} waits for you.`)
           ) : (
             <InboxList
-              entries={content.inbox}
+              entries={content.inbox.map((entry) => ({ ...entry, source: "thread" as const }))}
               selected={null}
               done={false}
               showEnvironment={false}
               botFor={() => bot}
               botName={() => bot.name}
               othersCount={0}
-              onOpen={({ item }) =>
+              onOpen={(entry) => {
+                if (entry.source !== "thread") return;
                 void navigate({
                   to: "/$environmentId/$threadId",
-                  params: { environmentId, threadId: item.threadId },
-                })
-              }
+                  params: { environmentId, threadId: entry.item.threadId },
+                });
+              }}
             />
           )
         ) : issueCount === 0 ? (
