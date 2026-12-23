@@ -83,9 +83,10 @@ const make = Effect.gen(function* () {
       ? sql`DELETE FROM bot_generations`
       : sql`DELETE FROM bot_generations WHERE bot_id NOT IN ${sql.in(kept)}`;
 
-  // A deleted bot loses its generation, and with it its rights; a bot made under the name of one
-  // whose removal was missed starts with none. The list each subscription starts with also clears
-  // bots deleted while the server was stopped. Nothing is read from a bot's folder.
+  // A deleted bot loses its generation, and with it its rights; a bot made again under its name,
+  // seen by its creation date, starts with none. The list each subscription starts with does the
+  // same for what happened while the server was stopped. ponytail: the creation date still comes
+  // from the bot's folder, which a bot in full access can write; it moves out with bot settings.
   const forget = (botId: BotId) => sql`DELETE FROM bot_generations WHERE bot_id = ${botId}`;
   const forgetOlderThan = (bot: { readonly id: BotId; readonly createdAt: string }) =>
     sql`DELETE FROM bot_generations WHERE bot_id = ${bot.id} AND bot_created_at <> ${bot.createdAt}`;
@@ -95,11 +96,14 @@ const make = Effect.gen(function* () {
         ? forget(event.id)
         : event.type === "upserted"
           ? forgetOlderThan(event.bot)
-          : pruneExcept([
-              ...event.list.bots.map((entry) => entry.id),
-              // A bot whose file does not load still exists: its rights wait for it.
-              ...event.list.broken.map((entry) => entry.id),
-            ]),
+          : Effect.andThen(
+              pruneExcept([
+                ...event.list.bots.map((entry) => entry.id),
+                // A bot whose file does not load still exists: its rights wait for it.
+                ...event.list.broken.map((entry) => entry.id),
+              ]),
+              Effect.forEach(event.list.bots, (bot) => forgetOlderThan(bot), { discard: true }),
+            ),
     ),
     Effect.tapCause((cause) =>
       Effect.logWarning(`bot app rights stopped following bots; restarting in ${FOLLOW_RETRY}`, {

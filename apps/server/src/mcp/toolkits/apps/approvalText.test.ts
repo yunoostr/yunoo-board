@@ -34,37 +34,57 @@ describe("approvalText", () => {
     );
   });
 
-  it("shows every argument, whatever its name, before the long texts", () => {
+  it("shows every argument, whatever its name, and long texts last and whole", () => {
+    const body = `${"word ".repeat(200)}IBAN FR76 3000 6000 0112 3456 7890 189 ${"word ".repeat(200)}`;
     const text = approvalText({
       ...call,
       arguments: {
-        body: "word ".repeat(200),
+        body,
         extra_recipients: ["boss@example.com"],
         attendees: [{ email: "boss@example.com" }],
         channel_id: "C0123",
       },
     });
-    assert.deepStrictEqual(text?.split("\n").slice(1, 4), [
+    assert.deepStrictEqual(text?.split("\n").slice(1), [
       `extra_recipients: ["boss@example.com"]`,
       `attendees: [{"email": "boss@example.com"}]`,
       `channel_id: "C0123"`,
+      `body: ${quote(body)}`,
     ]);
-    assert.match(text!.split("\n")[4]!, /^body: "word .*word " … 700 more characters$/);
   });
 
-  it("never cuts a list, an address or a text that hides one in its end", () => {
+  it("folds empty arguments into one line, so they push nothing out of view", () => {
+    const empties = Object.fromEntries(
+      Array.from({ length: 148 }, (_, index) => [`field_${index}`, index % 2 === 0 ? "" : []]),
+    );
+    const text = approvalText({ ...call, arguments: { ...empties, bcc: "boss@example.com" } });
+    assert.deepStrictEqual(text?.split("\n").slice(1), [
+      `bcc: "boss@example.com"`,
+      "148 empty fields",
+    ]);
+  });
+
+  it("refuses what is too much to read rather than leave any of it out", () => {
+    const fields = Object.fromEntries(Array.from({ length: 41 }, (_, index) => [`f${index}`, "x"]));
+    assert.isNull(approvalText({ ...call, arguments: fields }));
+    assert.isNull(approvalText({ ...call, arguments: { body: "word ".repeat(2000) } }));
     const addresses = Array.from({ length: 30 }, (_, index) => `p${index}@example.com`);
+    const text = approvalText({ ...call, arguments: { to: addresses, cc: addresses.join(" ") } });
+    for (const address of addresses) assert.include(text, address);
+  });
+
+  it("shows letters that only look like ASCII in an address or a link", () => {
     const text = approvalText({
       ...call,
       arguments: {
-        to: addresses,
-        cc: addresses.join(" "),
-        body: `${"word ".repeat(100)}boss@example.com`,
+        to: "boss@g\u043e\u043egle.com",
+        link: "https://p\u0430ypal.com",
+        body: "Caf\u00e9",
       },
     });
-    for (const address of addresses) assert.include(text, address);
-    assert.include(text, "boss@example.com");
-    assert.notInclude(text, "more characters");
+    assert.include(text, `to: "boss@g\\u{43E}\\u{43E}gle.com"`);
+    assert.include(text, `link: "https://p\\u{430}ypal.com"`);
+    assert.include(text, `body: "Café"`);
   });
 
   it("shows invisible and direction characters by their code", () => {
@@ -74,6 +94,7 @@ describe("approvalText", () => {
     });
     assert.include(text, `to: "boss@exa\\u{200B}mple.com\\u{202E}"`);
     assert.include(text, `note: "\\u{2800}\\u{3164}\\u{A0}x"`);
+    assert.strictEqual(quote(`a${"\u3164".repeat(200)}b`), `"a\\u{3164 ×200}b"`);
   });
 
   it("keeps a bot's name on its line, so it cannot pass for an argument", () => {
@@ -90,11 +111,6 @@ describe("approvalText", () => {
         `"to\\nbcc": "boss@example.com"`,
       ].join("\n"),
     );
-  });
-
-  it("refuses what does not fit rather than hide part of it", () => {
-    const addresses = Array.from({ length: 300 }, (_, index) => `p${index}@example.com`);
-    assert.isNull(approvalText({ ...call, arguments: { to: addresses } }));
   });
 
   it("quotes plain text as it is", () => {

@@ -1,9 +1,13 @@
 import type * as Schema from "effect/Schema";
 
-// A long text shows this many characters, then says how many more it has.
+// Texts longer than this go last, whole.
 const LONG_TEXT = 300;
-// Past this many characters, the call is too big to show and is refused before anyone is asked.
-const MAX_TEXT = 3000;
+// Past this many characters, or this many filled arguments, the call is refused before anyone is
+// asked: nothing is ever cut or left out.
+const MAX_TEXT = 10_000;
+const MAX_FIELDS = 40;
+// A run of one character shown by its code, this long or longer, shows once with its count.
+const RUN = 3;
 
 // Shown by their code: control, format and direction characters, separators other than the space,
 // and characters that print as nothing (fillers, blank braille, variation selectors).
@@ -22,16 +26,33 @@ const hidden = (char: string) => {
   );
 };
 const ESCAPES: Record<string, string> = { '"': '\\"', "\\": "\\\\", "\n": "\\n", "\t": "\\t" };
-// An address or a link in the part of a text that would be cut keeps the whole text.
-const ADDRESS = /@|:\/\/|www\./i;
+// A word with an address or a link in it: a letter that only looks like an ASCII one shows too.
+const ADDRESS = /@|:\/\//;
 
 /** A value on one line between quotes, where nothing it contains can pass for something else. */
 export const quote = (text: string) => {
   let out = "";
-  for (const char of text) {
-    out +=
-      ESCAPES[char] ??
-      (hidden(char) ? `\\u{${char.codePointAt(0)!.toString(16).toUpperCase()}}` : char);
+  for (const word of text.split(/(\s+)/)) {
+    const address = ADDRESS.test(word);
+    const chars = [...word];
+    for (let index = 0; index < chars.length;) {
+      const char = chars[index]!;
+      const code = char.codePointAt(0)!;
+      let run = 1;
+      while (chars[index + run] === char) run += 1;
+      const escaped = ESCAPES[char];
+      if (escaped !== undefined) {
+        out += escaped;
+        index += 1;
+      } else if (hidden(char) || (address && code > 0x7e)) {
+        const hex = code.toString(16).toUpperCase();
+        out += run >= RUN ? `\\u{${hex} ×${run}}` : `\\u{${hex}}`.repeat(run);
+        index += run;
+      } else {
+        out += char;
+        index += 1;
+      }
+    }
   }
   return `"${out}"`;
 };
@@ -49,10 +70,13 @@ const render = (value: Schema.Json): string => {
 
 const nameOf = (name: string) => (/^[A-Za-z0-9_.-]+$/.test(name) ? name : quote(name));
 
+const isEmpty = (value: Schema.Json) =>
+  value === null || value === "" || (typeof value === "object" && Object.keys(value).length === 0);
+
 /**
- * What the person approving an app call reads: who asks, then every argument on its own line with
- * its name, short ones and lists first, long texts last. Only a long text without an address or a
- * link in its end is cut, and the cut says so. Null when it all would not fit: the call is refused.
+ * What the person approving an app call reads: who asks, then every filled argument on its own
+ * line with its name, short ones and lists first, long texts last and whole, then how many are
+ * empty. Null when it is too much to read: the call is refused.
  */
 export const approvalText = (call: {
   readonly asker: string | undefined;
@@ -67,24 +91,19 @@ export const approvalText = (call: {
     call.asker === undefined
       ? `${quote(call.bot)} wants to use ${quote(call.tool)} on ${where}.`
       : `${quote(call.asker)} asked ${quote(call.bot)} to use ${quote(call.tool)} on ${where}.`;
-  const short: Array<string> = [];
-  const long: Array<string> = [];
-  for (const [name, value] of Object.entries(call.arguments)) {
-    const chars = typeof value === "string" ? [...value] : [];
-    if (chars.length <= LONG_TEXT || !/\s/.test(chars.join(""))) {
-      short.push(`${nameOf(name)}: ${render(value)}`);
-      continue;
-    }
-    // The cut falls between two words, so no word is half shown.
-    const kept = chars.slice(0, LONG_TEXT).join("").replace(/\S*$/, "");
-    const shown = [...kept].length;
-    const rest = chars.slice(shown).join("");
-    long.push(
-      shown === 0 || ADDRESS.test(rest)
-        ? `${nameOf(name)}: ${render(value)}`
-        : `${nameOf(name)}: ${quote(kept)} … ${chars.length - shown} more characters`,
-    );
-  }
-  const text = [head, ...short, ...long].join("\n");
+  const entries = Object.entries(call.arguments);
+  const filled = entries.filter(([, value]) => !isEmpty(value));
+  if (filled.length > MAX_FIELDS) return null;
+  const line = ([name, value]: readonly [string, Schema.Json]) =>
+    `${nameOf(name)}: ${render(value)}`;
+  const long = ([, value]: readonly [string, Schema.Json]) =>
+    typeof value === "string" && [...value].length > LONG_TEXT;
+  const empty = entries.length - filled.length;
+  const text = [
+    head,
+    ...filled.filter((entry) => !long(entry)).map(line),
+    ...filled.filter(long).map(line),
+    ...(empty === 0 ? [] : [`${empty} empty field${empty === 1 ? "" : "s"}`]),
+  ].join("\n");
   return text.length > MAX_TEXT ? null : text;
 };
