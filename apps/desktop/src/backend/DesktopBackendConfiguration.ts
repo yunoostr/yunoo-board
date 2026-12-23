@@ -565,6 +565,8 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       // Packaged builds have a separate cache; --require prevents cache settings leaking to provider subprocesses.
       args: [
         ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
+        // SIGUSR1 would open Node's inspector to any program of the same user.
+        "--disable-sigusr1",
         environment.backendEntryPath,
         "--bootstrap-fd",
         "3",
@@ -752,7 +754,7 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
   const command =
     runtime.kind === "executable"
       ? [runtime.entryPath]
-      : [runtime.nodePath, runtime.linuxEntryPath];
+      : [runtime.nodePath, "--disable-sigusr1", runtime.linuxEntryPath];
 
   return {
     ...baseConfig,

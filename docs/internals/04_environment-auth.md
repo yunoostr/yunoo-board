@@ -153,3 +153,26 @@ also serves the files that page loads (styles, scripts, images, media, fonts and
 the page's own folder and the folders below it. It serves no hidden file, and no file that a link
 in that folder points to outside it. Because `filesystem:read` is checked only at mint time, an
 issued URL remains valid until it expires even if the session or grant is revoked.
+
+## Secrets and programs of the same user
+
+The Composio key opens every app the user connected to Composio
+([`ComposioKeyStore.ts`](../../apps/server/src/composio/ComposioKeyStore.ts)). On macOS it lives in
+the keychain, in an item tied to the code signature of the program that wrote it: updates of the
+same signed program keep access, and another program, the `security` command included, is refused
+without a prompt. When the keychain is locked or missing, as on a Mac nobody is logged in to, the
+key goes to the server's secret files instead and moves into the keychain at the next read that can
+write it, leaving no copy. On Windows and Linux it always lives in those files (mode 600 in a 700
+directory): their vaults hand a secret to any program of the session, so they would protect it no
+better. The key never goes into a log, a settings backup or an environment variable.
+
+None of this is a boundary against a program of the same OS user that sets out to get the key, and
+agent commands run as that user. What the server does close:
+
+- It starts with `--disable-sigusr1` (desktop backend, the `yunoo` executable and WSL), so a
+  signal no longer opens Node's inspector to any program of that user.
+- It removes its own secrets (`YUNOO_DEV_AUTH_TOKEN`, `YUNOO_EXPO_ACCESS_TOKEN`) from the
+  environment its children inherit, and reads them from a snapshot.
+
+In development the keychain item belongs to the Node binary, so any Node script of that user reads
+it.
