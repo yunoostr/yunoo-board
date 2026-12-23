@@ -23,4 +23,16 @@ export default Effect.gen(function* () {
       failing_since TEXT NOT NULL
     ) WITHOUT ROWID
   `;
+  // What a workflow created, a TypeScript one an automation started included: it starts no
+  // automation either. Kept a while, then let go.
+  yield* sql`
+    CREATE TABLE automation_made (
+      url TEXT PRIMARY KEY NOT NULL,
+      made_at TEXT NOT NULL
+    ) WITHOUT ROWID
+  `;
+  // The tracker's date of the item an intent noted, for when that item is gone; and when the
+  // step last tried to write, so an old try hides nothing new.
+  yield* sql`ALTER TABLE automation_intents ADD COLUMN after_at TEXT`;
+  yield* sql`ALTER TABLE automation_intents ADD COLUMN attempted_at TEXT`;
 });

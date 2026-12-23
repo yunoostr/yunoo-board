@@ -300,6 +300,19 @@ export const subjectReference = (what: string, subject: SubjectInput) => {
   throw new Error(`${what} takes ${SUBJECT_EXAMPLE}.`);
 };
 
+/**
+ * Told of each issue or pull request a workflow makes, where something keeps them: automations
+ * do, so nothing a workflow made starts one.
+ */
+export class WorkflowCreations extends Context.Service<
+  WorkflowCreations,
+  { readonly made: (url: string) => Effect.Effect<void> }
+>()("yunoo/workflows/WorkflowForge/WorkflowCreations") {}
+
+/** Says what a workflow made, when something keeps it. */
+export const madeBy = (creations: Option.Option<WorkflowCreations["Service"]>, url: string) =>
+  Option.isSome(creations) ? creations.value.made(url) : Effect.void;
+
 export class WorkflowForge extends Context.Service<
   WorkflowForge,
   {
@@ -344,8 +357,10 @@ export class WorkflowForge extends Context.Service<
       readonly listPage: (
         query: PullRequestQuery & { readonly cursors?: PullRequestListCursors | undefined },
       ) => Effect.Effect<PullRequestPage, WorkflowForgeError>;
-      /** Whether every host of the project lists pull requests newest created first. */
-      readonly listsByCreation: (project: string) => Effect.Effect<boolean, WorkflowForgeError>;
+      /** The project's hosts that cannot list pull requests newest created first. */
+      readonly notListingByCreation: (
+        project: string,
+      ) => Effect.Effect<ReadonlyArray<string>, WorkflowForgeError>;
       readonly read: (
         pullRequest: PullRequestAddress,
       ) => Effect.Effect<PullRequestDetail, WorkflowForgeError>;
@@ -400,7 +415,7 @@ export const unavailable = WorkflowForge.of({
   pullRequests: {
     list: missing("Pull requests"),
     listPage: missing("Pull requests"),
-    listsByCreation: missing("Pull requests"),
+    notListingByCreation: missing("Pull requests"),
     read: missing("Pull requests"),
     comment: missing("Pull requests"),
     comments: missing("Pull requests"),
@@ -415,6 +430,7 @@ export const layer = Layer.effect(
     const issues = yield* IssueService.IssueService;
     const pullRequests = yield* PullRequestService.PullRequestService;
     const projects = yield* ProjectService.ProjectService;
+    const creations = yield* Effect.serviceOption(WorkflowCreations);
 
     const projectIdOf = Effect.fn("WorkflowForge.projectIdOf")(function* (project: string) {
       if (!isProjectPath(project)) return ProjectId.make(project);
@@ -674,13 +690,14 @@ export const layer = Layer.effect(
             url: created.url,
             state: "open",
           });
+          yield* madeBy(creations, created.url);
           return created;
         }),
       },
       pullRequests: {
         list: (query) => Effect.map(listPullRequestPage(query), (page) => page.entries),
         listPage: listPullRequestPage,
-        listsByCreation: Effect.fn("WorkflowForge.pullRequests.listsByCreation")(
+        notListingByCreation: Effect.fn("WorkflowForge.pullRequests.notListingByCreation")(
           function* (project) {
             const result = yield* pullRequests
               .list({ projectId: yield* projectIdOf(project), state: "open", limit: 1 })
@@ -689,10 +706,9 @@ export const layer = Layer.effect(
                   (cause) => new WorkflowForgeError({ reason: "Could not read the host", cause }),
                 ),
               );
-            return (
-              result.providers.length > 0 &&
-              result.providers.every((provider) => provider.listsByCreation === true)
-            );
+            return result.providers
+              .filter((provider) => provider.listsByCreation !== true)
+              .map((provider) => provider.host);
           },
         ),
         read: Effect.fn("WorkflowForge.pullRequests.read")(function* (pullRequest) {

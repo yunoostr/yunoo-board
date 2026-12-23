@@ -743,6 +743,51 @@ it.effect("a run stopped before it wrote hides nothing: the same title by hand s
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a step whose noted comment is gone does not take an older twin for its own", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    tracker.issues.push(issueOf({ key: "75", createdAt: "2026-12-22T09:00:00Z" }));
+    const by = { login: VIEWER, name: null, avatarUrl: null };
+    tracker.issueComments.set(issueUrl("75"), [
+      { id: "twin", author: by, body: "Merci !", createdAt: "2026-12-22T10:00:00.000Z", url: null },
+      { id: "noted", author: by, body: "Vu.", createdAt: "2026-12-22T11:00:00.000Z", url: null },
+    ]);
+    yield* automationWith(
+      onIssue({
+        id: "thanks",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "project-1",
+        issue: fromTrigger,
+        body: text("Merci !"),
+      }),
+    ).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        // The tracker refuses the comment, then the one the step noted is deleted.
+        tracker.can.comment = false;
+        const { runId } = yield* startOn({ url: issueUrl("75") }, "gone");
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        tracker.issueComments.set(
+          issueUrl("75"),
+          (tracker.issueComments.get(issueUrl("75")) ?? []).filter((each) => each.id !== "noted"),
+        );
+        tracker.can.comment = true;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+      }),
+    );
+    assert.deepStrictEqual(
+      (tracker.issueComments.get(issueUrl("75")) ?? []).map((comment) => comment.body),
+      ["Merci !", "Merci !"],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a pull request comment is posted once after a cut", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();
