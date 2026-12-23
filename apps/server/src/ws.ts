@@ -3141,6 +3141,13 @@ export const layerWsRpc = (
             projectRoots: shells.map((shell) => shell.workspaceRoot),
           });
         }),
+        [WS_METHODS.botsSkillLibrary]: Effect.fn("ws.bots.skillLibrary")(function* () {
+          const shells = yield* projectService.listShells().pipe(Effect.orElseSucceed(() => []));
+          return yield* bots.skillLibrary({
+            projectRoots: [...new Set(shells.map((shell) => shell.workspaceRoot))],
+          });
+        }),
+        [WS_METHODS.botsSetSkillCategory]: (input) => bots.setSkillCategory(input),
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),

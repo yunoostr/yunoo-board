@@ -28,6 +28,10 @@ import {
   type BotSkillOrigin,
   type BotSkillSource,
   type BotUpdateInput,
+  type SkillLibrary,
+  type SkillLibraryEntry,
+  type SkillSetCategoryInput,
+  type SkillVersion,
   type BrokenBot,
   type ThreadId,
   DEFAULT_RUNTIME_MODE,
@@ -50,7 +54,8 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import { parseBase64DataUrl } from "../imageMime.ts";
-import { readSkillFrontmatter, skillMarkdown } from "./botSkills.ts";
+import { discoverClaudeSkills } from "../provider/Drivers/ClaudeSkills.ts";
+import { readSkillFrontmatter, skillCategory, skillMarkdown } from "./botSkills.ts";
 
 const BOT_FILE = "bot.json";
 const SOUL_FILE = "SOUL.md";
@@ -58,6 +63,7 @@ const MEMORY_FILE = "MEMORY.md";
 const TRASH_DIR = ".trash";
 // A dot file, so the list of bots skips it like `.trash`.
 const LAYOUT_FILE = ".layout.json";
+const SKILL_CATEGORIES_FILE = ".skill-categories.json";
 const SKILLS_DIR = "skills";
 /** Other tools' skill folders under `~`, and under a project, with the section each one gets. */
 const HOME_SKILL_ROOTS: ReadonlyArray<readonly [string, BotSkillOrigin]> = [
@@ -72,10 +78,17 @@ const PROJECT_SKILL_ROOTS: ReadonlyArray<readonly [string, BotSkillOrigin]> = [
   [".omp", "project"],
 ];
 const SKILL_FILE = "SKILL.md";
+/** A SKILL.md header is read from this many first bytes; the list never reads a whole file. */
+const SKILL_HEADER_BYTES = 16 * 1024;
+const SKILL_DESCRIPTION_MAX = 300;
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
 const encodeBot = Schema.encodeSync(Bot);
 const decodeLayoutJson = Schema.decodeUnknownOption(Schema.fromJsonString(BotLayout));
+const ChosenCategories = Schema.Record(Schema.String, Schema.String);
+const decodeChosenCategories = Schema.decodeUnknownOption(Schema.fromJsonString(ChosenCategories));
+const chosenCategoriesJson = (chosen: typeof ChosenCategories.Type) =>
+  `${JSON.stringify(chosen, null, 2)}\n`;
 
 const encodeLayout = Schema.encodeSync(BotLayout);
 const layoutJson = (layout: BotLayout) => `${JSON.stringify(encodeLayout(layout), null, 2)}\n`;
@@ -173,6 +186,20 @@ const topicSlug = (topic: string) =>
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
+/** A SKILL.md as read from its folder, with what the library needs beyond `BotSkill`. */
+interface FoundSkill extends SkillVersion {
+  readonly name: string;
+  readonly description: string;
+  readonly declaredCategory?: string;
+  /** The SKILL.md is there but is not a regular file, or cannot be read. */
+  readonly unreadable?: true;
+  /**
+   * The name and description a bot's sheet shows: a header with a field that is not text reads
+   * empty there, so a skill keeps the folder name bots turned it on by.
+   */
+  readonly sheet: { readonly name: string; readonly description: string };
+}
+
 /** What a bot's task needs from its folder. */
 export interface BotTask {
   readonly bot: BotDetails;
@@ -211,6 +238,16 @@ export class Bots extends Context.Service<
       ReadonlyArray<BotSkill>,
       BotNotFoundError | BotFileInvalidError | BotStorageError
     >;
+    /**
+     * Every skill of the machine by name: the bots' own, Claude Code's and its plugins', the other
+     * tools' and the given project folders'. A header that does not parse is listed, marked broken.
+     */
+    readonly skillLibrary: (input: {
+      readonly projectRoots: ReadonlyArray<string>;
+    }) => Effect.Effect<SkillLibrary, BotStorageError>;
+    readonly setSkillCategory: (
+      input: SkillSetCategoryInput,
+    ) => Effect.Effect<void, BotStorageError>;
     /** Writes `skills/<name>/SKILL.md` and turns the skill on. */
     readonly createSkill: (
       input: BotCreateSkillInput,
@@ -477,27 +514,73 @@ const make = Effect.gen(function* () {
     dir: string,
     source: BotSkillSource,
     origin: BotSkillOrigin,
+    botId?: BotId,
   ) {
     const entries = yield* fs
       .readDirectory(dir)
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    const skills: Array<BotSkill> = [];
-    for (const entry of entries.toSorted()) {
-      if (entry.startsWith(".")) continue;
-      const file = path.join(dir, entry, SKILL_FILE);
-      const text = yield* fs.readFileString(file).pipe(Effect.option);
-      if (Option.isNone(text)) continue;
-      const header = readSkillFrontmatter(text.value);
-      const declared = header.name?.trim() ?? "";
-      skills.push({
-        name: source === "bot" || declared === "" ? entry : declared,
-        description: header.description?.trim() ?? "",
-        path: file,
-        source,
-        origin,
-      });
-    }
-    return skills;
+    const found = yield* Effect.forEach(
+      entries.filter((entry) => !entry.startsWith(".")).toSorted(),
+      (entry) =>
+        Effect.gen(function* () {
+          const file = path.join(dir, entry, SKILL_FILE);
+          // Stat first: opening a named pipe would wait for a writer forever.
+          const info = yield* fs.stat(file).pipe(Effect.option);
+          if (Option.isNone(info)) return Option.none<FoundSkill>();
+          const base = {
+            path: file,
+            source,
+            origin,
+            ...(botId === undefined ? {} : { botId }),
+          };
+          const text =
+            info.value.type === "File"
+              ? yield* Effect.scoped(
+                  fs
+                    .open(file)
+                    .pipe(Effect.flatMap((handle) => handle.readAlloc(SKILL_HEADER_BYTES))),
+                ).pipe(
+                  Effect.map((bytes) =>
+                    Option.some(
+                      new TextDecoder().decode(Option.getOrElse(bytes, () => new Uint8Array())),
+                    ),
+                  ),
+                  Effect.orElseSucceed(() => Option.none<string>()),
+                )
+              : Option.none<string>();
+          if (Option.isNone(text)) {
+            return Option.some<FoundSkill>({
+              ...base,
+              name: entry,
+              description: "",
+              broken: true,
+              unreadable: true,
+              sheet: { name: entry, description: "" },
+            });
+          }
+          const header = readSkillFrontmatter(text.value);
+          const declared = header.name?.trim() ?? "";
+          const name = source === "bot" || declared === "" ? entry : declared;
+          const description = header.description?.trim() ?? "";
+          return Option.some<FoundSkill>({
+            ...base,
+            name,
+            description,
+            sheet: header.mixed ? { name: entry, description: "" } : { name, description },
+            ...(header.broken ? { broken: true } : {}),
+            ...(header.category === undefined ? {} : { declaredCategory: header.category }),
+          });
+        }),
+      { concurrency: 16 },
+    );
+    return found.flatMap((skill) => Option.toArray(skill));
+  });
+
+  const toBotSkill = ({ sheet, path, source, origin }: FoundSkill): BotSkill => ({
+    ...sheet,
+    path,
+    source,
+    origin,
   });
 
   const listSkills: Bots["Service"]["listSkills"] = Effect.fn("Bots.listSkills")(function* ({
@@ -512,7 +595,11 @@ const make = Effect.gen(function* () {
     ];
     // Skills are switched on by name, so a name listed in several folders shows once.
     const seen = new Set<string>();
-    return found.filter((skill) => !seen.has(skill.name) && seen.add(skill.name));
+    return found
+      .filter(
+        (skill) => !skill.unreadable && !seen.has(skill.sheet.name) && seen.add(skill.sheet.name),
+      )
+      .map(toBotSkill);
   });
 
   const projectSkills = (
@@ -525,20 +612,134 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(Effect.map((found) => found.flat(2)));
 
+  const claudeConfigDir = () => {
+    const configured = environment.CLAUDE_CONFIG_DIR?.trim() ?? "";
+    return configured === "" ? path.join(home, ".claude") : configured;
+  };
+
+  /** The skills of enabled Claude Code plugins, named `<plugin>:<skill>` as Claude Code names them. */
+  const pluginSkills = discoverClaudeSkills(
+    { homePath: claudeConfigDir() },
+    undefined,
+    environment,
+  ).pipe(
+    Effect.map((skills) =>
+      skills
+        .filter((skill) => skill.name.includes(":"))
+        .map((skill): FoundSkill => {
+          const description = skill.description ?? "";
+          return {
+            name: skill.name,
+            description,
+            path: skill.path,
+            source: "claude",
+            origin: "plugin",
+            sheet: { name: skill.name, description },
+          };
+        }),
+    ),
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+    Effect.provideService(HostProcess.Platform, platform),
+    Effect.provideService(HostProcess.HomeDirectory, home),
+  );
+
   /** `~/.claude` first, then the folders of the other tools. */
   const homeSkills = Effect.gen(function* () {
-    const claudeConfig = environment.CLAUDE_CONFIG_DIR?.trim() ?? "";
     return [
-      ...(yield* scanSkills(
-        path.join(claudeConfig === "" ? path.join(home, ".claude") : claudeConfig, SKILLS_DIR),
-        "claude",
-        "claude",
-      )),
+      ...(yield* scanSkills(path.join(claudeConfigDir(), SKILLS_DIR), "claude", "claude")),
       ...(yield* Effect.forEach(HOME_SKILL_ROOTS, ([dir, origin]) =>
         scanSkills(path.join(home, dir, SKILLS_DIR), "claude", origin),
       )).flat(),
     ];
   });
+
+  // A missing or unreadable file reads as no choice.
+  const chosenCategories = fs.readFileString(path.join(botsDir, SKILL_CATEGORIES_FILE)).pipe(
+    Effect.map((raw) =>
+      Option.getOrElse(decodeChosenCategories(raw), (): typeof ChosenCategories.Type => ({})),
+    ),
+    Effect.orElseSucceed((): typeof ChosenCategories.Type => ({})),
+  );
+
+  const skillLibrary: Bots["Service"]["skillLibrary"] = Effect.fn("Bots.skillLibrary")(function* ({
+    projectRoots,
+  }) {
+    const { bots } = yield* list;
+    const [own, machine, plugins, projects, chosen] = yield* Effect.all(
+      [
+        Effect.forEach(
+          bots,
+          (bot) => scanSkills(path.join(botDir(bot.id), SKILLS_DIR), "bot", "bot", bot.id),
+          { concurrency: 8 },
+        ),
+        homeSkills,
+        pluginSkills,
+        projectSkills(projectRoots, PROJECT_SKILL_ROOTS),
+        chosenCategories,
+      ],
+      { concurrency: "unbounded" },
+    );
+    const byName = new Map<string, Array<FoundSkill>>();
+    const [home, others] = [
+      machine.filter((skill) => skill.origin === "claude"),
+      machine.filter((skill) => skill.origin !== "claude"),
+    ];
+    for (const skill of [...own.flat(), ...home, ...plugins, ...others, ...projects]) {
+      byName.set(skill.name, [...(byName.get(skill.name) ?? []), skill]);
+    }
+    return [...byName].map(([name, found]): SkillLibraryEntry => {
+      const first = found.find((skill) => !skill.broken) ?? found[0]!;
+      const owners = found.flatMap((skill) => (skill.botId === undefined ? [] : [skill.botId]));
+      // The library sends one line per version; a bot's sheet keeps the whole text.
+      const cut = (text: string) => text.slice(0, SKILL_DESCRIPTION_MAX);
+      const description = cut(first.description);
+      return {
+        name,
+        description,
+        category: skillCategory({
+          name,
+          description,
+          chosen: chosen[name],
+          declared: found.find((skill) => skill.declaredCategory !== undefined)?.declaredCategory,
+        }),
+        versions: found.map(
+          ({
+            name: _name,
+            declaredCategory: _category,
+            unreadable: _unreadable,
+            sheet: _sheet,
+            description: own,
+            ...version
+          }) => (cut(own) === description ? version : { ...version, description: cut(own) }),
+        ),
+        botIds: bots
+          .filter((bot) => owners.includes(bot.id) || bot.skills.includes(name))
+          .map((bot) => bot.id),
+      };
+    });
+  });
+
+  const setSkillCategory: Bots["Service"]["setSkillCategory"] = Effect.fn("Bots.setSkillCategory")(
+    function* ({ name, category }) {
+      return yield* locked(
+        Effect.gen(function* () {
+          const { [name]: _previous, ...others } = yield* chosenCategories;
+          yield* fs.makeDirectory(botsDir, { recursive: true });
+          yield* writeFileStringAtomically({
+            filePath: path.join(botsDir, SKILL_CATEGORIES_FILE),
+            contents: chosenCategoriesJson(
+              category === null ? others : { ...others, [name]: category },
+            ),
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, path),
+            Effect.provideService(HostProcess.Platform, platform),
+          );
+        }).pipe(Effect.mapError(storageError("write"))),
+      );
+    },
+  );
 
   const enableSkill = Effect.fn("Bots.enableSkill")(function* (bot: Bot, name: string) {
     if (bot.skills.includes(name)) return;
@@ -904,6 +1105,8 @@ const make = Effect.gen(function* () {
     get,
     readMemory,
     listSkills,
+    skillLibrary,
+    setSkillCategory,
     createSkill,
     importSkill,
     remember,

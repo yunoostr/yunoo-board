@@ -77,6 +77,7 @@ function AddSkillDialog(props: {
     bot: gt`Bot`,
     agents: gt`Shared agents`,
     claude: gt`Claude Code`,
+    plugin: gt`Claude Code`,
     codex: gt`Codex`,
     omp: gt`Oh My Pi`,
     project: gt`Project`,
