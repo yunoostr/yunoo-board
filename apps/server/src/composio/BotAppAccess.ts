@@ -6,6 +6,8 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -38,6 +40,7 @@ export class BotAppAccessError extends Schema.TaggedError<BotAppAccessError>()(
 
 // The history keeps a month.
 const HISTORY = Duration.days(30);
+const FOLLOW_RETRY = "5 seconds";
 
 /**
  * What each bot may do on each Composio account, and the trace of every call. The server is the
@@ -62,6 +65,7 @@ export class BotAppAccess extends Context.Service<
 const Row = Schema.Struct({
   account_id: Schema.String,
   access: Schema.Literals(["read", "write"]),
+  bot_created_at: Schema.String,
 });
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 
@@ -79,37 +83,47 @@ const make = Effect.gen(function* () {
       ? sql`DELETE FROM bot_generations`
       : sql`DELETE FROM bot_generations WHERE bot_id NOT IN ${sql.in(kept)}`;
 
-  // A deleted bot loses its generation, and with it its rights. The list each subscription starts
-  // with also clears bots deleted while the server was stopped. Nothing is read from a bot's folder.
+  // A deleted bot loses its generation, and with it its rights; a bot made under the name of one
+  // whose removal was missed starts with none. The list each subscription starts with also clears
+  // bots deleted while the server was stopped. Nothing is read from a bot's folder.
+  const forget = (botId: BotId) => sql`DELETE FROM bot_generations WHERE bot_id = ${botId}`;
+  const forgetOlderThan = (bot: { readonly id: BotId; readonly createdAt: string }) =>
+    sql`DELETE FROM bot_generations WHERE bot_id = ${bot.id} AND bot_created_at <> ${bot.createdAt}`;
   yield* bots.events.pipe(
     Stream.runForEach((event) =>
       event.type === "removed"
-        ? sql`DELETE FROM bot_generations WHERE bot_id = ${event.id}`
-        : event.type === "snapshot"
-          ? pruneExcept([
+        ? forget(event.id)
+        : event.type === "upserted"
+          ? forgetOlderThan(event.bot)
+          : pruneExcept([
               ...event.list.bots.map((entry) => entry.id),
               // A bot whose file does not load still exists: its rights wait for it.
               ...event.list.broken.map((entry) => entry.id),
-            ])
-          : Effect.void,
+            ]),
     ),
+    Effect.tapCause((cause) =>
+      Effect.logWarning(`bot app rights stopped following bots; restarting in ${FOLLOW_RETRY}`, {
+        cause,
+      }),
+    ),
+    Effect.retry(Schedule.spaced(FOLLOW_RETRY)),
     Effect.ignore,
     Effect.forkScoped,
   );
 
   const of = Effect.fn("BotAppAccess.of")(function* (botId: BotId) {
     const rows = yield* sql`
-        SELECT a.account_id, a.access FROM bot_app_access a
+        SELECT a.account_id, a.access, g.bot_created_at FROM bot_app_access a
         JOIN bot_generations g ON g.bot_id = a.bot_id AND g.generation = a.generation
         WHERE a.bot_id = ${botId}
       `.pipe(Effect.flatMap(decodeRows));
     if (rows.length === 0) return new Map<string, AppAccess>();
-    // A bot deleted before its removal was seen keeps nothing either.
-    const exists = yield* bots
+    // A bot deleted or made again before it was seen keeps nothing either.
+    const bot = yield* bots
       .get(botId)
-      .pipe(Effect.as(true), Effect.catchTags({ BotNotFoundError: () => Effect.succeed(false) }));
-    if (!exists) {
-      yield* sql`DELETE FROM bot_generations WHERE bot_id = ${botId}`;
+      .pipe(Effect.asSome, Effect.catchTags({ BotNotFoundError: () => Effect.succeedNone }));
+    if (Option.isNone(bot) || bot.value.createdAt !== rows[0]!.bot_created_at) {
+      yield* forget(botId);
       return new Map<string, AppAccess>();
     }
     return new Map(rows.map((row) => [row.account_id, row.access] as const));
@@ -127,12 +141,13 @@ const make = Effect.gen(function* () {
       return;
     }
     // Only a bot that exists gets a right; its first one starts its generation.
-    yield* bots.get(botId).pipe(Effect.mapError(failed));
+    const bot = yield* bots.get(botId).pipe(Effect.mapError(failed));
     const at = yield* now;
     const generation = yield* random.uuidV4().pipe(Effect.mapError(failed));
+    yield* forgetOlderThan(bot).pipe(Effect.mapError(failed));
     yield* sql`
-      INSERT INTO bot_generations (bot_id, generation, created_at)
-      VALUES (${botId}, ${generation}, ${at})
+      INSERT INTO bot_generations (bot_id, generation, bot_created_at, created_at)
+      VALUES (${botId}, ${generation}, ${bot.createdAt}, ${at})
       ON CONFLICT (bot_id) DO NOTHING
     `.pipe(Effect.mapError(failed));
     yield* sql`

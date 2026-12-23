@@ -12,8 +12,11 @@ import {
 } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import type { Tool } from "effect/ai";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -276,6 +279,77 @@ describe("apps toolkit", () => {
     }).pipe(Effect.provide(services)),
   );
 
+  it.effect("counts what wrote into a thread until a person writes there", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant } = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      const message = (id: string, threadId: string, at: string, payload: object) =>
+        sql`
+          INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, role, streaming,
+            created_at, updated_at, payload_json)
+          VALUES (${id}, ${threadId}, 'user', 0, ${at}, ${at}, ${JSON.stringify(payload)})
+        `;
+      yield* grant("plume", "ca_gmail_1", "write");
+      yield* grant("hugo", "ca_gmail_1", "read");
+      thread("thread-hugo", "hugo");
+      thread("thread-plume", "plume");
+      yield* sql`
+        INSERT INTO bot_messages (message_id, exchange_id, type, from_bot_id, from_thread_id,
+          to_bot_id, to_thread_id, subject, body, links_json, status, created_at)
+        VALUES ('m1', 'm1', 'ask', 'hugo', 'thread-hugo', 'plume', 'thread-plume', 'Send it',
+          '', '[]', 'delivered', '2026-12-23T10:00:00.000Z')
+      `;
+      yield* message("bot-mail:m1", "thread-plume", "2026-12-23T10:00:01.000Z", {
+        createdBy: "agent",
+        creationSource: "server",
+        senderThreadId: "thread-hugo",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume", "apps_call", send)),
+        "capability_denied",
+      );
+      // A scheduled prompt is no person; a message typed in the app is.
+      yield* message("scheduled", "thread-plume", "2026-12-23T11:00:00.000Z", {
+        createdBy: "user",
+        creationSource: "server",
+        scheduledTaskId: "s1",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume", "apps_call", send)),
+        "capability_denied",
+      );
+      yield* message("typed", "thread-plume", "2026-12-23T12:00:00.000Z", {
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* call("thread-plume", "apps_call", send);
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_SEND_EMAIL", access: "write" }]);
+
+      // Any thread that writes in counts, mail or not; one that cannot be found stops everything.
+      thread("thread-juno", "juno");
+      thread("thread-plume-2", "plume");
+      yield* message("from-juno", "thread-plume-2", "2026-12-23T13:00:00.000Z", {
+        createdBy: "agent",
+        creationSource: "mcp",
+        senderThreadId: "thread-juno",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume-2", "apps_call", fetch)),
+        "capability_denied",
+      );
+      thread("thread-plume-3", "plume");
+      yield* message("from-gone", "thread-plume-3", "2026-12-23T13:00:00.000Z", {
+        createdBy: "agent",
+        creationSource: "mcp",
+        senderThreadId: "thread-gone",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume-3", "apps_tools", {})),
+        "capability_denied",
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
   it.effect("lets a supervised bot write only with a person's approval", () =>
     Effect.gen(function* () {
       const { call, refusal, grant } = yield* setup;
@@ -298,6 +372,15 @@ describe("apps toolkit", () => {
       assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 1);
       yield* bots.remove(BotId.make("hugo"));
       assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
+      yield* bots.create({ name: "Hugo" });
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
+
+      // Even when its removal went unseen: the folder gone and made again behind the server's back.
+      yield* grant("hugo", "ca_gmail_1", "write");
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      const path = yield* Path.Path;
+      yield* (yield* FileSystem.FileSystem).remove(path.join(botsDir, "hugo"), { recursive: true });
+      yield* TestClock.adjust("1 second");
       yield* bots.create({ name: "Hugo" });
       assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
     }).pipe(Effect.provide(services)),

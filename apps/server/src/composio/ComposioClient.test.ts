@@ -465,6 +465,26 @@ it.effect("hands bots an app's tools, read only when Composio says so, never its
   }).pipe(Effect.provide(layer(fake)));
 });
 
+it("counts a read-only tool named for an effect as a write, even after a lookup verb", () => {
+  const readOnly = ["readOnlyHint"];
+  assert.strictEqual(ComposioClient.kindOf({ slug: "GMAIL_LIST_LABELS", tags: readOnly }), "read");
+  assert.strictEqual(ComposioClient.kindOf({ slug: "LINEAR_GET_COMMENT", tags: readOnly }), "read");
+  for (const slug of [
+    "GITHUB_GET_REPO_AND_DELETE",
+    "SUPABASE_GET_SIGNED_DOWNLOAD_URL",
+    "GMAIL_FORWARD_MESSAGE",
+    "STRIPE_LIST_AND_PAY",
+    "TRELLO_MOVE_CARD",
+  ]) {
+    assert.strictEqual(ComposioClient.kindOf({ slug, tags: readOnly }), "write", slug);
+  }
+  assert.strictEqual(
+    ComposioClient.kindOf({ slug: "GMAIL_LIST_LABELS", tags: [...readOnly, "updateHint"] }),
+    "write",
+  );
+  assert.strictEqual(ComposioClient.kindOf({ slug: "GMAIL_LIST_LABELS", tags: [] }), "write");
+});
+
 it.effect("runs a tool in a session limited to one app and one account", () => {
   const fake = new FakeComposio();
   fake.accounts.push({

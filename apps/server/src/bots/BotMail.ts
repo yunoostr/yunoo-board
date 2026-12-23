@@ -7,6 +7,7 @@ import {
   BotMessageId,
   BotMessageLinks,
   type BotMessageType,
+  BOT_MAIL_THREAD_MESSAGE_PREFIX,
   botMailIdFromThreadMessage,
   botMailThreadMessageId,
   type BotMailEvent,
@@ -165,13 +166,13 @@ export class BotMail extends Context.Service<
       readonly threadId: ThreadId;
     }) => Effect.Effect<void, BotMailError>;
     /**
-     * The bots that wrote into a thread, each with the thread it wrote from: who asked this thread
-     * to act, for the rights a thread's bot may use on an app.
+     * The threads that wrote into a thread since a person last wrote there, with the bot of each
+     * bot mail: who asked this thread to act, for the rights a thread's bot may use on an app.
      */
     readonly sendersInto: (
       threadId: ThreadId,
     ) => Effect.Effect<
-      ReadonlyArray<{ readonly botId: string; readonly threadId: ThreadId }>,
+      ReadonlyArray<{ readonly botId: string | null; readonly threadId: ThreadId }>,
       BotMailError
     >;
     /** The owner's answer to an exchange held at its limit, or at its chain's. */
@@ -385,7 +386,8 @@ const make = Effect.gen(function* () {
         creationSource: "server",
       })
       .pipe(Effect.mapError(failed));
-    // The task is open: failing here would take the message back and let a retry open a second one.
+    // The sender is noted on the task, or the delivery fails: a task whose sender is unknown would
+    // escape its sender's limits on apps. A retry finds the same task by the same command id.
     yield* sql
       .withTransaction(
         Effect.andThen(
@@ -401,14 +403,7 @@ const make = Effect.gen(function* () {
           `,
         ),
       )
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("marking a bot message delivered failed", {
-            messageId: message.id,
-            cause,
-          }),
-        ),
-      );
+      .pipe(Effect.mapError(storageError));
     if (!recipient.projects.includes(projectId)) {
       yield* bots
         .update({ id: recipient.id, addProjects: [projectId] })
@@ -511,10 +506,40 @@ const make = Effect.gen(function* () {
       Effect.mapError(storageError),
     );
 
+  // What wrote into a thread counts until a person writes there after it: from then on, the
+  // person leads. A mail not yet in the thread counts. Besides bot mail, any agent's message names
+  // the thread it came from; one from another environment names a thread not found here.
   const sendersInto: BotMail["Service"]["sendersInto"] = (threadId) =>
-    sql<{ readonly botId: string; readonly threadId: ThreadId }>`
-      SELECT DISTINCT from_bot_id AS "botId", from_thread_id AS "threadId" FROM bot_messages
-      WHERE to_thread_id = ${threadId}
+    sql<{ readonly botId: string | null; readonly threadId: ThreadId }>`
+      WITH person AS (
+        SELECT COALESCE(MAX(created_at), '') AS at FROM orchestration_v2_projection_messages
+        WHERE thread_id = ${threadId}
+          AND role = 'user'
+          AND json_valid(payload_json)
+          AND COALESCE(json_extract(payload_json, '$.createdBy'), 'user') = 'user'
+          AND json_extract(payload_json, '$.creationSource') IN ('web', 'mobile')
+          AND json_extract(payload_json, '$.scheduledTaskId') IS NULL
+      )
+      SELECT mail.from_bot_id AS "botId", mail.from_thread_id AS "threadId"
+      FROM bot_messages AS mail
+      LEFT JOIN orchestration_v2_projection_messages AS delivered
+        ON delivered.message_id = ${BOT_MAIL_THREAD_MESSAGE_PREFIX} || mail.message_id
+      WHERE mail.to_thread_id = ${threadId}
+        AND (delivered.created_at IS NULL OR delivered.created_at >= (SELECT at FROM person))
+      UNION
+      SELECT NULL AS "botId", COALESCE(
+        json_extract(payload_json, '$.senderThreadId'),
+        json_extract(payload_json, '$.linkedSender.threadId')
+      ) AS "threadId"
+      FROM orchestration_v2_projection_messages
+      WHERE thread_id = ${threadId}
+        AND role = 'user'
+        AND json_valid(payload_json)
+        AND (
+          json_extract(payload_json, '$.senderThreadId') IS NOT NULL
+          OR json_extract(payload_json, '$.linkedSender') IS NOT NULL
+        )
+        AND created_at >= (SELECT at FROM person)
     `.pipe(Effect.mapError(storageError));
 
   const inheritChain: BotMail["Service"]["inheritChain"] = Effect.fn("BotMail.inheritChain")(

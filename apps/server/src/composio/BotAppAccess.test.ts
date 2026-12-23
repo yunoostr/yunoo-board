@@ -16,7 +16,7 @@ const HUGO = BotId.make("hugo");
 
 /** Bots that exist; the rights' life with their bot is tested with the real ones in the apps toolkit. */
 const bots = Layer.mock(Bots.Bots)({
-  get: () => Effect.succeed({} as never),
+  get: (id) => Effect.succeed({ id, createdAt: "2026-12-23T00:00:00.000Z" } as never),
   events: Stream.empty,
 });
 

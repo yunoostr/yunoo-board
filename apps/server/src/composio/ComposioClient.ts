@@ -53,9 +53,6 @@ const DARK_LOGOS = new Set([
 const TOOLS_LIFETIME = Duration.days(1);
 // A tool's answer handed to a bot is read up to this many bytes.
 const MAX_RESULT_BYTES = 100_000;
-// Tools Composio tags wrongly, sorted by hand; they win over Composio's tags. The name says it
-// creates something.
-const KIND_OVERRIDES: Record<string, "read" | "write"> = { NOTION_CREATE_VIEW_QUERY: "write" };
 // Never handed to a bot: Composio's own tools (proxy, remote workbench and shell, connection
 // management) and any tool that runs code.
 const FORBIDDEN_TOOL =
@@ -277,20 +274,115 @@ const forKey = (current: Saved, keyHash: string): Saved =>
   current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
 
 /** Read only when Composio says so and says nothing of a change; anything unclear writes. */
-// A tool named for an effect (downloading, sharing, marking, exporting, sending, creating a link…)
-// has one, whatever its tag, unless its name starts with a lookup (get, list…). Over the 50 most
-// used apps on 23 December 2026, this turns 92 of 4,223 read-only tools into writes.
-const EFFECT_WORD =
-  /(^|_)(DOWNLOAD|SHARE|SHARING|MARK|EXPORT|SEND|PUBLISH|UPLOAD|INVITE|ARCHIVE|CREATE|GENERATE|LINK)(_|$)/;
-const LOOKUP_START =
-  /^[A-Z0-9]+_(GET|LIST|FETCH|RETRIEVE|CHECK|SEARCH|FIND|READ|LOOKUP|COUNT|DESCRIBE)_/;
-const kindOf = (tool: typeof RemoteTool.Type): "read" | "write" =>
-  KIND_OVERRIDES[tool.slug] ??
-  (tool.tags.includes("readOnlyHint") &&
+// A tool whose name holds a verb of effect (delete, update, move, reply, forward, pay, cancel,
+// download, share…) writes, whatever its tag and wherever the verb sits: `GET_…_DOWNLOAD_URL`
+// writes too. Nouns that are rarely verbs (comment, post, report, draft) do not count. Over the
+// 50 most used apps on 23 December 2026, this turns 206 of 4,223 read-only tools into writes.
+const EFFECT_WORD = new RegExp(
+  `(^|_)(${[
+    "ACCEPT",
+    "ADD",
+    "APPEND",
+    "APPROVE",
+    "ARCHIVE",
+    "ASSIGN",
+    "BAN",
+    "BLOCK",
+    "BOOK",
+    "CANCEL",
+    "CHARGE",
+    "CLEAR",
+    "CLOSE",
+    "COMPLETE",
+    "COPY",
+    "CREATE",
+    "DECLINE",
+    "DELETE",
+    "DISABLE",
+    "DISMISS",
+    "DOWNLOAD",
+    "DUPLICATE",
+    "EDIT",
+    "EMPTY",
+    "ENABLE",
+    "EXECUTE",
+    "EXPORT",
+    "FOLLOW",
+    "FORWARD",
+    "GENERATE",
+    "GRANT",
+    "IMPORT",
+    "INSERT",
+    "INVITE",
+    "JOIN",
+    "KICK",
+    "LEAVE",
+    "LIKE",
+    "LINK",
+    "LOCK",
+    "MARK",
+    "MERGE",
+    "MODIFY",
+    "MOVE",
+    "MUTE",
+    "PATCH",
+    "PAY",
+    "PIN",
+    "PUBLISH",
+    "PURCHASE",
+    "PUT",
+    "REACT",
+    "REFUND",
+    "REJECT",
+    "REMOVE",
+    "RENAME",
+    "REOPEN",
+    "REPLY",
+    "RESET",
+    "RESOLVE",
+    "RESTORE",
+    "REVOKE",
+    "RUN",
+    "RSVP",
+    "SEND",
+    "SET",
+    "SHARE",
+    "SHARING",
+    "SNOOZE",
+    "STAR",
+    "START",
+    "STOP",
+    "SUBMIT",
+    "SUBSCRIBE",
+    "SYNC",
+    "TRANSFER",
+    "TRASH",
+    "TRIGGER",
+    "UNARCHIVE",
+    "UNBLOCK",
+    "UNFOLLOW",
+    "UNLOCK",
+    "UNMUTE",
+    "UNPIN",
+    "UNSTAR",
+    "UNSUBSCRIBE",
+    "UNTRASH",
+    "UPDATE",
+    "UPLOAD",
+    "UPSERT",
+    "VOTE",
+    "WRITE",
+  ].join("|")})(_|$)`,
+);
+export const kindOf = (tool: {
+  readonly slug: string;
+  readonly tags: ReadonlyArray<string>;
+}): "read" | "write" =>
+  tool.tags.includes("readOnlyHint") &&
   !tool.tags.some((tag) => WRITE_HINTS.includes(tag)) &&
-  !(EFFECT_WORD.test(tool.slug) && !LOOKUP_START.test(tool.slug))
+  !EFFECT_WORD.test(tool.slug)
     ? "read"
-    : "write");
+    : "write";
 
 const OAUTH = new Set(["OAUTH1", "OAUTH2"]);
 const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {

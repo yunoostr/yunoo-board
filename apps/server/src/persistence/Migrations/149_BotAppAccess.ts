@@ -4,11 +4,13 @@ import * as SqlClient from "effect/sql/SqlClient";
 export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   // Each bot's current generation, held by the server alone: a bot deleted, or made again under
-  // the same name, gets a new one, and nothing in the bot's folder can name an old one.
+  // the same name, gets a new one, and nothing in the bot's folder can name an old one. The bot's
+  // creation time tells a bot made again under the same name from the one the rights were for.
   yield* sql`
     CREATE TABLE bot_generations (
       bot_id TEXT PRIMARY KEY NOT NULL,
       generation TEXT NOT NULL,
+      bot_created_at TEXT NOT NULL,
       created_at TEXT NOT NULL
     ) WITHOUT ROWID
   `;

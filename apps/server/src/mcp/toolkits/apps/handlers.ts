@@ -17,14 +17,13 @@ import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { unavailable } from "../../threadAccess.ts";
+import { approvalText } from "./approvalText.ts";
 import { AppsToolkit } from "./tools.ts";
 
 type Rights = ReadonlyMap<string, BotAppAccess.AppAccess>;
 type Kind = BotAppAccess.AppAccess;
 // More threads than any chain of bots asking bots; past it, the origin counts as lost.
 const MAX_CHAIN = 64;
-// How much of a call's other arguments an approval quotes.
-const MAX_DETAILS = 400;
 
 const refused = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
@@ -47,7 +46,7 @@ interface Chain {
 /**
  * The bot a thread acts for, its rights, and every bot up the chain that asked it to act: the
  * bot that opened it (`originBot`), the bots of the threads that opened it (`spawnedBy`), and the
- * bots that wrote to it, each with its own chain.
+ * bots of the threads that wrote to it since a person last did, each with its own chain.
  */
 const chainOf = Effect.fn("apps.chainOf")(function* (threadId: ThreadId) {
   const threads = yield* ThreadManagementService.ThreadManagementService;
@@ -81,10 +80,10 @@ const chainOf = Effect.fn("apps.chainOf")(function* (threadId: ThreadId) {
       ...(current.spawnedBy === undefined
         ? []
         : [{ id: current.spawnedBy.threadId, required: true }]),
-      // A mail's thread may be gone; its bot still counts.
-      ...senders.map((sender) => ({ id: sender.threadId, required: false })),
+      // A mail's thread may be gone, its bot still counts; any other sender must be found.
+      ...senders.map((sender) => ({ id: sender.threadId, required: sender.botId === null })),
     ];
-    for (const sender of senders) askers.add(BotId.make(sender.botId));
+    for (const sender of senders) if (sender.botId !== null) askers.add(BotId.make(sender.botId));
     for (const parent of parents) {
       if (seen.has(parent.id)) continue;
       seen.add(parent.id);
@@ -160,33 +159,6 @@ const labelOf = (tool: string, args: Readonly<Record<string, Schema.Json>>): str
   const label = clean(value.replace(/\S+@\S+/g, "…"));
   return label === "" ? null : label.slice(0, 120);
 };
-
-// What an approval names first, readable: to whom, the subject, the title, the amount.
-const KEY_FIELDS =
-  /^(to|recipients?|recipient_email|cc|bcc|email|subject|title|name|amount|currency|price|channel)$/i;
-const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
-const shown = (value: Schema.Json) =>
-  encodeJson(value).pipe(
-    Effect.map((text) => clean(typeof value === "string" ? value : text).slice(0, 200)),
-    Effect.orElseSucceed(() => "?"),
-  );
-/** The call, as the person approving it reads it: key fields first, the rest bounded. */
-const details = Effect.fn("apps.details")(function* (args: Readonly<Record<string, Schema.Json>>) {
-  const key = Object.entries(args).filter(([name]) => KEY_FIELDS.test(name));
-  const rest = Object.fromEntries(Object.entries(args).filter(([name]) => !KEY_FIELDS.test(name)));
-  const lines = yield* Effect.forEach(key, ([name, value]) =>
-    shown(value).pipe(Effect.map((text) => `${name}: ${text}`)),
-  );
-  if (Object.keys(rest).length > 0) {
-    const text = yield* encodeJson(rest).pipe(Effect.orElseSucceed(() => ""));
-    lines.push(
-      text.length > MAX_DETAILS
-        ? `Other arguments (truncated): ${clean(text).slice(0, MAX_DETAILS)}`
-        : `Other arguments: ${clean(text)}`,
-    );
-  }
-  return lines.join("\n");
-});
 
 const encodeArguments = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
@@ -290,20 +262,25 @@ const handlers = {
         const hash = yield* digest
           .digest(Digest.sha256, new TextEncoder().encode(args))
           .pipe(Effect.orDie);
-        const me = yield* nameOf(call.botId);
-        const asker = blockers[0] === undefined ? undefined : yield* nameOf(blockers[0].botId);
-        const where = `${entry.account.app}${entry.account.label ? ` (${entry.account.label})` : ""}`;
+        const message = approvalText({
+          asker: blockers[0] === undefined ? undefined : yield* nameOf(blockers[0].botId),
+          bot: yield* nameOf(call.botId),
+          tool: tool.title,
+          app: entry.account.app,
+          account: entry.account.label,
+          arguments: input.arguments,
+        });
+        // Nothing is asked that the person could not read in full.
+        if (message === null) {
+          yield* trace("refused");
+          return yield* refused(
+            "This call has too much to show the person who allows it. Split it into smaller calls.",
+          );
+        }
         const answer = yield* McpClientInput.askApproval({
           key: "app-call",
           state: `${entry.account.id}:${tool.name}:${Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
-          message: [
-            asker === undefined
-              ? `${me} wants to use ${tool.title} on ${where}.`
-              : `${asker} asked ${me} to use ${tool.title} on ${where}.`,
-            yield* details(input.arguments),
-          ]
-            .filter((line) => line !== "")
-            .join("\n"),
+          message,
         });
         if (answer !== "accepted") {
           if (answer !== "asked") yield* trace("refused");
