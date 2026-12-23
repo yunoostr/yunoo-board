@@ -111,6 +111,12 @@ const READS_PER_SWEEP = 6;
 const PAGE_SIZE = 100;
 /** Pages one read goes through at most; past them, what is older is said to be missed. */
 const PAGES_AT_MOST = 10;
+/**
+ * How long what runs and workflows made is kept, so it starts nothing: long past every read that
+ * could take it for new. ponytail: a change months later to an issue a run made can start an
+ * automation that watches changes; keep these longer if that matters.
+ */
+const MADE_KEPT = Duration.days(30);
 /** A project that fails is tried again later each time, up to this long after. */
 const RETRY_AT_MOST = Duration.minutes(30);
 
@@ -469,7 +475,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       watched.kind !== "pullRequests"
         ? yield* inbox.createdAmong(
             watched.project,
-            items.map((item) => ({ url: item.url, title: item.title })),
+            items.map((item) => ({ url: item.url, title: item.title, createdAt: item.createdAt })),
           )
         : new Set<string>();
     const issues = items.flatMap((item) => ("key" in item ? [standing(item)] : []));
@@ -675,6 +681,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .withdraw(runId, step, { by: "the deadline", reason: "No answer came before it." })
         .pipe(Effect.catchCause((cause) => Effect.logWarning("An approval did not expire", cause)));
     }
+    yield* inbox.forgetMade(
+      DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
+    );
     yield* watch(now);
     for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
@@ -709,12 +718,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     if (trigger.project === undefined) return [];
     // A tracker that lists in its own order cannot be read down to a marker, by date of any kind.
-    const lists = yield* (
+    const hosts =
       trigger.type === "pullRequestOpened"
-        ? forge.pullRequests.listsByCreation(trigger.project)
-        : forge.issues.listsByCreation(trigger.project)
-    ).pipe(Effect.orElseSucceed(() => true));
-    if (lists) return [];
+        ? yield* forge.pullRequests
+            .notListingByCreation(trigger.project)
+            .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
+        : (yield* forge.issues
+              .listsByCreation(trigger.project)
+              .pipe(Effect.orElseSucceed(() => true)))
+          ? []
+          : [""];
+    if (hosts.length === 0) return [];
     const problem: AutomationProblem = {
       code: "cannotWatch",
       step: "trigger",
@@ -724,7 +738,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           ? "Yunoo cannot watch new issues on this service yet."
           : trigger.type === "issueChanged"
             ? "Yunoo cannot watch issue changes on this service yet."
-            : "Yunoo cannot watch new pull requests on this service yet.",
+            : `Yunoo cannot watch new pull requests on ${hosts.join(", ")} yet.`,
     };
     return [problem];
   });

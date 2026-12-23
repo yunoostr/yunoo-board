@@ -222,7 +222,7 @@ export const fakeTracker = () => {
       .toSorted((left, right) => right[by].localeCompare(left[by]));
   };
   /** What the services can list newest created first; a create that fails before it writes. */
-  const can = { issuesByCreation: true, pullRequestsByCreation: true, create: true };
+  const can = { issuesByCreation: true, pullRequestsByCreation: true, create: true, comment: true };
   const listed = (what: string) =>
     Effect.suspend(() => {
       listings.push(what);
@@ -249,6 +249,8 @@ export const fakeTracker = () => {
         }),
       comment: (address, body) =>
         Effect.gen(function* () {
+          if (!can.comment)
+            return yield* new WorkflowForgeError({ reason: "The tracker refused." });
           const issue = issueAt(address);
           if (issue === undefined) return yield* missing("issue");
           const comments = issueComments.get(issue.url) ?? [];
@@ -292,7 +294,8 @@ export const fakeTracker = () => {
           ...paged(pullRequestsFor(query), query),
           ...(query.sort === "created" ? { cursors: undefined } : {}),
         }),
-      listsByCreation: () => Effect.sync(() => can.pullRequestsByCreation),
+      notListingByCreation: () =>
+        Effect.sync(() => (can.pullRequestsByCreation ? [] : ["git.example.com"])),
       read: (address) =>
         Effect.suspend(() => {
           const pullRequest = pullRequestAt(address);

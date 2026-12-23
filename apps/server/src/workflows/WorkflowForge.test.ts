@@ -99,3 +99,38 @@ it.effect("acts on a pull request named by its address only in a repository of t
     assert.include(refused.reason, "is not in a repository of the project");
   }).pipe(Effect.provide(forge)),
 );
+
+it.effect("says what a workflow made, where something keeps it", () =>
+  Effect.gen(function* () {
+    const made: Array<string> = [];
+    const keeping = WorkflowForge.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.mock(IssueService.IssueService)({
+            projectScope: () =>
+              Effect.succeed({
+                projectId,
+                tracker: IssueTrackerKind.make("linear"),
+                host: "linear.app",
+                scope: "VEL",
+              }),
+            create: () =>
+              Effect.succeed({
+                key: "VEL-9",
+                displayKey: "VEL-9",
+                url: "https://linear.app/acme/issue/VEL-9",
+              }),
+          }),
+          Layer.mock(PullRequestService.PullRequestService)({}),
+          Layer.mock(ProjectService.ProjectService)({}),
+          Layer.succeed(WorkflowForge.WorkflowCreations, {
+            made: (url) => Effect.sync(() => void made.push(url)),
+          }),
+        ),
+      ),
+    );
+    const { issues } = yield* Effect.provide(WorkflowForge.WorkflowForge, keeping);
+    yield* issues.create({ project: "project-1", title: "Suivi" });
+    assert.deepStrictEqual(made, ["https://linear.app/acme/issue/VEL-9"]);
+  }),
+);

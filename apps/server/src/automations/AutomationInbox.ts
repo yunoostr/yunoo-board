@@ -16,6 +16,8 @@ import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 import * as Stream from "effect/Stream";
 
+import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
+
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
 export type InboxEntry =
   | { readonly kind: "message"; readonly text: string }
@@ -63,6 +65,8 @@ export interface Intent {
   /** The comment, or the new issue's title. */
   readonly body: string;
   readonly after: string | null;
+  /** The tracker's date of `after`, to know what came after it once it is gone. */
+  readonly afterAt: string | null;
 }
 
 const Ids = Schema.fromJsonString(Schema.Array(Schema.String));
@@ -77,6 +81,7 @@ const decodeAttempts = Schema.decodeUnknownEffect(
       target: Schema.String,
       body: Schema.String,
       after: Schema.NullOr(Schema.String),
+      afterAt: Schema.NullOr(Schema.String),
       tries: Schema.Number,
       claimed: Schema.NullOr(Schema.String),
     }),
@@ -85,6 +90,12 @@ const decodeAttempts = Schema.decodeUnknownEffect(
 
 /** Messages put away that are kept. */
 const MESSAGES_KEPT = 200;
+
+/**
+ * How far from a cut step's last try an issue of its title can be its own: the tracker's clock
+ * and this one's may differ by minutes, not by an hour.
+ */
+const PENDING_HIDES_AT_MOST_MS = 60 * 60_000;
 
 /** The newest items a list holds; older ones stay stored. */
 const LISTED = 200;
@@ -183,8 +194,16 @@ export class AutomationInbox extends Context.Service<
     /** Which of these issues of `project`, newest first, a run created or is creating now. */
     readonly createdAmong: (
       project: string,
-      issues: ReadonlyArray<{ readonly url: string; readonly title: string }>,
+      issues: ReadonlyArray<{
+        readonly url: string;
+        readonly title: string;
+        readonly createdAt: string;
+      }>,
     ) => Effect.Effect<ReadonlySet<string>, AutomationStorageError>;
+    /** Notes an issue or a pull request a workflow made: it starts no automation either. */
+    readonly made: (url: string) => Effect.Effect<void, AutomationStorageError>;
+    /** Lets go of what was made before `before`: long past every read, it matters no more. */
+    readonly forgetMade: (before: string) => Effect.Effect<void, AutomationStorageError>;
     /**
      * Notes that these automations cannot read their project: the first failure of a streak
      * marks them and writes one message in the inbox for each.
@@ -440,19 +459,20 @@ const make = Effect.gen(function* () {
     intend: Effect.fn("AutomationInbox.intend")(function* (input) {
       yield* sql`
         INSERT INTO automation_intents (
-          run_id, step, automation_id, kind, target, body, after, created_at
+          run_id, step, automation_id, kind, target, body, after, after_at, created_at
         ) VALUES (
           ${input.runId}, ${input.step}, ${input.automationId}, ${input.intent.kind},
-          ${input.intent.target}, ${input.intent.body}, ${input.intent.after}, ${yield* nowIso}
+          ${input.intent.target}, ${input.intent.body}, ${input.intent.after},
+          ${input.intent.afterAt}, ${yield* nowIso}
         )
         ON CONFLICT (run_id, step) DO NOTHING
       `.pipe(Effect.mapError(failed("write")));
     }),
     attempt: Effect.fn("AutomationInbox.attempt")(function* (runId, step) {
       const rows = yield* sql`
-        UPDATE automation_intents SET tries = tries + 1
+        UPDATE automation_intents SET tries = tries + 1, attempted_at = ${yield* nowIso}
         WHERE run_id = ${runId} AND step = ${step}
-        RETURNING kind, target, body, after, tries - 1 AS "tries", claimed
+        RETURNING kind, target, body, after, after_at AS "afterAt", tries - 1 AS "tries", claimed
       `.pipe(Effect.flatMap(decodeAttempts), Effect.mapError(failed("write")));
       const row = rows[0];
       if (row === undefined) {
@@ -470,15 +490,22 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.mapError(failed("write")));
       return rows.length > 0;
     }),
-    createdAmong: Effect.fn("AutomationInbox.createdAmong")(function* (project, issues) {
-      if (issues.length === 0) return new Set<string>();
-      // Pending: a step of a run still open tried to create it, and was cut before claiming it.
-      const rows = yield* sql<{
-        readonly claimed: string | null;
-        readonly body: string;
-        readonly after: string | null;
-      }>`
-        SELECT i.claimed, i.body, i.after FROM automation_intents i
+    createdAmong: Effect.fn("AutomationInbox.createdAmong")(
+      function* (project, issues) {
+        if (issues.length === 0) return new Set<string>();
+        const urls = issues.map((issue) => issue.url);
+        const made = yield* sql<{ readonly url: string }>`
+        SELECT url FROM automation_made WHERE url IN ${sql.in(urls)}
+      `;
+        // Pending: a step of a run still open tried to create it, and was cut before claiming it.
+        const rows = yield* sql<{
+          readonly claimed: string | null;
+          readonly body: string;
+          readonly after: string | null;
+          readonly attemptedAt: string | null;
+        }>`
+        SELECT i.claimed, i.body, i.after, i.attempted_at AS "attemptedAt"
+        FROM automation_intents i
         WHERE i.kind = 'issueCreate' AND (
           i.claimed IN ${sql.in(issues.map((issue) => issue.url))}
           OR (
@@ -488,19 +515,47 @@ const make = Effect.gen(function* () {
             )
           )
         )
-      `.pipe(Effect.mapError(failed("read")));
-      const created = new Set(rows.flatMap((row) => (row.claimed === null ? [] : [row.claimed])));
-      for (const row of rows) {
-        if (row.claimed !== null) continue;
-        // What it made is the first issue of its title after the one it noted: one, not every
-        // later issue that happens to have that title.
-        const noted = issues.findIndex((issue) => issue.url === row.after);
-        const newer = issues.slice(0, noted < 0 ? issues.length : noted);
-        const made = newer.filter((issue) => issue.title === row.body).at(-1);
-        if (made !== undefined) created.add(made.url);
-      }
-      return created;
+      `;
+        const created = new Set([
+          ...made.map((row) => row.url),
+          ...rows.flatMap((row) => (row.claimed === null ? [] : [row.claimed])),
+        ]);
+        for (const row of rows) {
+          if (row.claimed !== null || row.attemptedAt === null) continue;
+          // What it made is the first issue of its title after the one it noted: one, not every
+          // later issue of that title, and made about when it last tried, not long after.
+          const tried = Date.parse(row.attemptedAt);
+          const noted = issues.findIndex((issue) => issue.url === row.after);
+          const newer = issues.slice(0, noted < 0 ? issues.length : noted);
+          const madeHere = newer
+            .filter(
+              (issue) =>
+                issue.title === row.body &&
+                Math.abs(Date.parse(issue.createdAt) - tried) <= PENDING_HIDES_AT_MOST_MS,
+            )
+            .at(-1);
+          if (madeHere !== undefined) created.add(madeHere.url);
+        }
+        return created;
+      },
+      Effect.mapError(failed("read")),
+    ),
+    made: Effect.fn("AutomationInbox.made")(function* (url) {
+      yield* sql`
+        INSERT INTO automation_made (url, made_at) VALUES (${url}, ${yield* nowIso})
+        ON CONFLICT (url) DO NOTHING
+      `.pipe(Effect.mapError(failed("write")));
     }),
+    forgetMade: Effect.fn("AutomationInbox.forgetMade")(
+      function* (before) {
+        yield* sql`DELETE FROM automation_made WHERE made_at < ${before}`;
+        yield* sql`
+        DELETE FROM automation_intents
+        WHERE kind = 'issueCreate' AND claimed IS NOT NULL AND created_at < ${before}
+      `;
+      },
+      Effect.mapError(failed("write")),
+    ),
     watchFailed: Effect.fn("AutomationInbox.watchFailed")(function* (automationIds, failure) {
       if (automationIds.length === 0) return;
       const marked: Array<{ readonly id: AutomationId; readonly since: string }> = [];
@@ -561,3 +616,15 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(AutomationInbox, make);
+
+/** What a workflow makes, kept so it starts no automation. */
+export const layerWorkflowCreations = Layer.effect(
+  WorkflowCreations,
+  Effect.map(AutomationInbox, (inbox) =>
+    WorkflowCreations.of({
+      made: Effect.fn("WorkflowCreations.made")(function* (url) {
+        yield* inbox.made(url).pipe(Effect.ignore);
+      }),
+    }),
+  ),
+).pipe(Layer.provide(layer));

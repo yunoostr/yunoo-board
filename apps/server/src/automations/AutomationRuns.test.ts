@@ -451,7 +451,7 @@ describe("new issues and pull requests", () => {
         assert.strictEqual(refused._tag, "AutomationGraphError");
         assert.deepStrictEqual(
           refused._tag === "AutomationGraphError" ? refused.problems.map((p) => p.message) : [],
-          ["Yunoo cannot watch new pull requests on this service yet."],
+          ["Yunoo cannot watch new pull requests on git.example.com yet."],
         );
       }).pipe(Effect.provide(layer));
     }),
@@ -512,7 +512,13 @@ describe("new issues and pull requests", () => {
             runId,
             step: "file",
             automationId: id,
-            intent: { kind: "issueCreate", target: "project-1", body: title, after: null },
+            intent: {
+              kind: "issueCreate",
+              target: "project-1",
+              body: title,
+              after: null,
+              afterAt: null,
+            },
           });
         }
         yield* inbox.claim("run-1", "file", made.url);
@@ -578,6 +584,59 @@ describe("new issues and pull requests", () => {
         );
       }).pipe(Effect.provide(layer));
     }),
+  );
+
+  it.effect(
+    "let a stalled step hide its issue only about when it tried, and forget what is old",
+    () =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const inbox = yield* AutomationInbox.AutomationInbox;
+          const sql = yield* SqlClient.SqlClient;
+          yield* at("2026-12-23T09:00:00.000Z");
+          const id = yield* automationWith(opened("project-1"));
+          yield* runs.sweep;
+          // A run paused at 09:00 after it tried to file "Suivi".
+          yield* sql`
+          INSERT INTO workflow_runs (
+            run_id, workflow, version, engine_tag, idempotency_key, title, status,
+            started_at, updated_at
+          ) VALUES (
+            'run-2', ${Automations.workflowName(id)}, 1, 'tag', 'run-2', 'held', 'paused',
+            '2026-12-23T09:00:00.000Z', '2026-12-23T09:00:00.000Z'
+          )
+        `;
+          yield* inbox.intend({
+            runId: "run-2",
+            step: "file",
+            automationId: id,
+            intent: {
+              kind: "issueCreate",
+              target: "project-1",
+              body: "Suivi",
+              after: null,
+              afterAt: null,
+            },
+          });
+          yield* inbox.attempt("run-2", "file");
+          // Hours later, someone files an issue of that title: it is new.
+          yield* at("2026-12-23T12:00:00.000Z");
+          tracker.issues.push(
+            issueOf({ key: "5", createdAt: "2026-12-23T11:59:00.000Z", title: "Suivi" }),
+          );
+          yield* runs.sweep;
+          assert.lengthOf(started, 1);
+
+          // What a workflow made a month and more ago is let go.
+          yield* inbox.made("https://linear.app/atelier/issue/VEL-1");
+          yield* at("2027-02-01T12:00:00.000Z");
+          yield* runs.sweep;
+          assert.lengthOf(yield* sql`SELECT url FROM automation_made`, 0);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect("start on a pull request opened in the project", () =>
@@ -756,7 +815,13 @@ describe("an issue that changes", () => {
           runId: "run-0",
           step: "file",
           automationId: id,
-          intent: { kind: "issueCreate", target: "project-1", body: made.title, after: null },
+          intent: {
+            kind: "issueCreate",
+            target: "project-1",
+            body: made.title,
+            after: null,
+            afterAt: null,
+          },
         });
         yield* inbox.claim("run-0", "file", made.url);
         yield* at("2026-12-23T09:01:00.000Z");

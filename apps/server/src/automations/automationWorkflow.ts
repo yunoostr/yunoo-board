@@ -180,9 +180,20 @@ const addressOf = (
   url: resolve(each.type === "issue" ? each.issue : each.pullRequest, results).trim(),
 });
 
-/** What follows `after` in a conversation, oldest first; all of it when `after` is gone. */
-const since = <A extends { readonly id: string }>(items: ReadonlyArray<A>, after: string | null) =>
-  items.slice(items.findIndex((item) => item.id === after) + 1);
+/**
+ * What came after the item an intent noted, oldest first. Once that item is gone, what the tracker
+ * dates from its time on: never an older twin of the same text.
+ */
+const since = <A extends { readonly id: string; readonly createdAt: string }>(
+  items: ReadonlyArray<A>,
+  intent: Intent,
+) => {
+  if (intent.after === null) return items;
+  const at = items.findIndex((item) => item.id === intent.after);
+  if (at >= 0) return items.slice(at + 1);
+  const afterAt = intent.afterAt;
+  return afterAt === null ? [] : items.filter((item) => item.createdAt >= afterAt);
+};
 
 /**
  * What a step that writes is about to write, with the last item the tracker had before: noted
@@ -197,11 +208,13 @@ const intentOf = Effect.fnUntraced(function* (
   const address = addressOf(each, results);
   if (each.type === "issue" && each.action === "comment") {
     const detail = yield* forge.issues.read(address);
+    const last = detail.comments.at(-1);
     return {
       kind: "issueComment",
       target: detail.url,
       body: resolve(each.body, results),
-      after: detail.comments.at(-1)?.id ?? null,
+      after: last?.id ?? null,
+      afterAt: last?.createdAt ?? null,
     } satisfies Intent;
   }
   if (each.type === "issue" && each.action === "create") {
@@ -216,15 +229,18 @@ const intentOf = Effect.fnUntraced(function* (
       target: address.project,
       body: resolve(each.issueTitle, results),
       after: newest?.url ?? null,
+      afterAt: newest?.createdAt ?? null,
     } satisfies Intent;
   }
   if (each.type === "pullRequest" && each.action === "comment") {
     const read = yield* forge.pullRequests.comments(address);
+    const last = read.comments.at(-1);
     return {
       kind: "pullRequestComment",
       target: address.url,
       body: resolve(each.body, results),
-      after: read.comments.at(-1)?.id ?? null,
+      after: last?.id ?? null,
+      afterAt: last?.createdAt ?? null,
     } satisfies Intent;
   }
   return null;
@@ -273,7 +289,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
     case "comment": {
       const ours = (intent: Intent) =>
         Effect.map(forge.issues.read(address), (detail) =>
-          since(detail.comments, intent.after)
+          since(detail.comments, intent)
             .filter(
               (comment) =>
                 detail.viewer !== null &&
@@ -330,9 +346,19 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
           sort: "created",
           limit: 50,
         });
+        // Newest first: what came after the one it noted, or, once that one is gone, after its date.
         const at = listed.findIndex((issue) => issue.url === intent.after);
+        const afterAt = intent.afterAt;
+        const newer =
+          intent.after === null
+            ? listed
+            : at >= 0
+              ? listed.slice(0, at)
+              : afterAt === null
+                ? []
+                : listed.filter((issue) => issue.createdAt >= afterAt);
         const found: Array<string> = [];
-        for (const issue of at < 0 ? listed : listed.slice(0, at)) {
+        for (const issue of newer) {
           if (!sameText(issue.title, intent.body)) continue;
           const detail = yield* forge.issues.read(issue);
           if (detail.viewer !== null && detail.author?.login === detail.viewer) {
@@ -386,7 +412,7 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
     case "comment": {
       const ours = (intent: Intent) =>
         Effect.map(forge.pullRequests.comments(address), (read) =>
-          since(read.comments, intent.after)
+          since(read.comments, intent)
             .filter(
               (comment) =>
                 read.viewer !== undefined &&
