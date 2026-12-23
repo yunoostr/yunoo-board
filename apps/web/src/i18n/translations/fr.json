@@ -15775,7 +15775,7 @@
   "53f9c8e2d790a3a5": "Travail",
   "9a7160012020a576": "Mémoire",
   "49acdb7e15af8e7b": "Zone dangereuse",
-  "a28b01290eb508cb": ["Reprendre les anciens réglages de ", ["name"], " ?"],
+  "a28b01290eb508cb": [["name"], " : reprendre ses anciens réglages ?"],
   "155dc245f34698e6": [
     "Son bot.json ne se lit plus. ",
     ["name"],
