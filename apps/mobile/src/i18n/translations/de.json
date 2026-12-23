@@ -2210,10 +2210,10 @@
   "01b45ad6a6f25940": "Ungültiger QR-Code",
   "67fd501fd7aa6a46": "Der gescannte QR-Code wurde nicht erkannt.",
   "43f4881f5172b3f8": "Zum Scannen tippen",
-  "fe7ed9a799b19956": [
+  "8249a5452ab51c95": [
     "Scanne den Code von ",
     ["command"],
-    " oder aus den Verbindungseinstellungen am Desktop"
+    " oder aus den Desktop-Einstellungen unter Freigabe & Zugriff"
   ],
   "aa07e5e83f9b1045": "Oder gib ihn ein",
   "85a52700c61c0ced": "Adresse",
@@ -13213,14 +13213,14 @@
   "bb42a0bfa0e35919": "Welcome to Yunoo",
   "22ace9366175ec44": "Your bots and chats, from your phone.",
   "5818f7ea39f59afc": "Install Tailscale on this phone and on your machine.",
-  "2cf55e39bec767a6": [
-    "On the machine, run ",
+  "dcc0630eae1bfd95": [
+    "Führe auf dem Rechner ",
     {
       "t": "Text",
       "i": 1,
       "c": "yunoo pair"
     },
-    " or open Settings → Connections."
+    " aus oder öffne Einstellungen → Freigabe & Zugriff."
   ],
   "e6643abdb4cd7825": "Scan the QR code that appears.",
   "75848b87c3b78825": "Enter an address",
