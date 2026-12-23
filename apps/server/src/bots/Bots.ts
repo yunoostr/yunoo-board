@@ -578,7 +578,11 @@ const make = Effect.gen(function* () {
             ...base,
             name,
             description,
-            sheet: header.mixed ? { name: entry, description: "" } : { name, description },
+            // A bot's sheet reads the header as main did: strictly, all fields text or nothing.
+            sheet:
+              header.mixed || header.repaired
+                ? { name: entry, description: "" }
+                : { name, description },
             // A header still open where the read stopped is longer than the list reads.
             ...(header.broken === undefined
               ? {}
