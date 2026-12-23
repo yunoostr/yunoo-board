@@ -1479,7 +1479,7 @@ const make = Effect.gen(function* () {
     return {
       ...planned,
       prompt: planned.prompt.map((skill) => ({ ...skill, path: asFound(skill.path) })),
-      offPaths: planned.offPaths.map(asFound),
+      offPaths: planned.offPaths.map(asFound).toSorted(),
     };
   });
 

@@ -3,6 +3,8 @@ import { assert, it } from "@effect/vitest";
 import {
   BotId,
   BotNotFoundError,
+  BotStorageError,
+  ProviderDriverKind,
   type ManagedPolicySummary,
   type ModelSelection,
   type OrchestrationV2AppThread,
@@ -80,6 +82,8 @@ const supportedRuntimeModesByInstance = new Map<ProviderInstanceId, ReadonlyArra
 ]);
 const providerInstanceFor = (instanceId: ProviderInstanceId) =>
   ({
+    // On Codex a bot's thread gets a skill plan.
+    ...(instanceId === providerInstanceId ? { driverKind: ProviderDriverKind.make("codex") } : {}),
     snapshot: {
       getSnapshot: Effect.succeed({
         supportedRuntimeModes: supportedRuntimeModesByInstance.get(instanceId),
@@ -228,6 +232,8 @@ const layerWithBots = layerTest.pipe(
   Layer.provide(
     Layer.mock(Bots.Bots)({
       skillDraftThread: () => Effect.succeed(null),
+      // The plan can't be read: the thread keeps its bot.
+      skillPlan: () => Effect.fail(new BotStorageError({ operation: "read", cause: "disk" })),
       get: (id) =>
         id === arthur.bot.id
           ? Effect.succeed(arthur.bot)
@@ -243,30 +249,32 @@ const layerWithBots = layerTest.pipe(
 );
 
 it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
-  it.effect("gives a bot thread the bot's prompt and memory, and a deleted bot's none", () =>
-    Effect.gen(function* () {
-      const policy = yield* RuntimePolicy.RuntimePolicyV2;
-      const now = yield* DateTime.now;
-      const botFor = (botId: string) =>
-        policy
-          .resolve({
-            thread: { ...makeThread({ now, worktreePath: "/wt" }), botId: BotId.make(botId) },
-            modelSelection,
-          })
-          .pipe(Effect.map((resolved) => resolved.bot));
+  it.effect(
+    "gives a bot thread the bot's prompt and memory, even unplanned, and a deleted bot's none",
+    () =>
+      Effect.gen(function* () {
+        const policy = yield* RuntimePolicy.RuntimePolicyV2;
+        const now = yield* DateTime.now;
+        const botFor = (botId: string) =>
+          policy
+            .resolve({
+              thread: { ...makeThread({ now, worktreePath: "/wt" }), botId: BotId.make(botId) },
+              modelSelection,
+            })
+            .pipe(Effect.map((resolved) => resolved.bot));
 
-      const bot = yield* botFor("arthur");
-      assert.isTrue(bot?.instructions.includes("You are Arthur, Web developer"));
-      assert.isTrue(bot?.instructions.includes("Ship small pull requests."));
-      assert.isTrue(bot?.instructions.includes("- Camille (camille)"));
-      assert.isFalse(bot?.instructions.includes("- Arthur (arthur)"));
-      assert.equal(bot?.soulPath, "/bots/arthur/SOUL.md");
-      assert.equal(bot?.memoryDir, "/bots/arthur/memory");
-      assert.equal(bot?.memoryIndexPath, "/bots/arthur/MEMORY.md");
-      assert.deepEqual(bot?.skills, ["tdd"]);
-      assert.deepEqual(bot?.ownSkillDirs, ["/bots/arthur/skills/review"]);
-      assert.isUndefined(yield* botFor("deleted"));
-    }),
+        const bot = yield* botFor("arthur");
+        assert.isTrue(bot?.instructions.includes("You are Arthur, Web developer"));
+        assert.isTrue(bot?.instructions.includes("Ship small pull requests."));
+        assert.isTrue(bot?.instructions.includes("- Camille (camille)"));
+        assert.isFalse(bot?.instructions.includes("- Arthur (arthur)"));
+        assert.equal(bot?.soulPath, "/bots/arthur/SOUL.md");
+        assert.equal(bot?.memoryDir, "/bots/arthur/memory");
+        assert.equal(bot?.memoryIndexPath, "/bots/arthur/MEMORY.md");
+        assert.deepEqual(bot?.skills, ["tdd"]);
+        assert.deepEqual(bot?.ownSkillDirs, ["/bots/arthur/skills/review"]);
+        assert.isUndefined(yield* botFor("deleted"));
+      }),
   );
 });
 
@@ -293,6 +301,7 @@ const layerBotProjects = layerWithPolicy(
   Layer.provide(
     Layer.mock(Bots.Bots)({
       skillDraftThread: () => Effect.succeed(null),
+      skillPlan: () => Effect.fail(new BotStorageError({ operation: "read", cause: "disk" })),
       get: () => Effect.succeed({ ...arthur.bot, projects: projectsOfArthur }),
       task: () => Effect.succeed({ ...arthur, bot: { ...arthur.bot, projects: projectsOfArthur } }),
       list: Effect.succeed({ bots: [arthur.bot], broken: [] }),

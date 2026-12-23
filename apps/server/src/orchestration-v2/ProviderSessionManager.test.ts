@@ -23,6 +23,7 @@ import {
   ServerSettingsError,
   type ThreadToolOverrides,
   BotId,
+  BotSkillName,
   BotNotFoundError,
   type ServerProvider,
   type McpServerProjectOverrides,
@@ -2843,7 +2844,7 @@ it.effect(
         );
       const now = yield* DateTime.now;
       // A turn of the bot's thread on `instanceId`, through the real policy and sessions.
-      const configFor = (instanceId: ProviderInstanceId) =>
+      const configFor = (instanceId: ProviderInstanceId, bot = botId) =>
         Effect.gen(function* () {
           const selection = { instanceId, model: "m" } satisfies ModelSelection;
           const threadId = ThreadId.make("thread-provider-session-manager-browser-access");
@@ -2869,7 +2870,7 @@ it.effect(
             settledAt: null,
             lastVisitedAt: null,
             deletedAt: null,
-            botId,
+            botId: bot,
           };
           const policy = yield* Effect.flatMap(RuntimePolicy.RuntimePolicyV2, (service) =>
             service.resolve({ thread, modelSelection: selection }),
@@ -2877,7 +2878,7 @@ it.effect(
           const session = yield* runBrowserAccessScenario({
             enableAgentBrowserAccess: false,
             projectOverride: false,
-            botId,
+            botId: bot,
             policy,
             botsLayer: Layer.mergeAll(
               realBots(),
@@ -2910,6 +2911,60 @@ it.effect(
       assert.deepStrictEqual(yield* configFor(codex), onCodex);
       // Back on Claude: the agent's switches follow the agent.
       assert.deepStrictEqual(yield* configFor(claude), onClaude);
+
+      // A busier bot, all the way to each agent's config: its own `release`, which the project's
+      // replaces here and which it is told about; a skill folder reached through a link; ten
+      // shared skills.
+      const write = (file: string, name: string) =>
+        fs
+          .makeDirectory(path.dirname(file), { recursive: true })
+          .pipe(
+            Effect.andThen(
+              fs.writeFileString(file, `---\nname: ${name}\ndescription: ${name}.\n---\n`),
+            ),
+          );
+      yield* write(path.join(work, ".claude", "skills", "release", "SKILL.md"), "release");
+      yield* write(path.join(home, "kits", "lint", "SKILL.md"), "lint");
+      // Links need a privilege on Windows: there the folder is a plain one.
+      if ((yield* HostProcess.Platform) === "win32") {
+        yield* write(path.join(home, ".agents", "skills", "lint", "SKILL.md"), "lint");
+      } else {
+        yield* fs.symlink(
+          path.join(home, "kits", "lint"),
+          path.join(home, ".agents", "skills", "lint"),
+        );
+      }
+      const ten = Array.from({ length: 10 }, (_, index) => `skill-${index}`);
+      for (const name of ten) {
+        yield* write(path.join(home, ".agents", "skills", name, "SKILL.md"), name);
+      }
+      const iris = yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const bot = yield* bots.create({ name: "Iris", skills: ["review", "lint", ...ten] });
+        yield* bots.createSkill({
+          id: bot.id,
+          name: BotSkillName.make("release"),
+          description: "Her own.",
+        });
+        return bot.id;
+      }).pipe(Effect.provide(realBots()));
+      const shared = [path.join(home, ".agents", "skills", "lint", "SKILL.md")].concat(
+        ten.map((name) => path.join(home, ".agents", "skills", name, "SKILL.md")),
+      );
+      for (const instance of [claude, codex]) {
+        const busy = yield* configFor(instance, iris);
+        assert.include(busy.instructions, "the project's version of `release` replaces yours");
+        assert.notMatch(busy.instructions, /<own_skills>[\s\S]*release/);
+        if (instance === claude) {
+          // Claude Code reads the shared ones by their path, the linked one as found.
+          for (const file of shared) assert.include(busy.instructions, file);
+        } else {
+          // Codex loads them itself: none goes off but the `review` it would load twice.
+          assert.deepStrictEqual(busy.codex, {
+            config: [{ path: file(".agents"), enabled: false }],
+          });
+        }
+      }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

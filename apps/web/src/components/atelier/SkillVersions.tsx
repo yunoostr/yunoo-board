@@ -33,7 +33,7 @@ import { toastManager } from "../ui/toast";
 import { fileVersions, useSourceLabels } from "./skillPresentation";
 
 /** One version as the page names it: whose it is, who gets it, its picture. */
-export type VersionRow = {
+type VersionRow = {
   readonly version: SkillVersion;
   readonly name: string;
   readonly use: string;
@@ -49,7 +49,7 @@ const projectName = (file: string, depth: number) =>
     .join("/");
 
 /** One row per file, however many places it is found at, named the same way everywhere. */
-export function useVersionRows(
+function useVersionRows(
   versions: ReadonlyArray<SkillVersion>,
   environmentId: EnvironmentId,
   bots: ReadonlyMap<string, Bot>,
@@ -94,7 +94,10 @@ export function useVersionRows(
         : version.origin === "project"
           ? gt`For every bot, in this project`
           : version.botId !== undefined
-            ? gt`For ${{ name }} only`
+            ? projects.length > 0
+              ? // A project's version wins in its threads, the bot's own included.
+                gt`For ${{ name }} only; in ${{ projects: projects.map((project) => projectName(project.path, depthOf(project.path))).join(", ") }}, the project's`
+              : gt`For ${{ name }} only`
             : forClaude && forCodex
               ? gt`For your bots on Claude and Codex`
               : forClaude
@@ -360,11 +363,15 @@ export function SkillVersions(props: {
   readonly versions: ReadonlyArray<SkillVersion>;
   readonly environmentId: EnvironmentId;
   readonly bots: ReadonlyMap<string, Bot>;
+  /** The version the page reads and "Modify" changes; a click on another shows it. */
+  readonly shown: string;
+  readonly onShow: (path: string) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
   const rows = useVersionRows(props.versions, props.environmentId, props.bots);
+  const shownRow = rowFor(rows, props.shown);
   const sync = useSkillSyncState(props.environmentId, props.name).data;
   const restore = useAtomCommand(botEnvironment.skillSyncRestore, { reportFailure: false });
   const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
@@ -411,18 +418,26 @@ export function SkillVersions(props: {
         </h2>
         <ul>
           {rows.map((row) => (
-            <li key={row.version.path} className="flex items-center gap-3 border-b py-3">
-              <RowIcon>{row.icon}</RowIcon>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.name}</span>
-              <span className="shrink-0 text-end text-sm text-muted-foreground">{row.use}</span>
+            <li key={row.version.path} className="border-b">
+              <button
+                type="button"
+                aria-current={row.version.path === props.shown ? "true" : undefined}
+                onClick={() => props.onShow(row.version.path)}
+                className="flex w-full items-center gap-3 rounded-lg py-3 text-start outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-accent/60"
+              >
+                <RowIcon>{row.icon}</RowIcon>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.name}</span>
+                <span className="shrink-0 text-end text-sm text-muted-foreground">{row.use}</span>
+              </button>
             </li>
           ))}
         </ul>
-        <Button
-          variant="outline"
-          className="mt-4"
-          onClick={() => setComparing(rows[0]?.version.path ?? null)}
-        >
+        {shownRow === undefined ? null : (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {gt`You are reading the version from ${{ name: shownRow.name }}. "Modify" changes this one.`}
+          </p>
+        )}
+        <Button variant="outline" className="mt-4" onClick={() => setComparing(props.shown)}>
           <T>Keep one version</T>
         </Button>
       </>

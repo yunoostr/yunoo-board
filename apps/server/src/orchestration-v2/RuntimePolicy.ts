@@ -269,20 +269,52 @@ export const layerFromProjectStore: Layer.Layer<
                                     ? "codex"
                                     : undefined;
                               if (agent === undefined) {
-                                return { task, planned: null as SkillsOff | null };
+                                return {
+                                  task,
+                                  replacedOwn: [] as ReadonlyArray<string>,
+                                  planned: null as SkillsOff | null,
+                                };
                               }
-                              const plan = yield* bots.value.skillPlan({
-                                id: botId,
-                                agent,
-                                projectRoot: cwd,
-                                projectRoots: resolved.map((project) => project.root),
-                                // A draft's trial, and what it opens, get the draft it tries.
-                                threadId:
-                                  draftThread?.role === "trial" &&
-                                  draftThread.draft.trial !== undefined
-                                    ? draftThread.draft.trial.threadId
-                                    : input.thread.id,
-                              });
+                              const found = yield* bots.value
+                                .skillPlan({
+                                  id: botId,
+                                  agent,
+                                  projectRoot: cwd,
+                                  projectRoots: resolved.map((project) => project.root),
+                                  // A draft's trial, and what it opens, get the draft it tries.
+                                  threadId:
+                                    draftThread?.role === "trial" &&
+                                    draftThread.draft.trial !== undefined
+                                      ? draftThread.draft.trial.threadId
+                                      : input.thread.id,
+                                })
+                                .pipe(
+                                  // Unplanned, the bot keeps its instructions and its own lists,
+                                  // as on another agent; the log says why.
+                                  Effect.tapError((cause) =>
+                                    loggedBotFailures.has(input.thread.id)
+                                      ? Effect.void
+                                      : Effect.sync(() =>
+                                          loggedBotFailures.add(input.thread.id),
+                                        ).pipe(
+                                          Effect.andThen(
+                                            Effect.logWarning(
+                                              "A bot thread runs without its skill plan: it could not be read.",
+                                              { threadId: input.thread.id, botId, cause },
+                                            ),
+                                          ),
+                                        ),
+                                  ),
+                                  Effect.option,
+                                );
+                              if (Option.isNone(found)) {
+                                return {
+                                  task,
+                                  replacedOwn: [] as ReadonlyArray<string>,
+                                  planned: null as SkillsOff | null,
+                                };
+                              }
+                              const plan = found.value;
                               return {
                                 task: {
                                   ...task,
@@ -291,6 +323,7 @@ export const layerFromProjectStore: Layer.Layer<
                                   ),
                                   sharedSkills: plan.prompt,
                                 },
+                                replacedOwn: plan.ownBeaten,
                                 // The agent's own copies the same plan turns off.
                                 planned: {
                                   names: plan.offNames,
@@ -299,9 +332,10 @@ export const layerFromProjectStore: Layer.Layer<
                               };
                             }),
                           ),
-                          Effect.map(({ task, planned }) => ({
+                          Effect.map(({ task, planned, replacedOwn }) => ({
                             task,
                             planned,
+                            replacedOwn,
                             team,
                             projects: resolved.map(({ id, title }) => ({ id, title })),
                           })),
@@ -309,7 +343,7 @@ export const layerFromProjectStore: Layer.Layer<
                     }),
                   ),
                 ),
-                Effect.map(({ task, planned, team, projects: botProjects }) => ({
+                Effect.map(({ task, planned, replacedOwn, team, projects: botProjects }) => ({
                   instructions: botInstructions(
                     task,
                     team.bots.filter((other) => other.id !== botId),
@@ -318,6 +352,7 @@ export const layerFromProjectStore: Layer.Layer<
                       sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
                       mainChat: task.bot.mainThreadId === input.thread.id,
                       skillDraft: draftThread?.role === "draft",
+                      replacedOwn,
                     },
                   ),
                   soulPath: task.soulPath,

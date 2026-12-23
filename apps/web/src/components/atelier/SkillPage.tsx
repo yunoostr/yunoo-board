@@ -205,10 +205,13 @@ function SkillBody(props: {
     EMPTY_LAYOUT;
   const library = useSkillLibrary(props.environmentId).data ?? [];
   const { skill, bots } = props;
-  const first = skill.versions[0];
+  // The version the page reads and "Modify" changes: the first, or the one clicked.
+  const [shownPath, setShownPath] = useState<string | null>(null);
+  const first = skill.versions.find((version) => version.path === shownPath) ?? skill.versions[0];
   const content = useSkillContent(props.environmentId, first?.path ?? null);
   const botsById = new Map(bots.map((bot) => [bot.id, bot]));
-  const owner = first?.botId === undefined ? undefined : botsById.get(first.botId);
+  const main = skill.versions[0];
+  const owner = main?.botId === undefined ? undefined : botsById.get(main.botId);
   // The bots' own lists move first; the library follows them.
   const has = bots.filter((bot) => bot.skills.includes(skill.name) || bot.id === owner?.id);
   const near = library
@@ -306,6 +309,8 @@ function SkillBody(props: {
               versions={skill.versions}
               environmentId={props.environmentId}
               bots={botsById}
+              shown={first?.path ?? ""}
+              onShow={setShownPath}
             />
           ) : null}
           <section>

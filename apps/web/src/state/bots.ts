@@ -319,7 +319,9 @@ export function useSkillContent(environmentId: EnvironmentId | null, path: strin
 /** The version a skill keeps everywhere, if one was chosen. */
 export function useSkillSyncState(environmentId: EnvironmentId | null, name: BotSkillName) {
   return useEnvironmentQuery(
-    environmentId === null ? null : botEnvironment.skillSyncState({ environmentId, input: { name } }),
+    environmentId === null
+      ? null
+      : botEnvironment.skillSyncState({ environmentId, input: { name } }),
   );
 }
 
