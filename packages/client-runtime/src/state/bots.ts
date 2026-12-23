@@ -161,6 +161,12 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsSetSkillCategory,
       concurrency,
     }),
+    /** A skill folder for the editor, read each time it opens; as an edit, it asks to write. */
+    readSkillFiles: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:read-skill-files",
+      tag: WS_METHODS.botsReadSkillFiles,
+      concurrency,
+    }),
     saveSkill: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:save-skill",
       tag: WS_METHODS.botsSaveSkill,
@@ -227,12 +233,6 @@ export function createBotEnvironmentAtoms<R, E>(
     skillContent: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:skill-content",
       tag: WS_METHODS.botsReadSkill,
-      staleTimeMs: 0,
-    }),
-    /** A skill folder for the editor, read each time it opens: the folder may change meanwhile. */
-    skillFiles: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:bots:skill-files",
-      tag: WS_METHODS.botsReadSkillFiles,
       staleTimeMs: 0,
     }),
     /** `MEMORY.md` or one note, read on every visit: the bot writes them between visits. */

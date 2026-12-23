@@ -441,6 +441,7 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       "invalid-path",
       "changed",
       "read-only",
+      "not-text",
     ]),
   },
 ) {
@@ -464,6 +465,8 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
         return "The skill changed on disk since it was opened.";
       case "read-only":
         return "This skill belongs to a plugin and cannot be edited here.";
+      case "not-text":
+        return "This SKILL.md is not UTF-8 text, so it cannot be edited here.";
     }
   }
 }
