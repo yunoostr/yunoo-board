@@ -946,16 +946,17 @@ export const AutomationInboxFailure = Schema.Struct({
   /** The tracker or the host, by kind: `linear`, `github`. */
   service: Schema.String,
   /**
-   * `disconnected`, `unavailable` (not answering), `waiting` (asks to wait), or `missingState` (the
-   * state the trigger names is gone). Read as text: a newer server may add one.
+   * `disconnected`, `unavailable` (not answering), `waiting` (asks to wait), `missingState` or
+   * `missingLabel` (the state or label the trigger names is gone). Read as text: a newer server
+   * may add one.
    */
   trouble: Schema.String,
   /** What they watch: `issues` or `pullRequests`. */
   items: Schema.String,
   projects: Schema.Array(Schema.String),
   automations: Schema.Array(Schema.String),
-  /** The state that is gone, with `missingState`. */
-  stateName: Schema.optionalKey(Schema.String),
+  /** The state or label that is gone, with `missingState` or `missingLabel`. */
+  gone: Schema.optionalKey(Schema.String),
 });
 
 export const AutomationInboxItem = Schema.Union([

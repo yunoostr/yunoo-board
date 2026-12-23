@@ -12376,6 +12376,17 @@
       }
     ]
   ],
+  "73c56100a7d4d249": ["La etiqueta “", ["label"], "” ya no existe en ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " no inicia nada hasta que nombre una etiqueta que exista."],
+        "other": [["names"], " no inician nada hasta que nombren una etiqueta que exista."]
+      }
+    ]
+  ],
   "2d749c6c8e11cbad": [["service"], " pide esperar"],
   "74f065be0e5153c2": [["service"], " no responde"],
   "5d63121e17e9f1be": [

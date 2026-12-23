@@ -32,7 +32,12 @@ import {
 } from "../workflows/workflow.ts";
 import { ask } from "../workflows/workflowAgent.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import type { AutomationInbox, Intent, IssueField } from "./AutomationInbox.ts";
+import {
+  type AutomationInbox,
+  changeValue,
+  type Intent,
+  type IssueField,
+} from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
@@ -168,14 +173,24 @@ interface Writing {
 type IssueStep = Extract<AutomationStep, { readonly type: "issue" }>;
 type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>;
 
-/** Noted before the change is made: what an automation changes starts no automation. */
-const ownChange = (
+/**
+ * What an automation changes starts no automation: noted before it writes, kept once the write
+ * went through, dropped if it failed. Stopped in between, the step's resumption settles it.
+ */
+const ownChange = <A, E, R>(
   writing: Writing,
   url: string,
   field: IssueField,
   values: ReadonlyArray<string>,
+  write: Effect.Effect<A, E, R>,
 ) =>
-  Effect.forEach(values, (value) => writing.inbox.noteChange(url, field, value), { discard: true });
+  Effect.forEach(values, (value) => writing.inbox.noteChange(url, field, value), {
+    discard: true,
+  }).pipe(
+    Effect.andThen(write),
+    Effect.tapError(() => writing.inbox.settleChange(url, field, values, false)),
+    Effect.tap(() => writing.inbox.settleChange(url, field, values, true)),
+  );
 
 const addressOf = (
   each: IssueStep | PullRequestStep,
@@ -311,13 +326,20 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
     case "setState": {
       const state = each.state ?? "";
       const detail = yield* forge.issues.read(address);
-      if (!detail.states.some((known) => known.name === state)) {
+      const target = detail.states.find((known) => known.name === state);
+      if (target === undefined) {
         return yield* Effect.fail(
           `The state "${state}" no longer exists for ${detail.displayKey}. Its states are ${detail.states.map((known) => known.name).join(", ")}.`,
         );
       }
-      yield* ownChange(writing, detail.url, "state", [state]);
-      yield* forge.issues.setState(address, state);
+      const names = (yield* forge.issues.stateNames(project)) !== null;
+      yield* ownChange(
+        writing,
+        detail.url,
+        "state",
+        [changeValue("state", target, names)],
+        forge.issues.setState(address, state),
+      );
       return { state };
     }
     case "setPriority":
@@ -331,14 +353,29 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         yield* forge.issues.update(address, { priority: each.priority });
       }
       return { priority: each.priority ?? null };
-    case "replaceLabels":
-      yield* ownChange(writing, address.url, "label", each.labels ?? []);
-      yield* forge.issues.update(address, { labels: each.labels ?? [] });
-      return { labels: [...(each.labels ?? [])] };
+    case "replaceLabels": {
+      const labels = each.labels ?? [];
+      const detail = yield* forge.issues.read(address);
+      const carried = new Set(detail.labels.map((label) => label.name));
+      // Only a label it adds is its change: one already there was put by someone else.
+      yield* ownChange(
+        writing,
+        detail.url,
+        "label",
+        labels.filter((label) => !carried.has(label)),
+        forge.issues.update(address, { labels }),
+      );
+      return { labels: [...labels] };
+    }
     case "replaceAssignees": {
       const assignee = resolve(each.assignee, results).trim();
-      yield* ownChange(writing, address.url, "assignee", [assignee]);
-      yield* forge.issues.update(address, { assignees: [assignee] });
+      yield* ownChange(
+        writing,
+        address.url,
+        "assignee",
+        [assignee],
+        forge.issues.update(address, { assignees: [assignee] }),
+      );
       return { assignee };
     }
     case "create": {

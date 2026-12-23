@@ -106,12 +106,23 @@ function failureText(gt: ReturnType<typeof useGT>, locale: string, item: Automat
       };
     case "missingState":
       return {
-        title: gt`The state “${{ state: item.stateName ?? "" }}” no longer exists in ${{ projects }}`,
+        title: gt`The state “${{ state: item.gone ?? "" }}” no longer exists in ${{ projects }}`,
         body: gt`${plural(
           { count },
           {
             one: gtPart`${{ names }} starts nothing until it names a state that exists.`,
             other: gtPart`${{ names }} start nothing until they name a state that exists.`,
+          },
+        )}`,
+      };
+    case "missingLabel":
+      return {
+        title: gt`The label “${{ label: item.gone ?? "" }}” no longer exists in ${{ projects }}`,
+        body: gt`${plural(
+          { count },
+          {
+            one: gtPart`${{ names }} starts nothing until it names a label that exists.`,
+            other: gtPart`${{ names }} start nothing until they name a label that exists.`,
           },
         )}`,
       };

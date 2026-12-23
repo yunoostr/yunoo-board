@@ -12435,6 +12435,20 @@
       }
     ]
   ],
+  "73c56100a7d4d249": ["Le libellé « ", ["label"], " » n'existe plus dans ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un libellé qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un libellé qui existe."
+        ]
+      }
+    ]
+  ],
   "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
   "74f065be0e5153c2": [["service"], " ne répond pas"],
   "5d63121e17e9f1be": [

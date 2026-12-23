@@ -12315,6 +12315,17 @@
       }
     ]
   ],
+  "73c56100a7d4d249": ["Etiketten ”", ["label"], "” finns inte längre i ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startar ingenting förrän den anger en etikett som finns."],
+        "other": [["names"], " startar ingenting förrän de anger en etikett som finns."]
+      }
+    ]
+  ],
   "2d749c6c8e11cbad": [["service"], " ber oss vänta"],
   "74f065be0e5153c2": [["service"], " svarar inte"],
   "5d63121e17e9f1be": [

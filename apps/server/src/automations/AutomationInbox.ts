@@ -43,7 +43,7 @@ export interface FailureBody {
   readonly items: string;
   readonly projects: ReadonlyArray<string>;
   readonly automations: ReadonlyArray<string>;
-  readonly stateName?: string;
+  readonly gone?: string;
 }
 
 /** Where an automation has read its project up to, in the tracker's time. */
@@ -169,6 +169,13 @@ export class AutomationInbox extends Context.Service<
       field: IssueField,
       value: string,
     ) => Effect.Effect<void, AutomationStorageError>;
+    /** The write went through, and its trace holds for a day; or it failed, and the trace goes. */
+    readonly settleChange: (
+      url: string,
+      field: IssueField,
+      values: ReadonlyArray<string>,
+      made: boolean,
+    ) => Effect.Effect<void, AutomationStorageError>;
     /** Which of these issues carry a change an automation made, as `url field value` keys. */
     readonly changesAmong: (
       urls: ReadonlyArray<string>,
@@ -237,7 +244,8 @@ export class AutomationInbox extends Context.Service<
       readonly trouble: string;
       readonly items: string;
       readonly project: string;
-      readonly stateName?: string;
+      /** The state or label the trigger names, with `missingState` or `missingLabel`. */
+      readonly gone?: string;
       readonly automations: ReadonlyArray<{ readonly id: AutomationId; readonly name: string }>;
       readonly at: string;
     }) => Effect.Effect<void, AutomationStorageError>;
@@ -245,8 +253,8 @@ export class AutomationInbox extends Context.Service<
     readonly watchRecovered: (
       automationIds: ReadonlyArray<AutomationId>,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** The state an automation waits for exists again. */
-    readonly stateFound: (
+    /** The state or label an automation waits for exists again. */
+    readonly targetFound: (
       automationId: AutomationId,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Forgets since when one automation, or every one, looks: it starts over from then. */
@@ -267,7 +275,7 @@ const Entry = Schema.Union([
     items: Schema.String,
     projects: Schema.Array(Schema.String),
     automations: Schema.Array(Schema.String),
-    stateName: Schema.optionalKey(Schema.String),
+    gone: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
     kind: Schema.Literal("approval"),
@@ -319,7 +327,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           items: row.body.items,
           projects: row.body.projects,
           automations: row.body.automations,
-          ...(row.body.stateName === undefined ? {} : { stateName: row.body.stateName }),
+          ...(row.body.gone === undefined ? {} : { gone: row.body.gone }),
         }
       : {
           ...base,
@@ -336,6 +344,27 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
 /** One change an automation made, as a set holds it. */
 export const changeKey = (url: string, field: string, value: string) =>
   `${url}\n${field}\n${value}`;
+
+/**
+ * What a change is known by, as an automation writes it, as a read finds it, and as a trigger
+ * waits for it: a state by its exact name where the tracker names them, by open or closed
+ * elsewhere, so "Closed" and "closed" are one; a label or a login as it is.
+ */
+export const changeValue = (
+  field: IssueField,
+  value: string | { readonly name: string; readonly category: string },
+  names: boolean,
+) =>
+  typeof value !== "string"
+    ? names
+      ? value.name
+      : value.category
+    : field === "state" && !names
+      ? value.toLowerCase()
+      : value;
+
+const CHANGE_HELD_MS = 24 * 60 * 60_000;
+const UNSETTLED_HELD_MS = 60 * 60_000;
 
 const failed = (operation: "read" | "write") => (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation, cause });
@@ -504,13 +533,32 @@ const make = Effect.gen(function* () {
         yield* sql`
         INSERT INTO automation_changes (url, field, value, noted_at)
         VALUES (${url}, ${field}, ${value}, ${yield* nowIso})
-        ON CONFLICT DO NOTHING
+        ON CONFLICT DO UPDATE SET noted_at = excluded.noted_at
       `;
+      },
+      Effect.mapError(failed("write")),
+    ),
+    settleChange: Effect.fn("AutomationInbox.settleChange")(
+      function* (url, field, values, made) {
+        if (values.length === 0) return;
+        const these = sql`url = ${url} AND field = ${field} AND value IN ${sql.in(values)}`;
+        yield* made
+          ? sql`UPDATE automation_changes SET confirmed = 1, noted_at = ${yield* nowIso} WHERE ${these}`
+          : sql`DELETE FROM automation_changes WHERE ${these} AND confirmed = 0`;
       },
       Effect.mapError(failed("write")),
     ),
     changesAmong: Effect.fn("AutomationInbox.changesAmong")(
       function* (urls) {
+        // A write still unsettled after an hour was stopped and never resumed; a made one counts
+        // for a day, long past the next read.
+        const now = DateTime.toEpochMillis(yield* DateTime.now);
+        const ago = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(now - ms));
+        yield* sql`
+        DELETE FROM automation_changes
+        WHERE noted_at < ${ago(CHANGE_HELD_MS)}
+          OR (confirmed = 0 AND noted_at < ${ago(UNSETTLED_HELD_MS)})
+      `;
         if (urls.length === 0) return new Set<string>();
         const rows = yield* sql<{
           readonly url: string;
@@ -724,7 +772,7 @@ const make = Effect.gen(function* () {
               ...failure.automations.map((each) => each.name),
             ]),
           ],
-          ...(failure.stateName === undefined ? {} : { stateName: failure.stateName }),
+          ...(failure.gone === undefined ? {} : { gone: failure.gone }),
         });
         if (open === undefined) {
           yield* sql`
@@ -747,12 +795,12 @@ const make = Effect.gen(function* () {
       // A state gone stays gone however well the service answers.
       if (automationIds.length > 0) {
         yield* clearFailures(
-          sql`automation_id IN ${sql.in(automationIds)} AND account NOT LIKE 'state:%'`,
+          sql`automation_id IN ${sql.in(automationIds)} AND account NOT LIKE 'target:%'`,
         );
       }
     }),
-    stateFound: Effect.fn("AutomationInbox.stateFound")(function* (automationId) {
-      yield* clearFailures(sql`account = ${`state:${automationId}`}`);
+    targetFound: Effect.fn("AutomationInbox.targetFound")(function* (automationId) {
+      yield* clearFailures(sql`account = ${`target:${automationId}`}`);
     }),
     forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
       yield* (

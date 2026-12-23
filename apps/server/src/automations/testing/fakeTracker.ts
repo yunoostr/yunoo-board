@@ -136,10 +136,16 @@ export const fakeTracker = () => {
       events: false,
       search: true,
     },
-    states: [
-      { name: "Triage", category: "open" },
-      { name: "Todo", category: "open" },
-    ],
+    states:
+      can.states === null
+        ? [
+            { name: "Open", category: "open" },
+            { name: "Closed", category: "closed" },
+          ]
+        : [
+            { name: "Triage", category: "open" },
+            { name: "Todo", category: "open" },
+          ],
     viewerPermissions: { setState: true, comment: true, edit: true, labels: true, assignees: true },
     viewer: VIEWER,
     body: "",
@@ -235,7 +241,12 @@ export const fakeTracker = () => {
     comment: true,
     /** The workflow states a listing narrows to; null for a tracker of open and closed only. */
     states: ["Backlog", "Triage", "Todo"] as ReadonlyArray<string> | null,
+    /** The project's labels; null when the tracker does not say them all. */
+    labels: null as ReadonlyArray<string> | null,
+    /** Off, the tracker refuses to change a state, labels or assignees. */
+    write: true,
   };
+  const refused = new WorkflowForgeError({ reason: "The tracker refused." });
   const listed = (what: string) =>
     Effect.suspend(() => {
       listings.push(what);
@@ -262,6 +273,7 @@ export const fakeTracker = () => {
         Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query)),
       listsByCreation: () => Effect.sync(() => can.issuesByCreation),
       stateNames: () => Effect.sync(() => can.states),
+      labelNames: () => Effect.sync(() => can.labels),
       read: (address) =>
         Effect.suspend(() => {
           const issue = issueAt(address);
@@ -286,9 +298,19 @@ export const fakeTracker = () => {
           issueComments.set(issue.url, comments);
           yield* written;
         }),
-      setState: (_address, state) => Effect.sync(() => void states.push(state)),
+      setState: (address, state) =>
+        Effect.gen(function* () {
+          if (!can.write) return yield* refused;
+          states.push(state);
+          const at = issues.findIndex((issue) => issue.url === urlOf(address));
+          const issue = issues[at];
+          if (issue === undefined) return;
+          const category = can.states === null && state === "Closed" ? "closed" : "open";
+          issues[at] = { ...issue, state: { name: state, category }, updatedAt: yield* now };
+        }),
       update: (address, change) =>
         Effect.gen(function* () {
+          if (!can.write) return yield* refused;
           const at = issues.findIndex(
             (issue) => issue.url === urlOf(address) || issue.key === urlOf(address),
           );

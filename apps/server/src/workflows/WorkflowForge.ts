@@ -338,9 +338,13 @@ export class WorkflowForge extends Context.Service<
       readonly listsByCreation: (project: string) => Effect.Effect<boolean, WorkflowForgeError>;
       /**
        * The names of the workflow states a listing can narrow to, where the tracker has them;
-       * null where it only knows open and closed, or does not say.
+       * null where it only knows open and closed. Fails where it has them but gave none.
        */
       readonly stateNames: (
+        project: string,
+      ) => Effect.Effect<ReadonlyArray<string> | null, WorkflowForgeError>;
+      /** The project's labels; null when the tracker gave only some of them, or none. */
+      readonly labelNames: (
         project: string,
       ) => Effect.Effect<ReadonlyArray<string> | null, WorkflowForgeError>;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
@@ -426,6 +430,7 @@ export const unavailable = WorkflowForge.of({
     listPage: missing("Issues"),
     listsByCreation: missing("Issues"),
     stateNames: missing("Issues"),
+    labelNames: missing("Issues"),
     read: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
@@ -659,7 +664,32 @@ export const layer = Layer.effect(
               scope: scope.scope,
             })
             .pipe(Effect.mapError(failed));
-          return candidates.states?.map((state) => state.name) ?? null;
+          // A tracker that names its states but gave none cannot say one is gone: the read waits.
+          if (candidates.states === undefined) {
+            return yield* new WorkflowForgeError({
+              reason: "The tracker did not give its states",
+              trouble: "unavailable",
+            });
+          }
+          return candidates.states.map((state) => state.name);
+        }),
+        labelNames: Effect.fn("WorkflowForge.issues.labelNames")(function* (project) {
+          const failed = (cause: IssueError) =>
+            new WorkflowForgeError({ reason: "Could not read the tracker's labels", cause });
+          const scope = yield* issues
+            .projectScope(yield* projectIdOf(project))
+            .pipe(Effect.mapError(failed));
+          const candidates = yield* issues
+            .candidates({
+              projectId: scope.projectId,
+              tracker: scope.tracker,
+              host: scope.host,
+              scope: scope.scope,
+            })
+            .pipe(Effect.mapError(failed));
+          return candidates.truncated || candidates.labels.length === 0
+            ? null
+            : candidates.labels.map((label) => label.name);
         }),
         listsByCreation: Effect.fn("WorkflowForge.issues.listsByCreation")(function* (project) {
           const result = yield* issues

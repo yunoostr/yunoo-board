@@ -828,7 +828,7 @@ describe("an issue that changes", () => {
         tracker.can.states = ["Backlog", "Todo"];
         yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
         const [item] = (yield* inbox.list.pipe(Stream.take(1), Stream.runCollect))[0]!.items;
-        assert.deepStrictEqual(item?.kind === "failure" ? [item.trouble, item.stateName] : [], [
+        assert.deepStrictEqual(item?.kind === "failure" ? [item.trouble, item.gone] : [], [
           "missingState",
           "Triage",
         ]);
@@ -847,6 +847,50 @@ describe("an issue that changes", () => {
           refused._tag === "AutomationGraphError" ? refused.problems.map((p) => p.message) : [],
           ['The state "Triage" does not exist in project-1.'],
         );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("says a label gone, and starts none of its issues once it is back", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.can.labels = ["bug", "feature"];
+        const labelled = (label: string, updatedAt: string) =>
+          ["1", "2", "3"].map((key) =>
+            issueOf({ key, createdAt: "2026-12-20T00:00:00.000Z", updatedAt, labels: [label] }),
+          );
+        tracker.issues.push(...labelled("bug", "2026-12-20T00:00:00.000Z"));
+        yield* automationWith({
+          type: "issueChanged",
+          project: "project-1",
+          change: "label",
+          to: "bug",
+        });
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        // Renamed in the tracker: every issue that carried it carries the new name.
+        tracker.can.labels = ["defect", "feature"];
+        tracker.issues.splice(0, 3, ...labelled("defect", "2026-12-23T09:01:30.000Z"));
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        const items = inbox.list.pipe(
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.map((lists) => lists[0]!.items),
+        );
+        const [item] = yield* items;
+        assert.deepStrictEqual(item?.kind === "failure" ? [item.trouble, item.gone] : [], [
+          "missingLabel",
+          "bug",
+        ]);
+        // Named back: the three issues carry it again, as they did when it was turned on.
+        tracker.can.labels = ["bug", "feature"];
+        tracker.issues.splice(0, 3, ...labelled("bug", "2026-12-23T09:03:30.000Z"));
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 2);
+        assert.lengthOf(started, 0);
+        assert.isNotNull((yield* items)[0]?.doneAt ?? null, "it goes by itself once it is back");
       }).pipe(Effect.provide(layer));
     }),
   );

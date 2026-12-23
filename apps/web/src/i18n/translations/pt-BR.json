@@ -12405,6 +12405,17 @@
       }
     ]
   ],
+  "73c56100a7d4d249": ["O rótulo “", ["label"], "” não existe mais em ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não inicia nada até indicar um rótulo que exista."],
+        "other": [["names"], " não iniciam nada até indicarem um rótulo que exista."]
+      }
+    ]
+  ],
   "2d749c6c8e11cbad": [["service"], " pede para esperar"],
   "74f065be0e5153c2": [["service"], " não está respondendo"],
   "5d63121e17e9f1be": [
