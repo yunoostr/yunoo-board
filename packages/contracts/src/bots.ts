@@ -575,7 +575,7 @@ export const BotMailEvent = Schema.Union([
 ]);
 export type BotMailEvent = typeof BotMailEvent.Type;
 
-const BOT_MAIL_THREAD_MESSAGE_PREFIX = "bot-mail:";
+export const BOT_MAIL_THREAD_MESSAGE_PREFIX = "bot-mail:";
 
 /** The id of the thread message that carries a bot message to its recipient. */
 export const botMailThreadMessageId = (id: BotMessageId) =>

@@ -63,3 +63,12 @@ it.effect("runs one operation at a time: a removal and a new key never cross", (
     assert.deepStrictEqual(yield* keys.read, Option.some("fake-composio-key-2"));
   }).pipe(Effect.provide(layer)),
 );
+
+it.effect("reads an empty key file as no key", () =>
+  Effect.gen(function* () {
+    const keys = yield* ComposioKeyStore.ComposioKeyStore;
+    const secrets = yield* ServerSecretStore.ServerSecretStore;
+    yield* secrets.set("composio-api-key", new Uint8Array());
+    assert.isTrue(Option.isNone(yield* keys.read));
+  }).pipe(Effect.provide(layer)),
+);
