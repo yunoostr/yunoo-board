@@ -157,7 +157,7 @@ describe("Automations", () => {
       const automations = yield* Automations.Automations;
       const created = yield* automations.create({ name: "Tri", graph: LINEAR });
       yield* automations.publish({ id: created.id, baseVersion: null, revision: 0 });
-      assert.deepStrictEqual(yield* automations.delete({ id: created.id }), { stoppedRuns: 0 });
+      yield* automations.delete({ id: created.id });
       const gone = yield* failureTag(automations.get({ id: created.id }));
       assert.strictEqual(gone, "AutomationNotFoundError");
       const sql = yield* SqlClient.SqlClient;

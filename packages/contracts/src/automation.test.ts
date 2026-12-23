@@ -345,3 +345,28 @@ describe("values a newer version added", () => {
     assert.deepStrictEqual(decodeProblem(problem), problem);
   });
 });
+
+describe("what a newer version wrote, at its limits", () => {
+  it("reads a long value it does not know", () => {
+    const graph = decode({
+      trigger: { type: "manual" },
+      steps: [],
+      links: [],
+      whileRunning: "x".repeat(500),
+    });
+    assert.strictEqual(graph.whileRunning?.length, 500);
+  });
+
+  it("saves a draft whose newer trigger has several ways out", () => {
+    const graph = decode({
+      trigger: { type: "issueChanged", tracker: "linear" },
+      steps: [notify("a"), notify("b")],
+      links: [
+        { from: "trigger", to: "a", branch: "yes" },
+        { from: "trigger", to: "b" },
+      ],
+    });
+    assert.deepStrictEqual(codes(graph, false), []);
+    assert.deepStrictEqual(codes(graph, true), ["unsupported:trigger"]);
+  });
+});

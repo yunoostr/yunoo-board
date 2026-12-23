@@ -33,6 +33,8 @@ const CHANGES = [
   WS_METHODS.automationsPublish,
   WS_METHODS.automationsSetEnabled,
   WS_METHODS.automationsDelete,
+  WS_METHODS.automationsRunNow,
+  WS_METHODS.automationsAnswer,
 ];
 
 const bearer = (token: string) =>
