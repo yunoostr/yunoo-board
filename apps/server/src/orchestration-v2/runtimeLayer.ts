@@ -2,6 +2,8 @@ import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Layer from "effect/Layer";
+import * as AutomationInbox from "../automations/AutomationInbox.ts";
+import * as Automations from "../automations/Automations.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
@@ -313,6 +315,8 @@ const layerThreadImportProvided = ThreadImportService.layer.pipe(
   Layer.provide(Layer.merge(layerEventSink, layerThreadManagementProvided)),
 );
 const layerWorkflowsProvided = WorkflowRuntime.layer.pipe(
+  // The engine runs automations too. Layers memoize by reference: the server's RPC use the same.
+  Layer.provide(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
   Layer.provide(
     Layer.mergeAll(
       layerThreadLaunchProvided,

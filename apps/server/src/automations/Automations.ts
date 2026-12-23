@@ -4,7 +4,6 @@ import {
   AutomationConflictError,
   type AutomationCreateInput,
   type AutomationDeleteInput,
-  type AutomationDeleteResult,
   type AutomationGetInput,
   AutomationGraph,
   AutomationGraphError,
@@ -26,6 +25,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
@@ -61,11 +62,30 @@ export class Automations extends Context.Service<
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
     ) => Effect.Effect<Automation, AutomationError>;
-    readonly delete: (
-      input: AutomationDeleteInput,
-    ) => Effect.Effect<AutomationDeleteResult, AutomationError>;
+    /** Takes the automation away with its versions. Its runs are the caller's to stop first. */
+    readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
+    /** The versions the engine needs: each newest one, and older ones a run has not finished. */
+    readonly runnable: Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
+    /** Says that what `runnable` gives may have changed. */
+    readonly changes: Stream.Stream<void>;
   }
 >()("yunoo/automations/Automations") {}
+
+export interface RunnableVersion {
+  readonly id: AutomationId;
+  readonly name: string;
+  readonly version: number;
+  readonly graph: AutomationGraph;
+  /** The version new runs start on. */
+  readonly latest: boolean;
+  /** The automation starts runs by itself. */
+  readonly enabled: boolean;
+}
+
+export const AUTOMATION_PREFIX = "automation:";
+
+/** The engine's name for an automation's runs. */
+export const workflowName = (id: AutomationId) => `${AUTOMATION_PREFIX}${id}`;
 
 const GraphJson = Schema.fromJsonString(AutomationGraph);
 const encodeGraph = Schema.encodeEffect(GraphJson);
@@ -84,6 +104,31 @@ const Row = Schema.Struct({
   updatedAt: Schema.String,
 });
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
+const decodeSummaries = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Row.mapFields((fields) => ({
+      id: fields.id,
+      name: fields.name,
+      enabled: fields.enabled,
+      publishedVersion: fields.publishedVersion,
+      createdAt: fields.createdAt,
+      updatedAt: fields.updatedAt,
+    })),
+  ),
+);
+
+const decodeRunnable = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      id: AutomationId,
+      name: Schema.String,
+      version: Schema.Number,
+      graph: GraphJson,
+      latest: Schema.Number,
+      enabled: Schema.Number,
+    }),
+  ),
+);
 
 const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "read", cause });
@@ -111,6 +156,8 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+  const changed = yield* PubSub.unbounded<void>();
+  const announce = PubSub.publish(changed, undefined);
 
   const enabled = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.automationsEnabled),
@@ -178,19 +225,20 @@ const make = Effect.gen(function* () {
   return Automations.of({
     list: Effect.gen(function* () {
       yield* enabled;
-      const rows = yield* select(sql`1 = 1`).pipe(
-        Effect.flatMap(decodeRows),
-        Effect.mapError(readFailed),
-      );
+      // A summary needs no graph: those are read one automation at a time.
+      const rows = yield* sql`
+        SELECT
+          automation_id AS "id",
+          name,
+          enabled,
+          published_version AS "publishedVersion",
+          created_at AS "createdAt",
+          updated_at AS "updatedAt"
+        FROM automations
+        ORDER BY created_at, automation_id
+      `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
       return {
-        automations: rows.map((row) => ({
-          id: row.id,
-          name: row.name,
-          enabled: row.enabled === 1,
-          publishedVersion: row.publishedVersion,
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt,
-        })),
+        automations: rows.map((row) => ({ ...row, enabled: row.enabled === 1 })),
       };
     }).pipe(Effect.withSpan("Automations.list")),
 
@@ -264,6 +312,7 @@ const make = Effect.gen(function* () {
           `;
         }),
       );
+      yield* announce;
       return yield* read(input.id);
     }),
 
@@ -273,25 +322,63 @@ const make = Effect.gen(function* () {
       if (input.enabled && row.publishedVersion === null) {
         return yield* new AutomationNotPublishedError({ id: input.id });
       }
-      yield* sql`
-        UPDATE automations SET enabled = ${input.enabled ? 1 : 0}, updated_at = ${yield* nowIso}
-        WHERE automation_id = ${input.id}
-      `.pipe(Effect.mapError(writeFailed));
+      const now = yield* nowIso;
+      // Turned on again, it starts from now: a time it was off for is not run late.
+      yield* transaction(
+        Effect.andThen(
+          sql`
+            UPDATE automations SET enabled = ${input.enabled ? 1 : 0}, updated_at = ${now}
+            WHERE automation_id = ${input.id}
+          `,
+          sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
+        ),
+      );
+      // What the engine runs is the same either way: whether a run starts is decided before it.
       return yield* read(input.id);
     }),
 
     delete: Effect.fn("Automations.delete")(function* (input) {
       yield* enabled;
-      yield* transaction(
+      const row = yield* transaction(
         Effect.gen(function* () {
-          yield* rowOf(input.id);
+          const found = yield* rowOf(input.id);
           yield* sql`DELETE FROM automation_versions WHERE automation_id = ${input.id}`;
           yield* sql`DELETE FROM automations WHERE automation_id = ${input.id}`;
+          return found;
         }),
       );
-      // ponytail: nothing runs before YB-446, which stops the runs here and counts them.
-      return { stoppedRuns: 0 };
+      // Only a published one is among what the engine runs.
+      if (row.publishedVersion !== null) yield* announce;
     }),
+
+    runnable: sql`
+      SELECT
+        a.automation_id AS "id",
+        a.name,
+        v.version,
+        v.graph_json AS "graph",
+        v.version = a.published_version AS "latest",
+        a.enabled
+      FROM automations a
+      JOIN automation_versions v ON v.automation_id = a.automation_id
+      WHERE v.version = a.published_version
+        OR EXISTS (
+          SELECT 1 FROM workflow_runs r
+          WHERE r.workflow = 'automation:' || a.automation_id
+            AND r.version = v.version
+            AND r.ended_at IS NULL
+        )
+      ORDER BY a.automation_id, v.version
+    `.pipe(
+      Effect.flatMap(decodeRunnable),
+      Effect.map((rows) =>
+        rows.map((row) => ({ ...row, latest: row.latest === 1, enabled: row.enabled === 1 })),
+      ),
+      Effect.mapError(readFailed),
+      Effect.withSpan("Automations.runnable"),
+    ),
+
+    changes: Stream.fromPubSub(changed),
   });
 });
 

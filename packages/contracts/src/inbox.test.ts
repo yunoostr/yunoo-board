@@ -5,6 +5,7 @@ import {
   InboxBetweenBotsItem,
   InboxEvent,
   InboxItem,
+  InboxItemId,
   InboxList,
   InboxPullRequestReadyItem,
   InboxQuestionItem,
@@ -18,6 +19,7 @@ const decodeItemJson = Schema.decodeSync(Schema.fromJsonString(InboxItem));
 const decodeListJson = Schema.decodeSync(Schema.fromJsonString(InboxList));
 const decodeEvent = Schema.decodeSync(InboxEvent);
 const encodeEvent = Schema.encodeSync(InboxEvent);
+const decodeUnknownEvent = Schema.decodeUnknownSync(InboxEvent);
 
 const base = {
   id: "item-1",
@@ -130,4 +132,22 @@ it("drops an ask of an unknown type and keeps the item and the list", () => {
     JSON.stringify({ items: [future, { ...future, id: "other" }], badgeCount: 0 }),
   );
   assert.strictEqual(list.items.length, 2);
+});
+
+it("leaves out an item of a kind it does not know, in a list and in an event", () => {
+  const unknown = { ...base, kind: "automation-approval", deadline: null };
+  const known = { ...base, id: "item-2", kind: "task-done", result: "Done" };
+  const list = decodeUnknownList({ items: [unknown, known], badgeCount: 0, hidden: [unknown] });
+  assert.deepStrictEqual(
+    list.items.map((item) => item.id),
+    ["item-2"],
+  );
+  assert.deepStrictEqual(list.hidden, []);
+  const event = decodeUnknownEvent({ type: "upserted", item: unknown });
+  assert.deepStrictEqual(event, { type: "removed", id: InboxItemId.make("item-1") });
+  assert.deepStrictEqual(encodeEvent({ type: "removed", id: InboxItemId.make("item-1") }), {
+    type: "removed",
+    id: "item-1",
+  });
+  assert.throws(() => decodeUnknownEvent({ type: "upserted", item: { ...known, result: 3 } }));
 });

@@ -204,7 +204,10 @@ describe("runMigrations", () => {
       `;
       const before = { tasks: yield* sql`SELECT * FROM scheduled_tasks`, schema: yield* schemaOf };
 
-      assert.deepStrictEqual(yield* runMigrations(), [[147, "Automations"]]);
+      assert.deepStrictEqual(yield* runMigrations(), [
+        [147, "Automations"],
+        [148, "AutomationRuns"],
+      ]);
 
       assert.deepStrictEqual(
         { tasks: yield* sql`SELECT * FROM scheduled_tasks`, schema: yield* schemaOf },
