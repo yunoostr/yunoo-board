@@ -321,7 +321,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             <SidebarUtilityItem
               icon={
                 <span className="relative flex">
-                  <WorkflowIcon />
+                  <WorkflowIcon className="size-4" />
                   {needingOwner > 0 ? (
                     <span
                       aria-hidden

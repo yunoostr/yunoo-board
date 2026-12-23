@@ -95,12 +95,20 @@ function AutomationState(props: {
   readonly automation: AutomationSummary;
   readonly waiting: boolean;
   readonly onReply: () => void;
+  readonly onReconnect: () => void;
 }) {
   const { automation } = props;
   if (props.waiting) {
     return (
       <Button variant="outline" size="sm" onClick={props.onReply}>
         <T>Reply</T>
+      </Button>
+    );
+  }
+  if (automation.problem === "disconnected") {
+    return (
+      <Button variant="outline" size="sm" onClick={props.onReconnect}>
+        <T>Reconnect</T>
       </Button>
     );
   }
@@ -322,6 +330,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                         automation={automation}
                         waiting={question !== undefined}
                         onReply={() => void navigate({ to: "/inbox" })}
+                        onReconnect={() => void navigate({ to: "/settings/source-control" })}
                       />
                     </span>
                   </span>
