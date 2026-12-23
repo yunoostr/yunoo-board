@@ -77,6 +77,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.botsSkillLibraryChanges
   | typeof WS_METHODS.botMailSubscribe
   | typeof WS_METHODS.inboxSubscribe
+  | typeof WS_METHODS.automationsInboxSubscribe
   | typeof WS_METHODS.yunooIssuesSubscribe
   | typeof WS_METHODS.linearSubscribeWorkspace
   | typeof WS_METHODS.workflowsSubscribe

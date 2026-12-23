@@ -280,6 +280,10 @@
       "types": "./src/state/inboxAsk.ts",
       "default": "./src/state/inboxAsk.ts"
     },
+    "./state/automationInbox": {
+      "types": "./src/state/automationInbox.ts",
+      "default": "./src/state/automationInbox.ts"
+    },
     "./state/inbox": {
       "types": "./src/state/inbox.ts",
       "default": "./src/state/inbox.ts"

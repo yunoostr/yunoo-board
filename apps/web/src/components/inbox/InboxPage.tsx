@@ -1,10 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-  type EnvironmentInboxItem,
-  type InboxItemRef,
-  inboxItemRef,
-  isInboxItemRef,
-} from "@yunoo/client-runtime/state/inbox";
+import { type EnvironmentInboxItem, inboxItemRef } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
@@ -14,7 +9,12 @@ import { removeLocalStorageItem } from "~/hooks/useLocalStorage";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useEnvironmentBots } from "~/state/bots";
 import { useEnvironments } from "~/state/environments";
-import { inboxEnvironment, useEnvironmentInbox } from "~/state/inbox";
+import {
+  inboxEnvironment,
+  useAutomationInbox,
+  useEnvironmentInbox,
+  useInboxBadgeCount,
+} from "~/state/inbox";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
@@ -25,10 +25,16 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { InboxDetail } from "./InboxDetail";
 import { InboxList } from "./InboxList";
+import { AutomationInboxDetail } from "./AutomationInbox";
 import {
   adjacentInboxItem,
   environmentKey,
+  type InboxPageEntry,
+  inboxPage,
   isInboxItemWaiting,
+  isPageEntry,
+  type PageRef,
+  pageEntryRef,
   selectedInboxItem,
 } from "./inbox.logic";
 import { useInboxShortcut } from "./useInboxShortcut";
@@ -75,6 +81,7 @@ export function InboxPage() {
   const gt = useGT();
   const navigate = useNavigate();
   const { items, done, loaded, multipleEnvironments, othersCount, hidden } = useEnvironmentInbox();
+  const automations = useAutomationInbox();
   const { entries: botEntries } = useEnvironmentBots();
   const { environments } = useEnvironments();
   const connectedIds = new Set<EnvironmentId>();
@@ -91,37 +98,60 @@ export function InboxPage() {
   }, []);
   const markRead = useAtomCommand(inboxEnvironment.markRead);
   const [tab, setTab] = useState<InboxTab>("needs-you");
-  const [selectedRef, setSelectedRef] = useState<InboxItemRef | null>(null);
+  const [selectedRef, setSelectedRef] = useState<PageRef | null>(null);
   const botFor = ({ environmentId, item }: EnvironmentInboxItem) =>
     item.botId === null
       ? undefined
       : findEnvironmentBot(botEntries, environmentId, item.botId)?.bot;
-  const tabItems = tab === "needs-you" ? items : done;
+  const tabItems =
+    tab === "needs-you"
+      ? inboxPage(items, automations.waiting, "createdAt")
+      : inboxPage(done, automations.done, "doneAt");
   const selected = selectedInboxItem(tabItems, selectedRef);
+  const showEnvironment =
+    multipleEnvironments || new Set(tabItems.map((entry) => entry.environmentId)).size > 1;
 
-  const [lastShown, setLastShown] = useState<EnvironmentInboxItem | null>(null);
-  const [sentRef, setSentRef] = useState<InboxItemRef | null>(null);
-  const [answeredElsewhere, setAnsweredElsewhere] = useState<EnvironmentInboxItem | null>(null);
+  const [lastShown, setLastShown] = useState<InboxPageEntry | null>(null);
+  const [sentRef, setSentRef] = useState<PageRef | null>(null);
+  const [answeredElsewhere, setAnsweredElsewhere] = useState<InboxPageEntry | null>(null);
+  // What the owner reads stays on screen when it leaves the list, answered elsewhere, expired or
+  // cancelled, without its buttons: nothing else takes its place but a choice of theirs.
   if (
     tab === "needs-you" &&
     lastShown !== null &&
-    (lastShown.item.kind === "question" || lastShown.item.kind === "approval") &&
-    !(selected !== null && isInboxItemRef(lastShown, inboxItemRef(selected))) &&
-    !isInboxItemRef(lastShown, sentRef) &&
+    !(selected !== null && isPageEntry(lastShown, pageEntryRef(selected))) &&
+    !isPageEntry(lastShown, sentRef) &&
     answeredElsewhere === null &&
     // An environment that dropped off hides its items: they are not answered.
     connectedIds.has(lastShown.environmentId) &&
-    !isInboxItemWaiting({ items, hidden }, inboxItemRef(lastShown))
+    (lastShown.source === "thread"
+      ? !isInboxItemWaiting({ items, hidden }, inboxItemRef(lastShown))
+      : !automations.waiting.some((entry) => isPageEntry(entry, pageEntryRef(lastShown))))
   ) {
     setAnsweredElsewhere(lastShown);
   }
-  if (selected !== null && selected !== lastShown) setLastShown(selected);
-  const shown = answeredElsewhere ?? selected;
+  // Entries are made afresh each render: the item, not the entry, says what is shown.
+  if (
+    selected !== null &&
+    (lastShown === null ||
+      selected.item !== lastShown.item ||
+      selected.environmentId !== lastShown.environmentId)
+  ) {
+    setLastShown(selected);
+  }
+  // An automation's request that left the list is shown as it is now, with what happened to it.
+  const shown =
+    answeredElsewhere?.source === "automation"
+      ? {
+          ...answeredElsewhere,
+          ...automations.done.find((entry) => isPageEntry(entry, pageEntryRef(answeredElsewhere))),
+        }
+      : (answeredElsewhere ?? selected);
 
-  const open = (entry: EnvironmentInboxItem) => {
+  const open = (entry: InboxPageEntry) => {
     setAnsweredElsewhere(null);
-    setSelectedRef(inboxItemRef(entry));
-    if (entry.item.readAt === null && entry.item.doneAt === null) {
+    setSelectedRef(pageEntryRef(entry));
+    if (entry.source === "thread" && entry.item.readAt === null && entry.item.doneAt === null) {
       void markRead({
         environmentId: entry.environmentId,
         input: { ids: [entry.item.id], read: true },
@@ -130,11 +160,25 @@ export function InboxPage() {
   };
 
   const step = (by: 1 | -1) => {
-    const next = adjacentInboxItem(tabItems, selected === null ? null : inboxItemRef(selected), by);
+    const next = adjacentInboxItem(tabItems, selected === null ? null : pageEntryRef(selected), by);
     if (next !== null) open(next);
   };
   useInboxShortcut("j", () => step(1));
   useInboxShortcut("k", () => step(-1));
+
+  const pending = useInboxBadgeCount();
+  const sentAndNext = (entry: InboxPageEntry) => {
+    setSentRef(pageEntryRef(entry));
+    // The answered item leaves the list: the one that takes its place opens, or the last one when
+    // it was the last.
+    const sent = pageEntryRef(entry);
+    const rest = tabItems.filter((other) => !isPageEntry(other, sent));
+    const index = tabItems.findIndex((other) => isPageEntry(other, sent));
+    const next = rest[Math.min(index < 0 ? 0 : index, rest.length - 1)];
+    if (next === undefined) setSelectedRef(null);
+    else open(next);
+    setAnsweredElsewhere(null);
+  };
 
   const changeTab = (next: InboxTab) => {
     setTab(next);
@@ -166,7 +210,7 @@ export function InboxPage() {
           >
             <Toggle value="needs-you">
               <T>For you</T>
-              {items.length > 0 ? <span className="tabular-nums">{items.length}</span> : null}
+              {pending > 0 ? <span className="tabular-nums">{pending}</span> : null}
             </Toggle>
             <Toggle value="done">
               <T>Done</T>
@@ -175,7 +219,7 @@ export function InboxPage() {
         </div>
         <DisconnectedEnvironments labels={disconnectedLabels} />
         {shown === null ? (
-          !loaded ? (
+          !loaded || !automations.loaded ? (
             <div className="flex flex-1 items-center justify-center">
               <Spinner size="lg" tone="muted" />
             </div>
@@ -188,9 +232,9 @@ export function InboxPage() {
               <InboxList
                 entries={tabItems}
                 done={tab === "done"}
-                showEnvironment={multipleEnvironments}
+                showEnvironment={showEnvironment}
                 selected={
-                  answeredElsewhere === null && selected !== null ? inboxItemRef(selected) : null
+                  answeredElsewhere === null && selected !== null ? pageEntryRef(selected) : null
                 }
                 botFor={botFor}
                 botName={(environmentId, botId) =>
@@ -202,32 +246,31 @@ export function InboxPage() {
                 onOpen={open}
               />
             </div>
-            <InboxDetail
-              key={environmentKey(shown.environmentId, shown.item.id)}
-              item={shown.item}
-              environmentId={shown.environmentId}
-              bot={botFor(shown)}
-              showEnvironment={multipleEnvironments}
-              answered={answeredElsewhere !== null}
-              onSent={() => {
-                setSentRef(inboxItemRef(shown));
-                // The answered item leaves the list: the one that takes its place opens, or the
-                // last one when it was the last.
-                const sent = inboxItemRef(shown);
-                const rest = tabItems.filter((entry) => !isInboxItemRef(entry, sent));
-                const index = tabItems.findIndex((entry) => isInboxItemRef(entry, sent));
-                const next = rest[Math.min(index < 0 ? 0 : index, rest.length - 1)];
-                if (next === undefined) setSelectedRef(null);
-                else open(next);
-                setAnsweredElsewhere(null);
-              }}
-              onOpenThread={() =>
-                void navigate({
-                  to: "/$environmentId/$threadId",
-                  params: { environmentId: shown.environmentId, threadId: shown.item.threadId },
-                })
-              }
-            />
+            {shown.source === "automation" ? (
+              <AutomationInboxDetail
+                key={environmentKey(shown.environmentId, shown.item.id)}
+                entry={shown}
+                closed={answeredElsewhere !== null}
+                showEnvironment={showEnvironment}
+                onSent={() => sentAndNext(shown)}
+              />
+            ) : (
+              <InboxDetail
+                key={environmentKey(shown.environmentId, shown.item.id)}
+                item={shown.item}
+                environmentId={shown.environmentId}
+                bot={botFor(shown)}
+                showEnvironment={showEnvironment}
+                answered={answeredElsewhere !== null}
+                onSent={() => sentAndNext(shown)}
+                onOpenThread={() =>
+                  void navigate({
+                    to: "/$environmentId/$threadId",
+                    params: { environmentId: shown.environmentId, threadId: shown.item.threadId },
+                  })
+                }
+              />
+            )}
           </div>
         )}
       </div>

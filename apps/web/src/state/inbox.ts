@@ -8,13 +8,18 @@ import {
   unpublishedDecisions,
   withSentDecisions,
 } from "@yunoo/client-runtime/state/inbox";
+import {
+  type EnvironmentAutomationItem,
+  createAutomationInboxEnvironmentAtoms,
+  isAutomationItemWaiting,
+} from "@yunoo/client-runtime/state/automationInbox";
 import { type EnvironmentId, type InboxItem, inboxBadgeCount } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
 import { toastManager } from "../components/ui/toast";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentSummaries } from "./presentation";
+import { environmentPresentations, environmentSummaries } from "./presentation";
 import { environmentQueryDataAtom } from "./query";
 
 export const inboxEnvironment = createInboxEnvironmentAtoms(connectionAtomRuntime);
@@ -99,8 +104,43 @@ const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
   Atom.withLabel("web-environment-inbox"),
 );
 
-const inboxBadgeCountAtom = Atom.map(environmentInboxAtom, ({ items }) =>
-  inboxBadgeCount(items.map((entry) => entry.item)),
+export const automationInbox = createAutomationInboxEnvironmentAtoms(connectionAtomRuntime);
+
+/** What automations tell the owner or wait on them for, on every connected server running them. */
+const automationEntriesAtom = Atom.make((get) => {
+  const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
+  const configs = get(environmentPresentations.serverConfigsAtom);
+  const entries: Array<EnvironmentAutomationItem> = [];
+  let loaded = true;
+  for (const environmentId of connected) {
+    if (configs.get(environmentId)?.settings.automationsEnabled !== true) continue;
+    const list = automationInbox.list({ environmentId, input: {} });
+    const state = get(environmentQueryDataAtom(list));
+    if (state === null && get(list)._tag === "Initial") loaded = false;
+    entries.push(...(state?.items ?? []).map((item) => ({ environmentId, item })));
+  }
+  return { entries, loaded };
+}).pipe(Atom.withLabel("web-automation-inbox"));
+
+/** Automation requests, newest first, as the owner still has them or is done with them. */
+export function useAutomationInbox() {
+  const { entries, loaded } = useAtomValue(automationEntriesAtom);
+  const newest = (left: EnvironmentAutomationItem, right: EnvironmentAutomationItem) =>
+    right.item.createdAt.localeCompare(left.item.createdAt);
+  return {
+    waiting: entries.filter((entry) => isAutomationItemWaiting(entry.item)).toSorted(newest),
+    done: entries.filter((entry) => !isAutomationItemWaiting(entry.item)).toSorted(newest),
+    /** False while a server running automations has not sent its list. */
+    loaded,
+  };
+}
+
+/** What "For you" lists, which the icon counts too: one count for both. */
+const inboxBadgeCountAtom = Atom.make(
+  (get) =>
+    inboxBadgeCount(get(environmentInboxAtom).items.map((entry) => entry.item)) +
+    get(automationEntriesAtom).entries.filter((entry) => isAutomationItemWaiting(entry.item))
+      .length,
 );
 
 /** The inbox of every connected environment: decisions waiting, updates, and decisions taken. */
