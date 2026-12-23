@@ -123,6 +123,19 @@ export function capText(text: string, maxBytes: number, rest: string): string {
 }
 
 /** Name and role, `SOUL.md`, `MEMORY.md`, how to schedule itself, and the other bots. */
+/** A skill draft's writing thread: its id starts so, and its instructions say what to do. */
+export const SKILL_DRAFT_THREAD_PREFIX = "skill-draft:";
+
+/** Model-facing: what a thread writing a skill draft does with the user's sentence. */
+const SKILL_DRAFT_INSTRUCTIONS = [
+  "<skill_draft>",
+  "In this thread the user asks you for a new skill: their first message says what it is for.",
+  "Write the skill in the current folder: a SKILL.md with a YAML header holding `name` (lowercase letters, digits and dashes) and `description` (what it does, and when to use it), then the instructions. Add other files beside it only when the skill needs them, such as an example or a template.",
+  "If the request leaves something essential open, ask one or two short questions and wait for the answers. Never ask more than two. If it is clear enough, write the skill right away.",
+  "Write only in this folder. Answer in the language of the request. When the skill is written, say in one or two sentences what you wrote, and suggest trying it.",
+  "</skill_draft>",
+].join("\n");
+
 export function botInstructions(
   task: BotTask,
   teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
@@ -132,6 +145,8 @@ export function botInstructions(
     readonly sharedSkills?: boolean;
     /** The thread is the bot's main chat, which hands the work out to threads of its own. */
     readonly mainChat?: boolean;
+    /** The thread writes a skill draft in its folder, from the user's sentence. */
+    readonly skillDraft?: boolean;
   } = {},
 ): string {
   const { bot, memoryDir, memoryIndexPath } = task;
@@ -223,6 +238,7 @@ export function botInstructions(
             "</team>",
           ].join("\n"),
         ]),
+    ...(options.skillDraft !== true ? [] : [SKILL_DRAFT_INSTRUCTIONS]),
   ];
   return `<bot>\n${sections.join("\n\n")}\n</bot>`;
 }

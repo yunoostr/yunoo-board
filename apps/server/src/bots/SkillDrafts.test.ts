@@ -138,7 +138,7 @@ it.effect("writes a draft in a thread of its own, and tries it supervised in a p
         hugo,
       ],
     );
-    assert.include(writing.initialMessage?.text, "A changelog every Friday");
+    assert.strictEqual(writing.initialMessage?.text, "A changelog every Friday");
 
     // Unnamed yet: nothing to try.
     const early = yield* service

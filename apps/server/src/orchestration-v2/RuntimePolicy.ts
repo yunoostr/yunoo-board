@@ -17,7 +17,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as Bots from "../bots/Bots.ts";
-import { botInstructions } from "../bots/botTask.ts";
+import { botInstructions, SKILL_DRAFT_THREAD_PREFIX } from "../bots/botTask.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -302,6 +302,7 @@ export const layerFromProjectStore: Layer.Layer<
                     {
                       sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
                       mainChat: task.bot.mainThreadId === input.thread.id,
+                      skillDraft: input.thread.id.startsWith(SKILL_DRAFT_THREAD_PREFIX),
                     },
                   ),
                   soulPath: task.soulPath,

@@ -22,6 +22,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { botThreadModel } from "./BotMainThread.ts";
+import { SKILL_DRAFT_THREAD_PREFIX } from "./botTask.ts";
 import * as Bots from "./Bots.ts";
 
 type DraftError =
@@ -51,18 +52,6 @@ export class SkillDrafts extends Context.Service<
     readonly discard: (ref: SkillDraftRef) => Effect.Effect<void, DraftError>;
   }
 >()("yunoo/bots/SkillDrafts") {}
-
-/** Model-facing: the first message of a draft's writing thread. */
-const draftRequestMessage = (request: string) =>
-  [
-    // The sentence first: the chat shows the start of this message.
-    request,
-    "",
-    "The user wants a new skill; the sentence above is their request.",
-    "Write the skill in the current folder: a SKILL.md with a YAML header holding `name` (lowercase letters, digits and dashes) and `description` (what it does, and when to use it), then the instructions. Add other files beside it only when the skill needs them, such as an example or a template.",
-    "If the request leaves something essential open, ask one or two short questions and wait for the answers. Never ask more than two. If it is clear enough, write the skill right away.",
-    "Write only in this folder. Answer in the language of the request. When the skill is written, say in one or two sentences what you wrote, and suggest trying it.",
-  ].join("\n");
 
 /** Model-facing: the first message of a trial. */
 const draftTrialMessage = (name: string, file: string) =>
@@ -120,7 +109,7 @@ const make = Effect.gen(function* () {
     );
     const modelSelection = yield* modelOf(bot, projectId);
     const id = yield* uuid;
-    const threadId = ThreadId.make(`skill-draft:${bot.id}:${id}`);
+    const threadId = ThreadId.make(`${SKILL_DRAFT_THREAD_PREFIX}${bot.id}:${id}`);
     const { draft, folder } = yield* bots.createSkillDraft({ botId, id, request, threadId });
     yield* launches
       .launch({
@@ -137,7 +126,8 @@ const make = Effect.gen(function* () {
         botId,
         createdBy: "user",
         creationSource: "server",
-        initialMessage: { text: draftRequestMessage(request), attachments: [] },
+        // The sentence alone: what a writing thread does with it is in the bot's instructions.
+        initialMessage: { text: request, attachments: [] },
       })
       .pipe(
         Effect.tapError(() => bots.removeSkillDraft({ botId, id })),
