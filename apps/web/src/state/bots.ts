@@ -292,6 +292,22 @@ export function useBotSkills(environmentId: EnvironmentId | null, id: BotId | nu
   );
 }
 
+/** Every skill of the environment's machine, by name, with its versions and bots. */
+export function useSkillLibrary(environmentId: EnvironmentId | null) {
+  return useEnvironmentQuery(
+    environmentId === null ? null : botEnvironment.skillLibrary({ environmentId, input: {} }),
+  );
+}
+
+/** One version's SKILL.md and the files of its folder; a null path reads nothing. */
+export function useSkillContent(environmentId: EnvironmentId | null, path: string | null) {
+  return useEnvironmentQuery(
+    environmentId === null || path === null
+      ? null
+      : botEnvironment.skillContent({ environmentId, input: { path } }),
+  );
+}
+
 /** `MEMORY.md` or one file of `memory/`; a null path reads nothing. */
 export function useBotMemory(
   environmentId: EnvironmentId | null,

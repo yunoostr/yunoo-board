@@ -1931,6 +1931,11 @@ export const layerWsRpc = (
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
+      // The Atelier reads the skills of every project, not only one bot's.
+      const allProjectRoots = projectService.listShells().pipe(
+        Effect.orElseSucceed(() => []),
+        Effect.map((shells) => [...new Set(shells.map((shell) => shell.workspaceRoot))]),
+      );
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -3158,6 +3163,14 @@ export const layerWsRpc = (
             projectRoots: shells.map((shell) => shell.workspaceRoot),
           });
         }),
+        [WS_METHODS.botsSkillLibrary]: () =>
+          Effect.flatMap(allProjectRoots, (projectRoots) => bots.skillLibrary({ projectRoots })),
+        [WS_METHODS.botsSetSkillCategory]: (input) => bots.setSkillCategory(input),
+        [WS_METHODS.botsReadSkill]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            bots.readSkill({ path: input.path, projectRoots }),
+          ),
+        [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),
@@ -3180,6 +3193,7 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.botsSubscribe]: (_input) => bots.events,
+        [WS_METHODS.botsSkillLibraryChanges]: (_input) => bots.skillLibraryChanges,
         [WS_METHODS.botsLayoutSubscribe]: (_input) => bots.layoutEvents,
         [WS_METHODS.botsSetLayout]: (input) => bots.setLayout(input),
         [WS_METHODS.botMailSubscribe]: (_input) =>

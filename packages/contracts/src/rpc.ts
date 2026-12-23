@@ -508,6 +508,11 @@ import {
   BotSetPictureInput,
   BotSkill,
   BotSkillList,
+  SkillLibrary,
+  SkillSetCategoryInput,
+  SkillReadInput,
+  SkillContent,
+  BotShareSkillInput,
   BotUpdateInput,
 } from "./bots.ts";
 import {
@@ -777,6 +782,11 @@ export const WS_METHODS = {
   botsGet: "bots.get",
   botsReadMemory: "bots.readMemory",
   botsListSkills: "bots.listSkills",
+  botsSkillLibrary: "bots.skillLibrary",
+  botsSetSkillCategory: "bots.setSkillCategory",
+  botsReadSkill: "bots.readSkill",
+  botsShareSkill: "bots.shareSkill",
+  botsSkillLibraryChanges: "bots.skillLibraryChanges",
   botsCreateSkill: "bots.createSkill",
   botsImportSkill: "bots.importSkill",
   botsCreate: "bots.create",
@@ -2845,6 +2855,30 @@ const WsBotsListSkillsRpc = Rpc.make(WS_METHODS.botsListSkills, {
   error: BotRpcError,
 });
 
+const WsBotsSkillLibraryRpc = Rpc.make(WS_METHODS.botsSkillLibrary, {
+  payload: Schema.Struct({}),
+  success: SkillLibrary,
+  error: BotRpcError,
+});
+
+const WsBotsSetSkillCategoryRpc = Rpc.make(WS_METHODS.botsSetSkillCategory, {
+  payload: SkillSetCategoryInput,
+  success: Schema.Void,
+  error: BotRpcError,
+});
+
+const WsBotsReadSkillRpc = Rpc.make(WS_METHODS.botsReadSkill, {
+  payload: SkillReadInput,
+  success: SkillContent,
+  error: BotRpcError,
+});
+
+const WsBotsShareSkillRpc = Rpc.make(WS_METHODS.botsShareSkill, {
+  payload: BotShareSkillInput,
+  success: Schema.Void,
+  error: BotRpcError,
+});
+
 const WsBotsCreateSkillRpc = Rpc.make(WS_METHODS.botsCreateSkill, {
   payload: BotCreateSkillInput,
   success: BotSkill,
@@ -2890,6 +2924,13 @@ const WsBotsOpenMainThreadRpc = Rpc.make(WS_METHODS.botsOpenMainThread, {
 const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
   payload: Schema.Struct({}),
   success: BotEvent,
+  error: BotRpcError,
+  stream: true,
+});
+
+const WsBotsSkillLibraryChangesRpc = Rpc.make(WS_METHODS.botsSkillLibraryChanges, {
+  payload: Schema.Struct({}),
+  success: Schema.Number,
   error: BotRpcError,
   stream: true,
 });
@@ -3192,6 +3233,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsOpenMainThreadRpc,
   WsBotsReadMemoryRpc,
   WsBotsListSkillsRpc,
+  WsBotsSkillLibraryRpc,
+  WsBotsSetSkillCategoryRpc,
+  WsBotsReadSkillRpc,
+  WsBotsShareSkillRpc,
   WsBotsCreateSkillRpc,
   WsBotsImportSkillRpc,
   WsBotsCreateRpc,
@@ -3199,6 +3244,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetPictureRpc,
   WsBotsDeleteRpc,
   WsBotsSubscribeRpc,
+  WsBotsSkillLibraryChangesRpc,
   WsBotsLayoutSubscribeRpc,
   WsBotsSetLayoutRpc,
   WsBotMailSubscribeRpc,

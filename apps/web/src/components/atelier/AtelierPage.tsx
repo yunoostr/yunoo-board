@@ -1,0 +1,500 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  type Bot,
+  type BotId,
+  type EnvironmentId,
+  SKILL_CATEGORIES,
+  type SkillCategory,
+  type SkillLibraryEntry,
+} from "@yunoo/contracts";
+import { T, useGT, Var } from "gt-react";
+import { ListFilterIcon, LockIcon, ShapesIcon, XIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import { useBotsOf, useSkillLibrary } from "~/state/bots";
+import { StillBotAvatar } from "../bots/BotAvatar";
+import {
+  CatalogCategories,
+  CatalogColumns,
+  CatalogHeader,
+  CatalogPage,
+  CatalogSection,
+} from "../catalog/Catalog";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Switch } from "../ui/switch";
+import { WorkspaceBreadcrumbItem, WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
+import {
+  filterSkills,
+  givenToNone,
+  isFiltered,
+  mostUsed,
+  NO_FILTER,
+  type SkillFilter,
+  sortedByName,
+} from "./atelierSkills.logic";
+import {
+  CATEGORY_ICONS,
+  SkillRow,
+  type SkillSource,
+  SOURCES,
+  useCategoryLabels,
+  useSourceLabels,
+} from "./skillPresentation";
+import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
+import { useGiveSkill } from "./useGiveSkill";
+
+export type AtelierView = "used" | "unused" | SkillCategory;
+
+export interface AtelierSearch {
+  readonly q?: string | undefined;
+  readonly view?: AtelierView | undefined;
+  /** Shows what one bot has, with a switch per skill. */
+  readonly bot?: string | undefined;
+  /** The computer whose skills show; this one when absent. */
+  readonly env?: string | undefined;
+  readonly show?: "given" | "unused" | undefined;
+  /** Origins, comma-separated. */
+  readonly source?: string | undefined;
+}
+
+/** What the address keeps from one view of the Atelier to the next: the computer and the filter. */
+const kept = (search: AtelierSearch): AtelierSearch => ({
+  ...(search.env === undefined ? {} : { env: search.env }),
+  ...(search.show === undefined ? {} : { show: search.show }),
+  ...(search.source === undefined ? {} : { source: search.source }),
+});
+
+const filterOf = (search: AtelierSearch): SkillFilter => ({
+  ...NO_FILTER,
+  given: search.show === "given",
+  unused: search.show === "unused",
+  sources: search.source?.split(",").filter((source) => source !== "") ?? [],
+});
+
+const filterSearch = (filter: SkillFilter): AtelierSearch => ({
+  ...(filter.given === filter.unused ? {} : { show: filter.given ? "given" : "unused" }),
+  ...(filter.sources.length === 0 ? {} : { source: filter.sources.join(",") }),
+});
+
+const HOME_USED = 12;
+const HOME_UNUSED = 8;
+const OTHERS_SHOWN = 10;
+
+function SkillFilterMenu(props: {
+  readonly filter: SkillFilter;
+  readonly onChange: (filter: SkillFilter) => void;
+  readonly sources: ReadonlyArray<SkillSource>;
+  readonly bots: ReadonlyArray<Bot>;
+  readonly environmentId: EnvironmentId | null;
+  readonly botId: BotId | null;
+  readonly onBot: (botId: BotId | null) => void;
+}) {
+  const gt = useGT();
+  const sourceLabels = useSourceLabels();
+  const { filter } = props;
+  const option = (label: string, checked: boolean, onChange: (checked: boolean) => void) => (
+    <label key={label} className="flex cursor-pointer items-center gap-2.5 py-1.5 text-sm">
+      <Checkbox checked={checked} onCheckedChange={onChange} />
+      {label}
+    </label>
+  );
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant={isFiltered(filter) || props.botId !== null ? "secondary" : "ghost"}
+            size="icon-lg"
+            aria-label={gt`Filters`}
+          />
+        }
+      >
+        <ListFilterIcon />
+      </PopoverTrigger>
+      <PopoverPopup align="end" aria-label={gt`Filters`}>
+        <div className="grid w-[26rem] max-w-[calc(100vw-2rem)] grid-cols-2 gap-6">
+          <div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">
+              <T>Show</T>
+            </div>
+            {option(gt`Given to a bot`, filter.given, (given) =>
+              props.onChange({ ...filter, given }),
+            )}
+            {option(gt`Given to no bot`, filter.unused, (unused) =>
+              props.onChange({ ...filter, unused }),
+            )}
+            <div className="mt-3 mb-1 text-xs font-medium text-muted-foreground">
+              <T>Source</T>
+            </div>
+            {props.sources.map((source) =>
+              option(sourceLabels[source], filter.sources.includes(source), (checked) =>
+                props.onChange({
+                  ...filter,
+                  sources: checked
+                    ? [...filter.sources, source]
+                    : filter.sources.filter((other) => other !== source),
+                }),
+              ),
+            )}
+          </div>
+          <div>
+            <div className="mb-1 text-xs font-medium text-muted-foreground">
+              <T>What a bot has</T>
+            </div>
+            {/* Eight and a half rows: the cut one says the list scrolls. */}
+            <div className="flex max-h-[17rem] flex-col overflow-y-auto">
+              {props.bots.map((bot) => (
+                <button
+                  key={bot.id}
+                  type="button"
+                  aria-pressed={props.botId === bot.id}
+                  onClick={() => props.onBot(props.botId === bot.id ? null : bot.id)}
+                  className="flex items-center gap-2.5 rounded-lg px-1 py-1.5 text-start text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-accent aria-pressed:font-medium"
+                >
+                  <StillBotAvatar environmentId={props.environmentId} bot={bot} size={20} />
+                  <span className="truncate">{bot.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+/** One bot's skills with a switch each; a skill written for it stays on, with a lock. */
+function BotSkills(props: {
+  readonly bot: Bot;
+  readonly skills: ReadonlyArray<SkillLibraryEntry>;
+  readonly environmentId: EnvironmentId | null;
+  readonly bots: ReadonlyMap<string, Bot>;
+  readonly showAllOthers: boolean;
+  readonly onShowAllOthers: () => void;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const { give, error } = useGiveSkill(props.environmentId);
+  // A switch shows the choice at once and keeps it while it saves; the bot then says it.
+  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const { bot } = props;
+  const own = (skill: SkillLibraryEntry) =>
+    skill.versions.some((version) => version.botId === bot.id);
+  const on = (skill: SkillLibraryEntry) =>
+    pending.get(skill.name) ?? (own(skill) || bot.skills.includes(skill.name));
+  const toggle = async (name: string, next: boolean) => {
+    setPending((current) => new Map(current).set(name, next));
+    await give(bot.id, name, next);
+    setPending((current) => {
+      const rest = new Map(current);
+      if (rest.get(name) === next) rest.delete(name);
+      return rest;
+    });
+  };
+  const has = sortedByName(
+    props.skills.filter((skill) => own(skill) || bot.skills.includes(skill.name)),
+  );
+  // Another bot's own skill cannot be turned on here: it is shared from its page first.
+  const others = sortedByName(
+    props.skills.filter(
+      (skill) =>
+        !(own(skill) || bot.skills.includes(skill.name)) &&
+        skill.versions.length > 0 &&
+        skill.versions.every((version) => version.botId === undefined),
+    ),
+  );
+  const shownOthers = props.showAllOthers ? others : others.slice(0, OTHERS_SHOWN);
+  const row = (skill: SkillLibraryEntry) => {
+    const written = own(skill);
+    return (
+      <SkillRow
+        key={skill.name}
+        skill={skill}
+        environmentId={props.environmentId}
+        bots={props.bots}
+        trailing={
+          <span className="flex items-center gap-2">
+            {written ? (
+              <LockIcon
+                aria-label={gt`Written for ${{ name: bot.name }}`}
+                className="size-4 text-muted-foreground"
+              />
+            ) : null}
+            <Switch
+              aria-label={skill.name}
+              checked={on(skill)}
+              disabled={written}
+              onCheckedChange={(next) => void toggle(skill.name, next)}
+            />
+          </span>
+        }
+      />
+    );
+  };
+  return (
+    <>
+      <div className="flex items-center gap-3 px-2">
+        <StillBotAvatar environmentId={props.environmentId} bot={bot} size={32} />
+        <h2 className="flex-1 text-xl font-semibold">
+          <T>
+            What <Var>{bot.name}</Var> has
+          </T>
+        </h2>
+        <Button variant="ghost" onClick={props.onClose}>
+          <XIcon />
+          <T>All bots</T>
+        </Button>
+      </div>
+      {error === null ? null : (
+        <p role="alert" className="px-2 text-sm text-destructive-foreground">
+          {error}
+        </p>
+      )}
+      <CatalogSection
+        title={
+          <T>
+            <Var>{bot.name}</Var> has them
+          </T>
+        }
+        count={has.length}
+      >
+        <CatalogColumns>{has.map(row)}</CatalogColumns>
+      </CatalogSection>
+      {others.length > 0 ? (
+        <CatalogSection
+          title={<T>The others</T>}
+          count={others.length}
+          {...(shownOthers.length < others.length ? { onShowAll: props.onShowAllOthers } : {})}
+        >
+          <CatalogColumns>{shownOthers.map(row)}</CatalogColumns>
+        </CatalogSection>
+      ) : null}
+    </>
+  );
+}
+
+export function AtelierPage(props: { readonly search: AtelierSearch }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const categoryLabels = useCategoryLabels();
+  const { environmentId, connected } = useAtelierEnvironment(props.search.env);
+  const library = useSkillLibrary(environmentId);
+  const { bots } = useBotsOf(environmentId);
+  const filter = filterOf(props.search);
+  const [showAllOthers, setShowAllOthers] = useState(false);
+  const query = props.search.q ?? "";
+  const view = props.search.view;
+  const forBot = bots.find((bot) => bot.id === props.search.bot) ?? null;
+
+  const botsById = new Map(bots.map((bot) => [bot.id, bot]));
+  const all = library.data ?? [];
+  const skills = filterSkills(all, filter, query);
+  const sources = SOURCES.filter((source) =>
+    all.some((skill) => skill.versions.some((version) => version.origin === source)),
+  );
+  const setSearch = (next: AtelierSearch) =>
+    void navigate({ to: "/atelier", search: { ...kept(props.search), ...next }, replace: true });
+  const open = (next: AtelierView) =>
+    void navigate({ to: "/atelier", search: { ...kept(props.search), view: next } });
+  const here = {
+    ...(view === undefined ? {} : { view }),
+    ...(forBot === null ? {} : { bot: forBot.id }),
+    ...(query === "" ? {} : { q: query }),
+  };
+  const setFilter = (next: SkillFilter) =>
+    void navigate({
+      to: "/atelier",
+      search: {
+        ...(props.search.env === undefined ? {} : { env: props.search.env }),
+        ...here,
+        ...filterSearch(next),
+      },
+      replace: true,
+    });
+  const rows = (list: ReadonlyArray<SkillLibraryEntry>) =>
+    list.map((skill) => (
+      <SkillRow key={skill.name} skill={skill} environmentId={environmentId} bots={botsById} />
+    ));
+
+  const used = mostUsed(skills);
+  const unused = givenToNone(skills);
+  const viewTitle =
+    view === "used"
+      ? gt`Most used`
+      : view === "unused"
+        ? gt`Given to no bot`
+        : view === undefined
+          ? undefined
+          : categoryLabels[view];
+  const viewSkills =
+    view === "used"
+      ? used
+      : view === "unused"
+        ? unused
+        : view === undefined
+          ? []
+          : sortedByName(skills.filter((skill) => skill.category === view));
+
+  let body: ReactNode;
+  if (environmentId === null) {
+    body = (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>No computer is connected.</T>
+      </p>
+    );
+  } else if (library.error !== null && library.data === null) {
+    body = <p className="px-2 text-sm text-destructive-foreground">{library.error}</p>;
+  } else if (library.data === null) {
+    body = (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>Reading the skills…</T>
+      </p>
+    );
+  } else if (forBot !== null) {
+    body = (
+      <BotSkills
+        bot={forBot}
+        skills={skills}
+        environmentId={environmentId}
+        bots={botsById}
+        showAllOthers={showAllOthers}
+        onShowAllOthers={() => setShowAllOthers(true)}
+        onClose={() => setSearch(query === "" ? {} : { q: query })}
+      />
+    );
+  } else if (skills.length === 0) {
+    body = (
+      <p className="px-2 text-sm text-muted-foreground">
+        {all.length === 0 ? <T>No skill on this machine yet.</T> : <T>No skill matches.</T>}
+      </p>
+    );
+  } else if (query.trim() !== "") {
+    body = (
+      <CatalogSection title={<T>Results</T>} count={skills.length}>
+        <CatalogColumns>{rows(sortedByName(skills))}</CatalogColumns>
+      </CatalogSection>
+    );
+  } else if (viewTitle !== undefined) {
+    body = (
+      <CatalogSection title={viewTitle} count={viewSkills.length}>
+        <CatalogColumns>{rows(viewSkills)}</CatalogColumns>
+      </CatalogSection>
+    );
+  } else {
+    body = (
+      <>
+        {used.length > 0 ? (
+          <CatalogSection
+            title={<T>Most used</T>}
+            count={used.length}
+            {...(used.length > HOME_USED ? { onShowAll: () => open("used") } : {})}
+          >
+            <CatalogColumns>{rows(used.slice(0, HOME_USED))}</CatalogColumns>
+          </CatalogSection>
+        ) : null}
+        {unused.length > 0 ? (
+          <CatalogSection
+            title={<T>Given to no bot</T>}
+            count={unused.length}
+            {...(unused.length > HOME_UNUSED ? { onShowAll: () => open("unused") } : {})}
+          >
+            <CatalogColumns>{rows(unused.slice(0, HOME_UNUSED))}</CatalogColumns>
+          </CatalogSection>
+        ) : null}
+        <CatalogCategories
+          title={<T>Categories</T>}
+          categories={SKILL_CATEGORIES.filter((id) =>
+            skills.some((skill) => skill.category === id),
+          ).map((id) => ({ id, label: categoryLabels[id], icon: CATEGORY_ICONS[id] }))}
+          onOpen={open}
+        />
+      </>
+    );
+  }
+
+  return (
+    <CatalogPage
+      area="atelier"
+      breadcrumbLabel={gt`Atelier breadcrumb`}
+      breadcrumb={
+        <AtelierBreadcrumb current={forBot?.name ?? viewTitle} search={kept(props.search)} />
+      }
+      headerEnd={
+        <AtelierEnvironmentPicker
+          environmentId={environmentId}
+          connected={connected}
+          onChange={(env) => setSearch({ env })}
+        />
+      }
+    >
+      <CatalogHeader
+        title={<T>Atelier</T>}
+        description={<T>Give your skills to your bots.</T>}
+        search={query}
+        onSearchChange={(q) => setSearch({ ...here, q })}
+        searchPlaceholder={gt`Search a skill`}
+        controls={
+          <SkillFilterMenu
+            filter={filter}
+            onChange={setFilter}
+            sources={sources}
+            bots={bots}
+            environmentId={environmentId}
+            botId={forBot?.id ?? null}
+            onBot={(botId) =>
+              setSearch({
+                ...(query === "" ? {} : { q: query }),
+                ...(botId === null ? {} : { bot: botId }),
+              })
+            }
+          />
+        }
+      />
+      {body}
+    </CatalogPage>
+  );
+}
+
+/** "Atelier", then the open view or skill after a slash; "Atelier" goes back to the start. */
+export function AtelierBreadcrumb(props: {
+  readonly current: string | undefined;
+  readonly search?: AtelierSearch;
+}) {
+  // The icon sits beside the text, so the text keeps its trimmed box and lines up with the next item.
+  const atelier = (
+    <>
+      <ShapesIcon aria-hidden className="size-4 shrink-0" />
+      <WorkspaceBreadcrumbText>
+        <T>Atelier</T>
+      </WorkspaceBreadcrumbText>
+    </>
+  );
+  return props.current === undefined ? (
+    <WorkspaceBreadcrumbItem current className="gap-1.5">
+      {atelier}
+    </WorkspaceBreadcrumbItem>
+  ) : (
+    <>
+      <WorkspaceBreadcrumbItem>
+        <Link
+          to="/atelier"
+          search={props.search ?? {}}
+          className="flex min-w-0 items-center gap-1.5 rounded-md outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          {atelier}
+        </Link>
+      </WorkspaceBreadcrumbItem>
+      <li aria-hidden className="text-icon-muted">
+        /
+      </li>
+      <WorkspaceBreadcrumbItem current>
+        <WorkspaceBreadcrumbText>{props.current}</WorkspaceBreadcrumbText>
+      </WorkspaceBreadcrumbItem>
+    </>
+  );
+}
+
+export const isAtelierView = (value: unknown): value is AtelierView =>
+  value === "used" || value === "unused" || SKILL_CATEGORIES.some((id) => id === value);
