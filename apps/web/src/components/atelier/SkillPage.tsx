@@ -10,10 +10,19 @@ import {
   type Bot,
   type EnvironmentId,
   type SkillLibraryEntry,
+  type SkillVersion,
 } from "@yunoo/contracts";
+import { pickSkillVersion } from "@yunoo/shared/skillPlan";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
-import { AlertTriangleIcon, FileTextIcon, LockIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  FileTextIcon,
+  FolderIcon,
+  LockIcon,
+  MoreHorizontalIcon,
+  XIcon,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -28,6 +37,7 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { BotPicker } from "../catalog/BotPicker";
 import { CatalogColumns, CatalogPage, CatalogSection } from "../catalog/Catalog";
 import ChatMarkdown from "../ChatMarkdown";
+import { ClaudeAI, OpenAI } from "../Icons";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -43,7 +53,13 @@ import {
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { AtelierBreadcrumb } from "./AtelierPage";
 import { type SkillDraft, SkillEditor } from "./SkillEditor";
-import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
+import {
+  fileVersions,
+  SkillIcon,
+  SkillRow,
+  useCategoryLabels,
+  useSourceLabels,
+} from "./skillPresentation";
 import { useGiveSkill } from "./useGiveSkill";
 
 const NEAR = 4;
@@ -182,6 +198,80 @@ function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path
   );
 }
 
+/** The project a project version sits in: `<project>/.claude/skills/<name>/SKILL.md`. */
+const projectOf = (file: string) => file.split(/[\\/]/).at(-5) ?? file;
+
+/** Each version of a name, and who gets it: the same rule a bot's thread follows. */
+function Versions(props: {
+  readonly versions: ReadonlyArray<SkillVersion>;
+  readonly environmentId: EnvironmentId;
+  readonly bots: ReadonlyMap<string, Bot>;
+}) {
+  const gt = useGT();
+  const sourceLabels = useSourceLabels();
+  const { versions } = props;
+  // Outside a project and a bot's own folder, which version each agent's bots get.
+  const shared = versions.filter((version) => version.botId === undefined);
+  const claude = pickSkillVersion(shared, { agent: "claude", botId: null, projectRoot: null });
+  const codex = pickSkillVersion(shared, { agent: "codex", botId: null, projectRoot: null });
+  // One row per file, however many places it is found at.
+  const rows = fileVersions(versions);
+  return (
+    <section>
+      <h2 className="mb-2 text-base font-semibold">
+        {gt`${{ count: rows.length }} versions, each in its place`}
+      </h2>
+      <ul>
+        {rows.map((version) => {
+          const bot = version.botId === undefined ? undefined : props.bots.get(version.botId);
+          const file = version.realPath ?? version.path;
+          const forClaude = (claude?.realPath ?? claude?.path) === file;
+          const forCodex = (codex?.realPath ?? codex?.path) === file;
+          const name =
+            version.origin === "project"
+              ? projectOf(version.path)
+              : version.botId !== undefined
+                ? (bot?.name ?? sourceLabels.bot)
+                : version.origin === "claude"
+                  ? "Claude Code"
+                  : (sourceLabels[version.origin as keyof typeof sourceLabels] ?? version.origin);
+          const use =
+            version.broken !== undefined
+              ? gt`Cannot be read`
+              : version.origin === "project"
+                ? gt`For every bot, in this project`
+                : version.botId !== undefined
+                  ? gt`For ${{ name }} only`
+                  : forClaude && forCodex
+                    ? gt`For your bots on Claude and Codex`
+                    : forClaude
+                      ? gt`For your bots on Claude`
+                      : forCodex
+                        ? gt`For your bots on Codex`
+                        : gt`Not used by your bots`;
+          return (
+            <li key={version.path} className="flex items-center gap-3 border-b py-3">
+              <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full border bg-card [&>svg]:size-4">
+                {bot !== undefined ? (
+                  <StillBotAvatar environmentId={props.environmentId} bot={bot} size={30} />
+                ) : version.origin === "codex" ? (
+                  <OpenAI aria-hidden />
+                ) : version.origin === "claude" || version.origin === "plugin" ? (
+                  <ClaudeAI aria-hidden />
+                ) : (
+                  <FolderIcon aria-hidden className="text-muted-foreground" />
+                )}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span>
+              <span className="shrink-0 text-end text-sm text-muted-foreground">{use}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function SkillBody(props: {
   readonly skill: SkillLibraryEntry;
   readonly environmentId: EnvironmentId;
@@ -293,6 +383,13 @@ function SkillBody(props: {
                 </span>
               </div>
             ))}
+          {fileVersions(skill.versions).length > 1 ? (
+            <Versions
+              versions={skill.versions}
+              environmentId={props.environmentId}
+              bots={botsById}
+            />
+          ) : null}
           <section>
             <h2 className="mb-2 text-base font-semibold">
               <T>My bots</T>

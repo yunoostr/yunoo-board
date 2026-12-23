@@ -238,6 +238,11 @@ export type SkillCategory = typeof SkillCategory.Type;
  */
 export const SkillVersion = Schema.Struct({
   path: Schema.String,
+  /**
+   * The file `path` leads to through links. Two versions with one real path are one file found
+   * twice; each keeps its own path, as where it is found decides who gets it.
+   */
+  realPath: Schema.optional(Schema.String),
   source: Schema.Literals(BOT_SKILL_SOURCES),
   origin: Schema.String,
   description: Schema.optional(Schema.String),
@@ -447,6 +452,8 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       "partly-saved",
       "header-unsafe",
     ]),
+    /** The header key a `header-unsafe` refusal is about. */
+    key: Schema.optional(Schema.String),
   },
 ) {
   override get message(): string {
@@ -472,7 +479,9 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       case "partly-saved":
         return "Some files were saved and others were not. Reopen the skill to see where it stands.";
       case "header-unsafe":
-        return "The header of this SKILL.md could not be changed without touching its other keys. Nothing was written.";
+        return this.key === undefined
+          ? "The header of this SKILL.md could not be changed without touching its other keys. Nothing was written."
+          : `The key "${this.key}" of this SKILL.md's header stands in the way: it is repeated, uses an anchor, or would change. Nothing was written.`;
       case "not-text":
         return "This SKILL.md is not UTF-8 text, so it cannot be edited here.";
     }

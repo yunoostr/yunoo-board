@@ -1772,7 +1772,7 @@ function codexStdioMcpServerNames(mcpServers: unknown): ReadonlyArray<string> {
     .map(([name]) => name);
 }
 
-function codexThreadRuntimeParams(input: {
+export function codexThreadRuntimeParams(input: {
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly stdioMcpServers?: ReadonlyArray<string>;
@@ -1839,11 +1839,15 @@ function codexThreadRuntimeParams(input: {
           }),
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.
-      ...(tools.disabledSkills.length === 0
+      // A bot's thread also turns off, by path, the versions of a name another one beats.
+      ...(tools.disabledSkills.length === 0 && (tools.disabledSkillPaths ?? []).length === 0
         ? {}
         : {
             skills: {
-              config: tools.disabledSkills.map((name) => ({ name, enabled: false })),
+              config: [
+                ...tools.disabledSkills.map((name) => ({ name, enabled: false })),
+                ...(tools.disabledSkillPaths ?? []).map((path) => ({ path, enabled: false })),
+              ],
             },
           }),
     },

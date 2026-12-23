@@ -2885,6 +2885,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             },
           ],
           disabledSkills: ["grill-me"],
+          // A version another one beats in a bot's thread, off by its path.
+          disabledSkillPaths: ["/home/me/.agents/skills/review/SKILL.md"],
           fingerprint: "a",
         },
       });
@@ -2909,7 +2911,15 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                       params: {
                         config: {
                           ...CodexAdapterV2.CODEX_THREAD_CONFIG,
-                          skills: { config: [{ name: "grill-me", enabled: false }] },
+                          skills: {
+                            config: [
+                              { name: "grill-me", enabled: false },
+                              {
+                                path: "/home/me/.agents/skills/review/SKILL.md",
+                                enabled: false,
+                              },
+                            ],
+                          },
                         },
                       },
                     },
@@ -2938,7 +2948,12 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         oauth: { client_id: "client-id", client_secret: "client-secret" },
       });
       assert.isUndefined(config.mcp_servers);
-      assert.deepEqual(config.skills, { config: [{ name: "grill-me", enabled: false }] });
+      assert.deepEqual(config.skills, {
+        config: [
+          { name: "grill-me", enabled: false },
+          { path: "/home/me/.agents/skills/review/SKILL.md", enabled: false },
+        ],
+      });
     }).pipe(
       Effect.scoped,
       Effect.provide(

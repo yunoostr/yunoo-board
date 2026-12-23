@@ -4,7 +4,9 @@ import * as Schema from "effect/Schema";
 import { splitSkillMarkdown } from "@yunoo/shared/skillMarkdown";
 import {
   isMap,
+  isPair,
   isScalar,
+  visit,
   parseDocument,
   parse as parseYaml,
   stringify as stringifyYaml,
@@ -74,20 +76,38 @@ const headerObject = (header: string) => {
   return Option.none<Record<string, unknown>>();
 };
 
+/** The top-level key a header fails to read on: a repeated one, or one using a lost anchor. */
+const unreadableKey = (header: string) => {
+  const document = parseDocument(header);
+  const keyAt = (offset: number) => /^[^:\r\n]+/.exec(header.slice(offset))?.[0].trim();
+  const error = document.errors[0];
+  if (error !== undefined) return keyAt(error.pos[0]);
+  let found: string | undefined;
+  visit(document, {
+    Alias(_, alias, path) {
+      const pair = path[2];
+      if (found === undefined && alias.resolve(document) === undefined && isPair(pair)) {
+        found = isScalar(pair.key) ? String(pair.key.value) : undefined;
+      }
+    },
+  });
+  return found;
+};
+
 export type SkillHeaderField = "name" | "description";
 
 /**
  * A SKILL.md edited: its header as it was, comments and other keys included, with only the
  * fields in `changed` written again (a file without a header gets one with both); then `body`, in
- * the old text's line ends. `undefined` when the result does not read back as asked: the name and
- * the description exactly, every other key unchanged, and the body whole.
+ * the old text's line ends. When the result does not read back as asked (the name and the
+ * description exactly, every other key unchanged, the body whole), the key at fault instead.
  */
 export const editSkillMarkdown = (input: {
   readonly previous: string;
   readonly fields: { readonly name: string; readonly description: string };
   readonly changed: ReadonlyArray<SkillHeaderField>;
   readonly body: string;
-}): string | undefined => {
+}): { readonly text: string } | { readonly unsafe: string } => {
   const old = splitSkillMarkdown(input.previous);
   const body = withLineEnds(input.previous, input.body);
   const eol = input.previous.includes("\r\n") ? "\r\n" : "\n";
@@ -180,22 +200,26 @@ export const editSkillMarkdown = (input: {
     text =
       prefix.slice(0, headerStart) + header + prefix.slice(headerStart + old.header.length) + body;
   }
-  // The net: the text reads back as asked, or nothing is written.
+  // The net: the text reads back as asked, or nothing is written and the key at fault is named.
   const after = splitSkillMarkdown(text);
-  if (after.body !== body) return undefined;
-  if (!hasHeader && input.changed.length === 0) return text;
+  const first = input.changed[0] ?? "description";
+  if (after.body !== body) return { unsafe: first };
+  if (!hasHeader && input.changed.length === 0) return { text };
   const read = headerObject(after.header);
-  if (Option.isNone(read)) return undefined;
+  if (Option.isNone(read)) return { unsafe: unreadableKey(after.header) ?? first };
   // A header written anew holds both fields.
   const changed = hasHeader ? input.changed : (["name", "description"] as const);
-  for (const key of changed) {
-    if (read.value[key] !== input.fields[key]) return undefined;
-  }
-  const before = hasHeader ? headerObject(old.header) : Option.some({});
-  const others = (fields: Record<string, unknown>) =>
-    JSON.stringify(
-      Object.entries(fields).filter(([key]) => !changed.some((field) => field === key)),
+  const wrong = changed.find((key) => read.value[key] !== input.fields[key]);
+  if (wrong !== undefined) return { unsafe: wrong };
+  const before = hasHeader ? headerObject(old.header) : Option.some<Record<string, unknown>>({});
+  if (Option.isSome(before)) {
+    const keys = new Set([...Object.keys(before.value), ...Object.keys(read.value)]);
+    const moved = [...keys].find(
+      (key) =>
+        !changed.some((field) => field === key) &&
+        JSON.stringify(before.value[key]) !== JSON.stringify(read.value[key]),
     );
-  if (Option.isSome(before) && others(before.value) !== others(read.value)) return undefined;
-  return text;
+    if (moved !== undefined) return { unsafe: moved };
+  }
+  return { text };
 };

@@ -232,6 +232,10 @@
       "types": "./src/skillMarkdown.ts",
       "import": "./src/skillMarkdown.ts"
     },
+    "./skillPlan": {
+      "types": "./src/skillPlan.ts",
+      "import": "./src/skillPlan.ts"
+    },
     "./String": {
       "types": "./src/String.ts",
       "import": "./src/String.ts"
