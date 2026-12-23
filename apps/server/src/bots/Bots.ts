@@ -335,6 +335,8 @@ export class Bots extends Context.Service<
     readonly setSkillCategory: (
       input: SkillSetCategoryInput,
     ) => Effect.Effect<void, BotStorageError>;
+    /** Tells the library's readers it may read differently: files changed under it. */
+    readonly notifyLibraryChanged: Effect.Effect<void>;
     /** Every bot's skill drafts, newest first. */
     readonly skillDrafts: Effect.Effect<ReadonlyArray<SkillDraft>, BotStorageError>;
     readonly skillDraft: (
@@ -2070,6 +2072,7 @@ const make = Effect.gen(function* () {
     shareSkill,
     readSkillFiles,
     saveSkill,
+    notifyLibraryChanged: libraryChanged,
     skillDrafts,
     skillDraft: knownDraft,
     createSkillDraft,

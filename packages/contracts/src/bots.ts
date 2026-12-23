@@ -367,6 +367,48 @@ export const SkillDraftTryInput = Schema.Struct({
 });
 export type SkillDraftTryInput = typeof SkillDraftTryInput.Type;
 
+/** Keeping one version of a skill everywhere: which version, and what it replaces. */
+export const SkillSyncPlanInput = Schema.Struct({ name: BotSkillName, keep: Schema.String });
+export type SkillSyncPlanInput = typeof SkillSyncPlanInput.Type;
+
+export const SkillSyncPlan = Schema.Struct({
+  keep: Schema.String,
+  /** The versions replaced, one per real folder; a project file git tracks says so. */
+  copies: Schema.Array(
+    Schema.Struct({ path: Schema.String, origin: Schema.String, gitTracked: Schema.Boolean }),
+  ),
+  /** Versions never written, as a plugin's. */
+  leftAside: Schema.Array(Schema.Struct({ path: Schema.String, reason: Schema.String })),
+});
+export type SkillSyncPlan = typeof SkillSyncPlan.Type;
+
+export const SkillSyncApplyInput = Schema.Struct({
+  name: BotSkillName,
+  keep: Schema.String,
+  /** Copies left as they are, as a project file the user keeps out. */
+  skip: Schema.Array(Schema.String),
+});
+export type SkillSyncApplyInput = typeof SkillSyncApplyInput.Type;
+
+export const SkillSyncResult = Schema.Struct({
+  replaced: Schema.Array(Schema.String),
+  /** Copies that could not be written; the others are. */
+  failed: Schema.Array(Schema.Struct({ path: Schema.String, reason: Schema.String })),
+});
+export type SkillSyncResult = typeof SkillSyncResult.Type;
+
+export const SkillSyncStateInput = Schema.Struct({ name: BotSkillName });
+export type SkillSyncStateInput = typeof SkillSyncStateInput.Type;
+
+const SkillSyncStatus = Schema.Literals(["synced", "modified", "missing"]);
+export const SkillSyncState = Schema.Struct({
+  kept: Schema.String,
+  keptStatus: SkillSyncStatus,
+  copies: Schema.Array(Schema.Struct({ path: Schema.String, status: SkillSyncStatus })),
+  syncedAt: Schema.String,
+});
+export type SkillSyncState = typeof SkillSyncState.Type;
+
 /** A draft's writing thread or trial could not start. */
 export class SkillDraftThreadError extends Schema.TaggedError<SkillDraftThreadError>()(
   "SkillDraftThreadError",

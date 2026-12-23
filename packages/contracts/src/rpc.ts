@@ -521,6 +521,12 @@ import {
   SkillDraftTryInput,
   SkillDraftWriteInput,
   SkillDraftWritten,
+  SkillSyncApplyInput,
+  SkillSyncPlan,
+  SkillSyncPlanInput,
+  SkillSyncResult,
+  SkillSyncState,
+  SkillSyncStateInput,
   BotUpdateInput,
 } from "./bots.ts";
 import {
@@ -803,6 +809,11 @@ export const WS_METHODS = {
   botsDiscardSkillDraft: "bots.discardSkillDraft",
   botsTrySkillDraft: "bots.trySkillDraft",
   botsEndSkillTrial: "bots.endSkillTrial",
+  botsSkillSyncPlan: "bots.skillSyncPlan",
+  botsSkillSyncApply: "bots.skillSyncApply",
+  botsSkillSyncState: "bots.skillSyncState",
+  botsSkillSyncRestore: "bots.skillSyncRestore",
+  botsSkillSyncRevert: "bots.skillSyncRevert",
   botsSkillLibraryChanges: "bots.skillLibraryChanges",
   botsCreateSkill: "bots.createSkill",
   botsImportSkill: "bots.importSkill",
@@ -2950,6 +2961,36 @@ const WsBotsEndSkillTrialRpc = Rpc.make(WS_METHODS.botsEndSkillTrial, {
   error: BotRpcError,
 });
 
+const WsBotsSkillSyncPlanRpc = Rpc.make(WS_METHODS.botsSkillSyncPlan, {
+  payload: SkillSyncPlanInput,
+  success: SkillSyncPlan,
+  error: BotRpcError,
+});
+
+const WsBotsSkillSyncApplyRpc = Rpc.make(WS_METHODS.botsSkillSyncApply, {
+  payload: SkillSyncApplyInput,
+  success: SkillSyncResult,
+  error: BotRpcError,
+});
+
+const WsBotsSkillSyncStateRpc = Rpc.make(WS_METHODS.botsSkillSyncState, {
+  payload: SkillSyncStateInput,
+  success: Schema.NullOr(SkillSyncState),
+  error: BotRpcError,
+});
+
+const WsBotsSkillSyncRestoreRpc = Rpc.make(WS_METHODS.botsSkillSyncRestore, {
+  payload: SkillSyncStateInput,
+  success: SkillSyncResult,
+  error: BotRpcError,
+});
+
+const WsBotsSkillSyncRevertRpc = Rpc.make(WS_METHODS.botsSkillSyncRevert, {
+  payload: SkillSyncStateInput,
+  success: SkillSyncResult,
+  error: BotRpcError,
+});
+
 const WsBotsCreateSkillRpc = Rpc.make(WS_METHODS.botsCreateSkill, {
   payload: BotCreateSkillInput,
   success: BotSkill,
@@ -3317,6 +3358,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsDiscardSkillDraftRpc,
   WsBotsTrySkillDraftRpc,
   WsBotsEndSkillTrialRpc,
+  WsBotsSkillSyncPlanRpc,
+  WsBotsSkillSyncApplyRpc,
+  WsBotsSkillSyncStateRpc,
+  WsBotsSkillSyncRestoreRpc,
+  WsBotsSkillSyncRevertRpc,
   WsBotsCreateSkillRpc,
   WsBotsImportSkillRpc,
   WsBotsCreateRpc,

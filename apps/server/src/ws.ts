@@ -161,6 +161,7 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
+import * as SkillSync from "./bots/SkillSync.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
@@ -1962,6 +1963,7 @@ export const layerWsRpc = (
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
       const skillDrafts = yield* SkillDrafts.SkillDrafts;
+      const skillSync = yield* SkillSync.SkillSync;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3187,8 +3189,24 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.botsSaveSkill]: (input) =>
           Effect.flatMap(allProjectRoots, (projectRoots) =>
-            bots.saveSkill({ ...input, projectRoots }),
+            bots.saveSkill({ ...input, projectRoots }).pipe(
+              // An edit made in the Atelier goes to the copies of a skill kept in one version.
+              Effect.tap((saved) =>
+                input.target.kind === "edit" ? skillSync.afterEdit(saved.path) : Effect.void,
+              ),
+            ),
           ),
+        [WS_METHODS.botsSkillSyncPlan]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            skillSync.plan({ ...input, projectRoots }),
+          ),
+        [WS_METHODS.botsSkillSyncApply]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            skillSync.apply({ ...input, projectRoots }),
+          ),
+        [WS_METHODS.botsSkillSyncState]: (input) => skillSync.state(input),
+        [WS_METHODS.botsSkillSyncRestore]: (input) => skillSync.restore(input),
+        [WS_METHODS.botsSkillSyncRevert]: (input) => skillSync.revert(input),
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),
