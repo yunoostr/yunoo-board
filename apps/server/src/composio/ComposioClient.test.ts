@@ -486,6 +486,8 @@ it("reads by the first verb after the app, and writes what adds an effect or mak
     ["GMAIL_FORWARD_MESSAGE", "gmail"],
     ["SNOWFLAKE_CORTEX_COMPLETE", "snowflake"],
     ["GITHUB_ACTIONS_DOWNLOAD_ARTIFACT", "github"],
+    ["GITHUB_LIST_RUNS_THEN_RETRY", "github"],
+    ["CANVAS_EXPORT_CONTENT", "canvas"],
   ] as const) {
     assert.strictEqual(kind(slug, app), "write", slug);
   }

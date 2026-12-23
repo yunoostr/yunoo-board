@@ -53,15 +53,18 @@ describe("approvalText", () => {
     ]);
   });
 
-  it("folds empty arguments into one line, so they push nothing out of view", () => {
+  it("folds empty texts and nulls into one line that names them, never an empty list", () => {
     const empties = Object.fromEntries(
-      Array.from({ length: 148 }, (_, index) => [`field_${index}`, index % 2 === 0 ? "" : []]),
+      Array.from({ length: 148 }, (_, index) => [`field_${index}`, index % 2 === 0 ? "" : null]),
     );
-    const text = approvalText({ ...call, arguments: { ...empties, bcc: "boss@example.com" } });
-    assert.deepStrictEqual(text?.split("\n").slice(1), [
-      `bcc: "boss@example.com"`,
-      "148 empty fields",
-    ]);
+    const text = approvalText({
+      ...call,
+      arguments: { ...empties, labels: [], bcc: "boss@example.com" },
+    });
+    const lines = text!.split("\n").slice(1);
+    assert.deepStrictEqual(lines.slice(0, 2), [`labels: []`, `bcc: "boss@example.com"`]);
+    assert.match(lines[2]!, /^Empty: field_0, field_1, .*, field_147$/);
+    assert.strictEqual(lines.length, 3);
   });
 
   it("refuses what is too much to read rather than leave any of it out", () => {
@@ -85,6 +88,17 @@ describe("approvalText", () => {
     assert.include(text, `to: "boss@g\\u{43E}\\u{43E}gle.com"`);
     assert.include(text, `link: "https://p\\u{430}ypal.com"`);
     assert.include(text, `body: "Café"`);
+  });
+
+  it("shows letters of another alphabet mixed into a Latin word, and stand-in characters", () => {
+    assert.strictEqual(quote("g\u043e\u043egle.com"), `"g\\u{43E}\\u{43E}gle.com"`);
+    assert.strictEqual(quote("boss @ g\u043e\u043egle.com"), `"boss @ g\\u{43E}\\u{43E}gle.com"`);
+    assert.strictEqual(quote("boss\uff20example.com"), `"boss\\u{FF20}example.com"`);
+    assert.strictEqual(quote("\uff47oogle"), `"\\u{FF47}oogle"`);
+    // A whole word or text in one alphabet reads as it is.
+    assert.strictEqual(quote("Привет, мир"), `"Привет, мир"`);
+    assert.strictEqual(quote("こんにちは"), `"こんにちは"`);
+    assert.strictEqual(quote("Déjà à l'école"), `"Déjà à l'école"`);
   });
 
   it("shows invisible and direction characters by their code", () => {
