@@ -5,13 +5,14 @@ import type {
   BotSkillName,
   EnvironmentId,
   SkillSyncPlan,
+  SkillSyncResult,
   SkillSyncState,
   SkillVersion,
 } from "@yunoo/contracts";
 import { pickSkillVersion } from "@yunoo/shared/skillPlan";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { botEnvironment, useSkillContent, useSkillSyncState } from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -29,7 +30,6 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Radio, RadioGroup } from "../ui/radio-group";
-import { toastManager } from "../ui/toast";
 import { fileVersions, useSourceLabels } from "./skillPresentation";
 
 /** One version as the page names it: whose it is, who gets it, its picture. */
@@ -246,12 +246,11 @@ function ConfirmReplace(props: {
   readonly rows: ReadonlyArray<VersionRow>;
   readonly environmentId: EnvironmentId;
   readonly onBack: () => void;
-  readonly onDone: () => void;
+  readonly onDone: (result: SkillSyncResult) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const apply = useAtomCommand(botEnvironment.skillSyncApply, { reportFailure: false });
-  const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
   const [skip, setSkip] = useState<ReadonlyArray<string>>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -266,20 +265,7 @@ function ConfirmReplace(props: {
       setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
       return;
     }
-    const { replaced, failed } = result.value;
-    toastManager.add({
-      type: failed.length === 0 ? "success" : "warning",
-      title: gt`${{ count: replaced.length }} files replaced.`,
-      description:
-        failed.length === 0
-          ? undefined
-          : gt`Could not write: ${{ paths: failed.map((copy) => copy.path).join(", ") }}`,
-      actionProps: {
-        children: gt`Undo`,
-        onClick: () => void revert({ environmentId, input: { name } }),
-      },
-    });
-    props.onDone();
+    props.onDone(result.value);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && props.onBack()}>
@@ -391,6 +377,14 @@ export function SkillVersions(props: {
   } | null>(null);
   const planOf = useAtomCommand(botEnvironment.skillSyncPlan, { reportFailure: false });
   const [error, setError] = useState<string | null>(null);
+  // Files just replaced, said at the bottom of the page with a way back, as in the mockup.
+  const [replaced, setReplaced] = useState<number | null>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that takes the notice away after a while
+  useEffect(() => {
+    if (replaced === null) return;
+    const timer = window.setTimeout(() => setReplaced(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [replaced]);
   const changed = sync === null ? [] : changedPaths(sync);
   const kept = sync === null ? undefined : rowFor(rows, sync.kept);
   const run = async (command: typeof restore) => {
@@ -432,7 +426,7 @@ export function SkillVersions(props: {
                 type="button"
                 aria-current={row.version.path === props.shown ? "true" : undefined}
                 onClick={() => props.onShow(row.version.path)}
-                className="flex w-full items-center gap-3 rounded-lg py-3 text-start outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-accent/60"
+                className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 rounded-lg px-3 py-3 text-start outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-accent/60"
               >
                 <RowIcon>{row.icon}</RowIcon>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.name}</span>
@@ -543,6 +537,24 @@ export function SkillVersions(props: {
           {error}
         </p>
       )}
+      {replaced === null ? null : (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-xl border bg-popover px-5 py-3 text-sm shadow-lg"
+        >
+          {gt`${{ count: replaced }} files replaced.`}
+          <button
+            type="button"
+            className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            onClick={() => {
+              setReplaced(null);
+              void run(revert);
+            }}
+          >
+            <T>Undo</T>
+          </button>
+        </div>
+      )}
       {comparing === null ? null : (
         <CompareVersions
           name={props.name}
@@ -579,7 +591,15 @@ export function SkillVersions(props: {
             setComparing(keeping.row.version.path);
             setKeeping(null);
           }}
-          onDone={() => setKeeping(null)}
+          onDone={(result) => {
+            setKeeping(null);
+            setReplaced(result.replaced.length);
+            if (result.failed.length > 0) {
+              setError(
+                gt`Could not write: ${{ paths: result.failed.map((copy) => copy.path).join(", ") }}`,
+              );
+            }
+          }}
         />
       )}
     </section>

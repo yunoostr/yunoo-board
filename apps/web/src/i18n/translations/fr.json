@@ -9037,25 +9037,24 @@
   "15b5306273166ac3": "Version à garder",
   "e5456cc9a78aebd9": "Modifiée hors de Yunoo",
   "8eefc9cc7ab6ce50": "Garder cette modification",
-  "d5bab40c5eb6cda4": ["Garder celle de ", ["name"]],
-  "6b1564fc1e25cc72": [["count"], " fichiers remplacés."],
-  "942994e76e3edbd4": ["Écriture impossible : ", ["paths"]],
+  "d5bab40c5eb6cda4": ["Garder la version ", ["name"]],
   "b61d14ff83cd34b6": ["Remplacer ", ["count"], " fichiers ?"],
-  "2a8fa5962e9bbc32": ["La version de ", ["name"], " prend leur place."],
-  "58a63a1cc9ae7752": ["La version de ", ["name"]],
+  "2a8fa5962e9bbc32": ["La version ", ["name"], " prend leur place."],
+  "58a63a1cc9ae7752": ["La version ", ["name"]],
   "059dd4542723e3cc": ["Laissée telle quelle, Yunoo n’y écrit pas : ", ["path"]],
+  "942994e76e3edbd4": ["Écriture impossible : ", ["paths"]],
   "5be3111eddd2394b": [["count"], " versions, chacune à sa place"],
-  "556be7b7f8f4e997": ["Vous lisez la version de ", ["name"], ". « Modifier » change celle-ci."],
-  "12ee3d57e324f507": ["Celle de ", ["name"]],
+  "556be7b7f8f4e997": ["Vous lisez la version ", ["name"], ". « Modifier » change celle-ci."],
+  "12ee3d57e324f507": ["La version ", ["name"]],
   "c9dfe500348556bb": [", recopiée pour ", ["names"]],
   "7dfbf57ccae3b573": ["Revenir aux ", ["count"], " versions"],
   "215435cfcc451fea": [
-    "La version de ",
+    "La version ",
     ["name"],
     " a été modifiée hors de Yunoo. Ce n’est plus celle que vous avez gardée."
   ],
   "0030b6c9bede520d": [
-    "La version de ",
+    "La version ",
     ["name"],
     " a été modifiée hors de Yunoo le ",
     ["date"],
@@ -9063,6 +9062,7 @@
   ],
   "f19e9319e14f738a": "Modifiée",
   "e2bb3b43072f2845": "Absente",
+  "6b1564fc1e25cc72": [["count"], " fichiers remplacés."],
   "82d34b2e34641af9": "Lecture impossible.",
   "e12c5ff9f97bcfea": "Git suit ce fichier dans son projet. Le remplacer quand même.",
   "420661670bfaff51": "Yunoo garde une copie des anciens fichiers. Vous pouvez revenir en arrière depuis la page du skill.",
@@ -9073,6 +9073,7 @@
   "20fd08879a3595e9": "Une version a changé",
   "603e5e3a4eca5bf6": "Remettre la version gardée",
   "a42c3f8ae084f3f5": "Comparer",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "Un skill qui écrit le changelog du vendredi à partir des PR fusionnées.",
   "4732ed44293b5652": "Créer un skill avec un bot",
   "ef2e1b194034e359": "Il vous pose ses questions, l’écrit sous vos yeux, puis vous l’essayez.",
@@ -12468,7 +12469,127 @@
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "24cb27df6ff1c9fc": "Accepter",
   "595bddf2b8ca27f2": "Refuser",
+  "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
   "d27377e3d05dde53": "Ranger",
+  "2ec581c9a0c56c00": [["service"], " est déconnecté"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les pull requests dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les pull requests dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les issues dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les issues dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["L'état “", ["state"], "” n'existe plus dans ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un état qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un état qui existe."
+        ]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Le libellé « ", ["label"], " » n'existe plus dans ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un libellé qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un libellé qui existe."
+        ]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
+  "74f065be0e5153c2": [["service"], " ne répond pas"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les issues dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les issues dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Pourquoi",
   "7366f3d6b2488efc": "Mode de permission",
   "c28f422543af48ca": "Toujours autoriser dans ce projet",
@@ -22661,125 +22782,5 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
-  "2ec581c9a0c56c00": [["service"], " est déconnecté"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ne peut plus voir les pull requests dans ",
-          ["projects"],
-          ". Elle repartira toute seule une fois ",
-          ["service"],
-          " reconnecté."
-        ],
-        "other": [
-          ["names"],
-          " ne peuvent plus voir les pull requests dans ",
-          ["projects"],
-          ". Elles repartiront toutes seules une fois ",
-          ["service"],
-          " reconnecté."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ne peut plus voir les issues dans ",
-          ["projects"],
-          ". Elle repartira toute seule une fois ",
-          ["service"],
-          " reconnecté."
-        ],
-        "other": [
-          ["names"],
-          " ne peuvent plus voir les issues dans ",
-          ["projects"],
-          ". Elles repartiront toutes seules une fois ",
-          ["service"],
-          " reconnecté."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["L'état “", ["state"], "” n'existe plus dans ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un état qui existe."],
-        "other": [
-          ["names"],
-          " ne lancent plus rien tant qu'elles ne nomment pas un état qui existe."
-        ]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["Le libellé « ", ["label"], " » n'existe plus dans ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un libellé qui existe."],
-        "other": [
-          ["names"],
-          " ne lancent plus rien tant qu'elles ne nomment pas un libellé qui existe."
-        ]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
-  "74f065be0e5153c2": [["service"], " ne répond pas"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ne peut pas voir les pull requests dans ",
-          ["projects"],
-          " pour l'instant. Yunoo réessaie tout seul."
-        ],
-        "other": [
-          ["names"],
-          " ne peuvent pas voir les pull requests dans ",
-          ["projects"],
-          " pour l'instant. Yunoo réessaie tout seul."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ne peut pas voir les issues dans ",
-          ["projects"],
-          " pour l'instant. Yunoo réessaie tout seul."
-        ],
-        "other": [
-          ["names"],
-          " ne peuvent pas voir les issues dans ",
-          ["projects"],
-          " pour l'instant. Yunoo réessaie tout seul."
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
 }

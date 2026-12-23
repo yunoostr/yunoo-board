@@ -9037,12 +9037,11 @@
   "e5456cc9a78aebd9": "Alterada fora do Yunoo",
   "8eefc9cc7ab6ce50": "Manter esta mudança",
   "d5bab40c5eb6cda4": ["Manter a de ", ["name"]],
-  "6b1564fc1e25cc72": [["count"], " arquivos substituídos."],
-  "942994e76e3edbd4": ["Não foi possível gravar: ", ["paths"]],
   "b61d14ff83cd34b6": ["Substituir ", ["count"], " arquivos?"],
   "2a8fa5962e9bbc32": ["A versão de ", ["name"], " toma o lugar delas."],
   "58a63a1cc9ae7752": ["A versão de ", ["name"]],
   "059dd4542723e3cc": ["Fica como está, o Yunoo não grava ali: ", ["path"]],
+  "942994e76e3edbd4": ["Não foi possível gravar: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " versões, cada uma no seu lugar"],
   "556be7b7f8f4e997": ["Você está lendo a versão de ", ["name"], ". “Editar” altera esta."],
   "12ee3d57e324f507": ["A de ", ["name"]],
@@ -9062,6 +9061,7 @@
   ],
   "f19e9319e14f738a": "Alterada",
   "e2bb3b43072f2845": "Ausente",
+  "6b1564fc1e25cc72": [["count"], " arquivos substituídos."],
   "82d34b2e34641af9": "Não foi possível ler.",
   "e12c5ff9f97bcfea": "O Git acompanha este arquivo no projeto. Substituir mesmo assim.",
   "420661670bfaff51": "O Yunoo guarda uma cópia dos arquivos antigos. Você pode voltar atrás pela página do skill.",
@@ -9072,6 +9072,7 @@
   "20fd08879a3595e9": "Uma versão mudou",
   "603e5e3a4eca5bf6": "Restaurar a versão mantida",
   "a42c3f8ae084f3f5": "Comparar",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "Um skill que escreve o changelog de sexta a partir dos pull requests mesclados.",
   "4732ed44293b5652": "Criar um skill com um bot",
   "ef2e1b194034e359": "Ele faz as perguntas, escreve diante dos seus olhos e depois você testa.",
@@ -12445,7 +12446,121 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "24cb27df6ff1c9fc": "Aprovar",
   "595bddf2b8ca27f2": "Recusar",
+  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
   "d27377e3d05dde53": "Arquivar",
+  "2ec581c9a0c56c00": [["service"], " está desconectado"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver os pull requests de ",
+          ["projects"],
+          ". Ela volta sozinha quando ",
+          ["service"],
+          " for reconectado."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver os pull requests de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando ",
+          ["service"],
+          " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver as issues de ",
+          ["projects"],
+          ". Ela volta sozinha quando ",
+          ["service"],
+          " for reconectado."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver as issues de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando ",
+          ["service"],
+          " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["O estado “", ["state"], "” não existe mais em ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não inicia nada até indicar um estado que exista."],
+        "other": [["names"], " não iniciam nada até indicarem um estado que exista."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["O rótulo “", ["label"], "” não existe mais em ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não inicia nada até indicar um rótulo que exista."],
+        "other": [["names"], " não iniciam nada até indicarem um rótulo que exista."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " pede para esperar"],
+  "74f065be0e5153c2": [["service"], " não está respondendo"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue ver os pull requests de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem ver os pull requests de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue ver as issues de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem ver as issues de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Por quê",
   "7366f3d6b2488efc": "Modo de permissão",
   "c28f422543af48ca": "Sempre permitir neste projeto",
@@ -22574,119 +22689,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
-  "2ec581c9a0c56c00": [["service"], " está desconectado"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue mais ver os pull requests de ",
-          ["projects"],
-          ". Ela volta sozinha quando ",
-          ["service"],
-          " for reconectado."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem mais ver os pull requests de ",
-          ["projects"],
-          ". Elas voltam sozinhas quando ",
-          ["service"],
-          " for reconectado."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue mais ver as issues de ",
-          ["projects"],
-          ". Ela volta sozinha quando ",
-          ["service"],
-          " for reconectado."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem mais ver as issues de ",
-          ["projects"],
-          ". Elas voltam sozinhas quando ",
-          ["service"],
-          " for reconectado."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["O estado “", ["state"], "” não existe mais em ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " não inicia nada até indicar um estado que exista."],
-        "other": [["names"], " não iniciam nada até indicarem um estado que exista."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["O rótulo “", ["label"], "” não existe mais em ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " não inicia nada até indicar um rótulo que exista."],
-        "other": [["names"], " não iniciam nada até indicarem um rótulo que exista."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " pede para esperar"],
-  "74f065be0e5153c2": [["service"], " não está respondendo"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue ver os pull requests de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem ver os pull requests de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue ver as issues de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem ver as issues de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

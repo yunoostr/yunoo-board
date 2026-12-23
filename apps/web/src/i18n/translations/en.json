@@ -8882,12 +8882,11 @@
   "e5456cc9a78aebd9": "Changed outside Yunoo",
   "8eefc9cc7ab6ce50": "Keep this change",
   "d5bab40c5eb6cda4": ["Keep the one from ", ["name"]],
-  "6b1564fc1e25cc72": [["count"], " files replaced."],
-  "942994e76e3edbd4": ["Could not write: ", ["paths"]],
   "b61d14ff83cd34b6": ["Replace ", ["count"], " files?"],
   "2a8fa5962e9bbc32": ["The version from ", ["name"], " takes their place."],
   "58a63a1cc9ae7752": ["The version from ", ["name"]],
   "059dd4542723e3cc": ["Left as it is, Yunoo does not write there: ", ["path"]],
+  "942994e76e3edbd4": ["Could not write: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " versions, each in its place"],
   "556be7b7f8f4e997": [
     "You are reading the version from ",
@@ -8911,6 +8910,7 @@
   ],
   "f19e9319e14f738a": "Changed",
   "e2bb3b43072f2845": "Missing",
+  "6b1564fc1e25cc72": [["count"], " files replaced."],
   "82d34b2e34641af9": "Could not read.",
   "e12c5ff9f97bcfea": "Git tracks this file in its project. Replace it anyway.",
   "420661670bfaff51": "Yunoo keeps a copy of the old files. You can go back from the skill's page.",
@@ -8921,6 +8921,7 @@
   "20fd08879a3595e9": "A version changed",
   "603e5e3a4eca5bf6": "Put the kept version back",
   "a42c3f8ae084f3f5": "Compare",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "A skill that writes Friday's changelog from the merged pull requests.",
   "4732ed44293b5652": "Create a skill with a bot",
   "ef2e1b194034e359": "It asks its questions, writes it as you watch, then you try it.",
@@ -12243,7 +12244,121 @@
   "3541971c5ccfa397": "This request no longer waits for you.",
   "24cb27df6ff1c9fc": "Approve",
   "595bddf2b8ca27f2": "Refuse",
+  "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
   "d27377e3d05dde53": "Put away",
+  "2ec581c9a0c56c00": [["service"], " is disconnected"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". It starts again by itself once ",
+          ["service"],
+          " is connected again."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". They start again by themselves once ",
+          ["service"],
+          " is connected again."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". It starts again by itself once ",
+          ["service"],
+          " is connected again."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". They start again by themselves once ",
+          ["service"],
+          " is connected again."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["The state “", ["state"], "” no longer exists in ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " starts nothing until it names a state that exists."],
+        "other": [["names"], " start nothing until they name a state that exists."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["The label “", ["label"], "” no longer exists in ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " starts nothing until it names a label that exists."],
+        "other": [["names"], " start nothing until they name a label that exists."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " asks to wait"],
+  "74f065be0e5153c2": [["service"], " is not answering"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " cannot see the pull requests in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ],
+        "other": [
+          ["names"],
+          " cannot see the pull requests in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " cannot see the issues in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ],
+        "other": [
+          ["names"],
+          " cannot see the issues in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Why",
   "7366f3d6b2488efc": "Permission mode",
   "c28f422543af48ca": "Always allow in this project",
@@ -22280,119 +22395,5 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide",
-  "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
-  "2ec581c9a0c56c00": [["service"], " is disconnected"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " can no longer see the pull requests in ",
-          ["projects"],
-          ". It starts again by itself once ",
-          ["service"],
-          " is connected again."
-        ],
-        "other": [
-          ["names"],
-          " can no longer see the pull requests in ",
-          ["projects"],
-          ". They start again by themselves once ",
-          ["service"],
-          " is connected again."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " can no longer see the issues in ",
-          ["projects"],
-          ". It starts again by itself once ",
-          ["service"],
-          " is connected again."
-        ],
-        "other": [
-          ["names"],
-          " can no longer see the issues in ",
-          ["projects"],
-          ". They start again by themselves once ",
-          ["service"],
-          " is connected again."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["The state “", ["state"], "” no longer exists in ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " starts nothing until it names a state that exists."],
-        "other": [["names"], " start nothing until they name a state that exists."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["The label “", ["label"], "” no longer exists in ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " starts nothing until it names a label that exists."],
-        "other": [["names"], " start nothing until they name a label that exists."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " asks to wait"],
-  "74f065be0e5153c2": [["service"], " is not answering"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " cannot see the pull requests in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ],
-        "other": [
-          ["names"],
-          " cannot see the pull requests in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " cannot see the issues in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ],
-        "other": [
-          ["names"],
-          " cannot see the issues in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Could not start a review guide"
 }

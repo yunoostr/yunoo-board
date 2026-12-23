@@ -9047,12 +9047,11 @@
   "e5456cc9a78aebd9": "Außerhalb von Yunoo geändert",
   "8eefc9cc7ab6ce50": "Diese Änderung behalten",
   "d5bab40c5eb6cda4": ["Die von ", ["name"], " behalten"],
-  "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
-  "942994e76e3edbd4": ["Nicht schreibbar: ", ["paths"]],
   "b61d14ff83cd34b6": [["count"], " Dateien ersetzen?"],
   "2a8fa5962e9bbc32": ["Die Version von ", ["name"], " tritt an ihre Stelle."],
   "58a63a1cc9ae7752": ["Die Version von ", ["name"]],
   "059dd4542723e3cc": ["Bleibt unverändert, Yunoo schreibt dort nicht: ", ["path"]],
+  "942994e76e3edbd4": ["Nicht schreibbar: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " Versionen, jede an ihrem Platz"],
   "556be7b7f8f4e997": ["Sie lesen die Version von ", ["name"], ". „Bearbeiten“ ändert diese."],
   "12ee3d57e324f507": ["Die von ", ["name"]],
@@ -9072,6 +9071,7 @@
   ],
   "f19e9319e14f738a": "Geändert",
   "e2bb3b43072f2845": "Fehlt",
+  "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
   "82d34b2e34641af9": "Konnte nicht gelesen werden.",
   "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
   "420661670bfaff51": "Yunoo behält eine Kopie der alten Dateien. Sie können sie auf der Seite des Skills wiederherstellen.",
@@ -9082,6 +9082,7 @@
   "20fd08879a3595e9": "Eine Version hat sich geändert",
   "603e5e3a4eca5bf6": "Behaltene Version wiederherstellen",
   "a42c3f8ae084f3f5": "Vergleichen",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "Ein Skill, der freitags das Changelog aus den gemergten Pull Requests schreibt.",
   "4732ed44293b5652": "Skill mit einem Bot erstellen",
   "ef2e1b194034e359": "Er stellt seine Fragen, schreibt ihn vor Ihren Augen, dann probieren Sie ihn aus.",
@@ -12516,7 +12517,121 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "24cb27df6ff1c9fc": "Zustimmen",
   "595bddf2b8ca27f2": "Ablehnen",
+  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
   "d27377e3d05dde53": "Ablegen",
+  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Der Status „", ["state"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie einen existierenden Status nennt."],
+        "other": [["names"], " starten nichts, bis sie einen existierenden Status nennen."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Das Label „", ["label"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie ein existierendes Label nennt."],
+        "other": [["names"], " starten nichts, bis sie ein existierendes Label nennen."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
+  "74f065be0e5153c2": [["service"], " antwortet nicht"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Warum",
   "7366f3d6b2488efc": "Berechtigungsmodus",
   "c28f422543af48ca": "In diesem Projekt immer erlauben",
@@ -22615,119 +22730,5 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
-  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
-  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Pull Requests in ",
-          ["projects"],
-          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ],
-        "other": [
-          ["names"],
-          " können die Pull Requests in ",
-          ["projects"],
-          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Issues in ",
-          ["projects"],
-          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ],
-        "other": [
-          ["names"],
-          " können die Issues in ",
-          ["projects"],
-          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["Der Status „", ["state"], "“ existiert in ", ["projects"], " nicht mehr"],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " startet nichts, bis sie einen existierenden Status nennt."],
-        "other": [["names"], " starten nichts, bis sie einen existierenden Status nennen."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["Das Label „", ["label"], "“ existiert in ", ["projects"], " nicht mehr"],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " startet nichts, bis sie ein existierendes Label nennt."],
-        "other": [["names"], " starten nichts, bis sie ein existierendes Label nennen."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
-  "74f065be0e5153c2": [["service"], " antwortet nicht"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Pull Requests in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ],
-        "other": [
-          ["names"],
-          " können die Pull Requests in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Issues in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ],
-        "other": [
-          ["names"],
-          " können die Issues in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
 }
