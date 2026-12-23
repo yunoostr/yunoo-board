@@ -238,6 +238,11 @@ export type SkillCategory = typeof SkillCategory.Type;
  */
 export const SkillVersion = Schema.Struct({
   path: Schema.String,
+  /**
+   * The file `path` leads to through links. Two versions with one real path are one file found
+   * twice; each keeps its own path, as where it is found decides who gets it.
+   */
+  realPath: Schema.optional(Schema.String),
   source: Schema.Literals(BOT_SKILL_SOURCES),
   origin: Schema.String,
   description: Schema.optional(Schema.String),

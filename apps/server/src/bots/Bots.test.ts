@@ -1379,7 +1379,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           });
           const folder = (yield* bots.get(bot.id)).folder;
           yield* writeSkill(folder, "skills", "own-notes");
-          const roots = [shop, blog];
+          // Real paths, as the runtime policy gives the bot's projects.
+          const roots = [yield* fs.realPath(shop), yield* fs.realPath(blog)];
           const task = yield* bots.task(bot.id, roots);
           const projects = [
             { id: "shop", title: "shop" },
@@ -1419,26 +1420,195 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect("counts a linked skill folder and its target as one version", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
-      if ((yield* HostProcess.Platform) === "win32") return;
-      yield* writeSkill(home, ".agents/skills", "z");
-      yield* fs.makeDirectory(path.join(home, ".codex", "skills"), { recursive: true });
-      yield* fs.symlink(
-        path.join(home, ".agents", "skills", "z"),
-        path.join(home, ".codex", "skills", "z"),
-      );
-      yield* Effect.gen(function* () {
-        const bots = yield* Bots.Bots;
-        const entry = (yield* bots.skillLibrary({ projectRoots: [] })).find(
-          (skill) => skill.name === "z",
-        );
-        assert.strictEqual(entry?.versions.length, 1);
-      }).pipe(Effect.provide(layerBotsAt(home)));
-    }).pipe(Effect.scoped),
+  it.effect(
+    "gives each thread one version of a name, the rule's, wherever folders are linked",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        if ((yield* HostProcess.Platform) === "win32") return;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+        const shop = path.join(home, "work", "shop");
+        const blog = path.join(home, "work", "blog");
+        const store = path.join(home, "store");
+        yield* Effect.gen(function* () {
+          const bots = yield* Bots.Bots;
+          const created = yield* bots.create({ name: "Hugo" });
+          const botFolder = (yield* bots.get(created.id)).folder;
+          type Place = "shop" | "blog" | "bot" | "claude" | "codex" | "agents" | "omp";
+          const places: Record<Place, string> = {
+            shop: path.join(shop, ".claude", "skills"),
+            blog: path.join(blog, ".agents", "skills"),
+            bot: path.join(botFolder, "skills"),
+            claude: path.join(home, ".claude", "skills"),
+            codex: path.join(home, ".codex", "skills"),
+            agents: path.join(home, ".agents", "skills"),
+            omp: path.join(home, ".omp", "agent", "skills"),
+          };
+          const all = Object.keys(places) as ReadonlyArray<Place>;
+          const real = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => file));
+          // Each case is one name: the places it is found at, and which of them are one file.
+          const cases: Array<{ name: string; found: Array<{ place: Place; real: string }> }> = [];
+          const write = (place: Place, name: string) =>
+            Effect.gen(function* () {
+              yield* fs.makeDirectory(path.join(places[place], name), { recursive: true });
+              const file = path.join(places[place], name, "SKILL.md");
+              yield* fs.writeFileString(file, `---\nname: ${name}\n---\n${place}\n`);
+            });
+          const link = (place: Place, name: string, target: string) =>
+            Effect.gen(function* () {
+              yield* fs.makeDirectory(places[place], { recursive: true });
+              yield* fs.symlink(target, path.join(places[place], name));
+            });
+          const add = <E>(name: string, setup: Effect.Effect<void, E>, at: ReadonlyArray<Place>) =>
+            Effect.gen(function* () {
+              yield* setup;
+              const found = [];
+              for (const place of at) {
+                found.push({
+                  place,
+                  real: yield* real(path.join(places[place], name, "SKILL.md")),
+                });
+              }
+              cases.push({ name, found });
+            });
+          let index = 0;
+          const next = () => `case-${index++}`;
+          for (const x of all) {
+            // One version, in a real folder; then the same in a folder linked to a store.
+            const one = next();
+            yield* add(one, write(x, one), [x]);
+            if (x !== "bot") {
+              const linked = next();
+              yield* fs.makeDirectory(path.join(store, linked), { recursive: true });
+              yield* fs.writeFileString(
+                path.join(store, linked, "SKILL.md"),
+                `---\nname: ${linked}\n---\n`,
+              );
+              yield* add(linked, link(x, linked, path.join(store, linked)), [x]);
+            }
+            for (const y of all) {
+              if (x === y) continue;
+              // One file found at two places: x links to y's folder.
+              if (x !== "bot") {
+                const shared = next();
+                yield* add(
+                  shared,
+                  Effect.andThen(write(y, shared), link(x, shared, path.join(places[y], shared))),
+                  [x, y],
+                );
+              }
+              // Two files, one of them reached through a link.
+              if (x < y) {
+                const two = next();
+                yield* add(two, Effect.andThen(write(x, two), write(y, two)), [x, y]);
+              }
+              if (x !== "bot" && x < y) {
+                const both = next();
+                yield* fs.makeDirectory(path.join(store, both), { recursive: true });
+                yield* fs.writeFileString(
+                  path.join(store, both, "SKILL.md"),
+                  `---\nname: ${both}\n---\n`,
+                );
+                yield* add(
+                  both,
+                  Effect.andThen(link(x, both, path.join(store, both)), write(y, both)),
+                  [x, y],
+                );
+              }
+            }
+          }
+          yield* bots.update({ id: created.id, skills: cases.map((entry) => entry.name) });
+          const shopLink = path.join(home, "shop-link");
+          yield* fs.symlink(shop, shopLink);
+          const chat = path.join(botFolder, "chat");
+          yield* fs.makeDirectory(chat, { recursive: true });
+          const roots = [yield* real(shop), yield* real(blog)];
+          const threads: ReadonlyArray<readonly [string, Place | null]> = [
+            [shop, "shop"],
+            [blog, "blog"],
+            [shopLink, "shop"],
+            [chat, null],
+          ];
+          for (const [cwd, project] of threads) {
+            for (const agent of ["claude", "codex"] as const) {
+              const plan = yield* bots.skillPlan({
+                id: created.id,
+                agent,
+                projectRoot: cwd,
+                projectRoots: roots,
+              });
+              const task = yield* bots.task(created.id, roots);
+              const offPaths = new Set(yield* Effect.forEach(plan.offPaths, real));
+              // The rule, place by place, for this thread and agent.
+              const rank = (place: Place) =>
+                place === project
+                  ? (agent === "claude" ? place === "shop" : place === "blog")
+                    ? 0
+                    : 1
+                  : place === "bot"
+                    ? 2
+                    : place === (agent === "claude" ? "claude" : "codex")
+                      ? 3
+                      : place === "agents"
+                        ? 4
+                        : place === (agent === "claude" ? "codex" : "claude")
+                          ? 5
+                          : place === "omp"
+                            ? 6
+                            : // Another project, in the bot's order.
+                              place === "shop"
+                              ? 7
+                              : 8;
+              for (const entry of cases) {
+                const what = `${agent} in ${cwd}: ${entry.name} at ${entry.found.map((found) => found.place).join(", ")}`;
+                const files = [...new Set(entry.found.map((found) => found.real))];
+                const best = (file: string) =>
+                  Math.min(
+                    ...entry.found
+                      .filter((found) => found.real === file)
+                      .map((found) => rank(found.place)),
+                  );
+                const winner = files.toSorted((left, right) => best(left) - best(right))[0]!;
+                // What the agent loads by itself, then what the plan adds or turns off.
+                const natives = entry.found.filter((found) =>
+                  agent === "claude"
+                    ? found.place === "claude" ||
+                      (found.place === project && found.place === "shop")
+                    : found.place === "codex" ||
+                      found.place === "agents" ||
+                      (found.place === project && found.place === "blog"),
+                );
+                const active = new Set<string>();
+                if (agent === "claude") {
+                  const first = natives.toSorted((left) => (left.place === "claude" ? -1 : 1))[0];
+                  if (first !== undefined && !plan.offNames.includes(entry.name))
+                    active.add(first.real);
+                } else {
+                  for (const native of natives)
+                    if (!offPaths.has(native.real)) active.add(native.real);
+                }
+                for (const skill of plan.prompt.filter((skill) => skill.name === entry.name)) {
+                  active.add(yield* real(skill.path));
+                }
+                for (const skill of task.skills.filter(
+                  (skill) => skill.name === entry.name && !plan.ownBeaten.includes(skill.name),
+                )) {
+                  active.add(yield* real(skill.path));
+                }
+                assert.isFalse(offPaths.has(winner), what);
+                if (files.length > 1) {
+                  assert.deepStrictEqual([...active], [winner], what);
+                } else {
+                  // One file, as before the rule: never two, and never another one.
+                  assert.isAtMost(active.size, 1, what);
+                  if (active.size === 1) assert.deepStrictEqual([...active], [winner], what);
+                }
+              }
+            }
+          }
+        }).pipe(Effect.provide(layerBotsAt(home)));
+      }).pipe(Effect.scoped),
   );
 
   it.effect("takes away a staging folder a crash left, on the next start", () =>

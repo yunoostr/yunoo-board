@@ -2631,16 +2631,17 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                 sharedSkills: [],
               })
             : Effect.fail(new BotNotFoundError({ id })),
-        // A bot with no project: its threads read no other project's skills.
-        get: (id) => Effect.fail(new BotNotFoundError({ id })),
-        // On Codex, the version another one beats goes off by its path.
-        skillPlan: ({ agent }) =>
-          Effect.succeed({
-            prompt: [],
-            ownBeaten: [],
-            offNames: [],
-            offPaths: agent === "codex" ? ["/home/me/.agents/skills/review/SKILL.md"] : [],
-          }),
+        // The plan the thread's instructions were made with: on Codex, the version another one
+        // beats goes off by its path.
+        plannedSkills: () =>
+          Effect.succeed(
+            Option.some({
+              prompt: [],
+              ownBeaten: [],
+              offNames: [],
+              offPaths: ["/home/me/.agents/skills/review/SKILL.md"],
+            }),
+          ),
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
         getProviders: Effect.succeed([
