@@ -8996,12 +8996,11 @@
   "e5456cc9a78aebd9": "Cambiada fuera de Yunoo",
   "8eefc9cc7ab6ce50": "Conservar este cambio",
   "d5bab40c5eb6cda4": ["Conservar la de ", ["name"]],
-  "6b1564fc1e25cc72": [["count"], " archivos sustituidos."],
-  "942994e76e3edbd4": ["No se pudo escribir: ", ["paths"]],
   "b61d14ff83cd34b6": ["¿Sustituir ", ["count"], " archivos?"],
   "2a8fa5962e9bbc32": ["La versión de ", ["name"], " ocupa su lugar."],
   "58a63a1cc9ae7752": ["La versión de ", ["name"]],
   "059dd4542723e3cc": ["Se deja como está, Yunoo no escribe ahí: ", ["path"]],
+  "942994e76e3edbd4": ["No se pudo escribir: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " versiones, cada una en su sitio"],
   "556be7b7f8f4e997": ["Estás leyendo la versión de ", ["name"], ". «Editar» cambia esta."],
   "12ee3d57e324f507": ["La de ", ["name"]],
@@ -9021,6 +9020,7 @@
   ],
   "f19e9319e14f738a": "Cambiada",
   "e2bb3b43072f2845": "Falta",
+  "6b1564fc1e25cc72": [["count"], " archivos sustituidos."],
   "82d34b2e34641af9": "No se pudo leer.",
   "e12c5ff9f97bcfea": "Git sigue este archivo en su proyecto. Sustituirlo de todos modos.",
   "420661670bfaff51": "Yunoo guarda una copia de los archivos anteriores. Puedes volver atrás desde la página del skill.",
@@ -9031,6 +9031,7 @@
   "20fd08879a3595e9": "Una versión ha cambiado",
   "603e5e3a4eca5bf6": "Restaurar la versión conservada",
   "a42c3f8ae084f3f5": "Comparar",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "Un skill que escribe el changelog del viernes a partir de los pull requests fusionados.",
   "4732ed44293b5652": "Crear un skill con un bot",
   "ef2e1b194034e359": "Te hace sus preguntas, lo escribe ante tus ojos y luego lo pruebas.",
@@ -12416,7 +12417,121 @@
   "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "24cb27df6ff1c9fc": "Aprobar",
   "595bddf2b8ca27f2": "Rechazar",
+  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
   "d27377e3d05dde53": "Archivar",
+  "2ec581c9a0c56c00": [["service"], " está desconectado"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ya no puede ver las pull requests de ",
+          ["projects"],
+          ". Volverá a arrancar sola cuando ",
+          ["service"],
+          " se reconecte."
+        ],
+        "other": [
+          ["names"],
+          " ya no pueden ver las pull requests de ",
+          ["projects"],
+          ". Volverán a arrancar solas cuando ",
+          ["service"],
+          " se reconecte."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ya no puede ver las incidencias de ",
+          ["projects"],
+          ". Volverá a arrancar sola cuando ",
+          ["service"],
+          " se reconecte."
+        ],
+        "other": [
+          ["names"],
+          " ya no pueden ver las incidencias de ",
+          ["projects"],
+          ". Volverán a arrancar solas cuando ",
+          ["service"],
+          " se reconecte."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["El estado “", ["state"], "” ya no existe en ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " no inicia nada hasta que nombre un estado que exista."],
+        "other": [["names"], " no inician nada hasta que nombren un estado que exista."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["La etiqueta “", ["label"], "” ya no existe en ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " no inicia nada hasta que nombre una etiqueta que exista."],
+        "other": [["names"], " no inician nada hasta que nombren una etiqueta que exista."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " pide esperar"],
+  "74f065be0e5153c2": [["service"], " no responde"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " no puede ver las pull requests de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ],
+        "other": [
+          ["names"],
+          " no pueden ver las pull requests de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " no puede ver las incidencias de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ],
+        "other": [
+          ["names"],
+          " no pueden ver las incidencias de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Por qué",
   "7366f3d6b2488efc": "Modo de permisos",
   "c28f422543af48ca": "Permitir siempre en este proyecto",
@@ -22581,119 +22696,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
-  "2ec581c9a0c56c00": [["service"], " está desconectado"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ya no puede ver las pull requests de ",
-          ["projects"],
-          ". Volverá a arrancar sola cuando ",
-          ["service"],
-          " se reconecte."
-        ],
-        "other": [
-          ["names"],
-          " ya no pueden ver las pull requests de ",
-          ["projects"],
-          ". Volverán a arrancar solas cuando ",
-          ["service"],
-          " se reconecte."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " ya no puede ver las incidencias de ",
-          ["projects"],
-          ". Volverá a arrancar sola cuando ",
-          ["service"],
-          " se reconecte."
-        ],
-        "other": [
-          ["names"],
-          " ya no pueden ver las incidencias de ",
-          ["projects"],
-          ". Volverán a arrancar solas cuando ",
-          ["service"],
-          " se reconecte."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["El estado “", ["state"], "” ya no existe en ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " no inicia nada hasta que nombre un estado que exista."],
-        "other": [["names"], " no inician nada hasta que nombren un estado que exista."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["La etiqueta “", ["label"], "” ya no existe en ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " no inicia nada hasta que nombre una etiqueta que exista."],
-        "other": [["names"], " no inician nada hasta que nombren una etiqueta que exista."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " pide esperar"],
-  "74f065be0e5153c2": [["service"], " no responde"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " no puede ver las pull requests de ",
-          ["projects"],
-          " por ahora. Yunoo lo reintenta solo."
-        ],
-        "other": [
-          ["names"],
-          " no pueden ver las pull requests de ",
-          ["projects"],
-          " por ahora. Yunoo lo reintenta solo."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " no puede ver las incidencias de ",
-          ["projects"],
-          " por ahora. Yunoo lo reintenta solo."
-        ],
-        "other": [
-          ["names"],
-          " no pueden ver las incidencias de ",
-          ["projects"],
-          " por ahora. Yunoo lo reintenta solo."
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }

@@ -9927,12 +9927,11 @@
   "e5456cc9a78aebd9": "Zmieniona poza Yunoo",
   "8eefc9cc7ab6ce50": "Zachowaj tę zmianę",
   "d5bab40c5eb6cda4": ["Zachowaj wersję: ", ["name"]],
-  "6b1564fc1e25cc72": ["Zastąpione pliki: ", ["count"], "."],
-  "942994e76e3edbd4": ["Nie udało się zapisać: ", ["paths"]],
   "b61d14ff83cd34b6": ["Zastąpić pliki (", ["count"], ")?"],
   "2a8fa5962e9bbc32": ["Ich miejsce zajmie wersja: ", ["name"], "."],
   "58a63a1cc9ae7752": ["Wersja: ", ["name"]],
   "059dd4542723e3cc": ["Bez zmian, Yunoo tam nie zapisuje: ", ["path"]],
+  "942994e76e3edbd4": ["Nie udało się zapisać: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " wersje, każda na swoim miejscu"],
   "556be7b7f8f4e997": ["Czytasz wersję: ", ["name"], ". „Edytuj” zmienia tę wersję."],
   "12ee3d57e324f507": ["Wersja: ", ["name"]],
@@ -9952,6 +9951,7 @@
   ],
   "f19e9319e14f738a": "Zmieniona",
   "e2bb3b43072f2845": "Brak",
+  "6b1564fc1e25cc72": ["Zastąpione pliki: ", ["count"], "."],
   "82d34b2e34641af9": "Nie udało się odczytać.",
   "e12c5ff9f97bcfea": "Git śledzi ten plik w projekcie. Zastąp mimo to.",
   "420661670bfaff51": "Yunoo zachowuje kopię starych plików. Możesz je przywrócić na stronie skilla.",
@@ -9962,6 +9962,7 @@
   "20fd08879a3595e9": "Wersja się zmieniła",
   "603e5e3a4eca5bf6": "Przywróć zachowaną wersję",
   "a42c3f8ae084f3f5": "Porównaj",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "Skill, który w piątek pisze changelog z połączonych pull requestów.",
   "4732ed44293b5652": "Utwórz skill z botem",
   "ef2e1b194034e359": "Zadaje pytania, pisze go na Twoich oczach, a potem go wypróbowujesz.",
@@ -13459,7 +13460,121 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "24cb27df6ff1c9fc": "Zatwierdź",
   "595bddf2b8ca27f2": "Odrzuć",
+  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
   "d27377e3d05dde53": "Odłóż",
+  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już pull requestów w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już pull requestów w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już zgłoszeń w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już zgłoszeń w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Etykieta „", ["label"], "” już nie istnieje w ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącej etykiety."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącej etykiety."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
+  "74f065be0e5153c2": [["service"], " nie odpowiada"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Dlaczego",
   "7366f3d6b2488efc": "Tryb uprawnień",
   "c28f422543af48ca": "Zawsze zezwalaj w tym projekcie",
@@ -24135,119 +24250,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
-  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi już pull requestów w ",
-          ["projects"],
-          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą już pull requestów w ",
-          ["projects"],
-          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi już zgłoszeń w ",
-          ["projects"],
-          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą już zgłoszeń w ",
-          ["projects"],
-          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
-        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["Etykieta „", ["label"], "” już nie istnieje w ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącej etykiety."],
-        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącej etykiety."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
-  "74f065be0e5153c2": [["service"], " nie odpowiada"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi teraz pull requestów w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą teraz pull requestów w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi teraz zgłoszeń w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą teraz zgłoszeń w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

@@ -8951,12 +8951,11 @@
   "e5456cc9a78aebd9": "Ändrad utanför Yunoo",
   "8eefc9cc7ab6ce50": "Behåll den här ändringen",
   "d5bab40c5eb6cda4": ["Behåll den från ", ["name"]],
-  "6b1564fc1e25cc72": [["count"], " filer ersatta."],
-  "942994e76e3edbd4": ["Kunde inte skriva: ", ["paths"]],
   "b61d14ff83cd34b6": ["Ersätta ", ["count"], " filer?"],
   "2a8fa5962e9bbc32": ["Versionen från ", ["name"], " tar deras plats."],
   "58a63a1cc9ae7752": ["Versionen från ", ["name"]],
   "059dd4542723e3cc": ["Lämnas som den är, Yunoo skriver inte där: ", ["path"]],
+  "942994e76e3edbd4": ["Kunde inte skriva: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " versioner, var och en på sin plats"],
   "556be7b7f8f4e997": ["Du läser versionen från ", ["name"], ". ”Redigera” ändrar den här."],
   "12ee3d57e324f507": ["Den från ", ["name"]],
@@ -8976,6 +8975,7 @@
   ],
   "f19e9319e14f738a": "Ändrad",
   "e2bb3b43072f2845": "Saknas",
+  "6b1564fc1e25cc72": [["count"], " filer ersatta."],
   "82d34b2e34641af9": "Kunde inte läsas.",
   "e12c5ff9f97bcfea": "Git spårar filen i sitt projekt. Ersätt den ändå.",
   "420661670bfaff51": "Yunoo sparar en kopia av de gamla filerna. Du kan gå tillbaka från skillens sida.",
@@ -8986,6 +8986,7 @@
   "20fd08879a3595e9": "En version har ändrats",
   "603e5e3a4eca5bf6": "Återställ den behållna versionen",
   "a42c3f8ae084f3f5": "Jämför",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "En skill som skriver fredagens changelog från de sammanslagna pull requesterna.",
   "4732ed44293b5652": "Skapa en skill med en bot",
   "ef2e1b194034e359": "Den ställer sina frågor, skriver den medan du ser på, sedan provar du den.",
@@ -12355,7 +12356,121 @@
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "24cb27df6ff1c9fc": "Godkänn",
   "595bddf2b8ca27f2": "Avböj",
+  "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
   "d27377e3d05dde53": "Lägg undan",
+  "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". Den startar igen av sig själv när ",
+          ["service"],
+          " är anslutet igen."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". De startar igen av sig själva när ",
+          ["service"],
+          " är anslutet igen."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". Den startar igen av sig själv när ",
+          ["service"],
+          " är anslutet igen."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". De startar igen av sig själva när ",
+          ["service"],
+          " är anslutet igen."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Statusen ”", ["state"], "” finns inte längre i ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startar ingenting förrän den anger en status som finns."],
+        "other": [["names"], " startar ingenting förrän de anger en status som finns."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Etiketten ”", ["label"], "” finns inte längre i ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startar ingenting förrän den anger en etikett som finns."],
+        "other": [["names"], " startar ingenting förrän de anger en etikett som finns."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " ber oss vänta"],
+  "74f065be0e5153c2": [["service"], " svarar inte"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte se pull requests i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ],
+        "other": [
+          ["names"],
+          " kan inte se pull requests i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte se ärendena i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ],
+        "other": [
+          ["names"],
+          " kan inte se ärendena i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Varför",
   "7366f3d6b2488efc": "Behörighetsläge",
   "c28f422543af48ca": "Tillåt alltid i det här projektet",
@@ -22434,119 +22549,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
-  "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kan inte längre se pull requests i ",
-          ["projects"],
-          ". Den startar igen av sig själv när ",
-          ["service"],
-          " är anslutet igen."
-        ],
-        "other": [
-          ["names"],
-          " kan inte längre se pull requests i ",
-          ["projects"],
-          ". De startar igen av sig själva när ",
-          ["service"],
-          " är anslutet igen."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kan inte längre se ärendena i ",
-          ["projects"],
-          ". Den startar igen av sig själv när ",
-          ["service"],
-          " är anslutet igen."
-        ],
-        "other": [
-          ["names"],
-          " kan inte längre se ärendena i ",
-          ["projects"],
-          ". De startar igen av sig själva när ",
-          ["service"],
-          " är anslutet igen."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["Statusen ”", ["state"], "” finns inte längre i ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " startar ingenting förrän den anger en status som finns."],
-        "other": [["names"], " startar ingenting förrän de anger en status som finns."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["Etiketten ”", ["label"], "” finns inte längre i ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " startar ingenting förrän den anger en etikett som finns."],
-        "other": [["names"], " startar ingenting förrän de anger en etikett som finns."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " ber oss vänta"],
-  "74f065be0e5153c2": [["service"], " svarar inte"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kan inte se pull requests i ",
-          ["projects"],
-          " just nu. Yunoo försöker igen av sig själv."
-        ],
-        "other": [
-          ["names"],
-          " kan inte se pull requests i ",
-          ["projects"],
-          " just nu. Yunoo försöker igen av sig själv."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kan inte se ärendena i ",
-          ["projects"],
-          " just nu. Yunoo försöker igen av sig själv."
-        ],
-        "other": [
-          ["names"],
-          " kan inte se ärendena i ",
-          ["projects"],
-          " just nu. Yunoo försöker igen av sig själv."
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }
