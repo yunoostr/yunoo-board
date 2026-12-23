@@ -515,6 +515,7 @@ import {
   BotShareSkillInput,
   SkillFiles,
   SkillSaveInput,
+  SkillSaveResult,
   SkillDraft,
   SkillDraftRef,
   SkillDraftStartInput,
@@ -2915,7 +2916,7 @@ const WsBotsReadSkillFilesRpc = Rpc.make(WS_METHODS.botsReadSkillFiles, {
 
 const WsBotsSaveSkillRpc = Rpc.make(WS_METHODS.botsSaveSkill, {
   payload: SkillSaveInput,
-  success: SkillReadInput,
+  success: SkillSaveResult,
   error: BotRpcError,
 });
 

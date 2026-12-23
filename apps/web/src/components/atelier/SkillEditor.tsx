@@ -10,8 +10,10 @@ import {
   type EnvironmentId,
   type SkillDraft as BotSkillDraft,
   type SkillFile,
+  type SkillSaveResult,
   SkillDraftThreadError,
 } from "@yunoo/contracts";
+import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
 import { CodeIcon, EyeIcon, FileTextIcon, FolderIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -817,6 +819,7 @@ export function SkillEditor(props: {
   const [chosen, setChosen] = useState<ReadonlyArray<BotId>>([]);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [waiting, setWaiting] = useState<SkillSaveResult["waiting"]>([]);
   const [error, setError] = useState<{
     message: string;
     reason: string | null;
@@ -887,6 +890,11 @@ Your changes will be lost.`,
       // Saved: the draft and its threads go. A thread that would not stop keeps the window open.
       setSaved(true);
       if (bot !== null && !(await bot.discard())) return;
+      // A bot waiting for a choice about its old settings did not get it yet.
+      if (result.value.waiting.length > 0) {
+        setWaiting(result.value.waiting);
+        return;
+      }
       props.onSaved(draft.name);
       return;
     }
@@ -932,6 +940,27 @@ Your changes will be lost.`,
             onCancel={() => void close()}
             onSave={() => void write(false)}
           />
+        )}
+        {waiting.length === 0 ? null : (
+          <div role="status" className="mx-6 mb-4 grid gap-2 text-sm text-warning">
+            {waiting.map((entry) => (
+              <span key={entry.id} className="flex flex-wrap items-center gap-x-2">
+                {gt`${{ name: entry.name }} waits for your choice about their old settings.`}
+                <Link
+                  to="/settings/bots/$environmentId/$botId"
+                  params={{ environmentId: props.environmentId, botId: entry.id }}
+                  className="underline"
+                >
+                  <T>Open their settings</T>
+                </Link>
+              </span>
+            ))}
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => props.onSaved(draft.name)}>
+                <T>Close</T>
+              </Button>
+            </div>
+          </div>
         )}
         {error === null ? null : (
           <div

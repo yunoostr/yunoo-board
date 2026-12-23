@@ -8905,6 +8905,7 @@
   "f5c16cd98e84eec0": "Diesen Entwurf verwerfen?\nSchließen Sie stattdessen das Fenster, um ihn zu behalten und im Atelier fortzusetzen.",
   "70f8420ffdcd45fe": "Ohne Speichern schließen?\nIhre Änderungen gehen verloren.",
   "18865ce4acde83e9": "Speichern fehlgeschlagen.",
+  "1cee5ef274a8967a": [["name"], " wartet auf deine Entscheidung zu den alten Einstellungen."],
   "83c92ffe99d8f5cc": "Diese Datei ist kein Text. Sie bleibt, wie sie ist.",
   "dcab7558d658cb63": "Skill importieren",
   "c3e2b5d19996f2ac": "Skill schreiben",
@@ -8985,6 +8986,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Einstellungen öffnen",
   "a78369edda900217": "Trotzdem speichern",
   "657414164445a742": "Skill erneut öffnen",
   "cbc8c349c33c0b8b": "Mehr",
@@ -15876,13 +15878,29 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " wartet auf deine Wahl: alte Einstellungen übernehmen oder neu anfangen."
+  ],
+  "0d72e326d5f84eb0": [
+    "Die alten Einstellungen von ",
+    ["name"],
+    " haben sich erneut geändert, seit du sie gesehen hast. Sieh sie dir noch einmal an."
+  ],
   "d70b4159cda5342e": "Gib dem Bot einen Namen.",
   "15d0d352573f3830": "Änderungen werden beim Tippen gespeichert.",
+  "bdb121c40129e804": [
+    "Die alten Einstellungen von ",
+    ["name"],
+    " haben sich geändert, seit Yunoo sie übernehmen wollte, vielleicht durch den Bot selbst. Bis du entscheidest, läuft er als Beaufsichtigt, ohne Projekt und ohne geteilten Skill."
+  ],
   "626440f0828cd61b": [
     "Yunoo hat die Einstellungen von ",
     ["name"],
     " nicht gefunden. Der Bot startet neu als Beaufsichtigt, ohne Projekt und ohne geteilten Skill."
   ],
+  "66ec9b2e1d23d749": "Neu anfangen",
+  "41f776882fc442a0": "Alte Einstellungen übernehmen",
   "9fe3434a9900a0b3": "Einstellungen prüfen",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Name",
@@ -15893,6 +15911,23 @@
   "53f9c8e2d790a3a5": "Arbeit",
   "9a7160012020a576": "Arbeitsspeicher",
   "49acdb7e15af8e7b": "Gefahrenzone",
+  "a28b01290eb508cb": ["Alte Einstellungen von ", ["name"], " übernehmen?"],
+  "155dc245f34698e6": [
+    "Seine bot.json lässt sich nicht mehr lesen. ",
+    ["name"],
+    " kann nur neu anfangen: Beaufsichtigt, ohne Projekt und ohne geteilten Skill."
+  ],
+  "f3aaa5391eda5dd6": ["Der Bot hat sie vielleicht selbst geändert. ", ["name"], " bekäme:"],
+  "86e8c15cc15ae18c": "Merged allein: ja",
+  "ac46005e72928901": "Merged allein: nein",
+  "5d469f9dbd386428": "Projekte: keine",
+  "caa143954fc2e495": "Skills: keine",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "2b7023d54bd020f5": "Modell: Standard",
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "c92f7f9c0681c9df": "Aufwand: Standard",
+  "61d13ac1c3d4e03d": ["Aufwand: ", ["effort"]],
+  "cd6c6e3669ad8810": "Übernehmen",
   "cf96fff9177f91b2": [
     "Wer ",
     ["name"],

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import * as Schema from "effect/Schema";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
@@ -6,6 +7,8 @@ import {
   BOT_PICTURE_MAX_BYTES,
   type Bot,
   type BotSetPictureInput,
+  type BotOldSettings,
+  BotSettingsDecisionError,
   type BotUpdateInput,
   type EnvironmentId,
   ProviderDriverKind,
@@ -31,6 +34,7 @@ import { botEnvironment, useBotDetails, useEnvironmentBots } from "~/state/bots"
 import { useEnvironment } from "~/state/environments";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
+import { useProjects } from "~/state/entities";
 import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { useEnvironmentQueryData } from "~/state/query";
@@ -539,8 +543,15 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
   const details = useBotDetails(environmentId, bot.id);
 
-  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
-    thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`;
+  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+    const error = squashAtomCommandFailure(result);
+    if (isDecisionError(error)) {
+      return error.reason === "undecided"
+        ? gt`${{ name: error.botName }} waits for your choice: take their old settings or start over.`
+        : gt`${{ name: error.botName }}'s old settings changed again since you saw them. Look at them again.`;
+    }
+    return thrownErrorMessage(error, m) ?? gt`Could not save.`;
+  };
   const save = async (fields: Omit<BotUpdateInput, "id">) => {
     const result = await update({ environmentId, input: { id: bot.id, ...fields } });
     return result._tag === "Success" ? null : failure(result);
@@ -550,6 +561,19 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
     value.trim() === "" ? Promise.resolve(gt`Give the bot a name.`) : save({ name: value.trim() }),
   );
   const role = useAutosave(bot.role, (value) => save({ role: value.trim() }));
+  const [takeError, setTakeError] = useState<string | null>(null);
+  // Old settings changed without the person: a change under Work waits for their choice.
+  const [deciding, setDeciding] = useState<Omit<BotUpdateInput, "id"> | null>(null);
+  const saveWork: BotSave = async (fields) => {
+    if (
+      bot.settingsNotice === "changed" &&
+      WORK_FIELDS.some((field) => fields[field] !== undefined)
+    ) {
+      setDeciding(fields);
+      return null;
+    }
+    return save(fields);
+  };
 
   return (
     <SettingsPageContainer className="gap-8">
@@ -562,24 +586,36 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
             {gt`Changes save as you type.`}
           </p>
           {/* Settings missing or unreadable: the bot started over on the most cautious ones. */}
-          {bot.settingsNotice === undefined ? null : (
+          {bot.settingsNotice === undefined ? null : bot.settingsNotice === "changed" ? (
+            <p className="text-sm text-warning">
+              {gt`${{ name: bot.name }}'s old settings changed since Yunoo tried to take them, maybe by the bot itself. They run on Supervised, with no project and no shared skill, until you decide.`}
+            </p>
+          ) : (
             <p className="text-sm text-warning">
               {gt`Yunoo did not find ${{ name: bot.name }}'s settings. They start again on Supervised, with no project and no shared skill.`}
             </p>
           )}
+          <BotFieldError message={takeError} />
         </div>
         {bot.settingsNotice === undefined ? null : (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              const work = document.getElementById("bot-work");
-              work?.scrollIntoView({ behavior: "smooth", block: "start" });
-              work?.focus({ preventScroll: true });
-            }}
-          >
-            {gt`Review their settings`}
-          </Button>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {bot.settingsNotice === "changed" ? (
+              <Button size="sm" variant="outline" onClick={() => setDeciding({})}>
+                {bot.oldSettings === undefined ? gt`Start over` : gt`Take the old settings`}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const work = document.getElementById("bot-work");
+                work?.scrollIntoView({ behavior: "smooth", block: "start" });
+                work?.focus({ preventScroll: true });
+              }}
+            >
+              {gt`Review their settings`}
+            </Button>
+          </div>
         )}
       </div>
       <SettingsSection id="bot-profile" title={gt`Profile`}>
@@ -640,15 +676,32 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         )}
       </SettingsSection>
       <SettingsSection id="bot-work" title={gt`Work`}>
-        <BotModelRow environmentId={environmentId} bot={bot} save={save} />
-        <BotPermissionsRow bot={bot} save={save} />
-        <BotMergesAloneRow bot={bot} save={save} />
-        <BotProjectsRow environmentId={environmentId} bot={bot} save={save} />
+        <BotModelRow environmentId={environmentId} bot={bot} save={saveWork} />
+        <BotPermissionsRow bot={bot} save={saveWork} />
+        <BotMergesAloneRow bot={bot} save={saveWork} />
+        <BotProjectsRow environmentId={environmentId} bot={bot} save={saveWork} />
         <BotSkillsRow environmentId={environmentId} bot={bot} />
       </SettingsSection>
       <SettingsSection id="bot-memory" title={gt`Memory`}>
         <BotMemoryRow environmentId={environmentId} folder={details.data?.folder ?? null} />
       </SettingsSection>
+      {deciding === null ? null : (
+        <BotOldSettingsDialog
+          environmentId={environmentId}
+          name={bot.name}
+          old={bot.oldSettings}
+          choose={async (choice) => {
+            const error = await save(
+              choice === "take" && bot.oldSettings !== undefined
+                ? { ...deciding, takeOldSettings: bot.oldSettings.hash }
+                : { ...deciding, startOver: true },
+            );
+            setTakeError(error);
+            setDeciding(null);
+          }}
+          onCancel={() => setDeciding(null)}
+        />
+      )}
       <SettingsSection id="bot-danger" title={gt`Danger`}>
         <BotDeleteRow
           environmentId={environmentId}
@@ -657,6 +710,100 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         />
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+const isDecisionError = Schema.is(BotSettingsDecisionError);
+
+// Fields a person sets under Work, which wait for a choice about changed old settings.
+const WORK_FIELDS = [
+  "projects",
+  "model",
+  "effort",
+  "permissions",
+  "skills",
+  "mergesAlone",
+  "addProjects",
+  "removeProjects",
+  "addSkills",
+  "removeSkills",
+] as const;
+
+/**
+ * A bot whose old settings changed without the person: what taking them would give it, or
+ * starting over. Cancel changes nothing.
+ */
+function BotOldSettingsDialog(props: {
+  environmentId: EnvironmentId;
+  name: string;
+  old: BotOldSettings | undefined;
+  choose: (choice: "take" | "start-over") => Promise<void>;
+  onCancel: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const [pending, setPending] = useState(false);
+  const projects = useProjects().filter((project) => project.environmentId === props.environmentId);
+  const { old, name } = props;
+  const choose = async (choice: "take" | "start-over") => {
+    setPending(true);
+    await props.choose(choice);
+    setPending(false);
+  };
+  return (
+    <AlertDialog open onOpenChange={(next) => !pending && !next && props.onCancel()}>
+      <AlertDialogPopup>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{gt`Take ${{ name }}'s old settings?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {old === undefined
+              ? gt`Their bot.json no longer reads. ${{ name }} can only start over: Supervised, with no project and no shared skill.`
+              : gt`The bot may have changed them itself. ${{ name }} would get:`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {old === undefined ? null : (
+          <ul className="grid gap-1 px-6 pb-6 text-sm">
+            <li className={old.permissions === "full-access" ? "text-warning" : undefined}>
+              {gt`Permissions: ${{ mode: m(runtimeModeConfig[old.permissions].label) }}`}
+            </li>
+            <li>{old.mergesAlone ? gt`Merges alone: yes` : gt`Merges alone: no`}</li>
+            <li>
+              {old.projects.length === 0
+                ? gt`Projects: none`
+                : gt`Projects: ${{
+                    projects: old.projects
+                      .map((id) => projects.find((project) => project.id === id)?.title ?? id)
+                      .join(", "),
+                  }}`}
+            </li>
+            <li>
+              {old.skills.length === 0
+                ? gt`Skills: none`
+                : gt`Skills: ${{ skills: old.skills.join(", ") }}`}
+            </li>
+            <li>
+              {old.model === null ? gt`Model: default` : gt`Model: ${{ model: old.model.model }}`}
+            </li>
+            <li>
+              {old.effort === null ? gt`Effort: default` : gt`Effort: ${{ effort: old.effort }}`}
+            </li>
+          </ul>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
+            <T>Cancel</T>
+          </AlertDialogClose>
+          <Button variant="outline" disabled={pending} onClick={() => void choose("start-over")}>
+            {gt`Start over`}
+          </Button>
+          {old === undefined ? null : (
+            <Button disabled={pending} onClick={() => void choose("take")}>
+              {gt`Take them`}
+            </Button>
+          )}
+        </AlertDialogFooter>
+      </AlertDialogPopup>
+    </AlertDialog>
   );
 }
 

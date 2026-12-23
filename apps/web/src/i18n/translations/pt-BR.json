@@ -8896,6 +8896,7 @@
   "f5c16cd98e84eec0": "Descartar este rascunho?\nFeche a janela em vez disso para mantê-lo e retomá-lo pelo Atelier.",
   "70f8420ffdcd45fe": "Fechar sem salvar?\nSuas alterações serão perdidas.",
   "18865ce4acde83e9": "Não foi possível salvar.",
+  "1cee5ef274a8967a": [["name"], " espera sua decisão sobre as configurações antigas."],
   "83c92ffe99d8f5cc": "Este arquivo não é texto. Ele é mantido como está.",
   "dcab7558d658cb63": "Importar um skill",
   "c3e2b5d19996f2ac": "Escrever um skill",
@@ -8975,6 +8976,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Abrir as configurações",
   "a78369edda900217": "Salvar mesmo assim",
   "657414164445a742": "Reabrir o skill",
   "cbc8c349c33c0b8b": "Mais",
@@ -15871,13 +15873,29 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " espera sua escolha: recuperar as configurações antigas ou recomeçar do zero."
+  ],
+  "0d72e326d5f84eb0": [
+    "As configurações antigas de ",
+    ["name"],
+    " mudaram de novo desde que você as viu. Veja-as outra vez."
+  ],
   "d70b4159cda5342e": "Dê um nome ao bot.",
   "15d0d352573f3830": "As alterações são salvas enquanto você digita.",
+  "bdb121c40129e804": [
+    "As configurações antigas de ",
+    ["name"],
+    " mudaram desde que o Yunoo tentou recuperá-las, talvez pelo próprio bot. Ele fica em Supervisionado, sem projeto nem skill compartilhada, até você decidir."
+  ],
   "626440f0828cd61b": [
     "O Yunoo não encontrou as configurações de ",
     ["name"],
     ". Recomeça em Supervisionado, sem projeto nem skill compartilhada."
   ],
+  "66ec9b2e1d23d749": "Recomeçar do zero",
+  "41f776882fc442a0": "Recuperar as configurações antigas",
   "9fe3434a9900a0b3": "Revisar configurações",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nome",
@@ -15888,6 +15906,23 @@
   "53f9c8e2d790a3a5": "Trabalho",
   "9a7160012020a576": "Memória",
   "49acdb7e15af8e7b": "Zona de perigo",
+  "a28b01290eb508cb": ["Recuperar as configurações antigas de ", ["name"], "?"],
+  "155dc245f34698e6": [
+    "O bot.json dele não pode mais ser lido. ",
+    ["name"],
+    " só pode recomeçar do zero: Supervisionado, sem projeto nem skill compartilhada."
+  ],
+  "f3aaa5391eda5dd6": ["Talvez o próprio bot as tenha mudado. ", ["name"], " ficaria com:"],
+  "86e8c15cc15ae18c": "Faz merge sozinho: sim",
+  "ac46005e72928901": "Faz merge sozinho: não",
+  "5d469f9dbd386428": "Projetos: nenhum",
+  "caa143954fc2e495": "Skills: nenhuma",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "2b7023d54bd020f5": "Modelo: padrão",
+  "9133aab202ae40be": ["Modelo: ", ["model"]],
+  "c92f7f9c0681c9df": "Esforço: padrão",
+  "61d13ac1c3d4e03d": ["Esforço: ", ["effort"]],
+  "cd6c6e3669ad8810": "Recuperar",
   "cf96fff9177f91b2": [
     "Quem ",
     ["name"],
