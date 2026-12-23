@@ -12214,6 +12214,10 @@
   "f4fd693ca1e25062": [["label"], " är frånkopplad. Dess objekt är dolda tills den ansluter igen."],
   "ac3d04e35a4eb28b": "Sökväg för inkorgen",
   "8373cd2c1243842a": "Flikar i inkorgen",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " är frånkopplad. Du kan agera på detta när den är ansluten igen."
+  ],
   "c4ebc24c7dd7c9e0": "Du är ikapp",
   "679035db5ca7d333": "Inga beslut än",
   "f0e3133bccf7e0fa": "Inget väntar på ditt beslut.",

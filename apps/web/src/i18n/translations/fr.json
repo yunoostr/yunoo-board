@@ -12323,6 +12323,10 @@
   ],
   "ac3d04e35a4eb28b": "Fil d’Ariane de la boîte de réception",
   "8373cd2c1243842a": "Onglets de la boîte de réception",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " est déconnecté. Vous pourrez agir dessus dès qu'il sera reconnecté."
+  ],
   "c4ebc24c7dd7c9e0": "Vous êtes à jour",
   "679035db5ca7d333": "Aucune décision pour l’instant",
   "f0e3133bccf7e0fa": "Rien n’attend votre décision.",

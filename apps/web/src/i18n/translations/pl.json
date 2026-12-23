@@ -13322,6 +13322,10 @@
   ],
   "ac3d04e35a4eb28b": "Ścieżka nawigacji skrzynki odbiorczej",
   "8373cd2c1243842a": "Karty skrzynki odbiorczej",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " jest rozłączony. Możesz na to odpowiedzieć, gdy połączenie wróci."
+  ],
   "c4ebc24c7dd7c9e0": "Wszystko załatwione",
   "679035db5ca7d333": "Brak decyzji",
   "f0e3133bccf7e0fa": "Nic nie czeka na Twoją decyzję.",

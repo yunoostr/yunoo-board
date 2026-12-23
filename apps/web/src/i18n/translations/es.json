@@ -12273,6 +12273,10 @@
   ],
   "ac3d04e35a4eb28b": "Ruta de navegación de la bandeja de entrada",
   "8373cd2c1243842a": "Pestañas de la bandeja de entrada",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " está desconectado. Podrá actuar sobre esto cuando se vuelva a conectar."
+  ],
   "c4ebc24c7dd7c9e0": "Estás al día",
   "679035db5ca7d333": "Aún no hay decisiones",
   "f0e3133bccf7e0fa": "Nada espera tu decisión.",

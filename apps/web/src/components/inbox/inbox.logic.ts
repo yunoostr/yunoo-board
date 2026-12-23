@@ -91,12 +91,35 @@ export function selectedInboxItem<E extends Listed>(
   return ordered.find((entry) => isPageEntry(entry, selected)) ?? ordered[0] ?? null;
 }
 
-/** The item `step` places after `current` in the order of the page, stopping at either end. */
-export function adjacentInboxItem<E extends Listed>(
+type Dated = Listed & {
+  readonly item: { readonly createdAt: string; readonly doneAt: string | null };
+};
+
+/** Where `entry` is in the page or, once it left, where it would be: the place the next one took. */
+export function placeInPage(
+  ordered: ReadonlyArray<Dated>,
+  entry: Dated,
+  at: "createdAt" | "doneAt",
+): { readonly index: number; readonly listed: boolean } {
+  const index = ordered.findIndex((other) => isPageEntry(other, pageEntryRef(entry)));
+  if (index >= 0) return { index, listed: true };
+  const date = entry.item[at] ?? "";
+  const older = ordered.findIndex((other) => (other.item[at] ?? "") < date);
+  return { index: older < 0 ? ordered.length : older, listed: false };
+}
+
+/**
+ * The item `step` places after `current` in the order of the page, stopping at either end. One
+ * that left the page counts from where it was.
+ */
+export function adjacentInboxItem<E extends Dated>(
   ordered: ReadonlyArray<E>,
-  current: PageRef | null,
+  current: Dated | null,
   step: 1 | -1,
+  at: "createdAt" | "doneAt",
 ): E | null {
-  const index = ordered.findIndex((entry) => isPageEntry(entry, current));
-  return ordered[Math.min(Math.max(index + step, 0), ordered.length - 1)] ?? null;
+  if (current === null) return ordered[0] ?? null;
+  const { index, listed } = placeInPage(ordered, current, at);
+  const next = listed ? index + step : step === 1 ? index : index - 1;
+  return ordered[Math.min(Math.max(next, 0), ordered.length - 1)] ?? null;
 }

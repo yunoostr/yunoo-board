@@ -12309,6 +12309,10 @@
   ],
   "ac3d04e35a4eb28b": "Trilha de navegação da caixa de entrada",
   "8373cd2c1243842a": "Abas da caixa de entrada",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " está desconectado. Você poderá agir sobre isso quando ele se reconectar."
+  ],
   "c4ebc24c7dd7c9e0": "Você está em dia",
   "679035db5ca7d333": "Nenhuma decisão ainda",
   "f0e3133bccf7e0fa": "Nada aguarda sua decisão.",
