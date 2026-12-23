@@ -543,6 +543,43 @@ describe("new issues and pull requests", () => {
     }),
   );
 
+  it.effect.each([
+    { count: 99, missed: [] },
+    { count: 150, missed: ["Only the newest 100 pull requests of project-1 were read"] },
+  ])("say when more new pull requests came in than one page holds ($count)", ({ count, missed }) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith({ type: "pullRequestOpened", project: "project-1" });
+        yield* runs.sweep;
+        for (let number = 1; number <= count; number++) {
+          tracker.pullRequests.push(
+            pullRequestOf({
+              number,
+              createdAt: DateTime.formatIso(
+                DateTime.makeUnsafe(Date.parse("2026-12-23T09:00:10.000Z") + number * 100),
+              ),
+            }),
+          );
+        }
+        yield* at("2026-12-23T09:01:00.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, Math.min(count, 100));
+        const noted = yield* sql<{ readonly reason: string }>`
+          SELECT reason FROM automation_events WHERE kind = 'missed'
+        `;
+        assert.deepStrictEqual(
+          noted.map((row) => row.reason.slice(0, row.reason.indexOf(":"))),
+          missed,
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("start on a pull request opened in the project", () =>
     Effect.gen(function* () {
       const { started, tracker, layer } = yield* setup();
