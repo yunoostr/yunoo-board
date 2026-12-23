@@ -278,6 +278,9 @@ const Entry = Schema.Union([
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
   }),
 ]);
+/** A service down or asking to wait for less than this is not worth a message; a lost account is. */
+const SHORT_OUTAGE_MS = 10 * 60_000;
+
 const EntryJson = Schema.fromJsonString(Entry);
 const encodeEntry = Schema.encodeEffect(EntryJson);
 const decodeEntry = Schema.decodeEffect(EntryJson);
@@ -692,6 +695,21 @@ const make = Effect.gen(function* () {
         SELECT item_id AS "id", body_json AS "body" FROM automation_inbox
         WHERE run_id = ${runId} AND done_at IS NULL LIMIT 1
       `;
+        if (
+          open === undefined &&
+          (failure.trouble === "unavailable" || failure.trouble === "waiting")
+        ) {
+          const [first] = yield* sql<{ readonly since: string }>`
+          SELECT MIN(failing_since) AS "since" FROM automation_failures
+          WHERE account = ${failure.account}
+        `;
+          const lasted =
+            first === undefined
+              ? 0
+              : DateTime.toEpochMillis(DateTime.makeUnsafe(failure.at)) -
+                DateTime.toEpochMillis(DateTime.makeUnsafe(first.since));
+          if (lasted < SHORT_OUTAGE_MS) return;
+        }
         const before = open === undefined ? undefined : yield* decodeEntry(open.body);
         const known = before?.kind === "failure" ? before : undefined;
         const body = yield* encodeEntry({

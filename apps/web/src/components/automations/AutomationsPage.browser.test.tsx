@@ -119,6 +119,20 @@ it("finds the automation the inbox links to", async () => {
   await expect.element(screen.getByText("Rapport du lundi")).not.toBeInTheDocument();
 });
 
+it("says in words why one cannot see what it watches", async () => {
+  store.environments = [mac];
+  store.entries = [
+    {
+      environmentId: mac,
+      automation: automation("a4", "Tri", { trigger: "issueChanged", problem: "missingState" }),
+    },
+  ];
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("The state it watches no longer exists")).toBeVisible();
+});
+
 it("says how to turn them on while no machine has them", async () => {
   seed();
   store.environments = [];

@@ -4,7 +4,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type AutomationInboxItem } from "@yunoo/contracts";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { plural, part as gtPart, useGT, useLocale } from "gt-react";
 import { ArrowRightIcon, WorkflowIcon } from "lucide-react";
 import { useState } from "react";
@@ -80,7 +80,7 @@ function failureText(gt: ReturnType<typeof useGT>, locale: string, item: Automat
   const service = issueTrackerPresentation(item.service).providerName;
   const list = (names: ReadonlyArray<string>) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
-  const names = list(item.automations.map((name) => `“${name}”`));
+  const names = list(item.automations.map((name) => gt`“${{ name }}”`));
   const projects = list(item.projects);
   const count = item.automations.length;
   const pullRequests = item.items === "pullRequests";
@@ -223,7 +223,6 @@ export function AutomationInboxDetail(props: {
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
   const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
-  const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -302,8 +301,13 @@ export function AutomationInboxDetail(props: {
         {item.kind !== "approval" && item.doneAt === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">
             {item.kind === "failure" && item.trouble === "disconnected" ? (
-              <Button onClick={() => void navigate({ to: "/settings/source-control" })}>
+              <Button render={<Link to="/settings/source-control" />}>
                 {gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
+              </Button>
+            ) : null}
+            {item.kind === "failure" && item.trouble === "missingState" ? (
+              <Button render={<Link to="/automations" search={{ q: item.automationName }} />}>
+                {gt`Edit the automation`}
               </Button>
             ) : null}
             <Button

@@ -9099,7 +9099,11 @@
   "d7fd5405856262ab": "Caixa de entrada",
   "50ceba036b295a2a": ["Usa: ", ["apps"]],
   "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
-  "bce0fac700ca3929": ["Não consegue ler o que observa: ", ["problem"]],
+  "ce3ae8e6e6cfb327": "Não vê o que observa: a conta está desconectada",
+  "d78269d366176513": "Não vê o que observa por enquanto: o serviço não está respondendo",
+  "21f88aa0b1bdfea0": "Não vê o que observa por enquanto: o serviço pede para esperar",
+  "e53ff4b8e487b23f": "O estado que ela observa não existe mais",
+  "4efcb94a1c360925": "Não vê o que observa",
   "581c251c13798dd4": "Ainda não observa: não conseguiu ler o projeto. Tenta de novo a cada minuto.",
   "93efe2d31392f93f": "Pausada",
   "f0448589a20f31cc": ["Pausada desde ", ["when"]],
@@ -12338,7 +12342,9 @@
   "595bddf2b8ca27f2": "Recusar",
   "72e7c6715f434c10": "Ver a automação",
   "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
+  "7265cc88f80607f7": "Editar a automação",
   "d27377e3d05dde53": "Arquivar",
+  "3947010c65ccb2c6": ["“", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
     [

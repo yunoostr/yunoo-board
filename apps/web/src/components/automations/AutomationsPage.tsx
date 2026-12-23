@@ -136,8 +136,19 @@ function useAutomationLine() {
   );
   return (automation: AutomationSummary, question: string | undefined): ReactNode => {
     if (question !== undefined) return gt`Waits for your approval: ${{ question }}`;
-    if (automation.problem !== undefined) {
-      return warning(gt`Cannot read what it watches: ${{ problem: automation.problem }}`);
+    switch (automation.problem) {
+      case undefined:
+        break;
+      case "disconnected":
+        return warning(gt`Cannot see what it watches: its account is disconnected`);
+      case "unavailable":
+        return warning(gt`Cannot see what it watches for now: the service is not answering`);
+      case "waiting":
+        return warning(gt`Cannot see what it watches for now: the service asks to wait`);
+      case "missingState":
+        return warning(gt`The state it watches no longer exists`);
+      default:
+        return warning(gt`Cannot see what it watches`);
     }
     if (automation.watching === false) {
       return warning(

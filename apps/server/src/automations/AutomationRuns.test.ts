@@ -892,6 +892,34 @@ describe("an issue that changes", () => {
     }),
   );
 
+  it.effect("says nothing of a service down for less than ten minutes, then says it once", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith(changedTo("Triage"));
+        tracker.failing.reads = "Linear is not answering";
+        tracker.failing.trouble = "unavailable";
+        const items = inbox.list.pipe(
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.map((lists) => lists[0]!.items),
+        );
+        // Tried at 0, 2 and 6 minutes: no message yet, though the page shows it.
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 10);
+        assert.lengthOf(yield* items, 0);
+        assert.strictEqual((yield* automations.list).automations[0]?.problem, "unavailable");
+        // Tried again at 14 minutes: down for longer than ten.
+        yield* sweepFor("2026-12-23T09:10:00.000Z", 6);
+        const [item] = yield* items;
+        assert.strictEqual(item?.kind === "failure" ? item.trouble : undefined, "unavailable");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("never starts on a change of an issue an automation created", () =>
     Effect.gen(function* () {
       const { started, tracker, layer } = yield* setup();

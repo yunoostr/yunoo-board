@@ -9013,7 +9013,11 @@
   "d7fd5405856262ab": "Inkorg",
   "50ceba036b295a2a": ["Använder: ", ["apps"]],
   "8bd1c56b4e098eec": ["Väntar på ditt godkännande: ", ["question"]],
-  "bce0fac700ca3929": ["Kan inte läsa det den bevakar: ", ["problem"]],
+  "ce3ae8e6e6cfb327": "Ser inte det den bevakar: kontot är frånkopplat",
+  "d78269d366176513": "Ser inte det den bevakar just nu: tjänsten svarar inte",
+  "21f88aa0b1bdfea0": "Ser inte det den bevakar just nu: tjänsten ber oss vänta",
+  "e53ff4b8e487b23f": "Statusen den bevakar finns inte längre",
+  "4efcb94a1c360925": "Ser inte det den bevakar",
   "581c251c13798dd4": "Bevakar inte än: den kunde inte läsa sitt projekt. Den försöker igen varje minut.",
   "93efe2d31392f93f": "Pausad",
   "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
@@ -12248,7 +12252,9 @@
   "595bddf2b8ca27f2": "Avböj",
   "72e7c6715f434c10": "Visa automatiseringen",
   "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
+  "7265cc88f80607f7": "Redigera automatiseringen",
   "d27377e3d05dde53": "Lägg undan",
+  "3947010c65ccb2c6": ["”", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
   "f7673f0a0b3c0848": [
     [

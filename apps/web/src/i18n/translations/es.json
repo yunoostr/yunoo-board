@@ -9058,7 +9058,11 @@
   "d7fd5405856262ab": "Bandeja de entrada",
   "50ceba036b295a2a": ["Usa: ", ["apps"]],
   "8bd1c56b4e098eec": ["Espera su aprobación: ", ["question"]],
-  "bce0fac700ca3929": ["No puede leer lo que vigila: ", ["problem"]],
+  "ce3ae8e6e6cfb327": "No ve lo que vigila: su cuenta está desconectada",
+  "d78269d366176513": "No ve lo que vigila por ahora: el servicio no responde",
+  "21f88aa0b1bdfea0": "No ve lo que vigila por ahora: el servicio pide esperar",
+  "e53ff4b8e487b23f": "El estado que vigila ya no existe",
+  "4efcb94a1c360925": "No ve lo que vigila",
   "581c251c13798dd4": "Aún no vigila: no pudo leer su proyecto. Lo intenta de nuevo cada minuto.",
   "93efe2d31392f93f": "En pausa",
   "f0448589a20f31cc": ["En pausa desde ", ["when"]],
@@ -12309,7 +12313,9 @@
   "595bddf2b8ca27f2": "Rechazar",
   "72e7c6715f434c10": "Ver la automatización",
   "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
+  "7265cc88f80607f7": "Editar la automatización",
   "d27377e3d05dde53": "Archivar",
+  "3947010c65ccb2c6": ["«", ["name"], "»"],
   "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
     [
