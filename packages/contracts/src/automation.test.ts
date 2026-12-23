@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 
 import {
   type AutomationGraph,
+  AutomationProblem,
   type AutomationValue,
   AutomationGraph as AutomationGraphSchema,
   automationProblems,
@@ -13,6 +14,7 @@ const toJson = Schema.encodeSync(Schema.fromJsonString(AutomationGraphSchema));
 const fromJson = Schema.decodeSync(Schema.fromJsonString(AutomationGraphSchema));
 const decode = Schema.decodeUnknownSync(AutomationGraphSchema);
 const encode = Schema.encodeSync(AutomationGraphSchema);
+const decodeProblem = Schema.decodeSync(AutomationProblem);
 
 const text = (value: string) => [{ text: value }];
 const ref = (step: string, ...path: Array<string>) => [{ ref: { step, path } }];
@@ -269,5 +271,77 @@ describe("automationProblems", () => {
       "referenceNotBefore:deploy:notion",
       "missingReference:later:gone",
     ]);
+  });
+});
+
+describe("values a newer version added", () => {
+  const stored = {
+    trigger: { type: "manual" },
+    whileRunning: "replace",
+    steps: [
+      {
+        id: "c",
+        title: "Une règle",
+        type: "condition",
+        match: "none",
+        rules: [{ left: [{ text: "a" }], operator: "startsWith", right: [{ text: "b" }] }],
+      },
+      { id: "pause", title: "", type: "wait", duration: { amount: 2, unit: "weeks" } },
+      {
+        id: "ask",
+        title: "",
+        type: "approval",
+        question: [{ text: "Ok ?" }],
+        timeout: { amount: 1, unit: "days" },
+        onTimeout: "escalate",
+      },
+      { id: "odd", title: "", type: "unsupported", note: "a type named unsupported" },
+    ],
+    links: [
+      { from: "trigger", to: "c" },
+      { from: "c", to: "pause", branch: "yes" },
+      { from: "c", to: "ask", branch: "error" },
+    ],
+  };
+
+  it("reads them, writes them back as they came, and refuses to publish them", () => {
+    const graph = decode(stored);
+    assert.deepStrictEqual(encode(graph), stored);
+    assert.deepStrictEqual(codes(graph, false), []);
+    assert.deepStrictEqual(codes(graph, true), [
+      "unsupported:trigger:whileRunning",
+      "unsupported:c:branch",
+      "unsupported:c:match",
+      "unsupported:c:rules.0.operator",
+      "unsupported:pause:duration.unit",
+      "unsupported:ask:onTimeout",
+      "unsupported:odd",
+    ]);
+    assert.strictEqual(whileRunningOf(graph), "queue");
+  });
+
+  it("saves a draft where a step of a newer type has several ways out", () => {
+    const graph = decode({
+      trigger: { type: "manual" },
+      steps: [
+        { id: "bot", title: "Hugo", type: "bot", answers: [] },
+        { id: "a", title: "", type: "notify", message: [{ text: "a" }] },
+        { id: "b", title: "", type: "notify", message: [{ text: "b" }] },
+        { id: "c", title: "", type: "notify", message: [{ text: "c" }] },
+      ],
+      links: [
+        { from: "trigger", to: "bot" },
+        { from: "bot", to: "a", branch: "yes" },
+        { from: "bot", to: "b", branch: "no" },
+        { from: "bot", to: "c" },
+      ],
+    });
+    assert.deepStrictEqual(codes(graph, false), []);
+    assert.deepStrictEqual(codes(graph, true), ["unsupported:bot"]);
+  });
+
+  it("reads a problem code it does not know", () => {
+    const problem = { code: "tooDeep", step: "a", message: "Too deep." };
+    assert.deepStrictEqual(decodeProblem(problem), problem);
   });
 });

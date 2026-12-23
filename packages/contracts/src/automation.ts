@@ -27,6 +27,17 @@ export const AUTOMATION_LIMITS = {
 /** The trigger is the graph's root, and links and references name it by this id. */
 const TRIGGER_ID = "trigger";
 
+/**
+ * A choice among values this version knows, read as text so a value a newer version added comes
+ * back as it was. A draft keeps it; publishing refuses it, so it never runs.
+ */
+const openLiterals = <const Known extends ReadonlyArray<string>>(known: Known) => ({
+  schema: Schema.String.check(Schema.isMaxLength(100)),
+  known,
+  is: (value: string | undefined): value is Known[number] =>
+    value !== undefined && known.includes(value),
+});
+
 /** Fields this version knows, and any others kept as they came. */
 const open = <const Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Json)]);
@@ -61,15 +72,17 @@ export const AutomationValue = Schema.Array(
 ).check(Schema.isMaxLength(AUTOMATION_LIMITS.parts));
 export type AutomationValue = typeof AutomationValue.Type;
 
+const AUTOMATION_DURATION_UNIT = openLiterals(["minutes", "hours", "days"]);
+
 export const AutomationDuration = open({
   amount: PositiveInt.check(Schema.isLessThanOrEqualTo(100_000)),
-  unit: Schema.Literals(["minutes", "hours", "days"]),
+  unit: AUTOMATION_DURATION_UNIT.schema,
 });
 export type AutomationDuration = typeof AutomationDuration.Type;
 
 /** What a run does when this one starts while another is not over. */
-export const AutomationWhileRunning = Schema.Literals(["skip", "queue", "parallel"]);
-export type AutomationWhileRunning = typeof AutomationWhileRunning.Type;
+const AUTOMATION_WHILE_RUNNING = openLiterals(["skip", "queue", "parallel"]);
+export type AutomationWhileRunning = (typeof AUTOMATION_WHILE_RUNNING.known)[number];
 
 // A draft may leave any setting empty; publishing checks the ones a type needs.
 const KNOWN_TRIGGERS = {
@@ -93,7 +106,7 @@ const KNOWN_TRIGGERS = {
   }),
 };
 
-export const AutomationRuleOperator = Schema.Literals([
+const AUTOMATION_RULE_OPERATOR = openLiterals([
   "equals",
   "notEquals",
   "contains",
@@ -102,16 +115,19 @@ export const AutomationRuleOperator = Schema.Literals([
   "greaterThan",
   "lessThan",
 ]);
-export type AutomationRuleOperator = typeof AutomationRuleOperator.Type;
+export type AutomationRuleOperator = (typeof AUTOMATION_RULE_OPERATOR.known)[number];
 
 export const AutomationRule = open({
   left: AutomationValue,
-  operator: Schema.optionalKey(AutomationRuleOperator),
+  operator: Schema.optionalKey(AUTOMATION_RULE_OPERATOR.schema),
   right: AutomationValue,
 });
 export type AutomationRule = typeof AutomationRule.Type;
 
 const stepFields = { id: AutomationStepId, title: Title };
+
+const AUTOMATION_MATCH = openLiterals(["all", "any"]);
+const AUTOMATION_ON_TIMEOUT = openLiterals(["approve", "refuse"]);
 
 const KNOWN_STEPS = {
   /** Two paths, `yes` and `no`, chosen by its rules. */
@@ -119,7 +135,7 @@ const KNOWN_STEPS = {
     ...stepFields,
     type: Schema.Literal("condition"),
     /** Absent: `all`. */
-    match: Schema.optionalKey(Schema.Literals(["all", "any"])),
+    match: Schema.optionalKey(AUTOMATION_MATCH.schema),
     rules: Schema.Array(AutomationRule).check(Schema.isMaxLength(AUTOMATION_LIMITS.rules)),
   }),
   wait: open({
@@ -141,7 +157,7 @@ const KNOWN_STEPS = {
      * What no answer before `timeout` counts as; absent, `refuse`. An approval that can pass on
      * time alone never counts where one is required.
      */
-    onTimeout: Schema.optionalKey(Schema.Literals(["approve", "refuse"])),
+    onTimeout: Schema.optionalKey(AUTOMATION_ON_TIMEOUT.schema),
   }),
   /** Starts a TypeScript workflow of this server. */
   workflow: open({
@@ -160,7 +176,7 @@ const UNSUPPORTED = "unsupported" as const;
 /** The `type` of a step or trigger written by a newer version. */
 const newerType = (known: ReadonlyArray<string>) =>
   Schema.String.check(
-    Schema.makeFilter((type) => type !== UNSUPPORTED && !known.includes(type), {
+    Schema.makeFilter((type) => !known.includes(type), {
       expected: "a type this version does not know",
     }),
   );
@@ -219,14 +235,14 @@ export type AutomationTrigger = typeof AutomationTrigger.Type;
 export const AutomationStep = Schema.Union([...Object.values(KNOWN_STEPS), UnsupportedStep]);
 export type AutomationStep = typeof AutomationStep.Type;
 
-export const AutomationBranch = Schema.Literals(["yes", "no"]);
-export type AutomationBranch = typeof AutomationBranch.Type;
+const AUTOMATION_BRANCH = openLiterals(["yes", "no"]);
+export type AutomationBranch = (typeof AUTOMATION_BRANCH.known)[number];
 
 export const AutomationLink = open({
   from: AutomationNodeId,
   to: AutomationStepId,
   /** Set on the links out of a condition or an approval, and only there. */
-  branch: Schema.optionalKey(AutomationBranch),
+  branch: Schema.optionalKey(AUTOMATION_BRANCH.schema),
 });
 export type AutomationLink = typeof AutomationLink.Type;
 
@@ -236,19 +252,20 @@ export const AutomationGraph = open({
   steps: Schema.Array(AutomationStep).check(Schema.isMaxLength(AUTOMATION_LIMITS.steps)),
   links: Schema.Array(AutomationLink).check(Schema.isMaxLength(AUTOMATION_LIMITS.links)),
   /** Absent: `queue` for a trigger that is an event, `skip` for a time or an interval. */
-  whileRunning: Schema.optionalKey(AutomationWhileRunning),
+  whileRunning: Schema.optionalKey(AUTOMATION_WHILE_RUNNING.schema),
 });
 export type AutomationGraph = typeof AutomationGraph.Type;
 
 export const EMPTY_AUTOMATION_GRAPH: AutomationGraph = { trigger: null, steps: [], links: [] };
 
 export const whileRunningOf = (graph: AutomationGraph): AutomationWhileRunning =>
-  graph.whileRunning ??
-  (graph.trigger === null || graph.trigger.type === "time" || graph.trigger.type === "interval"
-    ? "skip"
-    : "queue");
+  AUTOMATION_WHILE_RUNNING.is(graph.whileRunning)
+    ? graph.whileRunning
+    : graph.trigger === null || graph.trigger.type === "time" || graph.trigger.type === "interval"
+      ? "skip"
+      : "queue";
 
-export const AutomationProblemCode = Schema.Literals([
+const PROBLEM_CODES = [
   "duplicateStep",
   "missingStep",
   "linkFromBranchless",
@@ -262,12 +279,13 @@ export const AutomationProblemCode = Schema.Literals([
   "required",
   "missingReference",
   "referenceNotBefore",
-]);
-export type AutomationProblemCode = typeof AutomationProblemCode.Type;
+] as const;
+export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
 /** What is wrong with a graph, at the step a person has to fix. */
 export const AutomationProblem = Schema.Struct({
-  code: AutomationProblemCode,
+  /** One of `AutomationProblemCode`, or one a newer server added. */
+  code: Schema.String.check(Schema.isMaxLength(100)),
   /** The step, or `trigger`. */
   step: Schema.String,
   /** The setting, for `required`; the step referred to, for the reference problems. */
@@ -331,6 +349,36 @@ const triggerRequiredOf = (
   }
 };
 
+/** The settings of a step set to a value only a newer version knows. */
+const newerSettingsOf = (step: AutomationStep): ReadonlyArray<string> => {
+  const unit = (field: string, duration: AutomationDuration | undefined) =>
+    duration === undefined || AUTOMATION_DURATION_UNIT.is(duration.unit) ? [] : [field];
+  switch (step.type) {
+    case "condition":
+      return [
+        ...(step.match === undefined || AUTOMATION_MATCH.is(step.match) ? [] : ["match"]),
+        ...step.rules.flatMap((rule, index) =>
+          rule.operator === undefined || AUTOMATION_RULE_OPERATOR.is(rule.operator)
+            ? []
+            : [`rules.${index}.operator`],
+        ),
+      ];
+    case "wait":
+      return unit("duration.unit", step.duration);
+    case "approval":
+      return [
+        ...unit("timeout.unit", step.timeout),
+        ...(step.onTimeout === undefined || AUTOMATION_ON_TIMEOUT.is(step.onTimeout)
+          ? []
+          : ["onTimeout"]),
+      ];
+    case "notify":
+    case "workflow":
+    case UNSUPPORTED:
+      return [];
+  }
+};
+
 const valuesOf = (step: AutomationStep): ReadonlyArray<AutomationValue | undefined> => {
   switch (step.type) {
     case "condition":
@@ -375,6 +423,7 @@ export const automationProblems = (
   const next = new Map<string, Array<string>>();
   const previous = new Map<string, Array<string>>();
   const taken = new Set<string>();
+  const newerLinks: Array<string> = [];
   for (const link of graph.links) {
     if (!exists(link.from) || !exists(link.to)) {
       const missing = exists(link.from) ? link.to : link.from;
@@ -386,12 +435,18 @@ export const automationProblems = (
       continue;
     }
     const from = steps.get(link.from);
+    // What a newer version wrote, a step type or a branch, follows its rules, which are not known
+    // here: the link is kept as it is, and publishing refuses it.
+    const newer =
+      from?.type === UNSUPPORTED ||
+      (link.branch !== undefined && !AUTOMATION_BRANCH.is(link.branch));
+    if (newer) newerLinks.push(link.from);
     const branching = from !== undefined && BRANCHING.has(from.type);
-    if (branching && link.branch === undefined) {
+    if (!newer && branching && link.branch === undefined) {
       add("branchRequired", link.from, `A link out of "${named(link.from)}" needs "yes" or "no".`);
       continue;
     }
-    if (!branching && link.branch !== undefined) {
+    if (!newer && !branching && link.branch !== undefined) {
       add(
         "linkFromBranchless",
         link.from,
@@ -400,7 +455,7 @@ export const automationProblems = (
       continue;
     }
     const slot = `${link.from}\u0000${link.branch ?? ""}`;
-    if (taken.has(slot)) {
+    if (!newer && taken.has(slot)) {
       add(
         branching ? "branchTaken" : "tooManyLinks",
         link.from,
@@ -436,6 +491,14 @@ export const automationProblems = (
   }
   if (!options.publishing || loop) return problems;
 
+  const newerValue = (step: string, field: string) =>
+    add("unsupported", step, `${field} has a value that needs a newer version of Yunoo.`, field);
+  if (graph.whileRunning !== undefined && !AUTOMATION_WHILE_RUNNING.is(graph.whileRunning)) {
+    newerValue(TRIGGER_ID, "whileRunning");
+  }
+  for (const from of new Set(newerLinks)) {
+    if (steps.get(from)?.type !== UNSUPPORTED) newerValue(from, "branch");
+  }
   if (graph.trigger === null) add("noTrigger", TRIGGER_ID, "Choose what starts the automation.");
   else if (graph.trigger.type === UNSUPPORTED) {
     add("unsupported", TRIGGER_ID, "This trigger needs a newer version of Yunoo.");
@@ -467,6 +530,7 @@ export const automationProblems = (
       add("unsupported", step.id, `"${named(step.id)}" needs a newer version of Yunoo.`);
       continue;
     }
+    for (const field of newerSettingsOf(step)) newerValue(step.id, field);
     const runsAfter = before.get(step.id);
     if (runsAfter === undefined) {
       add("unreachable", step.id, `Nothing leads to "${named(step.id)}".`);
