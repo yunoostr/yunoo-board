@@ -7,10 +7,19 @@ import {
   type SkillCategory,
   type SkillLibraryEntry,
 } from "@yunoo/contracts";
-import { T, useGT, Var } from "gt-react";
-import { ListFilterIcon, LockIcon, ShapesIcon, XIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
+import {
+  BotIcon,
+  FolderInputIcon,
+  ListFilterIcon,
+  LockIcon,
+  PencilLineIcon,
+  ShapesIcon,
+  XIcon,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useBotsOf, useSkillLibrary } from "~/state/bots";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import {
@@ -20,6 +29,7 @@ import {
   CatalogPage,
   CatalogSection,
 } from "../catalog/Catalog";
+import { CatalogAddMenu } from "../catalog/CatalogAddMenu";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -43,6 +53,8 @@ import {
   useSourceLabels,
 } from "./skillPresentation";
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
+import { ImportSkillFolder } from "./ImportSkillFolder";
+import { type SkillDraft, SkillEditor } from "./SkillEditor";
 import { useGiveSkill } from "./useGiveSkill";
 
 export type AtelierView = "used" | "unused" | SkillCategory;
@@ -177,21 +189,30 @@ function BotSkills(props: {
 }) {
   const gt = useGT();
   const { give, error } = useGiveSkill(props.environmentId);
-  // A switch shows the choice at once and keeps it while it saves; the bot then says it.
-  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // A switch shows the choice at once and keeps it until the bot's own list moves, so it never
+  // flips back between the answer and the bot's event.
+  const [pending, setPending] = useState<
+    ReadonlyMap<string, { readonly on: boolean; readonly list: string }>
+  >(new Map());
   const { bot } = props;
+  const list = bot.skills.join("\n");
   const own = (skill: SkillLibraryEntry) =>
     skill.versions.some((version) => version.botId === bot.id);
-  const on = (skill: SkillLibraryEntry) =>
-    pending.get(skill.name) ?? (own(skill) || bot.skills.includes(skill.name));
+  const on = (skill: SkillLibraryEntry) => {
+    const kept = pending.get(skill.name);
+    return kept !== undefined && kept.list === list
+      ? kept.on
+      : own(skill) || bot.skills.includes(skill.name);
+  };
   const toggle = async (name: string, next: boolean) => {
-    setPending((current) => new Map(current).set(name, next));
-    await give(bot.id, name, next);
-    setPending((current) => {
-      const rest = new Map(current);
-      if (rest.get(name) === next) rest.delete(name);
-      return rest;
-    });
+    setPending((current) => new Map(current).set(name, { on: next, list }));
+    if (!(await give(bot.id, name, next))) {
+      setPending((current) => {
+        const rest = new Map(current);
+        rest.delete(name);
+        return rest;
+      });
+    }
   };
   const has = sortedByName(
     props.skills.filter((skill) => own(skill) || bot.skills.includes(skill.name)),
@@ -237,11 +258,7 @@ function BotSkills(props: {
     <>
       <div className="flex items-center gap-3 px-2">
         <StillBotAvatar environmentId={props.environmentId} bot={bot} size={32} />
-        <h2 className="flex-1 text-xl font-semibold">
-          <T>
-            What <Var>{bot.name}</Var> has
-          </T>
-        </h2>
+        <h2 className="flex-1 text-xl font-semibold">{bot.name}</h2>
         <Button variant="ghost" onClick={props.onClose}>
           <XIcon />
           <T>All bots</T>
@@ -252,19 +269,12 @@ function BotSkills(props: {
           {error}
         </p>
       )}
-      <CatalogSection
-        title={
-          <T>
-            <Var>{bot.name}</Var> has them
-          </T>
-        }
-        count={has.length}
-      >
+      <CatalogSection title={<T>Their skills</T>} count={has.length}>
         <CatalogColumns>{has.map(row)}</CatalogColumns>
       </CatalogSection>
       {others.length > 0 ? (
         <CatalogSection
-          title={<T>The others</T>}
+          title={<T>The other skills</T>}
           count={others.length}
           {...(shownOthers.length < others.length ? { onShowAll: props.onShowAllOthers } : {})}
         >
@@ -281,9 +291,12 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const categoryLabels = useCategoryLabels();
   const { environmentId, connected } = useAtelierEnvironment(props.search.env);
   const library = useSkillLibrary(environmentId);
+  // A skill added on disk shows when the window comes back, not only on the next visit.
+  useLiveRefresh(environmentId === null ? null : library.refresh, { intervalMs: null });
   const { bots } = useBotsOf(environmentId);
   const filter = filterOf(props.search);
   const [showAllOthers, setShowAllOthers] = useState(false);
+  const [adding, setAdding] = useState<"import" | SkillDraft | null>(null);
   const query = props.search.q ?? "";
   const view = props.search.view;
   const forBot = bots.find((bot) => bot.id === props.search.bot) ?? null;
@@ -436,23 +449,87 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
         onSearchChange={(q) => setSearch({ ...here, q })}
         searchPlaceholder={gt`Search a skill`}
         controls={
-          <SkillFilterMenu
-            filter={filter}
-            onChange={setFilter}
-            sources={sources}
-            bots={bots}
-            environmentId={environmentId}
-            botId={forBot?.id ?? null}
-            onBot={(botId) =>
-              setSearch({
-                ...(query === "" ? {} : { q: query }),
-                ...(botId === null ? {} : { bot: botId }),
-              })
-            }
-          />
+          <>
+            <SkillFilterMenu
+              filter={filter}
+              onChange={setFilter}
+              sources={sources}
+              bots={bots}
+              environmentId={environmentId}
+              botId={forBot?.id ?? null}
+              onBot={(botId) =>
+                setSearch({
+                  ...(query === "" ? {} : { q: query }),
+                  ...(botId === null ? {} : { bot: botId }),
+                })
+              }
+            />
+            {environmentId === null ? null : (
+              <CatalogAddMenu
+                label={gt`Add`}
+                groups={[
+                  [
+                    {
+                      id: "write",
+                      label: gt`Write a skill by hand`,
+                      icon: <PencilLineIcon />,
+                      onSelect: () =>
+                        setAdding({
+                          name: "",
+                          description: "",
+                          files: [{ path: "SKILL.md", content: "" }],
+                        }),
+                    },
+                    // On one bot, as the bot sheet's old dialog did: a skill written for it alone.
+                    ...(forBot === null
+                      ? []
+                      : [
+                          {
+                            id: "write-for-bot",
+                            label: gt`Write a skill for ${{ name: forBot.name }}`,
+                            icon: <BotIcon />,
+                            onSelect: () =>
+                              setAdding({
+                                name: "",
+                                description: "",
+                                files: [{ path: "SKILL.md", content: "" }],
+                                forBot: { id: forBot.id, name: forBot.name },
+                              }),
+                          },
+                        ]),
+                  ],
+                  [
+                    {
+                      id: "import",
+                      label: gt`Import a folder`,
+                      icon: <FolderInputIcon />,
+                      onSelect: () => setAdding("import"),
+                    },
+                  ],
+                ]}
+              />
+            )}
+          </>
         }
       />
       {body}
+      {environmentId === null || adding === null ? null : adding === "import" ? (
+        <ImportSkillFolder onClose={() => setAdding(null)} onRead={setAdding} />
+      ) : (
+        <SkillEditor
+          environmentId={environmentId}
+          initial={adding}
+          onClose={() => setAdding(null)}
+          onSaved={(name) => {
+            setAdding(null);
+            void navigate({
+              to: "/atelier/skills/$name",
+              params: { name },
+              search: { env: environmentId },
+            });
+          }}
+        />
+      )}
     </CatalogPage>
   );
 }

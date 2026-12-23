@@ -8725,26 +8725,15 @@
   "7464ee9e2bc32568": "Mest använda",
   "81bcabfc3450cf51": "Atelier-sökväg",
   "9d40334d5855c751": "Sök en skill",
+  "d7715e5da50c6184": "Skriv en skill för hand",
+  "17cbe8c6de5fa470": ["Skriv en skill för ", ["name"]],
+  "db43b1ebcfe2909e": "Importera en mapp",
   "85dce58cc95211df": "Visa",
   "c317fa79a76d4963": "Källa",
   "4247e939405e707a": "Vad en bot har",
-  "62537d1988f6c16a": [
-    "Vad ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har"
-  ],
   "d5b1363fe2637879": "Alla botar",
-  "f1e3e467b3a73ee5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har dessa"
-  ],
-  "bdd34c9cca581c90": "De andra",
+  "0762498c370df2ee": "Dess skills",
+  "308799282d90848b": "De andra skillsen",
   "4f30e398c456ae43": "Ingen dator är ansluten.",
   "e33cc030fe668516": "Läser skills…",
   "e22e8a1dda9750b8": "Inga skills på den här datorn än.",
@@ -8755,10 +8744,61 @@
   "3b23e39a43de1d91": "Kategorier",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Ge dina skills till dina bottar.",
+  "4297fcd4169f1b48": "Mappen har ingen SKILL.md överst.",
+  "0fb448fdfad0b624": "Mappen är för stor för att importeras.",
+  "5c298070947a8037": "Släpp en mapp, inte en fil.",
+  "50a5b3b56f79a810": "Importera en mapp",
+  "cb235bb7261a1687": "En mapp med en SKILL.md-fil och det den använder.",
+  "530f9dd366662989": "Släpp mappen här",
+  "c647474ebb5e8958": "Välj en mapp",
+  "27a891745be4bb6a": ["Innehåll i ", ["file"]],
+  "d22c5460e496919f": "Använd gemener, siffror och bindestreck.",
+  "fad5159292ee6c2d": "En skill har redan det här namnet.",
+  "93622f95bcb0102c": "ny skill",
+  "f1b07f6969cbae2f": "Filnamn",
+  "d51ed9d6d48600ea": "Visa som",
+  "a375dcd0b23c850d": "Förhandsvisning",
+  "6b0dacdd39a950c0": "Kod",
+  "24a8a926f6345bf0": ["Ta bort ", ["file"]],
+  "4c5b1f82eadba8e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot vald"],
+        "other": [["count"], " bottar valda"]
+      }
+    ]
+  ],
+  "70f8420ffdcd45fe": "Stäng utan att spara?\nDina ändringar går förlorade.",
   "18865ce4acde83e9": "Det gick inte att spara.",
+  "83c92ffe99d8f5cc": "Filen är inte text. Den behålls som den är.",
+  "c3e2b5d19996f2ac": "Skriv en skill",
+  "70cf7312b53525b6": [
+    "Skriv en skill för ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "62c91ed6d74f7f51": "Vad den gör och när den ska användas",
+  "744aedccf96bdaca": "Lägg till en fil",
+  "3887f174e327fb8a": "Dina bottar läser namnet och meningen för att veta när den ska användas.",
+  "f8109a429aa5e5b3": [
+    "Vem får ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "e04711b6da25d49d": "Du kan ändra det från dess sida.",
+  "a78369edda900217": "Spara ändå",
+  "657414164445a742": "Öppna skillen igen",
   "cbc8c349c33c0b8b": "Mer",
   "bad8bbecdafdfe0a": "Kategori",
   "7c445a233928c822": "Dela med alla bottar",
+  "719232ec23e10ef5": "Kunde inte öppnas.",
   "1c4699d8f907434d": ["Bara ", ["name"]],
   "6f13062e7824732c": "Alla dina bottar",
   "c3d4dd9dec4a986d": "Den här SKILL.md går inte att läsa.",
@@ -8768,6 +8808,7 @@
   "57fadd01d135b491": "Ge till en bot",
   "5ff40664b9522eb2": "Ge till en annan bot",
   "da538f16f19de0d3": "Läser in…",
+  "dacf6177fe6548f3": "Redigera",
   "b67f7e6a8a77ed20": "Den här skillen finns inte längre på datorn. Dess bottar har den fortfarande på.",
   "b7821f48d0e9e7fb": "Ta bort från dess bottar",
   "55988449bff9f444": "Mina bottar",
@@ -21536,7 +21577,6 @@
   "b84ceb271c31d4d2": "Borttagen, men det som körs har inte hunnit ikapp än.",
   "26fbf055c91139cc": "Inte borttagen. Inget ändrades på servern.",
   "975bae8637348e11": "De här filerna passar inte ihop. Det som kördes förut körs vidare.",
-  "f1b07f6969cbae2f": "Filnamn",
   "3a7cb50c01031bdc": "Definierar inga arbetsflöden",
   "40fb3e84f3a54aca": [
     "Rad ",

@@ -8820,26 +8820,15 @@
   "7464ee9e2bc32568": "Am häufigsten genutzt",
   "81bcabfc3450cf51": "Atelier-Navigationspfad",
   "9d40334d5855c751": "Skill suchen",
+  "d7715e5da50c6184": "Skill von Hand schreiben",
+  "17cbe8c6de5fa470": ["Skill für ", ["name"], " schreiben"],
+  "db43b1ebcfe2909e": "Ordner importieren",
   "85dce58cc95211df": "Anzeigen",
   "c317fa79a76d4963": "Quelle",
   "4247e939405e707a": "Was ein Bot hat",
-  "62537d1988f6c16a": [
-    "Was ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hat"
-  ],
   "d5b1363fe2637879": "Alle Bots",
-  "f1e3e467b3a73ee5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hat diese"
-  ],
-  "bdd34c9cca581c90": "Die anderen",
+  "0762498c370df2ee": "Seine Skills",
+  "308799282d90848b": "Die anderen Skills",
   "4f30e398c456ae43": "Kein Computer ist verbunden.",
   "e33cc030fe668516": "Skills werden gelesen…",
   "e22e8a1dda9750b8": "Noch kein Skill auf diesem Rechner.",
@@ -8850,10 +8839,62 @@
   "3b23e39a43de1d91": "Kategorien",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Geben Sie Ihre Skills Ihren Bots.",
+  "4297fcd4169f1b48": "Dieser Ordner hat keine SKILL.md auf oberster Ebene.",
+  "0fb448fdfad0b624": "Dieser Ordner ist zu groß zum Importieren.",
+  "5c298070947a8037": "Legen Sie einen Ordner ab, keine Datei.",
+  "50a5b3b56f79a810": "Ordner importieren",
+  "cb235bb7261a1687": "Ein Ordner mit einer SKILL.md-Datei und allem, was sie nutzt.",
+  "530f9dd366662989": "Ordner hier ablegen",
+  "c647474ebb5e8958": "Ordner auswählen",
+  "27a891745be4bb6a": ["Inhalt von ", ["file"]],
+  "d22c5460e496919f": "Kleinbuchstaben, Ziffern und Bindestriche verwenden.",
+  "fad5159292ee6c2d": "Ein Skill hat schon diesen Namen.",
+  "93622f95bcb0102c": "neuer Skill",
+  "f1b07f6969cbae2f": "Dateiname",
+  "d51ed9d6d48600ea": "Anzeigen als",
+  "a375dcd0b23c850d": "Vorschau",
+  "6b0dacdd39a950c0": "Code",
+  "24a8a926f6345bf0": [["file"], " löschen"],
+  "4c5b1f82eadba8e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot ausgewählt"],
+        "other": [["count"], " Bots ausgewählt"]
+      }
+    ]
+  ],
+  "70f8420ffdcd45fe": "Ohne Speichern schließen?\nIhre Änderungen gehen verloren.",
   "18865ce4acde83e9": "Speichern fehlgeschlagen.",
+  "83c92ffe99d8f5cc": "Diese Datei ist kein Text. Sie bleibt, wie sie ist.",
+  "c3e2b5d19996f2ac": "Skill schreiben",
+  "70cf7312b53525b6": [
+    "Skill für ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " schreiben"
+  ],
+  "62c91ed6d74f7f51": "Was er tut und wann man ihn nutzt",
+  "744aedccf96bdaca": "Datei hinzufügen",
+  "3887f174e327fb8a": "Ihre Bots lesen den Namen und den Satz, um zu wissen, wann sie ihn nutzen.",
+  "f8109a429aa5e5b3": [
+    "Wer bekommt ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "e04711b6da25d49d": "Sie können das auf seiner Seite ändern.",
+  "a78369edda900217": "Trotzdem speichern",
+  "657414164445a742": "Skill erneut öffnen",
   "cbc8c349c33c0b8b": "Mehr",
   "bad8bbecdafdfe0a": "Kategorie",
   "7c445a233928c822": "Mit allen Bots teilen",
+  "719232ec23e10ef5": "Konnte nicht geöffnet werden.",
   "1c4699d8f907434d": ["Nur ", ["name"]],
   "6f13062e7824732c": "Alle Ihre Bots",
   "c3d4dd9dec4a986d": "Diese SKILL.md ist nicht lesbar.",
@@ -8863,6 +8904,7 @@
   "57fadd01d135b491": "Einem Bot geben",
   "5ff40664b9522eb2": "Einem weiteren Bot geben",
   "da538f16f19de0d3": "Wird geladen…",
+  "dacf6177fe6548f3": "Bearbeiten",
   "b67f7e6a8a77ed20": "Dieser Skill ist nicht mehr auf diesem Computer. Seine Bots haben ihn noch aktiviert.",
   "b7821f48d0e9e7fb": "Von seinen Bots entfernen",
   "55988449bff9f444": "Meine Bots",
@@ -21706,7 +21748,6 @@
   "b84ceb271c31d4d2": "Gelöscht, aber was läuft, ist noch nicht nachgezogen.",
   "26fbf055c91139cc": "Nicht gelöscht. Auf dem Server hat sich nichts geändert.",
   "975bae8637348e11": "Diese Dateien passen nicht zusammen. Was bisher lief, läuft weiter.",
-  "f1b07f6969cbae2f": "Dateiname",
   "3a7cb50c01031bdc": "Definiert keine Workflows",
   "40fb3e84f3a54aca": [
     "Zeile ",
