@@ -8850,6 +8850,7 @@
   "f5c16cd98e84eec0": "¿Descartar este borrador?\nCierra la ventana en su lugar para conservarlo y retomarlo desde el Atelier.",
   "70f8420ffdcd45fe": "¿Cerrar sin guardar?\nSus cambios se perderán.",
   "18865ce4acde83e9": "No se pudo guardar.",
+  "1cee5ef274a8967a": [["name"], " espera tu decisión sobre sus ajustes antiguos."],
   "83c92ffe99d8f5cc": "Este archivo no es texto. Se conserva tal cual.",
   "dcab7558d658cb63": "Importar un skill",
   "c3e2b5d19996f2ac": "Escribir un skill",
@@ -8914,6 +8915,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Abrir sus ajustes",
   "a78369edda900217": "Guardar encima",
   "657414164445a742": "Volver a abrir el skill",
   "cbc8c349c33c0b8b": "Más",
@@ -15788,13 +15790,29 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " espera tu elección: recuperar sus ajustes antiguos o empezar de cero."
+  ],
+  "0d72e326d5f84eb0": [
+    "Los ajustes antiguos de ",
+    ["name"],
+    " cambiaron otra vez desde que los viste. Revísalos de nuevo."
+  ],
   "d70b4159cda5342e": "Ponle un nombre al bot.",
   "15d0d352573f3830": "Los cambios se guardan mientras escribes.",
+  "bdb121c40129e804": [
+    "Los ajustes antiguos de ",
+    ["name"],
+    " cambiaron desde que Yunoo intentó recuperarlos, quizá por el propio bot. Sigue en Supervisado, sin proyecto ni skill compartida, hasta que decidas."
+  ],
   "626440f0828cd61b": [
     "Yunoo no encontró los ajustes de ",
     ["name"],
     ". Vuelve a empezar en Supervisado, sin proyecto ni skill compartida."
   ],
+  "66ec9b2e1d23d749": "Empezar de cero",
+  "41f776882fc442a0": "Recuperar los ajustes antiguos",
   "9fe3434a9900a0b3": "Revisar sus ajustes",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nombre",
@@ -15805,6 +15823,23 @@
   "53f9c8e2d790a3a5": "Trabajo",
   "9a7160012020a576": "Memoria",
   "49acdb7e15af8e7b": "Peligro",
+  "a28b01290eb508cb": ["¿Recuperar los ajustes antiguos de ", ["name"], "?"],
+  "155dc245f34698e6": [
+    "Su bot.json ya no se puede leer. ",
+    ["name"],
+    " solo puede empezar de cero: Supervisado, sin proyecto ni skill compartida."
+  ],
+  "f3aaa5391eda5dd6": ["Quizá el bot los cambió él mismo. ", ["name"], " tendría:"],
+  "86e8c15cc15ae18c": "Fusiona solo: sí",
+  "ac46005e72928901": "Fusiona solo: no",
+  "5d469f9dbd386428": "Proyectos: ninguno",
+  "caa143954fc2e495": "Skills: ninguna",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "2b7023d54bd020f5": "Modelo: predeterminado",
+  "9133aab202ae40be": ["Modelo: ", ["model"]],
+  "c92f7f9c0681c9df": "Esfuerzo: predeterminado",
+  "61d13ac1c3d4e03d": ["Esfuerzo: ", ["effort"]],
+  "cd6c6e3669ad8810": "Recuperarlos",
   "cf96fff9177f91b2": [
     "Quién es ",
     ["name"],

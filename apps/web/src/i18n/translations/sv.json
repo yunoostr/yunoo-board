@@ -8805,6 +8805,7 @@
   "f5c16cd98e84eec0": "Kasta det här utkastet?\nStäng fönstret i stället för att behålla det och fortsätta från Ateljén.",
   "70f8420ffdcd45fe": "Stäng utan att spara?\nDina ändringar går förlorade.",
   "18865ce4acde83e9": "Det gick inte att spara.",
+  "1cee5ef274a8967a": [["name"], " väntar på ditt beslut om de gamla inställningarna."],
   "83c92ffe99d8f5cc": "Filen är inte text. Den behålls som den är.",
   "dcab7558d658cb63": "Importera en skill",
   "c3e2b5d19996f2ac": "Skriv en skill",
@@ -8869,6 +8870,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Öppna inställningarna",
   "a78369edda900217": "Spara ändå",
   "657414164445a742": "Öppna skillen igen",
   "cbc8c349c33c0b8b": "Mer",
@@ -15688,13 +15690,29 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " väntar på ditt val: ta över de gamla inställningarna eller börja om."
+  ],
+  "0d72e326d5f84eb0": [
+    "De gamla inställningarna för ",
+    ["name"],
+    " har ändrats igen sedan du såg dem. Titta på dem igen."
+  ],
   "d70b4159cda5342e": "Ge boten ett namn.",
   "15d0d352573f3830": "Ändringar sparas medan du skriver.",
+  "bdb121c40129e804": [
+    "De gamla inställningarna för ",
+    ["name"],
+    " har ändrats sedan Yunoo försökte ta över dem, kanske av boten själv. Den körs som Övervakat, utan projekt och utan delad skill, tills du bestämmer."
+  ],
   "626440f0828cd61b": [
     "Yunoo hittade inte inställningarna för ",
     ["name"],
     ". Boten börjar om som Övervakat, utan projekt och utan delad skill."
   ],
+  "66ec9b2e1d23d749": "Börja om",
+  "41f776882fc442a0": "Ta över de gamla inställningarna",
   "9fe3434a9900a0b3": "Granska inställningarna",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Namn",
@@ -15705,6 +15723,23 @@
   "53f9c8e2d790a3a5": "Arbete",
   "9a7160012020a576": "Minne",
   "49acdb7e15af8e7b": "Fara",
+  "a28b01290eb508cb": ["Ta över de gamla inställningarna för ", ["name"], "?"],
+  "155dc245f34698e6": [
+    "Dess bot.json går inte längre att läsa. ",
+    ["name"],
+    " kan bara börja om: Övervakat, utan projekt och utan delad skill."
+  ],
+  "f3aaa5391eda5dd6": ["Boten kan ha ändrat dem själv. ", ["name"], " skulle få:"],
+  "86e8c15cc15ae18c": "Mergar själv: ja",
+  "ac46005e72928901": "Mergar själv: nej",
+  "5d469f9dbd386428": "Projekt: inga",
+  "caa143954fc2e495": "Skills: inga",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "2b7023d54bd020f5": "Modell: standard",
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "c92f7f9c0681c9df": "Ansträngning: standard",
+  "61d13ac1c3d4e03d": ["Ansträngning: ", ["effort"]],
+  "cd6c6e3669ad8810": "Ta över",
   "cf96fff9177f91b2": [
     "Vem ",
     ["name"],

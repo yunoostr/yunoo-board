@@ -8736,6 +8736,7 @@
   "f5c16cd98e84eec0": "Throw this draft away?\nClose the window instead to keep it and resume it from the Atelier.",
   "70f8420ffdcd45fe": "Close without saving?\nYour changes will be lost.",
   "18865ce4acde83e9": "Could not save.",
+  "1cee5ef274a8967a": [["name"], " waits for your choice about their old settings."],
   "83c92ffe99d8f5cc": "This file is not text. It is kept as it is.",
   "dcab7558d658cb63": "Import a skill",
   "c3e2b5d19996f2ac": "Write a skill",
@@ -8800,6 +8801,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Open their settings",
   "a78369edda900217": "Save over it",
   "657414164445a742": "Reopen the skill",
   "cbc8c349c33c0b8b": "More",
@@ -15596,13 +15598,24 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [["name"], " waits for your choice: take their old settings or start over."],
+  "0d72e326d5f84eb0": [
+    ["name"],
+    "'s old settings changed again since you saw them. Look at them again."
+  ],
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",
+  "bdb121c40129e804": [
+    ["name"],
+    "'s old settings changed since Yunoo tried to take them, maybe by the bot itself. They run on Supervised, with no project and no shared skill, until you decide."
+  ],
   "626440f0828cd61b": [
     "Yunoo did not find ",
     ["name"],
     "'s settings. They start again on Supervised, with no project and no shared skill."
   ],
+  "66ec9b2e1d23d749": "Start over",
+  "41f776882fc442a0": "Take the old settings",
   "9fe3434a9900a0b3": "Review their settings",
   "063404cd5a667474": "Profile",
   "1381f649a54865d2": "Name",
@@ -15613,6 +15626,23 @@
   "53f9c8e2d790a3a5": "Work",
   "9a7160012020a576": "Memory",
   "49acdb7e15af8e7b": "Danger",
+  "a28b01290eb508cb": ["Take ", ["name"], "'s old settings?"],
+  "155dc245f34698e6": [
+    "Their bot.json no longer reads. ",
+    ["name"],
+    " can only start over: Supervised, with no project and no shared skill."
+  ],
+  "f3aaa5391eda5dd6": ["The bot may have changed them itself. ", ["name"], " would get:"],
+  "86e8c15cc15ae18c": "Merges alone: yes",
+  "ac46005e72928901": "Merges alone: no",
+  "5d469f9dbd386428": "Projects: none",
+  "caa143954fc2e495": "Skills: none",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "2b7023d54bd020f5": "Model: default",
+  "9133aab202ae40be": ["Model: ", ["model"]],
+  "c92f7f9c0681c9df": "Effort: default",
+  "61d13ac1c3d4e03d": ["Effort: ", ["effort"]],
+  "cd6c6e3669ad8810": "Take them",
   "cf96fff9177f91b2": [
     "Who ",
     ["name"],

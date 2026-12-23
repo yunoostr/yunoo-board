@@ -1,6 +1,7 @@
 import {
   type Bot,
   type BotFileInvalidError,
+  type BotSettingsDecisionError,
   type BotId,
   BotMainThreadError,
   type BotNotFoundError,
@@ -55,7 +56,10 @@ export class BotMainThread extends Context.Service<
      */
     readonly updateBot: (
       input: BotUpdateInput,
-    ) => Effect.Effect<Bot, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    ) => Effect.Effect<
+      Bot,
+      BotNotFoundError | BotFileInvalidError | BotSettingsDecisionError | BotStorageError
+    >;
   }
 >()("yunoo/bots/BotMainThread") {}
 
