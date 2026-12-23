@@ -125,7 +125,10 @@ function EditorStep(props: {
   const file = draft.files.find((entry) => entry.path === selected) ?? draft.files[0];
   const nameProblem =
     draft.name === ""
-      ? null
+      ? // A folder named without Latin letters gives no name: say what to type.
+        draft.imported
+        ? gt`Give it a name in lowercase Latin letters, digits and dashes, like weekly-changelog.`
+        : null
       : !isSkillName(draft.name)
         ? gt`Use lowercase letters, digits and dashes.`
         : !editing && props.takenNames.includes(draft.name)

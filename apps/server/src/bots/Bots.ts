@@ -1096,10 +1096,10 @@ const make = Effect.gen(function* () {
           ],
           body: file.content,
         });
-        if (edited === undefined) {
-          return yield* new BotSkillRejectedError({ reason: "header-unsafe" });
+        if ("unsafe" in edited) {
+          return yield* new BotSkillRejectedError({ reason: "header-unsafe", key: edited.unsafe });
         }
-        next = new TextEncoder().encode(edited);
+        next = new TextEncoder().encode(edited.text);
       } else if (file.base64 !== true && Option.isSome(oldText)) {
         next = new TextEncoder().encode(withLineEnds(oldText.value, file.content));
       }
