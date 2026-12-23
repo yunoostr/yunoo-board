@@ -79,9 +79,9 @@ A bot's tasks run in a worktree of their own, never in your project's main check
 
 With **Merge risk:low and risk:medium pull requests alone** on, the bot squash-merges a pull request its own thread opened, in the project's repository (a worker or subagent, or a copy of one, never merges alone: its pull request comes to your Inbox), once it is [ready to merge](./inbox.md) and its ticket's issue is labelled `risk:low` or `risk:medium`. Right before the merge, Yunoo reads the issue's labels again from the tracker. The bot then says so in its thread. A pull request an agent linked to the thread, and one the bot fails to merge, come to your Inbox, the second with the reason.
 
-Only you can turn it on, from this page: no tool of the bot changes it. Whether the bot can write its own `bot.json` depends on its permission mode:
+Only you can turn it on, from this page: no tool of the bot changes it, and neither does the bot's folder. Yunoo keeps a bot's permissions, merging alone, projects, skills, model and effort in `~/.yunoo/userdata/bot-settings/<id>.json`, outside the folder the bot works in. Whether the bot can write that file depends on its permission mode:
 
-| Mode                                  | Can the bot write its `bot.json`?                                                                                                                           |
+| Mode                                  | Can the bot change its own settings?                                                                                                                        |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Supervised**, **Auto-accept edits** | Only if you approve that write. Claude and Codex ask before writing outside the thread's folders, and OhMyPi asks before every action.                      |
 | **Auto**                              | Not blocked for sure. On Claude and Codex a model decides whether a write outside the worktree goes through. OhMyPi has no Auto and asks, as in Supervised. |
@@ -101,7 +101,7 @@ When a bot learns a preference, a decision or a lesson, it calls the `remember` 
 
 ### Main chat
 
-Clicking a bot opens its main chat: one thread per bot, that Yunoo creates the first time and opens again on every click after. It runs in `chat/` inside the bot's folder (see [Where it lives](#where-it-lives)), with no project, worktree or branch, on the bot's model, effort and permissions. When you change those on the bot, its main chat takes them too; a mode you pick in the chat yourself stays until then. A change to another provider waits while the main chat is working: the chat keeps its provider and takes the new one at your next change to the bot's model, effort or permissions. Only changes made in the app reach the main chat; editing `bot.json` by hand does not. A bot with no model takes your default model when its provider is Claude, Codex or OhMyPi and is set up and ready, else the first of those that is. The main chat never settles by itself, and its approvals and questions count on the bot's row in the sidebar. An archived main chat comes back when you click the bot. A deleted one, one you gave to another bot or one moved to a project is replaced by a new, empty one.
+Clicking a bot opens its main chat: one thread per bot, that Yunoo creates the first time and opens again on every click after. It runs in `chat/` inside the bot's folder (see [Where it lives](#where-it-lives)), with no project, worktree or branch, on the bot's model, effort and permissions. When you change those on the bot, its main chat takes them too; a mode you pick in the chat yourself stays until then. A change to another provider waits while the main chat is working: the chat keeps its provider and takes the new one at your next change to the bot's model, effort or permissions. Only changes made in the app reach the main chat; editing a file by hand does not. A bot with no model takes your default model when its provider is Claude, Codex or OhMyPi and is set up and ready, else the first of those that is. The main chat never settles by itself, and its approvals and questions count on the bot's row in the sidebar. An archived main chat comes back when you click the bot. A deleted one, one you gave to another bot or one moved to a project is replaced by a new, empty one.
 
 The main chat hands the work out. For a request that takes real work, the bot splits it and starts a thread for each piece with `create_threads`, without asking first. Each thread it started shows on its card in the chat with its status, and a **Stop** button while it runs. When one of them waits for you, a line comes back to the main chat (_is waiting for you_) with **Reply**, and the bot wakes up to tell you. When it fails, or finishes with nothing left to do (no message waiting, no task or command still at work), a line comes back too (_failed_, _finished_) with **Open**. A thread reports one finish or failure for each time the main chat hands it work: when the main chat starts it, and each time it writes to it again. What else happens in the thread (your own messages there, answers to its questions, approvals, and automatic wakes such as a pull request watch or a scheduled task) can delay that report but neither sends another nor cancels it. One exception: a thread that failed on a usage limit and resumes on its own once the limit resets reports again when that resumed work ends, so the bot learns it finished. A thread you stop sends nothing back, and nothing goes to an archived main chat. A question answered before the bot got to it no longer wakes it, and its line then reads _was waiting for you_. Threads the bot starts with `yunoo_thread_launch`, in one of its projects, do not report to the main chat yet. A copy or a side chat of one of its threads reports only if the main chat wrote in it, so the ones you make send nothing back.
 
@@ -111,7 +111,7 @@ A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
 
 ```text
 ~/.yunoo/bots/arthur/
-  bot.json     name, role, picture, model, permissions, projects, skills, mergesAlone, mainThreadId
+  bot.json     name, role, picture, mainThreadId, and a copy of the settings for older versions
   SOUL.md      the instructions
   MEMORY.md    the index of the notes
   memory/      one file per note
@@ -119,9 +119,16 @@ A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
   chat/        where its main chat runs
 ```
 
-`mergesAlone`, false unless set, lets the bot's ready pull requests on `risk:low` or `risk:medium` issues skip your [Inbox](./inbox.md). The app has no setting for it yet.
+The settings themselves live in `~/.yunoo/userdata/bot-settings/<id>.json`. The copy in `bot.json` is for an older version of Yunoo, should you go back to one: this version never reads it, so editing it changes nothing.
 
-Deleting a bot moves its folder to `.trash/` in the same place, so nothing is erased. A folder whose `bot.json` can't be read is listed as broken and the other bots still load.
+When this version first starts, it takes each bot's settings from its `bot.json`. A bot it can't take then (a `bot.json` that doesn't read, a settings file that can't be written) is taken at a later start, and until then it runs as below, with its app rights kept for when it is taken. After that:
+
+- A bot folder without a settings file, such as one you put back from `.trash/` or copy from another computer, runs on the most cautious settings: Supervised, no merging alone, no project, no shared skill, the default model. Nothing is saved until you change one of its settings, and its page says so until then.
+- A settings file that can't be read gives the same cautious settings and the same notice. When you change a setting, Yunoo keeps the damaged file beside the new one, named `<id>.json.damaged-<date>`.
+- At each start, the settings of a bot whose folder is gone are set aside (`<id>.json.orphan-<date>`), so a folder made later under the same name doesn't take them. Nothing is set aside when the whole `bots` folder is missing, as on a disk that isn't plugged in.
+- Settings you change in an older version of Yunoo, after going back to it, are not taken when you return to this one.
+
+Deleting a bot moves its folder to `.trash/` in the same place, so nothing is erased, then removes its settings file. A folder whose `bot.json` can't be read is listed as broken and the other bots still load.
 
 ## Automations
 

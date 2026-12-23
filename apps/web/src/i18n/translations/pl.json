@@ -17021,6 +17021,12 @@
   ],
   "d70b4159cda5342e": "Nadaj botowi nazwę.",
   "15d0d352573f3830": "Zmiany zapisują się w trakcie pisania.",
+  "626440f0828cd61b": [
+    "Yunoo nie znalazł ustawień bota ",
+    ["name"],
+    ". Zaczyna od nowa jako Nadzorowany, bez projektu i wspólnego skilla."
+  ],
+  "9fe3434a9900a0b3": "Przejrzyj ustawienia",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nazwa",
   "cded8c830f65d560": "Jego imię, widoczne na pasku bocznym i w wątkach.",

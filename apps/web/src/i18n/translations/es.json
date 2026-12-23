@@ -15713,6 +15713,12 @@
   ],
   "d70b4159cda5342e": "Ponle un nombre al bot.",
   "15d0d352573f3830": "Los cambios se guardan mientras escribes.",
+  "626440f0828cd61b": [
+    "Yunoo no encontró los ajustes de ",
+    ["name"],
+    ". Vuelve a empezar en Supervisado, sin proyecto ni skill compartida."
+  ],
+  "9fe3434a9900a0b3": "Revisar sus ajustes",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nombre",
   "cded8c830f65d560": "Su nombre de pila, que se muestra en la barra lateral y en los hilos.",

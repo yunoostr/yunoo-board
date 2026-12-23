@@ -15521,6 +15521,12 @@
   ],
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",
+  "626440f0828cd61b": [
+    "Yunoo did not find ",
+    ["name"],
+    "'s settings. They start again on Supervised, with no project and no shared skill."
+  ],
+  "9fe3434a9900a0b3": "Review their settings",
   "063404cd5a667474": "Profile",
   "1381f649a54865d2": "Name",
   "cded8c830f65d560": "Their first name, shown in the sidebar and in threads.",
