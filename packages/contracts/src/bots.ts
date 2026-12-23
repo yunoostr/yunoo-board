@@ -240,14 +240,17 @@ export const SKILL_CATEGORIES = [
 export const SkillCategory = Schema.Literals(SKILL_CATEGORIES);
 export type SkillCategory = typeof SkillCategory.Type;
 
-/** One SKILL.md of a name; `botId` names the bot whose `skills/` folder holds it, which always has it. */
+/**
+ * One SKILL.md of a name; `botId` names the bot whose `skills/` folder holds it, which always has it.
+ * `description` is left out when it is the entry's.
+ */
 export const SkillVersion = Schema.Struct({
   path: Schema.String,
   source: Schema.Literals(BOT_SKILL_SOURCES),
   origin: Schema.String,
-  description: Schema.String,
+  description: Schema.optional(Schema.String),
   botId: Schema.optional(BotId),
-  /** The header does not parse: the folder name stands for the name and the description is empty. */
+  /** The header does not parse or the file cannot be read: the folder name stands for the name. */
   broken: Schema.optional(Schema.Boolean),
 });
 export type SkillVersion = typeof SkillVersion.Type;

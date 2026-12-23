@@ -684,12 +684,14 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           ],
         );
         assert.deepStrictEqual(entry("tdd")?.botIds, [reviewer.id]);
+        // A version's description is sent only when it differs from the entry's.
+        assert.isFalse(entry("tdd")?.versions.some((version) => "description" in version));
         assert.deepStrictEqual(entry("notes")?.versions[0]?.botId, writer.id);
         assert.deepStrictEqual(entry("notes")?.botIds, [writer.id]);
         assert.deepStrictEqual(entry("shop:lint")?.versions[0]?.origin, "plugin");
         assert.deepStrictEqual(entry("shop:lint")?.botIds, [reviewer.id]);
-        // A bot's sheet lists the plugin skill, and Claude Code finds it without a path.
-        assert.isTrue(
+        // Plugins are in the library only: a bot's sheet and its tasks stay as they were.
+        assert.isFalse(
           (yield* bots.listSkills({ id: reviewer.id, projectRoots: [] })).some(
             (skill) => skill.name === "shop:lint",
           ),
@@ -699,25 +701,54 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("lists a skill whose header does not parse, and says so", () =>
+  it.effect("lists a torn header, an odd and an unreadable SKILL.md as broken, and the rest", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
-      yield* writeSkill(home, ".agents/skills", "fine");
-      yield* fs.makeDirectory(path.join(home, ".agents", "skills", "torn"), { recursive: true });
-      yield* fs.writeFileString(
-        path.join(home, ".agents", "skills", "torn", "SKILL.md"),
-        "---\nname: [torn\ndescription: {\n---\n",
-      );
+      const skills = path.join(home, ".agents", "skills");
+      const write = (name: string, text: string) =>
+        Effect.gen(function* () {
+          yield* fs.makeDirectory(path.join(skills, name), { recursive: true });
+          yield* fs.writeFileString(path.join(skills, name, "SKILL.md"), text);
+        });
+      yield* write("fine", "---\nname: fine\n---\n");
+      yield* write("torn", "---\nname: [torn\ndescription: {\n---\n");
+      // A description of the wrong type leaves the name in place.
+      yield* write("half", "---\nname: halved\ndescription: [1, 2]\n---\n");
+      yield* write("long", `---\ndescription: ${"a".repeat(1000)}\n---\n`);
+      // Windows ignores the mode, and root reads a locked file anyway.
+      const locks =
+        (yield* HostProcess.Platform) !== "win32" && (yield* HostProcess.Username) !== "root";
+      if (locks) {
+        yield* write("locked", "---\nname: locked\n---\n");
+        yield* fs.chmod(path.join(skills, "locked", "SKILL.md"), 0o000);
+      }
+      // Not a regular file, as a named pipe is not: it is never opened.
+      yield* fs.makeDirectory(path.join(skills, "odd", "SKILL.md"), { recursive: true });
       yield* Effect.gen(function* () {
-        const library = yield* (yield* Bots.Bots).skillLibrary({ projectRoots: [] });
+        const bots = yield* Bots.Bots;
+        const library = yield* bots.skillLibrary({ projectRoots: [] });
         assert.deepStrictEqual(
-          library.map(({ name, versions }) => ({ name, broken: versions[0]?.broken })),
+          library.map(({ name, description, versions }) => ({
+            name,
+            length: description.length,
+            broken: versions[0]?.broken,
+          })),
           [
-            { name: "fine", broken: undefined },
-            { name: "torn", broken: true },
+            { name: "fine", length: 0, broken: undefined },
+            { name: "halved", length: 0, broken: undefined },
+            ...(locks ? [{ name: "locked", length: 0, broken: true }] : []),
+            { name: "long", length: 300, broken: undefined },
+            { name: "odd", length: 0, broken: true },
+            { name: "torn", length: 0, broken: true },
           ],
+        );
+        // A bot's sheet lists what it listed before: the readable ones.
+        const bot = yield* bots.create({ name: "Arthur" });
+        assert.deepStrictEqual(
+          (yield* bots.listSkills({ id: bot.id, projectRoots: [] })).map((skill) => skill.name),
+          ["fine", "halved", "long", "torn"],
         );
       }).pipe(Effect.provide(layerBotsAt(home)));
     }).pipe(Effect.scoped),

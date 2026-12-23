@@ -3,27 +3,39 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { parse as parseYaml } from "yaml";
 
-const Frontmatter = Schema.Struct({
-  name: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.String),
-  category: Schema.optional(Schema.String),
-});
-const decodeFrontmatter = Schema.decodeUnknownOption(Frontmatter);
+// Decoding: a header is any YAML; each field is taken on its own when it is a string.
+const HeaderFields = Schema.Record(Schema.String, Schema.Unknown);
+const decodeHeaderFields = Schema.decodeUnknownOption(HeaderFields);
+
+export interface SkillFrontmatter {
+  readonly name?: string;
+  readonly description?: string;
+  readonly category?: string;
+  /** The header opens but does not parse, or does not close. */
+  readonly broken?: true;
+}
 
 /**
- * The `name`, `description` and `category` of a SKILL.md header. A missing header reads empty; a
- * header that does not parse reads empty too, with `broken`.
+ * The `name`, `description` and `category` of a SKILL.md header. A missing header reads empty. A
+ * field of another type is left out while the others are kept.
  */
-export const readSkillFrontmatter = (
-  text: string,
-): typeof Frontmatter.Type & { readonly broken?: true } => {
+export const readSkillFrontmatter = (text: string): SkillFrontmatter => {
+  if (!/^---\r?\n/.test(text)) return {};
   const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
-  if (header === undefined) return {};
+  if (header === undefined) return { broken: true };
+  let parsed;
   try {
-    return Option.getOrElse(decodeFrontmatter(parseYaml(header)), () => ({ broken: true }));
+    parsed = parseYaml(header);
   } catch {
     return { broken: true };
   }
+  const fields = decodeHeaderFields(parsed);
+  if (Option.isNone(fields)) return { broken: true };
+  const field = (key: string) => {
+    const value = fields.value[key];
+    return typeof value === "string" ? { [key]: value } : {};
+  };
+  return { ...field("name"), ...field("description"), ...field("category") };
 };
 
 export const skillMarkdown = (name: string, description: string) =>

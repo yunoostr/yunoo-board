@@ -78,6 +78,9 @@ const PROJECT_SKILL_ROOTS: ReadonlyArray<readonly [string, BotSkillOrigin]> = [
   [".omp", "project"],
 ];
 const SKILL_FILE = "SKILL.md";
+/** A SKILL.md header is read from this many first bytes; the list never reads a whole file. */
+const SKILL_HEADER_BYTES = 16 * 1024;
+const SKILL_DESCRIPTION_MAX = 300;
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
 const encodeBot = Schema.encodeSync(Bot);
@@ -186,7 +189,10 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 /** A SKILL.md as read from its folder, with what the library needs beyond `BotSkill`. */
 interface FoundSkill extends SkillVersion {
   readonly name: string;
+  readonly description: string;
   readonly declaredCategory?: string;
+  /** The SKILL.md is there but is not a regular file, or cannot be read. */
+  readonly unreadable?: true;
 }
 
 /** What a bot's task needs from its folder. */
@@ -511,23 +517,51 @@ const make = Effect.gen(function* () {
     const found = yield* Effect.forEach(
       entries.filter((entry) => !entry.startsWith(".")).toSorted(),
       (entry) =>
-        fs.readFileString(path.join(dir, entry, SKILL_FILE)).pipe(
-          Effect.map((text): FoundSkill => {
-            const header = readSkillFrontmatter(text);
-            const declared = header.name?.trim() ?? "";
-            return {
-              name: source === "bot" || declared === "" ? entry : declared,
-              description: header.description?.trim() ?? "",
-              path: path.join(dir, entry, SKILL_FILE),
-              source,
-              origin,
-              ...(botId === undefined ? {} : { botId }),
-              ...(header.broken ? { broken: true } : {}),
-              ...(header.category === undefined ? {} : { declaredCategory: header.category }),
-            };
-          }),
-          Effect.option,
-        ),
+        Effect.gen(function* () {
+          const file = path.join(dir, entry, SKILL_FILE);
+          // Stat first: opening a named pipe would wait for a writer forever.
+          const info = yield* fs.stat(file).pipe(Effect.option);
+          if (Option.isNone(info)) return Option.none<FoundSkill>();
+          const base = {
+            path: file,
+            source,
+            origin,
+            ...(botId === undefined ? {} : { botId }),
+          };
+          const text =
+            info.value.type === "File"
+              ? yield* Effect.scoped(
+                  fs
+                    .open(file)
+                    .pipe(Effect.flatMap((handle) => handle.readAlloc(SKILL_HEADER_BYTES))),
+                ).pipe(
+                  Effect.map((bytes) =>
+                    Option.some(
+                      new TextDecoder().decode(Option.getOrElse(bytes, () => new Uint8Array())),
+                    ),
+                  ),
+                  Effect.orElseSucceed(() => Option.none<string>()),
+                )
+              : Option.none<string>();
+          if (Option.isNone(text)) {
+            return Option.some<FoundSkill>({
+              ...base,
+              name: entry,
+              description: "",
+              broken: true,
+              unreadable: true,
+            });
+          }
+          const header = readSkillFrontmatter(text.value);
+          const declared = header.name?.trim() ?? "";
+          return Option.some<FoundSkill>({
+            ...base,
+            name: source === "bot" || declared === "" ? entry : declared,
+            description: (header.description?.trim() ?? "").slice(0, SKILL_DESCRIPTION_MAX),
+            ...(header.broken ? { broken: true } : {}),
+            ...(header.category === undefined ? {} : { declaredCategory: header.category }),
+          });
+        }),
       { concurrency: 16 },
     );
     return found.flatMap((skill) => Option.toArray(skill));
@@ -553,7 +587,9 @@ const make = Effect.gen(function* () {
     ];
     // Skills are switched on by name, so a name listed in several folders shows once.
     const seen = new Set<string>();
-    return found.filter((skill) => !seen.has(skill.name) && seen.add(skill.name)).map(toBotSkill);
+    return found
+      .filter((skill) => !skill.unreadable && !seen.has(skill.name) && seen.add(skill.name))
+      .map(toBotSkill);
   });
 
   const projectSkills = (
@@ -594,11 +630,10 @@ const make = Effect.gen(function* () {
     Effect.provideService(HostProcess.HomeDirectory, home),
   );
 
-  /** `~/.claude` and its plugins first, then the folders of the other tools. */
+  /** `~/.claude` first, then the folders of the other tools. */
   const homeSkills = Effect.gen(function* () {
     return [
       ...(yield* scanSkills(path.join(claudeConfigDir(), SKILLS_DIR), "claude", "claude")),
-      ...(yield* pluginSkills),
       ...(yield* Effect.forEach(HOME_SKILL_ROOTS, ([dir, origin]) =>
         scanSkills(path.join(home, dir, SKILLS_DIR), "claude", origin),
       )).flat(),
@@ -617,7 +652,7 @@ const make = Effect.gen(function* () {
     projectRoots,
   }) {
     const { bots } = yield* list;
-    const [own, machine, projects, chosen] = yield* Effect.all(
+    const [own, machine, plugins, projects, chosen] = yield* Effect.all(
       [
         Effect.forEach(
           bots,
@@ -625,13 +660,18 @@ const make = Effect.gen(function* () {
           { concurrency: 8 },
         ),
         homeSkills,
+        pluginSkills,
         projectSkills(projectRoots, PROJECT_SKILL_ROOTS),
         chosenCategories,
       ],
       { concurrency: "unbounded" },
     );
     const byName = new Map<string, Array<FoundSkill>>();
-    for (const skill of [...own.flat(), ...machine, ...projects]) {
+    const [home, others] = [
+      machine.filter((skill) => skill.origin === "claude"),
+      machine.filter((skill) => skill.origin !== "claude"),
+    ];
+    for (const skill of [...own.flat(), ...home, ...plugins, ...others, ...projects]) {
       byName.set(skill.name, [...(byName.get(skill.name) ?? []), skill]);
     }
     return [...byName].map(([name, found]): SkillLibraryEntry => {
@@ -646,7 +686,15 @@ const make = Effect.gen(function* () {
           chosen: chosen[name],
           declared: found.find((skill) => skill.declaredCategory !== undefined)?.declaredCategory,
         }),
-        versions: found.map(({ name: _name, declaredCategory: _category, ...version }) => version),
+        versions: found.map(
+          ({
+            name: _name,
+            declaredCategory: _category,
+            unreadable: _unreadable,
+            description,
+            ...version
+          }) => (description === first.description ? version : { ...version, description }),
+        ),
         botIds: bots
           .filter((bot) => owners.includes(bot.id) || bot.skills.includes(name))
           .map((bot) => bot.id),
@@ -816,16 +864,14 @@ const make = Effect.gen(function* () {
       const known = new Set([
         ...skills.map((skill) => skill.name),
         ...(yield* homeSkills)
-          .filter((skill) => skill.origin === "claude" || skill.origin === "plugin")
+          .filter((skill) => skill.origin === "claude")
           .map((skill) => skill.name),
         ...(yield* projectSkills(projectRoots, [[".claude", "project"]])).map(
           (skill) => skill.name,
         ),
       ]);
       const others = [
-        ...(yield* homeSkills).filter(
-          (skill) => skill.origin !== "claude" && skill.origin !== "plugin",
-        ),
+        ...(yield* homeSkills).filter((skill) => skill.origin !== "claude"),
         ...(yield* projectSkills(
           projectRoots,
           PROJECT_SKILL_ROOTS.filter(([dir]) => dir !== ".claude"),
