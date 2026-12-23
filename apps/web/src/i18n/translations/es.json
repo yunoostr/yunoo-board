@@ -8807,9 +8807,14 @@
   "cb235bb7261a1687": "Una carpeta con un archivo SKILL.md y lo que usa.",
   "530f9dd366662989": "Suelte la carpeta aquí",
   "c647474ebb5e8958": "Elegir una carpeta",
+  "c1fd0e57c22529a3": "No se pudo enviar.",
   "2106c6c828226506": "Pedir un cambio",
+  "0c74d1bfbb308dbd": "Responder",
   "ce3ab78c217d6376": ["Pide un cambio a ", ["name"]],
+  "dea2502f06f15321": ["Responde a ", ["name"]],
   "3c1b66a2c683daa3": "Enviar",
+  "ee2e4562ff3c6874": "En espera",
+  "0be6b2546df12f66": "Detener",
   "5f0b99b28452e27f": [
     {
       "i": 1,
@@ -8836,6 +8841,11 @@
         "other": [["count"], " bots elegidos"]
       }
     ]
+  ],
+  "d1f7fb86eb6d81b8": [
+    "El hilo de ",
+    ["name"],
+    " no se detiene. El borrador se conserva; inténtalo de nuevo en un momento."
   ],
   "f5c16cd98e84eec0": "¿Descartar este borrador?\nCierra la ventana en su lugar para conservarlo y retomarlo desde el Atelier.",
   "70f8420ffdcd45fe": "¿Cerrar sin guardar?\nSus cambios se perderán.",
@@ -8878,7 +8888,6 @@
     },
     " está escribiendo. Los campos se liberan cuando termine."
   ],
-  "0be6b2546df12f66": "Detener",
   "d4938db4bc24955d": [
     {
       "i": 1,

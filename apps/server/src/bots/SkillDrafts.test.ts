@@ -167,6 +167,31 @@ it.effect("writes a draft in a thread of its own, and tries it supervised in a p
     );
     assert.include(trial.initialMessage?.text, `/bots/hugo/skill-drafts/${draft.id}/SKILL.md`);
 
+    // "Try it" twice at once, as a double click: the trial running stays the only one.
+    const twice = yield* Effect.all(
+      [
+        service.try({ botId: hugo, id: draft.id, projectId: shop }),
+        service.try({ botId: hugo, id: draft.id, projectId: shop }),
+      ],
+      { concurrency: "unbounded" },
+    );
+    assert.deepStrictEqual(
+      twice.map((entry) => entry.trial?.threadId),
+      [tried.trial?.threadId, tried.trial?.threadId],
+    );
+    assert.strictEqual(test.launches.length, 2);
+    // A name that will not do is refused before the trial running is touched.
+    test.drafts.set(draft.id, { ...test.drafts.get(draft.id)!, name: "Change Log" });
+    const misnamed = yield* service
+      .try({ botId: hugo, id: draft.id, projectId: shop })
+      .pipe(Effect.flip);
+    assert.strictEqual(misnamed._tag, "SkillDraftThreadError");
+    assert.deepStrictEqual(
+      [test.commands.length, test.drafts.get(draft.id)?.trial],
+      [0, tried.trial],
+    );
+    test.drafts.set(draft.id, { ...test.drafts.get(draft.id)!, name: "changelog" });
+
     // Closing the trial stops its thread and archives it.
     const ended = yield* service.endTrial({ botId: hugo, id: draft.id });
     assert.isUndefined(ended.trial);

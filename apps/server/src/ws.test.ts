@@ -5050,6 +5050,7 @@ it.effect.each([
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(Bots.Bots)({
+        skillDraftThread: () => Effect.succeed(null),
         remove: (id) =>
           id === "arthur"
             ? Effect.sync(() => void calls.push(`remove:${id}`))
@@ -5557,6 +5558,7 @@ const launchAsBot = (options: {
         getProviders: Effect.succeed(options.providers),
       }),
       Layer.mock(Bots.Bots)({
+        skillDraftThread: () => Effect.succeed(null),
         get: (id) => Effect.succeed({ ...arthur, id, instructions: "", folder: "/bots/arthur" }),
         update: (input) =>
           Effect.sync(() => {

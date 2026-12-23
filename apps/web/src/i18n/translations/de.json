@@ -8857,9 +8857,14 @@
   "cb235bb7261a1687": "Ein Ordner mit einer SKILL.md-Datei und allem, was sie nutzt.",
   "530f9dd366662989": "Ordner hier ablegen",
   "c647474ebb5e8958": "Ordner auswählen",
+  "c1fd0e57c22529a3": "Das hat nicht geklappt.",
   "2106c6c828226506": "Eine Änderung erbitten",
+  "0c74d1bfbb308dbd": "Antworten",
   "ce3ab78c217d6376": [["name"], " um eine Änderung bitten"],
+  "dea2502f06f15321": ["Antworten Sie ", ["name"]],
   "3c1b66a2c683daa3": "Senden",
+  "ee2e4562ff3c6874": "Wartet",
+  "0be6b2546df12f66": "Stoppen",
   "5f0b99b28452e27f": [
     {
       "i": 1,
@@ -8886,6 +8891,11 @@
         "other": [["count"], " Bots ausgewählt"]
       }
     ]
+  ],
+  "d1f7fb86eb6d81b8": [
+    "Der Thread von ",
+    ["name"],
+    " lässt sich nicht stoppen. Der Entwurf bleibt erhalten; versuchen Sie es gleich noch einmal."
   ],
   "f5c16cd98e84eec0": "Diesen Entwurf verwerfen?\nSchließen Sie stattdessen das Fenster, um ihn zu behalten und im Atelier fortzusetzen.",
   "70f8420ffdcd45fe": "Ohne Speichern schließen?\nIhre Änderungen gehen verloren.",
@@ -8930,7 +8940,6 @@
     },
     " schreibt. Die Felder werden frei, sobald er fertig ist."
   ],
-  "0be6b2546df12f66": "Stoppen",
   "d4938db4bc24955d": [
     {
       "i": 1,

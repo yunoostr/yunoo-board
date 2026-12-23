@@ -8693,9 +8693,14 @@
   "cb235bb7261a1687": "A folder with a SKILL.md file, and what it uses.",
   "530f9dd366662989": "Drop the folder here",
   "c647474ebb5e8958": "Choose a folder",
+  "c1fd0e57c22529a3": "It did not go.",
   "2106c6c828226506": "Ask for a change",
+  "0c74d1bfbb308dbd": "Answer",
   "ce3ab78c217d6376": ["Ask ", ["name"], " for a change"],
+  "dea2502f06f15321": ["Answer ", ["name"]],
   "3c1b66a2c683daa3": "Send",
+  "ee2e4562ff3c6874": "Waiting",
+  "0be6b2546df12f66": "Stop",
   "5f0b99b28452e27f": [
     {
       "i": 1,
@@ -8722,6 +8727,11 @@
         "other": [["count"], " bots chosen"]
       }
     ]
+  ],
+  "d1f7fb86eb6d81b8": [
+    "The thread of ",
+    ["name"],
+    " would not stop. The draft is kept; try again in a moment."
   ],
   "f5c16cd98e84eec0": "Throw this draft away?\nClose the window instead to keep it and resume it from the Atelier.",
   "70f8420ffdcd45fe": "Close without saving?\nYour changes will be lost.",
@@ -8764,7 +8774,6 @@
     },
     " is writing. The fields free up when it is done."
   ],
-  "0be6b2546df12f66": "Stop",
   "d4938db4bc24955d": [
     {
       "i": 1,

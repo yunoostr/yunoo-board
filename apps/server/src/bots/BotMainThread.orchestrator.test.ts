@@ -91,6 +91,7 @@ const layerTest = BotMainThread.layer.pipe(
     Layer.mergeAll(
       layerThreads,
       Layer.mock(Bots.Bots)({
+        skillDraftThread: () => Effect.succeed(null),
         get: () => Effect.sync(() => bot),
         update: (input) =>
           Effect.sync(() => {

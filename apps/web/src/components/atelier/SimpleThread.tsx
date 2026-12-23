@@ -1,71 +1,174 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
-import { T, useGT, Var } from "gt-react";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { threadRuntimeIsActive } from "@yunoo/client-runtime/state/models";
+import {
+  buildPendingUserInputAnswers,
+  setPendingUserInputCustomAnswer,
+  togglePendingUserInputOptionSelection,
+  type PendingUserInputDraftAnswer,
+} from "@yunoo/client-runtime/state/pending-user-input";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import type { Bot, EnvironmentId, MessageId, ScopedThreadRef } from "@yunoo/contracts";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { SendHorizontalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { newMessageId } from "~/lib/utils";
+import { derivePendingUserInputProgress } from "~/pendingUserInput";
+import { derivePendingUserInputs } from "~/session-logic";
 import { useThreadShell, useThreadVisibleTurnItems } from "~/state/entities";
 import { environmentThreadDetails, threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import ChatMarkdown from "../ChatMarkdown";
 import { ChildApproval } from "../chat/ChildThreadApprovals";
+import { ComposerPendingUserInputPanel } from "../chat/ComposerPendingUserInputPanel";
+import { ThreadErrorBanner } from "../chat/ThreadErrorBanner";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupInput } from "../ui/input-group";
 
 /** The line that asks the bot for a change, which the window's Send button submits too. */
 export const SKILL_CHAT_FORM = "skill-chat";
 
+type Answers = {
+  readonly requestId: string;
+  readonly drafts: Record<string, PendingUserInputDraftAnswer>;
+  readonly index: number;
+};
+
 /**
- * A bot's thread as a short conversation: its messages beside its face, the user's in bubbles, and
- * the approvals it waits on. The thread itself is the real one; only what shows is less. With
- * `reply`, a line to ask the bot for a change; a trial shows its result and approvals only.
+ * A bot's thread as a short conversation: its messages beside its face, the user's in bubbles, the
+ * approvals and questions it waits on, and what stopped it. The thread itself is the real one;
+ * only what shows is less. With `reply`, a line to ask the bot for a change; a trial takes no
+ * message, only the answers to its questions.
  */
 export function SimpleThread(props: {
   readonly environmentId: EnvironmentId;
   readonly threadRef: ScopedThreadRef;
   readonly bot: Bot | undefined;
   readonly reply: boolean;
-  /** Runs before a message goes, as the bot's turn starts with it. */
-  readonly beforeSend?: () => Promise<void>;
+  /** Runs before a message goes, as the bot's turn starts with it; false keeps the message. */
+  readonly beforeSend?: () => Promise<boolean>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const items = useThreadVisibleTurnItems(props.threadRef);
   const shell = useThreadShell(props.threadRef);
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(props.threadRef));
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
+  const interrupt = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
+  const respond = useOrchestrationCommand(threadEnvironment.respondToUserInput, {
+    reportFailure: false,
+  });
+  const dismiss = useAtomCommand(threadEnvironment.dismissUserInput, { reportFailure: false });
   const [draft, setDraft] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  // Sent while the bot works: shown at once, until the thread carries them.
+  const [queued, setQueued] = useState<ReadonlyArray<{ id: MessageId; text: string }>>([]);
+  const [answers, setAnswers] = useState<Answers | null>(null);
+  const [responding, setResponding] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const messages = items
-    .map((entry) => entry.item)
-    .filter(
-      (item) => item.type === "assistant_message" || (props.reply && item.type === "user_message"),
-    );
+  const { threadId } = props.threadRef;
+  const turnItems = items.map((entry) => entry.item);
+  const messages = turnItems.filter(
+    (item) => item.type === "assistant_message" || (props.reply && item.type === "user_message"),
+  );
+  const carried = new Set(
+    turnItems.flatMap((item) => (item.type === "user_message" ? [item.messageId] : [])),
+  );
+  const waiting = queued.filter((message) => !carried.has(message.id));
+  const approvals = pending?.approvals ?? [];
+  const question = derivePendingUserInputs(pending?.userInputs ?? [])[0] ?? null;
+  const drafts =
+    question !== null && answers?.requestId === question.requestId ? answers.drafts : {};
+  const index = question !== null && answers?.requestId === question.requestId ? answers.index : 0;
+  const runtime = shell?.runtime ?? null;
+  const running = threadRuntimeIsActive(runtime);
+  const failure =
+    !running && runtime?.status === "failed" && runtime.lastError !== null
+      ? runtime.lastError
+      : null;
   const last = messages.at(-1);
-  // Grows as messages come and as the last one streams.
-  const tail = `${messages.length}:${last?.type === "assistant_message" ? last.text.length : 0}`;
+  // Grows as messages come, as the last one streams, and as a question or a failure shows.
+  const tail = `${messages.length}:${last?.type === "assistant_message" ? last.text.length : 0}:${waiting.length}:${question?.requestId ?? ""}:${failure ?? ""}`;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the newest message in view as the bot writes
   useEffect(() => {
     if (tail !== "") end.current?.scrollIntoView({ block: "end" });
   }, [tail]);
-  const send = async () => {
-    const text = draft.trim();
-    if (text === "" || shell === null) return;
-    setDraft("");
-    await props.beforeSend?.();
-    await startTurn({
+  const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
+    setProblem(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`It did not go.`);
+
+  const turn = async (text: string) => {
+    if (shell === null) return false;
+    if (props.beforeSend !== undefined && !(await props.beforeSend())) return false;
+    const messageId = newMessageId();
+    setQueued((now) => [...now, { id: messageId, text }]);
+    const result = await startTurn({
       environmentId: props.environmentId,
       input: {
-        threadId: props.threadRef.threadId,
-        message: { messageId: newMessageId(), role: "user", text, attachments: [] },
+        threadId,
+        message: { messageId, role: "user", text, attachments: [] },
         modelSelection: shell.modelSelection,
         runtimeMode: shell.runtimeMode,
         interactionMode: shell.interactionMode,
         createdAt: new Date().toISOString(),
       },
     });
+    if (result._tag === "Success") return true;
+    setQueued((now) => now.filter((message) => message.id !== messageId));
+    failed(result);
+    return false;
   };
+  const answer = async (next: Record<string, PendingUserInputDraftAnswer>) => {
+    if (question === null) return false;
+    const given = buildPendingUserInputAnswers(question.questions, next);
+    if (given === null) return false;
+    setResponding(true);
+    const result = await respond({
+      environmentId: props.environmentId,
+      input: { threadId, requestId: question.requestId, answers: given },
+    });
+    setResponding(false);
+    if (result._tag === "Success") return true;
+    failed(result);
+    return false;
+  };
+  /** The last question takes the answers; an earlier one leads to the next. */
+  const advance = (next: Record<string, PendingUserInputDraftAnswer>) => {
+    if (question === null) return Promise.resolve(false);
+    const progress = derivePendingUserInputProgress(question.questions, next, index);
+    if (progress.isLastQuestion) return answer(next);
+    if (progress.canAdvance) {
+      setAnswers({ requestId: question.requestId, drafts: next, index: index + 1 });
+    }
+    return Promise.resolve(progress.canAdvance);
+  };
+  const send = async () => {
+    const text = draft.trim();
+    if (text === "") return;
+    setProblem(null);
+    let sent: boolean;
+    const asked = question === null ? null : question.questions[index];
+    if (question !== null && asked !== undefined && asked !== null) {
+      const next = {
+        ...drafts,
+        [asked.id]: setPendingUserInputCustomAnswer(asked, drafts[asked.id], text),
+      };
+      setAnswers({ requestId: question.requestId, drafts: next, index });
+      sent = await advance(next);
+    } else {
+      sent = await turn(text);
+    }
+    // What was typed stays when it did not go.
+    if (sent) setDraft("");
+  };
+  const lastRequest = turnItems.findLast((item) => item.type === "user_message");
+  // A trial takes answers only; writing takes a message or an answer.
+  const canType = props.reply || question !== null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-4">
@@ -88,17 +191,90 @@ export function SimpleThread(props: {
             </div>
           ) : null,
         )}
-        {(pending?.approvals ?? []).map((approval) => (
+        {waiting.map((message) => (
+          <div key={message.id} className="ms-16 flex flex-col items-end gap-1 self-end">
+            <div className="rounded-2xl bg-muted px-4 py-3 text-sm whitespace-pre-wrap opacity-70">
+              {message.text}
+            </div>
+            <span className="text-xs text-muted-foreground">
+              <T>Waiting</T>
+            </span>
+          </div>
+        ))}
+        {approvals.map((approval) => (
           <ChildApproval
             key={approval.requestId}
             entry={{ thread: props.threadRef, title: props.bot?.name ?? "", approval }}
           />
         ))}
+        {question === null ? null : (
+          <ComposerPendingUserInputPanel
+            pendingUserInputs={[question]}
+            cwd={undefined}
+            threadRef={props.threadRef}
+            respondingRequestIds={responding ? [question.requestId] : []}
+            answers={drafts}
+            questionIndex={index}
+            onToggleOption={(questionId, value) => {
+              const asked = question.questions.find((entry) => entry.id === questionId);
+              if (asked === undefined) return false;
+              setAnswers({
+                requestId: question.requestId,
+                drafts: {
+                  ...drafts,
+                  [questionId]: togglePendingUserInputOptionSelection(
+                    asked,
+                    drafts[questionId],
+                    value,
+                  ),
+                },
+                index,
+              });
+              return true;
+            }}
+            onAdvance={() => void advance(drafts)}
+            onDismiss={(requestId) =>
+              void dismiss({ environmentId: props.environmentId, input: { threadId, requestId } })
+            }
+          />
+        )}
+        {failure === null ? null : (
+          <div className="flex flex-col items-center gap-2">
+            <ThreadErrorBanner
+              error={failure}
+              errorClass={runtime?.lastErrorClass ?? null}
+              errorCode={runtime?.lastErrorCode ?? null}
+            />
+            {lastRequest === undefined ? null : (
+              <Button size="sm" variant="outline" onClick={() => void turn(lastRequest.text)}>
+                <T>Try again</T>
+              </Button>
+            )}
+          </div>
+        )}
         <div ref={end} />
       </div>
-      {props.reply ? (
+      {problem === null ? null : (
+        <p role="alert" className="pb-2 text-sm text-destructive-foreground">
+          {problem}
+        </p>
+      )}
+      {!props.reply && running ? (
+        <div className="flex justify-end pb-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void interrupt({ environmentId: props.environmentId, input: { threadId } })
+            }
+          >
+            <T>Stop</T>
+          </Button>
+        </div>
+      ) : null}
+      {canType ? (
         <form
-          id={SKILL_CHAT_FORM}
+          id={props.reply ? SKILL_CHAT_FORM : undefined}
           className="pt-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -108,8 +284,12 @@ export function SimpleThread(props: {
           <InputGroup variant="filled" size="xl">
             <InputGroupInput
               value={draft}
-              aria-label={gt`Ask for a change`}
-              placeholder={gt`Ask ${{ name: props.bot?.name ?? "" }} for a change`}
+              aria-label={question === null ? gt`Ask for a change` : gt`Answer`}
+              placeholder={
+                question === null
+                  ? gt`Ask ${{ name: props.bot?.name ?? "" }} for a change`
+                  : gt`Answer ${{ name: props.bot?.name ?? "" }}`
+              }
               onChange={(event) => setDraft(event.currentTarget.value)}
             />
             <Button
@@ -117,14 +297,14 @@ export function SimpleThread(props: {
               size="icon-sm"
               variant="ghost"
               className="me-1"
-              disabled={draft.trim() === ""}
+              disabled={draft.trim() === "" || responding}
               aria-label={gt`Send`}
             >
               <SendHorizontalIcon />
             </Button>
           </InputGroup>
         </form>
-      ) : messages.length === 0 && (pending?.approvals ?? []).length === 0 ? (
+      ) : messages.length === 0 && approvals.length === 0 && failure === null ? (
         <p role="status" className="m-auto text-sm text-muted-foreground">
           <T>
             <Var>{props.bot?.name ?? ""}</Var> is trying it.

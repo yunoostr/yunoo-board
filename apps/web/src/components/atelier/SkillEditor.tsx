@@ -10,6 +10,7 @@ import {
   type EnvironmentId,
   type SkillDraft as BotSkillDraft,
   type SkillFile,
+  SkillDraftThreadError,
 } from "@yunoo/contracts";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -43,6 +44,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SimpleThread, SKILL_CHAT_FORM } from "./SimpleThread";
 
+const isThreadError = Schema.is(SkillDraftThreadError);
 const SKILL_FILE = "SKILL.md";
 const isSkillName = Schema.is(BotSkillName);
 const EMPTY_LAYOUT = { ungrouped: [], groups: [] };
@@ -491,6 +493,8 @@ function useBotDraft(
   );
   const running = threadRuntimeIsActive(shell?.runtime);
   const pendingWrite = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Hand edits not yet in the draft folder; a failed write leaves them waiting.
+  const dirty = useRef(false);
   // The draft as last edited or read, for writes that run after the render that made it.
   const latest = useRef(draft);
   // The folder as last read or written: a write names what changed since.
@@ -503,6 +507,15 @@ function useBotDraft(
       thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
     );
 
+  // Closing a draft stops its threads first; one that would not stop keeps the draft.
+  const stopFailed = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+    const failure = squashAtomCommandFailure(result);
+    if (isThreadError(failure)) {
+      setProblem(
+        gt`The thread of ${{ name: withBot?.botName ?? "" }} would not stop. The draft is kept; try again in a moment.`,
+      );
+    } else failed(result);
+  };
   const reload = async () => {
     if (ref === null) return;
     const result = await read({ environmentId, input: ref });
@@ -518,12 +531,14 @@ function useBotDraft(
       token: result.value.token,
       paths: result.value.files.map((file) => file.path),
     };
+    dirty.current = false;
     setConflict(false);
     setDraft(next);
   };
   /** Writes the hand edits waiting, if any; with `over`, over what the bot wrote meanwhile. */
-  const flush = async (over = false) => {
-    if ((pendingWrite.current === null && !over) || ref === null || base.current === null) return;
+  const flush = async (over = false): Promise<boolean> => {
+    if (ref === null || base.current === null) return false;
+    if (!dirty.current && !over) return true;
     if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
     pendingWrite.current = null;
     const next = latest.current;
@@ -541,8 +556,9 @@ function useBotDraft(
     });
     if (result._tag === "Success") {
       base.current = { token: result.value.token, paths };
+      dirty.current = false;
       setConflict(false);
-      return;
+      return true;
     }
     const failure = squashAtomCommandFailure(result);
     if (
@@ -553,6 +569,7 @@ function useBotDraft(
     ) {
       setConflict(true);
     } else failed(result);
+    return false;
   };
   // Leaving the page or the tab sends what was typed in the last moment too.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens to the page being hidden or left, to send the waiting edits
@@ -698,13 +715,18 @@ function useBotDraft(
     edit: (next: SkillDraft) => {
       setDraft(next);
       latest.current = next;
+      dirty.current = true;
       if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
       pendingWrite.current = setTimeout(() => void flush(), 600);
     },
+    /** False when a thread of the draft would not stop: the draft stays, and the window says so. */
     discard: async () => {
       if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
       pendingWrite.current = null;
-      await discard({ environmentId, input: ref });
+      const result = await discard({ environmentId, input: ref });
+      if (result._tag === "Success") return true;
+      stopFailed(result);
+      return false;
     },
     /** Cancel asks whether to keep the draft; closing the window keeps it. */
     cancel: async (onClose: () => void) => {
@@ -715,8 +737,9 @@ Close the window instead to keep it and resume it from the Atelier.`,
       if (!thrown) return;
       if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
       pendingWrite.current = null;
-      await discard({ environmentId, input: ref });
-      onClose();
+      const result = await discard({ environmentId, input: ref });
+      if (result._tag === "Success") onClose();
+      else stopFailed(result);
     },
   };
 }
@@ -802,8 +825,8 @@ Your changes will be lost.`,
     setPending(false);
     if (result._tag === "Success") {
       library.refresh();
-      // Saved: the draft and its threads go.
-      if (bot !== null) await bot.discard();
+      // Saved: the draft and its threads go. A thread that would not stop keeps the window open.
+      if (bot !== null && !(await bot.discard())) return;
       props.onSaved(draft.name);
       return;
     }
