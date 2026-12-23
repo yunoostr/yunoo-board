@@ -84,14 +84,9 @@ const ANDROID_CARD_TEXT_ROLES = [
 /** Mirrors apps/mobile's mobileThemeVariables.ts Android chrome & card derivation. */
 function applyAndroidThemeVariables(
   variables: MobileThemeVariables,
-  themeId: ThemeId,
   appearance: MobileThemeAppearance,
 ): MobileThemeVariables {
-  const usesDefaultPalette = themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you";
-  const frame = themeColorWithAlpha(
-    variables[usesDefaultPalette ? "--color-row-hover" : "--color-drawer"],
-    1,
-  );
+  const frame = themeColorWithAlpha(variables["--color-drawer"], 1);
   const screen = variables["--color-screen"];
   const groupedCard =
     appearance === "dark"
@@ -114,21 +109,6 @@ function applyAndroidThemeVariables(
       groupedCard,
       appearance === "dark" ? 0.94 : 0.96,
     ),
-  };
-}
-
-/** Mirrors apps/mobile's mobileThemeVariables.ts: the default light sidebar is the grey frame. */
-function applyIosThemeVariables(
-  variables: MobileThemeVariables,
-  themeId: ThemeId,
-  appearance: MobileThemeAppearance,
-): MobileThemeVariables {
-  const usesDefaultPalette = themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you";
-  if (!usesDefaultPalette || appearance !== "light") return variables;
-  return {
-    ...variables,
-    "--color-drawer": themeColorWithAlpha(variables["--color-row-hover"], 1),
-    "--color-drawer-foreground-muted": variables["--color-foreground-muted"],
   };
 }
 
@@ -171,10 +151,10 @@ function buildTheme(themeId: ThemeId, appearance: MobileThemeAppearance) {
   // Material You keeps its palette's own selection roles, as it does in apps/mobile.
   const v =
     Platform.OS !== "android"
-      ? withVisibleSelection(applyIosThemeVariables(resolved, themeId, appearance))
+      ? withVisibleSelection(resolved)
       : themeId === "material-you"
         ? resolved
-        : withVisibleSelection(applyAndroidThemeVariables(resolved, themeId, appearance));
+        : withVisibleSelection(applyAndroidThemeVariables(resolved, appearance));
   return {
     /** Every theme variable, for roles with no name here (the markdown palette). */
     variables: v,

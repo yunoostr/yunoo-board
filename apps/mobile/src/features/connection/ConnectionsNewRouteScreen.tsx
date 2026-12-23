@@ -278,7 +278,7 @@ function PairingForm({
             onScan={handleQrScan}
           />
           <Text className="px-2 text-center text-base leading-normal text-foreground-muted">
-            {gt`Scan the code from ${{ command: "yunoo pair" }} or desktop Connections settings`}
+            {gt`Scan the code from ${{ command: "yunoo pair" }} or desktop Sharing & access settings`}
           </Text>
 
           <View collapsable={false} className="gap-2">

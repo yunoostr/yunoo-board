@@ -5,21 +5,21 @@
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
     <item name="android:enforceNavigationBarContrast">false</item>
-    <item name="android:windowBackground">#F4F4F5</item>
-    <item name="android:colorBackground">#FCFCFC</item>
-    <item name="colorPrimary">#1B4ED8</item>
+    <item name="android:windowBackground">#F5F5F7</item>
+    <item name="android:colorBackground">#FFFFFF</item>
+    <item name="colorPrimary">#2A5CDA</item>
     <item name="colorOnPrimary">#FFFFFF</item>
-    <item name="colorSecondary">#52525B</item>
+    <item name="colorSecondary">#5C5D66</item>
     <item name="colorOnSecondary">#FFFFFF</item>
-    <item name="colorSecondaryContainer">#F4F4F5</item>
-    <item name="colorOnSecondaryContainer">#27272A</item>
-    <item name="colorSurface">#FCFCFC</item>
-    <item name="colorSurfaceContainer">#F4F4F5</item>
-    <item name="colorSurfaceContainerLow">#FAFAFA</item>
-    <item name="colorSurfaceContainerHigh">#F4F4F5</item>
-    <item name="colorOnSurface">#27272A</item>
-    <item name="colorOnSurfaceVariant">#71717B</item>
-    <item name="colorOutline">#E4E4E7</item>
-    <item name="colorOutlineVariant">#E4E4E7</item>
+    <item name="colorSecondaryContainer">#F5F5F7</item>
+    <item name="colorOnSecondaryContainer">#18181C</item>
+    <item name="colorSurface">#FFFFFF</item>
+    <item name="colorSurfaceContainer">#F5F5F7</item>
+    <item name="colorSurfaceContainerLow">#FFFFFF</item>
+    <item name="colorSurfaceContainerHigh">#F5F5F7</item>
+    <item name="colorOnSurface">#18181C</item>
+    <item name="colorOnSurfaceVariant">#5C5D66</item>
+    <item name="colorOutline">#D2D2D9</item>
+    <item name="colorOutlineVariant">#D2D2D9</item>
   </style>
 </resources>

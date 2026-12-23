@@ -2136,9 +2136,9 @@
   "01b45ad6a6f25940": "無効な QR コード",
   "67fd501fd7aa6a46": "スキャンした QR コードを認識できませんでした。",
   "43f4881f5172b3f8": "タップしてスキャン",
-  "fe7ed9a799b19956": [
+  "8249a5452ab51c95": [
     ["command"],
-    " またはデスクトップの接続設定に表示されるコードをスキャンしてください"
+    " またはデスクトップの共有とアクセス設定に表示されるコードをスキャンしてください"
   ],
   "aa07e5e83f9b1045": "または入力",
   "85a52700c61c0ced": "アドレス",
@@ -12470,14 +12470,14 @@
   "bb42a0bfa0e35919": "Welcome to Yunoo",
   "22ace9366175ec44": "Your bots and chats, from your phone.",
   "5818f7ea39f59afc": "Install Tailscale on this phone and on your machine.",
-  "2cf55e39bec767a6": [
-    "On the machine, run ",
+  "dcc0630eae1bfd95": [
+    "マシンで ",
     {
       "t": "Text",
       "i": 1,
       "c": "yunoo pair"
     },
-    " or open Settings → Connections."
+    " を実行するか、設定 → 共有とアクセス を開きます。"
   ],
   "e6643abdb4cd7825": "Scan the QR code that appears.",
   "75848b87c3b78825": "Enter an address",
