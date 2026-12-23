@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { T, useGT, Var } from "gt-react";
-import { ArrowUpIcon } from "lucide-react";
+import { SendHorizontalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { newMessageId } from "~/lib/utils";
@@ -73,7 +73,7 @@ export function SimpleThread(props: {
           item.type === "user_message" ? (
             <div
               key={item.id}
-              className="ms-12 self-end rounded-2xl bg-muted px-4 py-3 text-sm whitespace-pre-wrap"
+              className="ms-16 self-end rounded-2xl bg-muted px-4 py-3 text-sm whitespace-pre-wrap"
             >
               {item.text}
             </div>
@@ -120,7 +120,7 @@ export function SimpleThread(props: {
               disabled={draft.trim() === ""}
               aria-label={gt`Send`}
             >
-              <ArrowUpIcon />
+              <SendHorizontalIcon />
             </Button>
           </InputGroup>
         </form>
