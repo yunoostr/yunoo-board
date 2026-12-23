@@ -567,6 +567,7 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, JiraApi.JiraA
             // Jira filters each assignable page after reading it, so no page shows the list ended.
             assigneeSearch: true,
             truncated: labels.truncated || people.truncated,
+            labelsTruncated: labels.truncated,
           })),
         ),
     };

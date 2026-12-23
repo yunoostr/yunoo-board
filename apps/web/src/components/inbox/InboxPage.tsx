@@ -1,6 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type EnvironmentInboxItem, inboxItemRef } from "@yunoo/client-runtime/state/inbox";
-import type { EnvironmentId } from "@yunoo/contracts";
+import { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -101,7 +101,13 @@ export function InboxPage() {
   }, []);
   const markRead = useAtomCommand(inboxEnvironment.markRead);
   const [tab, setTab] = useState<InboxTab>("needs-you");
-  const [selectedRef, setSelectedRef] = useState<PageRef | null>(null);
+  // A link opens one request, on its machine: it is the one shown first.
+  const opened = useSearch({ strict: false });
+  const [selectedRef, setSelectedRef] = useState<PageRef | null>(() =>
+    opened.env === undefined || opened.item === undefined
+      ? null
+      : { environmentId: EnvironmentId.make(opened.env), id: opened.item },
+  );
   const botFor = ({ environmentId, item }: EnvironmentInboxItem) =>
     item.botId === null
       ? undefined

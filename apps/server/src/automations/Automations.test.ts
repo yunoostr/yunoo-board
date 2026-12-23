@@ -152,6 +152,65 @@ describe("Automations", () => {
     }).pipe(Effect.provide(layerWith(true))),
   );
 
+  it.effect("lists what each one runs, how its last run went, and since when it is paused", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const sql = yield* SqlClient.SqlClient;
+      const created = yield* automations.create({ name: "Tri", graph: LINEAR });
+      yield* automations.publish({ id: created.id, baseVersion: null, revision: 0 });
+      yield* automations.setEnabled({ id: created.id, enabled: true });
+      // The draft starts at a time; what runs still starts by hand.
+      yield* automations.updateDraft({
+        id: created.id,
+        revision: 0,
+        graph: { ...LINEAR, trigger: { type: "interval", every: { amount: 1, unit: "hours" } } },
+      });
+      const run = (id: string, status: string, startedAt: string, detail: string | null) => sql`
+        INSERT INTO workflow_runs (
+          run_id, workflow, version, engine_tag, idempotency_key, title, status, detail,
+          started_at, updated_at, ended_at
+        ) VALUES (
+          ${id}, ${Automations.workflowName(created.id)}, 1, 'tag', ${id}, 'Tri', ${status},
+          ${detail}, ${startedAt}, ${startedAt}, ${startedAt}
+        )
+      `;
+      yield* run("old", "completed", "2026-12-22T09:00:00.000Z", null);
+      yield* run("last", "stopped", "2026-12-23T09:00:00.000Z", "Linear refused the change.");
+      yield* run("turned-down", "skipped", "2026-12-23T10:00:00.000Z", null);
+      // The engine names a step's own parts after it: "sort/intent" is the step "sort".
+      yield* sql`
+        INSERT INTO workflow_steps (run_id, name, kind, status, started_at, ended_at)
+        VALUES ('last', 'sort/intent', 'step', 'failed', '2026-12-23T09:00:00.000Z',
+          '2026-12-23T09:00:00.000Z')
+      `;
+      yield* sql`
+        INSERT INTO automation_schedules (automation_id, trigger_json, next_at)
+        VALUES (${created.id}, '{}', '2026-12-28T08:00:00.000Z')
+      `;
+      const [listed] = (yield* automations.list).automations;
+      assert.strictEqual(listed?.trigger, "manual");
+      assert.deepStrictEqual(listed?.steps, ["condition", "notify"]);
+      assert.deepStrictEqual(listed?.lastRun, {
+        status: "stopped",
+        startedAt: "2026-12-23T09:00:00.000Z",
+        endedAt: "2026-12-23T09:00:00.000Z",
+        detail: "Linear refused the change.",
+        runId: "last",
+        failedStep: "Ranger l'issue",
+      });
+      assert.strictEqual(listed?.nextRunAt, "2026-12-28T08:00:00.000Z");
+      assert.isNull(listed?.pausedAt);
+
+      yield* automations.setEnabled({ id: created.id, enabled: false });
+      const pausedAt = (yield* automations.list).automations[0]?.pausedAt;
+      assert.isString(pausedAt);
+      yield* automations.setEnabled({ id: created.id, enabled: false });
+      assert.strictEqual((yield* automations.list).automations[0]?.pausedAt, pausedAt);
+      yield* automations.setEnabled({ id: created.id, enabled: true });
+      assert.isNull((yield* automations.list).automations[0]?.pausedAt);
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
   it.effect("deletes an automation with its versions", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;

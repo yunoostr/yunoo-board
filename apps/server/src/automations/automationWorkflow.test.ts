@@ -946,6 +946,53 @@ it.effect("a state written as Closed is the closed another automation waits for"
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a label written as Bug is the bug another automation waits for", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    tracker.can.labels = ["bug", "x"];
+    const issue = issueOf({ key: "98", createdAt: "2026-12-22T09:00:00Z", state: "Backlog" });
+    tracker.issues.push(issue);
+    const onLabel = (on: string, labels: ReadonlyArray<string>): AutomationGraph => ({
+      trigger: { type: "issueChanged", project: "project-1", change: "label", to: on },
+      steps: [
+        {
+          id: "label",
+          title: "",
+          type: "issue",
+          action: "replaceLabels",
+          project: "project-1",
+          issue: fromTrigger,
+          labels: [...labels],
+        },
+      ],
+      links: [{ from: "trigger", to: "label" }],
+    });
+    // B puts "Bug" when "x" comes; A, waiting for "bug", must not answer it.
+    yield* automationWith(onLabel("x", ["x", "Bug"])).pipe(Effect.provide(storage));
+    yield* automationWith(onLabel("bug", [])).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        yield* runs.sweep;
+        tracker.issues[0] = {
+          ...issue,
+          labels: [{ name: "x", color: null }],
+          updatedAt: "2026-12-23T09:00:30.000Z",
+        };
+        for (let minute = 0; minute < 10; minute++) {
+          yield* TestClock.adjust("1 minute");
+          yield* runs.sweep;
+          yield* workflows.sweep;
+        }
+        assert.lengthOf(yield* workflows.list(), 1, "A does not answer what B did");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a pull request comment is posted once after a cut", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();

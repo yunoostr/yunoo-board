@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 // The app's own font, as in main.tsx: the width check measures what users see, not a system fallback.
@@ -31,6 +32,17 @@ const spoken = vi.hoisted(() => ({ messages: [] as string[] }));
 vi.mock(import("~/lib/announce"), async (original) => ({
   ...(await original()),
   announce: (message: string) => void spoken.messages.push(message),
+}));
+const automations = vi.hoisted(() => ({ on: false, needingOwner: 0 }));
+vi.mock(import("~/state/automations"), async (original) => ({
+  ...(await original()),
+  useAutomations: () => ({
+    entries: [],
+    environments: automations.on ? [EnvironmentId.make("mac")] : [],
+    loaded: true,
+    waiting: new Map(),
+  }),
+  useAutomationsNeedingOwner: () => automations.needingOwner,
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
@@ -77,6 +89,29 @@ describe("sidebar footer", () => {
     const row = screen.container.querySelector('[data-sidebar="menu"]')!.getBoundingClientRect();
     const last = screen.getByRole("button", { name: "More" }).element().getBoundingClientRect();
     expect(last.right).toBeLessThanOrEqual(row.right);
+  });
+
+  it("puts the automations fifth while a server has them, with a dot when one needs you", async () => {
+    automations.on = true;
+    automations.needingOwner = 1;
+    try {
+      await using screen = await footer("/", 120);
+      expect(labels(screen.container)).toEqual([
+        "Settings",
+        "Inbox, 120 waiting for you",
+        "Issues",
+        "Atelier",
+        "Automations: one needs you",
+        "More",
+      ]);
+      await document.fonts.ready;
+      const row = screen.container.querySelector('[data-sidebar="menu"]')!.getBoundingClientRect();
+      const last = screen.getByRole("button", { name: "More" }).element().getBoundingClientRect();
+      expect(last.right).toBeLessThanOrEqual(row.right);
+    } finally {
+      automations.on = false;
+      automations.needingOwner = 0;
+    }
   });
 
   it("keeps Pull requests and Usage behind More", async () => {

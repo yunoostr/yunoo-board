@@ -286,6 +286,9 @@ const Entry = Schema.Union([
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
   }),
 ]);
+/** A service down or asking to wait for less than this is not worth a message; a lost account is. */
+const SHORT_OUTAGE_MS = 10 * 60_000;
+
 const EntryJson = Schema.fromJsonString(Entry);
 const encodeEntry = Schema.encodeEffect(EntryJson);
 const decodeEntry = Schema.decodeEffect(EntryJson);
@@ -342,23 +345,32 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
 export const changeKey = (url: string, field: string, value: string) =>
   `${url}\n${field}\n${value}`;
 
+/** The trackers that tell two labels apart by case alone; no tracker does for logins. */
+const CASE_SENSITIVE_LABELS: ReadonlySet<string> = new Set(["jira"]);
+
 /**
  * What a change is known by, as an automation writes it, as a read finds it, and as a trigger
  * waits for it: a state by its exact name where the tracker names them, by open or closed
- * elsewhere, so "Closed" and "closed" are one; a label or a login as it is.
+ * elsewhere, so "Closed" and "closed" are one. A label or a login ignores case where the tracker
+ * does, so "bug" and "Bug" are one on GitHub.
  */
 export const changeValue = (
   field: IssueField,
   value: string | { readonly name: string; readonly category: string },
   names: boolean,
+  tracker: string,
 ) =>
   typeof value !== "string"
     ? names
       ? value.name
       : value.category
-    : field === "state" && !names
-      ? value.toLowerCase()
-      : value;
+    : field === "state"
+      ? names
+        ? value
+        : value.toLowerCase()
+      : field === "label" && CASE_SENSITIVE_LABELS.has(tracker)
+        ? value
+        : value.toLowerCase();
 
 const CHANGE_HELD_MS = 24 * 60 * 60_000;
 const UNSETTLED_HELD_MS = 60 * 60_000;
@@ -394,6 +406,15 @@ const make = Effect.gen(function* () {
   const read = select(sql`1 = 1`).pipe(Effect.map((rows) => ({ items: rows.map(toItem) })));
 
   /** Clears these failures, and puts away the item of an account no automation waits on anymore. */
+  /** The names of the automations that still wait on an account, as its item lists them. */
+  const failingNames = (account: string) =>
+    sql<{ readonly name: string }>`
+      SELECT a.name FROM automation_failures f
+      JOIN automations a ON a.automation_id = f.automation_id
+      WHERE f.account = ${account}
+      ORDER BY f.failing_since, a.name
+    `.pipe(Effect.map((rows) => rows.map((row) => row.name)));
+
   const clearFailures = Effect.fn("AutomationInbox.clearFailures")(
     function* (where: Statement.Fragment) {
       const accounts = yield* sql<{ readonly account: string }>`
@@ -403,11 +424,20 @@ const make = Effect.gen(function* () {
       yield* sql`DELETE FROM automation_failures WHERE ${where}`;
       const now = yield* nowIso;
       for (const { account } of accounts) {
-        yield* sql`
-        UPDATE automation_inbox SET done_at = ${now}
-        WHERE run_id = ${`watch:${account}`} AND done_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM automation_failures WHERE account = ${account})
+        const [open] = yield* sql<{ readonly id: string; readonly body: string }>`
+        SELECT item_id AS "id", body_json AS "body" FROM automation_inbox
+        WHERE run_id = ${`watch:${account}`} AND done_at IS NULL LIMIT 1
       `;
+        if (open === undefined) continue;
+        const still = yield* failingNames(account);
+        const entry = yield* decodeEntry(open.body);
+        if (still.length === 0) {
+          yield* sql`UPDATE automation_inbox SET done_at = ${now} WHERE item_id = ${open.id}`;
+        } else if (entry.kind === "failure") {
+          // One that sees again leaves the item; the others still wait.
+          const body = yield* encodeEntry({ ...entry, automations: still });
+          yield* sql`UPDATE automation_inbox SET body_json = ${body} WHERE item_id = ${open.id}`;
+        }
       }
       yield* tell;
     },
@@ -740,6 +770,21 @@ const make = Effect.gen(function* () {
         SELECT item_id AS "id", body_json AS "body" FROM automation_inbox
         WHERE run_id = ${runId} AND done_at IS NULL LIMIT 1
       `;
+        if (
+          open === undefined &&
+          (failure.trouble === "unavailable" || failure.trouble === "waiting")
+        ) {
+          const [first] = yield* sql<{ readonly since: string }>`
+          SELECT MIN(failing_since) AS "since" FROM automation_failures
+          WHERE account = ${failure.account}
+        `;
+          const lasted =
+            first === undefined
+              ? 0
+              : DateTime.toEpochMillis(DateTime.makeUnsafe(failure.at)) -
+                DateTime.toEpochMillis(DateTime.makeUnsafe(first.since));
+          if (lasted < SHORT_OUTAGE_MS) return;
+        }
         const before = open === undefined ? undefined : yield* decodeEntry(open.body);
         const known = before?.kind === "failure" ? before : undefined;
         const body = yield* encodeEntry({
@@ -748,12 +793,7 @@ const make = Effect.gen(function* () {
           trouble: failure.trouble,
           items: failure.items,
           projects: [...new Set([...(known?.projects ?? []), failure.project])],
-          automations: [
-            ...new Set([
-              ...(known?.automations ?? []),
-              ...failure.automations.map((each) => each.name),
-            ]),
-          ],
+          automations: yield* failingNames(failure.account),
           ...(failure.gone === undefined ? {} : { gone: failure.gone }),
         });
         if (open === undefined) {
@@ -789,6 +829,12 @@ const make = Effect.gen(function* () {
         automationId === null
           ? sql`DELETE FROM automation_watches`
           : sql`DELETE FROM automation_watches WHERE automation_id = ${automationId}`
+      ).pipe(Effect.mapError(failed("write")));
+      // Nor does a start it was trying again: on again, it starts from then.
+      yield* (
+        automationId === null
+          ? sql`DELETE FROM automation_retries`
+          : sql`DELETE FROM automation_retries WHERE automation_id = ${automationId}`
       ).pipe(Effect.mapError(failed("write")));
       // Off, it reads nothing: a failure it had no longer stands.
       yield* clearFailures(

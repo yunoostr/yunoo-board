@@ -525,6 +525,8 @@ export const IssueCandidates = Schema.Struct({
   states: Schema.optional(Schema.Array(IssueState)),
   /** The tracker has more than were read, so somebody missing is not necessarily ineligible. */
   truncated: Schema.Boolean,
+  /** Whether `labels` alone has more than were read; absent, `truncated` stands for it too. */
+  labelsTruncated: Schema.optional(Schema.Boolean),
 });
 export type IssueCandidates = typeof IssueCandidates.Type;
 
