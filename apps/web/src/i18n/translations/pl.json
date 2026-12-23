@@ -13255,6 +13255,7 @@
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
+  "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "24cb27df6ff1c9fc": "Zatwierdź",
   "595bddf2b8ca27f2": "Odrzuć",
   "d27377e3d05dde53": "Odłóż",
@@ -13292,6 +13293,7 @@
     ]
   ],
   "fc86ac14e1ee4b64": "Bot zakończył pracę bez wiadomości.",
+  "f2b02c52530688d9": "Zdecydowano o tym gdzie indziej. Otwórz wątek, aby zobaczyć, co się stało.",
   "8392ba1f230c98b2": "Bot",
   "bca4dabd316a3b18": [["bot"], " pracuje nad ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " skończył"],

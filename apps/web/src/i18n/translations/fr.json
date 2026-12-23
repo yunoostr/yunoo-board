@@ -12260,6 +12260,7 @@
   "9b3a47f376d19968": "L'automatisation attend votre accord pour continuer.",
   "f9069de91ef70184": "La réponse n'a pas été envoyée",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
+  "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "24cb27df6ff1c9fc": "Accepter",
   "595bddf2b8ca27f2": "Refuser",
   "d27377e3d05dde53": "Ranger",
@@ -12295,6 +12296,7 @@
     ]
   ],
   "fc86ac14e1ee4b64": "Le bot a terminé sans message.",
+  "f2b02c52530688d9": "Cela a été décidé ailleurs. Ouvrez le fil pour voir ce qui s'est passé.",
   "8392ba1f230c98b2": "Un bot",
   "bca4dabd316a3b18": [["bot"], " travaille sur ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " a terminé"],

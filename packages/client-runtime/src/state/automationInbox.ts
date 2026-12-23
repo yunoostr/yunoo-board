@@ -17,10 +17,6 @@ export interface EnvironmentAutomationItem {
 export const isAutomationItemWaiting = (item: AutomationInboxItem) =>
   item.kind === "approval" ? item.outcome === null : item.doneAt === null;
 
-/** An approval waits on the owner's decision; a message only tells them something. */
-export const isAutomationDecision = (item: AutomationInboxItem) =>
-  item.kind === "approval" && item.outcome === null;
-
 /** What automations tell the owner or wait on them for, on each environment that runs them. */
 export function createAutomationInboxEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,

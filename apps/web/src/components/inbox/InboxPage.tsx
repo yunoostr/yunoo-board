@@ -9,7 +9,12 @@ import { removeLocalStorageItem } from "~/hooks/useLocalStorage";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useEnvironmentBots } from "~/state/bots";
 import { useEnvironments } from "~/state/environments";
-import { inboxEnvironment, useAutomationInbox, useEnvironmentInbox } from "~/state/inbox";
+import {
+  inboxEnvironment,
+  useAutomationInbox,
+  useEnvironmentInbox,
+  useInboxBadgeCount,
+} from "~/state/inbox";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
@@ -109,17 +114,19 @@ export function InboxPage() {
   const [lastShown, setLastShown] = useState<InboxPageEntry | null>(null);
   const [sentRef, setSentRef] = useState<PageRef | null>(null);
   const [answeredElsewhere, setAnsweredElsewhere] = useState<InboxPageEntry | null>(null);
+  // What the owner reads stays on screen when it leaves the list, answered elsewhere, expired or
+  // cancelled, without its buttons: nothing else takes its place but a choice of theirs.
   if (
     tab === "needs-you" &&
     lastShown !== null &&
-    lastShown.source === "thread" &&
-    (lastShown.item.kind === "question" || lastShown.item.kind === "approval") &&
     !(selected !== null && isPageEntry(lastShown, pageEntryRef(selected))) &&
     !isPageEntry(lastShown, sentRef) &&
     answeredElsewhere === null &&
     // An environment that dropped off hides its items: they are not answered.
     connectedIds.has(lastShown.environmentId) &&
-    !isInboxItemWaiting({ items, hidden }, inboxItemRef(lastShown))
+    (lastShown.source === "thread"
+      ? !isInboxItemWaiting({ items, hidden }, inboxItemRef(lastShown))
+      : !automations.waiting.some((entry) => isPageEntry(entry, pageEntryRef(lastShown))))
   ) {
     setAnsweredElsewhere(lastShown);
   }
@@ -132,7 +139,14 @@ export function InboxPage() {
   ) {
     setLastShown(selected);
   }
-  const shown = answeredElsewhere ?? selected;
+  // An automation's request that left the list is shown as it is now, with what happened to it.
+  const shown =
+    answeredElsewhere?.source === "automation"
+      ? {
+          ...answeredElsewhere,
+          ...automations.done.find((entry) => isPageEntry(entry, pageEntryRef(answeredElsewhere))),
+        }
+      : (answeredElsewhere ?? selected);
 
   const open = (entry: InboxPageEntry) => {
     setAnsweredElsewhere(null);
@@ -152,7 +166,7 @@ export function InboxPage() {
   useInboxShortcut("j", () => step(1));
   useInboxShortcut("k", () => step(-1));
 
-  const pending = items.length + automations.waiting.length;
+  const pending = useInboxBadgeCount();
   const sentAndNext = (entry: InboxPageEntry) => {
     setSentRef(pageEntryRef(entry));
     // The answered item leaves the list: the one that takes its place opens, or the last one when
@@ -205,7 +219,7 @@ export function InboxPage() {
         </div>
         <DisconnectedEnvironments labels={disconnectedLabels} />
         {shown === null ? (
-          !loaded ? (
+          !loaded || !automations.loaded ? (
             <div className="flex flex-1 items-center justify-center">
               <Spinner size="lg" tone="muted" />
             </div>
@@ -236,6 +250,7 @@ export function InboxPage() {
               <AutomationInboxDetail
                 key={environmentKey(shown.environmentId, shown.item.id)}
                 entry={shown}
+                closed={answeredElsewhere !== null}
                 showEnvironment={showEnvironment}
                 onSent={() => sentAndNext(shown)}
               />

@@ -12208,6 +12208,7 @@
     ["deadline"],
     ", la automatización decide por sí sola."
   ],
+  "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "24cb27df6ff1c9fc": "Aprobar",
   "595bddf2b8ca27f2": "Rechazar",
   "d27377e3d05dde53": "Archivar",
@@ -12244,6 +12245,7 @@
     ]
   ],
   "fc86ac14e1ee4b64": "El bot terminó sin mensaje.",
+  "f2b02c52530688d9": "Esto se decidió en otro lugar. Abra el hilo para ver qué pasó.",
   "8392ba1f230c98b2": "Un bot",
   "bca4dabd316a3b18": [["bot"], " está trabajando en ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " terminó"],

@@ -48,6 +48,7 @@ it("offers the approval's own two choices, or plain ones when it names none", as
     <AutomationInboxDetail
       entry={{ environmentId, item: approval() }}
       showEnvironment={false}
+      closed={false}
       onSent={() => {}}
     />,
   );
@@ -68,6 +69,7 @@ it("says how an approval ended, without its choices", async () => {
         }),
       }}
       showEnvironment={false}
+      closed={false}
       onSent={() => {}}
     />,
   );

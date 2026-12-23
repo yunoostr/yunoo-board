@@ -110,6 +110,8 @@ export function AutomationInboxRow(props: {
 export function AutomationInboxDetail(props: {
   readonly entry: EnvironmentAutomationItem;
   readonly showEnvironment: boolean;
+  /** It left the list while on screen: shown as it ended, with no choice left to make. */
+  readonly closed: boolean;
   /** The owner answered or put it away: the next request opens. */
   readonly onSent: () => void;
 }) {
@@ -157,9 +159,17 @@ export function AutomationInboxDetail(props: {
               {gt`Without an answer by ${{ deadline: formatDateTimeTimestamp(item.deadline, timestampFormat) }}, the automation decides by itself.`}
             </p>
           ) : null}
-          {outcome === null ? null : <p className="text-sm text-muted-foreground">{outcome}</p>}
+          {outcome === null ? (
+            props.closed ? (
+              <p className="text-sm text-muted-foreground">
+                {gt`This request no longer waits for you.`}
+              </p>
+            ) : null
+          ) : (
+            <p className="text-sm text-muted-foreground">{outcome}</p>
+          )}
         </header>
-        {item.kind === "approval" && item.outcome === null ? (
+        {item.kind === "approval" && item.outcome === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button disabled={!canRespond || sending} onClick={() => void decide(true)}>
               {item.approveLabel === "" ? gt`Approve` : item.approveLabel}
@@ -173,7 +183,7 @@ export function AutomationInboxDetail(props: {
             </Button>
           </div>
         ) : null}
-        {item.kind === "message" && item.doneAt === null ? (
+        {item.kind === "message" && item.doneAt === null && !props.closed ? (
           <div className="flex items-center gap-2">
             <Button
               variant="outline"

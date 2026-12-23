@@ -12308,6 +12308,7 @@
     ["deadline"],
     " entscheidet die Automatisierung selbst."
   ],
+  "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "24cb27df6ff1c9fc": "Zustimmen",
   "595bddf2b8ca27f2": "Ablehnen",
   "d27377e3d05dde53": "Ablegen",
@@ -12343,6 +12344,7 @@
     ]
   ],
   "fc86ac14e1ee4b64": "Der Bot hat ohne Nachricht abgeschlossen.",
+  "f2b02c52530688d9": "Das wurde anderswo entschieden. Öffnen Sie den Thread, um zu sehen, was passiert ist.",
   "8392ba1f230c98b2": "Ein Bot",
   "bca4dabd316a3b18": [["bot"], " arbeitet an ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " ist fertig"],

@@ -12038,6 +12038,7 @@
     ["deadline"],
     ", the automation decides by itself."
   ],
+  "3541971c5ccfa397": "This request no longer waits for you.",
   "24cb27df6ff1c9fc": "Approve",
   "595bddf2b8ca27f2": "Refuse",
   "d27377e3d05dde53": "Put away",
@@ -12073,6 +12074,7 @@
     ]
   ],
   "fc86ac14e1ee4b64": "The bot finished without a message.",
+  "f2b02c52530688d9": "This was decided elsewhere. Open the thread to see what happened.",
   "8392ba1f230c98b2": "A bot",
   "bca4dabd316a3b18": [["bot"], " is working on ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " finished"],
