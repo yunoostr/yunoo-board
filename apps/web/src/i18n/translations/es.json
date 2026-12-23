@@ -12254,10 +12254,8 @@
   "5b31d5ea11bc9652": "Rechazó. La automatización tomó el otro camino.",
   "36fd2ec6ad168a2c": "No llegó ninguna respuesta a tiempo. La automatización continuó sin ella.",
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
-  "fd1643c611ff3965": ["No puede leer ", ["project"], ", así que no inicia nada."],
   "9b3a47f376d19968": "La automatización espera su aprobación para continuar.",
   "f9069de91ef70184": "La respuesta no se envió",
-  "f0f57faf0c767728": "Lo vuelve a intentar, cada vez con menos frecuencia, hasta que pueda leerlo. Si su cuenta se desconectó, vuelva a conectarla en Ajustes.",
   "35bab78f54133aeb": [
     "Fusiona ",
     ["name"],
@@ -12273,7 +12271,110 @@
   "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "24cb27df6ff1c9fc": "Aprobar",
   "595bddf2b8ca27f2": "Rechazar",
+  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
   "d27377e3d05dde53": "Archivar",
+  "2ec581c9a0c56c00": [["service"], " está desconectado"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ya no puede ver las pull requests de ",
+          ["projects"],
+          ". Volverá a arrancar sola cuando ",
+          ["service"],
+          " se reconecte."
+        ],
+        "other": [
+          ["names"],
+          " ya no pueden ver las pull requests de ",
+          ["projects"],
+          ". Volverán a arrancar solas cuando ",
+          ["service"],
+          " se reconecte."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ya no puede ver las incidencias de ",
+          ["projects"],
+          ". Volverá a arrancar sola cuando ",
+          ["service"],
+          " se reconecte."
+        ],
+        "other": [
+          ["names"],
+          " ya no pueden ver las incidencias de ",
+          ["projects"],
+          ". Volverán a arrancar solas cuando ",
+          ["service"],
+          " se reconecte."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["El estado “", ["state"], "” ya no existe en ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " no inicia nada hasta que nombre un estado que exista."],
+        "other": [["names"], " no inician nada hasta que nombren un estado que exista."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " pide esperar"],
+  "74f065be0e5153c2": [["service"], " no responde"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " no puede ver las pull requests de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ],
+        "other": [
+          ["names"],
+          " no pueden ver las pull requests de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " no puede ver las incidencias de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ],
+        "other": [
+          ["names"],
+          " no pueden ver las incidencias de ",
+          ["projects"],
+          " por ahora. Yunoo lo reintenta solo."
+        ]
+      }
+    ]
+  ],
   "653405e4ed498d9f": "Enviar",
   "5e258cadc58568b4": "Por qué",
   "7366f3d6b2488efc": "Modo de permisos",

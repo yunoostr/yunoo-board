@@ -564,6 +564,7 @@ const make = Effect.gen(function* () {
                 query: input.query,
                 labels: input.labels,
                 assignee: input.assignee,
+                stateName: input.stateName,
                 sort,
                 cursor,
                 refresh: input.refresh,
@@ -584,6 +585,8 @@ const make = Effect.gen(function* () {
                 ? `${project.project.title} (${project.scope})`
                 : project.project.title,
               message: trackerDetail(page.failure),
+              reason: page.failure.reason,
+              tracker: project.tracker,
             });
             return;
           }

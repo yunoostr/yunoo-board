@@ -788,6 +788,54 @@ it.effect("a step whose noted comment is gone does not take an older twin for it
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("two automations that answer each other run twice at most, then nothing", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const issue = issueOf({ key: "95", createdAt: "2026-12-22T09:00:00Z", state: "Backlog" });
+    tracker.issues.push(issue);
+    // A puts "b" when "a" comes; B puts "a" back when "b" comes.
+    const answering = (on: string, labels: ReadonlyArray<string>): AutomationGraph => ({
+      trigger: { type: "issueChanged", project: "project-1", change: "label", to: on },
+      steps: [
+        {
+          id: "label",
+          title: "",
+          type: "issue",
+          action: "replaceLabels",
+          project: "project-1",
+          issue: fromTrigger,
+          labels: [...labels],
+        },
+      ],
+      links: [{ from: "trigger", to: "label" }],
+    });
+    yield* automationWith(answering("a", ["a", "b"])).pipe(Effect.provide(storage));
+    yield* automationWith(answering("b", ["b"])).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        yield* runs.sweep;
+        // A person puts "a".
+        tracker.issues[0] = {
+          ...issue,
+          labels: [{ name: "a", color: null }],
+          updatedAt: "2026-12-23T09:00:30.000Z",
+        };
+        for (let minute = 0; minute < 15; minute++) {
+          yield* TestClock.adjust("1 minute");
+          yield* runs.sweep;
+          yield* workflows.sweep;
+        }
+        assert.isAtMost((yield* workflows.list()).length, 2);
+        assert.lengthOf(yield* workflows.list(), 1, "B does not answer what A did");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a pull request comment is posted once after a cut", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();

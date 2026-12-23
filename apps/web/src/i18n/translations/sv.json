@@ -12203,16 +12203,117 @@
   "5b31d5ea11bc9652": "Du avböjde. Automatiseringen tog den andra vägen.",
   "36fd2ec6ad168a2c": "Inget svar kom i tid. Automatiseringen fortsatte utan det.",
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
-  "fd1643c611ff3965": ["Den kan inte läsa ", ["project"], ", så den startar ingenting."],
   "9b3a47f376d19968": "Automatiseringen väntar på ditt godkännande för att fortsätta.",
   "f9069de91ef70184": "Svaret skickades inte",
-  "f0f57faf0c767728": "Den försöker igen, allt mer sällan, tills den kan läsa det. Om dess konto kopplades från, anslut det igen i Inställningar.",
   "35bab78f54133aeb": ["Slår ihop ", ["name"], " vid commit ", ["commit"], ", och ingen senare."],
   "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "24cb27df6ff1c9fc": "Godkänn",
   "595bddf2b8ca27f2": "Avböj",
+  "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
   "d27377e3d05dde53": "Lägg undan",
+  "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". Den startar igen av sig själv när ",
+          ["service"],
+          " är anslutet igen."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". De startar igen av sig själva när ",
+          ["service"],
+          " är anslutet igen."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". Den startar igen av sig själv när ",
+          ["service"],
+          " är anslutet igen."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". De startar igen av sig själva när ",
+          ["service"],
+          " är anslutet igen."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Statusen ”", ["state"], "” finns inte längre i ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startar ingenting förrän den anger en status som finns."],
+        "other": [["names"], " startar ingenting förrän de anger en status som finns."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " ber oss vänta"],
+  "74f065be0e5153c2": [["service"], " svarar inte"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte se pull requests i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ],
+        "other": [
+          ["names"],
+          " kan inte se pull requests i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte se ärendena i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ],
+        "other": [
+          ["names"],
+          " kan inte se ärendena i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ]
+      }
+    ]
+  ],
   "653405e4ed498d9f": "Skicka",
   "5e258cadc58568b4": "Varför",
   "7366f3d6b2488efc": "Behörighetsläge",

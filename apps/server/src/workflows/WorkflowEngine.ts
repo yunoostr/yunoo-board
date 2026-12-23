@@ -146,6 +146,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       list: plain(trackers.issues.list),
       listPage: plain(trackers.issues.listPage),
       listsByCreation: plain(trackers.issues.listsByCreation),
+      stateNames: plain(trackers.issues.stateNames),
       read: plain(trackers.issues.read),
       comment: plain(trackers.issues.comment),
       setState: plain(trackers.issues.setState),
