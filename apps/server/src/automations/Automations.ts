@@ -337,8 +337,12 @@ const make = Effect.gen(function* () {
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
         ),
       );
-      // What the engine runs is the same either way: whether a run starts is decided before it.
-      return yield* read(input.id);
+      // Only an event the engine looks for itself changes what it runs; a time or a hand start
+      // is decided before a run starts.
+      const updated = yield* read(input.id);
+      const listens = updated.published?.trigger?.type;
+      if (listens === "issueOpened" || listens === "pullRequestOpened") yield* announce;
+      return updated;
     }),
 
     delete: Effect.fn("Automations.delete")(function* (input) {

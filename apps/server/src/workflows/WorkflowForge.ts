@@ -6,6 +6,7 @@ import {
   IssueListEntry,
   type IssueCreateResult,
   type IssueListState,
+  type IssuePriority,
   IssueRef,
   type PullRequestAction,
   type PullRequestDetail,
@@ -303,6 +304,15 @@ export class WorkflowForge extends Context.Service<
         issue: IssueAddress,
         state: string,
       ) => Effect.Effect<void, WorkflowForgeError>;
+      /** Rewrites what is given: every label, every assignee, or the priority. */
+      readonly update: (
+        issue: IssueAddress,
+        change: {
+          readonly labels?: ReadonlyArray<string> | undefined;
+          readonly assignees?: ReadonlyArray<string> | undefined;
+          readonly priority?: IssuePriority | undefined;
+        },
+      ) => Effect.Effect<void, WorkflowForgeError>;
       readonly create: (input: {
         readonly project: string;
         readonly title: string;
@@ -324,6 +334,11 @@ export class WorkflowForge extends Context.Service<
       readonly comment: (
         pullRequest: PullRequestAddress,
         body: string,
+      ) => Effect.Effect<void, WorkflowForgeError>;
+      /** Adds the labels, keeping the others. */
+      readonly label: (
+        pullRequest: PullRequestAddress,
+        labels: ReadonlyArray<string>,
       ) => Effect.Effect<void, WorkflowForgeError>;
       readonly act: (
         pullRequest: PullRequestAddress,
@@ -347,6 +362,7 @@ export const unavailable = WorkflowForge.of({
     read: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
+    update: missing("Issues"),
     create: missing("Issues"),
   },
   pullRequests: {
@@ -354,6 +370,7 @@ export const unavailable = WorkflowForge.of({
     listPage: missing("Pull requests"),
     read: missing("Pull requests"),
     comment: missing("Pull requests"),
+    label: missing("Pull requests"),
     act: missing("Pull requests"),
   },
 });
@@ -536,6 +553,22 @@ export const layer = Layer.effect(
             );
           yield* issueTouched(ref, issue);
         }),
+        update: Effect.fn("WorkflowForge.issues.update")(function* (issue, change) {
+          const ref = yield* issueRef(issue);
+          yield* issues
+            .update({
+              ...ref,
+              ...(change.labels === undefined ? {} : { labels: change.labels }),
+              ...(change.assignees === undefined ? {} : { assignees: change.assignees }),
+              ...(change.priority === undefined ? {} : { priority: change.priority }),
+            })
+            .pipe(
+              Effect.mapError(
+                (cause) => new WorkflowForgeError({ reason: "Could not change the issue", cause }),
+              ),
+            );
+          yield* issueTouched(ref, issue);
+        }),
         create: Effect.fn("WorkflowForge.issues.create")(function* (input) {
           const scope = yield* issues.projectScope(yield* projectIdOf(input.project)).pipe(
             Effect.mapError(
@@ -599,6 +632,18 @@ export const layer = Layer.effect(
                 }),
             ),
           );
+          yield* pullRequestTouched(ref, seenOf(pullRequest));
+        }),
+        label: Effect.fn("WorkflowForge.pullRequests.label")(function* (pullRequest, labels) {
+          const ref = yield* pullRequestRef(pullRequest);
+          yield* pullRequests
+            .setLabels({ ...ref, labels, applied: true })
+            .pipe(
+              Effect.mapError(
+                (cause) =>
+                  new WorkflowForgeError({ reason: "Could not label the pull request", cause }),
+              ),
+            );
           yield* pullRequestTouched(ref, seenOf(pullRequest));
         }),
         act: Effect.fn("WorkflowForge.pullRequests.act")(function* (pullRequest, action, options) {

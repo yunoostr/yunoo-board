@@ -7,6 +7,7 @@ import {
   type AutomationRule,
   AutomationRunInput,
   type AutomationStep,
+  type AutomationTrigger,
   type AutomationValue,
   type AutomationWhileRunning,
   isAutomationReferencePart,
@@ -22,13 +23,16 @@ import * as Schema from "effect/Schema";
 import {
   invoke,
   type InRun,
+  skip,
   step,
   title,
   wait,
   workflow,
   type WorkflowDefinition,
 } from "../workflows/workflow.ts";
+import { issuesOpened, pullRequestsOpened } from "../workflows/triggers.ts";
 import { ask } from "../workflows/workflowAgent.ts";
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import type { AutomationInbox } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 
@@ -119,6 +123,135 @@ const decide = Effect.fnUntraced(function* (
 const jsonOf = Schema.decodeUnknownOption(Schema.Json);
 const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
+const isRunInput = Schema.is(AutomationRunInput);
+
+/** Why an item the tracker gave is not one the trigger asked for, or null when it is. */
+const filterMismatch = (
+  trigger: AutomationTrigger,
+  fired: Readonly<Record<string, Schema.Json>>,
+): string | null => {
+  if (trigger.type !== "issueOpened" && trigger.type !== "pullRequestOpened") return null;
+  const labels = new Set(
+    (Array.isArray(fired.labels) ? fired.labels : []).map((label) =>
+      textOf(lookup(label, ["name"])),
+    ),
+  );
+  const missing = (trigger.labels ?? []).filter((label) => !labels.has(label));
+  if (missing.length > 0) return `It does not carry the label ${missing.join(", ")}.`;
+  const author = textOf(lookup(fired.author, ["login"]));
+  if (trigger.author !== undefined && trigger.author !== author) {
+    return `It was opened by ${author === "" ? "someone else" : author}, not ${trigger.author}.`;
+  }
+  if (trigger.type === "pullRequestOpened") return null;
+  const team = textOf(fired.scope);
+  if (trigger.team !== undefined && trigger.team !== team) {
+    return `It belongs to ${team}, not ${trigger.team}.`;
+  }
+  const state = textOf(lookup(fired.state, ["name"]));
+  if (trigger.state !== undefined && trigger.state !== state) {
+    return `It is in ${state}, not ${trigger.state}.`;
+  }
+  return null;
+};
+
+const jsonOfDetail = (detail: unknown) => Option.getOrNull(jsonOf(detail));
+
+const issueAction = Effect.fnUntraced(function* (
+  each: Extract<AutomationStep, { readonly type: "issue" }>,
+  results: ReadonlyMap<string, Schema.Json>,
+) {
+  const forge = yield* WorkflowForge;
+  const project = each.project ?? "";
+  const address = { project, url: resolve(each.issue, results).trim() };
+  switch (each.action) {
+    case "read":
+      return jsonOfDetail(yield* forge.issues.read(address));
+    case "comment": {
+      const body = resolve(each.body, results);
+      // A step tried again after a cut may have posted before: the same words by this account
+      // are that comment, not one to post twice.
+      const detail = yield* forge.issues.read(address);
+      const posted = detail.comments.some(
+        (comment) => comment.body.trim() === body.trim() && comment.author?.login === detail.viewer,
+      );
+      if (!posted) yield* forge.issues.comment(address, body);
+      return { commented: true };
+    }
+    case "setState": {
+      const state = each.state ?? "";
+      const detail = yield* forge.issues.read(address);
+      if (!detail.states.some((known) => known.name === state)) {
+        return yield* Effect.fail(
+          `The state "${state}" no longer exists for ${detail.displayKey}. Its states are ${detail.states.map((known) => known.name).join(", ")}.`,
+        );
+      }
+      yield* forge.issues.setState(address, state);
+      return { state };
+    }
+    case "setPriority":
+      if (
+        each.priority === "none" ||
+        each.priority === "urgent" ||
+        each.priority === "high" ||
+        each.priority === "medium" ||
+        each.priority === "low"
+      ) {
+        yield* forge.issues.update(address, { priority: each.priority });
+      }
+      return { priority: each.priority ?? null };
+    case "setLabels":
+      yield* forge.issues.update(address, { labels: each.labels ?? [] });
+      return { labels: [...(each.labels ?? [])] };
+    case "assign": {
+      const assignee = resolve(each.assignee, results).trim();
+      yield* forge.issues.update(address, { assignees: [assignee] });
+      return { assignee };
+    }
+    case "create": {
+      const body = resolve(each.body, results);
+      const created = yield* forge.issues.create({
+        project,
+        title: resolve(each.issueTitle, results),
+        ...(body.trim() === "" ? {} : { body }),
+      });
+      return jsonOfDetail(created);
+    }
+    default:
+      return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
+  }
+});
+
+const pullRequestAction = Effect.fnUntraced(function* (
+  each: Extract<AutomationStep, { readonly type: "pullRequest" }>,
+  results: ReadonlyMap<string, Schema.Json>,
+) {
+  const forge = yield* WorkflowForge;
+  const address = { project: each.project ?? "", url: resolve(each.pullRequest, results).trim() };
+  switch (each.action) {
+    case "read":
+      return jsonOfDetail(yield* forge.pullRequests.read(address));
+    case "comment":
+      yield* forge.pullRequests.comment(address, resolve(each.body, results));
+      return { commented: true };
+    case "label":
+      yield* forge.pullRequests.label(address, each.labels ?? []);
+      return { labels: [...(each.labels ?? [])] };
+    case "merge": {
+      const method = each.mergeMethod;
+      yield* forge.pullRequests.act(
+        address,
+        "merge",
+        method === "merge" || method === "squash" || method === "rebase"
+          ? { mergeMethod: method }
+          : undefined,
+      );
+      return { merged: true };
+    }
+    default:
+      return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
+  }
+});
+
 interface Outcome {
   readonly result: Schema.Json;
   readonly branch?: "yes" | "no";
@@ -132,6 +265,9 @@ export const automationDefinition = (input: {
   readonly id: AutomationId;
   readonly name: string;
   readonly version: number;
+  /** The version new runs take: only it listens for events. */
+  readonly latest: boolean;
+  readonly enabled: boolean;
   readonly graph: AutomationGraph;
   readonly inbox: AutomationInbox["Service"];
   readonly workflowOf: (name: string) => WorkflowDefinition | undefined;
@@ -256,16 +392,46 @@ export const automationDefinition = (input: {
           })),
         );
       }
+      case "issue":
+        return step(
+          each.id,
+          { returns: Schema.Json },
+          Effect.suspend(() => issueAction(each, results)),
+        ).pipe(Effect.map((result) => ({ result })));
+      case "pullRequest":
+        return step(
+          each.id,
+          { returns: Schema.Json },
+          Effect.suspend(() => pullRequestAction(each, results)),
+        ).pipe(Effect.map((result) => ({ result })));
       case "unsupported":
         return Effect.die(new Error(`Step "${each.id}" needs a newer version of Yunoo.`));
     }
   };
 
-  return workflow(
+  const trigger = graph.trigger;
+  // An event starts runs only on the version new runs take, and only while the automation is on.
+  const starts =
+    !input.latest || !input.enabled || trigger === null
+      ? []
+      : trigger.type === "issueOpened" && trigger.project !== undefined
+        ? [
+            issuesOpened({
+              project: trigger.project,
+              ...(trigger.labels === undefined ? {} : { labels: trigger.labels }),
+            }),
+          ]
+        : trigger.type === "pullRequestOpened" && trigger.project !== undefined
+          ? [pullRequestsOpened({ project: trigger.project })]
+          : [];
+
+  const definition = workflow(
     workflowName(input.id),
     {
       version: input.version,
-      payload: AutomationRunInput,
+      // A run started by hand or at a time gives its trigger; one started by an issue or a pull
+      // request is that item.
+      payload: Schema.Union([AutomationRunInput, Schema.Record(Schema.String, Schema.Json)]),
       ...(whileRunning === "parallel" ? {} : { concurrency: 1 }),
       // An approval nobody can answer any more leaves the inbox's "For you".
       onEnd: (_payload, end) =>
@@ -278,8 +444,11 @@ export const automationDefinition = (input: {
           ),
     },
     Effect.fn(function* (payload, current) {
+      const fired = isRunInput(payload) ? payload.trigger : payload;
+      const mismatch = trigger === null ? null : filterMismatch(trigger, fired);
+      if (mismatch !== null) return yield* skip(mismatch);
       yield* title(input.name);
-      const results = new Map<string, Schema.Json>([["trigger", payload.trigger]]);
+      const results = new Map<string, Schema.Json>([["trigger", fired]]);
       let at = next("trigger");
       while (at !== undefined) {
         const each = steps.get(at);
@@ -290,4 +459,7 @@ export const automationDefinition = (input: {
       }
     }),
   );
+  // Added past `workflow`, which types a trigger by the payload it gives: these give an item,
+  // which the payload reads as a record.
+  return { ...definition, triggers: starts };
 };

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Schedule from "effect/Schedule";
@@ -20,6 +21,7 @@ import { TestClock } from "effect/testing";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
+import { Issue, unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -30,7 +32,7 @@ import { automationDefinition } from "./automationWorkflow.ts";
 
 const text = (value: string) => [{ text: value }];
 
-const harness = Effect.fnUntraced(function* () {
+const harness = Effect.fnUntraced(function* (forge: WorkflowForge["Service"] = unavailable) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-automations-" });
@@ -65,6 +67,7 @@ const harness = Effect.fnUntraced(function* () {
         Layer.provideMerge(
           WorkflowEngine.layer(definitions).pipe(
             Layer.provide(Layer.mock(WorkflowAgents)({})),
+            Layer.provide(Layer.succeed(WorkflowForge, forge)),
             Layer.provide(NodeCrypto.layer),
           ),
         ),
@@ -372,6 +375,147 @@ it.effect("a start by hand follows what a run going on says, and says why it is 
         assert.strictEqual(refused._tag, "AutomationRunError");
         assert.include(refused.message, "skips a start");
         assert.lengthOf(yield* workflows.list(), 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const decodeIssue = Schema.decodeSync(Issue);
+const issueAt = (key: string, createdAt: string, state: string) =>
+  decodeIssue({
+    projectId: "project-1",
+    projectTitle: "atelier",
+    tracker: "linear",
+    host: "linear.app",
+    scope: "VEL",
+    key: `VEL-${key}`,
+    displayKey: `VEL-${key}`,
+    title: `Issue ${key}`,
+    url: `https://linear.app/atelier/issue/VEL-${key}`,
+    author: null,
+    state: { name: state, category: "open" },
+    createdAt,
+    updatedAt: createdAt,
+    closedAt: null,
+    assignees: [],
+    labels: [],
+    commentCount: 0,
+  });
+
+/** A tracker with the issues the test opens, which writes comments and states down. */
+const fakeTracker = () => {
+  const issues: Array<Issue> = [];
+  const comments: Array<string> = [];
+  const states: Array<string> = [];
+  const detail = (url: string) => ({
+    displayKey: url.slice(url.lastIndexOf("/") + 1),
+    viewer: "yunoo",
+    states: [{ name: "Triage" }, { name: "Todo" }],
+    comments: comments.map((body) => ({ body, author: { login: "yunoo" } })),
+  });
+  const service = WorkflowForge.of({
+    ...unavailable,
+    issues: {
+      ...unavailable.issues,
+      list: () => Effect.sync(() => [...issues].toReversed()),
+      read: (address) => Effect.sync(() => detail("url" in address ? address.url : "") as never),
+      comment: (_address, body) => Effect.sync(() => void comments.push(body)),
+      setState: (_address, state) => Effect.sync(() => void states.push(state)),
+    },
+  });
+  return { issues, comments, states, service };
+};
+
+const triage = (state: string): AutomationGraph => ({
+  trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+  steps: [
+    {
+      id: "ask",
+      title: "Poser les questions",
+      type: "issue",
+      action: "comment",
+      project: "project-1",
+      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      body: text("Pouvez-vous préciser ?"),
+    },
+    {
+      id: "sort",
+      title: "Ranger l'issue",
+      type: "issue",
+      action: "setState",
+      project: "project-1",
+      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      state,
+    },
+  ],
+  links: [
+    { from: "trigger", to: "ask" },
+    { from: "ask", to: "sort" },
+  ],
+});
+
+it.effect(
+  "an issue opened in triage starts a run once, through a restart, and its comment is posted once",
+  () =>
+    Effect.gen(function* () {
+      const tracker = fakeTracker();
+      const { boot, storage } = yield* harness(tracker.service);
+      yield* at("2026-12-23T09:00:00Z");
+      yield* automationWith(triage("Todo")).pipe(Effect.provide(storage));
+      const sweepUntil = (done: () => boolean) =>
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          while (!done()) {
+            yield* workflows.sweep;
+            yield* TestClock.adjust("1 minute");
+          }
+        });
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          // The first look only notes when it looked: what was there already starts nothing.
+          yield* workflows.sweep;
+          tracker.issues.push(issueAt("52", "2026-12-23T09:00:30Z", "Triage"));
+          tracker.issues.push(issueAt("53", "2026-12-23T09:00:40Z", "Backlog"));
+          yield* sweepUntil(() => tracker.states.length > 0);
+          // The comment is there already, as after a cut between posting it and the journal.
+          yield* workflows.sweep;
+        }),
+      );
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* workflows.sweep;
+          yield* TestClock.adjust("2 minutes");
+          yield* workflows.sweep;
+          const runs = yield* workflows.list({ status: "completed" });
+          assert.lengthOf(runs, 1);
+          const skipped = yield* workflows.list({ status: "skipped" });
+          assert.lengthOf(skipped, 1, "the issue in Backlog is not one the trigger asked for");
+        }),
+      );
+      assert.deepStrictEqual(tracker.comments, ["Pouvez-vous préciser ?"]);
+      assert.deepStrictEqual(tracker.states, ["Todo"]);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a state the tracker no longer has pauses the run with its name", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    yield* automationWith(triage("Done")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.sweep;
+        tracker.issues.push(issueAt("60", "2026-12-23T09:00:30Z", "Triage"));
+        while ((yield* workflows.list({ status: "paused" })).length === 0) {
+          yield* TestClock.adjust("1 minute");
+          yield* workflows.sweep;
+        }
+        const [run] = yield* workflows.list({ status: "paused" });
+        assert.include(run?.detail ?? "", '"Done" no longer exists');
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
