@@ -1,4 +1,11 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  EllipsisIcon,
+  SettingsIcon,
+  ShapesIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -41,6 +48,7 @@ import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "../ui/menu";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -239,11 +247,18 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/usage" });
   };
 
+  const handleAtelierClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/atelier" });
+  };
+
   const handleBackClick = () => {
     closeMobileSidebar();
     void navigateToMainApp();
   };
 
+  const showPullRequests = pullRequestsSupported && !hiddenEntries.includes("pullRequests");
+  const showUsage = !hiddenEntries.includes("usage");
   const inbox = <SidebarInboxEntry active={isOnInbox} onOpen={handleInboxClick} />;
 
   return (
@@ -269,13 +284,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={handleSettingsClick}
           />
           {inbox}
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
-            <SidebarUtilityItem
-              icon={<PullRequestGlyph.pullRequest />}
-              label={gt`Pull requests`}
-              onClick={handlePullRequestsClick}
-            />
-          ) : null}
           {!hiddenEntries.includes("issues") ? (
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
@@ -283,12 +291,39 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleIssuesClick}
             />
           ) : null}
-          {!hiddenEntries.includes("usage") ? (
-            <SidebarUtilityItem
-              icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
-              onClick={handleUsageClick}
-            />
+          <SidebarUtilityItem
+            icon={<ShapesIcon />}
+            label={gt`Atelier`}
+            onClick={handleAtelierClick}
+          />
+          {/* At 208 px six places fit: the automations take the next one. */}
+          {showPullRequests || showUsage ? (
+            <SidebarMenuItem className="shrink-0">
+              <Menu>
+                <SharedTooltipTrigger
+                  render={
+                    <MenuTrigger render={<SidebarMenuButton aria-label={gt`More`} size="icon" />} />
+                  }
+                  label={gt`More`}
+                >
+                  <EllipsisIcon />
+                </SharedTooltipTrigger>
+                <MenuPopup side="top" align="end">
+                  {showPullRequests ? (
+                    <MenuItem onClick={handlePullRequestsClick}>
+                      <PullRequestGlyph.pullRequest />
+                      <MenuItemLabel>{gt`Pull requests`}</MenuItemLabel>
+                    </MenuItem>
+                  ) : null}
+                  {showUsage ? (
+                    <MenuItem onClick={handleUsageClick}>
+                      <ChartNoAxesColumnIcon />
+                      <MenuItemLabel>{gt`Usage`}</MenuItemLabel>
+                    </MenuItem>
+                  ) : null}
+                </MenuPopup>
+              </Menu>
+            </SidebarMenuItem>
           ) : null}
         </>
       )}
