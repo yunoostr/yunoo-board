@@ -1,4 +1,9 @@
-import { InboxItem, type EnvironmentId } from "@yunoo/contracts";
+import {
+  AutomationId,
+  type AutomationInboxItem,
+  InboxItem,
+  type EnvironmentId,
+} from "@yunoo/contracts";
 import { Schema } from "effect";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -54,11 +59,22 @@ const question = (id: string, createdAt: string) =>
   });
 
 const store = vi.hoisted(() => ({
+  automations: [] as Array<AutomationInboxItem>,
   items: [] as Array<InboxItem>,
   done: [] as Array<InboxItem>,
   hidden: [] as Array<InboxItem>,
   connected: false,
 }));
+
+const automationEntries = new WeakMap<
+  AutomationInboxItem,
+  { environmentId: EnvironmentId; item: AutomationInboxItem }
+>();
+const automationEntryOf = (item: AutomationInboxItem) => {
+  const entry = automationEntries.get(item) ?? { environmentId, item };
+  automationEntries.set(item, entry);
+  return entry;
+};
 
 // The real state keeps one entry per item between renders; so does the mock.
 const entries = new WeakMap<InboxItem, { environmentId: EnvironmentId; item: InboxItem }>();
@@ -79,6 +95,20 @@ vi.mock(import("~/state/inbox"), async (original) => ({
     othersCount: 0,
     hidden: store.hidden.map(entryOf),
   }),
+  useAutomationInbox: () => {
+    const waiting = (item: AutomationInboxItem) =>
+      item.kind === "approval" ? item.outcome === null : item.doneAt === null;
+    return {
+      waiting: store.automations.filter(waiting).map(automationEntryOf),
+      done: store.automations.filter((item) => !waiting(item)).map(automationEntryOf),
+      loaded: true,
+    };
+  },
+  useInboxBadgeCount: () =>
+    store.items.length +
+    store.automations.filter((item) =>
+      item.kind === "approval" ? item.outcome === null : item.doneAt === null,
+    ).length,
 }));
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
@@ -139,6 +169,7 @@ vi.mock(import("./InboxDetail"), async (original) => ({
 import { InboxPage } from "./InboxPage";
 
 const seed = () => {
+  store.automations = [];
   store.connected = false;
   store.hidden = [];
   store.items = [pr(1), pr(2), pr(3)];
@@ -218,5 +249,94 @@ describe("a request that leaves the list", () => {
     await expect
       .element(screen.getByTestId("detail"))
       .toHaveTextContent("q-shown answered elsewhere");
+  });
+});
+
+describe("an automation's request", () => {
+  const approval = (id: string, createdAt: string, extra: object = {}): AutomationInboxItem =>
+    ({
+      id,
+      automationId: AutomationId.make("auto-1"),
+      automationName: "Doublons d'issues",
+      runId: id,
+      step: "ok",
+      createdAt,
+      doneAt: null,
+      kind: "approval",
+      question: `Fermer ${id} ?`,
+      approveLabel: `Fermer ${id}`,
+      refuseLabel: "Garder",
+      deadline: null,
+      outcome: null,
+      ...extra,
+    }) as AutomationInboxItem;
+  const message = (id: string, createdAt: string): AutomationInboxItem =>
+    ({
+      id,
+      automationId: AutomationId.make("auto-1"),
+      automationName: "Point du lundi",
+      runId: id,
+      step: "tell",
+      createdAt,
+      doneAt: null,
+      kind: "message",
+      text: `Message ${id}`,
+    }) as AutomationInboxItem;
+
+  it("stays on screen without choices when it expires, then is answered elsewhere", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      approval("VEL-55", "2026-01-01T10:00:00.000Z"),
+      approval("VEL-56", "2026-01-01T09:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />);
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-55" })).toBeVisible();
+
+    store.automations = [
+      approval("VEL-55", "2026-01-01T10:00:00.000Z", {
+        outcome: "expired",
+        doneAt: "2026-01-01T11:00:00.000Z",
+      }),
+      store.automations[1]!,
+    ];
+    await screen.rerender(<InboxPage />);
+    await expect
+      .element(screen.getByText("No answer came in time. The automation went on without it."))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Fermer VEL-56" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Fermer VEL-55" }))
+      .not.toBeInTheDocument();
+
+    // The owner opens the other one, which is then answered in another window.
+    await userEvent.click(screen.getByTestId("inbox-automation-VEL-56"));
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
+    store.automations = [
+      store.automations[0]!,
+      approval("VEL-56", "2026-01-01T09:00:00.000Z", {
+        outcome: "approved",
+        doneAt: "2026-01-01T11:05:00.000Z",
+      }),
+    ];
+    await screen.rerender(<InboxPage />);
+    await expect.element(screen.getByText("You approved. The automation went on.")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Fermer/ })).not.toBeInTheDocument();
+  });
+
+  it("counts on the tab what the icon counts: an approval and two messages", async () => {
+    seed();
+    store.items = [];
+    store.automations = [
+      approval("VEL-55", "2026-01-01T10:00:00.000Z"),
+      message("m1", "2026-01-01T09:00:00.000Z"),
+      message("m2", "2026-01-01T08:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />);
+    const tabs = screen.container.querySelectorAll("[data-slot=toggle]");
+    await expect.poll(() => tabs[0]?.textContent).toBe("For you3");
   });
 });

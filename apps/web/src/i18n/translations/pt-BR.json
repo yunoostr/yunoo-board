@@ -12244,6 +12244,7 @@
   "9b3a47f376d19968": "A automação aguarda sua aprovação para continuar.",
   "f9069de91ef70184": "A resposta não foi enviada",
   "0f0751de08d59c6a": ["Sem resposta até ", ["deadline"], ", a automação decide sozinha."],
+  "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "24cb27df6ff1c9fc": "Aprovar",
   "595bddf2b8ca27f2": "Recusar",
   "d27377e3d05dde53": "Arquivar",
@@ -12280,6 +12281,7 @@
     ]
   ],
   "fc86ac14e1ee4b64": "O bot terminou sem mensagem.",
+  "f2b02c52530688d9": "Isso foi decidido em outro lugar. Abra a conversa para ver o que aconteceu.",
   "8392ba1f230c98b2": "Um bot",
   "bca4dabd316a3b18": [["bot"], " está trabalhando em ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " terminou"],

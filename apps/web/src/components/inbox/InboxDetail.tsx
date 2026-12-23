@@ -85,6 +85,15 @@ function InboxDetailBody(props: {
   if (item.doneAt !== null) {
     return <InboxDoneDetail item={item} environmentId={props.environmentId} />;
   }
+  // Decided elsewhere while on screen: none of its buttons, which would act on what is gone.
+  // A question and an approval say so themselves.
+  if (props.answered && item.kind !== "question" && item.kind !== "approval") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        <T>This was decided elsewhere. Open the thread to see what happened.</T>
+      </p>
+    );
+  }
   switch (item.kind) {
     case "question":
       return (
