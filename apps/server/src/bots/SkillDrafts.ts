@@ -55,10 +55,10 @@ export class SkillDrafts extends Context.Service<
 /** Model-facing: the first message of a draft's writing thread. */
 export const draftRequestMessage = (request: string) =>
   [
-    "The user wants a new skill. Their request:",
-    "",
+    // The sentence first: the chat shows the start of this message.
     request,
     "",
+    "The user wants a new skill; the sentence above is their request.",
     "Write the skill in the current folder: a SKILL.md with a YAML header holding `name` (lowercase letters, digits and dashes) and `description` (what it does, and when to use it), then the instructions. Add other files beside it only when the skill needs them, such as an example or a template.",
     "If the request leaves something essential open, ask one or two short questions and wait for the answers. Never ask more than two. If it is clear enough, write the skill right away.",
     "Write only in this folder. Answer in the language of the request. When the skill is written, say in one or two sentences what you wrote, and suggest trying it.",
