@@ -9,6 +9,7 @@ import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
 
 import type {
+  ServerSettings as Settings,
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionFiles,
   WorkflowDefinitionProblem,
@@ -39,6 +40,9 @@ import type * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
+import * as AutomationInbox from "../automations/AutomationInbox.ts";
+import * as Automations from "../automations/Automations.ts";
+import { automationDefinition } from "../automations/automationWorkflow.ts";
 
 /** A folder of definition files, or one file, in place of the folder in the yunoo home. */
 const definitionsOverride = Config.String("YUNOO_WORKFLOWS").pipe(Config.option);
@@ -330,6 +334,27 @@ const definitionProblems = (
   ];
 };
 
+/** Definitions that do not come from files, such as automations, and whether files load at all. */
+export interface MoreDefinitions {
+  /** False leaves the folder alone: no file loads, and none is watched. */
+  readonly files: boolean;
+  /** What runs beside the files' definitions, which some may start. */
+  readonly definitions: (
+    files: ReadonlyArray<WorkflowDefinition>,
+  ) => Effect.Effect<ReadonlyArray<WorkflowDefinition>>;
+  /** The workflows `definitions` gives, whose runs no file is asked to keep. */
+  readonly owns: (workflow: string) => boolean;
+  /** Says `definitions` may give something else now. */
+  readonly changes: Stream.Stream<void>;
+}
+
+const FILES_ONLY: MoreDefinitions = {
+  files: true,
+  definitions: () => Effect.succeed([]),
+  owns: () => false,
+  changes: Stream.empty,
+};
+
 /**
  * `engine` gives the layer that runs a set of definitions. It is asked for only once there is
  * something to run or `kept` says there are runs to read, since the engine's modules are not worth
@@ -341,13 +366,14 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   >,
   where: string,
   kept: Effect.Effect<boolean>,
+  more: MoreDefinitions = FILES_ONLY,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const target = path.resolve(where);
   const single = DEFINITION_FILE.test(path.basename(target));
   const directory = single ? path.dirname(target) : target;
-  yield* Effect.ignore(fileSystem.makeDirectory(directory, { recursive: true }));
+  if (more.files) yield* Effect.ignore(fileSystem.makeDirectory(directory, { recursive: true }));
   const outer = yield* Scope.Scope;
   const services = yield* Effect.context<R | Path.Path>();
 
@@ -399,6 +425,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   const entries = Effect.gen(function* () {
     // A folder that is not there yet is empty. One that cannot be read just now is not: it
     // fails, and what was loaded stays.
+    if (!more.files) return [];
     if (!(yield* fileSystem.exists(directory))) {
       yield* Ref.set(directoryMissing, true);
       return [];
@@ -466,6 +493,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     Effect.uninterruptible,
   );
 
+  const withMore = (files: ReadonlyArray<WorkflowDefinition>) =>
+    Effect.map(more.definitions(files), (others) => [...files, ...others]);
+
   // With no engine up no run can move, so the runs last seen still need their versions.
   let lastUnfinished: Effect.Success<Workflows.Workflows["Service"]["unfinished"]> = [];
   const unfinished = Effect.suspend(() =>
@@ -479,6 +509,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           ),
         ),
   );
+  /** The runs whose versions files must keep. */
+  const fileRuns = Effect.map(unfinished, (runs) => runs.filter((run) => !more.owns(run.workflow)));
   /** The workflows the file at `from` defines, or what is wrong with it as the file `name`. */
   const load = Effect.fn("WorkflowRuntime.load")(function* (from: string, name: string) {
     const load = ++loads;
@@ -563,7 +595,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       if (renamed) yield* report;
       return true;
     }
-    const runs = yield* unfinished;
+    const runs = yield* fileRuns;
     // A change that clashes is held back like a file that does not load: that file keeps its last
     // good version, a new one stays out, and every other change is taken.
     held.clear();
@@ -607,7 +639,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       yield* report;
       return true;
     }
-    const failed = yield* boot(gathered(next).flatMap((file) => file.definitions));
+    const failed = yield* boot(yield* withMore(gathered(next).flatMap((file) => file.definitions)));
     unstarted = failed !== null;
     // Kept pending until an engine runs them, so a retry still checks them against the runs of
     // the definitions that came back.
@@ -639,7 +671,22 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
 
   yield* lock.withPermits(1)(reload());
   // No file defines anything yet, though runs kept from before may still be read.
-  if (!(yield* Deferred.isDone(ready))) yield* boot([]);
+  if (!(yield* Deferred.isDone(ready))) yield* boot(yield* withMore([]));
+
+  // The other definitions changed: the files that run now run on beside them.
+  yield* more.changes.pipe(
+    Stream.runForEach(() =>
+      lock.withPermits(1)(
+        Effect.gen(function* () {
+          const failed = yield* boot(
+            yield* withMore(gathered(good).flatMap((file) => file.definitions)),
+          );
+          if (failed !== null) yield* Effect.logWarning(failed);
+        }),
+      ),
+    ),
+    Effect.forkIn(outer),
+  );
 
   // The folder, not a file: an editor that saves by renaming replaces the file it was watching.
   // Its subfolders too, where shared helpers live, so a helper edit alone reaches the rescan.
@@ -667,7 +714,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           ),
     ),
   );
-  yield* watchDirectoryPath(directory, watchFolder, Ref.getAndSet(directoryMissing, false)).pipe(
+  yield* (
+    more.files
+      ? watchDirectoryPath(directory, watchFolder, Ref.getAndSet(directoryMissing, false))
+      : Stream.empty
+  ).pipe(
     Stream.debounce(RELOAD_SETTLE),
     Stream.runForEach(() =>
       lock
@@ -783,9 +834,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   ) {
     const files = new Map(good);
     change(files);
-    return definitionProblems(gathered(files), yield* unfinished, good).map(
-      (entry) => entry.problem,
-    );
+    return definitionProblems(gathered(files), yield* fileRuns, good).map((entry) => entry.problem);
   });
 
   const refusal = (problems: ReadonlyArray<WorkflowDefinitionProblem>) => ({
@@ -902,6 +951,8 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     R | Scope.Scope
   >,
   where: string,
+  /** False while the engine runs for other definitions alone: the files then read as off. */
+  files: Effect.Effect<boolean> = Effect.succeed(true),
 ) {
   const path = yield* Path.Path;
   const outer = yield* Scope.Scope;
@@ -969,7 +1020,9 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
 
   const live = Effect.suspend(() => Deferred.await(ready));
   const current = Effect.map(live, Context.get(Workflows.Workflows));
-  const definitions = Effect.map(live, Context.get(WorkflowDefinitions));
+  const definitions = Effect.flatMap(files, (on) =>
+    on ? Effect.map(live, Context.get(WorkflowDefinitions)) : Effect.succeed(offDefinitions),
+  );
   // A watcher outlives a turn: each one hands it the next service's stream.
   const followed = <A>(pick: (service: Workflows.Workflows["Service"]) => Stream.Stream<A>) =>
     SubscriptionRef.changes(turns).pipe(
@@ -1069,9 +1122,34 @@ export const layer = Layer.effectContext(
     const forge = Layer.succeed(WorkflowForge.WorkflowForge, yield* WorkflowForge.WorkflowForge);
     const sql = yield* SqlClient.SqlClient;
     const settings = yield* ServerSettings.ServerSettingsService;
+    const automations = yield* Automations.Automations;
+    const inbox = yield* AutomationInbox.AutomationInbox;
     const where = Option.getOrElse(override, () => config.workflowsDir);
     const changes = yield* settings.subscribeChanges;
-    const gated = yield* gate(
+    // One engine runs both: workflow files only with Workflows on, automations only with theirs.
+    let mode = { files: false, automations: false };
+    const automationDefinitions = (files: ReadonlyArray<WorkflowDefinition>) =>
+      mode.automations
+        ? automations.runnable.pipe(
+            Effect.map((versions) =>
+              versions.map((version) =>
+                automationDefinition({
+                  ...version,
+                  inbox,
+                  workflowOf: (name) =>
+                    files
+                      .filter((definition) => definition.name === name)
+                      .toSorted((left, right) => right.version - left.version)[0],
+                }),
+              ),
+            ),
+            Effect.catch((error) =>
+              Effect.as(Effect.logWarning("Automations could not be read", error), []),
+            ),
+          )
+        : Effect.succeed([]);
+    // Read at each turn, so the engine starts with what is on then.
+    const runtime = Effect.suspend(() =>
       make(
         Effect.map(
           Effect.promise((): Promise<typeof WorkflowEngine> => import("./WorkflowEngine.ts")),
@@ -1085,19 +1163,37 @@ export const layer = Layer.effectContext(
           Effect.map((rows) => rows.length > 0),
           Effect.orElseSucceed(() => true),
         ),
+        {
+          files: mode.files,
+          definitions: automationDefinitions,
+          owns: (workflow) => workflow.startsWith(Automations.AUTOMATION_PREFIX),
+          changes: automations.changes,
+        },
       ),
+    );
+    const gated = yield* gate(
+      runtime,
       where,
+      Effect.sync(() => mode.files),
     );
-    const enabled = yield* settings.getSettings.pipe(
-      Effect.map((current) => current.workflowsEnabled),
-      Effect.orElseSucceed(() => false),
+    const modeOf = (current: Settings) => ({
+      files: current.workflowsEnabled,
+      automations: current.automationsEnabled,
+    });
+    // A change of either switch starts the engine again with what is on.
+    const turn = Effect.fn("WorkflowRuntime.turnMode")(function* (next: typeof mode) {
+      if (next.files === mode.files && next.automations === mode.automations) return;
+      yield* gated.turn(false);
+      mode = next;
+      yield* gated.turn(next.files || next.automations);
+    });
+    yield* turn(
+      yield* settings.getSettings.pipe(
+        Effect.map(modeOf),
+        Effect.orElseSucceed(() => ({ files: false, automations: false })),
+      ),
     );
-    yield* gated.turn(enabled);
-    yield* changes.pipe(
-      Stream.map((current) => current.workflowsEnabled),
-      Stream.runForEach(gated.turn),
-      Effect.forkScoped,
-    );
+    yield* changes.pipe(Stream.map(modeOf), Stream.runForEach(turn), Effect.forkScoped);
     return gated.context;
   }),
 );

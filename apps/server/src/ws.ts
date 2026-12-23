@@ -157,6 +157,7 @@ import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
+import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
@@ -1949,6 +1950,7 @@ export const layerWsRpc = (
       const inbox = yield* Inbox.Inbox;
       const pushDevices = yield* PushDevices.PushDevices;
       const automations = yield* Automations.Automations;
+      const automationRuns = yield* AutomationRuns.AutomationRuns;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
@@ -2077,6 +2079,14 @@ export const layerWsRpc = (
       const hostResources = yield* HostResources.HostResources;
       const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
       const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
+      /** The calling client as others see it, and its session. */
+      const caller = serverAuth.listClientSessions(currentSessionId).pipe(
+        Effect.map((sessions) =>
+          EnvironmentAuth.clientSessionLabel(sessions.find((session) => session.current)?.client),
+        ),
+        Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
+        Effect.map((label) => ({ label, sessionId: currentSessionId })),
+      );
       // Webhook URLs start agents; expose them only to operate-scoped sessions while keeping tasks readable.
       const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
         currentSession.scopes.includes(AuthOrchestrationOperateScope)
@@ -3120,9 +3130,16 @@ export const layerWsRpc = (
         [WS_METHODS.automationsGet]: (input) => automations.get(input),
         [WS_METHODS.automationsCreate]: (input) => automations.create(input),
         [WS_METHODS.automationsUpdateDraft]: (input) => automations.updateDraft(input),
-        [WS_METHODS.automationsPublish]: (input) => automations.publish(input),
+        [WS_METHODS.automationsPublish]: (input) =>
+          automationRuns.publish(input, currentSession.scopes.includes(AuthTerminalOperateScope)),
         [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
-        [WS_METHODS.automationsDelete]: (input) => automations.delete(input),
+        [WS_METHODS.automationsDelete]: (input) => automationRuns.delete(input),
+        [WS_METHODS.automationsRunNow]: (input) =>
+          Effect.flatMap(caller, (by) => automationRuns.runNow(input, by.label)),
+        [WS_METHODS.automationsInboxSubscribe]: (_input) => automationRuns.inbox,
+        [WS_METHODS.automationsAnswer]: (input) =>
+          Effect.flatMap(caller, (by) => automationRuns.answer(input, by)),
+        [WS_METHODS.automationsInboxDone]: (input) => automationRuns.inboxDone(input),
         [WS_METHODS.botsList]: (_input) => bots.list,
         [WS_METHODS.botsGet]: (input) => bots.get(input.id),
         [WS_METHODS.botsOpenMainThread]: (input) =>

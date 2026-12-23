@@ -626,6 +626,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("workflow history retention delete old skipped runs webhook")],
   },
   {
+    id: "automations-beta",
+    title: msg("Automations"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta automation canvas steps trigger schedule approval inbox")],
+  },
+  {
     id: "prompt-suggestions-beta",
     title: msg("Suggest next prompt"),
     to: "/settings/labs",

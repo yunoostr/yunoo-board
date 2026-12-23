@@ -204,6 +204,7 @@ it.effect(
               Layer.mock(Workflows.Workflows)({
                 signal: (_address, _value, options) =>
                   Effect.sync(() => (named.push(options.answeredBy), "delivered" as const)),
+                get: () => Effect.succeed({ run: { workflow: "release" } } as never),
               }),
             ),
           ),
@@ -248,5 +249,41 @@ it.effect("a paged list asks for one run more than its limit to say whether more
     expect(yield* listed({ limit: 3, before: "r0" })).toEqual({ runs, more: false });
     expect(yield* listed({})).toEqual({ runs });
     expect(asked).toEqual([{ limit: 3 }, { limit: 4, before: "r0" }, {}]);
+  }),
+);
+
+it.effect("even at the broadest mode, an agent leaves an automation's runs to its owner", () =>
+  Effect.gen(function* () {
+    const reached: Array<string> = [];
+    const reach = (name: string) => () => Effect.sync(() => void reached.push(name));
+    const automationRun = {
+      run: { workflow: "automation:a1b2" },
+      steps: [],
+      references: [],
+      questions: [],
+    } as never;
+    const results = yield* Effect.forEach(
+      [
+        { action: "start", workflow: "automation:a1b2", idempotencyKey: "trial" },
+        { action: "signal", workflow: "automation:a1b2", channel: "c", value: 1 },
+        ...changes.slice(1, 5),
+      ],
+      call,
+    ).pipe(
+      Effect.provide(
+        handlersWith({
+          start: () => Effect.sync(() => (reached.push("start"), { runId: "run-1" })),
+          signal: () => Effect.sync(() => (reached.push("signal"), "delivered" as const)),
+          resume: reach("resume"),
+          cancel: reach("cancel"),
+          withdraw: () => Effect.sync(() => (reached.push("withdraw"), "withdrawn" as const)),
+          get: () => Effect.succeed(automationRun),
+        }),
+      ),
+    );
+    for (const result of results) {
+      expect(result).toMatchObject({ code: "invalid_request" });
+    }
+    expect(reached).toEqual([]);
   }),
 );
