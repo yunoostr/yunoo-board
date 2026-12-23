@@ -111,6 +111,7 @@ const AUTOMATION_ISSUE_ACTION = openLiterals([
   "replaceAssignees",
   "create",
 ]);
+const AUTOMATION_ISSUE_CHANGE = openLiterals(["state", "label", "assignee"]);
 const AUTOMATION_PULL_REQUEST_ACTION = openLiterals(["read", "comment", "label", "merge"]);
 const AUTOMATION_PRIORITY = openLiterals(["none", "urgent", "high", "medium", "low"]);
 const AUTOMATION_MERGE_METHOD = openLiterals(["merge", "squash", "rebase"]);
@@ -153,6 +154,19 @@ const KNOWN_TRIGGERS = {
     labels: Schema.optionalKey(Names),
     /** Who opened it, by login. */
     author: Schema.optionalKey(Name),
+  }),
+  /**
+   * An issue that changes: one it was not before. The issues as they were when it was turned on
+   * are where it starts from, and a change it made itself starts nothing.
+   */
+  issueChanged: open({
+    type: Schema.Literal("issueChanged"),
+    project: Schema.optionalKey(Name),
+    /** What changes: its state, a label added, or who it is assigned to. */
+    change: Schema.optionalKey(AUTOMATION_ISSUE_CHANGE.schema),
+    /** The state, label or login it changes to. */
+    to: Schema.optionalKey(Name),
+    team: Schema.optionalKey(Name),
   }),
   /** A new pull request of the project's repository. */
   pullRequestOpened: open({
@@ -462,6 +476,12 @@ const triggerRequiredOf = (
     case "issueOpened":
     case "pullRequestOpened":
       return [["project", (trigger.project ?? "").trim() === ""]];
+    case "issueChanged":
+      return [
+        ["project", (trigger.project ?? "").trim() === ""],
+        ["change", trigger.change === undefined],
+        ["to", (trigger.to ?? "").trim() === ""],
+      ];
     case "manual":
     case UNSUPPORTED:
       return [];
@@ -646,6 +666,13 @@ export const automationProblems = (
       if (empty) add("required", TRIGGER_ID, `The trigger needs ${field}.`, field);
     }
     if (
+      graph.trigger.type === "issueChanged" &&
+      graph.trigger.change !== undefined &&
+      !AUTOMATION_ISSUE_CHANGE.is(graph.trigger.change)
+    ) {
+      newerValue(TRIGGER_ID, "change");
+    }
+    if (
       graph.trigger.type === "time" &&
       graph.trigger.ifMissed !== undefined &&
       !AUTOMATION_IF_MISSED.is(graph.trigger.ifMissed)
@@ -759,6 +786,8 @@ export const AutomationSummary = Schema.Struct({
    * starts nothing. Absent for other triggers, and from servers that predate it.
    */
   watching: Schema.optionalKey(Schema.Boolean),
+  /** Why it cannot start now, such as a project it fails to read; absent while all is well. */
+  problem: Schema.optionalKey(Schema.String),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 
@@ -883,7 +912,21 @@ export const AutomationInboxApproval = Schema.Struct({
   merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
 });
 
-export const AutomationInboxItem = Schema.Union([AutomationInboxMessage, AutomationInboxApproval]);
+/** An automation that cannot start: it fails to read its project. Once per failure. */
+export const AutomationInboxFailure = Schema.Struct({
+  ...AutomationInboxBase,
+  kind: Schema.Literal("failure"),
+  /** The project it reads. */
+  project: Schema.String,
+  /** What the tracker or the host said. */
+  detail: Schema.String,
+});
+
+export const AutomationInboxItem = Schema.Union([
+  AutomationInboxMessage,
+  AutomationInboxApproval,
+  AutomationInboxFailure,
+]);
 export type AutomationInboxItem = typeof AutomationInboxItem.Type;
 
 /** Newest first. A kind this client does not know is left out, not the list. */

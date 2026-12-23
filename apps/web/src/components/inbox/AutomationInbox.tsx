@@ -35,7 +35,9 @@ function AutomationIcon(props: { readonly className: string }) {
 /** The sentence a request ended on, or null while it still waits. */
 function useOutcomeText(item: AutomationInboxItem) {
   const gt = useGT();
-  if (item.kind === "message") return item.doneAt === null ? null : gt`You put this message away.`;
+  if (item.kind !== "approval") {
+    return item.doneAt === null ? null : gt`You put this message away.`;
+  }
   switch (item.outcome) {
     case null:
       return null;
@@ -50,6 +52,19 @@ function useOutcomeText(item: AutomationInboxItem) {
   }
 }
 
+/** The line that names a request. */
+function useItemTitle(item: AutomationInboxItem) {
+  const gt = useGT();
+  switch (item.kind) {
+    case "approval":
+      return item.question;
+    case "message":
+      return item.text;
+    case "failure":
+      return gt`It cannot read ${{ project: item.project }}, so it starts nothing.`;
+  }
+}
+
 export function AutomationInboxRow(props: {
   readonly entry: EnvironmentAutomationItem;
   readonly done: boolean;
@@ -61,7 +76,7 @@ export function AutomationInboxRow(props: {
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
   const waiting = item.kind === "approval" && item.outcome === null;
-  const title = item.kind === "approval" ? item.question : item.text;
+  const title = useItemTitle(item);
   const excerpt = props.done
     ? (outcome ?? "")
     : waiting
@@ -118,6 +133,7 @@ export function AutomationInboxDetail(props: {
   const gt = useGT();
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
+  const title = useItemTitle(item);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
@@ -151,9 +167,15 @@ export function AutomationInboxDetail(props: {
               <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
             ) : null}
           </p>
-          <h2 className="text-lg font-semibold">
-            {item.kind === "approval" ? item.question : item.text}
-          </h2>
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {item.kind === "failure" ? (
+            <>
+              <p className="text-sm text-muted-foreground">{item.detail}</p>
+              <p className="text-sm text-muted-foreground">
+                {gt`It tries again, less and less often, until it can read it. If its account was disconnected, connect it again in Settings.`}
+              </p>
+            </>
+          ) : null}
           {item.kind === "approval"
             ? (item.merges ?? []).map((merge) => (
                 <p key={merge.url} className="text-sm text-muted-foreground">
@@ -190,7 +212,7 @@ export function AutomationInboxDetail(props: {
             </Button>
           </div>
         ) : null}
-        {item.kind === "message" && item.doneAt === null && !props.closed ? (
+        {item.kind !== "approval" && item.doneAt === null && !props.closed ? (
           <div className="flex items-center gap-2">
             <Button
               variant="outline"

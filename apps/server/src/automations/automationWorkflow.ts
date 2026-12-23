@@ -32,7 +32,7 @@ import {
 } from "../workflows/workflow.ts";
 import { ask } from "../workflows/workflowAgent.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import type { AutomationInbox, Intent } from "./AutomationInbox.ts";
+import type { AutomationInbox, Intent, SeenIssue } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
@@ -168,6 +168,10 @@ interface Writing {
 type IssueStep = Extract<AutomationStep, { readonly type: "issue" }>;
 type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>;
 
+/** A change a run made itself starts its automation no more. */
+const ownChange = (writing: Writing, url: string, change: Partial<SeenIssue>) =>
+  writing.inbox.issueChanged(writing.automationId, url, change);
+
 const addressOf = (
   each: IssueStep | PullRequestStep,
   results: ReadonlyMap<string, Schema.Json>,
@@ -292,6 +296,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         );
       }
       yield* forge.issues.setState(address, state);
+      yield* ownChange(writing, detail.url, { state });
       return { state };
     }
     case "setPriority":
@@ -307,10 +312,12 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       return { priority: each.priority ?? null };
     case "replaceLabels":
       yield* forge.issues.update(address, { labels: each.labels ?? [] });
+      yield* ownChange(writing, address.url, { labels: each.labels ?? [] });
       return { labels: [...(each.labels ?? [])] };
     case "replaceAssignees": {
       const assignee = resolve(each.assignee, results).trim();
       yield* forge.issues.update(address, { assignees: [assignee] });
+      yield* ownChange(writing, address.url, { assignees: [assignee] });
       return { assignee };
     }
     case "create": {

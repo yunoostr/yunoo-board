@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
 import { runMigrations } from "../persistence/Migrations.ts";
@@ -560,6 +561,177 @@ describe("new issues and pull requests", () => {
           started.map((run) => run.key),
           [`opened:${id}:https://github.com/acme/web/pull/7`],
         );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+});
+
+const changedTo = (to: string, project = "project-1"): AutomationGraph["trigger"] => ({
+  type: "issueChanged",
+  project,
+  change: "state",
+  to,
+});
+
+describe("an issue that changes", () => {
+  it.effect("starts a run once it moves to the state, and none for the issues already there", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        // Fifty issues already in triage when it is turned on.
+        for (let index = 0; index < 50; index++) {
+          tracker.issues.push(
+            issueOf({ key: String(index), createdAt: "2026-12-23T08:30:00.000Z" }),
+          );
+        }
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* runs.sweep;
+        // Created in the backlog once it watches, then moved to triage.
+        tracker.issues.push(
+          issueOf({ key: "100", createdAt: "2026-12-23T09:00:20.000Z", state: "Backlog" }),
+        );
+        tracker.issues.push(
+          issueOf({ key: "101", createdAt: "2026-12-23T09:00:20.000Z", state: "Backlog" }),
+        );
+        yield* at("2026-12-23T09:01:00.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 0);
+        tracker.issues[50] = issueOf({
+          key: "100",
+          createdAt: "2026-12-23T09:00:20.000Z",
+          updatedAt: "2026-12-23T09:01:30.000Z",
+        });
+        for (const minute of ["02", "03"]) {
+          yield* at(`2026-12-23T09:${minute}:00.000Z`);
+          yield* runs.sweep;
+        }
+        assert.deepStrictEqual(
+          started.map((run) => run.key),
+          [`changed:${id}:https://linear.app/atelier/issue/VEL-100:2026-12-23T09:01:30.000Z`],
+        );
+
+        // Its own run moves VEL-101 to triage: the change it made starts nothing.
+        yield* inbox.issueChanged(id, tracker.issues[51]!.url, { state: "Triage" });
+        tracker.issues[51] = issueOf({
+          key: "101",
+          createdAt: "2026-12-23T09:00:20.000Z",
+          updatedAt: "2026-12-23T09:03:30.000Z",
+        });
+        yield* at("2026-12-23T09:04:00.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("looks at every issue changed since the last read, page after page", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* runs.sweep;
+        // 250 new issues in a minute: three pages.
+        for (let index = 0; index < 250; index++) {
+          const second = String(index % 60).padStart(2, "0");
+          tracker.issues.push(
+            issueOf({ key: String(index), createdAt: `2026-12-23T09:00:${second}.${index}Z` }),
+          );
+        }
+        yield* at("2026-12-23T09:01:00.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 250);
+        assert.isTrue(started.every((run) => run.key.startsWith(`opened:${id}:`)));
+
+        // More than ten pages: the older ones are said to be missed.
+        for (let index = 0; index < 1100; index++) {
+          tracker.issues.push(
+            issueOf({
+              key: String(1000 + index),
+              createdAt: "2026-12-23T09:01:30.000Z",
+              state: "Backlog",
+            }),
+          );
+        }
+        yield* at("2026-12-23T09:02:00.000Z");
+        yield* runs.sweep;
+        const noted = yield* sql<{ readonly kind: string }>`SELECT kind FROM automation_events`;
+        assert.deepStrictEqual(noted, [{ kind: "missed" }]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("says once when it cannot read, tries less and less often, and clears on reading", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith(changedTo("Triage"));
+        tracker.failing.reads = "The Linear account was disconnected.";
+        // Every half minute for ten minutes: tried at 0, 2 and 6 minutes, then not before 14.
+        for (let tick = 0; tick <= 20; tick++) {
+          yield* TestClock.setTime(
+            DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-23T09:00:00.000Z")) + tick * 30_000,
+          );
+          yield* runs.sweep;
+        }
+        assert.lengthOf(tracker.listings, 3);
+        const [listed] = (yield* automations.list).automations;
+        assert.strictEqual(listed?.problem, "The Linear account was disconnected.");
+        const failures = (yield* inbox.list.pipe(Stream.take(1), Stream.runCollect))[0]!.items;
+        assert.deepStrictEqual(
+          failures.map((item) => item.kind),
+          ["failure"],
+        );
+
+        tracker.failing.reads = null;
+        yield* at("2026-12-23T09:30:00.000Z");
+        yield* runs.sweep;
+        assert.isUndefined((yield* automations.list).automations[0]?.problem);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("never starts on a change of an issue an automation created", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* runs.sweep;
+        const made = issueOf({ key: "7", createdAt: "2026-12-23T09:00:10.000Z", state: "Backlog" });
+        tracker.issues.push(made);
+        yield* inbox.intend({
+          runId: "run-0",
+          step: "file",
+          automationId: id,
+          intent: { kind: "issueCreate", target: "project-1", body: made.title, after: null },
+        });
+        yield* inbox.claim("run-0", "file", made.url);
+        yield* at("2026-12-23T09:01:00.000Z");
+        yield* runs.sweep;
+        tracker.issues[0] = {
+          ...made,
+          state: { name: "Triage", category: "open" },
+          updatedAt: "2026-12-23T09:01:30.000Z",
+        };
+        yield* at("2026-12-23T09:02:00.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 0);
       }).pipe(Effect.provide(layer));
     }),
   );

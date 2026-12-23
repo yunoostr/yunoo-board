@@ -12354,8 +12354,10 @@
   "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
+  "fd1643c611ff3965": ["Sie kann ", ["project"], " nicht lesen und startet deshalb nichts."],
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f9069de91ef70184": "Die Antwort wurde nicht gesendet",
+  "f0f57faf0c767728": "Sie versucht es erneut, immer seltener, bis sie es lesen kann. Wurde ihr Konto getrennt, verbinden Sie es in den Einstellungen erneut.",
   "35bab78f54133aeb": [
     "Führt ",
     ["name"],
