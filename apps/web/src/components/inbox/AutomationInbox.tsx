@@ -316,7 +316,8 @@ export function AutomationInboxDetail(props: {
                 {gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
               </Button>
             ) : null}
-            {item.kind === "failure" && item.trouble === "missingState" ? (
+            {item.kind === "failure" &&
+            (item.trouble === "missingState" || item.trouble === "missingLabel") ? (
               <Button render={<Link to="/automations" search={{ q: item.automationName }} />}>
                 {gt`Edit the automation`}
               </Button>

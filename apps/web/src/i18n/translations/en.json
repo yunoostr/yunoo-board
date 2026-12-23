@@ -8949,6 +8949,7 @@
   "d78269d366176513": "Cannot see what it watches for now: the service is not answering",
   "21f88aa0b1bdfea0": "Cannot see what it watches for now: the service asks to wait",
   "e53ff4b8e487b23f": "The state it watches no longer exists",
+  "d6c0e1bd92ba4b8d": "The label it watches no longer exists",
   "4efcb94a1c360925": "Cannot see what it watches",
   "581c251c13798dd4": "Not watching yet: it could not read its project. It tries again every minute.",
   "93efe2d31392f93f": "Paused",

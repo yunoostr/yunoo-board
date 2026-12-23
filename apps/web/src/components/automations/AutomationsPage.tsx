@@ -147,6 +147,8 @@ function useAutomationLine() {
         return warning(gt`Cannot see what it watches for now: the service asks to wait`);
       case "missingState":
         return warning(gt`The state it watches no longer exists`);
+      case "missingLabel":
+        return warning(gt`The label it watches no longer exists`);
       default:
         return warning(gt`Cannot see what it watches`);
     }
