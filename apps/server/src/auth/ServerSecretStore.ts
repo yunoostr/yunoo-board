@@ -238,8 +238,15 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((uuid) => {
         const tempPath = `${secretPath}.${uuid}.tmp`;
         return Effect.gen(function* () {
-          // Created 600, so the secret is never readable by others, not even for a moment.
-          yield* fileSystem.writeFile(tempPath, value, { flag: "wx", mode: 0o600 });
+          // Created 600, so the secret is never readable by others, not even for a moment, and on
+          // the disk before it takes the name: a crash never leaves a half-written secret.
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const file = yield* fileSystem.open(tempPath, { flag: "wx", mode: 0o600 });
+              yield* file.writeAll(value);
+              yield* file.sync;
+            }),
+          );
           yield* fileSystem.chmod(tempPath, 0o600);
           yield* fileSystem.rename(tempPath, secretPath);
           yield* fileSystem.chmod(secretPath, 0o600);
