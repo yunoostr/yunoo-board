@@ -13,7 +13,7 @@ export interface SkillFrontmatter {
   readonly category?: string;
   /** The header opens but does not parse, or does not close. */
   readonly broken?: true;
-  /** One of the three fields is there but is not text. */
+  /** `name` or `description` is there but is not text. */
   readonly mixed?: true;
 }
 
@@ -38,7 +38,9 @@ export const readSkillFrontmatter = (text: string): SkillFrontmatter => {
     const value = fields.value[key];
     return typeof value === "string" ? { [key]: value } : {};
   };
-  const mixed = keys.some(
+  // Only the two fields a bot's sheet reads, as on main, where a `null` one failed the whole
+  // header too: `null` counts as not text on purpose.
+  const mixed = (["name", "description"] as const).some(
     (key) => fields.value[key] !== undefined && typeof fields.value[key] !== "string",
   );
   return {
