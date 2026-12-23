@@ -323,6 +323,8 @@ export class Bots extends Context.Service<
     readonly setLayout: (layout: BotLayout) => Effect.Effect<BotLayout, BotStorageError>;
     /** The current layout first, then each one that replaces it. */
     readonly layoutEvents: Stream.Stream<BotLayout, BotStorageError>;
+    /** A count that moves each time the skill library may read differently, from 0. */
+    readonly skillLibraryChanges: Stream.Stream<number>;
   }
 >()("yunoo/bots/Bots") {}
 
@@ -337,6 +339,9 @@ const make = Effect.gen(function* () {
   const writeLock = yield* Semaphore.make(1);
   const changes = yield* PubSub.unbounded<BotEvent>();
   const layoutChanges = yield* PubSub.unbounded<BotLayout>();
+  // Any change a skill library would show: a bot changed, a category chosen, a skill shared.
+  const libraryChanges = yield* PubSub.unbounded<void>();
+  const libraryChanged = PubSub.publish(libraryChanges, undefined).pipe(Effect.asVoid);
 
   const botDir = (id: string) => path.join(botsDir, id);
   const storageError =
@@ -382,7 +387,8 @@ const make = Effect.gen(function* () {
 
   const botJson = (bot: Bot) => `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
 
-  const publish = (event: BotEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
+  const publish = (event: BotEvent) =>
+    PubSub.publish(changes, event).pipe(Effect.andThen(libraryChanged), Effect.asVoid);
   const locked = writeLock.withPermits(1);
 
   const list: Bots["Service"]["list"] = Effect.gen(function* () {
@@ -781,13 +787,25 @@ const make = Effect.gen(function* () {
     if (!library.some((entry) => entry.versions.some((version) => version.path === file))) {
       return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
     }
+    // A SKILL.md or a file that leads out of its skill folder is not read: a folder that is
+    // itself a link, as from ~/.claude/skills to ~/.agents/skills, compares its real paths.
+    const dir = path.dirname(file);
+    const realDir = yield* fs.realPath(dir).pipe(Effect.option);
+    const inside = (entry: string) =>
+      Effect.map(fs.realPath(entry).pipe(Effect.option), (real) => {
+        if (Option.isNone(real) || Option.isNone(realDir)) return false;
+        const relative = path.relative(realDir.value, real.value);
+        return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+      });
+    if (!(yield* inside(file))) {
+      return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+    }
     const info = yield* fs.stat(file).pipe(Effect.option);
     const isFile = Option.isSome(info) && info.value.type === "File";
     const read = isFile
       ? Option.getOrUndefined(yield* readStart(file, SKILL_CONTENT_BYTES))
       : undefined;
     const text = read?.text ?? "";
-    const dir = path.dirname(file);
     const entries = yield* fs
       .readDirectory(dir, { recursive: true })
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
@@ -798,7 +816,11 @@ const make = Effect.gen(function* () {
     for (const entry of visible) {
       if (files.length >= SKILL_FILES_MAX) break;
       const entryInfo = yield* fs.stat(path.join(dir, entry)).pipe(Effect.option);
-      if (Option.isSome(entryInfo) && entryInfo.value.type === "File") {
+      if (
+        Option.isSome(entryInfo) &&
+        entryInfo.value.type === "File" &&
+        (yield* inside(path.join(dir, entry)))
+      ) {
         files.push(entry.split(path.sep).join("/"));
       }
     }
@@ -827,12 +849,22 @@ const make = Effect.gen(function* () {
         }
         if (yield* fs.exists(to)) return yield* new BotSkillRejectedError({ reason: "exists" });
         yield* fs.makeDirectory(path.dirname(to), { recursive: true });
-        // Copy, then turn it on, then take the bot's copy away: a failure leaves the bot its skill.
-        yield* fs.copy(from, to);
+        // Copied aside, then renamed in whole: a failed copy leaves nothing under the shared name,
+        // and a failure to turn it on takes the shared copy back out. The bot's copy goes last.
+        const staging = yield* fs.makeTempDirectory({
+          directory: path.dirname(to),
+          prefix: `.${name}-`,
+        });
+        yield* Effect.gen(function* () {
+          yield* fs.copy(from, staging, { overwrite: true });
+          yield* fs.chmod(staging, 0o755);
+          yield* fs.rename(staging, to);
+        }).pipe(Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)));
         yield* enableSkill(bot, name).pipe(
           Effect.onError(() => fs.remove(to, { recursive: true }).pipe(Effect.ignore)),
         );
         yield* fs.remove(from, { recursive: true });
+        yield* libraryChanged;
       }).pipe(
         Effect.catchTags({
           PlatformError: (error) => Effect.fail(storageError("write", id)(error)),
@@ -857,6 +889,7 @@ const make = Effect.gen(function* () {
             Effect.provideService(Path.Path, path),
             Effect.provideService(HostProcess.Platform, platform),
           );
+          yield* libraryChanged;
         }).pipe(Effect.mapError(storageError("write"))),
       );
     },
@@ -1204,6 +1237,22 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const skillLibraryChanges: Bots["Service"]["skillLibraryChanges"] = Stream.unwrap(
+    Effect.map(PubSub.subscribe(libraryChanges), (subscription) =>
+      Stream.make(0).pipe(
+        Stream.concat(
+          Stream.fromSubscription(subscription).pipe(
+            Stream.scan(
+              (): number => 0,
+              (count) => count + 1,
+            ),
+            Stream.drop(1),
+          ),
+        ),
+      ),
+    ),
+  );
+
   const layoutEvents: Bots["Service"]["layoutEvents"] = Stream.unwrap(
     Effect.gen(function* () {
       const subscription = yield* PubSub.subscribe(layoutChanges);
@@ -1243,6 +1292,7 @@ const make = Effect.gen(function* () {
     layout,
     setLayout,
     layoutEvents,
+    skillLibraryChanges,
   });
 });
 

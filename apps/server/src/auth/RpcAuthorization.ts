@@ -147,6 +147,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botsSkillLibrary]: AuthOrchestrationReadScope,
   [WS_METHODS.botsReadSkill]: AuthOrchestrationReadScope,
   [WS_METHODS.botsSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.botsSkillLibraryChanges]: AuthOrchestrationReadScope,
   [WS_METHODS.botsLayoutSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.botMailSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxList]: AuthOrchestrationReadScope,

@@ -3176,6 +3176,7 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.botsSubscribe]: (_input) => bots.events,
+        [WS_METHODS.botsSkillLibraryChanges]: (_input) => bots.skillLibraryChanges,
         [WS_METHODS.botsLayoutSubscribe]: (_input) => bots.layoutEvents,
         [WS_METHODS.botsSetLayout]: (input) => bots.setLayout(input),
         [WS_METHODS.botMailSubscribe]: (_input) =>

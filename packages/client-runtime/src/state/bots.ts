@@ -126,6 +126,10 @@ export function createBotEnvironmentAtoms<R, E>(
         Stream.drop(1),
       ),
   });
+  const skillLibraryChanges = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:bots:skill-library-changes",
+    tag: WS_METHODS.botsSkillLibraryChanges,
+  });
   // The server already writes one bot at a time; this keeps a field's saves in the order typed.
   const concurrency = {
     mode: "serial" as const,
@@ -205,11 +209,14 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsListSkills,
       refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
     }),
-    /** Every skill of the machine by name; read again whenever a bot changes, as its skills may have. */
+    /**
+     * Every skill of the machine by name; read again each time the server says it may read
+     * differently: a bot changed, a category was chosen, a skill was shared.
+     */
     skillLibrary: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:skill-library",
       tag: WS_METHODS.botsSkillLibrary,
-      refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
+      refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
     }),
     /** A SKILL.md and its folder's files, read on every visit: it may change on disk between visits. */
     skillContent: createEnvironmentRpcQueryAtomFamily(runtime, {

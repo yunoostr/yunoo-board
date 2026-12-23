@@ -148,7 +148,8 @@ function SkillBody(props: {
   const content = useSkillContent(props.environmentId, first?.path ?? null);
   const botsById = new Map(bots.map((bot) => [bot.id, bot]));
   const owner = first?.botId === undefined ? undefined : botsById.get(first.botId);
-  const has = bots.filter((bot) => skill.botIds.includes(bot.id));
+  // The bots' own lists move first; the library follows them.
+  const has = bots.filter((bot) => bot.skills.includes(skill.name) || bot.id === owner?.id);
   const near = library
     .filter((other) => other.category === skill.category && other.name !== skill.name)
     .slice(0, NEAR);
@@ -277,7 +278,7 @@ function SkillBody(props: {
                 environmentId={props.environmentId}
                 bots={bots}
                 layout={layout}
-                has={skill.botIds}
+                has={has.map((bot) => bot.id)}
                 onPick={(bot) => void give(bot.id, skill.name, true)}
               />
             )}

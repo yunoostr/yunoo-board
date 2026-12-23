@@ -177,20 +177,37 @@ function BotSkills(props: {
 }) {
   const gt = useGT();
   const { give, error } = useGiveSkill(props.environmentId);
+  // A switch shows the choice at once and keeps it while it saves; the bot then says it.
+  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
   const { bot } = props;
-  const has = sortedByName(props.skills.filter((skill) => skill.botIds.includes(bot.id)));
+  const own = (skill: SkillLibraryEntry) =>
+    skill.versions.some((version) => version.botId === bot.id);
+  const on = (skill: SkillLibraryEntry) =>
+    pending.get(skill.name) ?? (own(skill) || bot.skills.includes(skill.name));
+  const toggle = async (name: string, next: boolean) => {
+    setPending((current) => new Map(current).set(name, next));
+    await give(bot.id, name, next);
+    setPending((current) => {
+      const rest = new Map(current);
+      if (rest.get(name) === next) rest.delete(name);
+      return rest;
+    });
+  };
+  const has = sortedByName(
+    props.skills.filter((skill) => own(skill) || bot.skills.includes(skill.name)),
+  );
   // Another bot's own skill cannot be turned on here: it is shared from its page first.
   const others = sortedByName(
     props.skills.filter(
       (skill) =>
-        !skill.botIds.includes(bot.id) &&
+        !(own(skill) || bot.skills.includes(skill.name)) &&
         skill.versions.length > 0 &&
         skill.versions.every((version) => version.botId === undefined),
     ),
   );
   const shownOthers = props.showAllOthers ? others : others.slice(0, OTHERS_SHOWN);
   const row = (skill: SkillLibraryEntry) => {
-    const own = skill.versions.some((version) => version.botId === bot.id);
+    const written = own(skill);
     return (
       <SkillRow
         key={skill.name}
@@ -199,7 +216,7 @@ function BotSkills(props: {
         bots={props.bots}
         trailing={
           <span className="flex items-center gap-2">
-            {own ? (
+            {written ? (
               <LockIcon
                 aria-label={gt`Written for ${{ name: bot.name }}`}
                 className="size-4 text-muted-foreground"
@@ -207,9 +224,9 @@ function BotSkills(props: {
             ) : null}
             <Switch
               aria-label={skill.name}
-              checked={skill.botIds.includes(bot.id)}
-              disabled={own}
-              onCheckedChange={(next) => void give(bot.id, skill.name, next)}
+              checked={on(skill)}
+              disabled={written}
+              onCheckedChange={(next) => void toggle(skill.name, next)}
             />
           </span>
         }

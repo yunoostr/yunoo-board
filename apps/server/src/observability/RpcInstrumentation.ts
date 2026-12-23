@@ -154,6 +154,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botsSetPicture]: "bots",
   [WS_METHODS.botsDelete]: "bots",
   [WS_METHODS.botsSubscribe]: "bots",
+  [WS_METHODS.botsSkillLibraryChanges]: "bots",
   [WS_METHODS.botsLayoutSubscribe]: "bots",
   [WS_METHODS.botsSetLayout]: "bots",
   [WS_METHODS.botMailSubscribe]: "bots",

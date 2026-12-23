@@ -776,6 +776,7 @@ export const WS_METHODS = {
   botsSetSkillCategory: "bots.setSkillCategory",
   botsReadSkill: "bots.readSkill",
   botsShareSkill: "bots.shareSkill",
+  botsSkillLibraryChanges: "bots.skillLibraryChanges",
   botsCreateSkill: "bots.createSkill",
   botsImportSkill: "bots.importSkill",
   botsCreate: "bots.create",
@@ -2892,6 +2893,13 @@ const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
   stream: true,
 });
 
+const WsBotsSkillLibraryChangesRpc = Rpc.make(WS_METHODS.botsSkillLibraryChanges, {
+  payload: Schema.Struct({}),
+  success: Schema.Number,
+  error: BotRpcError,
+  stream: true,
+});
+
 const WsBotsLayoutSubscribeRpc = Rpc.make(WS_METHODS.botsLayoutSubscribe, {
   payload: Schema.Struct({}),
   success: BotLayout,
@@ -3197,6 +3205,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetPictureRpc,
   WsBotsDeleteRpc,
   WsBotsSubscribeRpc,
+  WsBotsSkillLibraryChangesRpc,
   WsBotsLayoutSubscribeRpc,
   WsBotsSetLayoutRpc,
   WsBotMailSubscribeRpc,
