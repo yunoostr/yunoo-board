@@ -66,17 +66,24 @@ describe("sidebar footer", () => {
     expect(labels(screen.container)).toEqual([
       "Settings",
       "Inbox, 120 waiting for you",
-      "Pull requests",
       "Issues",
-      "Usage",
+      "Atelier",
+      "More",
     ]);
     const inbox = screen.getByTestId("sidebar-inbox");
     await expect.element(inbox).toHaveTextContent("99+");
     await expect.element(inbox).not.toHaveAttribute("aria-current");
     await document.fonts.ready;
     const row = screen.container.querySelector('[data-sidebar="menu"]')!.getBoundingClientRect();
-    const last = screen.getByRole("button", { name: "Usage" }).element().getBoundingClientRect();
+    const last = screen.getByRole("button", { name: "More" }).element().getBoundingClientRect();
     expect(last.right).toBeLessThanOrEqual(row.right);
+  });
+
+  it("keeps Pull requests and Usage behind More", async () => {
+    await using screen = await footer("/", 0);
+    await screen.getByRole("button", { name: "More" }).click();
+    await expect.element(screen.getByRole("menuitem", { name: "Pull requests" })).toBeVisible();
+    await expect.element(screen.getByRole("menuitem", { name: "Usage" })).toBeVisible();
   });
 
   it("shows no badge at zero", async () => {

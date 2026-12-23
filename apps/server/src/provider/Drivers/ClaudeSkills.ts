@@ -60,6 +60,20 @@ function parseFrontmatterBoolean(value: unknown): boolean | undefined {
   }
 }
 
+/** Quotes the `key: a: b` scalars Claude accepts, without disturbing comments or YAML structure. */
+export function repairClaudeFrontmatter(frontmatter: string): string {
+  return frontmatter.replace(
+    /^([\w-]+:[ \t]*)([^\r\n]*)/gm,
+    (line, prefix: string, value: string) => {
+      const scalar = value.split(/[ \t]+#/)[0] ?? "";
+      if (!/:[ \t]/.test(scalar) || /^(?:["'[\]{}|>&*!#%@`]|[-?:](?:[ \t]|$))/.test(scalar)) {
+        return line;
+      }
+      return `${prefix}${JSON.stringify(scalar)}${value.slice(scalar.length)}`;
+    },
+  );
+}
+
 function parseSkillFrontmatter(contents: string): SkillFrontmatter {
   const match = FRONTMATTER_PATTERN.exec(contents);
   if (!match) {
@@ -71,17 +85,7 @@ function parseSkillFrontmatter(contents: string): SkillFrontmatter {
   try {
     parsed = parseYamlDocument(frontmatter);
   } catch {
-    // Repair Claude's accepted ': ' scalars without disturbing comments or YAML structure.
-    const repaired = frontmatter.replace(
-      /^([\w-]+:[ \t]*)([^\r\n]*)/gm,
-      (line, prefix: string, value: string) => {
-        const scalar = value.split(/[ \t]+#/)[0] ?? "";
-        if (!/:[ \t]/.test(scalar) || /^(?:["'[\]{}|>&*!#%@`]|[-?:](?:[ \t]|$))/.test(scalar)) {
-          return line;
-        }
-        return `${prefix}${JSON.stringify(scalar)}${value.slice(scalar.length)}`;
-      },
-    );
+    const repaired = repairClaudeFrontmatter(frontmatter);
     try {
       parsed = parseYamlDocument(repaired);
     } catch {

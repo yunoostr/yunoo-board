@@ -3,6 +3,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { parse as parseYaml } from "yaml";
 
+import { repairClaudeFrontmatter } from "../provider/Drivers/ClaudeSkills.ts";
+
 // Decoding: a header is any YAML; each field is taken on its own when it is a string.
 const HeaderFields = Schema.Record(Schema.String, Schema.Unknown);
 const decodeHeaderFields = Schema.decodeUnknownOption(HeaderFields);
@@ -11,10 +13,12 @@ export interface SkillFrontmatter {
   readonly name?: string;
   readonly description?: string;
   readonly category?: string;
-  /** The header opens but does not parse, or does not close. */
-  readonly broken?: true;
+  /** The header opens but does not close, or does not parse. */
+  readonly broken?: "unclosed" | "invalid";
   /** `name` or `description` is there but is not text. */
   readonly mixed?: true;
+  /** The header parses only once its `key: a: b` scalars are quoted, as Claude Code does. */
+  readonly repaired?: true;
 }
 
 /**
@@ -24,15 +28,20 @@ export interface SkillFrontmatter {
 export const readSkillFrontmatter = (text: string): SkillFrontmatter => {
   if (!/^---\r?\n/.test(text)) return {};
   const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
-  if (header === undefined) return { broken: true };
-  let parsed;
-  try {
-    parsed = parseYaml(header);
-  } catch {
-    return { broken: true };
-  }
-  const fields = decodeHeaderFields(parsed);
-  if (Option.isNone(fields)) return { broken: true };
+  if (header === undefined) return { broken: "unclosed" };
+  const parse = (yaml: string) => {
+    try {
+      return Option.some(parseYaml(yaml));
+    } catch {
+      return Option.none();
+    }
+  };
+  const strict = parse(header);
+  const repaired = Option.isNone(strict);
+  const parsed = Option.orElse(strict, () => parse(repairClaudeFrontmatter(header)));
+  if (Option.isNone(parsed)) return { broken: "invalid" };
+  const fields = decodeHeaderFields(parsed.value);
+  if (Option.isNone(fields)) return { broken: "invalid" };
   const keys = ["name", "description", "category"] as const;
   const field = (key: (typeof keys)[number]) => {
     const value = fields.value[key];
@@ -48,6 +57,7 @@ export const readSkillFrontmatter = (text: string): SkillFrontmatter => {
     ...field("description"),
     ...field("category"),
     ...(mixed ? { mixed: true } : {}),
+    ...(repaired ? { repaired: true } : {}),
   };
 };
 

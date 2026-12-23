@@ -195,6 +195,12 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsListSkills,
       refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
     }),
+    /** Every skill of the machine by name; read again whenever a bot changes, as its skills may have. */
+    skillLibrary: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:skill-library",
+      tag: WS_METHODS.botsSkillLibrary,
+      refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
+    }),
     /** `MEMORY.md` or one note, read on every visit: the bot writes them between visits. */
     memory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:memory",
