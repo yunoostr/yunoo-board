@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
@@ -50,6 +51,8 @@ const harness = Effect.fnUntraced(function* () {
       | AutomationRuns.AutomationRuns
       | Automations.Automations
       | AutomationInbox.AutomationInbox
+      | SqlClient.SqlClient
+      | Scope.Scope
     >,
   ) =>
     Effect.gen(function* () {
@@ -250,6 +253,125 @@ it.effect("a step that fails pauses its run, which the engine tries again later"
         assert.strictEqual(paused.pauses, 1);
         assert.isNotNull(paused.resumesAt);
         assert.include(paused.detail ?? "", "not one");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(iso)));
+
+it.effect("a wait keeps its time to wake through restarts, and ends once it is past", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    yield* at("2026-12-23T08:00:00Z");
+    const id = yield* automationWith({
+      trigger: { type: "manual" },
+      steps: [
+        { id: "pause", title: "", type: "wait", duration: { amount: 2, unit: "hours" } },
+        { id: "tell", title: "", type: "notify", message: text("réveillé") },
+      ],
+      links: [
+        { from: "trigger", to: "pause" },
+        { from: "pause", to: "tell" },
+      ],
+    }).pipe(Effect.provide(storage));
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.detail === "pause");
+        return runId;
+      }),
+    );
+    const stillWaiting = boot(
+      Effect.gen(function* () {
+        yield* (yield* AutomationRuns.AutomationRuns).sweep;
+        const workflows = yield* Workflows.Workflows;
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "waiting");
+      }),
+    );
+    // Down from 08:00 to 08:30, then up a moment, then down again until 09:30.
+    yield* at("2026-12-23T08:30:00Z");
+    yield* stillWaiting;
+    yield* at("2026-12-23T09:30:00Z");
+    yield* stillWaiting;
+    // Its time came while the server was down: once up, it ends at once, not two hours later.
+    yield* at("2026-12-23T10:05:00Z");
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        // As the server does, every half minute.
+        yield* (yield* AutomationRuns.AutomationRuns).sweep.pipe(
+          Effect.repeat(Schedule.spaced("30 seconds")),
+          Effect.forkScoped,
+        );
+        const done = yield* workflows
+          .waitFor(runId, (run) => run.status === "completed")
+          .pipe(Effect.timeout("1 minute"));
+        assert.isNotNull(done.endedAt);
+        assert.isTrue(
+          DateTime.makeUnsafe(done.endedAt!) < DateTime.makeUnsafe("2026-12-23T10:06:05Z"),
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const waitingForApproval = (whileRunning: AutomationGraph["whileRunning"]): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [{ id: "ok", title: "", type: "approval", question: text("On y va ?") }],
+  links: [{ from: "trigger", to: "ok" }],
+  ...(whileRunning === undefined ? {} : { whileRunning }),
+});
+
+it.effect(
+  "paused, an automation stops the runs waiting their turn, and the one going on ends",
+  () =>
+    Effect.gen(function* () {
+      const { boot, storage } = yield* harness();
+      const id = yield* automationWith(waitingForApproval("queue")).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const first = yield* runs.runNow({ id }, "test");
+          yield* inboxWhen((list) => list.items.some((item) => item.kind === "approval"));
+          const second = yield* runs.runNow({ id }, "test");
+          yield* workflows.waitFor(second.runId, (run) => run.detail?.startsWith("queue") === true);
+          yield* runs.setEnabled({ id, enabled: false });
+          const stopped = yield* workflows.waitFor(second.runId, (run) => run.endedAt !== null);
+          assert.strictEqual(stopped.status, "cancelled");
+          assert.strictEqual((yield* workflows.get(first.runId)).run.status, "waiting");
+          const list = yield* inboxWhen(() => true);
+          assert.lengthOf(
+            list.items.filter((item) => item.kind === "approval"),
+            1,
+            "the run that never started asked nothing",
+          );
+          const sql = yield* SqlClient.SqlClient;
+          assert.deepStrictEqual(yield* sql`SELECT kind, count FROM automation_events`, [
+            { kind: "cancelled", count: 1 },
+          ]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a start by hand follows what a run going on says, and says why it is turned down", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith(waitingForApproval("skip")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const first = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(first.runId, (run) => run.status === "waiting");
+        const refused = yield* Effect.flip(runs.runNow({ id }, "test"));
+        assert.strictEqual(refused._tag, "AutomationRunError");
+        assert.include(refused.message, "skips a start");
+        assert.lengthOf(yield* workflows.list(), 1);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

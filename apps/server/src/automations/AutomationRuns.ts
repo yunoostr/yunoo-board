@@ -17,6 +17,7 @@ import {
   type AutomationRunInput,
   type AutomationRunNowInput,
   type AutomationRunNowResult,
+  type AutomationSetEnabledInput,
   AutomationsDisabledError,
   AutomationStorageError,
   whileRunningOf,
@@ -62,6 +63,10 @@ export class AutomationRuns extends Context.Service<
     readonly publish: (
       input: AutomationPublishInput,
       mayRunCode: boolean,
+    ) => Effect.Effect<Automation, Automations.AutomationError>;
+    /** Paused, it starts nothing more, and the runs still waiting their turn are stopped. */
+    readonly setEnabled: (
+      input: AutomationSetEnabledInput,
     ) => Effect.Effect<Automation, Automations.AutomationError>;
     /** Stops the runs that are not over, then deletes the automation. */
     readonly delete: (
@@ -206,7 +211,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /** One row for a streak of the same start not happening, and only the latest rows kept. */
   const noted = Effect.fn("AutomationRuns.noted")(function* (
     id: AutomationId,
-    kind: "skipped" | "missed" | "queueFull",
+    kind: "skipped" | "missed" | "queueFull" | "cancelled",
     reason: string,
   ) {
     const now = yield* nowIso;
@@ -235,20 +240,30 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
   });
 
+  /** Why what goes on now turns a new start down, or null when it may start. */
+  const turnedDown = Effect.fn("AutomationRuns.turnedDown")(function* (
+    id: AutomationId,
+    graph: AutomationGraph,
+  ) {
+    const running = yield* unfinished(id);
+    const whileRunning = whileRunningOf(graph);
+    if (whileRunning === "skip" && running.length > 0) {
+      return { kind: "skipped", reason: "A run was still going on." } as const;
+    }
+    if (whileRunning === "queue" && running.length > QUEUED_AT_MOST) {
+      return { kind: "queueFull", reason: `${QUEUED_AT_MOST} runs were already waiting.` } as const;
+    }
+    return null;
+  });
+
   /** A start by a trigger, unless what goes on already says otherwise. */
   const fire = Effect.fn("AutomationRuns.fire")(function* (
     version: Automations.RunnableVersion,
     trigger: AutomationRunInput["trigger"],
     key: string,
   ) {
-    const running = yield* unfinished(version.id);
-    const whileRunning = whileRunningOf(version.graph);
-    if (whileRunning === "skip" && running.length > 0) {
-      return yield* noted(version.id, "skipped", "A run was still going on.");
-    }
-    if (whileRunning === "queue" && running.length > QUEUED_AT_MOST) {
-      return yield* noted(version.id, "queueFull", `${QUEUED_AT_MOST} runs were already waiting.`);
-    }
+    const refused = yield* turnedDown(version.id, version.graph);
+    if (refused !== null) return yield* noted(version.id, refused.kind, refused.reason);
     yield* workflows.start(
       Automations.workflowName(version.id),
       { trigger },
@@ -334,6 +349,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     wasOn = on;
     if (!on) return;
     const now = yield* DateTime.now;
+    // Waits and approvals end on moments kept apart from the engine, whose timers start over.
+    const { wakes, overdue } = yield* inbox.due(DateTime.formatIso(now));
+    for (const { runId, step } of wakes) {
+      yield* workflows.signal({ runId, wait: step }, null, { id: `wake:${runId}:${step}` }).pipe(
+        Effect.andThen(inbox.woke(runId, step)),
+        Effect.catchCause((cause) => Effect.logWarning("A wait did not end on time", cause)),
+      );
+    }
+    for (const { runId, step } of overdue) {
+      yield* workflows
+        .withdraw(runId, step, { by: "the deadline", reason: "No answer came before it." })
+        .pipe(Effect.catchCause((cause) => Effect.logWarning("An approval did not expire", cause)));
+    }
     const versions = yield* automations.runnable;
     for (const version of versions) {
       if (!version.latest || !version.enabled) continue;
@@ -366,6 +394,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (!automation.enabled || automation.publishedVersion === null) {
         return yield* new AutomationPausedError({ id: input.id });
       }
+      // By hand as by any trigger: a run going on can turn it down, and says why.
+      const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
+      if (refused !== null) {
+        return yield* new AutomationRunError({
+          problem:
+            refused.kind === "skipped"
+              ? "A run is still going on, and this automation skips a start while one does."
+              : `${QUEUED_AT_MOST} runs already wait their turn. Start it again once fewer do.`,
+        });
+      }
       const key = `manual:${input.id}:${yield* random.uuidV4()}`;
       // Turned on or published a moment ago, the engine may still be taking the version in.
       return yield* workflows
@@ -382,6 +420,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           }),
           Effect.mapError((error) => new AutomationRunError({ problem: error.message })),
         );
+    }),
+
+    setEnabled: Effect.fn("AutomationRuns.setEnabled")(function* (input) {
+      const automation = yield* automations.setEnabled(input);
+      if (input.enabled) return automation;
+      // Paused, it starts nothing more: the runs waiting their turn are stopped, and say so. The
+      // one going on goes to its end.
+      const queued = yield* sql`
+        SELECT DISTINCT run_id AS "runId" FROM workflow_pool_places
+        WHERE pool = ${Automations.workflowName(input.id)} AND state = 'queued'
+      `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
+      for (const { runId } of queued) {
+        yield* workflows.cancel(runId, "The automation was paused before this run started.").pipe(
+          Effect.andThen(noted(input.id, "cancelled", "Paused before it started.")),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+          ),
+        );
+      }
+      return automation;
     }),
 
     publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode) {

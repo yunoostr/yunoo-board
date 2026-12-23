@@ -625,7 +625,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         <BotPermissionsRow bot={bot} save={save} />
         <BotMergesAloneRow bot={bot} save={save} />
         <BotProjectsRow environmentId={environmentId} bot={bot} save={save} />
-        <BotSkillsRow environmentId={environmentId} bot={bot} save={save} />
+        <BotSkillsRow environmentId={environmentId} bot={bot} />
       </SettingsSection>
       <SettingsSection id="bot-memory" title={gt`Memory`}>
         <BotMemoryRow environmentId={environmentId} folder={details.data?.folder ?? null} />

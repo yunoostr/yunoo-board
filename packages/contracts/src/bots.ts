@@ -75,7 +75,7 @@ export type BotSkillSource = (typeof BOT_SKILL_SOURCES)[number];
  * Where a skill was found, for the sections of the skill list. `BotSkill.origin` is a plain string
  * so an older client still decodes an origin it does not know; it falls back to `source`.
  */
-export const BOT_SKILL_ORIGINS = ["bot", "agents", "claude", "codex", "omp", "project"] as const;
+const BOT_SKILL_ORIGINS = ["bot", "agents", "claude", "plugin", "codex", "omp", "project"] as const;
 export type BotSkillOrigin = (typeof BOT_SKILL_ORIGINS)[number];
 
 /** An imported skill folder may hold at most this many bytes in at most this many files. */
@@ -217,6 +217,82 @@ export type BotSkill = typeof BotSkill.Type;
 export const BotSkillList = Schema.Array(BotSkill);
 export type BotSkillList = typeof BotSkillList.Type;
 
+/** The categories of the Atelier, in the order of its grid; `other` takes what fits none. */
+export const SKILL_CATEGORIES = [
+  "code",
+  "projects",
+  "writing",
+  "design",
+  "data",
+  "security",
+  "research",
+  "mobile",
+  "other",
+] as const;
+export const SkillCategory = Schema.Literals(SKILL_CATEGORIES);
+export type SkillCategory = typeof SkillCategory.Type;
+
+/**
+ * One SKILL.md of a name; `botId` names the bot whose `skills/` folder holds it, which always has it.
+ * `description` is left out when it is the entry's.
+ */
+export const SkillVersion = Schema.Struct({
+  path: Schema.String,
+  source: Schema.Literals(BOT_SKILL_SOURCES),
+  origin: Schema.String,
+  description: Schema.optional(Schema.String),
+  botId: Schema.optional(BotId),
+  /**
+   * Why the folder name stands for the name: `unreadable` (not a regular file, or no access),
+   * `header` (does not parse) or `too-large` (the header runs past what the list reads). A plain
+   * string, so an older client decodes a reason it does not know.
+   */
+  broken: Schema.optional(Schema.String),
+});
+export type SkillVersion = typeof SkillVersion.Type;
+
+/**
+ * Every skill of one name on the machine. `category` is a plain string so an older client decodes
+ * a category it does not know; `botIds` are the bots that have it, its own bots included.
+ */
+export const SkillLibraryEntry = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  description: Schema.String,
+  category: Schema.String,
+  versions: Schema.Array(SkillVersion),
+  botIds: Schema.Array(BotId),
+});
+export type SkillLibraryEntry = typeof SkillLibraryEntry.Type;
+
+export const SkillLibrary = Schema.Array(SkillLibraryEntry);
+export type SkillLibrary = typeof SkillLibrary.Type;
+
+/** `path` is a version's SKILL.md, as the library lists it. */
+export const SkillReadInput = Schema.Struct({
+  path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+});
+export type SkillReadInput = typeof SkillReadInput.Type;
+
+/** The SKILL.md text, cut past a limit; `files` are paths inside the skill folder, `/`-separated. */
+export const SkillContent = Schema.Struct({
+  text: Schema.String,
+  truncated: Schema.Boolean,
+  files: Schema.Array(Schema.String),
+  addedAt: Schema.NullOr(Schema.String),
+});
+export type SkillContent = typeof SkillContent.Type;
+
+/** Moves a skill out of the bot's `skills/` folder into the shared skills; the bot keeps it on. */
+export const BotShareSkillInput = Schema.Struct({ id: BotId, name: BotSkillName });
+export type BotShareSkillInput = typeof BotShareSkillInput.Type;
+
+/** A category chosen by hand wins over the SKILL.md and the words; none goes back to them. */
+export const SkillSetCategoryInput = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  category: Schema.NullOr(SkillCategory),
+});
+export type SkillSetCategoryInput = typeof SkillSetCategoryInput.Type;
+
 export const BotCreateSkillInput = Schema.Struct({
   id: BotId,
   name: BotSkillName,
@@ -313,7 +389,14 @@ export class BotPictureRejectedError extends Schema.TaggedError<BotPictureReject
 export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedError>()(
   "BotSkillRejectedError",
   {
-    reason: Schema.Literals(["invalid-name", "exists", "not-a-skill", "too-large", "unsafe-link"]),
+    reason: Schema.Literals([
+      "invalid-name",
+      "exists",
+      "not-a-skill",
+      "too-large",
+      "unsafe-link",
+      "unknown-skill",
+    ]),
   },
 ) {
   override get message(): string {
@@ -328,6 +411,8 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
         return "The skill folder is too large to import.";
       case "unsafe-link":
         return "The skill folder contains a symbolic link.";
+      case "unknown-skill":
+        return "This skill is not in the library.";
     }
   }
 }

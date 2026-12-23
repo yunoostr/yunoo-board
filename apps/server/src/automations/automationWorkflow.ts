@@ -22,9 +22,9 @@ import * as Schema from "effect/Schema";
 import {
   invoke,
   type InRun,
-  sleep,
   step,
   title,
+  wait,
   workflow,
   type WorkflowDefinition,
 } from "../workflows/workflow.ts";
@@ -155,9 +155,28 @@ export const automationDefinition = (input: {
           Effect.suspend(() => decide(each, results)),
         ).pipe(Effect.map((answer) => ({ result: answer, branch: answer })));
       case "wait":
-        return sleep(each.id, durationOf(each.duration ?? { amount: 1, unit: "minutes" })).pipe(
-          Effect.as({ result: null }),
-        );
+        // The engine starts its timers over when it starts again, so the time to wake is kept
+        // apart and the automations' sweep ends the wait once it is past, restarts or not.
+        return Effect.gen(function* () {
+          yield* step(
+            `${each.id}/until`,
+            { returns: Schema.String },
+            Effect.flatMap(DateTime.now, (now) =>
+              inbox.wakeAt(
+                runId,
+                each.id,
+                DateTime.formatIso(
+                  DateTime.addDuration(
+                    now,
+                    durationOf(each.duration ?? { amount: 1, unit: "minutes" }),
+                  ),
+                ),
+              ),
+            ),
+          );
+          yield* wait(each.id, { returns: Schema.Null });
+          return { result: null };
+        });
       case "notify": {
         const text = resolve(each.message, results);
         return step(
@@ -196,11 +215,8 @@ export const automationDefinition = (input: {
               return null;
             }),
           );
-          const answer = yield* ask(each.id, {
-            title: question,
-            choices: ["approve", "refuse"],
-            ...(each.timeout === undefined ? {} : { timeout: durationOf(each.timeout) }),
-          });
+          // Its deadline is in the inbox item: the sweep withdraws the question once it is past.
+          const answer = yield* ask(each.id, { title: question, choices: ["approve", "refuse"] });
           const approved = Option.isSome(answer)
             ? answer.value.choice === "approve"
             : each.onTimeout === "approve";

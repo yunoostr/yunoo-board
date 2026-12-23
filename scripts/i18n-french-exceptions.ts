@@ -30,6 +30,7 @@ const names = [
   "code-review",
   "https://…",
   "Backend + agents",
+  "Atelier",
 ];
 
 /** Terms developers use in English in French too. */
@@ -48,6 +49,7 @@ const jargon = [
   "lint",
   "mock",
   "prompt",
+  "plugin",
   "pull request",
   "PR",
   "push",
