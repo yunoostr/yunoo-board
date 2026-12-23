@@ -359,6 +359,39 @@ describe("an automation's request", () => {
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
   });
 
+  it("says a linked request was handled, and never opens another one in its place", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      approval("VEL-55", "2026-01-01T10:00:00.000Z"),
+      approval("VEL-57", "2026-01-01T08:00:00.000Z", {
+        outcome: "approved",
+        doneAt: "2026-01-01T09:00:00.000Z",
+      }),
+    ];
+    await using ended = await render(<InboxPage />, { router: "/?env=env&item=VEL-57" });
+    await expect.element(ended.getByRole("heading", { name: "Fermer VEL-57 ?" })).toBeVisible();
+    await expect
+      .element(ended.getByRole("button", { name: "Fermer VEL-57" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(ended.getByRole("button", { name: "Fermer VEL-55" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("says a request a link names is handled when it is gone", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [approval("VEL-55", "2026-01-01T10:00:00.000Z")];
+    await using gone = await render(<InboxPage />, { router: "/?env=env&item=VEL-40" });
+    await expect.element(gone.getByText("This request has already been handled.")).toBeVisible();
+    await expect
+      .element(gone.getByRole("button", { name: "Fermer VEL-55" }))
+      .not.toBeInTheDocument();
+  });
+
   it("stays on screen without choices when it expires, then is answered elsewhere", async () => {
     seed();
     store.connected = true;
