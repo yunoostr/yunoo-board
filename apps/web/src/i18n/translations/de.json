@@ -8820,9 +8820,11 @@
   "7464ee9e2bc32568": "Am häufigsten genutzt",
   "81bcabfc3450cf51": "Atelier-Navigationspfad",
   "9d40334d5855c751": "Skill suchen",
+  "25197516bf749b63": "Mit einem Bot erstellen",
   "d7715e5da50c6184": "Skill von Hand schreiben",
   "17cbe8c6de5fa470": ["Skill für ", ["name"], " schreiben"],
   "db43b1ebcfe2909e": "Ordner importieren",
+  "98d0201859e56ec5": "Skills in Arbeit",
   "85dce58cc95211df": "Anzeigen",
   "c317fa79a76d4963": "Quelle",
   "4247e939405e707a": "Was ein Bot hat",
@@ -8839,6 +8841,14 @@
   "3b23e39a43de1d91": "Kategorien",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Geben Sie Ihre Skills Ihren Bots.",
+  "99b5581db9761fe1": [
+    "In Arbeit mit ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3d9761e81798fcd8": "Fortsetzen",
   "4297fcd4169f1b48": "Dieser Ordner hat keine SKILL.md auf oberster Ebene.",
   "0fb448fdfad0b624": "Dieser Ordner ist zu groß zum Importieren.",
   "5d5a4ec1f8051989": "Bitte jeweils nur einen Ordner ablegen.",
@@ -8847,6 +8857,21 @@
   "cb235bb7261a1687": "Ein Ordner mit einer SKILL.md-Datei und allem, was sie nutzt.",
   "530f9dd366662989": "Ordner hier ablegen",
   "c647474ebb5e8958": "Ordner auswählen",
+  "c1fd0e57c22529a3": "Das hat nicht geklappt.",
+  "2106c6c828226506": "Eine Änderung erbitten",
+  "0c74d1bfbb308dbd": "Antworten",
+  "ce3ab78c217d6376": [["name"], " um eine Änderung bitten"],
+  "dea2502f06f15321": ["Antworten Sie ", ["name"]],
+  "3c1b66a2c683daa3": "Senden",
+  "ee2e4562ff3c6874": "Wartet",
+  "0be6b2546df12f66": "Stoppen",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " probiert ihn aus."
+  ],
   "27a891745be4bb6a": ["Inhalt von ", ["file"]],
   "efb13b3f4a5bfa88": "Geben Sie einen Namen aus lateinischen Kleinbuchstaben, Ziffern und Bindestrichen ein, etwa weekly-changelog.",
   "d22c5460e496919f": "Kleinbuchstaben, Ziffern und Bindestriche verwenden.",
@@ -8867,6 +8892,12 @@
       }
     ]
   ],
+  "d1f7fb86eb6d81b8": [
+    "Der Thread von ",
+    ["name"],
+    " lässt sich nicht stoppen. Der Entwurf bleibt erhalten; versuchen Sie es gleich noch einmal."
+  ],
+  "f5c16cd98e84eec0": "Diesen Entwurf verwerfen?\nSchließen Sie stattdessen das Fenster, um ihn zu behalten und im Atelier fortzusetzen.",
   "70f8420ffdcd45fe": "Ohne Speichern schließen?\nIhre Änderungen gehen verloren.",
   "18865ce4acde83e9": "Speichern fehlgeschlagen.",
   "83c92ffe99d8f5cc": "Diese Datei ist kein Text. Sie bleibt, wie sie ist.",
@@ -8882,7 +8913,9 @@
   ],
   "62c91ed6d74f7f51": "Was er tut und wann man ihn nutzt",
   "744aedccf96bdaca": "Datei hinzufügen",
+  "24d931b7885924bb": "Der Skill wird hier geschrieben.",
   "3887f174e327fb8a": "Ihre Bots lesen den Namen und den Satz, um zu wissen, wann sie ihn nutzen.",
+  "653405e4ed498d9f": "Senden",
   "f8109a429aa5e5b3": [
     "Wer bekommt ",
     {
@@ -8892,6 +8925,47 @@
     "?"
   ],
   "e04711b6da25d49d": "Sie können das auf seiner Seite ändern.",
+  "a94397425678d4b6": [
+    "Skill mit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " erstellen"
+  ],
+  "13c33384c44cbcbf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " schreibt. Die Felder werden frei, sobald er fertig ist."
+  ],
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat den Skill geändert, während Sie ihn bearbeitet haben."
+  ],
+  "1be31c4b3e8fec17": "Meine Änderungen behalten",
+  "bb409c0b6c32d7eb": "Seine Version übernehmen",
+  "e0d21ddcf9ba936e": "Test",
+  "ccc4d23dea758422": [
+    "Test in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5f3d85fb42f6eb1b": "Zurück zum Skill",
+  "e1aaa3ac82b7f697": "Ausprobieren",
+  "4c86020ced5afd21": [
+    "In ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a78369edda900217": "Trotzdem speichern",
   "657414164445a742": "Skill erneut öffnen",
   "cbc8c349c33c0b8b": "Mehr",
@@ -8942,6 +9016,12 @@
     },
     " auf diesem Computer."
   ],
+  "9e1ea18c875f3325": "Ein Skill, der freitags das Changelog aus den gemergten Pull Requests schreibt.",
+  "4732ed44293b5652": "Skill mit einem Bot erstellen",
+  "ef2e1b194034e359": "Er stellt seine Fragen, schreibt ihn vor Ihren Augen, dann probieren Sie ihn aus.",
+  "373d014ea900208d": "Welcher Bot?",
+  "8c77616b0f4faf02": "Was Sie wollen, in einem Satz",
+  "7a4e5e17bc86fd03": "Starten",
   "3d864f68a1c3f9d2": "Code und Server",
   "2bc2627bee08eafa": "Tickets und Projekte",
   "0da32272d48028a1": "Schreiben",
@@ -9469,7 +9549,6 @@
   "c93a9e02cc5ca579": [["title"], " stoppen"],
   "8dd1af28f77c440a": "Antworten",
   "115c69de3202f664": "Öffnen",
-  "0be6b2546df12f66": "Stoppen",
   "410ca2b79a82f31f": [
     "Ausgabe konnte nicht geladen werden: ",
     {
@@ -12372,7 +12451,6 @@
   "24cb27df6ff1c9fc": "Zustimmen",
   "595bddf2b8ca27f2": "Ablehnen",
   "d27377e3d05dde53": "Ablegen",
-  "653405e4ed498d9f": "Senden",
   "5e258cadc58568b4": "Warum",
   "7366f3d6b2488efc": "Berechtigungsmodus",
   "c28f422543af48ca": "In diesem Projekt immer erlauben",
@@ -22159,7 +22237,6 @@
       "v": "v"
     }
   ],
-  "3d9761e81798fcd8": "Fortsetzen",
   "8cebd63fc4c967d5": "Nur der fehlgeschlagene Schritt läuft erneut; zuvor Abgeschlossenes bleibt erhalten.",
   "bc1e0a2a0f1e9552": "Braucht dich",
   "baafd874834e2074": "Zur Entscheidung",

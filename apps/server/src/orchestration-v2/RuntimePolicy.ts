@@ -214,6 +214,17 @@ export const layerFromProjectStore: Layer.Layer<
             ),
           );
         const botId = input.thread.botId;
+        // A skill being written or tried, known from the drafts, never from the thread's id.
+        const draftThread = Option.isNone(bots)
+          ? null
+          : yield* bots.value.skillDraftThread({
+              id: input.thread.id,
+              rootThreadId: input.thread.lineage.rootThreadId,
+            });
+        // A draft's folder is the bot's working folder: settings it left there are not loaded.
+        if (draftThread?.role === "draft" && Option.isSome(bots)) {
+          yield* bots.value.clearDraftAgentSettings(draftThread.draft);
+        }
         // A deleted or unreadable bot leaves its threads readable; they go on as plain threads.
         const bot =
           botId === undefined || Option.isNone(bots)
@@ -265,6 +276,12 @@ export const layerFromProjectStore: Layer.Layer<
                                 agent,
                                 projectRoot: cwd,
                                 projectRoots: resolved.map((project) => project.root),
+                                // A draft's trial, and what it opens, get the draft it tries.
+                                threadId:
+                                  draftThread?.role === "trial" &&
+                                  draftThread.draft.trial !== undefined
+                                    ? draftThread.draft.trial.threadId
+                                    : input.thread.id,
                               });
                               return {
                                 task: {
@@ -300,6 +317,7 @@ export const layerFromProjectStore: Layer.Layer<
                     {
                       sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
                       mainChat: task.bot.mainThreadId === input.thread.id,
+                      skillDraft: draftThread?.role === "draft",
                     },
                   ),
                   soulPath: task.soulPath,
@@ -310,6 +328,7 @@ export const layerFromProjectStore: Layer.Layer<
                   ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
                   sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
                   ...(planned === null ? {} : { skillsOff: planned }),
+                  ...(draftThread?.role === "draft" ? { skillDraft: true } : {}),
                 })),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {
@@ -328,7 +347,11 @@ export const layerFromProjectStore: Layer.Layer<
                 ),
               );
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-          runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
+          // A trial stays supervised, whatever its thread was set to since.
+          runtimeMode: providerRuntimeMode(
+            draftThread?.role === "trial" ? "approval-required" : input.thread.runtimeMode,
+            supportedRuntimeModes,
+          ),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),

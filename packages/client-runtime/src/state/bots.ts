@@ -229,6 +229,43 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsSkillLibrary,
       refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
     }),
+    /** The skills bots are writing, read on every visit: a bot writes them meanwhile. */
+    skillDrafts: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:skill-drafts",
+      tag: WS_METHODS.botsSkillDrafts,
+      staleTimeMs: 0,
+    }),
+    startSkillDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:start-skill-draft",
+      tag: WS_METHODS.botsStartSkillDraft,
+      concurrency,
+    }),
+    /** A draft's files, read when its bot's turn ends: the bot writes them on disk. */
+    readSkillDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:read-skill-draft",
+      tag: WS_METHODS.botsReadSkillDraft,
+      concurrency,
+    }),
+    writeSkillDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:write-skill-draft",
+      tag: WS_METHODS.botsWriteSkillDraft,
+      concurrency,
+    }),
+    discardSkillDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:discard-skill-draft",
+      tag: WS_METHODS.botsDiscardSkillDraft,
+      concurrency,
+    }),
+    trySkillDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:try-skill-draft",
+      tag: WS_METHODS.botsTrySkillDraft,
+      concurrency,
+    }),
+    endSkillTrial: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:end-skill-trial",
+      tag: WS_METHODS.botsEndSkillTrial,
+      concurrency,
+    }),
     /** A SKILL.md and its folder's files, read on every visit: it may change on disk between visits. */
     skillContent: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:skill-content",

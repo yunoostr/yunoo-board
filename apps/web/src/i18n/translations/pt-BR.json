@@ -8811,9 +8811,11 @@
   "7464ee9e2bc32568": "Os mais usados",
   "81bcabfc3450cf51": "Trilha do Atelier",
   "9d40334d5855c751": "Buscar um skill",
+  "25197516bf749b63": "Criar com um bot",
   "d7715e5da50c6184": "Escrever um skill à mão",
   "17cbe8c6de5fa470": ["Escrever um skill para ", ["name"]],
   "db43b1ebcfe2909e": "Importar uma pasta",
+  "98d0201859e56ec5": "Skills em andamento",
   "85dce58cc95211df": "Mostrar",
   "c317fa79a76d4963": "Origem",
   "4247e939405e707a": "O que um bot tem",
@@ -8830,6 +8832,14 @@
   "3b23e39a43de1d91": "Categorias",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Dê seus skills aos seus bots.",
+  "99b5581db9761fe1": [
+    "Em andamento com ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3d9761e81798fcd8": "Retomar",
   "4297fcd4169f1b48": "Esta pasta não tem um SKILL.md na raiz.",
   "0fb448fdfad0b624": "Esta pasta é grande demais para importar.",
   "5d5a4ec1f8051989": "Solte uma pasta de cada vez.",
@@ -8838,6 +8848,21 @@
   "cb235bb7261a1687": "Uma pasta com um arquivo SKILL.md e o que ele usa.",
   "530f9dd366662989": "Solte a pasta aqui",
   "c647474ebb5e8958": "Escolher uma pasta",
+  "c1fd0e57c22529a3": "Não foi possível enviar.",
+  "2106c6c828226506": "Pedir uma mudança",
+  "0c74d1bfbb308dbd": "Responder",
+  "ce3ab78c217d6376": ["Peça uma mudança a ", ["name"]],
+  "dea2502f06f15321": ["Responda a ", ["name"]],
+  "3c1b66a2c683daa3": "Enviar",
+  "ee2e4562ff3c6874": "Aguardando",
+  "0be6b2546df12f66": "Parar",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " está testando."
+  ],
   "27a891745be4bb6a": ["Conteúdo de ", ["file"]],
   "efb13b3f4a5bfa88": "Dê um nome com letras latinas minúsculas, números e hifens, como weekly-changelog.",
   "d22c5460e496919f": "Use letras minúsculas, dígitos e hífens.",
@@ -8858,6 +8883,12 @@
       }
     ]
   ],
+  "d1f7fb86eb6d81b8": [
+    "A conversa de ",
+    ["name"],
+    " não para. O rascunho foi mantido; tente de novo em instantes."
+  ],
+  "f5c16cd98e84eec0": "Descartar este rascunho?\nFeche a janela em vez disso para mantê-lo e retomá-lo pelo Atelier.",
   "70f8420ffdcd45fe": "Fechar sem salvar?\nSuas alterações serão perdidas.",
   "18865ce4acde83e9": "Não foi possível salvar.",
   "83c92ffe99d8f5cc": "Este arquivo não é texto. Ele é mantido como está.",
@@ -8872,7 +8903,9 @@
   ],
   "62c91ed6d74f7f51": "O que ele faz e quando usar",
   "744aedccf96bdaca": "Adicionar um arquivo",
+  "24d931b7885924bb": "O skill será escrito aqui.",
   "3887f174e327fb8a": "Seus bots leem o nome e a frase para saber quando usá-lo.",
+  "653405e4ed498d9f": "Enviar",
   "f8109a429aa5e5b3": [
     "Quem terá ",
     {
@@ -8882,6 +8915,46 @@
     "?"
   ],
   "e04711b6da25d49d": "Você pode mudar isso na página dele.",
+  "a94397425678d4b6": [
+    "Criar um skill com ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "13c33384c44cbcbf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " está escrevendo. Os campos ficam livres quando terminar."
+  ],
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " mudou o skill enquanto você o editava."
+  ],
+  "1be31c4b3e8fec17": "Manter minhas mudanças",
+  "bb409c0b6c32d7eb": "Usar a versão dele",
+  "e0d21ddcf9ba936e": "Teste",
+  "ccc4d23dea758422": [
+    "Teste em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5f3d85fb42f6eb1b": "Voltar ao skill",
+  "e1aaa3ac82b7f697": "Testar",
+  "4c86020ced5afd21": [
+    "Em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a78369edda900217": "Salvar mesmo assim",
   "657414164445a742": "Reabrir o skill",
   "cbc8c349c33c0b8b": "Mais",
@@ -8932,6 +9005,12 @@
     },
     " neste computador."
   ],
+  "9e1ea18c875f3325": "Um skill que escreve o changelog de sexta a partir dos pull requests mesclados.",
+  "4732ed44293b5652": "Criar um skill com um bot",
+  "ef2e1b194034e359": "Ele faz as perguntas, escreve diante dos seus olhos e depois você testa.",
+  "373d014ea900208d": "Qual bot?",
+  "8c77616b0f4faf02": "O que você quer, em uma frase",
+  "7a4e5e17bc86fd03": "Começar",
   "3d864f68a1c3f9d2": "Código e servidores",
   "2bc2627bee08eafa": "Tickets e projetos",
   "0da32272d48028a1": "Redação",
@@ -9456,7 +9535,6 @@
   "c93a9e02cc5ca579": ["Parar ", ["title"]],
   "8dd1af28f77c440a": "Responder",
   "115c69de3202f664": "Abrir",
-  "0be6b2546df12f66": "Parar",
   "410ca2b79a82f31f": [
     "Não foi possível carregar a saída: ",
     {
@@ -12301,7 +12379,6 @@
   "24cb27df6ff1c9fc": "Aprovar",
   "595bddf2b8ca27f2": "Recusar",
   "d27377e3d05dde53": "Arquivar",
-  "653405e4ed498d9f": "Enviar",
   "5e258cadc58568b4": "Por quê",
   "7366f3d6b2488efc": "Modo de permissão",
   "c28f422543af48ca": "Sempre permitir neste projeto",
@@ -22122,7 +22199,6 @@
       "v": "v"
     }
   ],
-  "3d9761e81798fcd8": "Retomar",
   "8cebd63fc4c967d5": "Só a etapa que falhou é executada de novo; o que terminou antes dela é mantido.",
   "bc1e0a2a0f1e9552": "Precisam de você",
   "baafd874834e2074": "Ir para a decisão",

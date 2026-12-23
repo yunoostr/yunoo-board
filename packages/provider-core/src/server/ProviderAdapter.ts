@@ -94,6 +94,11 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
       skillsOff: Schema.optional(
         Schema.Struct({ names: Schema.Array(Schema.String), paths: Schema.Array(Schema.String) }),
       ),
+      /**
+       * A skill's writing thread, in the draft folder: it writes the skill's files and nothing that
+       * sets the agent up there. Claude Code gets no shell; Codex no command outside its sandbox.
+       */
+      skillDraft: Schema.optional(Schema.Boolean),
     }),
   ),
 });

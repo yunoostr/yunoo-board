@@ -160,6 +160,7 @@ import * as Automations from "./automations/Automations.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
+import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
@@ -1203,6 +1204,7 @@ const SPLIT_WS_RPC_PREFIXES = [
   "issueTrackers",
   "provider",
   "orchestration",
+  "bots",
 ] as const;
 type SplitWsRpc = Extract<
   ServerWsRpc,
@@ -1959,6 +1961,7 @@ export const layerWsRpc = (
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
+      const skillDrafts = yield* SkillDrafts.SkillDrafts;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3171,6 +3174,13 @@ export const layerWsRpc = (
             bots.readSkill({ path: input.path, projectRoots }),
           ),
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
+        [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
+        [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
+        [WS_METHODS.botsReadSkillDraft]: (input) => bots.readSkillDraft(input),
+        [WS_METHODS.botsWriteSkillDraft]: (input) => bots.writeSkillDraft(input),
+        [WS_METHODS.botsDiscardSkillDraft]: (input) => skillDrafts.discard(input),
+        [WS_METHODS.botsTrySkillDraft]: (input) => skillDrafts.try(input),
+        [WS_METHODS.botsEndSkillTrial]: (input) => skillDrafts.endTrial(input),
         [WS_METHODS.botsReadSkillFiles]: (input) =>
           Effect.flatMap(allProjectRoots, (projectRoots) =>
             bots.readSkillFiles({ path: input.path, projectRoots }),
@@ -3188,7 +3198,9 @@ export const layerWsRpc = (
         // Only an explicit delete removes a bot's automations. If this cleanup fails,
         // their next runs find no bot and pause the task.
         [WS_METHODS.botsDelete]: (input) =>
-          bots.remove(input.id).pipe(
+          // Its drafts' threads stop first: none goes on running for a bot that is gone.
+          skillDrafts.discardAll(input.id).pipe(
+            Effect.andThen(bots.remove(input.id)),
             Effect.andThen(
               scheduledTasks.deleteForBot(input.id).pipe(
                 Effect.catchCause((cause) =>
