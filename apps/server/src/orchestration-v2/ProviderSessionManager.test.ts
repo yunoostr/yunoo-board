@@ -2720,7 +2720,7 @@ it.effect(
         getProviders: Effect.succeed([]),
       });
       // Known from the drafts, as the trial's own thread or the root of the one asking.
-      const scenario = (role: "trial" | "draft" | null) =>
+      const scenario = (role: "trial" | "draft" | "unknown" | null) =>
         runBrowserAccessScenario({
           enableAgentBrowserAccess: false,
           projectOverride: false,
@@ -2731,17 +2731,19 @@ it.effect(
                 Effect.succeed(
                   role === null
                     ? null
-                    : {
-                        role,
-                        draft: {
-                          botId: BotId.make("arthur"),
-                          id: "d",
-                          request: "",
-                          threadId: ThreadId.make("writing"),
-                          name: "changelog",
-                          updatedAt: "",
+                    : role === "unknown"
+                      ? { role }
+                      : {
+                          role,
+                          draft: {
+                            botId: BotId.make("arthur"),
+                            id: "d",
+                            request: "",
+                            threadId: ThreadId.make("writing"),
+                            name: "changelog",
+                            updatedAt: "",
+                          },
                         },
-                      },
                 ),
               task: (id) => Effect.fail(new BotNotFoundError({ id })),
             }),
@@ -2749,6 +2751,8 @@ it.effect(
           ),
         });
       assert.deepEqual((yield* scenario("trial"))?.granted, new Set<string>());
+      // Drafts that don't read: held as a trial, not let go.
+      assert.deepEqual((yield* scenario("unknown"))?.granted, new Set<string>());
       assert.deepEqual(
         (yield* scenario(null))?.granted,
         new Set(["orchestration", "worktree", "pull-requests", "issues", "bot-memory"]),

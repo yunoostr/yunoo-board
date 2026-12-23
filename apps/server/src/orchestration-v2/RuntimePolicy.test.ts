@@ -278,6 +278,37 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
   );
 });
 
+// Drafts that don't read: a bot's thread is held as a trial and as a draft at once.
+const layerUnknownDraft = layerTest.pipe(
+  Layer.provide(
+    Layer.mock(Bots.Bots)({
+      skillDraftThread: () => Effect.succeed({ role: "unknown" as const }),
+      skillPlan: () => Effect.fail(new BotStorageError({ operation: "read", cause: "disk" })),
+      get: () => Effect.succeed(arthur.bot),
+      task: () => Effect.succeed(arthur),
+      list: Effect.succeed({ bots: [arthur.bot], broken: [] }),
+    }),
+  ),
+);
+
+it.layer(layerUnknownDraft)("RuntimePolicyV2 for an unknown draft thread", (it) => {
+  it.effect("keeps it supervised, without a shell", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const resolved = yield* policy.resolve({
+        thread: {
+          ...makeThread({ now, worktreePath: "/wt", runtimeMode: "full-access" }),
+          botId: arthur.bot.id,
+        },
+        modelSelection,
+      });
+      assert.equal(resolved.runtimeMode, "approval-required");
+      assert.isTrue(resolved.bot?.skillDraft);
+    }),
+  );
+});
+
 const projectsOfArthur = ["live", "archived", "scratch", "missing"].map((name) =>
   ProjectId.make(`project:${name}`),
 );

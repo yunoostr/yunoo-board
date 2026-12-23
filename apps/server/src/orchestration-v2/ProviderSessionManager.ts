@@ -849,15 +849,18 @@ export const layerWithOptions = (
                       : bots.value.skillDraftThread({
                           id: thread.id,
                           rootThreadId: thread.lineage.rootThreadId,
+                          botId: thread.botId,
                         })
                     ).pipe(
                       Effect.map((draft) => ({
                         subagent: thread.lineage.relationshipToParent === "subagent",
-                        trial: draft?.role === "trial",
+                        // Unknown, a thread is held as a trial.
+                        trial: draft?.role === "trial" || draft?.role === "unknown",
                         botTask:
                           thread.botId !== undefined &&
                           Option.isSome(bots) &&
-                          draft?.role !== "trial",
+                          draft?.role !== "trial" &&
+                          draft?.role !== "unknown",
                       })),
                     ),
                   ),

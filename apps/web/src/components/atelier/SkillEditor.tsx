@@ -18,7 +18,7 @@ import { CodeIcon, EyeIcon, FileTextIcon, FolderIcon, PlusIcon, Trash2Icon } fro
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { cn } from "~/lib/utils";
+import { cn, newMessageId } from "~/lib/utils";
 import { botEnvironment, useBotLayouts, useBotsOf, useSkillLibrary } from "~/state/bots";
 import { useProjects, useQuietThreadShell } from "~/state/entities";
 import { threadEnvironment } from "~/state/threads";
@@ -482,6 +482,7 @@ function useBotDraft(
   const interrupt = useOrchestrationCommand(threadEnvironment.interruptTurn, {
     reportFailure: false,
   });
+  const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const projects = useProjects().filter(
     (project) =>
       project.environmentId === environmentId &&
@@ -508,18 +509,29 @@ function useBotDraft(
     );
 
   // Closing a draft stops its threads first; one that would not stop keeps the draft.
-  const stopFailed = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+  // After a save, the skill is kept whatever happens to its threads: only stopping is retried.
+  const stopFailed = (result: Parameters<typeof squashAtomCommandFailure>[0], saved: boolean) => {
     const failure = squashAtomCommandFailure(result);
-    if (isThreadError(failure)) {
-      setProblem(
-        gt`The thread of ${{ name: withBot?.botName ?? "" }} would not stop. The draft is kept; try again in a moment.`,
-      );
-    } else failed(result);
+    if (!isThreadError(failure)) return failed(result);
+    const name = withBot?.botName ?? "";
+    setProblem(
+      saved
+        ? gt`The skill is saved. The thread of ${{ name }} would not stop; save again to close it.`
+        : gt`The thread of ${{ name }} would not stop. The draft is kept; try again in a moment.`,
+    );
   };
+  /** The draft did not read: what went wrong, which the bot can be asked to fix. */
+  const [unreadable, setUnreadable] = useState<string | null>(null);
   const reload = async () => {
     if (ref === null) return;
     const result = await read({ environmentId, input: ref });
-    if (result._tag !== "Success") return failed(result);
+    if (result._tag !== "Success") {
+      setUnreadable(
+        thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
+      );
+      return;
+    }
+    setUnreadable(null);
     const next = {
       ...latest.current,
       name: result.value.name,
@@ -625,6 +637,43 @@ function useBotDraft(
           <T>Stop</T>
         </Button>
       </span>
+    ) : unreadable !== null ? (
+      <span role="alert" className="flex items-center gap-3 text-foreground">
+        <T>
+          The draft does not read: <Var>{unreadable}</Var>
+        </T>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={shell === null}
+          onClick={async () => {
+            if (shell === null) return;
+            const result = await startTurn({
+              environmentId,
+              input: {
+                threadId: session.threadId,
+                message: {
+                  messageId: newMessageId(),
+                  role: "user",
+                  // oxlint-disable-next-line yunoo/no-untranslated-copy -- model-facing, read by the bot as the user's message
+                  text: `The skill draft in your folder does not read: ${unreadable} Fix its files so it reads again.`,
+                  attachments: [],
+                },
+                modelSelection: shell.modelSelection,
+                runtimeMode: shell.runtimeMode,
+                interactionMode: shell.interactionMode,
+                createdAt: new Date().toISOString(),
+              },
+            });
+            if (result._tag === "Success") setUnreadable(null);
+            else failed(result);
+          }}
+        >
+          <T>
+            Ask <Var>{withBot.botName}</Var> to fix it
+          </T>
+        </Button>
+      </span>
     ) : conflict ? (
       <span role="alert" className="flex items-center gap-3 text-foreground">
         <T>
@@ -725,7 +774,7 @@ function useBotDraft(
       pendingWrite.current = null;
       const result = await discard({ environmentId, input: ref });
       if (result._tag === "Success") return true;
-      stopFailed(result);
+      stopFailed(result, true);
       return false;
     },
     /** Cancel asks whether to keep the draft; closing the window keeps it. */
@@ -739,7 +788,7 @@ Close the window instead to keep it and resume it from the Atelier.`,
       pendingWrite.current = null;
       const result = await discard({ environmentId, input: ref });
       if (result._tag === "Success") onClose();
-      else stopFailed(result);
+      else stopFailed(result, false);
     },
   };
 }
@@ -767,6 +816,7 @@ export function SkillEditor(props: {
   const [step, setStep] = useState<"edit" | "bots">("edit");
   const [chosen, setChosen] = useState<ReadonlyArray<BotId>>([]);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<{
     message: string;
     reason: string | null;
@@ -782,8 +832,9 @@ export function SkillEditor(props: {
 
   const close = async () => {
     if (bot !== null) {
-      // Closing keeps the draft, to resume from the Atelier.
-      await bot.flush();
+      // Closing keeps the draft, to resume from the Atelier; edits that did not save keep the
+      // window open, where the problem shows.
+      if (!(await bot.flush())) return;
       props.onClose();
       return;
     }
@@ -799,6 +850,14 @@ Your changes will be lost.`,
 
   const write = async (force: boolean) => {
     if (!isSkillName(draft.name)) return;
+    // Saved already, its thread would not stop: only stopping is tried again.
+    if (saved && bot !== null) {
+      setPending(true);
+      const stopped = await bot.discard();
+      setPending(false);
+      if (stopped) props.onSaved(draft.name);
+      return;
+    }
     setPending(true);
     const result = await save({
       environmentId: props.environmentId,
@@ -826,6 +885,7 @@ Your changes will be lost.`,
     if (result._tag === "Success") {
       library.refresh();
       // Saved: the draft and its threads go. A thread that would not stop keeps the window open.
+      setSaved(true);
       if (bot !== null && !(await bot.discard())) return;
       props.onSaved(draft.name);
       return;

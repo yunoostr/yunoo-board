@@ -340,6 +340,11 @@ export interface BotTask {
   readonly sharedSkills: ReadonlyArray<{ readonly name: string; readonly path: string }>;
 }
 
+/** The draft a thread writes or tries; `unknown` when the drafts could not be read. */
+export type SkillDraftThread =
+  | { readonly role: "draft" | "trial"; readonly draft: SkillDraft }
+  | { readonly role: "unknown" };
+
 export class Bots extends Context.Service<
   Bots,
   {
@@ -452,7 +457,8 @@ export class Bots extends Context.Service<
     readonly skillDraftThread: (thread: {
       readonly id: ThreadId;
       readonly rootThreadId: ThreadId;
-    }) => Effect.Effect<{ readonly role: "draft" | "trial"; readonly draft: SkillDraft } | null>;
+      readonly botId: BotId | undefined;
+    }) => Effect.Effect<SkillDraftThread | null>;
     /** Writes `skills/<name>/SKILL.md` and turns the skill on. */
     readonly createSkill: (
       input: BotCreateSkillInput,
@@ -1813,7 +1819,12 @@ const make = Effect.gen(function* () {
 
   const skillDraftThread: Bots["Service"]["skillDraftThread"] = Effect.fn("Bots.skillDraftThread")(
     function* (thread) {
-      const drafts = yield* skillDrafts.pipe(Effect.orElseSucceed(() => []));
+      // Only a bot's thread can write or try a draft.
+      if (thread.botId === undefined) return null;
+      const read = yield* skillDrafts.pipe(Effect.option);
+      // Drafts that do not read leave the thread with the strictest limits, not none.
+      if (Option.isNone(read)) return { role: "unknown" as const };
+      const drafts = read.value;
       for (const id of new Set([thread.id, thread.rootThreadId])) {
         const draft = drafts.find((entry) => entry.threadId === id);
         if (draft !== undefined) return { role: "draft" as const, draft };

@@ -220,7 +220,11 @@ export const layerFromProjectStore: Layer.Layer<
           : yield* bots.value.skillDraftThread({
               id: input.thread.id,
               rootThreadId: input.thread.lineage.rootThreadId,
+              botId: input.thread.botId,
             });
+        // Unknown, a thread is held as both a trial and a draft: the strictest of the two.
+        const asTrial = draftThread?.role === "trial" || draftThread?.role === "unknown";
+        const asDraft = draftThread?.role === "draft" || draftThread?.role === "unknown";
         // A draft's folder is the bot's working folder: settings it left there are not loaded.
         if (draftThread?.role === "draft" && Option.isSome(bots)) {
           yield* bots.value.clearDraftAgentSettings(draftThread.draft);
@@ -363,7 +367,7 @@ export const layerFromProjectStore: Layer.Layer<
                   ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
                   sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
                   ...(planned === null ? {} : { skillsOff: planned }),
-                  ...(draftThread?.role === "draft" ? { skillDraft: true } : {}),
+                  ...(asDraft ? { skillDraft: true } : {}),
                 })),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {
@@ -384,7 +388,7 @@ export const layerFromProjectStore: Layer.Layer<
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
           // A trial stays supervised, whatever its thread was set to since.
           runtimeMode: providerRuntimeMode(
-            draftThread?.role === "trial" ? "approval-required" : input.thread.runtimeMode,
+            asTrial ? "approval-required" : input.thread.runtimeMode,
             supportedRuntimeModes,
           ),
           interactionMode: input.thread.interactionMode,
