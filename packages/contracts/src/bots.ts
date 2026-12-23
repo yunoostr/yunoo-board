@@ -445,6 +445,7 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       "read-only",
       "not-text",
       "partly-saved",
+      "header-unsafe",
     ]),
   },
 ) {
@@ -470,6 +471,8 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
         return "This skill belongs to a plugin and cannot be edited here.";
       case "partly-saved":
         return "Some files were saved and others were not. Reopen the skill to see where it stands.";
+      case "header-unsafe":
+        return "The header of this SKILL.md could not be changed without touching its other keys. Nothing was written.";
       case "not-text":
         return "This SKILL.md is not UTF-8 text, so it cannot be edited here.";
     }

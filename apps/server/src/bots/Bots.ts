@@ -1085,20 +1085,21 @@ const make = Effect.gen(function* () {
           return yield* new BotSkillRejectedError({ reason: "not-text" });
         }
         const fields = readSkillFrontmatter(previous);
-        next = new TextEncoder().encode(
-          editSkillMarkdown({
-            previous,
-            changed: {
-              ...(edit.name === (fields.name?.trim() || edit.folderName)
-                ? {}
-                : { name: edit.name }),
-              ...(edit.description === (fields.description?.trim() ?? "")
-                ? {}
-                : { description: edit.description }),
-            },
-            body: file.content,
-          }),
-        );
+        const edited = editSkillMarkdown({
+          previous,
+          fields: { name: edit.name, description: edit.description },
+          changed: [
+            ...(edit.name === (fields.name?.trim() || edit.folderName) ? [] : ["name" as const]),
+            ...(edit.description === (fields.description?.trim() ?? "")
+              ? []
+              : ["description" as const]),
+          ],
+          body: file.content,
+        });
+        if (edited === undefined) {
+          return yield* new BotSkillRejectedError({ reason: "header-unsafe" });
+        }
+        next = new TextEncoder().encode(edited);
       } else if (file.base64 !== true && Option.isSome(oldText)) {
         next = new TextEncoder().encode(withLineEnds(oldText.value, file.content));
       }
