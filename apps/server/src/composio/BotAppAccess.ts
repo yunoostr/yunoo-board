@@ -1,4 +1,4 @@
-import type { BotId, ThreadId } from "@yunoo/contracts";
+import type { Bot, BotId, ThreadId } from "@yunoo/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -86,10 +86,16 @@ const make = Effect.gen(function* () {
   // A deleted bot loses its generation, and with it its rights; a bot made again under its name,
   // seen by its creation date, starts with none. The list each subscription starts with does the
   // same for what happened while the server was stopped. The date comes from the settings the
-  // server keeps outside the bot's folder, and a bot that lost them starts with a new one.
+  // server keeps outside the bot's folder; a bot set up again by a person gets a new one.
   const forget = (botId: BotId) => sql`DELETE FROM bot_generations WHERE bot_id = ${botId}`;
-  const forgetOlderThan = (bot: { readonly id: BotId; readonly createdAt: string }) =>
-    sql`DELETE FROM bot_generations WHERE bot_id = ${bot.id} AND bot_created_at <> ${bot.createdAt}`;
+  // A bot without settings yet (not taken from its bot.json, or unreadable) has its date from its
+  // folder: its rights wait, untouched, until it has settings again.
+  const forgetOlderThan = (bot: Bot) =>
+    bot.settingsNotice === undefined
+      ? Effect.asVoid(
+          sql`DELETE FROM bot_generations WHERE bot_id = ${bot.id} AND bot_created_at <> ${bot.createdAt}`,
+        )
+      : Effect.void;
   yield* bots.events.pipe(
     Stream.runForEach((event) =>
       event.type === "removed"
@@ -126,6 +132,9 @@ const make = Effect.gen(function* () {
     const bot = yield* bots
       .get(botId)
       .pipe(Effect.asSome, Effect.catchTags({ BotNotFoundError: () => Effect.succeedNone }));
+    if (Option.isSome(bot) && bot.value.settingsNotice !== undefined) {
+      return new Map<string, AppAccess>();
+    }
     if (Option.isNone(bot) || bot.value.createdAt !== rows[0]!.bot_created_at) {
       yield* forget(botId);
       return new Map<string, AppAccess>();
