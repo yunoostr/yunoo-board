@@ -189,7 +189,7 @@ function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path
 }
 
 /** The project a project version sits in: `<project>/.claude/skills/<name>/SKILL.md`. */
-const projectOf = (file: string) => file.split(/[\\/]/).at(-4) ?? file;
+const projectOf = (file: string) => file.split(/[\\/]/).at(-5) ?? file;
 
 /** Each version of a name, and who gets it: the same rule a bot's thread follows. */
 function Versions(props: {

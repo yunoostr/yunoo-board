@@ -154,7 +154,8 @@ function EditorStep(props: {
           )}
         </DialogTitle>
       </DialogHeader>
-      <DialogPanel className="flex min-h-0 flex-1 flex-col">
+      {/* Not a DialogPanel: its scroll area has no height for the files to fill. */}
+      <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 pb-1">
         <div className="flex min-h-0 flex-1 flex-col gap-5">
           <div className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-start lg:gap-5">
             <label className="flex min-w-0 flex-col gap-2 lg:w-60">
@@ -293,7 +294,7 @@ function EditorStep(props: {
             </div>
           </div>
         </div>
-      </DialogPanel>
+      </div>
       <DialogFooter variant="bare" className="items-center">
         <span className="me-auto text-sm text-muted-foreground">
           <T>Your bots read the name and the sentence to know when to use it.</T>
