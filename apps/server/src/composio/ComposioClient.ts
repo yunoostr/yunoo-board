@@ -21,6 +21,9 @@ const BASE_URL = "https://backend.composio.dev/api/v3.1";
 const YUNOO_OWNED = new Set(["linear", "github", "jira"]);
 const CATALOG_LIFETIME = Duration.days(1);
 const POLL_INTERVAL = Duration.seconds(2);
+// How often pending connections past their link are looked at, and when to give up on one.
+const SWEEP_INTERVAL = Duration.minutes(1);
+const FORGET_AFTER = Duration.days(3);
 // The most a stop waits on Composio to clean up a pending connection.
 const STOP_TIMEOUT = Duration.seconds(3);
 // No call to Composio may hold a caller longer than this.
@@ -326,13 +329,23 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => EMPTY),
   );
   // Each change applies to the state as it is when saved, so one never drops another's.
+  // One write at a time, of the latest state, under a temporary name then renamed: two saves
+  // close together never cross, and a stop never leaves half a file.
+  const writing = yield* Semaphore.make(1);
   const save = (change: (current: Saved) => Saved) =>
     Effect.sync(() => {
       saved = change(saved);
-      return saved;
     }).pipe(
-      Effect.flatMap(encodeSaved),
-      Effect.flatMap((json) => fileSystem.writeFileString(savedPath, json, { mode: 0o600 })),
+      Effect.andThen(
+        writing.withPermits(1)(
+          Effect.suspend(() => encodeSaved(saved)).pipe(
+            Effect.flatMap((json) =>
+              fileSystem.writeFileString(`${savedPath}.tmp`, json, { mode: 0o600 }),
+            ),
+            Effect.andThen(fileSystem.rename(`${savedPath}.tmp`, savedPath)),
+          ),
+        ),
+      ),
       // Only a cache: a failed write keeps the memory copy.
       Effect.ignore,
     );
@@ -636,17 +649,29 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  // Connections a stopped server left pending: settle each once its link has expired.
-  yield* Effect.forEach(
-    saved.pending,
-    (entry) =>
-      Clock.currentTimeMillis.pipe(
-        Effect.flatMap((now) => Effect.sleep(Duration.millis(Math.max(0, entry.expiresAt - now)))),
-        Effect.andThen(settle(entry.accountId)),
+  // Pending connections whose link has expired, left by a stopped server or by a deletion that
+  // failed: settled now and every minute after, until Composio answers. One whose key is gone is
+  // forgotten after a few days.
+  const sweep = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    for (const entry of saved.pending) {
+      if (entry.expiresAt > now) continue;
+      yield* settle(entry.accountId).pipe(
+        Effect.catchIf(
+          (error) =>
+            (error.reason === "no-key" || error.reason === "rejected-key") &&
+            now - entry.expiresAt > Duration.toMillis(FORGET_AFTER),
+          () => forgetPending(entry.accountId),
+        ),
         Effect.ignore,
-      ),
-    { discard: true },
-  ).pipe(Effect.forkScoped);
+      );
+    }
+  });
+  yield* sweep.pipe(
+    Effect.andThen(Effect.sleep(SWEEP_INTERVAL)),
+    Effect.forever,
+    Effect.forkScoped,
+  );
 
   const toolLists = new Map<
     string,

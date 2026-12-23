@@ -506,3 +506,32 @@ it.effect("runs a tool in a session limited to one app and one account", () => {
     assert.strictEqual(fake.sessions.length, 1);
   }).pipe(Effect.provide(layer(fake)));
 });
+
+it.effect("retries a failed cleanup later, and gives up once the key is gone for days", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const composio = yield* ComposioClient.ComposioClient;
+    yield* composio.connect("gmail");
+    fake.online = false;
+    yield* TestClock.adjust("20 minutes");
+    assert.deepStrictEqual(fake.deleted, []);
+    // Back online: the same server cleans it up at its next look.
+    fake.online = true;
+    yield* TestClock.adjust("1 minute");
+    assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
+
+    fake.accounts.push({
+      id: "ca_fake000001",
+      status: "INITIALIZING",
+      user_id: "env-a",
+      toolkit: { slug: "notion" },
+    });
+    yield* composio.connect("gmail");
+    fake.key = null;
+    yield* TestClock.adjust("4 days");
+    fake.key = KEY;
+    yield* TestClock.adjust("2 minutes");
+    // Forgotten while the key was gone: nothing more is deleted.
+    assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
+  }).pipe(Effect.provide(layer(fake)));
+});
