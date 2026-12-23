@@ -15748,6 +15748,9 @@
   "62d7839d8df2c8e6": "Este bot não existe.",
   "86d1c4ced7da09d8": "Voltar para bots",
   "aba29e77e52bca46": "Excluir",
+  "60aa4138c7d68e2c": "Este bot recomeça com as configurações mais cautelosas",
+  "b203bcacb8d868a6": "O Yunoo não conseguiu ler o arquivo de configurações, então o bot está em Supervisionado, não faz merge sozinho e não tem nenhum projeto nem skill compartilhada. O arquivo danificado fica ao lado dos outros, em userdata/bot-settings. Altere uma configuração em Trabalho para configurá-lo de novo.",
+  "8cf3f25d7ea22695": "O Yunoo não encontrou configurações para ele, então o bot está em Supervisionado, não faz merge sozinho e não tem nenhum projeto nem skill compartilhada. O antigo bot.json nunca é lido para isso. Altere uma configuração em Trabalho para configurá-lo de novo.",
   "adc38e05912cb062": [
     [
       "count",

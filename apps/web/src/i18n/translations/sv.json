@@ -15630,6 +15630,9 @@
   "62d7839d8df2c8e6": "Den här boten finns inte.",
   "86d1c4ced7da09d8": "Tillbaka till botar",
   "aba29e77e52bca46": "Ta bort",
+  "60aa4138c7d68e2c": "Den här boten börjar om med de försiktigaste inställningarna",
+  "b203bcacb8d868a6": "Yunoo kunde inte läsa dess inställningsfil, så boten är Övervakat, mergar inte själv och har inget projekt och ingen delad skill. Den skadade filen ligger kvar bredvid de andra, i userdata/bot-settings. Ändra en inställning under Arbete för att ställa in den igen.",
+  "8cf3f25d7ea22695": "Yunoo hittade inga inställningar för den, så boten är Övervakat, mergar inte själv och har inget projekt och ingen delad skill. Dess gamla bot.json läses aldrig för det. Ändra en inställning under Arbete för att ställa in den igen.",
   "adc38e05912cb062": [
     [
       "count",

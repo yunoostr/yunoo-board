@@ -43,6 +43,7 @@ import { TraitsPicker } from "../chat/TraitsPicker";
 import { revealInFileExplorerLabelForOs } from "../preview/fileExplorerLabel";
 import { Bouille } from "../bots/Bouille";
 import { StillBotAvatar } from "../bots/BotAvatar";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -563,6 +564,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
           </p>
         </div>
       </div>
+      {bot.settingsNotice === undefined ? null : <BotSettingsNotice notice={bot.settingsNotice} />}
       <SettingsSection id="bot-profile" title={gt`Profile`}>
         <SettingsRow
           title={gt`Name`}
@@ -638,6 +640,32 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         />
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+/** Why the bot runs on the most cautious settings, until a setting under Work changes. */
+function BotSettingsNotice({ notice }: { notice: NonNullable<Bot["settingsNotice"]> }) {
+  return (
+    <Alert variant="warning">
+      <AlertTitle>
+        <T>This bot starts over on the most cautious settings</T>
+      </AlertTitle>
+      <AlertDescription>
+        {notice === "damaged" ? (
+          <T>
+            Yunoo could not read its settings file, so the bot is Supervised, does not merge alone,
+            and has no project and no shared skill. The damaged file is kept beside the others, in
+            userdata/bot-settings. Change a setting under Work to set it up again.
+          </T>
+        ) : (
+          <T>
+            Yunoo found no settings for it, so the bot is Supervised, does not merge alone, and has
+            no project and no shared skill. Its old bot.json is never read for them. Change a
+            setting under Work to set it up again.
+          </T>
+        )}
+      </AlertDescription>
+    </Alert>
   );
 }
 

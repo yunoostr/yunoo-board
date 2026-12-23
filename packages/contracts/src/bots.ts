@@ -112,7 +112,19 @@ export const BotModel = Schema.Struct({
   model: TrimmedNonEmptyString,
 });
 
-/** The contents of `bot.json`. */
+/**
+ * Why a bot runs on the most cautious settings until the person changes one: its settings file
+ * was not found, or could not be read and was kept aside.
+ */
+export const BotSettingsNotice = Schema.Literals(["missing", "damaged"]);
+export type BotSettingsNotice = typeof BotSettingsNotice.Type;
+
+/**
+ * A bot as the server knows it. `bot.json` in the bot's folder holds its profile; what limits it
+ * (permissions, merging alone, projects, skills, model, effort) and its creation date come from a
+ * settings file the server keeps outside that folder. `bot.json` keeps a copy of them for older
+ * versions, read by none.
+ */
 export const Bot = Schema.Struct({
   id: BotId,
   name: BotName,
@@ -136,6 +148,7 @@ export const Bot = Schema.Struct({
   mainThreadId: Schema.optionalKey(ThreadId),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
+  settingsNotice: Schema.optionalKey(BotSettingsNotice),
 });
 export type Bot = typeof Bot.Type;
 

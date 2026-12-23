@@ -12,6 +12,7 @@ import {
   BotNotFoundError,
   BotPictureRejectedError,
   BotSkillName,
+  BotSettingsNotice,
   BotSkillRejectedError,
   BotStorageError,
   type BotCreateInput,
@@ -104,6 +105,74 @@ const STAGING_PREFIX = ".yunoo-staging-";
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
 const encodeBot = Schema.encodeSync(Bot);
+
+// What limits a bot, and its creation date, kept by the server in its own folder, out of the
+// bot's: `bot.json` sits in the folder the bot works in.
+const SETTINGS_DIR = "bot-settings";
+// Written the first time this version starts, once each bot's settings came from its bot.json.
+const IMPORTED_FILE = ".imported-from-bot-json";
+const BotSettings = Schema.Struct({
+  permissions: Bot.fields.permissions,
+  mergesAlone: Schema.Boolean,
+  projects: Bot.fields.projects,
+  skills: Bot.fields.skills,
+  model: Bot.fields.model,
+  effort: Bot.fields.effort,
+  createdAt: Bot.fields.createdAt,
+  notice: Schema.optionalKey(BotSettingsNotice),
+});
+type BotSettings = typeof BotSettings.Type;
+const decodeSettingsJson = Schema.decodeEffect(Schema.fromJsonString(BotSettings));
+const encodeSettings = Schema.encodeSync(BotSettings);
+const settingsJson = (settings: BotSettings) =>
+  `${JSON.stringify(encodeSettings(settings), null, 2)}\n`;
+const importedJson = (at: string, bots: ReadonlyArray<string>) =>
+  `${JSON.stringify({ at, bots }, null, 2)}\n`;
+const settingsOf = (bot: Bot): BotSettings => ({
+  permissions: bot.permissions,
+  mergesAlone: bot.mergesAlone,
+  projects: bot.projects,
+  skills: bot.skills,
+  model: bot.model,
+  effort: bot.effort,
+  createdAt: bot.createdAt,
+  ...(bot.settingsNotice === undefined ? {} : { notice: bot.settingsNotice }),
+});
+/** The bot with the server's settings, whatever its bot.json says of them. */
+const withSettings = ({ settingsNotice: _ignored, ...bot }: Bot, settings: BotSettings): Bot => ({
+  ...bot,
+  permissions: settings.permissions,
+  mergesAlone: settings.mergesAlone,
+  projects: settings.projects,
+  skills: settings.skills,
+  model: settings.model,
+  effort: settings.effort,
+  createdAt: settings.createdAt,
+  ...(settings.notice === undefined ? {} : { settingsNotice: settings.notice }),
+});
+/** Supervised, no merging alone, no project, no shared skill, the default model. */
+const cautiousSettings = (createdAt: string, notice: BotSettingsNotice): BotSettings => ({
+  permissions: "approval-required",
+  mergesAlone: false,
+  projects: [],
+  skills: [],
+  model: null,
+  effort: null,
+  createdAt,
+  notice,
+});
+// Fields of an update that only the person sets: changing one shows they saw the notice.
+const SETTINGS_FIELDS = [
+  "projects",
+  "model",
+  "effort",
+  "permissions",
+  "skills",
+  "mergesAlone",
+  "removeProjects",
+  "addSkills",
+  "removeSkills",
+] as const;
 const decodeLayoutJson = Schema.decodeUnknownOption(Schema.fromJsonString(BotLayout));
 const ChosenCategories = Schema.Record(Schema.String, Schema.String);
 const decodeChosenCategories = Schema.decodeUnknownOption(Schema.fromJsonString(ChosenCategories));
@@ -380,7 +449,8 @@ export class Bots extends Context.Service<
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const { botsDir } = yield* ServerConfig.ServerConfig;
+  const { botsDir, stateDir } = yield* ServerConfig.ServerConfig;
+  const settingsDir = path.join(stateDir, SETTINGS_DIR);
   const platform = yield* HostProcess.Platform;
   const home = yield* HostProcess.HomeDirectory;
   const environment = yield* HostProcess.Environment;
@@ -412,6 +482,51 @@ const make = Effect.gen(function* () {
       Effect.mapError(storageError("write", id)),
     );
 
+  const settingsPath = (id: string) => path.join(settingsDir, `${id}.json`);
+  const writeSettingsFile = (id: string, settings: BotSettings) =>
+    writeFileStringAtomically({
+      filePath: settingsPath(id),
+      contents: settingsJson(settings),
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(HostProcess.Platform, platform),
+    );
+  const writeSettings = (id: string, settings: BotSettings) =>
+    writeSettingsFile(id, settings).pipe(Effect.mapError(storageError("write", id)));
+
+  /**
+   * The bot's settings. Without a settings file, or with one that does not read, the bot starts
+   * on the most cautious ones, saved so they hold, and a damaged file is kept beside them; its
+   * bot.json is never read for them.
+   */
+  const readSettings = Effect.fn("Bots.readSettings")(function* (id: BotId) {
+    const file = settingsPath(id);
+    const raw = yield* fs.readFileString(file).pipe(
+      Effect.asSome,
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag === "NotFound"
+            ? Effect.succeedNone
+            : Effect.fail(storageError("read", id)(error)),
+      }),
+    );
+    const now = yield* nowIso;
+    if (Option.isSome(raw)) {
+      const decoded = yield* decodeSettingsJson(raw.value).pipe(Effect.option);
+      if (Option.isSome(decoded)) return decoded.value;
+      const aside = `${file}.damaged-${now.replace(/[:.]/g, "-")}`;
+      yield* fs.rename(file, aside).pipe(Effect.mapError(storageError("write", id)));
+      yield* Effect.logWarning("a bot's settings file did not read; it starts on cautious ones", {
+        id,
+        kept: aside,
+      });
+    }
+    const settings = cautiousSettings(now, Option.isSome(raw) ? "damaged" : "missing");
+    yield* writeSettings(id, settings);
+    return settings;
+  });
+
   const readBot = Effect.fn("Bots.readBot")(function* (id: BotId) {
     const raw = yield* fs.readFileString(path.join(botDir(id), BOT_FILE)).pipe(
       Effect.catchTags({
@@ -436,10 +551,17 @@ const make = Effect.gen(function* () {
       }),
     );
     // The folder name is the id, so a copied folder is a new bot rather than a twin.
-    return { ...bot, id };
+    return withSettings({ ...bot, id }, yield* readSettings(id));
   });
 
-  const botJson = (bot: Bot) => `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
+  // bot.json keeps the settings too, for an older version of yunoo; this one never reads them.
+  const botJson = ({ settingsNotice: _notice, ...bot }: Bot) =>
+    `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
+  const writeBot = (bot: Bot) =>
+    Effect.andThen(
+      writeAtomically(bot.id, BOT_FILE, botJson(bot)),
+      writeSettings(bot.id, settingsOf(bot)),
+    );
 
   const publish = (event: BotEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
   const locked = writeLock.withPermits(1);
@@ -1404,7 +1526,7 @@ const make = Effect.gen(function* () {
   const enableSkill = Effect.fn("Bots.enableSkill")(function* (bot: Bot, name: string) {
     if (bot.skills.includes(name)) return;
     const next: Bot = { ...bot, skills: [...bot.skills, name], updatedAt: yield* nowIso };
-    yield* writeAtomically(bot.id, BOT_FILE, botJson(next));
+    yield* writeBot(next);
     yield* publish({ type: "upserted", bot: next });
     yield* libraryChanged;
   });
@@ -1609,8 +1731,16 @@ const make = Effect.gen(function* () {
           yield* fs.writeFileString(path.join(staging, MEMORY_FILE), "");
           yield* fs.makeDirectory(path.join(staging, "memory"));
           yield* fs.makeDirectory(path.join(staging, "skills"));
+          yield* writeSettingsFile(id, settingsOf(bot));
           yield* fs.rename(staging, botDir(id));
-        }).pipe(Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)));
+        }).pipe(
+          Effect.onError(() =>
+            Effect.andThen(
+              fs.remove(staging, { recursive: true }),
+              fs.remove(settingsPath(id), { force: true }),
+            ).pipe(Effect.ignore),
+          ),
+        );
         yield* publish({ type: "upserted", bot });
         yield* libraryChanged;
         return bot;
@@ -1618,33 +1748,29 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* ({
-    id,
-    instructions,
-    addProjects,
-    removeProjects,
-    addSkills,
-    removeSkills,
-    ...fields
-  }) {
+  const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* (input) {
+    const { id, instructions, addProjects, removeProjects, addSkills, removeSkills, ...fields } =
+      input;
     return yield* locked(
       Effect.gen(function* () {
         const before = yield* readBot(id);
-        const current = { ...before, ...fields };
+        const { settingsNotice, ...current } = { ...before, ...fields };
+        const seen = SETTINGS_FIELDS.some((field) => input[field] !== undefined);
         const bot: Bot = {
           ...current,
+          ...(settingsNotice === undefined || seen ? {} : { settingsNotice }),
           projects: adjustList(current.projects, addProjects, removeProjects),
           skills: adjustList(current.skills, addSkills, removeSkills),
           updatedAt: yield* nowIso,
         };
         if (instructions === undefined) {
-          yield* writeAtomically(id, BOT_FILE, botJson(bot));
+          yield* writeBot(bot);
         } else {
           const soulPath = path.join(botDir(id), SOUL_FILE);
           const previous = yield* fs.readFileString(soulPath).pipe(Effect.orElseSucceed(() => ""));
           yield* writeAtomically(id, SOUL_FILE, instructions);
           // A failed call must leave the bot as it was, so SOUL.md goes back when bot.json fails.
-          yield* writeAtomically(id, BOT_FILE, botJson(bot)).pipe(
+          yield* writeBot(bot).pipe(
             Effect.tapError(() => writeAtomically(id, SOUL_FILE, previous).pipe(Effect.ignore)),
           );
         }
@@ -1661,7 +1787,7 @@ const make = Effect.gen(function* () {
       return yield* locked(
         Effect.gen(function* () {
           const bot: Bot = { ...(yield* readBot(id)), mainThreadId: threadId };
-          yield* writeAtomically(id, BOT_FILE, botJson(bot));
+          yield* writeBot(bot);
           yield* publish({ type: "upserted", bot });
           return bot;
         }),
@@ -1686,7 +1812,7 @@ const make = Effect.gen(function* () {
           picture = { kind: "image", file: image.file };
         }
         const bot: Bot = { ...current, picture, updatedAt: yield* nowIso };
-        yield* writeAtomically(input.id, BOT_FILE, botJson(bot));
+        yield* writeBot(bot);
         for (const file of BOT_AVATAR_FILES) {
           if (picture.kind === "image" && picture.file === file) continue;
           yield* fs.remove(path.join(dir, file), { force: true });
@@ -1705,6 +1831,8 @@ const make = Effect.gen(function* () {
     return yield* locked(
       Effect.gen(function* () {
         if (!(yield* fs.exists(botDir(id)))) return yield* new BotNotFoundError({ id });
+        // Its settings go first: a bot put back from the trash starts on cautious ones.
+        yield* fs.remove(settingsPath(id), { force: true });
         const trash = path.join(botsDir, TRASH_DIR);
         yield* fs.makeDirectory(trash, { recursive: true });
         const stamp = (yield* nowIso).replace(/[:.]/g, "-");
@@ -1781,6 +1909,45 @@ const make = Effect.gen(function* () {
       return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
     }),
   );
+
+  // Once for the whole server, the first time this version starts, each bot's settings come from
+  // its bot.json, and the marker notes it. After that a bot folder without settings never takes
+  // them from its bot.json. Until every bot is written, the marker is not, and the next start
+  // tries again.
+  const marker = path.join(settingsDir, IMPORTED_FILE);
+  if (!(yield* fs.exists(marker).pipe(Effect.orElseSucceed(() => true)))) {
+    yield* Effect.gen(function* () {
+      const entries = yield* fs
+        .readDirectory(botsDir)
+        .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+      const imported: Array<string> = [];
+      for (const entry of entries.toSorted()) {
+        if (entry.startsWith(".") || !isBotId(entry) || (yield* fs.exists(settingsPath(entry))))
+          continue;
+        const bot = yield* fs
+          .readFileString(path.join(botDir(entry), BOT_FILE))
+          .pipe(Effect.flatMap(decodeBotJson), Effect.option);
+        if (Option.isNone(bot)) continue;
+        yield* writeSettings(entry, settingsOf(bot.value));
+        imported.push(entry);
+      }
+      yield* writeFileStringAtomically({
+        filePath: marker,
+        contents: importedJson(yield* nowIso, imported),
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path),
+        Effect.provideService(HostProcess.Platform, platform),
+      );
+      yield* Effect.logInfo("bot settings taken from bot.json, once", { bots: imported });
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("taking bot settings from bot.json failed; next start tries again", {
+          cause,
+        }),
+      ),
+    );
+  }
 
   // A crash in a share or a new skill's save leaves its staging folder; the next start takes it away.
   yield* Effect.gen(function* () {

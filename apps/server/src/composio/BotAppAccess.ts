@@ -85,8 +85,8 @@ const make = Effect.gen(function* () {
 
   // A deleted bot loses its generation, and with it its rights; a bot made again under its name,
   // seen by its creation date, starts with none. The list each subscription starts with does the
-  // same for what happened while the server was stopped. ponytail: the creation date still comes
-  // from the bot's folder, which a bot in full access can write; it moves out with bot settings.
+  // same for what happened while the server was stopped. The date comes from the settings the
+  // server keeps outside the bot's folder, and a bot that lost them starts with a new one.
   const forget = (botId: BotId) => sql`DELETE FROM bot_generations WHERE bot_id = ${botId}`;
   const forgetOlderThan = (bot: { readonly id: BotId; readonly createdAt: string }) =>
     sql`DELETE FROM bot_generations WHERE bot_id = ${bot.id} AND bot_created_at <> ${bot.createdAt}`;

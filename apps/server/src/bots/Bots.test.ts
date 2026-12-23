@@ -19,6 +19,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import * as Bots from "./Bots.ts";
@@ -56,6 +57,12 @@ const pngDataUrl = (size: number) => {
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   return `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
 };
+
+const settingsFile = Effect.gen(function* () {
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const path = yield* Path.Path;
+  return (id: string) => Effect.succeed(path.join(stateDir, "bot-settings", `${id}.json`));
+});
 
 const botFolder = (id: string) =>
   Effect.gen(function* () {
@@ -1872,5 +1879,158 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         "BotNotFoundError",
       );
     }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps a bot's settings out of its folder: editing bot.json changes none", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const project = ProjectId.make("project-1");
+      const bot = yield* bots.create({
+        name: "Arthur",
+        permissions: "auto-accept-edits",
+        projects: [project],
+      });
+      const file = path.join(yield* botFolder(bot.id), "bot.json");
+      // An older version still finds them in bot.json.
+      const written = JSON.parse(yield* fs.readFileString(file));
+      assert.include(written, { permissions: "auto-accept-edits", mergesAlone: false });
+      yield* fs.writeFileString(
+        file,
+        JSON.stringify({ ...written, permissions: "full-access", mergesAlone: true, projects: [] }),
+      );
+      const read = yield* bots.get(bot.id);
+      assert.include(read, { permissions: "auto-accept-edits", mergesAlone: false });
+      assert.deepStrictEqual(read.projects, [project]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("starts a bot without settings on the most cautious ones, and says so", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const settings = yield* settingsFile;
+      const bot = yield* bots.create({
+        name: "Arthur",
+        permissions: "full-access",
+        projects: [ProjectId.make("project-1")],
+        skills: ["review"],
+      });
+      yield* fs.remove(yield* settings(bot.id));
+      yield* TestClock.adjust("1 second");
+
+      const read = yield* bots.get(bot.id);
+      assert.include(read, {
+        permissions: "approval-required",
+        mergesAlone: false,
+        model: null,
+        effort: null,
+        settingsNotice: "missing",
+      });
+      assert.deepStrictEqual([read.projects, read.skills], [[], []]);
+      // A new start, for the rights tied to the bot.
+      assert.notStrictEqual(read.createdAt, bot.createdAt);
+      // Saved, so they hold.
+      assert.strictEqual((yield* bots.get(bot.id)).createdAt, read.createdAt);
+
+      // The server adding a project, or a new name, is not the person changing a setting.
+      yield* bots.update({ id: bot.id, addProjects: [ProjectId.make("project-2")], name: "Art" });
+      assert.strictEqual((yield* bots.get(bot.id)).settingsNotice, "missing");
+      yield* bots.update({ id: bot.id, permissions: "auto-accept-edits" });
+      assert.isUndefined((yield* bots.get(bot.id)).settingsNotice);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps a damaged settings file aside and starts on cautious settings", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const settings = yield* settingsFile;
+      const bot = yield* bots.create({ name: "Arthur", permissions: "full-access" });
+      yield* fs.writeFileString(yield* settings(bot.id), "{ not json");
+
+      assert.include(yield* bots.get(bot.id), {
+        permissions: "approval-required",
+        settingsNotice: "damaged",
+      });
+      const kept = (yield* fs.readDirectory(path.dirname(yield* settings(bot.id)))).filter((name) =>
+        name.startsWith(`${bot.id}.json.damaged-`),
+      );
+      assert.strictEqual(kept.length, 1);
+      assert.strictEqual(
+        yield* fs.readFileString(path.join(path.dirname(yield* settings(bot.id)), kept[0]!)),
+        "{ not json",
+      );
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("puts a bot back from the trash on cautious settings, not its old ones", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      const bot = yield* bots.create({ name: "Arthur", permissions: "full-access" });
+      yield* bots.remove(bot.id);
+      const [trashed] = yield* fs.readDirectory(path.join(botsDir, ".trash"));
+      yield* fs.rename(path.join(botsDir, ".trash", trashed!), path.join(botsDir, bot.id));
+
+      assert.include(yield* bots.get(bot.id), {
+        permissions: "approval-required",
+        settingsNotice: "missing",
+      });
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("takes settings from bot.json once, the first time this version starts", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-import-" });
+      const layer = Bots.layer.pipe(
+        Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+      );
+      // A bot of an older version: no settings file yet.
+      const folder = path.join(base, "bots", "arthur");
+      yield* fs.makeDirectory(folder, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(folder, "bot.json"),
+        JSON.stringify({
+          id: "arthur",
+          name: "Arthur",
+          role: "",
+          picture: { kind: "yunoo", color: "#38a8f5", accessory: "beret" },
+          projects: ["project-1"],
+          model: null,
+          effort: null,
+          permissions: "full-access",
+          skills: [],
+          mergesAlone: true,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        }),
+      );
+      const first = yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const read = yield* bots.get("arthur" as BotId);
+        yield* fs.remove(path.join(stateDir, "bot-settings", "arthur.json"));
+        return read;
+      }).pipe(Effect.provide(layer));
+      assert.include(first, {
+        permissions: "full-access",
+        mergesAlone: true,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      assert.isUndefined(first.settingsNotice);
+
+      // The next start never takes them from bot.json again.
+      const second = yield* Effect.gen(function* () {
+        return yield* (yield* Bots.Bots).get("arthur" as BotId);
+      }).pipe(Effect.provide(layer));
+      assert.include(second, { permissions: "approval-required", settingsNotice: "missing" });
+    }).pipe(Effect.scoped),
   );
 });

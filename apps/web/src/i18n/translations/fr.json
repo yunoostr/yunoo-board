@@ -15770,6 +15770,9 @@
   "62d7839d8df2c8e6": "Ce bot n’existe pas.",
   "86d1c4ced7da09d8": "Retour aux bots",
   "aba29e77e52bca46": "Supprimer",
+  "60aa4138c7d68e2c": "Ce bot repart avec les réglages les plus prudents",
+  "b203bcacb8d868a6": "Yunoo n'a pas pu lire son fichier de réglages : le bot est donc en Supervisé, ne fusionne pas seul, et n'a aucun projet ni aucun skill partagé. Le fichier abîmé est gardé à côté des autres, dans userdata/bot-settings. Modifiez un réglage dans Travail pour le configurer à nouveau.",
+  "8cf3f25d7ea22695": "Yunoo n'a trouvé aucun réglage pour lui : le bot est donc en Supervisé, ne fusionne pas seul, et n'a aucun projet ni aucun skill partagé. Son ancien bot.json n'est jamais lu pour cela. Modifiez un réglage dans Travail pour le configurer à nouveau.",
   "adc38e05912cb062": [
     [
       "count",

@@ -17038,6 +17038,9 @@
   "62d7839d8df2c8e6": "Ten bot nie istnieje.",
   "86d1c4ced7da09d8": "Wróć do botów",
   "aba29e77e52bca46": "Usuń",
+  "60aa4138c7d68e2c": "Ten bot zaczyna od nowa z najostrożniejszymi ustawieniami",
+  "b203bcacb8d868a6": "Yunoo nie mógł odczytać pliku ustawień, więc bot jest Nadzorowany, nie scala sam i nie ma żadnego projektu ani wspólnego skilla. Uszkodzony plik leży obok pozostałych, w userdata/bot-settings. Zmień ustawienie w sekcji Praca, aby skonfigurować go ponownie.",
+  "8cf3f25d7ea22695": "Yunoo nie znalazł dla niego ustawień, więc bot jest Nadzorowany, nie scala sam i nie ma żadnego projektu ani wspólnego skilla. Jego stary bot.json nigdy nie jest do tego czytany. Zmień ustawienie w sekcji Praca, aby skonfigurować go ponownie.",
   "adc38e05912cb062": [
     [
       "count",
