@@ -1,0 +1,688 @@
+import type {
+  AutomationGraph,
+  AutomationProblem,
+  AutomationRule,
+  AutomationStep,
+  AutomationTrigger,
+  AutomationValue,
+  EnvironmentId,
+} from "@yunoo/contracts";
+import { isAutomationReferencePart } from "@yunoo/contracts";
+import { useGT, useLocale } from "gt-react";
+import { PlusIcon, Trash2Icon, XIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { useProjects } from "~/state/entities";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Textarea } from "../ui/textarea";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { valueText } from "./automationStepText";
+
+/** What started the run, to name the issue or the pull request a step acts on. */
+const FROM_TRIGGER: AutomationValue = [{ ref: { step: "trigger", path: ["url"] } }];
+const text = (value: string): AutomationValue => (value === "" ? [] : [{ text: value }]);
+const names = (value: string) =>
+  value
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+
+function Field(props: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm text-muted-foreground">{props.label}</span>
+      {props.children}
+    </label>
+  );
+}
+
+function Choice<V extends string>(props: {
+  readonly label: string;
+  readonly value: V | undefined;
+  readonly options: ReadonlyArray<readonly [V, string]>;
+  readonly onChange: (value: V) => void;
+}) {
+  return (
+    <Field label={props.label}>
+      <Select
+        value={props.value ?? ""}
+        onValueChange={(value) => {
+          const known = props.options.find(([option]) => option === value);
+          if (known !== undefined) props.onChange(known[0]);
+        }}
+      >
+        <SelectTrigger aria-label={props.label}>
+          <SelectValue>
+            {props.options.find(([option]) => option === props.value)?.[1] ?? ""}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectPopup>
+          {props.options.map(([option, label]) => (
+            <SelectItem key={option} value={option}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+    </Field>
+  );
+}
+
+function ProjectChoice(props: {
+  readonly environmentId: EnvironmentId;
+  readonly value: string | undefined;
+  readonly onChange: (project: string) => void;
+}) {
+  const gt = useGT();
+  const projects = useProjects().filter(
+    (project) => project.environmentId === props.environmentId && project.isScratch !== true,
+  );
+  return (
+    <Choice
+      label={gt`Project`}
+      value={props.value}
+      options={projects.map((project) => [project.id, project.title] as const)}
+      onChange={props.onChange}
+    />
+  );
+}
+
+/** Text written by hand; what an earlier step gives shows in brackets and is kept until edited. */
+function ValueField(props: {
+  readonly label: string;
+  readonly value: AutomationValue | undefined;
+  readonly multiline?: boolean;
+  readonly onChange: (value: AutomationValue) => void;
+}) {
+  const shown = valueText(props.value);
+  return (
+    <Field label={props.label}>
+      {props.multiline ? (
+        <Textarea
+          value={shown}
+          onChange={(event) => props.onChange(text(event.target.value))}
+          rows={4}
+        />
+      ) : (
+        <Input value={shown} onChange={(event) => props.onChange(text(event.target.value))} />
+      )}
+    </Field>
+  );
+}
+
+/** Which issue or pull request a step acts on: the one that started the run, or one named. */
+function TargetField(props: {
+  readonly label: string;
+  readonly startedLabel: string;
+  readonly value: AutomationValue | undefined;
+  readonly onChange: (value: AutomationValue) => void;
+}) {
+  const gt = useGT();
+  const started =
+    props.value !== undefined &&
+    props.value.length === 1 &&
+    props.value.some((part) => isAutomationReferencePart(part) && part.ref.step === "trigger");
+  return (
+    <div className="flex flex-col gap-2">
+      <Choice
+        label={props.label}
+        value={started ? "started" : "named"}
+        options={[
+          ["started", props.startedLabel],
+          ["named", gt`One I name`],
+        ]}
+        onChange={(choice) => props.onChange(choice === "started" ? FROM_TRIGGER : [])}
+      />
+      {started ? null : (
+        <ValueField label={gt`Its address`} value={props.value} onChange={props.onChange} />
+      )}
+    </div>
+  );
+}
+
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+
+function TriggerFields(props: {
+  readonly environmentId: EnvironmentId;
+  readonly trigger: AutomationTrigger | null;
+  readonly onChange: (trigger: AutomationTrigger) => void;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const { trigger } = props;
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const kinds = [
+    ["manual", gt`When I start it`],
+    ["time", gt`At a time`],
+    ["interval", gt`Over and over`],
+    ["issueOpened", gt`A new issue`],
+    ["issueChanged", gt`An issue changes`],
+    ["pullRequestOpened", gt`A new pull request`],
+  ] as const;
+  const fresh = (type: (typeof kinds)[number][0]): AutomationTrigger => {
+    const project = trigger !== null && "project" in trigger ? trigger.project : undefined;
+    const at = project === undefined || typeof project !== "string" ? {} : { project };
+    switch (type) {
+      case "manual":
+        return { type };
+      case "time":
+        return { type, time: "09:00", weekdays: [1], timeZone: zone };
+      case "interval":
+        return { type, everyMinutes: 60 };
+      case "issueChanged":
+        return { type, change: "state", ...at };
+      default:
+        return { type, ...at };
+    }
+  };
+  const day = (weekday: number) =>
+    new Intl.DateTimeFormat(locale, { weekday: "short" }).format(new Date(2000, 0, 2 + weekday));
+  return (
+    <div className="flex flex-col gap-4">
+      <Choice
+        label={gt`What starts it`}
+        value={trigger?.type === "unsupported" ? undefined : trigger?.type}
+        options={kinds}
+        onChange={(type) => props.onChange(fresh(type))}
+      />
+      {trigger?.type === "time" ? (
+        <>
+          <Field label={gt`At`}>
+            <Input
+              type="time"
+              value={trigger.time ?? "09:00"}
+              onChange={(event) => props.onChange({ ...trigger, time: event.target.value })}
+            />
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm text-muted-foreground">{gt`On`}</span>
+            <ToggleGroup
+              multiple
+              aria-label={gt`Days`}
+              value={(trigger.weekdays ?? []).map(String)}
+              onValueChange={(days) =>
+                props.onChange({ ...trigger, weekdays: days.map(Number).toSorted() })
+              }
+            >
+              {WEEKDAYS.map((weekday) => (
+                <Toggle key={weekday} value={String(weekday)} size="sm">
+                  {day(weekday)}
+                </Toggle>
+              ))}
+            </ToggleGroup>
+          </div>
+          <Field label={gt`Time zone`}>
+            <Input
+              value={trigger.timeZone ?? zone}
+              onChange={(event) => props.onChange({ ...trigger, timeZone: event.target.value })}
+            />
+          </Field>
+        </>
+      ) : null}
+      {trigger?.type === "interval" ? (
+        <Field label={gt`Every so many minutes`}>
+          <Input
+            type="number"
+            min={1}
+            value={trigger.everyMinutes ?? 60}
+            onChange={(event) =>
+              props.onChange({ ...trigger, everyMinutes: Math.max(1, Number(event.target.value)) })
+            }
+          />
+        </Field>
+      ) : null}
+      {trigger?.type === "issueOpened" ||
+      trigger?.type === "issueChanged" ||
+      trigger?.type === "pullRequestOpened" ? (
+        <ProjectChoice
+          environmentId={props.environmentId}
+          value={trigger.project}
+          onChange={(project) => props.onChange({ ...trigger, project })}
+        />
+      ) : null}
+      {trigger?.type === "issueChanged" ? (
+        <>
+          <Choice
+            label={gt`What changes`}
+            value={trigger.change}
+            options={[
+              ["state", gt`Its state`],
+              ["label", gt`A label added`],
+              ["assignee", gt`Who it is assigned to`],
+            ]}
+            onChange={(change) => props.onChange({ ...trigger, change })}
+          />
+          <Field
+            label={
+              trigger.change === "label"
+                ? gt`The label`
+                : trigger.change === "assignee"
+                  ? gt`The login`
+                  : gt`The state`
+            }
+          >
+            <Input
+              value={trigger.to ?? ""}
+              onChange={(event) => props.onChange({ ...trigger, to: event.target.value })}
+            />
+          </Field>
+        </>
+      ) : null}
+      {trigger?.type === "issueOpened" || trigger?.type === "pullRequestOpened" ? (
+        <Field label={gt`Only with these labels`}>
+          <Input
+            value={(trigger.labels ?? []).join(", ")}
+            placeholder={gt`Any`}
+            onChange={(event) => props.onChange({ ...trigger, labels: names(event.target.value) })}
+          />
+        </Field>
+      ) : null}
+    </div>
+  );
+}
+
+const OPERATORS = [
+  "equals",
+  "notEquals",
+  "contains",
+  "isEmpty",
+  "isNotEmpty",
+  "greaterThan",
+  "lessThan",
+] as const;
+
+function StepFields(props: {
+  readonly environmentId: EnvironmentId;
+  readonly step: AutomationStep;
+  readonly onChange: (step: AutomationStep) => void;
+}) {
+  const gt = useGT();
+  const { step } = props;
+  switch (step.type) {
+    case "notify":
+      return (
+        <ValueField
+          label={gt`The message`}
+          multiline
+          value={step.message}
+          onChange={(message) => props.onChange({ ...step, message })}
+        />
+      );
+    case "approval":
+      return (
+        <>
+          <ValueField
+            label={gt`The question`}
+            multiline
+            value={step.question}
+            onChange={(question) => props.onChange({ ...step, question })}
+          />
+          <Field label={gt`The button that approves`}>
+            <Input
+              value={step.approveLabel ?? ""}
+              placeholder={gt`Approve`}
+              onChange={(event) => props.onChange({ ...step, approveLabel: event.target.value })}
+            />
+          </Field>
+          <Field label={gt`The button that refuses`}>
+            <Input
+              value={step.refuseLabel ?? ""}
+              placeholder={gt`Refuse`}
+              onChange={(event) => props.onChange({ ...step, refuseLabel: event.target.value })}
+            />
+          </Field>
+        </>
+      );
+    case "wait":
+      return (
+        <div className="flex gap-2">
+          <Field label={gt`Wait`}>
+            <Input
+              type="number"
+              min={1}
+              value={step.duration?.amount ?? 1}
+              onChange={(event) =>
+                props.onChange({
+                  ...step,
+                  duration: {
+                    amount: Math.max(1, Number(event.target.value)),
+                    unit: step.duration?.unit ?? "hours",
+                  },
+                })
+              }
+            />
+          </Field>
+          <Choice
+            label={gt`Unit`}
+            value={step.duration?.unit}
+            options={[
+              ["minutes", gt`minutes`],
+              ["hours", gt`hours`],
+              ["days", gt`days`],
+            ]}
+            onChange={(unit) =>
+              props.onChange({ ...step, duration: { amount: step.duration?.amount ?? 1, unit } })
+            }
+          />
+        </div>
+      );
+    case "condition": {
+      const setRule = (index: number, rule: AutomationRule) =>
+        props.onChange({
+          ...step,
+          rules: step.rules.map((each, at) => (at === index ? rule : each)),
+        });
+      const operators = [
+        ["equals", gt`is`],
+        ["notEquals", gt`is not`],
+        ["contains", gt`contains`],
+        ["isEmpty", gt`is empty`],
+        ["isNotEmpty", gt`is not empty`],
+        ["greaterThan", gt`is more than`],
+        ["lessThan", gt`is less than`],
+      ] as const satisfies ReadonlyArray<readonly [(typeof OPERATORS)[number], string]>;
+      return (
+        <>
+          <Choice
+            label={gt`It takes the yes path when`}
+            value={step.match ?? "all"}
+            options={[
+              ["all", gt`Every rule holds`],
+              ["any", gt`One rule holds`],
+            ]}
+            onChange={(match) => props.onChange({ ...step, match })}
+          />
+          {step.rules.map((rule, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- rules have no id of their own
+            <div key={index} className="flex flex-col gap-2 rounded-lg border p-3">
+              <ValueField
+                label={gt`This`}
+                value={rule.left}
+                onChange={(left) => setRule(index, { ...rule, left })}
+              />
+              <Choice
+                label={gt`Compared`}
+                value={rule.operator ?? "equals"}
+                options={operators}
+                onChange={(operator) => setRule(index, { ...rule, operator })}
+              />
+              {rule.operator === "isEmpty" || rule.operator === "isNotEmpty" ? null : (
+                <ValueField
+                  label={gt`To this`}
+                  value={rule.right}
+                  onChange={(right) => setRule(index, { ...rule, right })}
+                />
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                onClick={() =>
+                  props.onChange({ ...step, rules: step.rules.filter((_, at) => at !== index) })
+                }
+              >
+                <XIcon />
+                {gt`Remove this rule`}
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() =>
+              props.onChange({
+                ...step,
+                rules: [...step.rules, { left: [], operator: "equals", right: [] }],
+              })
+            }
+          >
+            <PlusIcon />
+            {gt`Add a rule`}
+          </Button>
+        </>
+      );
+    }
+    case "issue":
+      return (
+        <>
+          <ProjectChoice
+            environmentId={props.environmentId}
+            value={step.project}
+            onChange={(project) => props.onChange({ ...step, project })}
+          />
+          <Choice
+            label={gt`What it does`}
+            value={step.action}
+            options={[
+              ["comment", gt`Comment on the issue`],
+              ["setState", gt`Move the issue`],
+              ["setPriority", gt`Set its priority`],
+              ["replaceLabels", gt`Set its labels`],
+              ["replaceAssignees", gt`Assign it`],
+              ["create", gt`File an issue`],
+              ["read", gt`Read the issue`],
+            ]}
+            onChange={(action) => props.onChange({ ...step, action })}
+          />
+          {step.action === "create" ? (
+            <ValueField
+              label={gt`Its title`}
+              value={step.issueTitle}
+              onChange={(issueTitle) => props.onChange({ ...step, issueTitle })}
+            />
+          ) : (
+            <TargetField
+              label={gt`Which issue`}
+              startedLabel={gt`The one that started it`}
+              value={step.issue}
+              onChange={(issue) => props.onChange({ ...step, issue })}
+            />
+          )}
+          {step.action === "comment" || step.action === "create" ? (
+            <ValueField
+              label={step.action === "create" ? gt`Its description` : gt`The comment`}
+              multiline
+              value={step.body}
+              onChange={(body) => props.onChange({ ...step, body })}
+            />
+          ) : null}
+          {step.action === "setState" ? (
+            <Field label={gt`The state`}>
+              <Input
+                value={step.state ?? ""}
+                onChange={(event) => props.onChange({ ...step, state: event.target.value })}
+              />
+            </Field>
+          ) : null}
+          {step.action === "setPriority" ? (
+            <Choice
+              label={gt`The priority`}
+              value={step.priority}
+              options={[
+                ["urgent", gt`Urgent`],
+                ["high", gt`High`],
+                ["medium", gt`Medium`],
+                ["low", gt`Low`],
+                ["none", gt`None`],
+              ]}
+              onChange={(priority) => props.onChange({ ...step, priority })}
+            />
+          ) : null}
+          {step.action === "replaceLabels" ? (
+            <Field label={gt`Its labels, in place of those it has`}>
+              <Input
+                value={(step.labels ?? []).join(", ")}
+                onChange={(event) => props.onChange({ ...step, labels: names(event.target.value) })}
+              />
+            </Field>
+          ) : null}
+          {step.action === "replaceAssignees" ? (
+            <ValueField
+              label={gt`Who, in place of those it has`}
+              value={step.assignee}
+              onChange={(assignee) => props.onChange({ ...step, assignee })}
+            />
+          ) : null}
+        </>
+      );
+    case "pullRequest":
+      return (
+        <>
+          <ProjectChoice
+            environmentId={props.environmentId}
+            value={step.project}
+            onChange={(project) => props.onChange({ ...step, project })}
+          />
+          <Choice
+            label={gt`What it does`}
+            value={step.action}
+            options={[
+              ["comment", gt`Comment on the pull request`],
+              ["label", gt`Label it`],
+              ["merge", gt`Merge it`],
+              ["read", gt`Read the pull request`],
+            ]}
+            onChange={(action) => props.onChange({ ...step, action })}
+          />
+          <TargetField
+            label={gt`Which pull request`}
+            startedLabel={gt`The one that started it`}
+            value={step.pullRequest}
+            onChange={(pullRequest) => props.onChange({ ...step, pullRequest })}
+          />
+          {step.action === "comment" ? (
+            <ValueField
+              label={gt`The comment`}
+              multiline
+              value={step.body}
+              onChange={(body) => props.onChange({ ...step, body })}
+            />
+          ) : null}
+          {step.action === "label" ? (
+            <Field label={gt`The labels`}>
+              <Input
+                value={(step.labels ?? []).join(", ")}
+                onChange={(event) => props.onChange({ ...step, labels: names(event.target.value) })}
+              />
+            </Field>
+          ) : null}
+        </>
+      );
+    case "workflow":
+      return (
+        <Field label={gt`The workflow`}>
+          <Input
+            value={step.workflow ?? ""}
+            onChange={(event) => props.onChange({ ...step, workflow: event.target.value })}
+          />
+        </Field>
+      );
+    default:
+      return (
+        <p className="text-sm text-muted-foreground">{gt`Update Yunoo to change this step.`}</p>
+      );
+  }
+}
+
+/** What publishing it would be refused for, said as the panel's settings name it. */
+function useProblemText() {
+  const gt = useGT();
+  return (problem: AutomationProblem) => {
+    switch (problem.code) {
+      case "noTrigger":
+        return gt`Choose what starts it.`;
+      case "required":
+        return gt`Something it needs is empty.`;
+      case "unreachable":
+        return gt`Nothing leads to this step.`;
+      case "branchRequired":
+        return gt`Both its paths need a step or nothing, not a plain link.`;
+      default:
+        return gt`It cannot be turned on like this yet.`;
+    }
+  };
+}
+
+/** The settings of the trigger or of one step, in one column. */
+export function AutomationStepPanel(props: {
+  readonly environmentId: EnvironmentId;
+  readonly graph: AutomationGraph;
+  readonly selected: string;
+  readonly title: string;
+  readonly problems: ReadonlyArray<AutomationProblem>;
+  readonly onChangeTrigger: (trigger: AutomationTrigger) => void;
+  readonly onChangeStep: (step: AutomationStep) => void;
+  readonly onRemove: (id: string) => void;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  const problemText = useProblemText();
+  const step =
+    props.selected === "trigger"
+      ? null
+      : (props.graph.steps.find((each) => each.id === props.selected) ?? null);
+  const mine = props.problems.filter((problem) => problem.step === props.selected);
+  return (
+    <aside
+      aria-label={gt`Settings of the step`}
+      className="flex w-[400px] shrink-0 flex-col overflow-y-auto border-l bg-background"
+    >
+      <header className="flex items-start justify-between gap-2 border-b px-5 py-4">
+        <h2 className="min-w-0 text-base font-semibold">{props.title}</h2>
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Close`} onClick={props.onClose}>
+          <XIcon />
+        </Button>
+      </header>
+      <div className="flex flex-col gap-4 px-5 py-4">
+        {mine.map((problem) => (
+          <p
+            key={`${problem.code}-${problem.detail ?? ""}`}
+            role="status"
+            className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning-foreground"
+          >
+            {problemText(problem)}
+          </p>
+        ))}
+        {step === null ? (
+          <TriggerFields
+            environmentId={props.environmentId}
+            trigger={props.graph.trigger}
+            onChange={props.onChangeTrigger}
+          />
+        ) : (
+          <>
+            <Field label={gt`Name of the step`}>
+              <Input
+                value={step.title}
+                placeholder={props.title}
+                onChange={(event) => props.onChangeStep({ ...step, title: event.target.value })}
+              />
+            </Field>
+            <StepFields
+              environmentId={props.environmentId}
+              step={step}
+              onChange={props.onChangeStep}
+            />
+            <Button
+              variant="ghost-destructive"
+              size="sm"
+              className="mt-2 self-start"
+              onClick={() => props.onRemove(step.id)}
+            >
+              <Trash2Icon />
+              {gt`Take this step out`}
+            </Button>
+          </>
+        )}
+        {step === null ? (
+          <p className="text-xs text-muted-foreground">
+            {gt`What an automation creates or changes starts no automation. To chain two actions, put them in the same automation. A change made by a person or a bot starts it as usual.`}
+          </p>
+        ) : null}
+      </div>
+    </aside>
+  );
+}

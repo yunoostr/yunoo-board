@@ -50,7 +50,9 @@ import {
   insertStep,
   type Place,
   removeStep,
+  updateStep,
 } from "./automationCanvas.logic";
+import { AutomationStepPanel } from "./AutomationStepPanel";
 import { useStepText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
@@ -319,6 +321,13 @@ function Editor(props: {
     onSelect: setSelected,
     onAdd: add,
   };
+  const openStep = graph.steps.find((step) => step.id === open);
+  const selectedTitle =
+    open === AUTOMATION_TRIGGER_ID
+      ? text.trigger(graph.trigger).name
+      : openStep === undefined
+        ? ""
+        : nameOf(openStep);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -444,6 +453,19 @@ function Editor(props: {
             </Button>
           </div>
         </div>
+        {open === null ? null : (
+          <AutomationStepPanel
+            environmentId={environmentId}
+            graph={graph}
+            selected={open}
+            title={selectedTitle}
+            problems={problems}
+            onChangeTrigger={(trigger) => change({ ...graph, trigger })}
+            onChangeStep={(step) => change(updateStep(graph, step))}
+            onRemove={remove}
+            onClose={() => setSelected(null)}
+          />
+        )}
       </div>
     </div>
   );

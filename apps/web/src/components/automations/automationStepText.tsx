@@ -33,7 +33,7 @@ export interface StepText {
 }
 
 /** A setting as one line: its text, with what an earlier step gives in brackets. */
-const valueText = (value: AutomationValue | undefined) =>
+export const valueText = (value: AutomationValue | undefined) =>
   (value ?? [])
     .map((part) => (isAutomationTextPart(part) ? part.text : `[${part.ref.path.join(".")}]`))
     .join("")

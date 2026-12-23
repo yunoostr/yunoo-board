@@ -3,6 +3,7 @@ import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automati
 import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT, useLocale } from "gt-react";
 import {
+  ChevronDownIcon,
   ClockIcon,
   CodeIcon,
   InboxIcon,
@@ -16,13 +17,15 @@ import { type ReactNode, useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
-import { useAutomations } from "~/state/automations";
+import { automationEnvironment, useAutomations } from "~/state/automations";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph, issueTrackerPresentation } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Checkbox } from "../ui/checkbox";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { WorkspaceBreadcrumbItem, WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
@@ -371,6 +374,45 @@ function MachineFilter(props: {
   );
 }
 
+/** "Create": an automation built by hand, on the machine chosen when there are several. */
+function CreateMenu(props: {
+  readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const create = useAtomCommand(automationEnvironment.create);
+  if (props.environments.length === 0) return null;
+  const build = async (environmentId: EnvironmentId) => {
+    const result = await create({ environmentId, input: { name: gt`New automation` } });
+    if (result._tag !== "Success") return;
+    void navigate({
+      to: "/automations/$environmentId/$automationId",
+      params: { environmentId, automationId: result.value.id },
+    });
+  };
+  return (
+    <Menu>
+      <MenuTrigger render={<Button />}>
+        <T>Create</T>
+        <ChevronDownIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        {props.environments.length === 1
+          ? props.environments.map((environment) => (
+              <MenuItem key={environment.id} onClick={() => void build(environment.id)}>
+                <T>Build it myself</T>
+              </MenuItem>
+            ))
+          : props.environments.map((environment) => (
+              <MenuItem key={environment.id} onClick={() => void build(environment.id)}>
+                {gt`Build it myself on ${{ machine: environment.label }}`}
+              </MenuItem>
+            ))}
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 function AutomationsBreadcrumb() {
   return (
     <WorkspaceBreadcrumbItem current className="gap-1.5">
@@ -521,6 +563,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
               shown={machines}
               onChange={setMachines}
             />
+            <CreateMenu environments={environments.map((id) => ({ id, label: labelOf(id) }))} />
           </>
         }
       />
