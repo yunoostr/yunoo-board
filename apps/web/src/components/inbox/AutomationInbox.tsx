@@ -5,7 +5,8 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type AutomationInboxItem } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { WorkflowIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRightIcon, WorkflowIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
@@ -41,10 +42,15 @@ function useOutcomeText(item: AutomationInboxItem) {
   switch (item.outcome) {
     case null:
       return null;
+    // The choice in its own words, such as "Close VEL-48", when it had some.
     case "approved":
-      return gt`You approved. The automation went on.`;
+      return item.approveLabel === ""
+        ? gt`You approved. The automation went on.`
+        : gt`You chose “${{ choice: item.approveLabel }}”. The automation went on.`;
     case "refused":
-      return gt`You refused. The automation took the other path.`;
+      return item.refuseLabel === ""
+        ? gt`You refused. The automation took the other path.`
+        : gt`You chose “${{ choice: item.refuseLabel }}”. The automation took the other path.`;
     case "expired":
       return gt`No answer came in time. The automation went on without it.`;
     case "cancelled":
@@ -210,6 +216,14 @@ export function AutomationInboxDetail(props: {
             >
               {item.refuseLabel === "" ? gt`Refuse` : item.refuseLabel}
             </Button>
+            <Link
+              to="/automations"
+              search={{ q: item.automationName }}
+              className="ms-2 inline-flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {gt`See the automation`}
+              <ArrowRightIcon aria-hidden className="size-3.5" />
+            </Link>
           </div>
         ) : null}
         {item.kind !== "approval" && item.doneAt === null && !props.closed ? (

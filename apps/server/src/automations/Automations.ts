@@ -119,6 +119,14 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       updatedAt: fields.updatedAt,
       watching: Schema.NullOr(Schema.Number),
       problem: Schema.NullOr(Schema.String),
+      pausedAt: Schema.NullOr(Schema.String),
+      trigger: Schema.NullOr(Schema.String),
+      steps: Schema.fromJsonString(Schema.Array(Schema.String)),
+      nextRunAt: Schema.NullOr(Schema.String),
+      runStatus: Schema.NullOr(Schema.String),
+      runStartedAt: Schema.NullOr(Schema.String),
+      runEndedAt: Schema.NullOr(Schema.String),
+      runDetail: Schema.NullOr(Schema.String),
     })),
   ),
 );
@@ -233,34 +241,73 @@ const make = Effect.gen(function* () {
   return Automations.of({
     list: Effect.gen(function* () {
       yield* enabled;
-      // A summary needs no graph: those are read one automation at a time.
+      // A summary sends no graph, only what a list shows of the one that runs, else the draft.
       const rows = yield* sql`
+        WITH g AS (
+          SELECT a.*, COALESCE(v.graph_json, a.draft_json) AS graph
+          FROM automations a
+          LEFT JOIN automation_versions v
+            ON v.automation_id = a.automation_id AND v.version = a.published_version
+        )
         SELECT
-          a.automation_id AS "id",
-          a.name,
-          a.enabled,
-          a.published_version AS "publishedVersion",
-          a.created_at AS "createdAt",
-          a.updated_at AS "updatedAt",
+          g.automation_id AS "id",
+          g.name,
+          g.enabled,
+          g.published_version AS "publishedVersion",
+          g.created_at AS "createdAt",
+          g.updated_at AS "updatedAt",
+          g.paused_at AS "pausedAt",
+          json_extract(g.graph, '$.trigger.type') AS "trigger",
+          (
+            SELECT json_group_array(kind) FROM (
+              SELECT json_extract(step.value, '$.type') AS kind, MIN(step.key) AS place
+              FROM json_each(g.graph, '$.steps') step
+              WHERE kind IS NOT NULL
+              GROUP BY kind ORDER BY place
+            )
+          ) AS "steps",
+          s.next_at AS "nextRunAt",
+          r.status AS "runStatus",
+          r.started_at AS "runStartedAt",
+          r.ended_at AS "runEndedAt",
+          r.detail AS "runDetail",
           CASE
-            WHEN json_extract(v.graph_json, '$.trigger.type')
-              IN ('issueOpened', 'issueChanged', 'pullRequestOpened')
-            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = a.automation_id)
+            WHEN g.published_version IS NOT NULL
+              AND json_extract(g.graph, '$.trigger.type')
+                IN ('issueOpened', 'issueChanged', 'pullRequestOpened')
+            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = g.automation_id)
           END AS "watching",
           f.failure AS "problem"
-        FROM automations a
-        LEFT JOIN automation_versions v
-          ON v.automation_id = a.automation_id AND v.version = a.published_version
-        LEFT JOIN automation_failures f ON f.automation_id = a.automation_id
-        ORDER BY a.created_at, a.automation_id
+        FROM g
+        LEFT JOIN automation_schedules s ON s.automation_id = g.automation_id
+        LEFT JOIN automation_failures f ON f.automation_id = g.automation_id
+        -- ponytail: no index on (workflow, started_at), so each row scans the runs; add one
+        -- with the engine's migrations if the list gets slow.
+        LEFT JOIN workflow_runs r ON r.run_id = (
+          SELECT run_id FROM workflow_runs
+          WHERE workflow = ${AUTOMATION_PREFIX} || g.automation_id AND status != 'skipped'
+          ORDER BY started_at DESC LIMIT 1
+        )
+        ORDER BY g.created_at, g.automation_id
       `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
       return {
-        automations: rows.map(({ watching, problem, ...row }) => ({
-          ...row,
-          enabled: row.enabled === 1,
-          ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
-          ...(problem === null ? {} : { problem }),
-        })),
+        automations: rows.map(
+          ({ runStatus, runStartedAt, runEndedAt, runDetail, watching, problem, ...row }) => ({
+            ...row,
+            enabled: row.enabled === 1,
+            lastRun:
+              runStatus === null || runStartedAt === null
+                ? null
+                : {
+                    status: runStatus,
+                    startedAt: runStartedAt,
+                    endedAt: runEndedAt,
+                    detail: runDetail,
+                  },
+            ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
+            ...(problem === null ? {} : { problem }),
+          }),
+        ),
       };
     }).pipe(Effect.withSpan("Automations.list")),
 
@@ -349,7 +396,10 @@ const make = Effect.gen(function* () {
       yield* transaction(
         Effect.andThen(
           sql`
-            UPDATE automations SET enabled = ${input.enabled ? 1 : 0}, updated_at = ${now}
+            UPDATE automations SET
+              enabled = ${input.enabled ? 1 : 0},
+              updated_at = ${now},
+              paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`}
             WHERE automation_id = ${input.id}
           `,
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,

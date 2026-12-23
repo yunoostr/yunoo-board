@@ -5,6 +5,7 @@ import {
   EllipsisIcon,
   SettingsIcon,
   ShapesIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -22,6 +23,7 @@ import {
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
+import { useAutomations, useAutomationsNeedingOwner } from "../../state/automations";
 import { usePullRequestsSupported } from "../../state/environments";
 import { APP_STAGE_LABEL } from "../../branding";
 import { resolveEnvironmentIdentificationPillLabel } from "../SidebarStageBackdrop";
@@ -194,7 +196,7 @@ function SidebarUtilityItem({
     <SidebarMenuItem className="shrink-0">
       <SharedTooltipTrigger
         render={
-          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+          <SidebarMenuButton aria-label={label} onClick={onClick} size="icon" className="size-7">
             {icon}
           </SidebarMenuButton>
         }
@@ -256,6 +258,19 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/atelier" });
   };
 
+  const handleAutomationsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/automations" });
+  };
+  const automationsOn = useAutomations().environments.length > 0;
+  const needingOwner = useAutomationsNeedingOwner();
+  const automationsLabel =
+    needingOwner === 0
+      ? gt`Automations`
+      : needingOwner === 1
+        ? gt`Automations: one needs you`
+        : gt`Automations: ${{ count: needingOwner }} need you`;
+
   const handleBackClick = () => {
     closeMobileSidebar();
     void navigateToMainApp();
@@ -266,7 +281,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const inbox = <SidebarInboxEntry active={isOnInbox} onOpen={handleInboxClick} />;
 
   return (
-    <SidebarMenu className="flex-row items-center">
+    // Tight, so six places and the inbox's "99+" fit the narrowest sidebar (13rem).
+    <SidebarMenu className="flex-row items-center gap-0">
       {isOnUtilityPage ? (
         <>
           <SidebarMenuItem className="min-w-0 flex-1">
@@ -300,7 +316,24 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Atelier`}
             onClick={handleAtelierClick}
           />
-          {/* At 208 px six places fit: the automations take the next one. */}
+          {/* At 208 px six places fit: the automations take the fifth. */}
+          {automationsOn ? (
+            <SidebarUtilityItem
+              icon={
+                <span className="relative flex">
+                  <WorkflowIcon />
+                  {needingOwner > 0 ? (
+                    <span
+                      aria-hidden
+                      className="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-warning"
+                    />
+                  ) : null}
+                </span>
+              }
+              label={automationsLabel}
+              onClick={handleAutomationsClick}
+            />
+          ) : null}
           {showPullRequests || showUsage ? (
             <SidebarMenuItem className="shrink-0">
               <Menu>
@@ -311,6 +344,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
                         <SidebarMenuButton
                           aria-label={gt`More`}
                           size="icon"
+                          className="size-7"
                           isActive={isOnMoreEntry}
                           aria-current={isOnMoreEntry ? "page" : undefined}
                         />

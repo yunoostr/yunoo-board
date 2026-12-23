@@ -387,7 +387,7 @@ describe("an automation's request", () => {
       }),
     ];
     await screen.rerender(<InboxPage />);
-    await expect.element(screen.getByText("You approved. The automation went on.")).toBeVisible();
+    await expect.element(screen.getByText("You chose “Fermer VEL-56”. The automation went on.")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: /Fermer/ })).not.toBeInTheDocument();
   });
 
