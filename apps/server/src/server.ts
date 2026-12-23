@@ -140,6 +140,7 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as PushNotifier from "./push/PushNotifier.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
+import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -708,6 +709,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(IssueWork.start).pipe(
     Layer.provideMerge(IssueWork.layer),
     Layer.provideMerge(BotMainThread.layer),
+    Layer.provideMerge(SkillDrafts.layer),
     Layer.provideMerge(YunooIssues.layer),
     Layer.provideMerge(
       Layer.effectDiscard(BotMail.start).pipe(
