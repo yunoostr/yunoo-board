@@ -751,7 +751,7 @@ function BotOldSettingsDialog(props: {
           </AlertDialogDescription>
         </AlertDialogHeader>
         {old === undefined ? null : (
-          <ul className="grid gap-1 px-6 text-sm">
+          <ul className="grid gap-1 px-6 pb-6 text-sm">
             <li className={old.permissions === "full-access" ? "text-warning" : undefined}>
               {gt`Permissions: ${{ mode: m(runtimeModeConfig[old.permissions].label) }}`}
             </li>
