@@ -1,0 +1,13 @@
+{
+  "id": "ca_fake000001",
+  "status": "INITIALIZING",
+  "status_reason": null,
+  "toolkit": {
+    "slug": "notion"
+  },
+  "user_id": "ENVIRONMENT_ID",
+  "is_disabled": false,
+  "created_at": "2026-12-23T18:12:39.279Z",
+  "updated_at": "2026-12-23T18:12:39.279Z",
+  "alias": null
+}

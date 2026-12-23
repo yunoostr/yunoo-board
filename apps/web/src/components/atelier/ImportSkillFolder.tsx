@@ -109,7 +109,7 @@ async function draftOf(
       );
     }
   }
-  return { name, description, files: read };
+  return { name, description, files: read, imported: true };
 }
 
 /**
@@ -153,6 +153,10 @@ export function ImportSkillFolder(props: {
             onDrop={(event) => {
               event.preventDefault();
               setOver(false);
+              if (event.dataTransfer.items.length > 1) {
+                setProblem(gt`Drop one folder at a time.`);
+                return;
+              }
               const entry = event.dataTransfer.items[0]?.webkitGetAsEntry();
               if (!(entry instanceof FileSystemDirectoryEntry)) {
                 setProblem(gt`Drop a folder, not a file.`);
