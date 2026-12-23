@@ -9810,6 +9810,15 @@
     " pisze. Pola odblokują się, gdy skończy."
   ],
   "0be6b2546df12f66": "Zatrzymaj",
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " zmienił skill podczas Twojej edycji."
+  ],
+  "1be31c4b3e8fec17": "Zachowaj moje zmiany",
+  "bb409c0b6c32d7eb": "Weź jego wersję",
   "e0d21ddcf9ba936e": "Próba",
   "ccc4d23dea758422": [
     "Próba w ",

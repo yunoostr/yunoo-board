@@ -8921,6 +8921,15 @@
     " écrit. Les champs se libèrent quand il a fini."
   ],
   "0be6b2546df12f66": "Arrêter",
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a modifié le skill pendant que vous l’éditiez."
+  ],
+  "1be31c4b3e8fec17": "Garder mes modifications",
+  "bb409c0b6c32d7eb": "Prendre sa version",
   "e0d21ddcf9ba936e": "Essai",
   "ccc4d23dea758422": [
     "Essai dans ",

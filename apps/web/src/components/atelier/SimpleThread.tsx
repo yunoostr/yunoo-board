@@ -27,6 +27,8 @@ export function SimpleThread(props: {
   readonly threadRef: ScopedThreadRef;
   readonly bot: Bot | undefined;
   readonly reply: boolean;
+  /** Runs before a message goes, as the bot's turn starts with it. */
+  readonly beforeSend?: () => Promise<void>;
 }) {
   const gt = useGT();
   const items = useThreadVisibleTurnItems(props.threadRef);
@@ -51,6 +53,7 @@ export function SimpleThread(props: {
     const text = draft.trim();
     if (text === "" || shell === null) return;
     setDraft("");
+    await props.beforeSend?.();
     await startTurn({
       environmentId: props.environmentId,
       input: {

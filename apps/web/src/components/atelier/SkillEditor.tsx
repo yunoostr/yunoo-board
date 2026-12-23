@@ -470,6 +470,8 @@ function useBotDraft(
   const m = useMessages();
   const [session, setSession] = useState(withBot?.draft ?? null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The bot wrote the draft after the hand edits began: the user chooses.
+  const [conflict, setConflict] = useState(false);
   const read = useAtomCommand(botEnvironment.readSkillDraft, { reportFailure: false });
   const write = useAtomCommand(botEnvironment.writeSkillDraft, { reportFailure: false });
   const discard = useAtomCommand(botEnvironment.discardSkillDraft, { reportFailure: false });
@@ -491,6 +493,10 @@ function useBotDraft(
   const pendingWrite = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The draft as last edited or read, for writes that run after the render that made it.
   const latest = useRef(draft);
+  // The folder as last read or written: a write names what changed since.
+  const base = useRef<{ readonly token: string; readonly paths: ReadonlyArray<string> } | null>(
+    null,
+  );
   const ref = session === null ? null : { botId: session.botId, id: session.id };
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     setProblem(
@@ -508,13 +514,20 @@ function useBotDraft(
       files: result.value.files,
     };
     latest.current = next;
+    base.current = {
+      token: result.value.token,
+      paths: result.value.files.map((file) => file.path),
+    };
+    setConflict(false);
     setDraft(next);
   };
-  const flush = async () => {
-    if (pendingWrite.current === null || ref === null) return;
-    clearTimeout(pendingWrite.current);
+  /** Writes the hand edits waiting, if any; with `over`, over what the bot wrote meanwhile. */
+  const flush = async (over = false) => {
+    if ((pendingWrite.current === null && !over) || ref === null || base.current === null) return;
+    if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
     pendingWrite.current = null;
     const next = latest.current;
+    const paths = next.files.map((file) => file.path);
     const result = await write({
       environmentId,
       input: {
@@ -522,10 +535,39 @@ function useBotDraft(
         name: next.name,
         description: next.description.trim(),
         files: next.files,
+        token: over ? null : base.current.token,
+        removed: base.current.paths.filter((path) => !paths.includes(path)),
       },
     });
-    if (result._tag !== "Success") failed(result);
+    if (result._tag === "Success") {
+      base.current = { token: result.value.token, paths };
+      setConflict(false);
+      return;
+    }
+    const failure = squashAtomCommandFailure(result);
+    if (
+      failure !== null &&
+      typeof failure === "object" &&
+      "reason" in failure &&
+      failure.reason === "changed"
+    ) {
+      setConflict(true);
+    } else failed(result);
   };
+  // Leaving the page or the tab sends what was typed in the last moment too.
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- listens to the page being hidden or left, to send the waiting edits
+  useEffect(() => {
+    const send = () => void flush();
+    const hidden = () => {
+      if (document.visibilityState === "hidden") send();
+    };
+    window.addEventListener("pagehide", send);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", send);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  });
   const wasRunning = useRef<boolean | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot writes the draft on disk: it is read again when the window opens and each time the bot's turn ends
   useEffect(() => {
@@ -549,6 +591,8 @@ function useBotDraft(
         threadRef={scopeThreadRef(environmentId, session.threadId)}
         bot={bot}
         reply
+        // What was typed reaches the folder before the bot's turn reads it.
+        beforeSend={() => flush()}
       />
     ),
     locked: running ? (
@@ -562,6 +606,18 @@ function useBotDraft(
           onClick={() => void interrupt({ environmentId, input: { threadId: session.threadId } })}
         >
           <T>Stop</T>
+        </Button>
+      </span>
+    ) : conflict ? (
+      <span role="alert" className="flex items-center gap-3 text-foreground">
+        <T>
+          <Var>{withBot.botName}</Var> changed the skill while you were editing it.
+        </T>
+        <Button size="sm" variant="outline" onClick={() => void flush(true)}>
+          <T>Keep my changes</T>
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => void reload()}>
+          <T>Take its version</T>
         </Button>
       </span>
     ) : problem === null ? null : (

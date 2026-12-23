@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { Bot, BotId, EnvironmentId, SkillDraft } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { botEnvironment } from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -41,14 +41,18 @@ export function SkillWithBot(props: {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const bot = props.bots.find((candidate) => candidate.id === botId);
+  // Two quick clicks start one draft.
+  const starting = useRef(false);
   const begin = async () => {
-    if (botId === null || request.trim() === "") return;
+    if (botId === null || request.trim() === "" || starting.current) return;
+    starting.current = true;
     setPending(true);
     const result = await start({
       environmentId: props.environmentId,
       input: { botId, request: request.trim() },
     });
     setPending(false);
+    starting.current = false;
     if (result._tag === "Success") props.onStarted(result.value);
     else {
       setProblem(

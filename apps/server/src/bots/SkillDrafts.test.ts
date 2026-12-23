@@ -14,6 +14,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import { OrchestratorCommandIdConflictError } from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -41,7 +43,7 @@ const provider = (id: string, driver: string): ServerProvider => ({
 });
 
 /** One bot on `instance`, its drafts in memory, and the threads launched and commands sent. */
-function setup(instance: string) {
+function setup(instance: string, refuseStop = false) {
   const bot: BotDetails = {
     id: hugo,
     name: "Hugo",
@@ -89,11 +91,21 @@ function setup(instance: string) {
           removeSkillDraft: ({ id }) => Effect.sync(() => void drafts.delete(id)),
         }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
           dispatch: (command) =>
-            Effect.sync(() => {
-              commands.push(command);
-              return { sequence: commands.length, storedEvents: [] };
-            }),
+            refuseStop && command.type === "thread.stop"
+              ? Effect.fail(
+                  new OrchestratorCommandIdConflictError({
+                    commandId: command.commandId,
+                    commandType: command.type,
+                    receiptThreadId: command.threadId,
+                    commandThreadId: command.threadId,
+                  }),
+                )
+              : Effect.sync(() => {
+                  commands.push(command);
+                  return { sequence: commands.length, storedEvents: [] };
+                }),
         }),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({
           launch: (input) =>
@@ -177,5 +189,16 @@ it.effect("writes a skill only with a bot on Claude or Codex", () => {
     const refused = yield* service.start({ botId: hugo, request: "Anything" }).pipe(Effect.flip);
     assert.strictEqual(refused._tag, "SkillDraftThreadError");
     assert.deepStrictEqual([test.launches.length, test.drafts.size], [0, 0]);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("keeps a draft whose thread will not stop, and says so", () => {
+  const test = setup("claude", true);
+  return Effect.gen(function* () {
+    const service = yield* SkillDrafts.SkillDrafts;
+    const draft = yield* service.start({ botId: hugo, request: "A changelog" });
+    const refused = yield* service.discard({ botId: hugo, id: draft.id }).pipe(Effect.flip);
+    assert.strictEqual(refused._tag, "SkillDraftThreadError");
+    assert.strictEqual(test.drafts.size, 1);
   }).pipe(Effect.provide(test.layer));
 });

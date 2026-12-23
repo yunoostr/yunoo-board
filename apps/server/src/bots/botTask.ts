@@ -125,6 +125,8 @@ export function capText(text: string, maxBytes: number, rest: string): string {
 /** Name and role, `SOUL.md`, `MEMORY.md`, how to schedule itself, and the other bots. */
 /** A skill draft's writing thread: its id starts so, and its instructions say what to do. */
 export const SKILL_DRAFT_THREAD_PREFIX = "skill-draft:";
+/** A skill draft's trial: it leaves nothing behind, no memory included. */
+export const SKILL_TRIAL_THREAD_PREFIX = "skill-trial:";
 
 /** Model-facing: what a thread writing a skill draft does with the user's sentence. */
 const SKILL_DRAFT_INSTRUCTIONS = [

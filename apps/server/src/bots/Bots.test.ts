@@ -1644,8 +1644,49 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           name: "changelog",
           description: "Writes the week's changelog.",
           files: [...read.files, { path: "example.md", content: "Example" }],
+          token: read.token,
+          removed: [],
         });
         assert.strictEqual((yield* bots.readSkillDraft(ref)).files.length, 2);
+        // An old token writes nothing: the bot wrote meanwhile.
+        const stale = yield* bots
+          .writeSkillDraft({
+            ...ref,
+            name: "changelog",
+            description: "Mine.",
+            files: read.files,
+            token: read.token,
+            removed: [],
+          })
+          .pipe(Effect.flip);
+        assert.strictEqual(stale._tag === "BotSkillRejectedError" && stale.reason, "changed");
+        // A link the bot left in the draft is never written through.
+        if ((yield* HostProcess.Platform) !== "win32") {
+          const outside = path.join(home, "outside.md");
+          yield* fs.writeFileString(outside, "keep");
+          yield* fs.symlink(outside, path.join(folder, "notes.md"));
+          const fresh = yield* bots.readSkillDraft(ref).pipe(Effect.flip);
+          assert.strictEqual(fresh._tag === "BotSkillRejectedError" && fresh.reason, "unsafe-link");
+          const linked = yield* bots
+            .writeSkillDraft({
+              ...ref,
+              name: "changelog",
+              description: "Mine.",
+              files: [
+                { path: "SKILL.md", content: "# Changelog\n" },
+                { path: "notes.md", content: "over" },
+              ],
+              token: null,
+              removed: [],
+            })
+            .pipe(Effect.flip);
+          assert.strictEqual(
+            linked._tag === "BotSkillRejectedError" && linked.reason,
+            "unsafe-link",
+          );
+          assert.strictEqual(yield* fs.readFileString(outside), "keep");
+          yield* fs.remove(path.join(folder, "notes.md"));
+        }
         // Never a version of the library, nor of the bot's sheet.
         const library = yield* bots.skillLibrary({ projectRoots: [] });
         assert.strictEqual(library.find((entry) => entry.name === "changelog")?.versions.length, 1);
@@ -1663,6 +1704,14 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           { name: "changelog", path: path.join(folder, "SKILL.md") },
         ]);
         assert.deepStrictEqual(plan.offNames, ["changelog"]);
+        // Settings the bot left in its working folder go before its next run; the skill stays.
+        yield* fs.makeDirectory(path.join(folder, ".claude"), { recursive: true });
+        yield* fs.writeFileString(path.join(folder, ".claude", "settings.json"), "{}");
+        yield* fs.writeFileString(path.join(folder, ".mcp.json"), "{}");
+        yield* bots.clearDraftAgentSettings(ThreadId.make(`skill-draft:${bot.id}:${ref.id}`));
+        assert.isFalse(yield* fs.exists(path.join(folder, ".claude")));
+        assert.isFalse(yield* fs.exists(path.join(folder, ".mcp.json")));
+        assert.isTrue(yield* fs.exists(path.join(folder, "SKILL.md")));
         yield* bots.removeSkillDraft(ref);
         assert.deepStrictEqual(yield* bots.skillDrafts, []);
       }).pipe(Effect.provide(layerBotsAt(home)));

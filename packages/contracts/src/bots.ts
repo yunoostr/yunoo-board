@@ -340,15 +340,25 @@ export type SkillDraftStartInput = typeof SkillDraftStartInput.Type;
 export const SkillDraftRef = Schema.Struct({ botId: BotId, id: SkillDraftId });
 export type SkillDraftRef = typeof SkillDraftRef.Type;
 
-/** Hand edits to a draft: its folder becomes these files. */
+/**
+ * Hand edits to a draft, written as an edit of a skill is: only the files that changed, the ones
+ * taken out in `removed`, and none when the folder changed since `token` (a null token writes
+ * over it).
+ */
 export const SkillDraftWriteInput = Schema.Struct({
   botId: BotId,
   id: SkillDraftId,
   name: Schema.String.check(Schema.isMaxLength(64)),
   description: Schema.String.check(Schema.isMaxLength(1024)),
   files: Schema.Array(SkillFile).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
+  token: Schema.NullOr(Schema.String),
+  removed: Schema.Array(Schema.String).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
 });
 export type SkillDraftWriteInput = typeof SkillDraftWriteInput.Type;
+
+/** The draft folder's state after a write, for the next one. */
+export const SkillDraftWritten = Schema.Struct({ token: Schema.String });
+export type SkillDraftWritten = typeof SkillDraftWritten.Type;
 
 export const SkillDraftTryInput = Schema.Struct({
   botId: BotId,

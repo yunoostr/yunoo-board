@@ -520,6 +520,7 @@ import {
   SkillDraftStartInput,
   SkillDraftTryInput,
   SkillDraftWriteInput,
+  SkillDraftWritten,
   BotUpdateInput,
 } from "./bots.ts";
 import {
@@ -2927,7 +2928,7 @@ const WsBotsReadSkillDraftRpc = Rpc.make(WS_METHODS.botsReadSkillDraft, {
 
 const WsBotsWriteSkillDraftRpc = Rpc.make(WS_METHODS.botsWriteSkillDraft, {
   payload: SkillDraftWriteInput,
-  success: Schema.Void,
+  success: SkillDraftWritten,
   error: BotRpcError,
 });
 

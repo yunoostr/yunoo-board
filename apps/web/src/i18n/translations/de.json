@@ -8931,6 +8931,15 @@
     " schreibt. Die Felder werden frei, sobald er fertig ist."
   ],
   "0be6b2546df12f66": "Stoppen",
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat den Skill geändert, während Sie ihn bearbeitet haben."
+  ],
+  "1be31c4b3e8fec17": "Meine Änderungen behalten",
+  "bb409c0b6c32d7eb": "Seine Version übernehmen",
   "e0d21ddcf9ba936e": "Test",
   "ccc4d23dea758422": [
     "Test in ",

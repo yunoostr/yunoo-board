@@ -36,6 +36,7 @@ import {
   type SkillDraft,
   type SkillDraftRef,
   type SkillDraftWriteInput,
+  type SkillDraftWritten,
   SkillDraftId,
   ProjectId,
   ThreadId as ThreadIdSchema,
@@ -119,6 +120,16 @@ const DraftMeta = Schema.Struct({
 type DraftMeta = typeof DraftMeta.Type;
 const decodeDraftMeta = Schema.decodeUnknownOption(Schema.fromJsonString(DraftMeta));
 const isSkillDraftId = Schema.is(SkillDraftId);
+/** What agents read from their working folder as settings, servers or hooks. */
+const DRAFT_AGENT_SETTINGS = [
+  ".claude",
+  ".codex",
+  ".agents",
+  ".omp",
+  ".cursor",
+  ".gemini",
+  ".mcp.json",
+];
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
 const encodeBot = Schema.encodeSync(Bot);
@@ -357,10 +368,15 @@ export class Bots extends Context.Service<
     readonly writeSkillDraft: (
       input: SkillDraftWriteInput,
     ) => Effect.Effect<
-      void,
+      SkillDraftWritten,
       BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
     >;
     readonly removeSkillDraft: (ref: SkillDraftRef) => Effect.Effect<void, BotStorageError>;
+    /**
+     * Before each run of a draft's writing thread: takes away the agent settings a bot could leave
+     * in the draft folder (`.claude`, `.codex`, `.mcp.json`…), which its agent would load there.
+     */
+    readonly clearDraftAgentSettings: (threadId: ThreadId) => Effect.Effect<void>;
     /** Writes `skills/<name>/SKILL.md` and turns the skill on. */
     readonly createSkill: (
       input: BotCreateSkillInput,
@@ -1559,42 +1575,53 @@ const make = Effect.gen(function* () {
     },
   );
 
+  // A draft's hand edits are written as an edit of a skill: no second way of writing.
   const writeSkillDraft: Bots["Service"]["writeSkillDraft"] = Effect.fn("Bots.writeSkillDraft")(
-    function* ({ botId, id, name, description, files }) {
+    function* ({ botId, id, name, description, files, token, removed }) {
       yield* knownDraft({ botId, id });
       if (files.some((file) => Option.isNone(skillFileParts(file.path)))) {
         return yield* new BotSkillRejectedError({ reason: "invalid-path" });
       }
       const dir = draftFolder({ botId, id });
-      const inside = yield* insideOf(dir);
-      // The folder becomes these files: one taken out goes, the others are written whole.
-      for (const entry of yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1)) {
-        if (!files.some((file) => file.path === entry.path)) {
-          yield* fs
-            .remove(path.join(dir, ...entry.path.split("/")))
-            .pipe(Effect.mapError(storageError("delete", botId)));
-        }
-      }
-      for (const file of files) {
-        const to = path.join(dir, ...file.path.split("/"));
-        yield* fs
-          .makeDirectory(path.dirname(to), { recursive: true })
-          .pipe(Effect.mapError(storageError("write", botId)));
-        if (path.dirname(to) !== dir && !(yield* inside(path.dirname(to)))) {
-          return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
-        }
-        const bytes =
-          file.path === SKILL_FILE
-            ? new TextEncoder().encode(
-                composeSkillMarkdown({ name, description, body: file.content, previousHeader: "" }),
-              )
-            : file.base64 === true
-              ? Uint8Array.from(Buffer.from(file.content, "base64"))
-              : new TextEncoder().encode(file.content);
-        yield* fs.writeFile(to, bytes).pipe(Effect.mapError(storageError("write", botId)));
-      }
+      return yield* locked(
+        Effect.gen(function* () {
+          const listed = yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1);
+          if (token !== null && folderToken(listed) !== token) {
+            return yield* new BotSkillRejectedError({ reason: "changed" });
+          }
+          yield* writeEdit(dir, listed, {
+            name,
+            description,
+            files,
+            bytes: files.map((file) =>
+              file.base64 === true
+                ? Uint8Array.from(Buffer.from(file.content, "base64"))
+                : new TextEncoder().encode(file.content),
+            ),
+            removed,
+            folderName: "",
+          });
+          return { token: folderToken(yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1)) };
+        }).pipe(
+          Effect.catchTags({
+            PlatformError: (error) => Effect.fail(storageError("write", botId)(error)),
+          }),
+        ),
+      );
     },
   );
+
+  const clearDraftAgentSettings: Bots["Service"]["clearDraftAgentSettings"] = Effect.fn(
+    "Bots.clearDraftAgentSettings",
+  )(function* (threadId) {
+    // `skill-draft:<bot>:<draft>`, as SkillDrafts names the thread.
+    const [, botId, id] = threadId.split(":");
+    if (botId === undefined || id === undefined || !isBotId(botId) || !isSkillDraftId(id)) return;
+    const folder = draftFolder({ botId: BotId.make(botId), id });
+    for (const entry of DRAFT_AGENT_SETTINGS) {
+      yield* fs.remove(path.join(folder, entry), { recursive: true }).pipe(Effect.ignore);
+    }
+  });
 
   const removeSkillDraft: Bots["Service"]["removeSkillDraft"] = (ref) =>
     Effect.all([
@@ -2051,6 +2078,7 @@ const make = Effect.gen(function* () {
     readSkillDraft,
     writeSkillDraft,
     removeSkillDraft,
+    clearDraftAgentSettings,
     setSkillCategory,
     createSkill,
     importSkill,

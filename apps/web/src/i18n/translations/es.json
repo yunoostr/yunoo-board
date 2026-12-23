@@ -8879,6 +8879,15 @@
     " está escribiendo. Los campos se liberan cuando termine."
   ],
   "0be6b2546df12f66": "Detener",
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " cambió el skill mientras lo editabas."
+  ],
+  "1be31c4b3e8fec17": "Conservar mis cambios",
+  "bb409c0b6c32d7eb": "Tomar su versión",
   "e0d21ddcf9ba936e": "Prueba",
   "ccc4d23dea758422": [
     "Prueba en ",

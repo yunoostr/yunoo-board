@@ -59,7 +59,7 @@ import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as Bots from "../bots/Bots.ts";
-import { botDisabledSkills } from "../bots/botTask.ts";
+import { botDisabledSkills, SKILL_TRIAL_THREAD_PREFIX } from "../bots/botTask.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import {
@@ -842,7 +842,11 @@ export const layerWithOptions = (
                 const lineage = yield* projectionStore.getThread(threadId).pipe(
                   Effect.map((thread) => ({
                     subagent: thread.lineage.relationshipToParent === "subagent",
-                    botTask: thread.botId !== undefined && Option.isSome(bots),
+                    // A skill trial leaves nothing behind: no memory, no mail.
+                    botTask:
+                      thread.botId !== undefined &&
+                      Option.isSome(bots) &&
+                      !thread.id.startsWith(SKILL_TRIAL_THREAD_PREFIX),
                   })),
                   Effect.orElseSucceed(() => ({ subagent: false, botTask: false })),
                 );

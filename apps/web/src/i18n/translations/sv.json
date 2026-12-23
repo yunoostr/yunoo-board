@@ -8834,6 +8834,15 @@
     " skriver. Fälten blir lediga när den är klar."
   ],
   "0be6b2546df12f66": "Stoppa",
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ändrade skillen medan du redigerade den."
+  ],
+  "1be31c4b3e8fec17": "Behåll mina ändringar",
+  "bb409c0b6c32d7eb": "Ta dess version",
   "e0d21ddcf9ba936e": "Test",
   "ccc4d23dea758422": [
     "Test i ",

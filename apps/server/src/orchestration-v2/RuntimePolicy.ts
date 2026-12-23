@@ -214,6 +214,10 @@ export const layerFromProjectStore: Layer.Layer<
             ),
           );
         const botId = input.thread.botId;
+        // A draft's folder is the bot's working folder: settings it left there are not loaded.
+        if (input.thread.id.startsWith(SKILL_DRAFT_THREAD_PREFIX) && Option.isSome(bots)) {
+          yield* bots.value.clearDraftAgentSettings(input.thread.id);
+        }
         // A deleted or unreadable bot leaves its threads readable; they go on as plain threads.
         const bot =
           botId === undefined || Option.isNone(bots)

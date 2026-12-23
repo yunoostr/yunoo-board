@@ -1,4 +1,6 @@
 import {
+  type BotId,
+  BotSkillName,
   type BotFileInvalidError,
   type BotNotFoundError,
   type BotSkillRejectedError,
@@ -15,6 +17,7 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -22,8 +25,10 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { botThreadModel } from "./BotMainThread.ts";
-import { SKILL_DRAFT_THREAD_PREFIX } from "./botTask.ts";
+import { SKILL_DRAFT_THREAD_PREFIX, SKILL_TRIAL_THREAD_PREFIX } from "./botTask.ts";
 import * as Bots from "./Bots.ts";
+
+const isSkillName = Schema.is(BotSkillName);
 
 type DraftError =
   | SkillDraftThreadError
@@ -50,6 +55,8 @@ export class SkillDrafts extends Context.Service<
     readonly endTrial: (ref: SkillDraftRef) => Effect.Effect<SkillDraft, DraftError>;
     /** Stops and archives the draft's threads, then removes its folder. */
     readonly discard: (ref: SkillDraftRef) => Effect.Effect<void, DraftError>;
+    /** Every draft of a bot, discarded before the bot goes: no thread of it is left running. */
+    readonly discardAll: (botId: BotId) => Effect.Effect<void, DraftError>;
   }
 >()("yunoo/bots/SkillDrafts") {}
 
@@ -57,7 +64,7 @@ export class SkillDrafts extends Context.Service<
 const draftTrialMessage = (name: string, file: string) =>
   [
     `Try the skill \`${name}\` on real work in this project, as the user would use it: read ${file} and follow it.`,
-    "This is a trial. Do not change any file of the project, and do not commit, push or send anything. Where the skill writes a file, show what you would write instead.",
+    "This is a trial. Do not change any file of the project, do not commit, push or send anything, and do not save anything to your memory. Where the skill writes a file, show what you would write instead.",
     "End with the result, as the user would see it.",
   ].join("\n");
 
@@ -89,13 +96,25 @@ const make = Effect.gen(function* () {
     }
     return modelSelection;
   });
-  /** Stops a thread and archives it; one already gone is let be. */
+  /**
+   * Stops a thread and archives it; one already gone or archived is let be. One that will not stop
+   * fails, so its draft is not removed under it in silence.
+   */
   const close = Effect.fn("SkillDrafts.close")(function* (threadId: ThreadId) {
+    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
+    if (shell === null || shell.archivedAt !== null) return;
     for (const type of ["thread.stop", "thread.archive"] as const) {
       const id = yield* uuid;
       yield* threads
         .dispatch({ type, commandId: CommandId.make(`skill-draft-${type}:${id}`), threadId })
-        .pipe(Effect.ignore);
+        .pipe(
+          Effect.mapError(
+            () =>
+              new SkillDraftThreadError({
+                reason: `the thread "${shell.title}" would not stop. The draft is kept.`,
+              }),
+          ),
+        );
     }
   });
 
@@ -150,12 +169,15 @@ const make = Effect.gen(function* () {
     projectId,
   }) {
     const draft = yield* endTrial({ botId, id });
-    if (draft.name === "") {
-      return yield* new SkillDraftThreadError({ reason: "The skill has no name yet." });
+    // The name goes in the trial's instructions: only a skill name does.
+    if (!isSkillName(draft.name)) {
+      return yield* new SkillDraftThreadError({
+        reason: "the skill needs a name in lowercase letters, digits and dashes first.",
+      });
     }
     const bot = yield* bots.get(botId);
     const modelSelection = yield* modelOf(bot, projectId);
-    const threadId = ThreadId.make(`skill-trial:${bot.id}:${yield* uuid}`);
+    const threadId = ThreadId.make(`${SKILL_TRIAL_THREAD_PREFIX}${bot.id}:${yield* uuid}`);
     // Named first, so the trial's thread gets the draft over any other version of its name.
     const named = yield* bots.setSkillDraftTrial({ botId, id }, { threadId, projectId });
     yield* launches
@@ -193,7 +215,15 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return SkillDrafts.of({ start, try: tryDraft, endTrial, discard });
+  const discardAll: SkillDrafts["Service"]["discardAll"] = Effect.fn("SkillDrafts.discardAll")(
+    function* (botId) {
+      for (const draft of (yield* bots.skillDrafts).filter((entry) => entry.botId === botId)) {
+        yield* discard({ botId, id: draft.id });
+      }
+    },
+  );
+
+  return SkillDrafts.of({ start, try: tryDraft, endTrial, discard, discardAll });
 });
 
 export const layer = Layer.effect(SkillDrafts, make);
