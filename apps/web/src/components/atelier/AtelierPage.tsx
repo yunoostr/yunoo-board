@@ -16,7 +16,7 @@ import {
   LockIcon,
   PencilLineIcon,
   ShapesIcon,
-  SparklesIcon,
+  MessagesSquareIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -478,7 +478,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                     {
                       id: "with-bot",
                       label: gt`Create with a bot`,
-                      icon: <SparklesIcon />,
+                      icon: <MessagesSquareIcon />,
                       onSelect: () => setAdding("with-bot"),
                     },
                     {
@@ -580,10 +580,11 @@ function DraftsInProgress(props: {
   readonly bots: ReadonlyMap<string, Bot>;
   readonly onResume: (draft: BotSkillDraft) => void;
 }) {
+  const gt = useGT();
   const shown = props.drafts.filter((draft) => props.bots.has(draft.botId));
   if (shown.length === 0) return null;
   return (
-    <section aria-label={useGT()`Skills in progress`} className="mb-8 flex flex-col">
+    <section aria-label={gt`Skills in progress`} className="mb-8 flex flex-col">
       {shown.map((draft) => {
         const bot = props.bots.get(draft.botId)!;
         return (

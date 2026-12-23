@@ -67,62 +67,64 @@ export function SkillWithBot(props: {
             <T>It asks its questions, writes it as you watch, then you try it.</T>
           </DialogDescription>
         </DialogHeader>
-        <DialogPanel className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${id}-bot`} className="text-sm font-medium">
-              <T>Which bot?</T>
-            </label>
-            <Select
-              value={botId}
-              items={Object.fromEntries(
-                props.bots.map((candidate) => [candidate.id, candidate.name]),
-              )}
-              onValueChange={(value) => {
-                const picked = props.bots.find((candidate) => candidate.id === value);
-                if (picked !== undefined) setBotId(picked.id);
-              }}
-            >
-              <SelectTrigger id={`${id}-bot`}>
-                {bot === undefined ? null : (
-                  <StillBotAvatar environmentId={props.environmentId} bot={bot} size={22} />
+        <DialogPanel>
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <label htmlFor={`${id}-bot`} className="text-sm font-medium">
+                <T>Which bot?</T>
+              </label>
+              <Select
+                value={botId}
+                items={Object.fromEntries(
+                  props.bots.map((candidate) => [candidate.id, candidate.name]),
                 )}
-                <SelectValue />
-                {bot === undefined ? null : (
-                  <span className="ms-auto truncate text-muted-foreground">{bot.role}</span>
-                )}
-              </SelectTrigger>
-              <SelectPopup>
-                {props.bots.map((candidate) => (
-                  <SelectItem key={candidate.id} value={candidate.id}>
-                    {candidate.name}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${id}-request`} className="text-sm font-medium">
-              <T>What you want, in one sentence</T>
-            </label>
-            <InputGroup variant="filled">
-              <Textarea
-                id={`${id}-request`}
-                unstyled
-                rows={3}
-                value={request}
-                placeholder={gt`A skill that writes Friday's changelog from the merged pull requests.`}
-                onChange={(event) => setRequest(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void begin();
+                onValueChange={(value) => {
+                  const picked = props.bots.find((candidate) => candidate.id === value);
+                  if (picked !== undefined) setBotId(picked.id);
                 }}
-              />
-            </InputGroup>
+              >
+                <SelectTrigger id={`${id}-bot`}>
+                  {bot === undefined ? null : (
+                    <StillBotAvatar environmentId={props.environmentId} bot={bot} size={22} />
+                  )}
+                  <SelectValue />
+                  {bot === undefined ? null : (
+                    <span className="ms-auto truncate text-muted-foreground">{bot.role}</span>
+                  )}
+                </SelectTrigger>
+                <SelectPopup>
+                  {props.bots.map((candidate) => (
+                    <SelectItem key={candidate.id} value={candidate.id}>
+                      {candidate.name}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <label htmlFor={`${id}-request`} className="text-sm font-medium">
+                <T>What you want, in one sentence</T>
+              </label>
+              <InputGroup variant="filled">
+                <Textarea
+                  id={`${id}-request`}
+                  unstyled
+                  rows={3}
+                  value={request}
+                  placeholder={gt`A skill that writes Friday's changelog from the merged pull requests.`}
+                  onChange={(event) => setRequest(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void begin();
+                  }}
+                />
+              </InputGroup>
+            </div>
+            {problem === null ? null : (
+              <p role="alert" className="text-sm text-destructive-foreground">
+                {problem}
+              </p>
+            )}
           </div>
-          {problem === null ? null : (
-            <p role="alert" className="text-sm text-destructive-foreground">
-              {problem}
-            </p>
-          )}
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button variant="ghost" onClick={props.onClose}>
