@@ -391,6 +391,8 @@ export function SkillEditor(props: {
   readonly initial: SkillDraft;
   readonly onClose: () => void;
   readonly onSaved: (name: string) => void;
+  /** After a save that stopped halfway: reads the skill again from disk. */
+  readonly onReopen?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -401,7 +403,10 @@ export function SkillEditor(props: {
   const [step, setStep] = useState<"edit" | "bots">("edit");
   const [chosen, setChosen] = useState<ReadonlyArray<BotId>>([]);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<{ message: string; changed: boolean } | null>(null);
+  const [error, setError] = useState<{
+    message: string;
+    reason: string | null;
+  } | null>(null);
   const takenNames = (library.data ?? []).map((entry) => entry.name);
 
   const close = async () => {
@@ -426,7 +431,15 @@ Your changes will be lost.`,
         files: draft.files,
         target:
           draft.edit !== undefined
-            ? { kind: "edit", path: draft.edit.path, token: force ? null : draft.edit.token }
+            ? {
+                kind: "edit",
+                path: draft.edit.path,
+                token: force ? null : draft.edit.token,
+                // Only what was taken out here goes: a file added on disk meanwhile stays.
+                removed: props.initial.files
+                  .map((file) => file.path)
+                  .filter((file) => !draft.files.some((entry) => entry.path === file)),
+              }
             : draft.forBot !== undefined
               ? { kind: "bot", botId: draft.forBot.id }
               : { kind: "new", botIds: chosen },
@@ -441,11 +454,10 @@ Your changes will be lost.`,
     const failure = squashAtomCommandFailure(result);
     setError({
       message: thrownErrorMessage(failure, m) ?? gt`Could not save.`,
-      changed:
-        failure !== null &&
-        typeof failure === "object" &&
-        "reason" in failure &&
-        failure.reason === "changed",
+      reason:
+        failure !== null && typeof failure === "object" && "reason" in failure
+          ? String(failure.reason)
+          : null,
     });
   };
 
@@ -487,9 +499,13 @@ Your changes will be lost.`,
             className="mx-6 mb-4 flex items-center gap-3 text-sm text-destructive-foreground"
           >
             <span className="min-w-0 flex-1">{error.message}</span>
-            {error.changed ? (
+            {error.reason === "changed" ? (
               <Button size="sm" variant="outline" onClick={() => void write(true)}>
                 <T>Save over it</T>
+              </Button>
+            ) : error.reason === "partly-saved" && props.onReopen !== undefined ? (
+              <Button size="sm" variant="outline" onClick={props.onReopen}>
+                <T>Reopen the skill</T>
               </Button>
             ) : null}
           </div>

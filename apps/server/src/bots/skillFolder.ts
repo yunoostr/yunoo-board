@@ -1,7 +1,13 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { splitSkillMarkdown } from "@yunoo/shared/skillMarkdown";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import {
+  isMap,
+  isScalar,
+  parseDocument,
+  parse as parseYaml,
+  stringify as stringifyYaml,
+} from "yaml";
 
 // Decoding: a header is any YAML mapping; its other keys are kept as they are.
 const decodeHeader = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown));
@@ -80,26 +86,55 @@ export const editSkillMarkdown = (input: {
         });
   }
   const eol = input.previous.includes("\r\n") ? "\r\n" : "\n";
-  const lines = old.header === "" ? [] : old.header.split(eol);
-  for (const [key, value] of fields) {
-    const line = `${key}: ${stringifyYaml(value, { lineWidth: 0 }).trimEnd().split("\n").join(eol)}`;
-    const start = lines.findIndex((entry) => new RegExp(`^${key}[ \t]*:`).test(entry));
-    if (start === -1) {
-      lines.push(line);
-      continue;
+  const scalar = (value: string) =>
+    stringifyYaml(value, { lineWidth: 0 }).trimEnd().split("\n").join(eol);
+  let header = old.header;
+  const document = parseDocument(header);
+  const map = document.errors.length === 0 ? document.contents : null;
+  if (isMap(map)) {
+    // The parser knows where each value starts and ends: only that text is replaced, from the
+    // last field to the first so the earlier positions hold.
+    const spans = fields.flatMap(([key, value]) => {
+      const pair = map.items.find((item) => isScalar(item.key) && item.key.value === key);
+      const range = pair?.value !== null && pair?.value !== undefined ? pair.value.range : null;
+      return range === null || range === undefined
+        ? []
+        : [{ key, value, from: range[0], to: range[1] }];
+    });
+    for (const span of spans.toSorted((left, right) => right.from - left.from)) {
+      const replaced = header.slice(span.from, span.to);
+      // A block value takes its line end with it: it goes back, unless the value kept it as its
+      // own (`|+`, `>+`) at the end of the header.
+      const kept = span.to === header.length && /^[|>](?:[1-9]?\+|\+[1-9]?)/.test(replaced);
+      const end = kept || !replaced.endsWith("\n") ? "" : replaced.endsWith("\r\n") ? "\r\n" : "\n";
+      header = header.slice(0, span.from) + scalar(span.value) + end + header.slice(span.to);
     }
-    // A value can run on the lines below, indented.
-    let end = start + 1;
-    while (end < lines.length && /^[ \t]/.test(lines[end] ?? "")) end++;
-    lines.splice(start, end - start, line);
+    for (const [key, value] of fields) {
+      if (!spans.some((span) => span.key === key)) {
+        header = `${header}${header === "" ? "" : eol}${key}: ${scalar(value)}`;
+      }
+    }
+  } else {
+    // A header the parser refuses (`description: Use when: asked`) is edited by its lines.
+    const lines = header === "" ? [] : header.split(eol);
+    for (const [key, value] of fields) {
+      const line = `${key}: ${scalar(value)}`;
+      const start = lines.findIndex((entry) => new RegExp(`^${key}[ \t]*:`).test(entry));
+      if (start === -1) {
+        lines.push(line);
+        continue;
+      }
+      // A value can run on the lines below, indented.
+      let end = start + 1;
+      while (end < lines.length && /^[ \t]/.test(lines[end] ?? "")) end++;
+      lines.splice(start, end - start, line);
+    }
+    header = lines.join(eol);
   }
   // The header starts on the line after the opening `---`.
   const headerStart = input.previous.indexOf("\n") + 1;
   const prefix = input.previous.slice(0, input.previous.length - old.body.length);
   return (
-    prefix.slice(0, headerStart) +
-    lines.join(eol) +
-    prefix.slice(headerStart + old.header.length) +
-    body
+    prefix.slice(0, headerStart) + header + prefix.slice(headerStart + old.header.length) + body
   );
 };

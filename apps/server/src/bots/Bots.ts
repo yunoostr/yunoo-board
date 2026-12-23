@@ -1044,13 +1044,21 @@ const make = Effect.gen(function* () {
       readonly description: string;
       readonly files: ReadonlyArray<SkillFile>;
       readonly bytes: ReadonlyArray<Uint8Array>;
+      /** Taken out in the editor: only these go. */
+      readonly removed: ReadonlyArray<string>;
+      /** The name the editor showed for a SKILL.md without one: its folder's. */
+      readonly folderName: string;
     },
   ) {
     const inside = yield* insideOf(dir);
     const where = (file: string) => path.join(dir, ...file.split("/"));
     const sameBytes = (left: Uint8Array, right: Uint8Array) =>
       left.length === right.length && left.every((byte, index) => byte === right[index]);
-    const writes: Array<{ readonly to: string; readonly bytes: Uint8Array }> = [];
+    const writes: Array<{
+      readonly to: string;
+      readonly bytes: Uint8Array;
+      readonly added: boolean;
+    }> = [];
     for (const [index, file] of edit.files.entries()) {
       const to = where(file.path);
       const known = listed.some((entry) => entry.path === file.path);
@@ -1071,7 +1079,9 @@ const make = Effect.gen(function* () {
           editSkillMarkdown({
             previous,
             changed: {
-              ...(edit.name === (fields.name?.trim() ?? "") ? {} : { name: edit.name }),
+              ...(edit.name === (fields.name?.trim() || edit.folderName)
+                ? {}
+                : { name: edit.name }),
               ...(edit.description === (fields.description?.trim() ?? "")
                 ? {}
                 : { description: edit.description }),
@@ -1094,7 +1104,7 @@ const make = Effect.gen(function* () {
         next = new Uint8Array([0xef, 0xbb, 0xbf, ...next]);
       }
       if (Option.isSome(old) && sameBytes(old.value, next)) continue;
-      writes.push({ to, bytes: next });
+      writes.push({ to, bytes: next, added: Option.isNone(old) });
     }
     // A new file's folders: none may lead out through a link.
     for (const { to } of writes) {
@@ -1104,27 +1114,46 @@ const make = Effect.gen(function* () {
         return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
       }
     }
-    for (const { to, bytes } of writes) {
-      yield* writeFileStringAtomically({ filePath: to, contents: bytes }).pipe(
-        Effect.provideService(FileSystem.FileSystem, fs),
-        Effect.provideService(Path.Path, path),
-        Effect.provideService(HostProcess.Platform, platform),
-        Effect.mapError(storageError("write")),
+    // Past the first write, a failure leaves the folder half saved: it says so.
+    let done = 0;
+    const step = (
+      effect: Effect.Effect<void, PlatformError.PlatformError>,
+      fallback: (error: PlatformError.PlatformError) => BotStorageError,
+    ) =>
+      effect.pipe(
+        Effect.mapError((error) =>
+          done > 0 ? new BotSkillRejectedError({ reason: "partly-saved" }) : fallback(error),
+        ),
+        Effect.tap(() =>
+          Effect.sync(() => {
+            done++;
+          }),
+        ),
+      );
+    for (const { to, bytes, added } of writes) {
+      yield* step(
+        writeFileStringAtomically({ filePath: to, contents: bytes }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+          Effect.provideService(HostProcess.Platform, platform),
+          // A new file reads like the others, not as a private one.
+          Effect.andThen(platform === "win32" || !added ? Effect.void : fs.chmod(to, 0o644)),
+        ),
+        storageError("write"),
       );
     }
     const kept = new Set(edit.files.map((file) => file.path));
     for (const entry of listed) {
-      if (!kept.has(entry.path)) {
-        yield* fs.remove(where(entry.path)).pipe(Effect.mapError(storageError("delete")));
-        // A folder the removal leaves empty goes too.
-        let folder = path.dirname(where(entry.path));
-        while (
-          folder !== dir &&
-          (yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => ["?"]))).length === 0
-        ) {
-          yield* fs.remove(folder).pipe(Effect.ignore);
-          folder = path.dirname(folder);
-        }
+      if (kept.has(entry.path) || !edit.removed.includes(entry.path)) continue;
+      yield* step(fs.remove(where(entry.path)), storageError("delete"));
+      // A folder the removal leaves empty goes too.
+      let folder = path.dirname(where(entry.path));
+      while (
+        folder !== dir &&
+        (yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => ["?"]))).length === 0
+      ) {
+        yield* fs.remove(folder).pipe(Effect.ignore);
+        folder = path.dirname(folder);
       }
     }
   });
@@ -1190,7 +1219,14 @@ const make = Effect.gen(function* () {
           if (target.token !== null && folderToken(listed) !== target.token) {
             return yield* rejected("changed");
           }
-          yield* writeEdit(dir, listed, { name, description, files, bytes });
+          yield* writeEdit(dir, listed, {
+            name,
+            description,
+            files,
+            bytes,
+            removed: target.removed,
+            folderName: path.basename(path.dirname(target.path)),
+          });
           yield* libraryChanged;
           return { path: target.path };
         }

@@ -308,8 +308,9 @@ export type SkillFiles = typeof SkillFiles.Type;
 
 /**
  * Writes a skill folder and the header of its `SKILL.md`. A new skill goes to the shared skills and
- * is turned on for `botIds`, or to one bot's own folder. An edit names the `SKILL.md` it opened and the token it read; a null
- * token writes over changes made meanwhile.
+ * is turned on for `botIds`, or to one bot's own folder. An edit names the `SKILL.md` it opened, the
+ * token it read (a null one writes over changes made meanwhile) and the files taken out in the
+ * editor, the only ones removed.
  */
 export const SkillSaveInput = Schema.Struct({
   name: BotSkillName,
@@ -323,6 +324,7 @@ export const SkillSaveInput = Schema.Struct({
       kind: Schema.Literal("edit"),
       path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
       token: Schema.NullOr(Schema.String),
+      removed: Schema.Array(Schema.String).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
     }),
   ]),
 });
@@ -442,6 +444,7 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       "changed",
       "read-only",
       "not-text",
+      "partly-saved",
     ]),
   },
 ) {
@@ -465,6 +468,8 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
         return "The skill changed on disk since it was opened.";
       case "read-only":
         return "This skill belongs to a plugin and cannot be edited here.";
+      case "partly-saved":
+        return "Some files were saved and others were not. Reopen the skill to see where it stands.";
       case "not-text":
         return "This SKILL.md is not UTF-8 text, so it cannot be edited here.";
     }

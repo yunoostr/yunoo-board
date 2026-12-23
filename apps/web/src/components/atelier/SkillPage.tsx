@@ -172,6 +172,10 @@ function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path
           initial={draft}
           onClose={() => setDraft(null)}
           onSaved={() => setDraft(null)}
+          onReopen={() => {
+            setDraft(null);
+            void open();
+          }}
         />
       )}
     </>
