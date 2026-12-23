@@ -12156,6 +12156,17 @@
       }
     ]
   ],
+  "73c56100a7d4d249": ["The label “", ["label"], "” no longer exists in ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " starts nothing until it names a label that exists."],
+        "other": [["names"], " start nothing until they name a label that exists."]
+      }
+    ]
+  ],
   "2d749c6c8e11cbad": [["service"], " asks to wait"],
   "74f065be0e5153c2": [["service"], " is not answering"],
   "5d63121e17e9f1be": [

@@ -20,13 +20,15 @@ export default Effect.gen(function* () {
       at TEXT NOT NULL
     ) WITHOUT ROWID
   `;
-  // What automations change on issues, noted before they change it, for the whole server: a
-  // change an automation made starts none. Gone once the issue is seen without it again.
+  // What automations change on issues, for the whole server: a change an automation made starts
+  // none. Noted before the write, confirmed once it went through, dropped if it failed; gone once
+  // the issue is seen without it, or after a day.
   yield* sql`
     CREATE TABLE automation_changes (
       url TEXT NOT NULL,
       field TEXT NOT NULL,
       value TEXT NOT NULL,
+      confirmed INTEGER NOT NULL DEFAULT 0,
       noted_at TEXT NOT NULL,
       PRIMARY KEY (url, field, value)
     ) WITHOUT ROWID

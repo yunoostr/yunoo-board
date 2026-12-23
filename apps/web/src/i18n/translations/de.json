@@ -12433,6 +12433,17 @@
       }
     ]
   ],
+  "73c56100a7d4d249": ["Das Label „", ["label"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie ein existierendes Label nennt."],
+        "other": [["names"], " starten nichts, bis sie ein existierendes Label nennen."]
+      }
+    ]
+  ],
   "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
   "74f065be0e5153c2": [["service"], " antwortet nicht"],
   "5d63121e17e9f1be": [
