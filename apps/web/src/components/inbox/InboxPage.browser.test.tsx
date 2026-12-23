@@ -347,6 +347,18 @@ describe("an automation's request", () => {
       text: `Message ${id}`,
     }) as AutomationInboxItem;
 
+  it("opens the request a link names, on its machine", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      approval("VEL-55", "2026-01-01T10:00:00.000Z"),
+      approval("VEL-56", "2026-01-01T09:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-56" });
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
+  });
+
   it("stays on screen without choices when it expires, then is answered elsewhere", async () => {
     seed();
     store.connected = true;
@@ -387,7 +399,9 @@ describe("an automation's request", () => {
       }),
     ];
     await screen.rerender(<InboxPage />);
-    await expect.element(screen.getByText("You approved. The automation went on.")).toBeVisible();
+    await expect
+      .element(screen.getByText("You chose “Fermer VEL-56”. The automation went on."))
+      .toBeVisible();
     await expect.element(screen.getByRole("button", { name: /Fermer/ })).not.toBeInTheDocument();
   });
 

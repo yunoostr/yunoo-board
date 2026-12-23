@@ -4,9 +4,9 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type AutomationInboxItem } from "@yunoo/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { plural, part as gtPart, useGT, useLocale } from "gt-react";
-import { WorkflowIcon } from "lucide-react";
+import { ArrowRightIcon, WorkflowIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
@@ -43,10 +43,15 @@ function useOutcomeText(item: AutomationInboxItem) {
   switch (item.outcome) {
     case null:
       return null;
+    // The choice in its own words, such as "Close VEL-48", when it had some.
     case "approved":
-      return gt`You approved. The automation went on.`;
+      return item.approveLabel === ""
+        ? gt`You approved. The automation went on.`
+        : gt`You chose “${{ choice: item.approveLabel }}”. The automation went on.`;
     case "refused":
-      return gt`You refused. The automation took the other path.`;
+      return item.refuseLabel === ""
+        ? gt`You refused. The automation took the other path.`
+        : gt`You chose “${{ choice: item.refuseLabel }}”. The automation took the other path.`;
     case "expired":
       return gt`No answer came in time. The automation went on without it.`;
     case "cancelled":
@@ -75,7 +80,7 @@ function failureText(gt: ReturnType<typeof useGT>, locale: string, item: Automat
   const service = issueTrackerPresentation(item.service).providerName;
   const list = (names: ReadonlyArray<string>) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
-  const names = list(item.automations.map((name) => `“${name}”`));
+  const names = list(item.automations.map((name) => gt`“${{ name }}”`));
   const projects = list(item.projects);
   const count = item.automations.length;
   const pullRequests = item.items === "pullRequests";
@@ -229,7 +234,6 @@ export function AutomationInboxDetail(props: {
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
   const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
-  const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -295,13 +299,33 @@ export function AutomationInboxDetail(props: {
             >
               {item.refuseLabel === "" ? gt`Refuse` : item.refuseLabel}
             </Button>
+            <Link
+              to="/automations"
+              search={{ env: environmentId, id: item.automationId }}
+              className="ms-2 inline-flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              {gt`See the automation`}
+              <ArrowRightIcon aria-hidden className="size-3.5" />
+            </Link>
           </div>
         ) : null}
         {item.kind !== "approval" && item.doneAt === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">
             {item.kind === "failure" && item.trouble === "disconnected" ? (
-              <Button onClick={() => void navigate({ to: "/settings/source-control" })}>
+              <Button
+                render={<Link to="/settings/source-control" search={{ machine: environmentId }} />}
+              >
                 {gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
+              </Button>
+            ) : null}
+            {item.kind === "failure" &&
+            (item.trouble === "missingState" || item.trouble === "missingLabel") ? (
+              <Button
+                render={
+                  <Link to="/automations" search={{ env: environmentId, id: item.automationId }} />
+                }
+              >
+                {gt`Edit the automation`}
               </Button>
             ) : null}
             <Button

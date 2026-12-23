@@ -8892,11 +8892,6 @@
       }
     ]
   ],
-  "513d48b2f902a622": [
-    "Der Skill ist gespeichert. Der Thread von ",
-    ["name"],
-    " lässt sich nicht stoppen; speichern Sie erneut, um ihn zu schließen."
-  ],
   "d1f7fb86eb6d81b8": [
     "Der Thread von ",
     ["name"],
@@ -8946,20 +8941,6 @@
     },
     " schreibt. Die Felder werden frei, sobald er fertig ist."
   ],
-  "42620beb66c1cf57": [
-    "Der Entwurf lässt sich nicht lesen: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "5cec35d52431796e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " bitten, ihn zu reparieren"
-  ],
   "d4938db4bc24955d": [
     {
       "i": 1,
@@ -8993,6 +8974,14 @@
   "bad8bbecdafdfe0a": "Kategorie",
   "7c445a233928c822": "Mit allen Bots teilen",
   "719232ec23e10ef5": "Konnte nicht geöffnet werden.",
+  "5be3111eddd2394b": [["count"], " Versionen, jede an ihrem Platz"],
+  "6128ccae7fbc6cc3": "Nicht lesbar",
+  "55a2350866b32d05": "Für alle Bots, in diesem Projekt",
+  "19e8c98a8baf2158": ["Nur für ", ["name"]],
+  "d8dc182543369c1c": "Für Ihre Bots auf Claude und Codex",
+  "07aab033cff73fcd": "Für Ihre Bots auf Claude",
+  "fe720d5ccc3e8538": "Für Ihre Bots auf Codex",
+  "75783a481f848a1d": "Von Ihren Bots nicht genutzt",
   "1c4699d8f907434d": ["Nur ", ["name"]],
   "6f13062e7824732c": "Alle Ihre Bots",
   "c3d4dd9dec4a986d": "Diese SKILL.md ist nicht lesbar.",
@@ -9029,70 +9018,6 @@
     },
     " auf diesem Computer."
   ],
-  "6128ccae7fbc6cc3": "Nicht lesbar",
-  "55a2350866b32d05": "Für alle Bots, in diesem Projekt",
-  "eb98b40bb7961bc1": [["name"], " allein; in ", ["projects"], " die des Projekts"],
-  "19e8c98a8baf2158": ["Nur für ", ["name"]],
-  "d8dc182543369c1c": "Für Ihre Bots auf Claude und Codex",
-  "07aab033cff73fcd": "Für Ihre Bots auf Claude",
-  "fe720d5ccc3e8538": "Für Ihre Bots auf Codex",
-  "75783a481f848a1d": "Von Ihren Bots nicht genutzt",
-  "fb4e257613563a85": ["Nur eine Version von ", ["name"], " behalten"],
-  "84e6f085381793bd": [
-    "Die behaltene ersetzt die ",
-    ["count"],
-    " anderen. Danach wird jede Änderung überall übernommen."
-  ],
-  "15b5306273166ac3": "Zu behaltende Version",
-  "e5456cc9a78aebd9": "Außerhalb von Yunoo geändert",
-  "8eefc9cc7ab6ce50": "Diese Änderung behalten",
-  "d5bab40c5eb6cda4": ["Die von ", ["name"], " behalten"],
-  "b61d14ff83cd34b6": [["count"], " Dateien ersetzen?"],
-  "2a8fa5962e9bbc32": ["Die Version von ", ["name"], " tritt an ihre Stelle."],
-  "58a63a1cc9ae7752": ["Die Version von ", ["name"]],
-  "e8e37c0e775657c5": [
-    "Bleibt unverändert: Einem Link in diesem Ordner wird nie gefolgt. ",
-    ["path"]
-  ],
-  "059dd4542723e3cc": ["Bleibt unverändert, Yunoo schreibt dort nicht: ", ["path"]],
-  "37108de612d588e9": "Sein Ordner existiert nicht mehr: Er bleibt, wie er ist.",
-  "227c4315c8f80910": "Wie vor dem Ersetzen durch Yunoo.",
-  "1b2f92ca586cd4b1": ["Wie am ", ["date"], "."],
-  "82d34b2e34641af9": "Konnte nicht gelesen werden.",
-  "942994e76e3edbd4": ["Nicht schreibbar: ", ["paths"]],
-  "5be3111eddd2394b": [["count"], " Versionen, jede an ihrem Platz"],
-  "556be7b7f8f4e997": ["Sie lesen die Version von ", ["name"], ". „Bearbeiten“ ändert diese."],
-  "12ee3d57e324f507": ["Die von ", ["name"]],
-  "c9dfe500348556bb": [", kopiert für ", ["names"]],
-  "7dfbf57ccae3b573": ["Zurück zu den ", ["count"], " Versionen"],
-  "215435cfcc451fea": [
-    "Die Version von ",
-    ["name"],
-    " wurde außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
-  ],
-  "0030b6c9bede520d": [
-    "Die Version von ",
-    ["name"],
-    " wurde am ",
-    ["date"],
-    " außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
-  ],
-  "f19e9319e14f738a": "Geändert",
-  "e2bb3b43072f2845": "Fehlt",
-  "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
-  "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
-  "420661670bfaff51": "Yunoo behält eine Kopie der alten Dateien. Sie können sie auf der Seite des Skills wiederherstellen.",
-  "b7088cd1c566d9c9": "Ersetzen",
-  "844b3f22f7bedfcc": "Zu den alten Versionen zurück?",
-  "70180cdfc0c16a6f": "Jeder Ordner erhält zurück, was er beim ersten Ersetzen durch Yunoo enthielt. Sein jetziger Inhalt wird vorher gesichert.",
-  "454bb336dd9f898e": "Zurück",
-  "d8025542307fbca0": "Nur eine Version behalten",
-  "4e8c2e4741dbb19b": "Eine Version",
-  "f4c1469bffbf4509": "Überall aktuell",
-  "20fd08879a3595e9": "Eine Version hat sich geändert",
-  "603e5e3a4eca5bf6": "Behaltene Version wiederherstellen",
-  "a42c3f8ae084f3f5": "Vergleichen",
-  "f510356291976f4f": "Rückgängig",
   "9e1ea18c875f3325": "Ein Skill, der freitags das Changelog aus den gemergten Pull Requests schreibt.",
   "4732ed44293b5652": "Skill mit einem Bot erstellen",
   "ef2e1b194034e359": "Er stellt seine Fragen, schreibt ihn vor Ihren Augen, dann probieren Sie ihn aus.",
@@ -9260,6 +9185,65 @@
   "984c25ffcae69300": "Backend hinzufügen",
   "08570ee0982df89d": "Wird gekoppelt...",
   "3bbae7c96b6cbfc3": "App öffnen",
+  "77c0f975e83753fb": "Issues",
+  "6eefc4a4a2fea182": "Code",
+  "58e317e5277e9454": "Ihre Zustimmung",
+  "d7fd5405856262ab": "Posteingang",
+  "50ceba036b295a2a": ["Nutzt: ", ["apps"]],
+  "79be67c8885af022": "Neu verbinden",
+  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
+  "c5980282a646a427": ["heute Morgen um ", ["time"]],
+  "fb2f1444dcfe5793": ["heute Nachmittag um ", ["time"]],
+  "7469ad6f8bd85920": ["heute Abend um ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " um ", ["time"]],
+  "a9b96db6e04c65f1": ["am ", ["date"]],
+  "e5c53813e256fccc": "heute",
+  "94462360aca2f916": "gestern",
+  "4a748b93515e6632": ["heute um ", ["time"]],
+  "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
+  "ce3ae8e6e6cfb327": "Sieht nicht, was sie beobachtet: Ihr Konto ist getrennt",
+  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "d78269d366176513": "Sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht",
+  "21f88aa0b1bdfea0": "Sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten",
+  "e53ff4b8e487b23f": "Der beobachtete Status existiert nicht mehr",
+  "d6c0e1bd92ba4b8d": "Das beobachtete Label existiert nicht mehr",
+  "4efcb94a1c360925": "Sieht nicht, was sie beobachtet",
+  "581c251c13798dd4": "Beobachtet noch nicht: Sie konnte ihr Projekt nicht lesen. Sie versucht es jede Minute erneut.",
+  "93efe2d31392f93f": "Pausiert",
+  "f0448589a20f31cc": ["Pausiert seit ", ["when"]],
+  "418c1721efc9c9e5": ["Läuft seit ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": beendet"],
+  "eab07709f5ffa2ef": [["when"], ": vor dem Ende gestoppt"],
+  "b2626189c12d1495": ["Angehalten ", ["when"], ": ein Schritt ist fehlgeschlagen"],
+  "de6c216bb395aaed": [
+    "Angehalten ",
+    ["when"],
+    ": der Schritt „",
+    ["step"],
+    "“ ist fehlgeschlagen"
+  ],
+  "52f9ff85c7afbaa8": "Noch nicht veröffentlicht",
+  "6cbb6051f9be3e73": ["Nächstes Mal ", ["when"]],
+  "a4e59a231ef415b5": "Noch nicht gelaufen",
+  "86f8962fe5efbbe6": "Brotkrumen der Automatisierungen",
+  "1b8004a1453b1d76": "Automatisierung suchen",
+  "b98ac16cb9f38f0c": "Anzuzeigende Automatisierungen",
+  "a69c03101cfa0656": "Alle",
+  "d8a0a7fd37718444": "Aktive",
+  "ff9744622d869d5a": "Pausiert",
+  "8dd1af28f77c440a": "Antworten",
+  "779e636a691a3427": "Ansehen",
+  "a94f4f487f873c7c": "Entwurf",
+  "2543655df54b5176": "Aktiv",
+  "6e1cf7870eb5af9c": "Pausiert",
+  "80bbda74ee500b82": "Rechner",
+  "a3bf9c945c7318bb": "Automatisierungen",
+  "b6bb4fa7694505d1": "Automatisierungen sind ausgeschaltet. Schalten Sie sie unter Einstellungen, Labs ein.",
+  "5d4a490ab1dd7891": "Automatisierungen werden gelesen…",
+  "4ba253c41b2a9b0b": "Noch keine Automatisierung.",
+  "7de9b7fddf1d188a": "Keine Automatisierung passt.",
+  "969e6adce536dcf0": "Ihre Automatisierungen",
+  "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
   "2a387d9b2eb2c654": [
     ["label"],
     " ist getrennt. Die Bots sind ausgeblendet, bis die Verbindung wiederhergestellt ist."
@@ -9360,7 +9344,6 @@
   "f5b66c481aa3e4df": "Bearbeiten",
   "52d0aad8b2121b6d": "Profil",
   "fb976abe5b22bbe6": "Aufgaben",
-  "a3bf9c945c7318bb": "Automatisierungen",
   "051acc34eaf9d1df": "Aktivität",
   "955f3e9f7ccccc6d": "Web-Dev",
   "2c889b0f3d127e5f": "Frontend, Barrierefreiheit",
@@ -9624,7 +9607,6 @@
   "c330893fdf28e9a1": [["title"], " ist fehlgeschlagen"],
   "ab3334726d49d9c4": [["title"], " ist fertig"],
   "c93a9e02cc5ca579": [["title"], " stoppen"],
-  "8dd1af28f77c440a": "Antworten",
   "115c69de3202f664": "Öffnen",
   "410ca2b79a82f31f": [
     "Ausgabe konnte nicht geladen werden: ",
@@ -10444,7 +10426,6 @@
   "945aec5c9eb93728": "Vorlesen pausieren",
   "e8390228d598643b": "Vorlesen",
   "da71f3e542e592d1": "Vorlesen wird vorbereitet",
-  "93efe2d31392f93f": "Pausiert",
   "1651b2b4470b3502": "Wird vorgelesen",
   "ee5965c6551e270b": "Zur aktuellen Stelle",
   "3156457de567e2e3": "Vorlesegeschwindigkeit",
@@ -11728,7 +11709,6 @@
   "a6528cf818473317": [["environment"], " verbindet sich neu"],
   "03f60bfa49fac05f": [["environment"], " ist offline"],
   "231ebd12f91c2ba1": "Jetzt erneut versuchen",
-  "79be67c8885af022": "Neu verbinden",
   "9d743826a077a1dd": "Server trennen",
   "ae38902a1e844e8a": "Checkout konnte nicht gewechselt werden",
   "47858a23ae75e538": "Checkout gewechselt, aber der Thread konnte nicht aktualisiert werden",
@@ -12507,7 +12487,13 @@
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
+  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
   "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
+  "60a8125f4f35579a": [
+    "Sie haben „",
+    ["choice"],
+    "“ gewählt. Die Automatisierung nahm den anderen Weg."
+  ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
@@ -12527,9 +12513,10 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "24cb27df6ff1c9fc": "Zustimmen",
   "595bddf2b8ca27f2": "Ablehnen",
-  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
+  "72e7c6715f434c10": "Automatisierung ansehen",
+  "7265cc88f80607f7": "Automatisierung bearbeiten",
   "d27377e3d05dde53": "Ablegen",
-  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "3947010c65ccb2c6": ["„", ["name"], "“"],
   "f7673f0a0b3c0848": [
     [
       "count",
@@ -17623,7 +17610,6 @@
   "9cab5bd6475291cf": "Diese Adresse prüfen",
   "03ce9bea5f88ddbd": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
   "30b696434167411f": "Verknüpft",
-  "80bbda74ee500b82": "Rechner",
   "613383a88d730855": "Mehrere Umgebungen verknüpfen",
   "5b94e4df777b5267": ["Mehrere Rechner von ", ["source"], " aus verknüpfen"],
   "7a06c344a44a1337": "Nichts auswählen",
@@ -21236,7 +21222,6 @@
   "b9bb3d505fb6423f": "Versionskontrolle & Issues",
   "b5833e5aa46f8faa": "Freigabe & Zugriff",
   "aba29d437ae25c42": "Präferenzen",
-  "6eefc4a4a2fea182": "Code",
   "b35682794f0edef1": "Verbindungen",
   "b9ffed6cd6a28aed": [["label"], "-Konten und -Token"],
   "867dca6444e71536": [["label"], "-Anmeldedaten"],
@@ -21533,6 +21518,8 @@
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
   "2c2c225af0044a1e": "Yunoo-Startseite",
+  "25ec058309ad6cd3": "Automatisierungen: eine braucht Sie",
+  "0728a315e728f99e": ["Automatisierungen: ", ["count"], " brauchen Sie"],
   "31e8f90ffa80ae62": "Atelier",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
@@ -21590,7 +21577,6 @@
   "4845d80ee1fe19a3": "Bis es behoben ist",
   "8ecce321b138f497": "Für 1 Stunde",
   "ade891d044b9530c": "Bis morgen",
-  "d7fd5405856262ab": "Posteingang",
   "1f3ae0f93a1574a2": [["name"], ", ", ["count"], " warten auf dich"],
   "dea9c96863abf141": "Die Seitenleiste zeigt jetzt Ihre Bots",
   "fb1f65eeb9cb59b6": "Die Threads, die sie starten, stehen unter jedem von ihnen. Ihre Threads ohne Bot stehen unten.",
@@ -22740,5 +22726,80 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "513d48b2f902a622": [
+    "Der Skill ist gespeichert. Der Thread von ",
+    ["name"],
+    " lässt sich nicht stoppen; speichern Sie erneut, um ihn zu schließen."
+  ],
+  "42620beb66c1cf57": [
+    "Der Entwurf lässt sich nicht lesen: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5cec35d52431796e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bitten, ihn zu reparieren"
+  ],
+  "eb98b40bb7961bc1": [["name"], " allein; in ", ["projects"], " die des Projekts"],
+  "fb4e257613563a85": ["Nur eine Version von ", ["name"], " behalten"],
+  "84e6f085381793bd": [
+    "Die behaltene ersetzt die ",
+    ["count"],
+    " anderen. Danach wird jede Änderung überall übernommen."
+  ],
+  "15b5306273166ac3": "Zu behaltende Version",
+  "e5456cc9a78aebd9": "Außerhalb von Yunoo geändert",
+  "8eefc9cc7ab6ce50": "Diese Änderung behalten",
+  "d5bab40c5eb6cda4": ["Die von ", ["name"], " behalten"],
+  "b61d14ff83cd34b6": [["count"], " Dateien ersetzen?"],
+  "2a8fa5962e9bbc32": ["Die Version von ", ["name"], " tritt an ihre Stelle."],
+  "58a63a1cc9ae7752": ["Die Version von ", ["name"]],
+  "e8e37c0e775657c5": [
+    "Bleibt unverändert: Einem Link in diesem Ordner wird nie gefolgt. ",
+    ["path"]
+  ],
+  "059dd4542723e3cc": ["Bleibt unverändert, Yunoo schreibt dort nicht: ", ["path"]],
+  "37108de612d588e9": "Sein Ordner existiert nicht mehr: Er bleibt, wie er ist.",
+  "227c4315c8f80910": "Wie vor dem Ersetzen durch Yunoo.",
+  "1b2f92ca586cd4b1": ["Wie am ", ["date"], "."],
+  "82d34b2e34641af9": "Konnte nicht gelesen werden.",
+  "942994e76e3edbd4": ["Nicht schreibbar: ", ["paths"]],
+  "556be7b7f8f4e997": ["Sie lesen die Version von ", ["name"], ". „Bearbeiten“ ändert diese."],
+  "12ee3d57e324f507": ["Die von ", ["name"]],
+  "c9dfe500348556bb": [", kopiert für ", ["names"]],
+  "7dfbf57ccae3b573": ["Zurück zu den ", ["count"], " Versionen"],
+  "215435cfcc451fea": [
+    "Die Version von ",
+    ["name"],
+    " wurde außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
+  ],
+  "0030b6c9bede520d": [
+    "Die Version von ",
+    ["name"],
+    " wurde am ",
+    ["date"],
+    " außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
+  ],
+  "f19e9319e14f738a": "Geändert",
+  "e2bb3b43072f2845": "Fehlt",
+  "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
+  "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
+  "420661670bfaff51": "Yunoo behält eine Kopie der alten Dateien. Sie können sie auf der Seite des Skills wiederherstellen.",
+  "b7088cd1c566d9c9": "Ersetzen",
+  "844b3f22f7bedfcc": "Zu den alten Versionen zurück?",
+  "70180cdfc0c16a6f": "Jeder Ordner erhält zurück, was er beim ersten Ersetzen durch Yunoo enthielt. Sein jetziger Inhalt wird vorher gesichert.",
+  "454bb336dd9f898e": "Zurück",
+  "d8025542307fbca0": "Nur eine Version behalten",
+  "4e8c2e4741dbb19b": "Eine Version",
+  "f4c1469bffbf4509": "Überall aktuell",
+  "20fd08879a3595e9": "Eine Version hat sich geändert",
+  "603e5e3a4eca5bf6": "Behaltene Version wiederherstellen",
+  "a42c3f8ae084f3f5": "Vergleichen",
+  "f510356291976f4f": "Rückgängig"
 }
