@@ -3207,6 +3207,7 @@ export const layerWsRpc = (
         [WS_METHODS.botsSkillSyncState]: (input) => skillSync.state(input),
         [WS_METHODS.botsSkillSyncRestore]: (input) => skillSync.restore(input),
         [WS_METHODS.botsSkillSyncRevert]: (input) => skillSync.revert(input),
+        [WS_METHODS.botsSkillSyncRevertPlan]: (input) => skillSync.revertPlan(input),
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),

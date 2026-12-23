@@ -292,6 +292,11 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsSkillSyncRevert,
       concurrency,
     }),
+    skillSyncRevertPlan: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:skill-sync-revert-plan",
+      tag: WS_METHODS.botsSkillSyncRevertPlan,
+      concurrency,
+    }),
     /** Which version a skill keeps and whether a copy changed; read on every visit, as disk may change. */
     skillSyncState: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:skill-sync-state",

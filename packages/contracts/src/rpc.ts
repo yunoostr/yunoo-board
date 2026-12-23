@@ -526,6 +526,7 @@ import {
   SkillSyncPlan,
   SkillSyncPlanInput,
   SkillSyncResult,
+  SkillSyncRevertPlan,
   SkillSyncState,
   SkillSyncStateInput,
   BotUpdateInput,
@@ -815,6 +816,7 @@ export const WS_METHODS = {
   botsSkillSyncState: "bots.skillSyncState",
   botsSkillSyncRestore: "bots.skillSyncRestore",
   botsSkillSyncRevert: "bots.skillSyncRevert",
+  botsSkillSyncRevertPlan: "bots.skillSyncRevertPlan",
   botsSkillLibraryChanges: "bots.skillLibraryChanges",
   botsCreateSkill: "bots.createSkill",
   botsImportSkill: "bots.importSkill",
@@ -2992,6 +2994,12 @@ const WsBotsSkillSyncRevertRpc = Rpc.make(WS_METHODS.botsSkillSyncRevert, {
   error: BotRpcError,
 });
 
+const WsBotsSkillSyncRevertPlanRpc = Rpc.make(WS_METHODS.botsSkillSyncRevertPlan, {
+  payload: SkillSyncStateInput,
+  success: SkillSyncRevertPlan,
+  error: BotRpcError,
+});
+
 const WsBotsCreateSkillRpc = Rpc.make(WS_METHODS.botsCreateSkill, {
   payload: BotCreateSkillInput,
   success: BotSkill,
@@ -3364,6 +3372,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSkillSyncStateRpc,
   WsBotsSkillSyncRestoreRpc,
   WsBotsSkillSyncRevertRpc,
+  WsBotsSkillSyncRevertPlanRpc,
   WsBotsCreateSkillRpc,
   WsBotsImportSkillRpc,
   WsBotsCreateRpc,

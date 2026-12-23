@@ -150,6 +150,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botsSkillSyncState]: "bots",
   [WS_METHODS.botsSkillSyncRestore]: "bots",
   [WS_METHODS.botsSkillSyncRevert]: "bots",
+  [WS_METHODS.botsSkillSyncRevertPlan]: "bots",
   [WS_METHODS.botsSkillDrafts]: "bots",
   [WS_METHODS.botsStartSkillDraft]: "bots",
   [WS_METHODS.botsReadSkillDraft]: "bots",
