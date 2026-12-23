@@ -8656,26 +8656,15 @@
   "7464ee9e2bc32568": "Most used",
   "81bcabfc3450cf51": "Atelier breadcrumb",
   "9d40334d5855c751": "Search a skill",
+  "d7715e5da50c6184": "Write a skill by hand",
+  "17cbe8c6de5fa470": ["Write a skill for ", ["name"]],
+  "db43b1ebcfe2909e": "Import a folder",
   "85dce58cc95211df": "Show",
   "c317fa79a76d4963": "Source",
   "4247e939405e707a": "What a bot has",
-  "62537d1988f6c16a": [
-    "What ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " has"
-  ],
   "d5b1363fe2637879": "All bots",
-  "f1e3e467b3a73ee5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " has them"
-  ],
-  "bdd34c9cca581c90": "The others",
+  "0762498c370df2ee": "Their skills",
+  "308799282d90848b": "The other skills",
   "4f30e398c456ae43": "No computer is connected.",
   "e33cc030fe668516": "Reading the skills…",
   "e22e8a1dda9750b8": "No skill on this machine yet.",
@@ -8686,10 +8675,61 @@
   "3b23e39a43de1d91": "Categories",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Give your skills to your bots.",
+  "4297fcd4169f1b48": "This folder has no SKILL.md at its top.",
+  "0fb448fdfad0b624": "This folder is too large to import.",
+  "5c298070947a8037": "Drop a folder, not a file.",
+  "50a5b3b56f79a810": "Import a folder",
+  "cb235bb7261a1687": "A folder with a SKILL.md file, and what it uses.",
+  "530f9dd366662989": "Drop the folder here",
+  "c647474ebb5e8958": "Choose a folder",
+  "27a891745be4bb6a": ["Content of ", ["file"]],
+  "d22c5460e496919f": "Use lowercase letters, digits and dashes.",
+  "fad5159292ee6c2d": "A skill already has this name.",
+  "93622f95bcb0102c": "new skill",
+  "f1b07f6969cbae2f": "File name",
+  "d51ed9d6d48600ea": "Show as",
+  "a375dcd0b23c850d": "Preview",
+  "6b0dacdd39a950c0": "Code",
+  "24a8a926f6345bf0": ["Delete ", ["file"]],
+  "4c5b1f82eadba8e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot chosen"],
+        "other": [["count"], " bots chosen"]
+      }
+    ]
+  ],
+  "70f8420ffdcd45fe": "Close without saving?\nYour changes will be lost.",
   "18865ce4acde83e9": "Could not save.",
+  "83c92ffe99d8f5cc": "This file is not text. It is kept as it is.",
+  "c3e2b5d19996f2ac": "Write a skill",
+  "70cf7312b53525b6": [
+    "Write a skill for ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "62c91ed6d74f7f51": "What it does, and when to use it",
+  "744aedccf96bdaca": "Add a file",
+  "3887f174e327fb8a": "Your bots read the name and the sentence to know when to use it.",
+  "f8109a429aa5e5b3": [
+    "Who gets ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "e04711b6da25d49d": "You can change this from its page.",
+  "a78369edda900217": "Save over it",
+  "657414164445a742": "Reopen the skill",
   "cbc8c349c33c0b8b": "More",
   "bad8bbecdafdfe0a": "Category",
   "7c445a233928c822": "Share with every bot",
+  "719232ec23e10ef5": "Could not open.",
   "1c4699d8f907434d": [["name"], " only"],
   "6f13062e7824732c": "All your bots",
   "c3d4dd9dec4a986d": "This SKILL.md cannot be read.",
@@ -8699,6 +8739,7 @@
   "57fadd01d135b491": "Give to a bot",
   "5ff40664b9522eb2": "Give to another bot",
   "da538f16f19de0d3": "Loading…",
+  "dacf6177fe6548f3": "Modify",
   "b67f7e6a8a77ed20": "This skill is no longer on this computer. Its bots still have it on.",
   "b7821f48d0e9e7fb": "Take it off its bots",
   "55988449bff9f444": "My bots",
@@ -21374,7 +21415,6 @@
   "b84ceb271c31d4d2": "Deleted, but what runs has not caught up yet.",
   "26fbf055c91139cc": "Not deleted. Nothing changed on the server.",
   "975bae8637348e11": "These files do not fit together. What ran before keeps running.",
-  "f1b07f6969cbae2f": "File name",
   "3a7cb50c01031bdc": "Defines no workflows",
   "40fb3e84f3a54aca": [
     "Line ",

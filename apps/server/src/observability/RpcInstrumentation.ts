@@ -151,6 +151,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botsSetSkillCategory]: "bots",
   [WS_METHODS.botsReadSkill]: "bots",
   [WS_METHODS.botsShareSkill]: "bots",
+  [WS_METHODS.botsReadSkillFiles]: "bots",
+  [WS_METHODS.botsSaveSkill]: "bots",
   [WS_METHODS.botsCreateSkill]: "bots",
   [WS_METHODS.botsImportSkill]: "bots",
   [WS_METHODS.botsCreate]: "bots",
