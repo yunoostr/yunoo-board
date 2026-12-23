@@ -29,6 +29,9 @@ import { WorkspaceBreadcrumbItem, WorkspaceBreadcrumbText } from "../WorkspaceBr
 
 export interface AutomationsSearch {
   readonly q?: string | undefined;
+  /** One automation, as the inbox links to it: two may share a name. */
+  readonly env?: string | undefined;
+  readonly id?: string | undefined;
 }
 
 type Show = "all" | "active" | "paused";
@@ -392,6 +395,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const words = query.trim().toLocaleLowerCase();
   const shown = entries.filter(
     ({ environmentId, automation }) =>
+      (props.search.id === undefined ||
+        (automation.id === props.search.id && environmentId === props.search.env)) &&
       (machines.length === 0 || machines.includes(environmentId)) &&
       (show === "all" || (show === "active" ? automation.enabled : isPaused(automation))) &&
       automation.name.toLocaleLowerCase().includes(words),
@@ -424,7 +429,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         <ul className="[&>li:last-child>div]:border-b-0">
           {shown.map((entry) => {
             const { environmentId, automation } = entry;
-            const question = waiting.get(keyOf(entry));
+            const approval = waiting.get(keyOf(entry));
             return (
               <CatalogRow
                 key={keyOf(entry)}
@@ -437,7 +442,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                     .filter((part) => part !== null)
                     .join(" · ") || undefined
                 }
-                description={line(automation, question)}
+                description={line(automation, approval?.question)}
                 trailing={
                   <span className="flex items-center gap-8">
                     <StepApps
@@ -447,9 +452,19 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                     <span className="flex min-w-24 shrink-0 justify-end">
                       <AutomationState
                         automation={automation}
-                        waiting={question !== undefined}
-                        onReply={() => void navigate({ to: "/inbox" })}
-                        onReconnect={() => void navigate({ to: "/settings/source-control" })}
+                        waiting={approval !== undefined}
+                        onReply={() =>
+                          void navigate({
+                            to: "/inbox",
+                            search: { env: environmentId, item: approval?.itemId },
+                          })
+                        }
+                        onReconnect={() =>
+                          void navigate({
+                            to: "/settings/source-control",
+                            search: { machine: environmentId },
+                          })
+                        }
                         onSee={() =>
                           void navigate({
                             to: "/workflows",

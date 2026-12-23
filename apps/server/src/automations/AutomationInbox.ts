@@ -830,6 +830,12 @@ const make = Effect.gen(function* () {
           ? sql`DELETE FROM automation_watches`
           : sql`DELETE FROM automation_watches WHERE automation_id = ${automationId}`
       ).pipe(Effect.mapError(failed("write")));
+      // Nor does a start it was trying again: on again, it starts from then.
+      yield* (
+        automationId === null
+          ? sql`DELETE FROM automation_retries`
+          : sql`DELETE FROM automation_retries WHERE automation_id = ${automationId}`
+      ).pipe(Effect.mapError(failed("write")));
       // Off, it reads nothing: a failure it had no longer stands.
       yield* clearFailures(
         automationId === null ? sql`1 = 1` : sql`automation_id = ${automationId}`,

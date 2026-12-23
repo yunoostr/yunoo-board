@@ -111,8 +111,8 @@ const READS_PER_SWEEP = 6;
 const PAGE_SIZE = 100;
 /** Pages one read goes through at most; past them, what is older is said to be missed. */
 const PAGES_AT_MOST = 10;
-/** Tries a start gets before the items after it go on without it. */
-const STARTS_TRIED = 3;
+/** How long a start that fails is tried again before it is given up: a short outage loses none. */
+const RETRIES_FOR_MS = 60 * 60_000;
 /**
  * How long a project's states and labels are kept between reads. One renamed meanwhile is caught
  * all the same: an issue about to leave what matches has them read again first.
@@ -207,6 +207,10 @@ const RunRow = Schema.Struct({ runId: Schema.String });
 const decodeRunRows = Schema.decodeUnknownEffect(Schema.Array(RunRow));
 
 const jsonObjectOf = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
+/** What a start that failed was given, kept as text to be tried again. */
+const TriggerJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));
+const triggerOf = Schema.decodeUnknownOption(TriggerJson);
+const encodeFired = Schema.encodeEffect(TriggerJson);
 
 interface Watched {
   /** New issues or pull requests read by creation; changed issues read by their last change. */
@@ -514,34 +518,62 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       ),
     );
 
-  /** How many times a start was tried and failed, by its key: forgotten on a restart. */
-  const startTries = new Map<string, number>();
-
   /**
-   * Starts a run on an item; false while it failed and may be tried again next time. One that
-   * keeps failing is given up after a few tries, so the items after it still start.
+   * Starts a run on an item. One that fails is kept to be tried again at each read, and the items
+   * after it start meanwhile.
    */
   const tryStart = Effect.fn("AutomationRuns.tryStart")(function* (
     version: Automations.RunnableVersion,
     item: Issue | PullRequest,
     key: string,
   ) {
-    if (yield* startOn(version, item, key)) {
-      startTries.delete(key);
-      return true;
+    if (yield* startOn(version, item, key)) return;
+    const trigger = yield* encodeFired(
+      Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
+    ).pipe(Effect.mapError(storageFailed));
+    yield* sql`
+      INSERT INTO automation_retries (automation_id, start_key, url, trigger_json, failed_since)
+      VALUES (${version.id}, ${key}, ${item.url}, ${trigger}, ${yield* nowIso})
+      ON CONFLICT DO NOTHING
+    `.pipe(Effect.mapError(storageFailed));
+  });
+
+  /** Tries again the starts that failed; one still failing after an hour is given up, and said. */
+  const retryStarts = Effect.fn("AutomationRuns.retryStarts")(function* (
+    version: Automations.RunnableVersion,
+  ) {
+    const kept = yield* sql<{
+      readonly key: string;
+      readonly url: string;
+      readonly trigger: string;
+      readonly since: string;
+    }>`
+      SELECT start_key AS "key", url, trigger_json AS "trigger", failed_since AS "since"
+      FROM automation_retries WHERE automation_id = ${version.id}
+    `.pipe(Effect.mapError(storageFailed));
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    for (const retry of kept) {
+      const trigger = Option.getOrElse(triggerOf(retry.trigger), () => ({ url: retry.url }));
+      const started = yield* fire(version, trigger, retry.key).pipe(
+        Effect.as(true),
+        Effect.catchCause((cause) =>
+          Effect.as(Effect.logWarning("An item did not start its automation", cause), false),
+        ),
+      );
+      const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
+      if (!started && failingFor < RETRIES_FOR_MS) continue;
+      yield* sql`
+        DELETE FROM automation_retries
+        WHERE automation_id = ${version.id} AND start_key = ${retry.key}
+      `.pipe(Effect.mapError(storageFailed));
+      if (!started) {
+        yield* noted(
+          version.id,
+          "missed",
+          `It could not start on ${retry.url} for an hour, so it gave up on it.`,
+        );
+      }
     }
-    const tries = (startTries.get(key) ?? 0) + 1;
-    if (tries < STARTS_TRIED) {
-      startTries.set(key, tries);
-      return false;
-    }
-    startTries.delete(key);
-    yield* noted(
-      version.id,
-      "missed",
-      `It could not start on ${item.url} after ${STARTS_TRIED} tries, so it went on without it.`,
-    );
-    return true;
   });
 
   /** A project's states or labels, kept a few minutes: two more reads a minute otherwise. */
@@ -606,8 +638,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               "skipped",
               `An automation created ${item.url}: it starts none.`,
             );
-          } else if (!(yield* tryStart(version, item, `opened:${version.id}:${item.url}`))) {
-            break;
+          } else {
+            yield* tryStart(version, item, `opened:${version.id}:${item.url}`);
           }
         }
         if (item.createdAt > at) {
@@ -803,13 +835,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               "skipped",
               `An automation created ${item.url}: it starts none.`,
             );
-          } else if (
-            startKnown &&
-            !(yield* tryStart(version, item, `changed:${version.id}:${item.url}:${item.updatedAt}`))
-          ) {
-            break;
+          } else if (startKnown) {
+            // A start that fails is tried again from its own list: it matches all the same.
+            yield* tryStart(version, item, `changed:${version.id}:${item.url}:${item.updatedAt}`);
           }
-          // Noted only once its start is, so a start that failed is tried again.
           set.add(item.url);
           yield* inbox.matches(version.id, item.url, true);
         }
@@ -826,7 +855,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   const lookAt = (watched: Watched) =>
-    watched.kind === "changes" ? lookAtChanges(watched) : lookAtNew(watched);
+    Effect.forEach(watched.versions, retryStarts, { discard: true }).pipe(
+      Effect.andThen(watched.kind === "changes" ? lookAtChanges(watched) : lookAtNew(watched)),
+    );
 
   /** What an automation that starts on new or changed items watches: the same keeps its mark. */
   const watchedBy = (trigger: AutomationGraph["trigger"] | undefined) =>

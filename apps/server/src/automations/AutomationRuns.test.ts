@@ -898,12 +898,11 @@ describe("an issue that changes", () => {
     }),
   );
 
-  it.effect("gives up a start that keeps failing, says so, and starts the next one", () =>
+  it.effect("starts the next item while one that failed waits, then starts that one", () =>
     Effect.gen(function* () {
       const { started, failing, tracker, layer } = yield* setup();
       yield* Effect.gen(function* () {
         yield* runMigrations();
-        const sql = yield* SqlClient.SqlClient;
         yield* at("2026-12-23T09:00:00.000Z");
         tracker.issues.push(
           moved("1", "2026-12-20T00:00:00.000Z", "2026-12-20T00:00:00.000Z", "Backlog"),
@@ -913,17 +912,43 @@ describe("an issue that changes", () => {
         yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
         tracker.issues[0] = moved("1", "2026-12-20T00:00:00.000Z", "2026-12-23T09:01:10.000Z");
         tracker.issues[1] = moved("2", "2026-12-20T00:00:00.000Z", "2026-12-23T09:01:20.000Z");
-        failing.starts = 3;
-        yield* sweepFor("2026-12-23T09:02:00.000Z", 4);
+        failing.starts = 1;
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 2);
+        const key = (issue: string, at: string) =>
+          `changed:${id}:https://linear.app/atelier/issue/VEL-${issue}:${at}`;
         assert.deepStrictEqual(
           started.map((run) => run.key),
-          [`changed:${id}:https://linear.app/atelier/issue/VEL-2:2026-12-23T09:01:20.000Z`],
+          [key("2", "2026-12-23T09:01:20.000Z"), key("1", "2026-12-23T09:01:10.000Z")],
         );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("gives up a start only after an hour of failing, and says so", () =>
+    Effect.gen(function* () {
+      const { started, failing, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(
+          moved("1", "2026-12-20T00:00:00.000Z", "2026-12-20T00:00:00.000Z", "Backlog"),
+        );
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues[0] = moved("1", "2026-12-20T00:00:00.000Z", "2026-12-23T09:01:10.000Z");
+        failing.starts = 1_000;
+        // Down for three minutes: still waiting, nothing lost.
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 3);
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 1);
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 60);
+        assert.lengthOf(started, 0);
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
         const noted = yield* sql<{ readonly reason: string }>`SELECT reason FROM automation_events`;
         assert.isTrue(
           noted.some((row) =>
             row.reason.startsWith(
-              "It could not start on https://linear.app/atelier/issue/VEL-1 after 3 tries",
+              "It could not start on https://linear.app/atelier/issue/VEL-1 for an hour",
             ),
           ),
         );

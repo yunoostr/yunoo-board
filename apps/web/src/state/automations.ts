@@ -33,34 +33,41 @@ const automationsAtom = Atom.make((get) => {
   return { entries, environments, loaded };
 }).pipe(Atom.withLabel("web-automations"));
 
+/** An approval an automation waits on: its inbox item, to open it, and its question. */
+export interface WaitingApproval {
+  readonly itemId: string;
+  readonly question: string;
+}
+
 /** The approval each automation waits on, by environment and automation. */
 const waitingApprovalsAtom = Atom.make((get) => {
-  const waiting = new Map<string, string>();
+  const waiting = new Map<string, WaitingApproval>();
   for (const { environmentId, item } of get(automationEntriesAtom).entries) {
     if (item.kind === "approval" && item.outcome === null) {
-      waiting.set(`${environmentId}/${item.automationId}`, item.question);
+      waiting.set(`${environmentId}/${item.automationId}`, {
+        itemId: item.id,
+        question: item.question,
+      });
     }
   }
   return waiting;
 }).pipe(Atom.withLabel("web-automations-waiting"));
 
 /**
- * Whether an automation needs its owner: an approval waits, its last run stopped on a failure, or
- * it cannot read what it watches.
+ * Whether an automation needs its owner on the page: its last run stopped on an error, its account
+ * is disconnected, or the state or label it waits for is gone. Not while it is paused, and not an
+ * approval, which the inbox already counts; a service that does not answer comes back by itself.
  */
-export const needsOwner = (
-  waiting: ReadonlyMap<string, string>,
-  { environmentId, automation }: EnvironmentAutomation,
-) =>
-  waiting.has(`${environmentId}/${automation.id}`) ||
-  automation.lastRun?.status === "stopped" ||
-  automation.problem !== undefined ||
-  automation.watching === false;
+export const needsOwner = ({ automation }: EnvironmentAutomation) =>
+  !(automation.publishedVersion !== null && !automation.enabled) &&
+  (automation.lastRun?.status === "stopped" ||
+    automation.problem === "disconnected" ||
+    automation.problem === "missingState" ||
+    automation.problem === "missingLabel");
 
-const needingOwnerAtom = Atom.make((get) => {
-  const waiting = get(waitingApprovalsAtom);
-  return get(automationsAtom).entries.filter((entry) => needsOwner(waiting, entry)).length;
-}).pipe(Atom.withLabel("web-automations-needing-owner"));
+const needingOwnerAtom = Atom.make(
+  (get) => get(automationsAtom).entries.filter((entry) => needsOwner(entry)).length,
+).pipe(Atom.withLabel("web-automations-needing-owner"));
 
 /**
  * The automations of every server that has them on, the approval each one waits on, and the

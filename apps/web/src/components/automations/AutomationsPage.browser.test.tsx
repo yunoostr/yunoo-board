@@ -31,7 +31,7 @@ const automation = (
 const store = vi.hoisted(() => ({
   entries: [] as Array<EnvironmentAutomation>,
   environments: [] as Array<EnvironmentId>,
-  waiting: new Map<string, string>(),
+  waiting: new Map<string, { readonly itemId: string; readonly question: string }>(),
 }));
 
 vi.mock(import("~/state/automations"), async (original) => ({
@@ -78,7 +78,7 @@ const seed = () => {
       automation: automation("a3", "Doublons d'issues", { trigger: "issueOpened" }),
     },
   ];
-  store.waiting = new Map([["vps/a3", "Fermer VEL-55 ?"]]);
+  store.waiting = new Map([["vps/a3", { itemId: "run-3:ok", question: "Fermer VEL-55 ?" }]]);
 };
 
 it("lists the automations of every machine in one list, each state in words", async () => {
@@ -114,7 +114,7 @@ it("shows the active or the paused ones, those of one machine, or those a search
 it("finds the automation the inbox links to", async () => {
   seed();
   await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{ q: "doublons" }} />);
+  await using screen = await render(<AutomationsPage search={{ env: "vps", id: "a3" }} />);
   await expect.element(screen.getByText("Doublons d'issues")).toBeVisible();
   await expect.element(screen.getByText("Rapport du lundi")).not.toBeInTheDocument();
 });

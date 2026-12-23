@@ -301,7 +301,7 @@ export function AutomationInboxDetail(props: {
             </Button>
             <Link
               to="/automations"
-              search={{ q: item.automationName }}
+              search={{ env: environmentId, id: item.automationId }}
               className="ms-2 inline-flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               {gt`See the automation`}
@@ -312,13 +312,19 @@ export function AutomationInboxDetail(props: {
         {item.kind !== "approval" && item.doneAt === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">
             {item.kind === "failure" && item.trouble === "disconnected" ? (
-              <Button render={<Link to="/settings/source-control" />}>
+              <Button
+                render={<Link to="/settings/source-control" search={{ machine: environmentId }} />}
+              >
                 {gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
               </Button>
             ) : null}
             {item.kind === "failure" &&
             (item.trouble === "missingState" || item.trouble === "missingLabel") ? (
-              <Button render={<Link to="/automations" search={{ q: item.automationName }} />}>
+              <Button
+                render={
+                  <Link to="/automations" search={{ env: environmentId, id: item.automationId }} />
+                }
+              >
                 {gt`Edit the automation`}
               </Button>
             ) : null}
