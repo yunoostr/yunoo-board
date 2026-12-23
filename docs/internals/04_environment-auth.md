@@ -176,10 +176,14 @@ is removed at the next start. The key never goes into a log, a settings backup o
 variable.
 
 The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
-the key for each request and sends it in a header Effect redacts from traces. It keeps none of a
-response it cannot decode, since an account's body can hold tokens. The catalog and this
-environment's accounts are saved to `userdata/composio.json` (mode 600) so they still show without
-network.
+the key for each request and sends it in a header Effect redacts from traces. Every call has a time
+limit, and it keeps none of a response it cannot decode, since an account's body can hold tokens.
+Links and logos pass only in https on Composio's own hosts, and its texts are kept as plain text. It
+asks for no return address: Composio shows its own last page and the server follows the account. It
+deletes only an account of this environment, read again just before, and never the Composio copy of
+a tracker Yunoo connects itself. The catalog, this environment's accounts and connections still
+pending are saved to `userdata/composio.json` (mode 600) under a hash of the key, so they show
+without network for that key only, and a pending connection is cleaned up after a restart.
 
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
