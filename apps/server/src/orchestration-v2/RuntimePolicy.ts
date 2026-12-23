@@ -252,7 +252,7 @@ export const layerFromProjectStore: Layer.Layer<
                                   ? "codex"
                                   : undefined;
                             return agent === undefined
-                              ? Effect.succeed({ task, planned: false })
+                              ? Effect.succeed({ task, planned: null })
                               : bots.value
                                   .skillPlan({
                                     id: botId,
@@ -269,7 +269,8 @@ export const layerFromProjectStore: Layer.Layer<
                                         ),
                                         sharedSkills: plan.prompt,
                                       },
-                                      planned: true,
+                                      // The agent's own copies the same plan turns off.
+                                      planned: { names: plan.offNames, paths: plan.offPaths },
                                     })),
                                   );
                           }),
@@ -289,7 +290,7 @@ export const layerFromProjectStore: Layer.Layer<
                     team.bots.filter((other) => other.id !== botId),
                     botProjects,
                     {
-                      sharedSkills: planned || instance?.driverKind === "claudeAgent",
+                      sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
                       mainChat: task.bot.mainThreadId === input.thread.id,
                     },
                   ),
@@ -300,6 +301,7 @@ export const layerFromProjectStore: Layer.Layer<
                   skills: task.bot.skills,
                   ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
                   sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
+                  ...(planned === null ? {} : { skillsOff: planned }),
                 })),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {

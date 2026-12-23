@@ -462,6 +462,10 @@ function isLoadKeyFor(
   );
 }
 
+type SkillsOff = NonNullable<
+  NonNullable<ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"]>["skillsOff"]
+>;
+
 function providerThreadLoadKey(input: {
   readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly providerThread: Parameters<
@@ -518,6 +522,7 @@ export const layerWithOptions = (
       const withBotSkills = Effect.fn("ProviderSessionManagerV2.withBotSkills")(function* (
         thread: { readonly id: ThreadId; readonly botId?: BotId | undefined },
         tools: McpProviderSessionTools,
+        skillsOff: SkillsOff | undefined,
       ) {
         if (thread.botId === undefined || Option.isNone(bots)) return tools;
         const botId = thread.botId;
@@ -545,8 +550,7 @@ export const layerWithOptions = (
           ...provider.skills,
           ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
         ]);
-        // The plan made for this thread's instructions turns off the agent's other copies.
-        const plan = Option.getOrUndefined(yield* bots.value.plannedSkills(thread.id));
+        // The plan the thread's instructions were made with turns off the agent's other copies.
         return agentTools(
           tools.servers,
           [
@@ -555,9 +559,9 @@ export const layerWithOptions = (
               task,
               known.map((skill) => skill.name),
             ),
-            ...(plan?.offNames ?? []),
+            ...(skillsOff?.names ?? []),
           ],
-          plan?.offPaths ?? [],
+          skillsOff?.paths ?? [],
         );
       });
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
@@ -614,7 +618,7 @@ export const layerWithOptions = (
             Effect.orElseSucceed(() => false),
           );
       const agentAccessSettings = Effect.fn("ProviderSessionManagerV2.agentAccessSettings")(
-        function* (threadId: ThreadId) {
+        function* (threadId: ThreadId, skillsOff: SkillsOff | undefined) {
           if (Option.isNone(serverSettings))
             return {
               browser: true,
@@ -646,7 +650,7 @@ export const layerWithOptions = (
                   tools: yield* withEnvironmentReferences(
                     threadId,
                     resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
-                  ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools))),
+                  ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools, skillsOff))),
                 };
             }
             const effective = resolveProjectSettings(settings, thread.projectId).settings;
@@ -656,7 +660,7 @@ export const layerWithOptions = (
               tools: yield* withEnvironmentReferences(
                 threadId,
                 resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
-              ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools))),
+              ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools, skillsOff))),
             };
           }).pipe(
             Effect.catch((cause) =>
@@ -796,10 +800,14 @@ export const layerWithOptions = (
                 mcpGateway.value.signInRequired(threadId, server),
             };
       const mcpPrepareLock = yield* KeyedLock.make<ThreadId>();
+      // The bot skill switches each thread's tools were last prepared with.
+      // ponytail: one short string per thread the process has run; cleared with the process.
+      const preparedSkillsOff = new Map<ThreadId, string>();
       /** Serialize prepares per thread so concurrent rotations cannot revoke each other's credentials. */
       const prepareMcpSession = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
+        skillsOff: SkillsOff | undefined,
       ): Effect.Effect<PreparedMcpCredential> =>
         options.configureMcp === false
           ? mcpSessions
@@ -813,7 +821,7 @@ export const layerWithOptions = (
                   browser: browserToolsAvailable,
                   device: deviceToolsAvailable,
                   tools,
-                } = yield* agentAccessSettings(threadId);
+                } = yield* agentAccessSettings(threadId, skillsOff);
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);
@@ -2217,6 +2225,8 @@ export const layerWithOptions = (
         readonly providerSessionId: ProviderSessionId;
         readonly threadId: ThreadId;
         readonly providerInstanceId: ProviderInstanceId;
+        /** The run's policy: its bot's skill switches reach the agent's tools. */
+        readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy | undefined;
       }) =>
         Effect.suspend(() => {
           let attachedTo: ProviderAdapter.ProviderAdapterV2SessionRuntime | undefined;
@@ -2235,8 +2245,26 @@ export const layerWithOptions = (
               Effect.tap((runtime) => Effect.sync(() => (attachedTo = runtime))),
               Effect.uninterruptible,
             );
+            const skillsOff = input.runtimePolicy?.bot?.skillsOff;
+            // A thread already attached prepares again when its bot's switches changed, so the
+            // load its changed policy brings gets the agent the same plan as the instructions.
+            const switchesChanged =
+              attached === undefined &&
+              input.runtimePolicy !== undefined &&
+              preparedSkillsOff.get(input.threadId) !== JSON.stringify(skillsOff ?? null);
+            if (switchesChanged) {
+              yield* prepareMcpSession(input.threadId, input.providerInstanceId, skillsOff);
+              preparedSkillsOff.set(input.threadId, JSON.stringify(skillsOff ?? null));
+            }
             if (attached !== undefined) {
-              const prepared = yield* prepareMcpSession(input.threadId, input.providerInstanceId);
+              const prepared = yield* prepareMcpSession(
+                input.threadId,
+                input.providerInstanceId,
+                skillsOff,
+              );
+              if (input.runtimePolicy !== undefined) {
+                preparedSkillsOff.set(input.threadId, JSON.stringify(skillsOff ?? null));
+              }
               preparedForCleanup = prepared;
               if (prepared.mcpCredentialId !== undefined) {
                 const mcpCredentialId = prepared.mcpCredentialId;
@@ -2967,7 +2995,7 @@ export const layerWithOptions = (
           input: Pick<
             ProviderAdapter.ProviderAdapterV2TurnInput,
             "threadId" | "providerThread" | "runOrdinal" | "runId"
-          >,
+          > & { readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy },
           run: () => Effect.Effect<void, E>,
         ) =>
           observeActivity(
@@ -2975,6 +3003,7 @@ export const layerWithOptions = (
             ensureThreadAttached({
               providerSessionId,
               threadId: input.threadId,
+              runtimePolicy: input.runtimePolicy,
               providerInstanceId: runtime.instanceId,
             }),
           ).pipe(
@@ -3052,6 +3081,7 @@ export const layerWithOptions = (
               ensureThreadAttached({
                 providerSessionId,
                 threadId: input.threadId,
+                runtimePolicy: input.runtimePolicy,
                 providerInstanceId: runtime.instanceId,
               }),
             ).pipe(
@@ -3089,6 +3119,7 @@ export const layerWithOptions = (
               ensureThreadAttached({
                 providerSessionId,
                 threadId,
+                runtimePolicy: input.runtimePolicy,
                 providerInstanceId: runtime.instanceId,
               }),
             ).pipe(
@@ -3143,6 +3174,7 @@ export const layerWithOptions = (
               ensureThreadAttached({
                 providerSessionId,
                 threadId: input.targetThreadId,
+                runtimePolicy: input.runtimePolicy,
                 providerInstanceId: runtime.instanceId,
               }),
             ).pipe(
@@ -3768,6 +3800,7 @@ export const layerWithOptions = (
                 yield* ensureThreadAttached({
                   providerSessionId: input.providerSessionId,
                   threadId: input.threadId,
+                  runtimePolicy: input.runtimePolicy,
                   providerInstanceId: existing.runtime.instanceId,
                 });
                 yield* touchActivity(input.providerSessionId);
@@ -3780,6 +3813,11 @@ export const layerWithOptions = (
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
+                input.runtimePolicy.bot?.skillsOff,
+              );
+              preparedSkillsOff.set(
+                input.threadId,
+                JSON.stringify(input.runtimePolicy.bot?.skillsOff ?? null),
               );
               const mcpCredentialId = prepared.mcpCredentialId;
               let reservationDropped = mcpCredentialId === undefined;

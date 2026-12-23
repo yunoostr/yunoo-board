@@ -36,6 +36,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -48,6 +49,13 @@ import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as ServerConfig from "../config.ts";
+import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
+import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
+import { claudeMcpQueryOverrides } from "./Adapters/ClaudeAdapterV2.ts";
+import { codexThreadRuntimeParams } from "./Adapters/CodexAdapterV2.ts";
+import * as ProjectStore from "./ProjectStore.ts";
+import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as McpProviderSession from "@yunoo/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
@@ -976,6 +984,10 @@ function runBrowserAccessScenario(input: {
   readonly projectMcpServers?: McpServerProjectOverrides;
   readonly botId?: BotId;
   readonly botsLayer?: Layer.Layer<Bots.Bots | ProviderRegistry.ProviderRegistry>;
+  /** The bot skill switches the run's policy carries. */
+  readonly skillsOff?: { readonly names: Array<string>; readonly paths: Array<string> };
+  /** The whole policy the session opens with, as the runtime policy resolved it. */
+  readonly policy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -1018,7 +1030,29 @@ function runBrowserAccessScenario(input: {
         });
       }
       yield* manager
-        .open({ threadId, providerSessionId, modelSelection, runtimePolicy })
+        .open({
+          threadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy:
+            input.policy !== undefined
+              ? input.policy
+              : input.skillsOff === undefined
+                ? runtimePolicy
+                : {
+                    ...runtimePolicy,
+                    bot: {
+                      instructions: "",
+                      soulPath: "/bots/arthur/SOUL.md",
+                      memoryDir: "/bots/arthur/memory",
+                      memoryIndexPath: "/bots/arthur/MEMORY.md",
+                      skillsDir: "/bots/arthur/skills",
+                      skills: [],
+                      ownSkillDirs: [],
+                      skillsOff: input.skillsOff,
+                    },
+                  },
+        })
         .pipe(Effect.ignore);
     }).pipe(
       Effect.provide(
@@ -2631,15 +2665,6 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                 sharedSkills: [],
               })
             : Effect.fail(new BotNotFoundError({ id })),
-        // The plan the thread's instructions were made with: on Codex, the version another one
-        // beats goes off by its path.
-        plannedSkills: () =>
-          Effect.succeedSome({
-            prompt: [],
-            ownBeaten: [],
-            offNames: [],
-            offPaths: ["/home/me/.agents/skills/review/SKILL.md"],
-          }),
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
         getProviders: Effect.succeed([
@@ -2666,6 +2691,8 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
         projectOverride: false,
         botId: BotId.make(botId),
         botsLayer,
+        // The policy's plan: on Codex, the version another one beats goes off by its path.
+        skillsOff: { names: [], paths: ["/home/me/.agents/skills/review/SKILL.md"] },
       });
     const arthur = (yield* scenario("arthur"))?.tools;
     assert.deepEqual(arthur?.disabledSkills, ["deploy", "prepare-pr"]);
@@ -2673,6 +2700,162 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
     // A deleted bot's thread goes on as a plain thread, with every skill.
     assert.deepEqual((yield* scenario("deleted"))?.tools?.disabledSkills, []);
   }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 gives the agent the plan of the instructions, from the real policy and bots",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-plan-" });
+      const baseDir = path.join(home, "yunoo");
+      const work = path.join(home, "work");
+      yield* fs.makeDirectory(work, { recursive: true });
+      // Three versions of one name: each agent must end with one.
+      for (const dir of [".claude", ".codex", ".agents"]) {
+        const folder = path.join(home, dir, "skills", "review");
+        yield* fs.makeDirectory(folder, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(folder, "SKILL.md"),
+          `---\nname: review\ndescription: From ${dir}.\n---\n`,
+        );
+      }
+      const claude = ProviderInstanceId.make("claude");
+      const codex = ProviderInstanceId.make("codex");
+      // A fresh server each time: the bots, the policy and the sessions read the disk again.
+      const realBots = () =>
+        Bots.layer.pipe(
+          Layer.provideMerge(ServerConfig.layerTest(process.cwd(), baseDir)),
+          Layer.provide(Layer.succeed(HostProcess.HomeDirectory, home)),
+          Layer.provide(Layer.succeed(HostProcess.Environment, {})),
+          Layer.provide(NodeServices.layer),
+        );
+      const botId = yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        return (yield* bots.create({ name: "Hugo", skills: ["review"] })).id;
+      }).pipe(Effect.provide(realBots()));
+      const project = ProjectId.make("project-provider-session-manager-browser-access");
+      const realPolicy = () =>
+        RuntimePolicy.layerFromProjectStore.pipe(
+          Layer.provide(realBots()),
+          Layer.provide(ServerSettings.layerTest({})),
+          Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
+          Layer.provide(NodeServices.layer),
+          Layer.provide(
+            Layer.mock(WorkspaceFolders.WorkspaceFolders)({
+              forThread: () => Effect.succeed({ folders: [], extraRoots: [] }),
+            }),
+          ),
+          Layer.provide(
+            Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+              getInstance: (instanceId) =>
+                Effect.succeed({
+                  driverKind: ProviderDriverKind.make(
+                    instanceId === claude ? "claudeAgent" : "codex",
+                  ),
+                  snapshot: { getSnapshot: Effect.succeed({} as ServerProvider) },
+                } as ProviderInstance),
+              listInstances: Effect.succeed([]),
+              listUnavailable: Effect.succeed([]),
+              streamChanges: Stream.empty,
+              subscribeChanges: Effect.never,
+            }),
+          ),
+          Layer.provide(
+            Layer.mock(ProjectStore.ProjectStoreV2)({
+              get: () =>
+                Effect.succeedSome({
+                  projectId: project,
+                  title: "Work",
+                  workspaceRoot: work,
+                  defaultModelSelection: null,
+                  defaultThreadEnvMode: null,
+                  hasCustomTitle: false,
+                  autoPull: false,
+                  faviconPath: null,
+                  projectIcon: null,
+                  scripts: [],
+                  trackedFolders: [],
+                  pinnedAt: null,
+                  archivedAt: null,
+                  createdAt: "2026-12-23T00:00:00.000Z",
+                  updatedAt: "2026-12-23T00:00:00.000Z",
+                  deletedAt: null,
+                }),
+            }),
+          ),
+        );
+      const now = yield* DateTime.now;
+      // A turn of the bot's thread on `instanceId`, through the real policy and sessions.
+      const configFor = (instanceId: ProviderInstanceId) =>
+        Effect.gen(function* () {
+          const selection = { instanceId, model: "m" } satisfies ModelSelection;
+          const threadId = ThreadId.make("thread-provider-session-manager-browser-access");
+          const thread: OrchestrationV2AppThread = {
+            createdBy: "user",
+            creationSource: "web",
+            id: threadId,
+            projectId: project,
+            title: "Review",
+            providerInstanceId: instanceId,
+            modelSelection: selection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            activeProviderThreadId: null,
+            lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+            forkedFrom: null,
+            createdAt: now,
+            updatedAt: now,
+            archivedAt: null,
+            settledOverride: null,
+            settledAt: null,
+            lastVisitedAt: null,
+            deletedAt: null,
+            botId,
+          };
+          const policy = yield* Effect.flatMap(RuntimePolicy.RuntimePolicyV2, (service) =>
+            service.resolve({ thread, modelSelection: selection }),
+          ).pipe(Effect.provide(realPolicy()));
+          const session = yield* runBrowserAccessScenario({
+            enableAgentBrowserAccess: false,
+            projectOverride: false,
+            botId,
+            policy,
+            botsLayer: Layer.mergeAll(
+              realBots(),
+              Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+            ),
+          });
+          return {
+            instructions: policy.bot?.instructions ?? "",
+            claude: claudeMcpQueryOverrides({ mcpSession: session, readOnlySandbox: false })
+              .sdkSettings?.skillOverrides,
+            codex: codexThreadRuntimeParams({
+              threadId,
+              mcpSession: session,
+              runtimePolicy: policy,
+            }).config["skills"],
+          };
+        });
+      const file = (dir: string) => path.join(home, dir, "skills", "review", "SKILL.md");
+      // Claude Code keeps ~/.claude's version, the rule's: nothing to turn off, nothing to add.
+      const onClaude = yield* configFor(claude);
+      assert.isUndefined(onClaude.claude);
+      assert.notInclude(onClaude.instructions, file(".agents"));
+      // Codex keeps its own; the shared one, which it would also load, goes off by its path.
+      const onCodex = yield* configFor(codex);
+      assert.deepStrictEqual(onCodex.codex, {
+        config: [{ path: file(".agents"), enabled: false }],
+      });
+      assert.notInclude(onCodex.instructions, file(".claude"));
+      // After a restart, the same.
+      assert.deepStrictEqual(yield* configFor(codex), onCodex);
+      // Back on Claude: the agent's switches follow the agent.
+      assert.deepStrictEqual(yield* configFor(claude), onClaude);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("ProviderSessionManagerV2 honors a project browser-access opt-out", () =>
