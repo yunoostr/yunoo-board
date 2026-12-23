@@ -817,6 +817,62 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("reads a listed skill with its files, and refuses a path it does not list", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* writeSkill(home, ".agents/skills", "design");
+      const dir = path.join(home, ".agents", "skills", "design");
+      yield* fs.makeDirectory(path.join(dir, "references"), { recursive: true });
+      yield* fs.writeFileString(path.join(dir, "references", "type.md"), "# Type");
+      yield* fs.writeFileString(path.join(dir, ".hidden"), "x");
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const read = yield* bots.readSkill({ path: path.join(dir, "SKILL.md"), projectRoots: [] });
+        assert.deepStrictEqual(read.files, ["SKILL.md", "references/type.md"]);
+        assert.strictEqual(read.text, "---\nname: design\n---\n");
+        assert.isFalse(read.truncated);
+        const refused = yield* bots
+          .readSkill({ path: path.join(dir, "references", "type.md"), projectRoots: [] })
+          .pipe(Effect.flip);
+        assert.strictEqual(refused._tag, "BotSkillRejectedError");
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("shares a bot's own skill and keeps it on, and lists a skill gone from disk", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const bot = yield* bots.create({ name: "Hugo", skills: ["gone"] });
+        const name = BotSkillName.make("plan");
+        yield* bots.createSkill({ id: bot.id, name, description: "Plans." });
+        yield* bots.shareSkill({ id: bot.id, name });
+        assert.isTrue(yield* fs.exists(path.join(home, ".agents", "skills", "plan", "SKILL.md")));
+        assert.isFalse(yield* fs.exists(path.join(yield* botFolder(bot.id), "skills", "plan")));
+        assert.deepStrictEqual((yield* bots.get(bot.id)).skills, ["gone", "plan"]);
+        const library = yield* bots.skillLibrary({ projectRoots: [] });
+        const plan = library.find((skill) => skill.name === "plan");
+        assert.deepStrictEqual(
+          plan?.versions.map((version) => version.origin),
+          ["agents"],
+        );
+        assert.deepStrictEqual(plan?.botIds, [bot.id]);
+        const gone = library.find((skill) => skill.name === "gone");
+        assert.deepStrictEqual(gone?.versions, []);
+        assert.deepStrictEqual(gone?.botIds, [bot.id]);
+        // A second share of the same name is refused: the shared one stays as it is.
+        yield* bots.createSkill({ id: bot.id, name, description: "Again." });
+        const again = yield* bots.shareSkill({ id: bot.id, name }).pipe(Effect.flip);
+        assert.strictEqual(again._tag, "BotSkillRejectedError");
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("lists 250 skills", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

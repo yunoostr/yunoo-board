@@ -152,6 +152,16 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsCreateSkill,
       concurrency,
     }),
+    setSkillCategory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:set-skill-category",
+      tag: WS_METHODS.botsSetSkillCategory,
+      concurrency,
+    }),
+    shareSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:share-skill",
+      tag: WS_METHODS.botsShareSkill,
+      concurrency,
+    }),
     importSkill: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:import-skill",
       tag: WS_METHODS.botsImportSkill,
@@ -200,6 +210,12 @@ export function createBotEnvironmentAtoms<R, E>(
       label: "environment-data:bots:skill-library",
       tag: WS_METHODS.botsSkillLibrary,
       refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
+    }),
+    /** A SKILL.md and its folder's files, read on every visit: it may change on disk between visits. */
+    skillContent: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:skill-content",
+      tag: WS_METHODS.botsReadSkill,
+      staleTimeMs: 0,
     }),
     /** `MEMORY.md` or one note, read on every visit: the bot writes them between visits. */
     memory: createEnvironmentRpcQueryAtomFamily(runtime, {

@@ -34,6 +34,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotDetails: () =>
     ({ data: { instructions: "", folder: "/home/me/.yunoo/bots/arthur" }, error: null }) as never,
   useBotSkills: () => ({ data: null, error: null }) as never,
+  useSkillLibrary: () => ({ data: null, error: null }) as never,
 }));
 
 vi.mock(import("~/state/primaryEnvironment"), async (importOriginal) => ({

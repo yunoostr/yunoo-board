@@ -1,0 +1,359 @@
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import {
+  type AtomCommandResult,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
+import {
+  BotSkillName,
+  SKILL_CATEGORIES,
+  type Bot,
+  type EnvironmentId,
+  type SkillLibraryEntry,
+} from "@yunoo/contracts";
+import { T, useGT, useLocale, useMessages, Var } from "gt-react";
+import * as Schema from "effect/Schema";
+import { AlertTriangleIcon, FileTextIcon, LockIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+
+import {
+  botEnvironment,
+  useBotLayouts,
+  useBotsOf,
+  useSkillContent,
+  useSkillLibrary,
+} from "~/state/bots";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { StillBotAvatar } from "../bots/BotAvatar";
+import { BotPicker } from "../catalog/BotPicker";
+import { CatalogColumns, CatalogPage, CatalogSection } from "../catalog/Catalog";
+import ChatMarkdown from "../ChatMarkdown";
+import { Button } from "../ui/button";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../ui/menu";
+import { AtelierBreadcrumb } from "./AtelierPage";
+import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
+import { useGiveSkill } from "./useGiveSkill";
+
+const NEAR = 4;
+const isSkillName = Schema.is(BotSkillName);
+const EMPTY_LAYOUT = { ungrouped: [], groups: [] };
+
+/** The SKILL.md without its header, which the page already shows as name and description. */
+const body = (text: string) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
+const folderOf = (file: string) =>
+  file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
+
+function Fact(props: { readonly label: ReactNode; readonly children: ReactNode }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{props.label}</div>
+      <div className="mt-1 text-sm leading-relaxed">{props.children}</div>
+    </div>
+  );
+}
+
+function SkillMenu(props: {
+  readonly skill: SkillLibraryEntry;
+  readonly environmentId: EnvironmentId;
+  readonly owner: Bot | undefined;
+  readonly onError: (message: string | null) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const categoryLabels = useCategoryLabels();
+  const setCategory = useAtomCommand(botEnvironment.setSkillCategory, { reportFailure: false });
+  const share = useAtomCommand(botEnvironment.shareSkill, { reportFailure: false });
+  const report = <E,>(result: AtomCommandResult<void, E>) =>
+    props.onError(
+      result._tag === "Success"
+        ? null
+        : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`),
+    );
+  const { owner } = props;
+  const name = props.skill.name;
+  return (
+    <Menu>
+      <MenuTrigger render={<Button size="icon" variant="ghost" aria-label={gt`More`} />}>
+        <MoreHorizontalIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        <MenuSub>
+          <MenuSubTrigger>{gt`Category`}</MenuSubTrigger>
+          <MenuSubPopup>
+            <MenuRadioGroup
+              value={props.skill.category}
+              onValueChange={async (value) => {
+                const category = SKILL_CATEGORIES.find((id) => id === value);
+                if (category === undefined) return;
+                report(
+                  await setCategory({
+                    environmentId: props.environmentId,
+                    input: { name, category },
+                  }),
+                );
+              }}
+            >
+              {SKILL_CATEGORIES.map((id) => (
+                <MenuRadioItem key={id} value={id}>
+                  {categoryLabels[id]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuSubPopup>
+        </MenuSub>
+        {owner !== undefined && isSkillName(name) ? (
+          <MenuItem
+            onClick={async () =>
+              report(
+                await share({ environmentId: props.environmentId, input: { id: owner.id, name } }),
+              )
+            }
+          >
+            {gt`Share with every bot`}
+          </MenuItem>
+        ) : null}
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+function SkillBody(props: {
+  readonly skill: SkillLibraryEntry;
+  readonly environmentId: EnvironmentId;
+  readonly bots: ReadonlyArray<Bot>;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const categoryLabels = useCategoryLabels();
+  const sourceLabels = useSourceLabels();
+  const { give, error: giveError } = useGiveSkill(props.environmentId);
+  const [menuError, setMenuError] = useState<string | null>(null);
+  const layout =
+    useBotLayouts().find((entry) => entry.environmentId === props.environmentId)?.layout ??
+    EMPTY_LAYOUT;
+  const library = useSkillLibrary(props.environmentId).data ?? [];
+  const { skill, bots } = props;
+  const first = skill.versions[0];
+  const content = useSkillContent(props.environmentId, first?.path ?? null);
+  const botsById = new Map(bots.map((bot) => [bot.id, bot]));
+  const owner = first?.botId === undefined ? undefined : botsById.get(first.botId);
+  const has = bots.filter((bot) => skill.botIds.includes(bot.id));
+  const near = library
+    .filter((other) => other.category === skill.category && other.name !== skill.name)
+    .slice(0, NEAR);
+  const error = giveError ?? menuError;
+  const writtenFor =
+    owner !== undefined
+      ? gt`${{ name: owner.name }} only`
+      : first === undefined
+        ? null
+        : first.origin === "agents"
+          ? gt`All your bots`
+          : (sourceLabels[
+              first.origin === "plugin" ? "claude" : (first.origin as keyof typeof sourceLabels)
+            ] ?? first.origin);
+  const addedAt = content.data?.addedAt;
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center gap-5 border-b pb-8">
+        <SkillIcon skill={skill} environmentId={props.environmentId} bots={botsById} large />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-3xl leading-tight font-semibold tracking-tight break-words">
+            {skill.name}
+          </h1>
+          {skill.description === "" ? null : (
+            <p className="mt-1 text-base text-muted-foreground">{skill.description}</p>
+          )}
+        </div>
+        <SkillMenu
+          skill={skill}
+          environmentId={props.environmentId}
+          owner={owner}
+          onError={setMenuError}
+        />
+      </div>
+      {error === null ? null : (
+        <p role="alert" className="pt-4 text-sm text-destructive-foreground">
+          {error}
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-10 pt-8 @4xl:grid-cols-[minmax(0,1fr)_220px] @4xl:gap-16">
+        <div className="flex min-w-0 flex-col gap-11">
+          {first === undefined ? (
+            <div className="flex items-center gap-3 rounded-xl border px-4 py-3">
+              <AlertTriangleIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
+              <span className="min-w-0 flex-1 text-sm">
+                <T>This skill is no longer on this computer. Its bots still have it on.</T>
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  for (const bot of has) void give(bot.id, skill.name, false);
+                }}
+              >
+                <T>Take it off its bots</T>
+              </Button>
+            </div>
+          ) : null}
+          <section>
+            <h2 className="mb-2 text-base font-semibold">
+              <T>My bots</T>
+            </h2>
+            {has.length === 0 ? (
+              <p className="border-b pt-1 pb-3 text-base text-muted-foreground">
+                <T>
+                  No bot has <Var>{skill.name}</Var> yet.
+                </T>
+              </p>
+            ) : (
+              <ul>
+                {has.map((bot) => (
+                  <li key={bot.id} className="flex items-center gap-3 border-b py-2.5">
+                    <StillBotAvatar environmentId={props.environmentId} bot={bot} size={30} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{bot.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {bot.role}
+                      </span>
+                    </span>
+                    {owner?.id === bot.id ? (
+                      <LockIcon
+                        aria-label={gt`Written for ${{ name: bot.name }}`}
+                        className="me-2 size-4 text-muted-foreground"
+                      />
+                    ) : (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost-muted"
+                        aria-label={gt`Take it off ${{ name: bot.name }}`}
+                        onClick={() => void give(bot.id, skill.name, false)}
+                      >
+                        <XIcon />
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {first === undefined || owner !== undefined ? null : (
+              <BotPicker
+                label={has.length === 0 ? gt`Give to a bot` : gt`Give to another bot`}
+                environmentId={props.environmentId}
+                bots={bots}
+                layout={layout}
+                has={skill.botIds}
+                onPick={(bot) => void give(bot.id, skill.name, true)}
+              />
+            )}
+          </section>
+          {first === undefined ? null : (
+            <section>
+              <h2 className="mb-2 text-base font-semibold">
+                <T>What it tells your bots</T>
+              </h2>
+              <div className="mt-3 rounded-2xl border bg-card/50 px-7 py-6">
+                {content.data === null ? (
+                  <p className="text-sm text-muted-foreground">{content.error ?? gt`Loading…`}</p>
+                ) : first.broken !== undefined && content.data.text === "" ? (
+                  <p className="text-sm text-muted-foreground">
+                    <T>This SKILL.md cannot be read.</T>
+                  </p>
+                ) : (
+                  <>
+                    <ChatMarkdown text={body(content.data.text)} cwd={folderOf(first.path)} />
+                    {content.data.truncated ? (
+                      <p className="mt-3 text-sm text-muted-foreground">
+                        <T>The rest of the file is too long to show here.</T>
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+        <aside className="grid grid-cols-2 gap-6 border-t pt-8 @4xl:flex @4xl:flex-col @4xl:border-t-0 @4xl:pt-1">
+          {writtenFor === null ? null : <Fact label={<T>Written for</T>}>{writtenFor}</Fact>}
+          {content.data === null || content.data.files.length === 0 ? null : (
+            <Fact label={<T>Files</T>}>
+              <ul className="flex flex-col gap-1">
+                {content.data.files.map((file) => (
+                  <li key={file} className="flex min-w-0 items-center gap-2">
+                    <FileTextIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{file}</span>
+                  </li>
+                ))}
+              </ul>
+            </Fact>
+          )}
+          <Fact label={<T>Category</T>}>
+            {categoryLabels[skill.category as keyof typeof categoryLabels] ?? skill.category}
+          </Fact>
+          {addedAt === undefined || addedAt === null ? null : (
+            <Fact label={<T>Added on</T>}>
+              {new Date(addedAt).toLocaleDateString(locale, { dateStyle: "long" })}
+            </Fact>
+          )}
+        </aside>
+      </div>
+      {near.length === 0 ? null : (
+        <div className="mt-16 border-t pt-10">
+          <CatalogSection title={<T>Related skills</T>}>
+            <CatalogColumns>
+              {near.map((other) => (
+                <SkillRow
+                  key={other.name}
+                  skill={other}
+                  environmentId={props.environmentId}
+                  bots={botsById}
+                  trailing={false}
+                />
+              ))}
+            </CatalogColumns>
+          </CatalogSection>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SkillPage(props: { readonly name: string }) {
+  const gt = useGT();
+  const environmentId = usePrimaryEnvironmentId();
+  const library = useSkillLibrary(environmentId);
+  const { bots } = useBotsOf(environmentId);
+  const skill = library.data?.find((entry) => entry.name === props.name);
+  return (
+    <CatalogPage
+      area="atelier"
+      breadcrumbLabel={gt`Atelier breadcrumb`}
+      breadcrumb={<AtelierBreadcrumb current={props.name} />}
+    >
+      {environmentId === null || library.data === null ? (
+        library.error === null ? null : (
+          <p className="text-sm text-destructive-foreground">{library.error}</p>
+        )
+      ) : skill === undefined ? (
+        <p className="text-sm text-muted-foreground">
+          <T>
+            No skill is named <Var>{props.name}</Var> on this computer.
+          </T>
+        </p>
+      ) : (
+        <SkillBody skill={skill} environmentId={environmentId} bots={bots} />
+      )}
+    </CatalogPage>
+  );
+}

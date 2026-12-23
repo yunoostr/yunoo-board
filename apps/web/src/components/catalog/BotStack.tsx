@@ -30,7 +30,10 @@ export function BotStack(props: {
           ) : null}
           <span className="flex -space-x-1">
             {shown.map((bot) => (
-              <span key={bot.id} className="rounded-full bg-background ring-2 ring-background">
+              <span
+                key={bot.id}
+                className="flex size-5 rounded-full bg-background ring-2 ring-background [&>*]:size-full"
+              >
                 <StillBotAvatar environmentId={props.environmentId} bot={bot} size={20} />
               </span>
             ))}

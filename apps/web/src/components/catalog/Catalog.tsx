@@ -171,19 +171,29 @@ export function CatalogColumns(props: { readonly children: ReadonlyArray<ReactNo
 /**
  * One frameless row: an icon, a name with an optional note, one line of description, and what sits
  * on the right edge. The rule under it starts below the text and stops at the column's last row.
+ * With `onOpen` the whole row opens; a control on the right edge stays its own target.
  */
 export function CatalogRow(props: {
   readonly icon: ReactNode;
-  readonly name: ReactNode;
+  readonly name: string;
   readonly note?: ReactNode;
   readonly description: ReactNode;
   readonly trailing?: ReactNode;
+  readonly onOpen?: () => void;
 }) {
   return (
-    <li className="flex list-none items-center gap-4 rounded-xl px-2">
-      <span className="shrink-0">{props.icon}</span>
+    <li className="relative flex list-none items-center gap-4 rounded-xl px-2 has-[>button:hover]:bg-accent/30">
+      {props.onOpen ? (
+        <button
+          type="button"
+          aria-label={props.name}
+          onClick={props.onOpen}
+          className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        />
+      ) : null}
+      <span className="pointer-events-none shrink-0">{props.icon}</span>
       <div className="flex min-w-0 flex-1 items-center gap-4 border-b py-3.5">
-        <div className="min-w-0 flex-1">
+        <div className="pointer-events-none min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate text-base font-medium">{props.name}</span>
             {props.note ? (
@@ -192,7 +202,7 @@ export function CatalogRow(props: {
           </div>
           <div className="truncate text-sm text-muted-foreground">{props.description}</div>
         </div>
-        {props.trailing}
+        <span className="relative">{props.trailing}</span>
       </div>
     </li>
   );
