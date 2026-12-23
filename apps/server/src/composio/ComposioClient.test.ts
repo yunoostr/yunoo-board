@@ -44,6 +44,7 @@ class FakeComposio {
   authConfigs: Array<string> = [];
   requests: Array<string> = [];
   deleted: Array<string> = [];
+  sessions: Array<object> = [];
   accounts: Array<RemoteAccount> = [
     { id: "ca_fake000001", status: "INITIALIZING", user_id: "env-a", toolkit: { slug: "notion" } },
     { id: "ca_fake000002", status: "ACTIVE", user_id: "env-a", toolkit: { slug: "github" } },
@@ -107,6 +108,32 @@ class FakeComposio {
           201,
           JSON.stringify({ ...body, expires_at: this.linkExpiry, redirect_url: this.linkUrl }),
         );
+      }
+      if (route === "GET /tools") {
+        const recordedTools = JSON.parse(recorded("tools-gmail"));
+        // Not from the recording: one of Composio's own tools, and one with no clear tag.
+        recordedTools.items.push(
+          { ...recordedTools.items[0], slug: "COMPOSIO_REMOTE_BASH_TOOL", tags: ["readOnlyHint"] },
+          { ...recordedTools.items[0], slug: "GMAIL_UNTAGGED", tags: ["important"] },
+        );
+        return reply(200, JSON.stringify(recordedTools));
+      }
+      if (route === "POST /tool_router/session") {
+        const raw = "body" in request.body ? request.body.body : undefined;
+        if (raw instanceof Uint8Array)
+          this.sessions.push(JSON.parse(new TextDecoder().decode(raw)));
+        return reply(201, JSON.stringify({ session_id: "trs_fake" }));
+      }
+      if (route === "POST /tool_router/session/trs_fake/execute") {
+        // Reconstructed from Composio's documentation: no recording of a successful call yet.
+        return reply(
+          200,
+          JSON.stringify({ data: { labels: ["INBOX"] }, successful: true, error: null }),
+        );
+      }
+      if (route === "DELETE /tool_router/session/trs_fake") {
+        this.deleted.push("trs_fake");
+        return reply(200, JSON.stringify({ session_id: "trs_fake", deleted: true }));
       }
       const match = /^(GET|DELETE) \/connected_accounts\/(.+)$/.exec(route);
       const found = match ? this.account(decodeURIComponent(match[2] ?? "")) : undefined;
@@ -416,5 +443,66 @@ it.effect("drops invisible and direction characters from names", () => {
   return Effect.gen(function* () {
     const apps = yield* (yield* ComposioClient.ComposioClient).apps;
     assert.strictEqual(apps[0]?.name, "Gmail");
+  }).pipe(Effect.provide(layer(fake)));
+});
+
+it.effect("hands bots an app's tools, read only when Composio says so, never its own", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const tools = yield* (yield* ComposioClient.ComposioClient).tools("gmail");
+    assert.deepStrictEqual(
+      tools.map((tool) => [tool.name, tool.kind]),
+      [
+        ["GMAIL_BATCH_DELETE_MESSAGES", "write"],
+        ["GMAIL_CREATE_EMAIL_DRAFT", "write"],
+        ["GMAIL_FETCH_EMAILS", "read"],
+        ["GMAIL_LIST_LABELS", "read"],
+        ["GMAIL_SEND_EMAIL", "write"],
+        ["GMAIL_UNTAGGED", "write"],
+      ],
+    );
+    assert.include(JSON.stringify(tools[2]?.parameters), "query");
+  }).pipe(Effect.provide(layer(fake)));
+});
+
+it.effect("runs a tool in a session limited to one app and one account", () => {
+  const fake = new FakeComposio();
+  fake.accounts.push({
+    id: "ca_gmail",
+    status: "ACTIVE",
+    user_id: "env-a",
+    toolkit: { slug: "gmail" },
+  });
+  return Effect.gen(function* () {
+    const composio = yield* ComposioClient.ComposioClient;
+    const input: Parameters<typeof composio.execute>[0] = {
+      accountId: "ca_gmail",
+      app: "gmail",
+      tool: "GMAIL_LIST_LABELS",
+      arguments: {},
+      access: "read",
+    } as const;
+    assert.deepStrictEqual(yield* composio.execute(input), { labels: ["INBOX"] });
+    assert.deepStrictEqual(fake.sessions, [
+      {
+        user_id: "env-a",
+        toolkits: { enable: ["gmail"] },
+        connected_accounts: { gmail: "ca_gmail" },
+        workbench: { enable: false },
+        manage_connections: { enable: false },
+        search: { enable: false },
+        tags: { disable: ["createHint", "updateHint", "destructiveHint"] },
+      },
+    ]);
+    assert.deepStrictEqual(fake.deleted, ["trs_fake"]);
+
+    const reason = (changes: Partial<typeof input>) =>
+      Effect.flip(composio.execute({ ...input, ...changes })).pipe(
+        Effect.map((error) => error.reason),
+      );
+    assert.strictEqual(yield* reason({ accountId: "ca_fake000004" }), "not-ours");
+    assert.strictEqual(yield* reason({ app: "notion" }), "not-ours");
+    assert.strictEqual(yield* reason({ tool: "COMPOSIO_REMOTE_BASH_TOOL" }), "refused");
+    assert.strictEqual(fake.sessions.length, 1);
   }).pipe(Effect.provide(layer(fake)));
 });

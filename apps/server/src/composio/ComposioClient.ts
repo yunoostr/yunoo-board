@@ -46,6 +46,18 @@ const DARK_LOGOS = new Set([
   "agentql",
 ]);
 
+const TOOLS_LIFETIME = Duration.days(1);
+// A tool's answer handed to a bot, at most this long once serialized.
+const MAX_RESULT_CHARS = 100_000;
+// Tools Composio tags wrongly, sorted by hand; they win over Composio's tags. The name says it
+// creates something.
+const KIND_OVERRIDES: Record<string, "read" | "write"> = { NOTION_CREATE_VIEW_QUERY: "write" };
+// Never handed to a bot: Composio's own tools (proxy, remote workbench and shell, connection
+// management) and any tool that runs code.
+const FORBIDDEN_TOOL =
+  /^COMPOSIO_|(^|_)(PROXY|BASH|SHELL|WORKBENCH|SANDBOX)(_|$)|_(RUN|EXECUTE)_(CODE|SCRIPT|COMMAND)/;
+const WRITE_HINTS = ["createHint", "updateHint", "destructiveHint"];
+
 /** How an app connects: Composio's own app, the user's app, an API key, or nothing. */
 export type ComposioConnection = "managed" | "own-app" | "key" | "none";
 
@@ -85,6 +97,15 @@ export const ComposioAccount = Schema.Struct({
 });
 export type ComposioAccount = typeof ComposioAccount.Type;
 
+/** One tool of an app, as a bot sees it: whether it only reads, and the shape of its arguments. */
+export interface ComposioTool {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+  readonly kind: "read" | "write";
+  readonly parameters: Schema.Json;
+}
+
 export interface ComposioLink {
   readonly accountId: string;
   /** Opened in the user's browser; an https link on Composio's host. */
@@ -102,6 +123,7 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
     "not-ours",
     "not-connectable",
     "abandoned",
+    "refused",
     "unavailable",
   ]),
   status: Schema.optional(Schema.Number),
@@ -125,6 +147,8 @@ export class ComposioError extends Schema.TaggedError<ComposioError>()("Composio
         return "This app cannot be connected through Composio's own app.";
       case "abandoned":
         return "The connection was not finished in time.";
+      case "refused":
+        return "Composio refused this tool for this account.";
       case "unavailable":
         return `Composio could not be reached${this.status === undefined ? "" : ` (HTTP ${this.status})`}.`;
     }
@@ -150,6 +174,20 @@ export class ComposioClient extends Context.Service<
     readonly awaitConnected: (link: ComposioLink) => Effect.Effect<ComposioAccount, ComposioError>;
     /** Deletes one of this environment's accounts, read again at Composio first. */
     readonly disconnect: (accountId: string) => Effect.Effect<void, ComposioError>;
+    /** An app's tools a bot may ever call, read once a day. Never Composio's own or code-running ones. */
+    readonly tools: (app: string) => Effect.Effect<ReadonlyArray<ComposioTool>, ComposioError>;
+    /**
+     * Runs one tool on one of this environment's accounts, in a Composio session limited to that
+     * app and account, and, for `read`, to tools that change nothing: a second barrier behind
+     * Yunoo's own check.
+     */
+    readonly execute: (input: {
+      readonly accountId: string;
+      readonly app: string;
+      readonly tool: string;
+      readonly arguments: Schema.Json;
+      readonly access: "read" | "write";
+    }) => Effect.Effect<Schema.Json, ComposioError>;
   }
 >()("yunoo/composio/ComposioClient") {}
 
@@ -186,6 +224,16 @@ const Link = Schema.Struct({
   expires_at: Schema.String,
   connected_account_id: Schema.String,
 });
+const RemoteTool = Schema.Struct({
+  slug: Schema.String,
+  name: Schema.String,
+  description: Schema.String,
+  tags: Schema.Array(Schema.String),
+  input_parameters: Schema.Json,
+});
+const Session = Schema.Struct({ session_id: Schema.String });
+const Executed = Schema.Struct({ data: Schema.optional(Schema.Json) });
+
 const ApiError = Schema.Struct({
   error: Schema.Struct({ code: Schema.Number, status: Schema.Number }),
 });
@@ -204,10 +252,18 @@ const SavedJson = Schema.fromJsonString(Saved);
 const decodeSaved = Schema.decodeEffect(SavedJson);
 const encodeSaved = Schema.encodeEffect(SavedJson);
 const isComposioError = Schema.is(ComposioError);
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 const EMPTY: Saved = { keyHash: "", apps: [], appsReadAt: 0, accounts: [], pending: [] };
 /** The saved state for this key: another key's apps and accounts are dropped, pending ones kept. */
 const forKey = (current: Saved, keyHash: string): Saved =>
   current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
+
+/** Read only when Composio says so and says nothing of a change; anything unclear writes. */
+const kindOf = (tool: typeof RemoteTool.Type): "read" | "write" =>
+  KIND_OVERRIDES[tool.slug] ??
+  (tool.tags.includes("readOnlyHint") && !tool.tags.some((tag) => WRITE_HINTS.includes(tag))
+    ? "read"
+    : "write");
 
 const OAUTH = new Set(["OAUTH1", "OAUTH2"]);
 const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {
@@ -327,13 +383,15 @@ const make = Effect.gen(function* () {
       reason:
         response.status === 401 || code === 801
           ? "rejected-key"
-          : code === 812
-            ? "missing-permission"
-            : response.status === 429
-              ? "limit"
-              : response.status === 404
-                ? "not-found"
-                : "unavailable",
+          : code === 4328
+            ? "refused"
+            : code === 812
+              ? "missing-permission"
+              : response.status === 429
+                ? "limit"
+                : response.status === 404
+                  ? "not-found"
+                  : "unavailable",
       status: response.status,
     });
   });
@@ -590,7 +648,77 @@ const make = Effect.gen(function* () {
     { discard: true },
   ).pipe(Effect.forkScoped);
 
-  return ComposioClient.of({ apps, accounts, connect, awaitConnected, disconnect });
+  const toolLists = new Map<
+    string,
+    { readonly at: number; readonly tools: ReadonlyArray<ComposioTool> }
+  >();
+  const tools = Effect.fn("ComposioClient.tools")(function* (app: string) {
+    const now = yield* Clock.currentTimeMillis;
+    const cached = toolLists.get(app);
+    if (cached && now - cached.at < Duration.toMillis(TOOLS_LIFETIME)) return cached.tools;
+    const remote = yield* readAll(RemoteTool, "/tools", { toolkit_slug: app });
+    const fresh = remote
+      .filter((tool) => !FORBIDDEN_TOOL.test(tool.slug))
+      .map((tool): ComposioTool => ({
+        name: tool.slug,
+        title: plain(tool.name, 100),
+        description: plain(tool.description, 1000),
+        kind: kindOf(tool),
+        parameters: tool.input_parameters,
+      }));
+    toolLists.set(app, { at: now, tools: fresh });
+    return fresh;
+  });
+
+  const execute = Effect.fn("ComposioClient.execute")(function* (input: {
+    readonly accountId: string;
+    readonly app: string;
+    readonly tool: string;
+    readonly arguments: Schema.Json;
+    readonly access: "read" | "write";
+  }) {
+    if (FORBIDDEN_TOOL.test(input.tool)) return yield* new ComposioError({ reason: "refused" });
+    const account = yield* ours(input.accountId);
+    if (account.toolkit.slug !== input.app) return yield* new ComposioError({ reason: "not-ours" });
+    // Only this app, only this account; no workbench, no connection management, no search; and
+    // for reading, Composio itself refuses anything tagged as a change.
+    const session = yield* read(
+      Session,
+      HttpClientRequest.post(`${BASE_URL}/tool_router/session`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({
+          user_id: userId,
+          toolkits: { enable: [input.app] },
+          connected_accounts: { [input.app]: input.accountId },
+          workbench: { enable: false },
+          manage_connections: { enable: false },
+          search: { enable: false },
+          ...(input.access === "read" ? { tags: { disable: WRITE_HINTS } } : {}),
+        }),
+      ),
+    );
+    const sessionUrl = `${BASE_URL}/tool_router/session/${encodeURIComponent(session.session_id)}`;
+    const executed = yield* read(
+      Executed,
+      HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
+      ),
+    ).pipe(Effect.ensuring(Effect.ignore(send(HttpClientRequest.delete(sessionUrl)))));
+    const data = executed.data ?? null;
+    const text = yield* encodeJson(data).pipe(Effect.orElseSucceed(() => ""));
+    return text.length <= MAX_RESULT_CHARS
+      ? data
+      : { truncated: true, text: text.slice(0, MAX_RESULT_CHARS) };
+  });
+
+  return ComposioClient.of({
+    apps,
+    accounts,
+    connect,
+    awaitConnected,
+    disconnect,
+    tools,
+    execute,
+  });
 });
 
 export const layer = Layer.effect(ComposioClient, make);
