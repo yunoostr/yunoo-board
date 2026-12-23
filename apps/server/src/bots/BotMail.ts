@@ -164,6 +164,16 @@ export class BotMail extends Context.Service<
       readonly parentThreadId: ThreadId;
       readonly threadId: ThreadId;
     }) => Effect.Effect<void, BotMailError>;
+    /**
+     * The bots that wrote into a thread, each with the thread it wrote from: who asked this thread
+     * to act, for the rights a thread's bot may use on an app.
+     */
+    readonly sendersInto: (
+      threadId: ThreadId,
+    ) => Effect.Effect<
+      ReadonlyArray<{ readonly botId: string; readonly threadId: ThreadId }>,
+      BotMailError
+    >;
     /** The owner's answer to an exchange held at its limit, or at its chain's. */
     readonly decide: (
       input: BotExchangeDecisionInput,
@@ -500,6 +510,12 @@ const make = Effect.gen(function* () {
       Effect.map((found) => found[0]?.id ?? exchangeId),
       Effect.mapError(storageError),
     );
+
+  const sendersInto: BotMail["Service"]["sendersInto"] = (threadId) =>
+    sql<{ readonly botId: string; readonly threadId: ThreadId }>`
+      SELECT DISTINCT from_bot_id AS "botId", from_thread_id AS "threadId" FROM bot_messages
+      WHERE to_thread_id = ${threadId}
+    `.pipe(Effect.mapError(storageError));
 
   const inheritChain: BotMail["Service"]["inheritChain"] = Effect.fn("BotMail.inheritChain")(
     function* ({ parentThreadId, threadId }) {
@@ -1008,6 +1024,7 @@ const make = Effect.gen(function* () {
   );
 
   return BotMail.of({
+    sendersInto,
     send,
     get,
     events,

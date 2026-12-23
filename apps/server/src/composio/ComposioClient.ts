@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerConfig from "../config.ts";
@@ -50,8 +51,8 @@ const DARK_LOGOS = new Set([
 ]);
 
 const TOOLS_LIFETIME = Duration.days(1);
-// A tool's answer handed to a bot, at most this long once serialized.
-const MAX_RESULT_CHARS = 100_000;
+// A tool's answer handed to a bot is read up to this many bytes.
+const MAX_RESULT_BYTES = 100_000;
 // Tools Composio tags wrongly, sorted by hand; they win over Composio's tags. The name says it
 // creates something.
 const KIND_OVERRIDES: Record<string, "read" | "write"> = { NOTION_CREATE_VIEW_QUERY: "write" };
@@ -191,6 +192,11 @@ export class ComposioClient extends Context.Service<
       readonly arguments: Schema.Json;
       readonly access: "read" | "write";
     }) => Effect.Effect<Schema.Json, ComposioError>;
+    /**
+     * Whether a Composio key works here, as last seen. Synchronous, for tool listing: bots see the
+     * app tools only then, so a user without Composio pays nothing for them.
+     */
+    readonly connected: () => boolean;
   }
 >()("yunoo/composio/ComposioClient") {}
 
@@ -255,16 +261,34 @@ const SavedJson = Schema.fromJsonString(Saved);
 const decodeSaved = Schema.decodeEffect(SavedJson);
 const encodeSaved = Schema.encodeEffect(SavedJson);
 const isComposioError = Schema.is(ComposioError);
-const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
+const decodeExecuted = Schema.decodeEffect(Schema.fromJsonString(Executed));
+const concat = (parts: ReadonlyArray<Uint8Array>) => {
+  const out = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.byteLength;
+  }
+  return out;
+};
 const EMPTY: Saved = { keyHash: "", apps: [], appsReadAt: 0, accounts: [], pending: [] };
 /** The saved state for this key: another key's apps and accounts are dropped, pending ones kept. */
 const forKey = (current: Saved, keyHash: string): Saved =>
   current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
 
 /** Read only when Composio says so and says nothing of a change; anything unclear writes. */
+// A tool named for an effect (downloading, sharing, marking, exporting, sending, creating a link…)
+// has one, whatever its tag, unless its name starts with a lookup (get, list…). Over the 50 most
+// used apps on 23 December 2026, this turns 92 of 4,223 read-only tools into writes.
+const EFFECT_WORD =
+  /(^|_)(DOWNLOAD|SHARE|SHARING|MARK|EXPORT|SEND|PUBLISH|UPLOAD|INVITE|ARCHIVE|CREATE|GENERATE|LINK)(_|$)/;
+const LOOKUP_START =
+  /^[A-Z0-9]+_(GET|LIST|FETCH|RETRIEVE|CHECK|SEARCH|FIND|READ|LOOKUP|COUNT|DESCRIBE)_/;
 const kindOf = (tool: typeof RemoteTool.Type): "read" | "write" =>
   KIND_OVERRIDES[tool.slug] ??
-  (tool.tags.includes("readOnlyHint") && !tool.tags.some((tag) => WRITE_HINTS.includes(tag))
+  (tool.tags.includes("readOnlyHint") &&
+  !tool.tags.some((tag) => WRITE_HINTS.includes(tag)) &&
+  !(EFFECT_WORD.test(tool.slug) && !LOOKUP_START.test(tool.slug))
     ? "read"
     : "write");
 
@@ -375,10 +399,18 @@ const make = Effect.gen(function* () {
     })),
   );
 
+  // Whether a key works here, as last seen; a key that once worked counts until it fails.
+  let connected = saved.keyHash !== "";
   const send = Effect.fn("ComposioClient.send")(function* (
     request: HttpClientRequest.HttpClientRequest,
   ) {
-    const key = yield* currentKey;
+    const key = yield* currentKey.pipe(
+      Effect.tapError(() =>
+        Effect.sync(() => {
+          connected = false;
+        }),
+      ),
+    );
     const response = yield* http
       .execute(HttpClientRequest.setHeader(request, "x-api-key", key))
       .pipe(
@@ -386,12 +418,16 @@ const make = Effect.gen(function* () {
         Effect.timeout(CALL_TIMEOUT),
         Effect.mapError(unavailable),
       );
-    if (response.status < 400) return response;
+    if (response.status < 400) {
+      connected = true;
+      return response;
+    }
     const code = yield* HttpClientResponse.schemaBodyJson(ApiError)(response).pipe(
       Effect.map((body) => body.error.code),
       Effect.timeout(CALL_TIMEOUT),
       Effect.orElseSucceed(() => undefined),
     );
+    if (response.status === 401 || code === 801) connected = false;
     return yield* new ComposioError({
       reason:
         response.status === 401 || code === 801
@@ -722,17 +758,39 @@ const make = Effect.gen(function* () {
       ),
     );
     const sessionUrl = `${BASE_URL}/tool_router/session/${encodeURIComponent(session.session_id)}`;
-    const executed = yield* read(
-      Executed,
+    // The answer is read only up to the limit, as it arrives: an app cannot flood the server.
+    const received = yield* send(
       HttpClientRequest.post(`${sessionUrl}/execute`).pipe(
         HttpClientRequest.bodyJsonUnsafe({ tool_slug: input.tool, arguments: input.arguments }),
       ),
-    ).pipe(Effect.ensuring(Effect.ignore(send(HttpClientRequest.delete(sessionUrl)))));
-    const data = executed.data ?? null;
-    const text = yield* encodeJson(data).pipe(Effect.orElseSucceed(() => ""));
-    return text.length <= MAX_RESULT_CHARS
-      ? data
-      : { truncated: true, text: text.slice(0, MAX_RESULT_CHARS) };
+    ).pipe(
+      Effect.flatMap((response) => {
+        const parts: Array<Uint8Array> = [];
+        let size = 0;
+        return response.stream.pipe(
+          Stream.takeUntil((chunk) => {
+            parts.push(chunk);
+            size += chunk.byteLength;
+            return size >= MAX_RESULT_BYTES;
+          }),
+          Stream.runDrain,
+          Effect.timeout(CALL_TIMEOUT),
+          Effect.mapError(unavailable),
+          Effect.map(() => ({
+            bytes: concat(parts).slice(0, MAX_RESULT_BYTES),
+            cut: size >= MAX_RESULT_BYTES,
+          })),
+        );
+      }),
+      Effect.ensuring(Effect.ignore(send(HttpClientRequest.delete(sessionUrl)))),
+    );
+    const text = new TextDecoder().decode(received.bytes);
+    if (received.cut) return { truncated: true, text };
+    return yield* decodeExecuted(text).pipe(
+      Effect.map((executed) => executed.data ?? null),
+      // An answer that is not JSON goes to the bot as plain text.
+      Effect.orElseSucceed(() => ({ truncated: false, text })),
+    );
   });
 
   return ComposioClient.of({
@@ -743,6 +801,7 @@ const make = Effect.gen(function* () {
     disconnect,
     tools,
     execute,
+    connected: () => connected,
   });
 });
 

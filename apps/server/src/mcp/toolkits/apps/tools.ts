@@ -3,6 +3,8 @@ import * as Digest from "effect/crypto/Digest";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import * as BotMail from "../../../bots/BotMail.ts";
+import * as Bots from "../../../bots/Bots.ts";
 import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -13,6 +15,8 @@ const dependencies = [
   ThreadManagementService.ThreadManagementService,
   ComposioClient.ComposioClient,
   BotAppAccess.BotAppAccess,
+  BotMail.BotMail,
+  Bots.Bots,
   Digest.Digest,
 ];
 
@@ -54,7 +58,7 @@ const AppsToolsTool = Tool.make("apps_tools", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenUnlessBotThread);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenUnlessBotThreadWithApps);
 
 const AppsCallTool = Tool.make("apps_call", {
   description:
@@ -76,6 +80,6 @@ const AppsCallTool = Tool.make("apps_call", {
   .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, false)
   .annotate(Tool.OpenWorld, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenUnlessBotThread);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenUnlessBotThreadWithApps);
 
 export const AppsToolkit = Toolkit.make(AppsToolsTool, AppsCallTool);

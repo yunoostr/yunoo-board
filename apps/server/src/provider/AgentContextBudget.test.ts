@@ -71,7 +71,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 const toolHandlerServices = Layer.mergeAll(
   Layer.mock(Bots)({}),
   Layer.mock(BotAppAccess)({}),
-  Layer.mock(ComposioClient)({}),
+  Layer.mock(ComposioClient)({ connected: () => false }),
   Layer.mock(BotMail)({}),
   Layer.mock(YunooIssues)({}),
   Layer.mock(AssetSigner)({}),

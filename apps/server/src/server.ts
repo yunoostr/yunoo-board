@@ -100,6 +100,7 @@ import * as BotAppAccess from "./composio/BotAppAccess.ts";
 import * as ComposioClient from "./composio/ComposioClient.ts";
 import * as ComposioKeyStore from "./composio/ComposioKeyStore.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
+import * as McpInvocationContext from "./mcp/McpInvocationContext.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
@@ -893,10 +894,18 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   McpHttpServer.layer.pipe(
-    // Bots reach their apps only through the gateway's apps tools, which check their rights.
+    // Bots reach their apps only through the gateway's apps tools, which check their rights and
+    // show only once Composio works here.
     Layer.provide(
-      Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
-        Layer.provide(ComposioKeyStore.layer),
+      Layer.effect(
+        McpInvocationContext.AppsAvailable,
+        ComposioClient.ComposioClient.pipe(Effect.map((client) => client.connected)),
+      ).pipe(
+        Layer.provideMerge(
+          Layer.mergeAll(ComposioClient.layer, BotAppAccess.layer).pipe(
+            Layer.provide(ComposioKeyStore.layer),
+          ),
+        ),
       ),
     ),
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),

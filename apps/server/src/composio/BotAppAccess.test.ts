@@ -1,9 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { BotId, BotNotFoundError, ThreadId } from "@yunoo/contracts";
+import { BotId, ThreadId } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -13,15 +14,10 @@ import * as BotAppAccess from "./BotAppAccess.ts";
 
 const HUGO = BotId.make("hugo");
 
-/** Bots by id and when they were made: changing a date stands for deleting and remaking the bot. */
-const made = new Map<string, string>();
+/** Bots that exist; the rights' life with their bot is tested with the real ones in the apps toolkit. */
 const bots = Layer.mock(Bots.Bots)({
-  get: (id) => {
-    const createdAt = made.get(id);
-    return createdAt === undefined
-      ? Effect.fail(new BotNotFoundError({ id }))
-      : Effect.succeed({ createdAt } as never);
-  },
+  get: () => Effect.succeed({} as never),
+  events: Stream.empty,
 });
 
 const layer = BotAppAccess.layer.pipe(
@@ -31,23 +27,14 @@ const layer = BotAppAccess.layer.pipe(
   Layer.provideMerge(NodeServices.layer),
 );
 
-it.effect("keeps a bot's rights for that bot only, never for one remade under its name", () =>
+it.effect("keeps a bot's rights per account, at the level last set", () =>
   Effect.gen(function* () {
     const access = yield* BotAppAccess.BotAppAccess;
-    made.set("hugo", "2026-12-01T00:00:00.000Z");
     yield* access.set(HUGO, "ca_gmail_1", "read");
     yield* access.set(HUGO, "ca_gmail_1", "write");
     yield* access.set(HUGO, "ca_notion_1", "read");
     yield* access.set(HUGO, "ca_notion_1", "none");
     assert.deepStrictEqual([...(yield* access.of(HUGO))], [["ca_gmail_1", "write"]]);
-
-    // Deleted, then made again under the same name: it starts with nothing.
-    made.set("hugo", "2026-12-23T00:00:00.000Z");
-    assert.strictEqual((yield* access.of(HUGO)).size, 0);
-    made.delete("hugo");
-    assert.strictEqual((yield* access.of(HUGO)).size, 0);
-    const sql = yield* SqlClient.SqlClient;
-    assert.deepStrictEqual(yield* sql`SELECT * FROM bot_app_access`, []);
   }).pipe(Effect.provide(layer)),
 );
 

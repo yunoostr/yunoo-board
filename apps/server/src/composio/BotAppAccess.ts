@@ -7,6 +7,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
@@ -45,7 +46,7 @@ const HISTORY = Duration.days(30);
 export class BotAppAccess extends Context.Service<
   BotAppAccess,
   {
-    /** The accounts the bot may use. Rights of a deleted bot, or of an earlier bot of that name, are dropped. */
+    /** The accounts the bot may use, for its current generation only. */
     readonly of: (botId: BotId) => Effect.Effect<ReadonlyMap<string, AppAccess>, BotAppAccessError>;
     readonly set: (
       botId: BotId,
@@ -61,7 +62,6 @@ export class BotAppAccess extends Context.Service<
 const Row = Schema.Struct({
   account_id: Schema.String,
   access: Schema.Literals(["read", "write"]),
-  bot_created_at: Schema.String,
 });
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 
@@ -74,30 +74,46 @@ const make = Effect.gen(function* () {
     Effect.map((millis) => DateTime.formatIso(DateTime.makeUnsafe(millis))),
   );
 
-  /** When the bot was made, or nothing for a bot that no longer exists. */
-  const madeAt = (botId: BotId) =>
-    bots.get(botId).pipe(
-      Effect.map((details): string | null => details.createdAt),
-      Effect.catchTags({ BotNotFoundError: () => Effect.succeed(null) }),
-      Effect.mapError(failed),
-    );
+  const pruneExcept = (kept: ReadonlyArray<string>) =>
+    kept.length === 0
+      ? sql`DELETE FROM bot_generations`
+      : sql`DELETE FROM bot_generations WHERE bot_id NOT IN ${sql.in(kept)}`;
+
+  // A deleted bot loses its generation, and with it its rights. The list each subscription starts
+  // with also clears bots deleted while the server was stopped. Nothing is read from a bot's folder.
+  yield* bots.events.pipe(
+    Stream.runForEach((event) =>
+      event.type === "removed"
+        ? sql`DELETE FROM bot_generations WHERE bot_id = ${event.id}`
+        : event.type === "snapshot"
+          ? pruneExcept([
+              ...event.list.bots.map((entry) => entry.id),
+              // A bot whose file does not load still exists: its rights wait for it.
+              ...event.list.broken.map((entry) => entry.id),
+            ])
+          : Effect.void,
+    ),
+    Effect.ignore,
+    Effect.forkScoped,
+  );
 
   const of = Effect.fn("BotAppAccess.of")(function* (botId: BotId) {
     const rows = yield* sql`
-      SELECT account_id, access, bot_created_at FROM bot_app_access WHERE bot_id = ${botId}
-    `.pipe(Effect.flatMap(decodeRows), Effect.mapError(failed));
+        SELECT a.account_id, a.access FROM bot_app_access a
+        JOIN bot_generations g ON g.bot_id = a.bot_id AND g.generation = a.generation
+        WHERE a.bot_id = ${botId}
+      `.pipe(Effect.flatMap(decodeRows));
     if (rows.length === 0) return new Map<string, AppAccess>();
-    const createdAt = yield* madeAt(botId);
-    const live = rows.filter((row) => row.bot_created_at === createdAt);
-    if (live.length < rows.length) {
-      // Left by a bot that is gone, or by an earlier bot of the same name.
-      yield* sql`
-        DELETE FROM bot_app_access
-        WHERE bot_id = ${botId} AND (${createdAt} IS NULL OR bot_created_at != ${createdAt})
-      `.pipe(Effect.mapError(failed));
+    // A bot deleted before its removal was seen keeps nothing either.
+    const exists = yield* bots
+      .get(botId)
+      .pipe(Effect.as(true), Effect.catchTags({ BotNotFoundError: () => Effect.succeed(false) }));
+    if (!exists) {
+      yield* sql`DELETE FROM bot_generations WHERE bot_id = ${botId}`;
+      return new Map<string, AppAccess>();
     }
-    return new Map(live.map((row) => [row.account_id, row.access] as const));
-  });
+    return new Map(rows.map((row) => [row.account_id, row.access] as const));
+  }, Effect.mapError(failed));
 
   const set = Effect.fn("BotAppAccess.set")(function* (
     botId: BotId,
@@ -110,14 +126,21 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.mapError(failed));
       return;
     }
-    const createdAt = yield* madeAt(botId);
-    if (createdAt === null) return yield* failed("no such bot");
+    // Only a bot that exists gets a right; its first one starts its generation.
+    yield* bots.get(botId).pipe(Effect.mapError(failed));
     const at = yield* now;
+    const generation = yield* random.uuidV4().pipe(Effect.mapError(failed));
     yield* sql`
-      INSERT INTO bot_app_access (bot_id, bot_created_at, account_id, access, granted_at)
-      VALUES (${botId}, ${createdAt}, ${accountId}, ${access}, ${at})
+      INSERT INTO bot_generations (bot_id, generation, created_at)
+      VALUES (${botId}, ${generation}, ${at})
+      ON CONFLICT (bot_id) DO NOTHING
+    `.pipe(Effect.mapError(failed));
+    yield* sql`
+      INSERT INTO bot_app_access (bot_id, generation, account_id, access, granted_at)
+      SELECT ${botId}, generation, ${accountId}, ${access}, ${at}
+      FROM bot_generations WHERE bot_id = ${botId}
       ON CONFLICT (bot_id, account_id) DO UPDATE SET
-        bot_created_at = excluded.bot_created_at,
+        generation = excluded.generation,
         access = excluded.access,
         granted_at = excluded.granted_at
     `.pipe(Effect.mapError(failed));

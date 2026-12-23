@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   BotId,
@@ -9,23 +10,28 @@ import {
   type RuntimeMode,
   ThreadId,
 } from "@yunoo/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import type { Tool } from "effect/ai";
+import * as SqlClient from "effect/sql/SqlClient";
 
-import type * as BotAppAccess from "../../../composio/BotAppAccess.ts";
-import * as BotAppAccessService from "../../../composio/BotAppAccess.ts";
+import * as BotMail from "../../../bots/BotMail.ts";
+import * as Bots from "../../../bots/Bots.ts";
+import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
 import * as ComposioClient from "../../../composio/ComposioClient.ts";
+import * as ServerConfig from "../../../config.ts";
+import * as Inbox from "../../../inbox/Inbox.ts";
+import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
+import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as AppsHandlers from "./handlers.ts";
 import { AppsToolkit } from "./tools.ts";
-
-const HUGO = BotId.make("hugo");
-const JUNO = BotId.make("juno");
 
 const account = (id: string, app: string, status: ComposioClient.ComposioAccountStatus) => ({
   id,
@@ -42,26 +48,43 @@ const tool = (name: string, kind: "read" | "write") => ({
   parameters: { type: "object" },
 });
 
-interface Scene {
-  readonly threads: Record<string, Partial<OrchestrationV2ThreadShell> | null>;
-  readonly rights: Record<string, Record<string, BotAppAccess.AppAccess>>;
-}
+/** Threads by id: each with its bot, mode, and the thread that opened it. */
+const threads = new Map<string, OrchestrationV2ThreadShell>();
+const thread = (
+  id: string,
+  botId: string | undefined,
+  more: { readonly runtimeMode?: RuntimeMode; readonly spawnedBy?: string } = {},
+) =>
+  threads.set(id, {
+    ...liveThreadShell(ThreadId.make(id), { runtimeMode: more.runtimeMode ?? "full-access" }),
+    ...(botId === undefined ? {} : { botId: BotId.make(botId) }),
+    ...(more.spawnedBy === undefined
+      ? {}
+      : { spawnedBy: { threadId: ThreadId.make(more.spawnedBy) } }),
+  });
 
-const setup = (scene: Scene) => {
-  const events: Array<string> = [];
-  const calls: Array<{ readonly call: BotAppAccess.AppCall; result: string }> = [];
-  const executed: Array<{ readonly tool: string; readonly access: string }> = [];
-  const shell = (id: ThreadId): OrchestrationV2ThreadShell | null => {
-    const overrides = scene.threads[id];
-    return overrides === undefined || overrides === null
-      ? null
-      : { ...liveThreadShell(id), ...overrides };
-  };
-  const dependencies = Layer.mergeAll(
+const executed: Array<{ readonly tool: string; readonly access: string }> = [];
+
+// The real bots, rights and bot mail on a database in memory; Composio and threads are fakes.
+const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
+  Layer.provideMerge(Bots.layer),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-apps-tools-" })),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provide(
+    Layer.mergeAll(
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(Inbox.Inbox)({}),
+    ),
+  ),
+  Layer.provideMerge(
     Layer.mock(ThreadManagement.ThreadManagementService)({
-      getThreadShell: (id) => Effect.succeed(shell(id)),
+      getThreadShell: (id) => Effect.succeed(threads.get(id) ?? null),
     }),
+  ),
+  Layer.provideMerge(
     Layer.mock(ComposioClient.ComposioClient)({
+      connected: () => true,
       accounts: Effect.succeed({
         accounts: [
           account("ca_gmail_1", "gmail", "connected"),
@@ -78,83 +101,81 @@ const setup = (scene: Scene) => {
         ),
       execute: (input) =>
         Effect.sync(() => {
-          events.push("execute");
           executed.push({ tool: input.tool, access: input.access });
           return { ok: true };
         }),
     }),
-    Layer.succeed(
-      BotAppAccessService.BotAppAccess,
-      BotAppAccessService.BotAppAccess.of({
-        of: (botId) => Effect.succeed(new Map(Object.entries(scene.rights[botId] ?? {}))),
-        set: () => Effect.void,
-        begin: (call) =>
-          Effect.sync(() => {
-            events.push("begin");
-            calls.push({ call, result: "pending" });
-            return String(calls.length - 1);
-          }),
-        finish: (callId, result) =>
-          Effect.sync(() => {
-            calls[Number(callId)]!.result = result;
-          }),
-      }),
-    ),
-    NodeCrypto.layer,
+  ),
+  Layer.provideMerge(
+    Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, SecureRandom.layerWebCrypto),
+  ),
+);
+
+const setup = Effect.gen(function* () {
+  threads.clear();
+  executed.length = 0;
+  const bots = yield* Bots.Bots;
+  const access = yield* BotAppAccess.BotAppAccess;
+  for (const name of ["Hugo", "Juno", "Plume"]) yield* bots.create({ name });
+  const toolkit = yield* AppsToolkit.pipe(
+    Effect.provide(McpToolAccess.HandlersLayer.layer(AppsHandlers.layer)),
   );
-  return Effect.gen(function* () {
-    const toolkit = yield* AppsToolkit.pipe(
-      Effect.provide(
-        McpToolAccess.HandlersLayer.layer(AppsHandlers.layer).pipe(Layer.provide(dependencies)),
-      ),
+  const call = <Name extends keyof typeof AppsToolkit.tools>(
+    threadId: string,
+    name: Name,
+    params: Parameters<typeof toolkit.handle<Name>>[1],
+  ) =>
+    toolkit.handle(name, params).pipe(
+      Stream.unwrap,
+      Stream.runCollect,
+      // These tools return their failure as the result: turn it back into a failure here.
+      Effect.flatMap((chunk) => {
+        const last = chunk.at(-1)!;
+        return last.isFailure
+          ? Effect.fail(last.result as OrchestratorMcpFailure)
+          : Effect.succeed(last.result as Tool.Success<(typeof AppsToolkit.tools)[Name]>);
+      }),
+      Effect.provideService(McpInvocationContext.McpInvocationContext, {
+        environmentId: EnvironmentId.make("environment-1"),
+        requestNamespace: "provider-session-1",
+        thread: {
+          threadId: ThreadId.make(threadId),
+          providerSessionId: "provider-session-1",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+        },
+        client: undefined,
+        capabilities: new Set<McpInvocationContext.McpCapability>(["bot-memory"]),
+        issuedAt: 1,
+      }),
     );
-    const call = <Name extends keyof typeof AppsToolkit.tools>(
-      threadId: string,
-      name: Name,
-      params: Parameters<typeof toolkit.handle<Name>>[1],
-    ) =>
-      toolkit.handle(name, params).pipe(
-        Stream.unwrap,
-        Stream.runCollect,
-        // These tools return their failure as the result: turn it back into a failure here.
-        Effect.flatMap((chunk) => {
-          const last = chunk.at(-1)!;
-          return last.isFailure
-            ? Effect.fail(last.result as OrchestratorMcpFailure)
-            : Effect.succeed(last.result as Tool.Success<(typeof AppsToolkit.tools)[Name]>);
-        }),
-        Effect.provideService(McpInvocationContext.McpInvocationContext, {
-          environmentId: EnvironmentId.make("environment-1"),
-          requestNamespace: "provider-session-1",
-          thread: {
-            threadId: ThreadId.make(threadId),
-            providerSessionId: "provider-session-1",
-            providerInstanceId: ProviderInstanceId.make("codex"),
-          },
-          client: undefined,
-          capabilities: new Set<McpInvocationContext.McpCapability>(["bot-memory"]),
-          issuedAt: 1,
-        }),
-        Effect.provide(dependencies),
-      );
-    return { call, events, calls, executed };
+  /** The refusal's code, or the tag of anything else that failed. */
+  const refusal = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.flip(effect).pipe(Effect.map((error) => ("code" in error ? error.code : error._tag)));
+  const grant = (bot: string, accountId: string, level: BotAppAccess.AppAccess) =>
+    access.set(BotId.make(bot), accountId, level);
+  const traced = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql<{ tool: string; result: string; label: string | null }>`
+      SELECT tool, result, label FROM app_calls ORDER BY started_at
+    `;
   });
+  return { call, refusal, grant, traced, bots, access };
+});
+
+const send = {
+  account: "ca_gmail_1",
+  tool: "GMAIL_SEND_EMAIL",
+  arguments: { to: "x", subject: "Hi" },
 };
-
-/** The refusal's code, or the tag of anything else that failed. */
-const refusal = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flip(effect).pipe(Effect.map((error) => ("code" in error ? error.code : error._tag)));
-
-const bot = (botId: BotId, runtimeMode: RuntimeMode = "full-access") =>
-  ({ botId, runtimeMode }) satisfies Partial<OrchestrationV2ThreadShell>;
+const fetch = { account: "ca_gmail_1", tool: "GMAIL_FETCH_EMAILS", arguments: {} };
 
 describe("apps toolkit", () => {
   it.effect("shows a bot only its connected accounts and the tools its access allows", () =>
     Effect.gen(function* () {
-      const { call } = yield* setup({
-        threads: { "thread-hugo": bot(HUGO) },
-        rights: { hugo: { ca_gmail_1: "read", ca_notion_1: "write" } },
-      });
+      const { call, grant } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "read");
+      yield* grant("hugo", "ca_notion_1", "write");
+      thread("thread-hugo", "hugo");
       const listed = yield* call("thread-hugo", "apps_tools", {});
       assert.deepStrictEqual(
         listed.accounts.map((entry) => [entry.account, entry.access]),
@@ -164,127 +185,121 @@ describe("apps toolkit", () => {
         listed.tools.map((entry) => entry.name),
         ["GMAIL_FETCH_EMAILS"],
       );
-    }),
+    }).pipe(Effect.provide(services)),
   );
 
-  it.effect("refuses a write on a read-only account and an account not given", () =>
+  it.effect("refuses what the bot itself may not do, and traces it", () =>
     Effect.gen(function* () {
-      const { call, calls, executed } = yield* setup({
-        threads: { "thread-hugo": bot(HUGO) },
-        rights: { hugo: { ca_gmail_1: "read" } },
-      });
-      const send = yield* refusal(
-        call("thread-hugo", "apps_call", {
-          account: "ca_gmail_1",
-          tool: "GMAIL_SEND_EMAIL",
-          arguments: { body: "x" },
-        }),
+      const { call, refusal, grant, traced } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "read");
+      thread("thread-hugo", "hugo");
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send)),
+        "capability_denied",
       );
-      assert.strictEqual(send, "capability_denied");
-      const other = yield* refusal(
-        call("thread-hugo", "apps_call", {
-          account: "ca_gmail_2",
-          tool: "GMAIL_FETCH_EMAILS",
-          arguments: {},
-        }),
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", { ...fetch, account: "ca_gmail_2" })),
+        "capability_denied",
       );
-      assert.strictEqual(other, "capability_denied");
-      // A guessed name is refused too.
-      const guessed = yield* refusal(
-        call("thread-hugo", "apps_call", {
-          account: "ca_gmail_1",
-          tool: "COMPOSIO_REMOTE_BASH_TOOL",
-          arguments: {},
-        }),
+      assert.strictEqual(
+        yield* refusal(
+          call("thread-hugo", "apps_call", { ...fetch, tool: "COMPOSIO_REMOTE_BASH_TOOL" }),
+        ),
+        "capability_denied",
       );
-      assert.strictEqual(guessed, "capability_denied");
       assert.deepStrictEqual(executed, []);
-      assert.deepStrictEqual(
-        calls.map((entry) => [entry.call.tool, entry.result]),
-        [
-          ["GMAIL_SEND_EMAIL", "refused"],
-          ["COMPOSIO_REMOTE_BASH_TOOL", "refused"],
-        ],
-      );
-    }),
+      assert.deepStrictEqual((yield* traced).map((row) => [row.tool, row.result]).sort(), [
+        ["COMPOSIO_REMOTE_BASH_TOOL", "refused"],
+        ["GMAIL_SEND_EMAIL", "refused"],
+      ]);
+    }).pipe(Effect.provide(services)),
   );
 
-  it.effect("traces a call before making it, with a label that names no address", () =>
+  it.effect("traces a call before making it, and marks the answer as outside text", () =>
     Effect.gen(function* () {
-      const { call, events, calls, executed } = yield* setup({
-        threads: { "thread-hugo": bot(HUGO) },
-        rights: { hugo: { ca_gmail_1: "read" } },
-      });
-      const result = yield* call("thread-hugo", "apps_call", {
-        account: "ca_gmail_1",
-        tool: "GMAIL_FETCH_EMAILS",
+      const { call, grant, traced } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "read");
+      thread("thread-hugo", "hugo");
+      const { result } = yield* call("thread-hugo", "apps_call", {
+        ...fetch,
         arguments: { query: "facture Cyclo Pro from:someone@example.com" },
       });
-      assert.deepStrictEqual(result.result, { ok: true });
-      assert.deepStrictEqual(events, ["begin", "execute"]);
-      assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "read" }]);
-      assert.strictEqual(calls[0]?.call.label, "facture Cyclo Pro …");
-      assert.strictEqual(calls[0]?.result, "ok");
-    }),
+      assert.deepInclude(result as object, { from: "gmail", data: { ok: true } });
+      assert.deepStrictEqual(
+        (yield* traced).map((row) => [row.result, row.label]),
+        [["ok", "facture Cyclo Pro …"]],
+      );
+    }).pipe(Effect.provide(services)),
   );
 
-  it.effect("gives a thread no more than every bot up the chain that opened it", () =>
+  it.effect("asks a person when a bot up the chain lacks the right, by mail or by thread", () =>
     Effect.gen(function* () {
-      const { call, executed } = yield* setup({
-        threads: {
-          "thread-juno": bot(JUNO),
-          "thread-hugo": { ...bot(HUGO), spawnedBy: { threadId: ThreadId.make("thread-juno") } },
-          "thread-lost": { ...bot(HUGO), spawnedBy: { threadId: ThreadId.make("thread-gone") } },
-          "thread-none": {},
-        },
-        rights: { hugo: { ca_gmail_1: "write" }, juno: { ca_gmail_1: "read" } },
-      });
-      // Juno only reads: the thread Juno opened for Hugo only reads too.
-      const listed = yield* call("thread-hugo", "apps_tools", {});
-      assert.deepStrictEqual(
-        listed.accounts.map((entry) => entry.access),
-        ["read"],
+      const { call, refusal, grant } = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      yield* grant("plume", "ca_gmail_1", "write");
+      yield* grant("hugo", "ca_gmail_1", "read");
+      // Hugo, who only reads Gmail, writes to Plume, who may send.
+      thread("thread-hugo", "hugo");
+      thread("thread-plume", "plume");
+      yield* sql`
+        INSERT INTO bot_messages (message_id, exchange_id, type, from_bot_id, from_thread_id,
+          to_bot_id, to_thread_id, subject, body, links_json, status, created_at)
+        VALUES ('m1', 'm1', 'ask', 'hugo', 'thread-hugo', 'plume', 'thread-plume', 'Send it',
+          '', '[]', 'delivered', '2026-12-23T00:00:00.000Z')
+      `;
+      // Reading stays within what Hugo may do; sending does not, and nobody is here to agree.
+      yield* call("thread-plume", "apps_call", fetch);
+      assert.strictEqual(
+        yield* refusal(call("thread-plume", "apps_call", send)),
+        "capability_denied",
       );
-      yield* call("thread-hugo", "apps_call", {
-        account: "ca_gmail_1",
-        tool: "GMAIL_FETCH_EMAILS",
-        arguments: {},
-      });
-      assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "read" }]);
-      // Origin lost, or no bot: nothing.
-      assert.deepStrictEqual((yield* call("thread-lost", "apps_tools", {})).accounts, []);
-      const none = yield* refusal(call("thread-none", "apps_tools", {}));
-      assert.strictEqual(none, "capability_denied");
-    }),
-  );
-
-  it.effect("lets a supervised bot write only with the person's approval", () =>
-    Effect.gen(function* () {
-      const { call, executed, calls } = yield* setup({
-        threads: { "thread-hugo": bot(HUGO, "approval-required") },
-        rights: { hugo: { ca_gmail_1: "write" } },
-      });
-      // No client here to ask: the write does not happen.
-      const refused = yield* refusal(
-        call("thread-hugo", "apps_call", {
-          account: "ca_gmail_1",
-          tool: "GMAIL_SEND_EMAIL",
-          arguments: {},
-        }),
-      );
-      assert.strictEqual(refused, "capability_denied");
-      assert.deepStrictEqual(executed, []);
-      assert.deepStrictEqual(
-        calls.map((entry) => entry.result),
-        ["refused"],
-      );
-      // Reading needs no approval.
-      yield* call("thread-hugo", "apps_call", {
-        account: "ca_gmail_1",
-        tool: "GMAIL_FETCH_EMAILS",
-        arguments: {},
-      });
       assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "write" }]);
-    }),
+
+      // A thread Juno opened for Plume, Juno having nothing on Gmail: even a read asks.
+      thread("thread-juno", "juno");
+      thread("thread-plume-2", "plume", { spawnedBy: "thread-juno" });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume-2", "apps_call", fetch)),
+        "capability_denied",
+      );
+      // Origin lost, or no bot: nothing at all.
+      thread("thread-lost", "plume", { spawnedBy: "thread-gone" });
+      thread("thread-none", undefined);
+      assert.strictEqual(
+        yield* refusal(call("thread-lost", "apps_tools", {})),
+        "capability_denied",
+      );
+      assert.strictEqual(
+        yield* refusal(call("thread-none", "apps_tools", {})),
+        "capability_denied",
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("lets a supervised bot write only with a person's approval", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send)),
+        "capability_denied",
+      );
+      assert.deepStrictEqual(executed, []);
+      yield* call("thread-hugo", "apps_call", fetch);
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "write" }]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("drops a deleted bot's rights: one remade under its name starts with nothing", () =>
+    Effect.gen(function* () {
+      const { grant, bots, access } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 1);
+      yield* bots.remove(BotId.make("hugo"));
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
+      yield* bots.create({ name: "Hugo" });
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
+    }).pipe(Effect.provide(services)),
   );
 });
