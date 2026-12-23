@@ -2634,14 +2634,12 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
         // The plan the thread's instructions were made with: on Codex, the version another one
         // beats goes off by its path.
         plannedSkills: () =>
-          Effect.succeed(
-            Option.some({
-              prompt: [],
-              ownBeaten: [],
-              offNames: [],
-              offPaths: ["/home/me/.agents/skills/review/SKILL.md"],
-            }),
-          ),
+          Effect.succeedSome({
+            prompt: [],
+            ownBeaten: [],
+            offNames: [],
+            offPaths: ["/home/me/.agents/skills/review/SKILL.md"],
+          }),
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
         getProviders: Effect.succeed([
