@@ -193,6 +193,11 @@ interface FoundSkill extends SkillVersion {
   readonly declaredCategory?: string;
   /** The SKILL.md is there but is not a regular file, or cannot be read. */
   readonly unreadable?: true;
+  /**
+   * The name and description a bot's sheet shows: a header with a field that is not text reads
+   * empty there, so a skill keeps the folder name bots turned it on by.
+   */
+  readonly sheet: { readonly name: string; readonly description: string };
 }
 
 /** What a bot's task needs from its folder. */
@@ -550,14 +555,18 @@ const make = Effect.gen(function* () {
               description: "",
               broken: true,
               unreadable: true,
+              sheet: { name: entry, description: "" },
             });
           }
           const header = readSkillFrontmatter(text.value);
           const declared = header.name?.trim() ?? "";
+          const name = source === "bot" || declared === "" ? entry : declared;
+          const description = header.description?.trim() ?? "";
           return Option.some<FoundSkill>({
             ...base,
-            name: source === "bot" || declared === "" ? entry : declared,
-            description: (header.description?.trim() ?? "").slice(0, SKILL_DESCRIPTION_MAX),
+            name,
+            description,
+            sheet: header.mixed ? { name: entry, description: "" } : { name, description },
             ...(header.broken ? { broken: true } : {}),
             ...(header.category === undefined ? {} : { declaredCategory: header.category }),
           });
@@ -567,9 +576,8 @@ const make = Effect.gen(function* () {
     return found.flatMap((skill) => Option.toArray(skill));
   });
 
-  const toBotSkill = ({ name, description, path, source, origin }: FoundSkill): BotSkill => ({
-    name,
-    description,
+  const toBotSkill = ({ sheet, path, source, origin }: FoundSkill): BotSkill => ({
+    ...sheet,
     path,
     source,
     origin,
@@ -588,7 +596,9 @@ const make = Effect.gen(function* () {
     // Skills are switched on by name, so a name listed in several folders shows once.
     const seen = new Set<string>();
     return found
-      .filter((skill) => !skill.unreadable && !seen.has(skill.name) && seen.add(skill.name))
+      .filter(
+        (skill) => !skill.unreadable && !seen.has(skill.sheet.name) && seen.add(skill.sheet.name),
+      )
       .map(toBotSkill);
   });
 
@@ -616,13 +626,17 @@ const make = Effect.gen(function* () {
     Effect.map((skills) =>
       skills
         .filter((skill) => skill.name.includes(":"))
-        .map((skill): FoundSkill => ({
-          name: skill.name,
-          description: skill.description ?? "",
-          path: skill.path,
-          source: "claude",
-          origin: "plugin",
-        })),
+        .map((skill): FoundSkill => {
+          const description = skill.description ?? "";
+          return {
+            name: skill.name,
+            description,
+            path: skill.path,
+            source: "claude",
+            origin: "plugin",
+            sheet: { name: skill.name, description },
+          };
+        }),
     ),
     Effect.provideService(FileSystem.FileSystem, fs),
     Effect.provideService(Path.Path, path),
@@ -677,12 +691,15 @@ const make = Effect.gen(function* () {
     return [...byName].map(([name, found]): SkillLibraryEntry => {
       const first = found.find((skill) => !skill.broken) ?? found[0]!;
       const owners = found.flatMap((skill) => (skill.botId === undefined ? [] : [skill.botId]));
+      // The library sends one line per version; a bot's sheet keeps the whole text.
+      const cut = (text: string) => text.slice(0, SKILL_DESCRIPTION_MAX);
+      const description = cut(first.description);
       return {
         name,
-        description: first.description,
+        description,
         category: skillCategory({
           name,
-          description: first.description,
+          description,
           chosen: chosen[name],
           declared: found.find((skill) => skill.declaredCategory !== undefined)?.declaredCategory,
         }),
@@ -691,9 +708,10 @@ const make = Effect.gen(function* () {
             name: _name,
             declaredCategory: _category,
             unreadable: _unreadable,
-            description,
+            sheet: _sheet,
+            description: own,
             ...version
-          }) => (description === first.description ? version : { ...version, description }),
+          }) => (cut(own) === description ? version : { ...version, description: cut(own) }),
         ),
         botIds: bots
           .filter((bot) => owners.includes(bot.id) || bot.skills.includes(name))

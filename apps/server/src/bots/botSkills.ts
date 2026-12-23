@@ -13,6 +13,8 @@ export interface SkillFrontmatter {
   readonly category?: string;
   /** The header opens but does not parse, or does not close. */
   readonly broken?: true;
+  /** One of the three fields is there but is not text. */
+  readonly mixed?: true;
 }
 
 /**
@@ -31,11 +33,20 @@ export const readSkillFrontmatter = (text: string): SkillFrontmatter => {
   }
   const fields = decodeHeaderFields(parsed);
   if (Option.isNone(fields)) return { broken: true };
-  const field = (key: string) => {
+  const keys = ["name", "description", "category"] as const;
+  const field = (key: (typeof keys)[number]) => {
     const value = fields.value[key];
     return typeof value === "string" ? { [key]: value } : {};
   };
-  return { ...field("name"), ...field("description"), ...field("category") };
+  const mixed = keys.some(
+    (key) => fields.value[key] !== undefined && typeof fields.value[key] !== "string",
+  );
+  return {
+    ...field("name"),
+    ...field("description"),
+    ...field("category"),
+    ...(mixed ? { mixed: true } : {}),
+  };
 };
 
 export const skillMarkdown = (name: string, description: string) =>
