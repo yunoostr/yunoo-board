@@ -60,6 +60,7 @@ const CAPABILITIES: IssueCapabilities = {
   search: true,
   createState: true,
   createPriority: true,
+  updatePriority: true,
 };
 
 /** Linear's priority numbers: 0 is none, 1 urgent, down to 4 low. */
@@ -587,6 +588,7 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, LinearApi.Lin
         yield* linear.updateIssue(identifier, {
           ...(input.title === undefined ? {} : { title: input.title }),
           ...(input.body === undefined ? {} : { description: input.body }),
+          ...(input.priority === undefined ? {} : { priority: PRIORITY_NUMBER[input.priority] }),
           ...(scope === null || input.labels === undefined
             ? {}
             : { labelIds: yield* labelIds("update", scope, input.labels) }),

@@ -238,6 +238,10 @@ export const IssueCapabilities = Schema.Struct({
   createState: Schema.optional(Schema.Boolean),
   /** A new issue can be filed with a priority. */
   createPriority: Schema.optional(Schema.Boolean),
+  /** False where a listing comes in the tracker's own order, whatever `sort` asks. */
+  listsByCreation: Schema.optional(Schema.Boolean),
+  /** An issue's priority can be changed. */
+  updatePriority: Schema.optional(Schema.Boolean),
 });
 export type IssueCapabilities = typeof IssueCapabilities.Type;
 
@@ -430,6 +434,8 @@ export const IssueUpdateInput = Schema.Struct({
   body: Schema.optional(IssueBody),
   labels: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(50))),
   assignees: Schema.optional(Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(25))),
+  /** Refused where `updatePriority` is not declared. */
+  priority: Schema.optional(IssuePriority),
 });
 export type IssueUpdateInput = typeof IssueUpdateInput.Type;
 

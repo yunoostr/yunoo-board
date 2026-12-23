@@ -77,7 +77,7 @@ describe("AutomationGraph", () => {
 
   it("keeps a step and a trigger of a type it does not know, and gives them back unchanged", () => {
     const stored = {
-      trigger: { type: "issueOpened", tracker: "linear", filters: { team: "VEL" } },
+      trigger: { type: "emailArrived", app: "gmail", filters: { from: "billing" } },
       steps: [
         {
           id: "hugo",
@@ -368,5 +368,109 @@ describe("what a newer version wrote, at its limits", () => {
     });
     assert.deepStrictEqual(codes(graph, false), []);
     assert.deepStrictEqual(codes(graph, true), ["unsupported:trigger"]);
+  });
+});
+
+describe("Linear and GitHub", () => {
+  const LINEAR: AutomationGraph = {
+    trigger: { type: "issueOpened", project: "atelier", team: "VEL", state: "Triage" },
+    steps: [
+      {
+        id: "read",
+        title: "",
+        type: "issue",
+        action: "read",
+        project: "atelier",
+        issue: ref("trigger", "url"),
+      },
+      {
+        id: "ask",
+        title: "Poser les questions",
+        type: "issue",
+        action: "comment",
+        project: "atelier",
+        issue: ref("trigger", "url"),
+        body: text("Pouvez-vous préciser ?"),
+      },
+      {
+        id: "sort",
+        title: "Ranger l'issue",
+        type: "issue",
+        action: "setState",
+        project: "atelier",
+        issue: ref("trigger", "url"),
+        state: "Todo",
+      },
+    ],
+    links: [
+      { from: "trigger", to: "read" },
+      { from: "read", to: "ask" },
+      { from: "ask", to: "sort" },
+    ],
+  };
+
+  it("reads back an issue automation, with nothing missing", () => {
+    assert.deepStrictEqual(fromJson(toJson(LINEAR)), LINEAR);
+    assert.deepStrictEqual(codes(LINEAR, true), []);
+    assert.strictEqual(whileRunningOf(LINEAR), "queue");
+  });
+
+  const merging = (
+    approval: Partial<{ onTimeout: string; refusalMerges: boolean }>,
+  ): AutomationGraph => ({
+    trigger: { type: "pullRequestOpened", project: "atelier" },
+    steps: [
+      {
+        id: "ok",
+        title: "",
+        type: "approval",
+        question: text("Fusionner ?"),
+        ...(approval.onTimeout === undefined ? {} : { onTimeout: approval.onTimeout }),
+      },
+      {
+        id: "merge",
+        title: "Fusionner",
+        type: "pullRequest",
+        action: "merge",
+        project: "atelier",
+        pullRequest: ref("trigger", "url"),
+      },
+    ],
+    links: [
+      { from: "trigger", to: "ok" },
+      { from: "ok", to: "merge", branch: "yes" },
+      ...(approval.refusalMerges === true
+        ? [{ from: "ok", to: "merge", branch: "no" } as const]
+        : []),
+    ],
+  });
+
+  it("merges only behind an approval that no answer and no refusal gets past", () => {
+    assert.deepStrictEqual(codes(merging({}), true), []);
+    assert.deepStrictEqual(codes(merging({ onTimeout: "approve" }), true), [
+      "mergeNeedsApproval:merge",
+    ]);
+    assert.deepStrictEqual(codes(merging({ refusalMerges: true }), true), [
+      "mergeNeedsApproval:merge",
+    ]);
+    const unguarded: AutomationGraph = {
+      ...merging({}),
+      links: [{ from: "trigger", to: "merge" }],
+    };
+    assert.deepStrictEqual(codes(unguarded, true), ["unreachable:ok", "mergeNeedsApproval:merge"]);
+  });
+
+  it("names the label and assignee changes for what they do: they replace", () => {
+    const replacing = (action: string): AutomationGraph =>
+      decode({
+        trigger: { type: "manual" },
+        steps: [
+          { id: "a", title: "", type: "issue", action, project: "atelier", issue: text("VEL-1") },
+        ],
+        links: [{ from: "trigger", to: "a" }],
+      });
+    assert.deepStrictEqual(codes(replacing("replaceLabels"), true), ["required:a:labels"]);
+    assert.deepStrictEqual(codes(replacing("replaceAssignees"), true), ["required:a:assignee"]);
+    assert.deepStrictEqual(codes(replacing("setLabels"), true), ["unsupported:a:action"]);
   });
 });

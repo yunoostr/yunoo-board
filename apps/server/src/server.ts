@@ -580,14 +580,15 @@ const layerTaskFolders = TaskFolders.layer.pipe(
   Layer.provide(layerGitWorkflow),
 );
 
+// One by reference: workflows and the automations' own watch on issues read trackers through it.
+const layerWorkflowForge = WorkflowForge.layer.pipe(
+  Layer.provide(layerIssueService),
+  Layer.provide(layerPullRequestService),
+  Layer.provide(RuntimeLayer.layerProjectService),
+);
+
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
-  Layer.provide(
-    WorkflowForge.layer.pipe(
-      Layer.provide(layerIssueService),
-      Layer.provide(layerPullRequestService),
-      Layer.provide(RuntimeLayer.layerProjectService),
-    ),
-  ),
+  Layer.provide(layerWorkflowForge),
   Layer.provide(UsageLimitSources.layerResetFallback),
   Layer.provide(layerTaskFolders),
   Layer.provide(layerCheckpointStore),
@@ -742,6 +743,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   PushDevices.layer,
   AutomationRuns.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
+    Layer.provide(layerWorkflowForge),
   ),
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(

@@ -7,6 +7,7 @@ import {
   type AutomationRule,
   AutomationRunInput,
   type AutomationStep,
+  type AutomationTrigger,
   type AutomationValue,
   type AutomationWhileRunning,
   isAutomationReferencePart,
@@ -22,6 +23,7 @@ import * as Schema from "effect/Schema";
 import {
   invoke,
   type InRun,
+  skip,
   step,
   title,
   wait,
@@ -29,7 +31,8 @@ import {
   type WorkflowDefinition,
 } from "../workflows/workflow.ts";
 import { ask } from "../workflows/workflowAgent.ts";
-import type { AutomationInbox } from "./AutomationInbox.ts";
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import type { AutomationInbox, Intent } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
@@ -119,6 +122,344 @@ const decide = Effect.fnUntraced(function* (
 const jsonOf = Schema.decodeUnknownOption(Schema.Json);
 const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
+const isRunInput = Schema.is(AutomationRunInput);
+
+/** Why an item the tracker gave is not one the trigger asked for, or null when it is. */
+export const filterMismatch = (
+  trigger: AutomationTrigger,
+  fired: Readonly<Record<string, Schema.Json>>,
+): string | null => {
+  if (trigger.type !== "issueOpened" && trigger.type !== "pullRequestOpened") return null;
+  const labels = new Set(
+    (Array.isArray(fired.labels) ? fired.labels : []).map((label) =>
+      textOf(lookup(label, ["name"])),
+    ),
+  );
+  const missing = (trigger.labels ?? []).filter((label) => !labels.has(label));
+  if (missing.length > 0) return `It does not carry the label ${missing.join(", ")}.`;
+  const author = textOf(lookup(fired.author, ["login"]));
+  if (trigger.author !== undefined && trigger.author !== author) {
+    return `It was opened by ${author === "" ? "someone else" : author}, not ${trigger.author}.`;
+  }
+  if (trigger.type === "pullRequestOpened") return null;
+  const team = textOf(fired.scope);
+  if (trigger.team !== undefined && trigger.team !== team) {
+    return `It belongs to ${team}, not ${trigger.team}.`;
+  }
+  const state = textOf(lookup(fired.state, ["name"]));
+  if (trigger.state !== undefined && trigger.state !== state) {
+    return `It is in ${state}, not ${trigger.state}.`;
+  }
+  return null;
+};
+
+const jsonOfDetail = (detail: unknown) => Option.getOrNull(jsonOf(detail));
+
+/** What a step that writes to a tracker knows of its run. */
+interface Writing {
+  readonly results: ReadonlyMap<string, Schema.Json>;
+  readonly automationId: AutomationId;
+  readonly runId: string;
+  readonly inbox: AutomationInbox["Service"];
+  /** The approval steps of the graph: only their results say which commit may merge. */
+  readonly approvals: ReadonlySet<string>;
+}
+
+type IssueStep = Extract<AutomationStep, { readonly type: "issue" }>;
+type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>;
+
+const addressOf = (
+  each: IssueStep | PullRequestStep,
+  results: ReadonlyMap<string, Schema.Json>,
+) => ({
+  project: each.project ?? "",
+  url: resolve(each.type === "issue" ? each.issue : each.pullRequest, results).trim(),
+});
+
+/** What follows `after` in a conversation, oldest first; all of it when `after` is gone. */
+const since = <A extends { readonly id: string }>(items: ReadonlyArray<A>, after: string | null) =>
+  items.slice(items.findIndex((item) => item.id === after) + 1);
+
+/**
+ * What a step that writes is about to write, with the last item the tracker had before: noted
+ * before it writes, so a step tried again knows where to look for what it wrote. Null for a step
+ * that writes nothing new.
+ */
+const intentOf = Effect.fnUntraced(function* (
+  each: IssueStep | PullRequestStep,
+  results: ReadonlyMap<string, Schema.Json>,
+) {
+  const forge = yield* WorkflowForge;
+  const address = addressOf(each, results);
+  if (each.type === "issue" && each.action === "comment") {
+    const detail = yield* forge.issues.read(address);
+    return {
+      kind: "issueComment",
+      target: detail.url,
+      body: resolve(each.body, results),
+      after: detail.comments.at(-1)?.id ?? null,
+    } satisfies Intent;
+  }
+  if (each.type === "issue" && each.action === "create") {
+    const [newest] = yield* forge.issues.list({
+      project: address.project,
+      state: "all",
+      sort: "created",
+      limit: 1,
+    });
+    return {
+      kind: "issueCreate",
+      target: address.project,
+      body: resolve(each.issueTitle, results),
+      after: newest?.url ?? null,
+    } satisfies Intent;
+  }
+  if (each.type === "pullRequest" && each.action === "comment") {
+    const read = yield* forge.pullRequests.comments(address);
+    return {
+      kind: "pullRequestComment",
+      target: address.url,
+      body: resolve(each.body, results),
+      after: read.comments.at(-1)?.id ?? null,
+    } satisfies Intent;
+  }
+  return null;
+});
+
+/**
+ * Writes once. A try after the first takes back what an earlier one wrote: the same text, by the
+ * same account, after the item the intent noted, and claimed by no other step. So two runs that
+ * write the same text each keep their own.
+ */
+const writeOnce = Effect.fnUntraced(function* <E>(
+  writing: Writing,
+  step: string,
+  ours: (intent: Intent) => Effect.Effect<ReadonlyArray<string>, E, WorkflowForge>,
+  write: (intent: Intent) => Effect.Effect<string | null, E, WorkflowForge>,
+) {
+  const { inbox, runId } = writing;
+  const { intent, tries, claimed } = yield* inbox.attempt(runId, step);
+  if (claimed !== null) return claimed;
+  const claimOne = Effect.fnUntraced(function* (items: ReadonlyArray<string>) {
+    for (const item of items) {
+      if (yield* inbox.claim(runId, step, item)) return item;
+    }
+    return null;
+  });
+  if (tries > 0) {
+    const earlier = yield* claimOne(yield* ours(intent));
+    if (earlier !== null) return earlier;
+  }
+  const written = yield* write(intent);
+  if (written !== null && (yield* inbox.claim(runId, step, written))) return written;
+  // Written without its address: ours is the first of the same no step has yet.
+  return (yield* claimOne(yield* ours(intent))) ?? written;
+});
+
+const sameText = (left: string, right: string) => left.trim() === right.trim();
+
+const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writing) {
+  const { results } = writing;
+  const forge = yield* WorkflowForge;
+  const address = addressOf(each, results);
+  const project = address.project;
+  switch (each.action) {
+    case "read":
+      return jsonOfDetail(yield* forge.issues.read(address));
+    case "comment": {
+      const ours = (intent: Intent) =>
+        Effect.map(forge.issues.read(address), (detail) =>
+          since(detail.comments, intent.after)
+            .filter(
+              (comment) =>
+                detail.viewer !== null &&
+                comment.author?.login === detail.viewer &&
+                sameText(comment.body, intent.body),
+            )
+            .map((comment) => comment.id),
+        );
+      yield* writeOnce(writing, each.id, ours, (intent) =>
+        Effect.as(forge.issues.comment(address, intent.body), null),
+      );
+      return { commented: true };
+    }
+    case "setState": {
+      const state = each.state ?? "";
+      const detail = yield* forge.issues.read(address);
+      if (!detail.states.some((known) => known.name === state)) {
+        return yield* Effect.fail(
+          `The state "${state}" no longer exists for ${detail.displayKey}. Its states are ${detail.states.map((known) => known.name).join(", ")}.`,
+        );
+      }
+      yield* forge.issues.setState(address, state);
+      return { state };
+    }
+    case "setPriority":
+      if (
+        each.priority === "none" ||
+        each.priority === "urgent" ||
+        each.priority === "high" ||
+        each.priority === "medium" ||
+        each.priority === "low"
+      ) {
+        yield* forge.issues.update(address, { priority: each.priority });
+      }
+      return { priority: each.priority ?? null };
+    case "replaceLabels":
+      yield* forge.issues.update(address, { labels: each.labels ?? [] });
+      return { labels: [...(each.labels ?? [])] };
+    case "replaceAssignees": {
+      const assignee = resolve(each.assignee, results).trim();
+      yield* forge.issues.update(address, { assignees: [assignee] });
+      return { assignee };
+    }
+    case "create": {
+      const body = resolve(each.body, results);
+      // Newer than the intent's last issue, with its title, filed by this account.
+      const ours = Effect.fnUntraced(function* (intent: Intent) {
+        const listed = yield* forge.issues.list({
+          project,
+          state: "all",
+          sort: "created",
+          limit: 50,
+        });
+        const at = listed.findIndex((issue) => issue.url === intent.after);
+        const found: Array<string> = [];
+        for (const issue of at < 0 ? listed : listed.slice(0, at)) {
+          if (!sameText(issue.title, intent.body)) continue;
+          const detail = yield* forge.issues.read(issue);
+          if (detail.viewer !== null && detail.author?.login === detail.viewer) {
+            found.push(issue.url);
+          }
+        }
+        return found;
+      });
+      // What a run creates is claimed by its step, and starts no automation.
+      const url = yield* writeOnce(writing, each.id, ours, (intent) =>
+        Effect.map(
+          forge.issues.create({
+            project,
+            title: intent.body,
+            ...(body.trim() === "" ? {} : { body }),
+          }),
+          (created) => created.url,
+        ),
+      );
+      return { url };
+    }
+    default:
+      return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
+  }
+});
+
+/** A commit as the host names it: hexadecimal, and long enough to name one commit. */
+const isCommit = (sha: string) => /^[0-9a-f]{7,64}$/i.test(sha);
+
+/** The commit the latest approved approval of this run showed for a merge step, if one did. */
+const approvedHead = (writing: Writing, mergeStep: string) => {
+  let head: string | undefined;
+  for (const [step, result] of writing.results) {
+    if (!writing.approvals.has(step) || lookup(result, ["approved"]) !== true) continue;
+    const pinned = lookup(result, ["heads", mergeStep]);
+    if (typeof pinned === "string") head = pinned;
+  }
+  return head;
+};
+
+const sameCommit = (left: string, right: string) =>
+  left.toLowerCase().startsWith(right.toLowerCase()) ||
+  right.toLowerCase().startsWith(left.toLowerCase());
+
+const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, writing: Writing) {
+  const forge = yield* WorkflowForge;
+  const address = addressOf(each, writing.results);
+  switch (each.action) {
+    case "read":
+      return jsonOfDetail(yield* forge.pullRequests.read(address));
+    case "comment": {
+      const ours = (intent: Intent) =>
+        Effect.map(forge.pullRequests.comments(address), (read) =>
+          since(read.comments, intent.after)
+            .filter(
+              (comment) =>
+                read.viewer !== undefined &&
+                comment.author?.login === read.viewer &&
+                sameText(comment.body, intent.body),
+            )
+            .map((comment) => comment.id),
+        );
+      yield* writeOnce(writing, each.id, ours, (intent) =>
+        Effect.as(forge.pullRequests.comment(address, intent.body), null),
+      );
+      return { commented: true };
+    }
+    case "label":
+      yield* forge.pullRequests.label(address, each.labels ?? []);
+      return { labels: [...(each.labels ?? [])] };
+    case "merge": {
+      // Only the commit the owner approved: a push since asks them again.
+      const expected = approvedHead(writing, each.id);
+      if (expected === undefined || !isCommit(expected)) {
+        return yield* Effect.fail(
+          "No approval before this step showed which commit to merge, so nothing was merged.",
+        );
+      }
+      const detail = yield* forge.pullRequests.read(address);
+      if (detail.headSha !== undefined && !sameCommit(detail.headSha, expected)) {
+        return yield* Effect.fail(
+          `New commits reached ${detail.url} after it was approved at ${expected.slice(0, 7)}, so nothing was merged.`,
+        );
+      }
+      const method = each.mergeMethod;
+      yield* forge.pullRequests.act(address, "merge", {
+        expectedHeadSha: expected,
+        ...(method === "merge" || method === "squash" || method === "rebase"
+          ? { mergeMethod: method }
+          : {}),
+      });
+      return { merged: true, headSha: expected };
+    }
+    default:
+      return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
+  }
+});
+
+const PinnedMerge = Schema.Struct({
+  step: Schema.String,
+  url: Schema.String,
+  name: Schema.String,
+  headSha: Schema.String,
+});
+
+/** Whether every step `value` reads from has run. */
+const isReady = (value: AutomationValue | undefined, results: ReadonlyMap<string, Schema.Json>) =>
+  (value ?? []).every((part) => !isAutomationReferencePart(part) || results.has(part.ref.step));
+
+/** The head of each pull request these merges would merge, those that can be read now. */
+const pinMerges = Effect.fnUntraced(function* (
+  merges: ReadonlyArray<Extract<AutomationStep, { readonly type: "pullRequest" }>>,
+  results: ReadonlyMap<string, Schema.Json>,
+) {
+  const forge = yield* WorkflowForge;
+  const pins: Array<typeof PinnedMerge.Type> = [];
+  for (const merge of merges) {
+    // A pull request named by a step after the approval is not known yet: that merge refuses.
+    if (!isReady(merge.pullRequest, results)) continue;
+    const detail = yield* forge.pullRequests.read({
+      project: merge.project ?? "",
+      url: resolve(merge.pullRequest, results).trim(),
+    });
+    if (detail.headSha === undefined) continue;
+    pins.push({
+      step: merge.id,
+      url: detail.url,
+      name: `${detail.repository}#${detail.number}`,
+      headSha: detail.headSha,
+    });
+  }
+  return pins;
+});
+
 interface Outcome {
   readonly result: Schema.Json;
   readonly branch?: "yes" | "no";
@@ -132,6 +473,9 @@ export const automationDefinition = (input: {
   readonly id: AutomationId;
   readonly name: string;
   readonly version: number;
+  /** The version new runs take: only it listens for events. */
+  readonly latest: boolean;
+  readonly enabled: boolean;
   readonly graph: AutomationGraph;
   readonly inbox: AutomationInbox["Service"];
   readonly workflowOf: (name: string) => WorkflowDefinition | undefined;
@@ -141,6 +485,25 @@ export const automationDefinition = (input: {
   const next = (from: string, branch?: "yes" | "no") =>
     graph.links.find((link) => link.from === from && link.branch === branch)?.to;
   const whileRunning: AutomationWhileRunning = whileRunningOf(graph);
+  const approvals = new Set(
+    graph.steps.filter((each) => each.type === "approval").map((each) => each.id),
+  );
+  /** The merge steps a path from `from` reaches. */
+  const mergesAfter = (from: string) => {
+    const reached = new Set<string>();
+    const queue = [from];
+    for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
+      for (const link of graph.links) {
+        if (link.from !== at || reached.has(link.to)) continue;
+        reached.add(link.to);
+        queue.push(link.to);
+      }
+    }
+    return graph.steps.filter(
+      (each): each is Extract<AutomationStep, { readonly type: "pullRequest" }> =>
+        each.type === "pullRequest" && each.action === "merge" && reached.has(each.id),
+    );
+  };
 
   const run = (
     each: AutomationStep,
@@ -190,6 +553,12 @@ export const automationDefinition = (input: {
       case "approval":
         return Effect.gen(function* () {
           const question = resolve(each.question, results);
+          // The merges it lets happen, each at the commit the owner sees: only that one merges.
+          const pins = yield* step(
+            `${each.id}/pins`,
+            { returns: Schema.Array(PinnedMerge) },
+            Effect.suspend(() => pinMerges(mergesAfter(each.id), results)),
+          );
           yield* step(
             `${each.id}/open`,
             { returns: Schema.Null },
@@ -210,6 +579,9 @@ export const automationDefinition = (input: {
                   approveLabel: each.approveLabel ?? "",
                   refuseLabel: each.refuseLabel ?? "",
                   deadline,
+                  ...(pins.length === 0
+                    ? {}
+                    : { merges: pins.map(({ url, name, headSha }) => ({ url, name, headSha })) }),
                 },
               });
               return null;
@@ -227,7 +599,11 @@ export const automationDefinition = (input: {
             inbox.close(runId, each.id, outcome).pipe(Effect.as(null)),
           );
           return {
-            result: { approved, answered: Option.isSome(answer) },
+            result: {
+              approved,
+              answered: Option.isSome(answer),
+              heads: Object.fromEntries(pins.map((pin) => [pin.step, pin.headSha])),
+            },
             branch: approved ? ("yes" as const) : ("no" as const),
           };
         });
@@ -256,16 +632,44 @@ export const automationDefinition = (input: {
           })),
         );
       }
+      case "issue":
+      case "pullRequest":
+        return Effect.gen(function* () {
+          // Noted before the step writes, so a step tried again finds what it wrote itself.
+          yield* step(
+            `${each.id}/intent`,
+            { returns: Schema.Null },
+            Effect.gen(function* () {
+              const intent = yield* intentOf(each, results);
+              if (intent !== null) {
+                yield* inbox.intend({ runId, step: each.id, automationId: input.id, intent });
+              }
+              return null;
+            }),
+          );
+          const writing = { results, automationId: input.id, runId, inbox, approvals };
+          const result = yield* step(
+            each.id,
+            { returns: Schema.Json },
+            Effect.suspend(() =>
+              each.type === "issue" ? issueAction(each, writing) : pullRequestAction(each, writing),
+            ),
+          );
+          return { result };
+        });
       case "unsupported":
         return Effect.die(new Error(`Step "${each.id}" needs a newer version of Yunoo.`));
     }
   };
 
+  const trigger = graph.trigger;
   return workflow(
     workflowName(input.id),
     {
       version: input.version,
-      payload: AutomationRunInput,
+      // A run started by hand or at a time gives its trigger; one started by an issue or a pull
+      // request is that item.
+      payload: Schema.Union([AutomationRunInput, Schema.Record(Schema.String, Schema.Json)]),
       ...(whileRunning === "parallel" ? {} : { concurrency: 1 }),
       // An approval nobody can answer any more leaves the inbox's "For you".
       onEnd: (_payload, end) =>
@@ -278,8 +682,11 @@ export const automationDefinition = (input: {
           ),
     },
     Effect.fn(function* (payload, current) {
+      const fired = isRunInput(payload) ? payload.trigger : payload;
+      const mismatch = trigger === null ? null : filterMismatch(trigger, fired);
+      if (mismatch !== null) return yield* skip(mismatch);
       yield* title(input.name);
-      const results = new Map<string, Schema.Json>([["trigger", payload.trigger]]);
+      const results = new Map<string, Schema.Json>([["trigger", fired]]);
       let at = next("trigger");
       while (at !== undefined) {
         const each = steps.get(at);

@@ -807,7 +807,12 @@ const make = Effect.gen(function* () {
       Effect.flatMap((project) => {
         const { capabilities } = project.api;
         const wantsWords = input.title !== undefined || input.body !== undefined;
-        if (!wantsWords && input.labels === undefined && input.assignees === undefined) {
+        if (
+          !wantsWords &&
+          input.labels === undefined &&
+          input.assignees === undefined &&
+          input.priority === undefined
+        ) {
           return Effect.fail(
             new IssueOperationError({ operation: "update", detail: "Nothing to change." }),
           );
@@ -819,6 +824,8 @@ const make = Effect.gen(function* () {
           return Effect.fail(unsupported("update", "labels"));
         if (input.assignees !== undefined && !capabilities.assignees)
           return Effect.fail(unsupported("update", "assignees"));
+        if (input.priority !== undefined && capabilities.updatePriority !== true)
+          return Effect.fail(unsupported("update", "priorities"));
         return project.api
           .update({
             cwd: project.project.workspaceRoot,
@@ -829,6 +836,7 @@ const make = Effect.gen(function* () {
             body: input.body,
             labels: input.labels,
             assignees: input.assignees,
+            priority: input.priority,
           })
           .pipe(
             Effect.mapError(toIssueError("update")),

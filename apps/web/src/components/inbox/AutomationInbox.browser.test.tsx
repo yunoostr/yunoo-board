@@ -56,6 +56,31 @@ it("offers the approval's own two choices, or plain ones when it names none", as
   await expect.element(named.getByRole("button", { name: "Garder les deux" })).toBeVisible();
 });
 
+it("shows the commit an approval lets merge, and no later one", async () => {
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{
+        environmentId,
+        item: approval({
+          merges: [
+            {
+              url: "https://github.com/acme/web/pull/7",
+              name: "acme/web#7",
+              headSha: "aaaaaaa1111111",
+            },
+          ],
+        }),
+      }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(screen.getByText("Merges acme/web#7 at commit aaaaaaa, and no later one."))
+    .toBeVisible();
+});
+
 it("says how an approval ended, without its choices", async () => {
   await using screen = await render(
     <AutomationInboxDetail

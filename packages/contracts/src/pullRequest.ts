@@ -404,6 +404,13 @@ export type PullRequestListCursors = typeof PullRequestListCursors.Type;
 
 export const PULL_REQUEST_LIST_PROJECT_LIMIT = 100;
 
+/**
+ * What a listing is newest first by. `created` reads one page, from hosts that list that way
+ * (`listsByCreation`); a server or a client that predates it lists by `updated`.
+ */
+export const PullRequestListSort = Schema.Literals(["updated", "created"]);
+export type PullRequestListSort = typeof PullRequestListSort.Type;
+
 export const PullRequestListInput = Schema.Struct({
   state: PullRequestListState,
   involvement: Schema.optional(PullRequestInvolvement),
@@ -416,6 +423,7 @@ export const PullRequestListInput = Schema.Struct({
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
   cursors: Schema.optional(PullRequestListCursors),
   query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
+  sort: Schema.optional(PullRequestListSort),
 });
 export type PullRequestListInput = typeof PullRequestListInput.Type;
 
@@ -423,6 +431,8 @@ export const PullRequestProviderSummary = Schema.Struct({
   host: TrimmedNonEmptyString,
   kind: SourceControlProviderKind,
   searchesOnHost: Schema.Boolean,
+  /** The host lists pull requests newest created first. Absent from servers that predate it. */
+  listsByCreation: Schema.optional(Schema.Boolean),
   actions: Schema.optional(ForwardCompatibleArray(PullRequestAction)),
   projectCount: PositiveInt,
   /** SSH checkouts can resolve to an HTTP authority different from their stored identity. */

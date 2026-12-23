@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type EnvironmentInboxItem, inboxItemRef } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { isElectron } from "~/env";
 import { removeLocalStorageItem } from "~/hooks/useLocalStorage";
@@ -12,6 +12,7 @@ import { useEnvironments } from "~/state/environments";
 import {
   inboxEnvironment,
   useAutomationInbox,
+  automationInbox,
   useEnvironmentInbox,
   useInboxBadgeCount,
 } from "~/state/inbox";
@@ -23,6 +24,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
+import { InboxActionsHeld } from "./InboxActions";
 import { InboxDetail } from "./InboxDetail";
 import { InboxList } from "./InboxList";
 import { AutomationInboxDetail } from "./AutomationInbox";
@@ -35,6 +37,7 @@ import {
   isPageEntry,
   type PageRef,
   pageEntryRef,
+  placeInPage,
   selectedInboxItem,
 } from "./inbox.logic";
 import { useInboxShortcut } from "./useInboxShortcut";
@@ -103,10 +106,11 @@ export function InboxPage() {
     item.botId === null
       ? undefined
       : findEnvironmentBot(botEntries, environmentId, item.botId)?.bot;
+  const at = tab === "needs-you" ? "createdAt" : "doneAt";
   const tabItems =
     tab === "needs-you"
-      ? inboxPage(items, automations.waiting, "createdAt")
-      : inboxPage(done, automations.done, "doneAt");
+      ? inboxPage(items, automations.waiting, at)
+      : inboxPage(done, automations.done, at);
   const selected = selectedInboxItem(tabItems, selectedRef);
   const showEnvironment =
     multipleEnvironments || new Set(tabItems.map((entry) => entry.environmentId)).size > 1;
@@ -130,8 +134,20 @@ export function InboxPage() {
   ) {
     setAnsweredElsewhere(lastShown);
   }
+  // Its server dropped off while it was read: it stays, its buttons held, until the server is back.
+  const offlineLabel =
+    lastShown === null || connectedIds.has(lastShown.environmentId)
+      ? undefined
+      : environments.find((environment) => environment.environmentId === lastShown.environmentId)
+          ?.label;
+  const offline =
+    lastShown !== null &&
+    answeredElsewhere === null &&
+    offlineLabel !== undefined &&
+    !(selected !== null && isPageEntry(lastShown, pageEntryRef(selected)));
   // Entries are made afresh each render: the item, not the entry, says what is shown.
   if (
+    !offline &&
     selected !== null &&
     (lastShown === null ||
       selected.item !== lastShown.item ||
@@ -140,8 +156,9 @@ export function InboxPage() {
     setLastShown(selected);
   }
   // An automation's request that left the list is shown as it is now, with what happened to it.
-  const shown =
-    answeredElsewhere?.source === "automation"
+  const shown = offline
+    ? lastShown
+    : answeredElsewhere?.source === "automation"
       ? {
           ...answeredElsewhere,
           ...automations.done.find((entry) => isPageEntry(entry, pageEntryRef(answeredElsewhere))),
@@ -150,6 +167,7 @@ export function InboxPage() {
 
   const open = (entry: InboxPageEntry) => {
     setAnsweredElsewhere(null);
+    setLastShown(entry);
     setSelectedRef(pageEntryRef(entry));
     if (entry.source === "thread" && entry.item.readAt === null && entry.item.doneAt === null) {
       void markRead({
@@ -160,11 +178,35 @@ export function InboxPage() {
   };
 
   const step = (by: 1 | -1) => {
-    const next = adjacentInboxItem(tabItems, selected === null ? null : pageEntryRef(selected), by);
+    const next = adjacentInboxItem(tabItems, shown, by, at);
     if (next !== null) open(next);
   };
   useInboxShortcut("j", () => step(1));
   useInboxShortcut("k", () => step(-1));
+
+  const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
+  const message =
+    shown?.source === "automation" && shown.item.kind === "message" && shown.item.doneAt === null
+      ? shown
+      : null;
+  const messageEnvironment = message?.environmentId ?? null;
+  const messageId = message?.item.id ?? null;
+  const readMessage = useRef<string | null>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- puts a message away once the owner leaves it, the page included
+  useEffect(() => {
+    if (messageEnvironment === null || messageId === null) return;
+    // A message read is put away on leaving it, so it stops counting; an approval waits for its answer.
+    const key = environmentKey(messageEnvironment, messageId);
+    readMessage.current = key;
+    return () => {
+      readMessage.current = null;
+      // Strict mode runs this on mount and the effect again at once: that is not leaving it.
+      queueMicrotask(() => {
+        if (readMessage.current === key) return;
+        void putAway({ environmentId: messageEnvironment, input: { ids: [messageId] } });
+      });
+    };
+  }, [messageEnvironment, messageId, putAway]);
 
   const pending = useInboxBadgeCount();
   const sentAndNext = (entry: InboxPageEntry) => {
@@ -172,9 +214,9 @@ export function InboxPage() {
     // The answered item leaves the list: the one that takes its place opens, or the last one when
     // it was the last.
     const sent = pageEntryRef(entry);
-    const rest = tabItems.filter((other) => !isPageEntry(other, sent));
-    const index = tabItems.findIndex((other) => isPageEntry(other, sent));
-    const next = rest[Math.min(index < 0 ? 0 : index, rest.length - 1)];
+    const { index, listed } = placeInPage(tabItems, entry, at);
+    const rest = listed ? tabItems.filter((other) => !isPageEntry(other, sent)) : tabItems;
+    const next = rest[Math.min(index, rest.length - 1)];
     if (next === undefined) setSelectedRef(null);
     else open(next);
     setAnsweredElsewhere(null);
@@ -246,31 +288,46 @@ export function InboxPage() {
                 onOpen={open}
               />
             </div>
-            {shown.source === "automation" ? (
-              <AutomationInboxDetail
-                key={environmentKey(shown.environmentId, shown.item.id)}
-                entry={shown}
-                closed={answeredElsewhere !== null}
-                showEnvironment={showEnvironment}
-                onSent={() => sentAndNext(shown)}
-              />
-            ) : (
-              <InboxDetail
-                key={environmentKey(shown.environmentId, shown.item.id)}
-                item={shown.item}
-                environmentId={shown.environmentId}
-                bot={botFor(shown)}
-                showEnvironment={showEnvironment}
-                answered={answeredElsewhere !== null}
-                onSent={() => sentAndNext(shown)}
-                onOpenThread={() =>
-                  void navigate({
-                    to: "/$environmentId/$threadId",
-                    params: { environmentId: shown.environmentId, threadId: shown.item.threadId },
-                  })
-                }
-              />
-            )}
+            <InboxActionsHeld value={offline}>
+              <fieldset
+                disabled={offline}
+                className="m-0 flex min-w-0 flex-1 flex-col border-0 p-0"
+              >
+                {offline ? (
+                  <p role="status" className="border-b bg-muted/40 px-6 py-2 text-sm">
+                    {gt`${{ label: offlineLabel }} is disconnected. You can act on this once it reconnects.`}
+                  </p>
+                ) : null}
+                {shown.source === "automation" ? (
+                  <AutomationInboxDetail
+                    key={environmentKey(shown.environmentId, shown.item.id)}
+                    entry={shown}
+                    closed={answeredElsewhere !== null}
+                    showEnvironment={showEnvironment}
+                    onSent={() => sentAndNext(shown)}
+                  />
+                ) : (
+                  <InboxDetail
+                    key={environmentKey(shown.environmentId, shown.item.id)}
+                    item={shown.item}
+                    environmentId={shown.environmentId}
+                    bot={botFor(shown)}
+                    showEnvironment={showEnvironment}
+                    answered={answeredElsewhere !== null}
+                    onSent={() => sentAndNext(shown)}
+                    onOpenThread={() =>
+                      void navigate({
+                        to: "/$environmentId/$threadId",
+                        params: {
+                          environmentId: shown.environmentId,
+                          threadId: shown.item.threadId,
+                        },
+                      })
+                    }
+                  />
+                )}
+              </fieldset>
+            </InboxActionsHeld>
           </div>
         )}
       </div>

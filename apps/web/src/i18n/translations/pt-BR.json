@@ -12364,6 +12364,7 @@
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
   "9b3a47f376d19968": "A automação aguarda sua aprovação para continuar.",
   "f9069de91ef70184": "A resposta não foi enviada",
+  "35bab78f54133aeb": ["Mescla ", ["name"], " no commit ", ["commit"], ", e nenhum posterior."],
   "0f0751de08d59c6a": ["Sem resposta até ", ["deadline"], ", a automação decide sozinha."],
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "24cb27df6ff1c9fc": "Aprovar",
@@ -12429,6 +12430,10 @@
   ],
   "ac3d04e35a4eb28b": "Trilha de navegação da caixa de entrada",
   "8373cd2c1243842a": "Abas da caixa de entrada",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " está desconectado. Você poderá agir sobre isso quando ele se reconectar."
+  ],
   "c4ebc24c7dd7c9e0": "Você está em dia",
   "679035db5ca7d333": "Nenhuma decisão ainda",
   "f0e3133bccf7e0fa": "Nada aguarda sua decisão.",

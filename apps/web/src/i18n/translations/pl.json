@@ -13378,6 +13378,7 @@
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
+  "35bab78f54133aeb": ["Scala ", ["name"], " na commicie ", ["commit"], ", i żadnym późniejszym."],
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "24cb27df6ff1c9fc": "Zatwierdź",
@@ -13445,6 +13446,10 @@
   ],
   "ac3d04e35a4eb28b": "Ścieżka nawigacji skrzynki odbiorczej",
   "8373cd2c1243842a": "Karty skrzynki odbiorczej",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " jest rozłączony. Możesz na to odpowiedzieć, gdy połączenie wróci."
+  ],
   "c4ebc24c7dd7c9e0": "Wszystko załatwione",
   "679035db5ca7d333": "Brak decyzji",
   "f0e3133bccf7e0fa": "Nic nie czeka na Twoją decyzję.",
