@@ -183,9 +183,7 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
         return {
           name: named(value, gt`Two paths`),
           line:
-            value.rules.length === 0
-              ? gt`By a rule`
-              : gt`By ${{ count: value.rules.length }} rules`,
+            value.rules.length <= 1 ? gt`By a rule` : gt`By ${{ count: value.rules.length }} rules`,
           ...plain(SplitIcon),
         };
       case "wait": {
@@ -213,9 +211,25 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
           replaceAssignees: gt`Assign the issue`,
           create: gt`File an issue`,
         }[value.action ?? "read"];
+        // Named, its line says what it does there: "Linear, comments on the issue".
+        const does = {
+          read: gt`reads the issue`,
+          comment: gt`comments on the issue`,
+          setState: gt`moves it to ${{ state: value.state ?? "…" }}`,
+          setPriority: gt`sets its priority`,
+          replaceLabels: gt`sets its labels`,
+          replaceAssignees: gt`assigns it`,
+          create: gt`files an issue`,
+        }[value.action ?? "read"];
+        const at = service(value.project, "issues")?.providerName;
         return {
           name: named(value, fallback ?? gt`Act on an issue`),
-          line: where(value.project, "issues"),
+          line:
+            value.title.trim() === "" || does === undefined
+              ? where(value.project, "issues")
+              : at === undefined
+                ? does
+                : `${at}, ${does}`,
           ...logoOf(value.project, "issues", IssueGlyph.issue),
         };
       }
@@ -226,9 +240,21 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
           label: gt`Label the pull request`,
           merge: gt`Merge the pull request`,
         }[value.action ?? "read"];
+        const does = {
+          read: gt`reads the pull request`,
+          comment: gt`comments on the pull request`,
+          label: gt`labels it`,
+          merge: gt`merges it`,
+        }[value.action ?? "read"];
+        const at = service(value.project, "pullRequests")?.providerName;
         return {
           name: named(value, fallback ?? gt`Act on a pull request`),
-          line: where(value.project, "pullRequests"),
+          line:
+            value.title.trim() === "" || does === undefined
+              ? where(value.project, "pullRequests")
+              : at === undefined
+                ? does
+                : `${at}, ${does}`,
           ...logoOf(value.project, "pullRequests", PullRequestGlyph.pullRequest),
         };
       }
