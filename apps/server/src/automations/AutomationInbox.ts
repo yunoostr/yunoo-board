@@ -1,6 +1,7 @@
 import {
   AutomationId,
   type AutomationInboxItem,
+  AutomationMergePin,
   type AutomationInboxList,
   AutomationStorageError,
 } from "@yunoo/contracts";
@@ -24,9 +25,49 @@ export type InboxEntry =
       readonly approveLabel: string;
       readonly refuseLabel: string;
       readonly deadline: string | null;
+      readonly merges?: ReadonlyArray<AutomationMergePin>;
     };
 
 export type ApprovalOutcome = "approved" | "refused" | "expired" | "cancelled";
+
+/** Where an automation has read its project up to, in the tracker's time. */
+export interface WatchMarker {
+  /** The date of the last items read; empty while the project had none. */
+  readonly at: string;
+  /** The addresses read at that date, so another of the same date still counts as new. */
+  readonly ids: ReadonlyArray<string>;
+}
+
+/** What a step is about to write, and the last item the tracker had before it. */
+export interface Intent {
+  readonly kind: "issueComment" | "pullRequestComment" | "issueCreate";
+  /** The issue or pull request it comments on, or the project it files the issue in. */
+  readonly target: string;
+  /** The comment, or the new issue's title. */
+  readonly body: string;
+  readonly after: string | null;
+}
+
+const Ids = Schema.fromJsonString(Schema.Array(Schema.String));
+const encodeIds = Schema.encodeSync(Ids);
+const decodeMarkers = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ at: Schema.String, ids: Ids })),
+);
+const decodeAttempts = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(["issueComment", "pullRequestComment", "issueCreate"]),
+      target: Schema.String,
+      body: Schema.String,
+      after: Schema.NullOr(Schema.String),
+      tries: Schema.Number,
+      claimed: Schema.NullOr(Schema.String),
+    }),
+  ),
+);
+
+/** Messages put away that are kept. */
+const MESSAGES_KEPT = 200;
 
 /** The newest items a list holds; older ones stay stored. */
 const LISTED = 200;
@@ -51,7 +92,7 @@ export class AutomationInbox extends Context.Service<
       step: string,
       outcome: ApprovalOutcome,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** Closes what a run that ended still had open. */
+    /** Closes what a run that ended still had open, and forgets when it was to wake. */
     readonly closeRun: (runId: string) => Effect.Effect<void, AutomationStorageError>;
     readonly item: (
       id: string,
@@ -74,6 +115,44 @@ export class AutomationInbox extends Context.Service<
     readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
     /** The list now, then again after every change. */
     readonly list: Stream.Stream<AutomationInboxList, AutomationStorageError>;
+    /** Where an automation has read its project up to; none until it first read it. */
+    readonly marker: (
+      automationId: AutomationId,
+    ) => Effect.Effect<WatchMarker | undefined, AutomationStorageError>;
+    readonly setMarker: (
+      automationId: AutomationId,
+      marker: WatchMarker,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Notes what a step is about to write, once: a step tried again keeps the first. */
+    readonly intend: (input: {
+      readonly runId: string;
+      readonly step: string;
+      readonly automationId: AutomationId;
+      readonly intent: Intent;
+    }) => Effect.Effect<void, AutomationStorageError>;
+    /** A try of the step: its intent, how many tries came before, and what it claimed. */
+    readonly attempt: (
+      runId: string,
+      step: string,
+    ) => Effect.Effect<
+      { readonly intent: Intent; readonly tries: number; readonly claimed: string | null },
+      AutomationStorageError
+    >;
+    /** Takes `item` for the step, unless a step has it already: false then. */
+    readonly claim: (
+      runId: string,
+      step: string,
+      item: string,
+    ) => Effect.Effect<boolean, AutomationStorageError>;
+    /** Which of these issues of `project`, newest first, a run created or is creating now. */
+    readonly createdAmong: (
+      project: string,
+      issues: ReadonlyArray<{ readonly url: string; readonly title: string }>,
+    ) => Effect.Effect<ReadonlySet<string>, AutomationStorageError>;
+    /** Forgets since when one automation, or every one, looks: it starts over from then. */
+    readonly forgetWatch: (
+      automationId: AutomationId | null,
+    ) => Effect.Effect<void, AutomationStorageError>;
   }
 >()("yunoo/automations/AutomationInbox") {}
 
@@ -87,6 +166,7 @@ const Entry = Schema.Union([
     approveLabel: Schema.String,
     refuseLabel: Schema.String,
     deadline: Schema.NullOr(Schema.String),
+    merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
   }),
 ]);
 const EntryJson = Schema.fromJsonString(Entry);
@@ -125,6 +205,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
         refuseLabel: row.body.refuseLabel,
         deadline: row.body.deadline,
         outcome: row.outcome,
+        ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
       };
 };
 
@@ -185,6 +266,14 @@ const make = Effect.gen(function* () {
         UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
         WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
       `.pipe(Effect.mapError(failed("write")));
+      yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`.pipe(
+        Effect.mapError(failed("write")),
+      );
+      // What it was about to write hides nothing more; what it created is kept for good.
+      yield* sql`
+        DELETE FROM automation_intents
+        WHERE run_id = ${runId} AND NOT (kind = 'issueCreate' AND claimed IS NOT NULL)
+      `.pipe(Effect.mapError(failed("write")));
       yield* tell;
     }),
     wakeAt: Effect.fn("AutomationInbox.wakeAt")(function* (runId, step, at) {
@@ -226,7 +315,102 @@ const make = Effect.gen(function* () {
         UPDATE automation_inbox SET done_at = ${yield* nowIso}
         WHERE item_id IN ${sql.in(ids)} AND kind = 'message' AND done_at IS NULL
       `.pipe(Effect.mapError(failed("write")));
+      // The messages put away are kept a while, the newest first, and then go.
+      yield* sql`
+        DELETE FROM automation_inbox WHERE kind = 'message' AND done_at IS NOT NULL
+          AND item_id NOT IN (
+            SELECT item_id FROM automation_inbox
+            WHERE kind = 'message' AND done_at IS NOT NULL
+            ORDER BY done_at DESC LIMIT ${MESSAGES_KEPT}
+          )
+      `.pipe(Effect.mapError(failed("write")));
       yield* tell;
+    }),
+    marker: Effect.fn("AutomationInbox.marker")(function* (automationId) {
+      const rows = yield* sql`
+        SELECT marker_at AS "at", marker_ids_json AS "ids"
+        FROM automation_watches WHERE automation_id = ${automationId}
+      `.pipe(Effect.flatMap(decodeMarkers), Effect.mapError(failed("read")));
+      return rows[0];
+    }),
+    setMarker: Effect.fn("AutomationInbox.setMarker")(function* (automationId, marker) {
+      yield* sql`
+        INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json)
+        VALUES (${automationId}, ${marker.at}, ${encodeIds(marker.ids)})
+        ON CONFLICT (automation_id) DO UPDATE SET
+          marker_at = excluded.marker_at, marker_ids_json = excluded.marker_ids_json
+      `.pipe(Effect.mapError(failed("write")));
+    }),
+    intend: Effect.fn("AutomationInbox.intend")(function* (input) {
+      yield* sql`
+        INSERT INTO automation_intents (
+          run_id, step, automation_id, kind, target, body, after, created_at
+        ) VALUES (
+          ${input.runId}, ${input.step}, ${input.automationId}, ${input.intent.kind},
+          ${input.intent.target}, ${input.intent.body}, ${input.intent.after}, ${yield* nowIso}
+        )
+        ON CONFLICT (run_id, step) DO NOTHING
+      `.pipe(Effect.mapError(failed("write")));
+    }),
+    attempt: Effect.fn("AutomationInbox.attempt")(function* (runId, step) {
+      const rows = yield* sql`
+        UPDATE automation_intents SET tries = tries + 1
+        WHERE run_id = ${runId} AND step = ${step}
+        RETURNING kind, target, body, after, tries - 1 AS "tries", claimed
+      `.pipe(Effect.flatMap(decodeAttempts), Effect.mapError(failed("write")));
+      const row = rows[0];
+      if (row === undefined) {
+        return yield* new AutomationStorageError({ operation: "read", cause: "no intent" });
+      }
+      const { tries, claimed, ...intent } = row;
+      return { intent, tries, claimed };
+    }),
+    claim: Effect.fn("AutomationInbox.claim")(function* (runId, step, item) {
+      const rows = yield* sql`
+        UPDATE automation_intents SET claimed = ${item}
+        WHERE run_id = ${runId} AND step = ${step} AND claimed IS NULL
+          AND NOT EXISTS (SELECT 1 FROM automation_intents WHERE claimed = ${item})
+        RETURNING 1
+      `.pipe(Effect.mapError(failed("write")));
+      return rows.length > 0;
+    }),
+    createdAmong: Effect.fn("AutomationInbox.createdAmong")(function* (project, issues) {
+      if (issues.length === 0) return new Set<string>();
+      // Pending: a step of a run still open tried to create it, and was cut before claiming it.
+      const rows = yield* sql<{
+        readonly claimed: string | null;
+        readonly body: string;
+        readonly after: string | null;
+      }>`
+        SELECT i.claimed, i.body, i.after FROM automation_intents i
+        WHERE i.kind = 'issueCreate' AND (
+          i.claimed IN ${sql.in(issues.map((issue) => issue.url))}
+          OR (
+            i.claimed IS NULL AND i.target = ${project} AND i.tries > 0
+            AND EXISTS (
+              SELECT 1 FROM workflow_runs r WHERE r.run_id = i.run_id AND r.ended_at IS NULL
+            )
+          )
+        )
+      `.pipe(Effect.mapError(failed("read")));
+      const created = new Set(rows.flatMap((row) => (row.claimed === null ? [] : [row.claimed])));
+      for (const row of rows) {
+        if (row.claimed !== null) continue;
+        // What it made is the first issue of its title after the one it noted: one, not every
+        // later issue that happens to have that title.
+        const noted = issues.findIndex((issue) => issue.url === row.after);
+        const newer = issues.slice(0, noted < 0 ? issues.length : noted);
+        const made = newer.filter((issue) => issue.title === row.body).at(-1);
+        if (made !== undefined) created.add(made.url);
+      }
+      return created;
+    }),
+    forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
+      yield* (
+        automationId === null
+          ? sql`DELETE FROM automation_watches`
+          : sql`DELETE FROM automation_watches WHERE automation_id = ${automationId}`
+      ).pipe(Effect.mapError(failed("write")));
     }),
     // Subscribed before the first read, so a change in between is not missed.
     list: Stream.unwrap(

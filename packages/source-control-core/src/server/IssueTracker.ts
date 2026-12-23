@@ -174,7 +174,8 @@ export interface IssueTrackerApi {
 
   /**
    * Rewrites the present fields. Only called with a field the tracker declared it can write
-   * (`edit` for title and body, `labels`, `assignees`), and never with all of them absent.
+   * (`edit` for title and body, `labels`, `assignees`, `updatePriority`), and never with all of
+   * them absent.
    */
   readonly update?: (
     input: IssueTarget & {
@@ -182,6 +183,7 @@ export interface IssueTrackerApi {
       readonly body?: string | undefined;
       readonly labels?: ReadonlyArray<string> | undefined;
       readonly assignees?: ReadonlyArray<string> | undefined;
+      readonly priority?: IssuePriority | undefined;
     },
   ) => Effect.Effect<void, IssueTrackerError>;
 

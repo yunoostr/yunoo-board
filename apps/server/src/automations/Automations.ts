@@ -66,6 +66,10 @@ export class Automations extends Context.Service<
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
     /** The versions the engine needs: each newest one, and older ones a run has not finished. */
     readonly runnable: Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
+    /** The newest version of each automation that is on and starts on one of these triggers. */
+    readonly startingOn: (
+      triggers: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
     /** Says that what `runnable` gives may have changed. */
     readonly changes: Stream.Stream<void>;
   }
@@ -113,6 +117,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       publishedVersion: fields.publishedVersion,
       createdAt: fields.createdAt,
       updatedAt: fields.updatedAt,
+      watching: Schema.NullOr(Schema.Number),
     })),
   ),
 );
@@ -157,6 +162,8 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const changed = yield* PubSub.unbounded<void>();
+  // ponytail: grows with the versions read in this process; a few graphs each, never pruned.
+  const decodedVersions = new Map<string, AutomationGraph>();
   const announce = PubSub.publish(changed, undefined);
 
   const enabled = serverSettings.getSettings.pipe(
@@ -228,17 +235,27 @@ const make = Effect.gen(function* () {
       // A summary needs no graph: those are read one automation at a time.
       const rows = yield* sql`
         SELECT
-          automation_id AS "id",
-          name,
-          enabled,
-          published_version AS "publishedVersion",
-          created_at AS "createdAt",
-          updated_at AS "updatedAt"
-        FROM automations
-        ORDER BY created_at, automation_id
+          a.automation_id AS "id",
+          a.name,
+          a.enabled,
+          a.published_version AS "publishedVersion",
+          a.created_at AS "createdAt",
+          a.updated_at AS "updatedAt",
+          CASE
+            WHEN json_extract(v.graph_json, '$.trigger.type') IN ('issueOpened', 'pullRequestOpened')
+            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = a.automation_id)
+          END AS "watching"
+        FROM automations a
+        LEFT JOIN automation_versions v
+          ON v.automation_id = a.automation_id AND v.version = a.published_version
+        ORDER BY a.created_at, a.automation_id
       `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
       return {
-        automations: rows.map((row) => ({ ...row, enabled: row.enabled === 1 })),
+        automations: rows.map(({ watching, ...row }) => ({
+          ...row,
+          enabled: row.enabled === 1,
+          ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
+        })),
       };
     }).pipe(Effect.withSpan("Automations.list")),
 
@@ -333,7 +350,7 @@ const make = Effect.gen(function* () {
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
         ),
       );
-      // What the engine runs is the same either way: whether a run starts is decided before it.
+      // What starts a run is decided before it starts: the engine runs the same versions.
       return yield* read(input.id);
     }),
 
@@ -377,6 +394,38 @@ const make = Effect.gen(function* () {
       Effect.mapError(readFailed),
       Effect.withSpan("Automations.runnable"),
     ),
+
+    startingOn: Effect.fn("Automations.startingOn")(function* (triggers: ReadonlyArray<string>) {
+      const rows = yield* sql<{
+        readonly id: AutomationId;
+        readonly name: string;
+        readonly version: number;
+        readonly graph: string;
+      }>`
+        SELECT a.automation_id AS "id", a.name, v.version, v.graph_json AS "graph"
+        FROM automations a
+        JOIN automation_versions v
+          ON v.automation_id = a.automation_id AND v.version = a.published_version
+        WHERE a.enabled = 1
+          AND json_extract(v.graph_json, '$.trigger.type') IN ${sql.in(triggers)}
+      `;
+      // A version never changes: one read once is read for good.
+      const versions: Array<RunnableVersion> = [];
+      for (const row of rows) {
+        const key = `${row.id}@${row.version}`;
+        const graph = decodedVersions.get(key) ?? (yield* decodeGraph(row.graph));
+        decodedVersions.set(key, graph);
+        versions.push({
+          id: row.id,
+          name: row.name,
+          version: row.version,
+          graph,
+          latest: true,
+          enabled: true,
+        });
+      }
+      return versions;
+    }, Effect.mapError(readFailed)),
 
     changes: Stream.fromPubSub(changed),
   });

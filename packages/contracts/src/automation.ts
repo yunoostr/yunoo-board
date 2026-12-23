@@ -98,6 +98,23 @@ export type AutomationWhileRunning = (typeof AUTOMATION_WHILE_RUNNING.known)[num
 
 const AUTOMATION_IF_MISSED = openLiterals(["run", "skip"]);
 
+const Name = Schema.String.check(Schema.isMaxLength(200));
+const Names = Schema.Array(Name).check(Schema.isMaxLength(50));
+
+const AUTOMATION_ISSUE_ACTION = openLiterals([
+  "read",
+  "comment",
+  "setState",
+  "setPriority",
+  // Both replace what the issue had: the screen says so.
+  "replaceLabels",
+  "replaceAssignees",
+  "create",
+]);
+const AUTOMATION_PULL_REQUEST_ACTION = openLiterals(["read", "comment", "label", "merge"]);
+const AUTOMATION_PRIORITY = openLiterals(["none", "urgent", "high", "medium", "low"]);
+const AUTOMATION_MERGE_METHOD = openLiterals(["merge", "squash", "rebase"]);
+
 // A draft may leave any setting empty; publishing checks the ones a type needs.
 const KNOWN_TRIGGERS = {
   manual: open({ type: Schema.Literal("manual") }),
@@ -122,6 +139,27 @@ const KNOWN_TRIGGERS = {
      * time missed, when it is less than twelve hours old. `skip`: none.
      */
     ifMissed: Schema.optionalKey(AUTOMATION_IF_MISSED.schema),
+  }),
+  /** A new issue of the project's tracker, as Linear or GitHub has it. */
+  issueOpened: open({
+    type: Schema.Literal("issueOpened"),
+    /** The Yunoo project whose tracker is watched, and whose account acts. */
+    project: Schema.optionalKey(Name),
+    /** A Linear team's key, or a GitHub repository. */
+    team: Schema.optionalKey(Name),
+    /** The name of the state the issue is in, such as "Triage". */
+    state: Schema.optionalKey(Name),
+    /** Labels it must all carry. */
+    labels: Schema.optionalKey(Names),
+    /** Who opened it, by login. */
+    author: Schema.optionalKey(Name),
+  }),
+  /** A new pull request of the project's repository. */
+  pullRequestOpened: open({
+    type: Schema.Literal("pullRequestOpened"),
+    project: Schema.optionalKey(Name),
+    labels: Schema.optionalKey(Names),
+    author: Schema.optionalKey(Name),
   }),
 };
 
@@ -184,6 +222,35 @@ const KNOWN_STEPS = {
     type: Schema.Literal("workflow"),
     workflow: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
     payload: Schema.optionalKey(AutomationValue),
+  }),
+  /** Reads or changes an issue of the project's tracker, or files one. */
+  issue: open({
+    ...stepFields,
+    type: Schema.Literal("issue"),
+    action: Schema.optionalKey(AUTOMATION_ISSUE_ACTION.schema),
+    project: Schema.optionalKey(Name),
+    /** The issue's address. Not for `create`. */
+    issue: Schema.optionalKey(AutomationValue),
+    /** A comment, or the description of a new issue. */
+    body: Schema.optionalKey(AutomationValue),
+    /** The title of a new issue: `title` is the step's own. */
+    issueTitle: Schema.optionalKey(AutomationValue),
+    state: Schema.optionalKey(Name),
+    priority: Schema.optionalKey(AUTOMATION_PRIORITY.schema),
+    labels: Schema.optionalKey(Names),
+    /** A login. */
+    assignee: Schema.optionalKey(AutomationValue),
+  }),
+  /** Reads, comments on, labels or merges a pull request of the project's repository. */
+  pullRequest: open({
+    ...stepFields,
+    type: Schema.Literal("pullRequest"),
+    action: Schema.optionalKey(AUTOMATION_PULL_REQUEST_ACTION.schema),
+    project: Schema.optionalKey(Name),
+    pullRequest: Schema.optionalKey(AutomationValue),
+    body: Schema.optionalKey(AutomationValue),
+    labels: Schema.optionalKey(Names),
+    mergeMethod: Schema.optionalKey(AUTOMATION_MERGE_METHOD.schema),
   }),
 };
 
@@ -301,6 +368,8 @@ const PROBLEM_CODES = [
   "unknownTimeZone",
   "unknownWorkflow",
   "needsTerminalAccess",
+  "mergeNeedsApproval",
+  "cannotWatch",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -350,6 +419,30 @@ const requiredOf = (step: AutomationStep): ReadonlyArray<readonly [string, boole
       return [["question", isEmptyValue(step.question)]];
     case "workflow":
       return [["workflow", (step.workflow ?? "").trim() === ""]];
+    case "issue": {
+      const action = step.action;
+      return [
+        ["action", action === undefined],
+        ["project", (step.project ?? "").trim() === ""],
+        ["issue", action !== "create" && isEmptyValue(step.issue)],
+        ["body", action === "comment" && isEmptyValue(step.body)],
+        ["issueTitle", action === "create" && isEmptyValue(step.issueTitle)],
+        ["state", action === "setState" && (step.state ?? "").trim() === ""],
+        ["priority", action === "setPriority" && step.priority === undefined],
+        ["labels", action === "replaceLabels" && step.labels === undefined],
+        ["assignee", action === "replaceAssignees" && isEmptyValue(step.assignee)],
+      ];
+    }
+    case "pullRequest": {
+      const action = step.action;
+      return [
+        ["action", action === undefined],
+        ["project", (step.project ?? "").trim() === ""],
+        ["pullRequest", isEmptyValue(step.pullRequest)],
+        ["body", action === "comment" && isEmptyValue(step.body)],
+        ["labels", action === "label" && step.labels === undefined],
+      ];
+    }
     case UNSUPPORTED:
       return [];
   }
@@ -366,6 +459,9 @@ const triggerRequiredOf = (
         ["time", trigger.time === undefined],
         ["timeZone", (trigger.timeZone ?? "").trim() === ""],
       ];
+    case "issueOpened":
+    case "pullRequestOpened":
+      return [["project", (trigger.project ?? "").trim() === ""]];
     case "manual":
     case UNSUPPORTED:
       return [];
@@ -395,6 +491,22 @@ const newerSettingsOf = (step: AutomationStep): ReadonlyArray<string> => {
           ? []
           : ["onTimeout"]),
       ];
+    case "issue":
+      return [
+        ...(step.action === undefined || AUTOMATION_ISSUE_ACTION.is(step.action) ? [] : ["action"]),
+        ...(step.priority === undefined || AUTOMATION_PRIORITY.is(step.priority)
+          ? []
+          : ["priority"]),
+      ];
+    case "pullRequest":
+      return [
+        ...(step.action === undefined || AUTOMATION_PULL_REQUEST_ACTION.is(step.action)
+          ? []
+          : ["action"]),
+        ...(step.mergeMethod === undefined || AUTOMATION_MERGE_METHOD.is(step.mergeMethod)
+          ? []
+          : ["mergeMethod"]),
+      ];
     case "notify":
     case "workflow":
     case UNSUPPORTED:
@@ -412,6 +524,10 @@ const valuesOf = (step: AutomationStep): ReadonlyArray<AutomationValue | undefin
       return [step.question];
     case "workflow":
       return [step.payload];
+    case "issue":
+      return [step.issue, step.body, step.issueTitle, step.assignee];
+    case "pullRequest":
+      return [step.pullRequest, step.body];
     case "wait":
     case UNSUPPORTED:
       return [];
@@ -555,6 +671,27 @@ export const automationProblems = (
     );
   }
 
+  /** The steps `from` leads to, itself included. */
+  const reachedFrom = (from: string) => {
+    const reached = new Set<string>();
+    const queue = [from];
+    for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+      if (reached.has(id)) continue;
+      reached.add(id);
+      queue.push(...(next.get(id) ?? []));
+    }
+    return reached;
+  };
+  // A merge waits for an approval on every path, one that time alone never gives, and that a
+  // refusal does not lead past.
+  const mergeApproved = (merge: string, runsAfter: ReadonlySet<string>) =>
+    [...runsAfter].some((id) => {
+      const approval = steps.get(id);
+      if (approval?.type !== "approval" || approval.onTimeout === "approve") return false;
+      const refused = graph.links.find((link) => link.from === id && link.branch === "no")?.to;
+      return refused === undefined || !reachedFrom(refused).has(merge);
+    });
+
   for (const step of graph.steps) {
     if (step.type === UNSUPPORTED) {
       add("unsupported", step.id, `"${named(step.id)}" needs a newer version of Yunoo.`);
@@ -562,6 +699,18 @@ export const automationProblems = (
     }
     for (const field of newerSettingsOf(step)) newerValue(step.id, field);
     const runsAfter = before.get(step.id);
+    if (
+      step.type === "pullRequest" &&
+      step.action === "merge" &&
+      runsAfter !== undefined &&
+      !mergeApproved(step.id, runsAfter)
+    ) {
+      add(
+        "mergeNeedsApproval",
+        step.id,
+        `"${named(step.id)}" merges only after your approval on every path to it, and one that no answer approves.`,
+      );
+    }
     if (runsAfter === undefined) {
       add("unreachable", step.id, `Nothing leads to "${named(step.id)}".`);
     }
@@ -605,6 +754,11 @@ export const AutomationSummary = Schema.Struct({
   publishedVersion: Schema.NullOr(AutomationVersionNumber),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
+  /**
+   * False while it starts on new items and has not read its project yet: what comes in then
+   * starts nothing. Absent for other triggers, and from servers that predate it.
+   */
+  watching: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 
@@ -706,6 +860,15 @@ export const AutomationInboxMessage = Schema.Struct({
 });
 
 /** A step that waits for the owner's approval. */
+/** A pull request as an approval showed it: only this commit may be merged. */
+export const AutomationMergePin = Schema.Struct({
+  url: Schema.String,
+  /** Such as `acme/web#42`. */
+  name: Schema.String,
+  headSha: Schema.String,
+});
+export type AutomationMergePin = typeof AutomationMergePin.Type;
+
 export const AutomationInboxApproval = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("approval"),
@@ -716,6 +879,8 @@ export const AutomationInboxApproval = Schema.Struct({
   deadline: Schema.NullOr(IsoDateTime),
   /** How it ended, with `doneAt`. `cancelled`: the run ended before anyone answered. */
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
+  /** The pull requests an approval lets merge, each at the commit the owner sees. */
+  merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
 });
 
 export const AutomationInboxItem = Schema.Union([AutomationInboxMessage, AutomationInboxApproval]);

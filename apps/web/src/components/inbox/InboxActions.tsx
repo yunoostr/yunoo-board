@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
@@ -7,6 +7,9 @@ import { Textarea } from "../ui/textarea";
 import { useInboxShortcut } from "./useInboxShortcut";
 
 const Y_GUARD_MS = 400;
+
+/** On while the item's server is away: its buttons are disabled, and `Y` and `R` do nothing. */
+export const InboxActionsHeld = createContext(false);
 
 export interface InboxAction {
   label: string;
@@ -41,7 +44,8 @@ export function InboxActions(props: {
   const restored = reply?.restored ?? "";
   const [replying, setReplying] = useState(restored !== "");
   const [text, setText] = useState(restored);
-  const canAct = !disabled && !replying;
+  const held = useContext(InboxActionsHeld);
+  const canAct = !disabled && !held && !replying;
   const shortcuts = props.shortcuts !== false;
   // A second press of Y meant for the last item must not accept this one unread.
   const [openedAt] = useState(() => Date.now());
@@ -54,7 +58,7 @@ export function InboxActions(props: {
 
   const trimmed = text.trim();
   const send = async () => {
-    if (reply === null || reply === undefined || trimmed === "" || disabled) return;
+    if (reply === null || reply === undefined || trimmed === "" || disabled || held) return;
     if (await reply.onSend(trimmed)) setText("");
   };
   const cancel = () => {

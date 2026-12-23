@@ -12205,6 +12205,7 @@
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
   "9b3a47f376d19968": "Automatiseringen väntar på ditt godkännande för att fortsätta.",
   "f9069de91ef70184": "Svaret skickades inte",
+  "35bab78f54133aeb": ["Slår ihop ", ["name"], " vid commit ", ["commit"], ", och ingen senare."],
   "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "24cb27df6ff1c9fc": "Godkänn",
@@ -12266,6 +12267,10 @@
   "f4fd693ca1e25062": [["label"], " är frånkopplad. Dess objekt är dolda tills den ansluter igen."],
   "ac3d04e35a4eb28b": "Sökväg för inkorgen",
   "8373cd2c1243842a": "Flikar i inkorgen",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " är frånkopplad. Du kan agera på detta när den är ansluten igen."
+  ],
   "c4ebc24c7dd7c9e0": "Du är ikapp",
   "679035db5ca7d333": "Inga beslut än",
   "f0e3133bccf7e0fa": "Inget väntar på ditt beslut.",

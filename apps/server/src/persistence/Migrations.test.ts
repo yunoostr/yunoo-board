@@ -207,7 +207,8 @@ describe("runMigrations", () => {
       assert.deepStrictEqual(yield* runMigrations(), [
         [147, "Automations"],
         [148, "AutomationRuns"],
-        [149, "BotAppAccess"],
+        [149, "AutomationWatches"],
+        [150, "BotAppAccess"],
       ]);
 
       assert.deepStrictEqual(
