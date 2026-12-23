@@ -1,0 +1,355 @@
+// A tracker and a git host for automation tests, that do what the real ones do with a listing's
+// filters, order and limit, and keep each issue's and pull request's own conversation.
+import {
+  type IssueComment,
+  type IssueDetail,
+  IssueTrackerKind,
+  type PullRequestComment,
+  type PullRequestDetail,
+  ProjectId,
+  SourceControlProviderKind,
+} from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+
+import {
+  type Issue,
+  type IssueAddress,
+  type IssueQuery,
+  type PullRequest,
+  type PullRequestAddress,
+  type PullRequestQuery,
+  unavailable,
+  WorkflowForge,
+  WorkflowForgeError,
+} from "../../workflows/WorkflowForge.ts";
+
+/** The account the automations act as. */
+export const VIEWER = "yunoo";
+const viewer = { login: VIEWER, name: null, avatarUrl: null };
+
+export const issueOf = (input: {
+  readonly key: string;
+  readonly createdAt: string;
+  /** When it last changed; when it was created by default. */
+  readonly updatedAt?: string;
+  readonly state?: string;
+  readonly project?: string;
+  readonly labels?: ReadonlyArray<string>;
+  readonly title?: string;
+  readonly author?: string;
+}): Issue => ({
+  projectId: ProjectId.make(input.project ?? "project-1"),
+  projectTitle: "atelier",
+  tracker: IssueTrackerKind.make("linear"),
+  host: "linear.app",
+  scope: "VEL",
+  key: `VEL-${input.key}`,
+  displayKey: `VEL-${input.key}`,
+  title: input.title ?? `Issue ${input.key}`,
+  url: `https://linear.app/atelier/issue/VEL-${input.key}`,
+  author: input.author === undefined ? null : { login: input.author, name: null, avatarUrl: null },
+  state: { name: input.state ?? "Triage", category: "open" },
+  createdAt: input.createdAt,
+  updatedAt: input.updatedAt ?? input.createdAt,
+  closedAt: null,
+  assignees: [],
+  labels: (input.labels ?? []).map((name) => ({ name, color: null })),
+  commentCount: 0,
+});
+
+export const pullRequestOf = (input: {
+  readonly number: number;
+  readonly createdAt: string;
+  readonly project?: string;
+  readonly headSha?: string;
+}): PullRequest & { headSha: string } => ({
+  provider: SourceControlProviderKind.make("github"),
+  host: "github.com",
+  projectId: ProjectId.make(input.project ?? "project-1"),
+  projectTitle: "atelier",
+  repository: "acme/web",
+  number: input.number,
+  title: `Pull request ${input.number}`,
+  url: `https://github.com/acme/web/pull/${input.number}`,
+  author: null,
+  headBranch: "feature",
+  baseBranch: "main",
+  state: "open",
+  isDraft: false,
+  mergeability: "mergeable",
+  additions: 0,
+  deletions: 0,
+  createdAt: input.createdAt,
+  updatedAt: input.createdAt,
+  viewerReviewRequested: false,
+  labels: [],
+  headSha: input.headSha ?? "aaaaaaa1111111",
+});
+
+const urlOf = (address: IssueAddress | PullRequestAddress) =>
+  "url" in address ? address.url : "key" in address ? address.key : String(address.number);
+
+export const fakeTracker = () => {
+  const issues: Array<Issue> = [];
+  const pullRequests: Array<PullRequest & { headSha: string }> = [];
+  const issueComments = new Map<string, Array<IssueComment>>();
+  const pullRequestComments = new Map<string, Array<PullRequestComment>>();
+  const states: Array<string> = [];
+  const merged: Array<{ readonly url: string; readonly headSha: string | undefined }> = [];
+  /** How many times each project was listed. */
+  const listings: Array<string> = [];
+  /** How far the tracker's clock is from this computer's, in milliseconds. */
+  const clock = { skew: 0 };
+  const now = Effect.map(DateTime.now, (at) =>
+    DateTime.formatIso(DateTime.makeUnsafe(DateTime.toEpochMillis(at) + clock.skew)),
+  );
+  /** On, the next write is made and then fails, as a server stopped before it could note it. */
+  const cut = { afterNextWrite: false };
+  const written = Effect.suspend(() => {
+    if (!cut.afterNextWrite) return Effect.void;
+    cut.afterNextWrite = false;
+    return Effect.fail(new WorkflowForgeError({ reason: "The server stopped." }));
+  });
+
+  const issueAt = (address: IssueAddress) =>
+    issues.find((issue) => issue.url === urlOf(address) || issue.key === urlOf(address));
+  const pullRequestAt = (address: PullRequestAddress) =>
+    pullRequests.find(
+      (pullRequest) =>
+        pullRequest.url === urlOf(address) || String(pullRequest.number) === urlOf(address),
+    );
+  const missing = (what: string) => new WorkflowForgeError({ reason: `No ${what} here.` });
+
+  const detailOf = (issue: Issue): IssueDetail => ({
+    ...issue,
+    writable: true,
+    capabilities: {
+      create: true,
+      edit: true,
+      comment: true,
+      labels: true,
+      assignees: true,
+      reactions: false,
+      templates: false,
+      linkedPullRequests: false,
+      events: false,
+      search: true,
+    },
+    states: [
+      { name: "Triage", category: "open" },
+      { name: "Todo", category: "open" },
+    ],
+    viewerPermissions: { setState: true, comment: true, edit: true, labels: true, assignees: true },
+    viewer: VIEWER,
+    body: "",
+    comments: issueComments.get(issue.url) ?? [],
+    commentsCursor: null,
+    events: [],
+    linkedPullRequests: [],
+  });
+
+  const pullRequestDetailOf = (
+    pullRequest: PullRequest & { headSha: string },
+  ): PullRequestDetail => ({
+    ...pullRequest,
+    capabilities: {
+      diff: true,
+      comment: true,
+      actions: [],
+      mergeMethods: [],
+      search: false,
+      checksAlwaysReport: true,
+      review: { inlineComment: false, reply: false, resolve: false, verdicts: [] },
+      reviewers: { request: false, listCandidates: false },
+    },
+    viewerPermissions: {
+      actions: [],
+      comment: true,
+      resolve: true,
+      verdicts: [],
+      requestReviewers: false,
+    },
+    workspaceRoot: "/workspace/atelier",
+    body: "",
+    changedFiles: 0,
+    mergedAt: null,
+    closedAt: null,
+    reviewers: [],
+    checks: [],
+    mergeCapabilities: { merge: true, squash: true, rebase: true },
+    viewer: VIEWER,
+  });
+
+  /** On, reads fail with this, as a disconnected account or a reached limit does. */
+  const failing = { reads: null as string | null };
+  /** One page from `cursors` on, as a tracker gives them. */
+  const paged = <A>(
+    all: ReadonlyArray<A>,
+    query: {
+      readonly limit?: number | undefined;
+      readonly cursors?: Readonly<Record<string, string>> | undefined;
+    },
+  ) => {
+    const from = Number(query.cursors?.["offset"] ?? 0);
+    const size = query.limit ?? 30;
+    const next = from + size;
+    return {
+      entries: all.slice(from, next),
+      cursors: next < all.length ? { offset: String(next) } : undefined,
+    };
+  };
+  const issuesFor = (query: IssueQuery) => {
+    const by = query.sort === "created" ? "createdAt" : "updatedAt";
+    return issues
+      .filter(
+        (issue) =>
+          issue.projectId === query.project &&
+          (query.state === "all" ||
+            (query.state === "closed"
+              ? issue.state.category !== "open"
+              : issue.state.category === "open")) &&
+          (query.labels ?? []).every((label) =>
+            issue.labels.some((carried) => carried.name === label),
+          ),
+      )
+      .toSorted((left, right) => right[by].localeCompare(left[by]));
+  };
+  const pullRequestsFor = (query: PullRequestQuery) => {
+    const by = query.sort === "created" ? "createdAt" : "updatedAt";
+    return pullRequests
+      .filter((pullRequest) => pullRequest.projectId === query.project)
+      .toSorted((left, right) => right[by].localeCompare(left[by]));
+  };
+  /** What the services can list newest created first; a create that fails before it writes. */
+  const can = { issuesByCreation: true, pullRequestsByCreation: true, create: true };
+  const listed = (what: string) =>
+    Effect.suspend(() => {
+      listings.push(what);
+      return failing.reads === null
+        ? Effect.void
+        : Effect.fail(new WorkflowForgeError({ reason: failing.reads }));
+    });
+
+  const service = WorkflowForge.of({
+    ...unavailable,
+    issues: {
+      ...unavailable.issues,
+      list: (query) =>
+        Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query).entries),
+      listPage: (query) =>
+        Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query)),
+      listsByCreation: () => Effect.sync(() => can.issuesByCreation),
+      read: (address) =>
+        Effect.suspend(() => {
+          const issue = issueAt(address);
+          return issue === undefined
+            ? Effect.fail(missing("issue"))
+            : Effect.succeed(detailOf(issue));
+        }),
+      comment: (address, body) =>
+        Effect.gen(function* () {
+          const issue = issueAt(address);
+          if (issue === undefined) return yield* missing("issue");
+          const comments = issueComments.get(issue.url) ?? [];
+          comments.push({
+            id: `${issue.key}-${comments.length + 1}`,
+            author: viewer,
+            body,
+            createdAt: yield* now,
+            url: null,
+          });
+          issueComments.set(issue.url, comments);
+          yield* written;
+        }),
+      setState: (_address, state) => Effect.sync(() => void states.push(state)),
+      create: (input) =>
+        Effect.gen(function* () {
+          if (!can.create) return yield* new WorkflowForgeError({ reason: "The tracker refused." });
+          const key = String(100 + issues.length);
+          const issue = issueOf({
+            key,
+            createdAt: yield* now,
+            project: input.project,
+            title: input.title,
+            author: VIEWER,
+          });
+          issues.push(issue);
+          yield* written;
+          return { key: issue.key, displayKey: issue.displayKey, url: issue.url };
+        }),
+    },
+    pullRequests: {
+      ...unavailable.pullRequests,
+      list: (query) =>
+        Effect.as(
+          listed(`pullRequests:${query.project}`),
+          paged(pullRequestsFor(query), query).entries,
+        ),
+      // By creation, as the hosts do: one page, nothing past it.
+      listPage: (query) =>
+        Effect.as(listed(`pullRequests:${query.project}`), {
+          ...paged(pullRequestsFor(query), query),
+          ...(query.sort === "created" ? { cursors: undefined } : {}),
+        }),
+      listsByCreation: () => Effect.sync(() => can.pullRequestsByCreation),
+      read: (address) =>
+        Effect.suspend(() => {
+          const pullRequest = pullRequestAt(address);
+          return pullRequest === undefined
+            ? Effect.fail(missing("pull request"))
+            : Effect.succeed(pullRequestDetailOf(pullRequest));
+        }),
+      comments: (address) =>
+        Effect.sync(() => ({
+          comments: pullRequestComments.get(pullRequestAt(address)?.url ?? "") ?? [],
+          viewer: VIEWER,
+        })),
+      comment: (address, body) =>
+        Effect.gen(function* () {
+          const pullRequest = pullRequestAt(address);
+          if (pullRequest === undefined) return yield* missing("pull request");
+          const comments = pullRequestComments.get(pullRequest.url) ?? [];
+          comments.push({
+            id: `${pullRequest.number}-${comments.length + 1}`,
+            kind: "issue-comment",
+            author: viewer,
+            body,
+            createdAt: yield* now,
+            url: null,
+            path: null,
+            reviewState: null,
+          });
+          pullRequestComments.set(pullRequest.url, comments);
+          yield* written;
+        }),
+      act: (address, _action, options) =>
+        Effect.gen(function* () {
+          const pullRequest = pullRequestAt(address);
+          if (pullRequest === undefined) return yield* missing("pull request");
+          // As the host does: a merge pinned to a commit refuses once the head moved.
+          if (
+            options?.expectedHeadSha !== undefined &&
+            options.expectedHeadSha !== pullRequest.headSha
+          ) {
+            return yield* new WorkflowForgeError({ reason: "The head moved." });
+          }
+          merged.push({ url: pullRequest.url, headSha: options?.expectedHeadSha });
+        }),
+    },
+  });
+  return {
+    issues,
+    pullRequests,
+    issueComments,
+    pullRequestComments,
+    states,
+    merged,
+    listings,
+    can,
+    clock,
+    cut,
+    failing,
+    service,
+  };
+};

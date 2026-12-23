@@ -268,6 +268,12 @@ export class PullRequestService extends Context.Service<
     readonly changes: (input: PullRequestRef) => Stream.Stream<void>;
     /** Whether the project's checkout is on a forge yunoo reads change requests from. */
     readonly servesProject: (projectId: ProjectId) => Effect.Effect<boolean>;
+    /** Whether the repository on `host` is one of the project's own. */
+    readonly ownsRepository: (
+      projectId: ProjectId,
+      host: string,
+      repository: string,
+    ) => Effect.Effect<boolean, PullRequestError>;
     /** The project as `servesProject` sees it: identity resolved, its forge refined. */
     readonly addressedProject: (
       projectId: ProjectId,
@@ -611,6 +617,7 @@ function withRateLimitBackoff(
       ? {}
       : { readsPublicHostWithoutCheckout: api.readsPublicHostWithoutCheckout }),
     ...(api.batchesReads === undefined ? {} : { batchesReads: api.batchesReads }),
+    ...(api.listsByCreation === undefined ? {} : { listsByCreation: api.listsByCreation }),
     getViewer:
       options?.viewerAllowsPause === true
         ? interactive("getViewer", api.getViewer)
@@ -1423,6 +1430,21 @@ export const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => true),
     );
 
+  const ownsRepository: PullRequestService["Service"]["ownsRepository"] = (
+    projectId,
+    host,
+    repository,
+  ) =>
+    listWorkspaceProjects({ projectId }).pipe(
+      Effect.map(({ supported }) =>
+        supported.some(
+          (candidate) =>
+            candidate.host === host.trim().toLowerCase() &&
+            candidate.repository.toLowerCase() === repository.trim().toLowerCase(),
+        ),
+      ),
+    );
+
   const addressedProject: PullRequestService["Service"]["addressedProject"] = (projectId) =>
     listWorkspaceProjects({ projectId }).pipe(
       Effect.map(({ projects, supported }) => {
@@ -1682,12 +1704,13 @@ export const make = Effect.gen(function* () {
 
     const providers: ReadonlyArray<PullRequestProviderSummary> = [
       ...viewerResults.map((result) => {
-        const capabilities = projects.find((project) => project.host === result.host)?.api
-          .capabilities;
+        const api = projects.find((project) => project.host === result.host)?.api;
+        const capabilities = api?.capabilities;
         return {
           host: result.host,
           kind: result.kind,
           searchesOnHost: capabilities?.search ?? false,
+          listsByCreation: api?.listsByCreation === true,
           actions: capabilities?.actions ?? [],
           projectCount: projectCounts.get(result.host) ?? 1,
           projectIds: refinedProjectIdsByHost.get(result.host),
@@ -1707,17 +1730,29 @@ export const make = Effect.gen(function* () {
       })),
     ];
 
+    // Newest created first is one page, from hosts that list that way: none reads by update
+    // instead, which is what it is asked not to do.
+    const byCreation = input.sort === "created";
     const selected =
-      continuation === null
+      continuation === null || byCreation
         ? projects
         : projects.filter(({ cursorKey }) => continuation.has(cursorKey));
-    const readable = selected.filter(({ host }) => viewers[host] !== undefined);
+    const readable = selected.filter(
+      ({ host, api }) =>
+        viewers[host] !== undefined && (!byCreation || api.listsByCreation === true),
+    );
     const unreadable = selected
-      .filter(({ host }) => viewers[host] === undefined)
-      .map(({ project, repository }) => ({
+      .filter(
+        ({ host, api }) =>
+          viewers[host] === undefined || (byCreation && api.listsByCreation !== true),
+      )
+      .map(({ project, repository, host }) => ({
         projectId: project.id,
         projectTitle: project.title,
-        message: `${repository} could not be read.`,
+        message:
+          viewers[host] === undefined
+            ? `${repository} could not be read.`
+            : `${host} cannot list pull requests newest created first.`,
       }));
     if (readable.length === 0) {
       const listResult: PullRequestListResult = {
@@ -1766,7 +1801,8 @@ export const make = Effect.gen(function* () {
             limit,
             query: input.query,
             filters: input.filters,
-            ...(cursor === undefined
+            ...(input.sort === undefined ? {} : { sort: input.sort }),
+            ...(cursor === undefined || byCreation
               ? {}
               : {
                   cursor: {
@@ -1951,7 +1987,7 @@ export const make = Effect.gen(function* () {
     const together = new Map<string, Array<SupportedProject>>();
     const separate: Array<SupportedProject> = [];
     for (const project of readable) {
-      if (project.api.listChangeRequestsAcross === undefined) {
+      if (project.api.listChangeRequestsAcross === undefined || byCreation) {
         separate.push(project);
         continue;
       }
@@ -1977,11 +2013,12 @@ export const make = Effect.gen(function* () {
       if (viewers[host] === undefined && cursor !== undefined) nextCursors[cursorKey] = cursor;
     }
     for (const batch of batches) {
-      if (batch.nextCursor !== null) nextCursors[batch.key] = batch.nextCursor;
+      if (batch.nextCursor !== null && !byCreation) nextCursors[batch.key] = batch.nextCursor;
     }
+    const by = byCreation ? "createdAt" : "updatedAt";
     const entries = batches
       .flatMap((batch) => batch.entries)
-      .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+      .toSorted((left, right) => right[by].localeCompare(left[by]));
     // Hover cards on listed rows read from here. A pinned account or a mid-read refresh is another
     // scope; half the cache stays free for previews read directly.
     if ((yield* routingCredential) === null && epochCounter === epochAtStart) {
@@ -3687,6 +3724,7 @@ export const make = Effect.gen(function* () {
         host,
         limit,
         query,
+        sort,
         cursorEntries,
       ] = JSON.parse(key) as [
         number,
@@ -3698,6 +3736,7 @@ export const make = Effect.gen(function* () {
         string | null,
         number | null,
         string | null,
+        "updated" | "created" | null,
         ReadonlyArray<[string, string]> | null,
       ];
       return listUncached({
@@ -3709,6 +3748,7 @@ export const make = Effect.gen(function* () {
         ...(host === null ? {} : { host }),
         ...(limit === null ? {} : { limit }),
         ...(query === null ? {} : { query }),
+        ...(sort === null ? {} : { sort }),
         ...(cursorEntries === null ? {} : { cursors: Object.fromEntries(cursorEntries) }),
       } as PullRequestListInput);
     },
@@ -3744,6 +3784,8 @@ export const make = Effect.gen(function* () {
       input.limit ?? null,
       // Hosts' search answers canonically equivalent text differently (GitHub: "café" vs NFD).
       input.query?.normalize("NFC") ?? null,
+      // Two orders are two listings: one never answers for the other.
+      input.sort ?? null,
       input.cursors === undefined
         ? null
         : Object.entries(input.cursors).toSorted(([left], [right]) => left.localeCompare(right)),
@@ -4985,6 +5027,7 @@ export const make = Effect.gen(function* () {
     activity: credentialCached(activity),
     changes,
     servesProject,
+    ownsRepository,
     addressedProject,
     preview: credentialCached(preview),
     threadComments,

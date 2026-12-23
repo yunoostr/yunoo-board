@@ -12256,6 +12256,13 @@
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
   "9b3a47f376d19968": "La automatización espera su aprobación para continuar.",
   "f9069de91ef70184": "La respuesta no se envió",
+  "35bab78f54133aeb": [
+    "Fusiona ",
+    ["name"],
+    " en el commit ",
+    ["commit"],
+    ", y ninguno posterior."
+  ],
   "0f0751de08d59c6a": [
     "Sin respuesta antes del ",
     ["deadline"],
@@ -12326,6 +12333,10 @@
   ],
   "ac3d04e35a4eb28b": "Ruta de navegación de la bandeja de entrada",
   "8373cd2c1243842a": "Pestañas de la bandeja de entrada",
+  "696831f0c3ad11c7": [
+    ["label"],
+    " está desconectado. Podrá actuar sobre esto cuando se vuelva a conectar."
+  ],
   "c4ebc24c7dd7c9e0": "Estás al día",
   "679035db5ca7d333": "Aún no hay decisiones",
   "f0e3133bccf7e0fa": "Nada espera tu decisión.",

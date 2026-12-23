@@ -17,6 +17,8 @@ const forge = WorkflowForge.layer.pipe(
     Layer.mergeAll(
       Layer.mock(IssueService.IssueService)({ comment: () => Effect.void }),
       Layer.mock(PullRequestService.PullRequestService)({
+        ownsRepository: (_projectId, host, repository) =>
+          Effect.succeed(host === "github.com" && repository.toLowerCase() === "me/app"),
         runAction: () => Effect.void as never,
         detail: () =>
           Effect.succeed({
@@ -82,5 +84,18 @@ it.effect("what a step does through the forge is kept against it, one key per th
       repository: "me/app",
       number: 7,
     });
+  }).pipe(Effect.provide(forge)),
+);
+
+it.effect("acts on a pull request named by its address only in a repository of the project", () =>
+  Effect.gen(function* () {
+    const { pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const refused = yield* Effect.flip(
+      pullRequests.act(
+        { project: "/home/me/app", url: "https://github.com/Someone/Else/pull/7" },
+        "merge",
+      ),
+    );
+    assert.include(refused.reason, "is not in a repository of the project");
   }).pipe(Effect.provide(forge)),
 );

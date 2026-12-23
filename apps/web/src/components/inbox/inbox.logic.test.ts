@@ -19,6 +19,7 @@ import {
   adjacentInboxItem,
   inboxPage,
   isInboxItemWaiting,
+  placeInPage,
   selectedInboxItem,
   waitingIssuePlan,
 } from "./inbox.logic";
@@ -93,15 +94,15 @@ describe("adjacentInboxItem", () => {
   const groups = [on(vps, betweenBots("b1")), onMac(question("q1")), on(vps, question("q2"))];
 
   it("walks the page in order, across environments, and stops at both ends", () => {
-    expect(adjacentInboxItem(groups, ref(vps, "b1"), 1)?.item.id).toBe("q1");
-    expect(adjacentInboxItem(groups, ref(mac, "q1"), 1)?.environmentId).toBe(vps);
-    expect(adjacentInboxItem(groups, ref(mac, "q1"), -1)?.item.id).toBe("b1");
-    expect(adjacentInboxItem(groups, ref(vps, "q2"), 1)?.item.id).toBe("q2");
-    expect(adjacentInboxItem(groups, ref(vps, "b1"), -1)?.item.id).toBe("b1");
+    expect(adjacentInboxItem(groups, groups[0]!, 1, "createdAt")?.item.id).toBe("q1");
+    expect(adjacentInboxItem(groups, groups[1]!, 1, "createdAt")?.environmentId).toBe(vps);
+    expect(adjacentInboxItem(groups, groups[1]!, -1, "createdAt")?.item.id).toBe("b1");
+    expect(adjacentInboxItem(groups, groups[2]!, 1, "createdAt")?.item.id).toBe("q2");
+    expect(adjacentInboxItem(groups, groups[0]!, -1, "createdAt")?.item.id).toBe("b1");
   });
 
   it("starts from the first item when nothing is picked", () => {
-    expect(adjacentInboxItem(groups, null, 1)?.item.id).toBe("b1");
+    expect(adjacentInboxItem(groups, null, 1, "createdAt")?.item.id).toBe("b1");
   });
 });
 
@@ -162,7 +163,12 @@ describe("inboxPage", () => {
       ["thread", mac, "q1"],
       ["automation", mac, "run-2:ok"],
     ]);
-    expect(adjacentInboxItem(page, { environmentId: mac, id: "q1" }, 1)?.item.id).toBe("run-2:ok");
+    expect(adjacentInboxItem(page, page[1]!, 1, "createdAt")?.item.id).toBe("run-2:ok");
+    // Gone from the page, it counts from where it was.
+    const rest = page.filter((entry) => entry.item.id !== "q1");
+    expect(placeInPage(rest, page[1]!, "createdAt")).toEqual({ index: 1, listed: false });
+    expect(adjacentInboxItem(rest, page[1]!, 1, "createdAt")?.item.id).toBe("run-2:ok");
+    expect(adjacentInboxItem(rest, page[1]!, -1, "createdAt")?.item.id).toBe("run-1:ok");
     expect(selectedInboxItem(page, { environmentId: mac, id: "run-1:ok" })?.environmentId).toBe(
       vps,
     );

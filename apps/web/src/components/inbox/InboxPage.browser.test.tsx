@@ -12,6 +12,7 @@ import "~/index.css";
 import { render } from "../../../test/render";
 
 const environmentId = "env" as EnvironmentId;
+const vps = "vps" as EnvironmentId;
 const decode = Schema.decodeSync(InboxItem);
 const pr = (n: number, extra: object = {}) =>
   decode({
@@ -63,7 +64,13 @@ const store = vi.hoisted(() => ({
   items: [] as Array<InboxItem>,
   done: [] as Array<InboxItem>,
   hidden: [] as Array<InboxItem>,
+  /** Items of a second environment, always connected. */
+  elsewhere: [] as Array<InboxItem>,
   connected: false,
+  /** Listed but not connected, as an environment that dropped off. */
+  offline: false,
+  /** Every automation message put away, once per call. */
+  putAway: [] as Array<string>,
 }));
 
 const automationEntries = new WeakMap<
@@ -83,11 +90,16 @@ const entryOf = (item: InboxItem) => {
   entries.set(item, entry);
   return entry;
 };
+const elsewhereOf = (item: InboxItem) => {
+  const entry = entries.get(item) ?? { environmentId: vps, item };
+  entries.set(item, entry);
+  return entry;
+};
 
 vi.mock(import("~/state/inbox"), async (original) => ({
   ...(await original()),
   useEnvironmentInbox: () => ({
-    items: store.items.map(entryOf),
+    items: [...store.items.map(entryOf), ...store.elsewhere.map(elsewhereOf)],
     updates: [],
     done: store.done.map(entryOf),
     loaded: true,
@@ -112,13 +124,21 @@ vi.mock(import("~/state/inbox"), async (original) => ({
 }));
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
-  // Marking read is what the server does: the item comes back with a read date.
+  // Marking read is what the server does: the item comes back with a read date. A message of an
+  // automation put away comes back done.
   useAtomCommand: vi
     .fn()
-    .mockReturnValue(async (input: { input: { ids: ReadonlyArray<string> } }) => {
+    .mockReturnValue(async (input: { input: { ids?: ReadonlyArray<string> } }) => {
+      const ids = input.input.ids ?? [];
       store.items = store.items.map((item) =>
-        input.input.ids.includes(item.id) ? { ...item, readAt: "2026-01-01T12:00:00.000Z" } : item,
+        ids.includes(item.id) ? { ...item, readAt: "2026-01-01T12:00:00.000Z" } : item,
       );
+      store.automations = store.automations.map((item) => {
+        if (!ids.includes(item.id)) return item;
+        store.putAway.push(item.id);
+        return { ...item, doneAt: "2026-01-01T12:00:00.000Z" };
+      });
+      return { _tag: "Success" };
     }),
 }));
 vi.mock(import("~/state/bots"), async (original) => ({
@@ -132,16 +152,28 @@ vi.mock(import("~/state/entities"), async (original) => ({
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useEnvironments: vi.fn().mockImplementation(() => ({
-    environments: store.connected
-      ? [
-          {
-            environmentId,
-            label: "Mac",
-            connection: { phase: "connected" },
-            entry: { enabled: true },
-          },
-        ]
-      : [],
+    environments: [
+      ...(store.connected || store.offline
+        ? [
+            {
+              environmentId,
+              label: "Mac",
+              connection: { phase: store.connected ? "connected" : "disconnected" },
+              entry: { enabled: true },
+            },
+          ]
+        : []),
+      ...(store.elsewhere.length > 0
+        ? [
+            {
+              environmentId: vps,
+              label: "VPS",
+              connection: { phase: "connected" },
+              entry: { enabled: true },
+            },
+          ]
+        : []),
+    ],
   })),
 }));
 vi.mock(import("./InboxDetail"), async (original) => ({
@@ -171,6 +203,9 @@ import { InboxPage } from "./InboxPage";
 const seed = () => {
   store.automations = [];
   store.connected = false;
+  store.offline = false;
+  store.elsewhere = [];
+  store.putAway = [];
   store.hidden = [];
   store.items = [pr(1), pr(2), pr(3)];
   store.done = [pr(4, { doneAt: "2026-01-02T10:00:00.000Z", outcome: "merged" })];
@@ -219,11 +254,39 @@ it("opens the item that takes the place of the answered one, or the last", async
   await expect.element(screen.getByText("You're all caught up")).toBeInTheDocument();
 });
 
+it("keeps the item read on screen, its buttons held, while its server is away", async () => {
+  seed();
+  store.connected = true;
+  store.items = [pr(1)];
+  store.elsewhere = [pr(2)];
+  await using screen = await render(<InboxPage />);
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
+
+  // Its items hidden, the other environment's item would otherwise open, buttons and all.
+  store.connected = false;
+  store.offline = true;
+  store.items = [];
+  await screen.rerender(<InboxPage />);
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
+  await expect.element(screen.getByRole("button", { name: "send" })).toBeDisabled();
+  await expect
+    .element(screen.getByText("Mac is disconnected. You can act on this once it reconnects."))
+    .toBeVisible();
+
+  store.connected = true;
+  store.offline = false;
+  store.items = [pr(1)];
+  await screen.rerender(<InboxPage />);
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
+  await expect.element(screen.getByRole("button", { name: "send" })).toBeEnabled();
+});
+
 describe("a request that leaves the list", () => {
   const shown = question("q-shown", "2026-01-01T10:00:00.000Z");
   const urgent = question("q-urgent", "2026-01-01T09:00:00.000Z");
 
   it("hidden behind a more urgent one of its ticket, is not answered elsewhere", async () => {
+    seed();
     store.connected = true;
     store.done = [];
     store.hidden = [];
@@ -238,6 +301,7 @@ describe("a request that leaves the list", () => {
   });
 
   it("gone from both lists, was answered elsewhere", async () => {
+    seed();
     store.connected = true;
     store.done = [];
     store.hidden = [];
@@ -325,6 +389,54 @@ describe("an automation's request", () => {
     await screen.rerender(<InboxPage />);
     await expect.element(screen.getByText("You approved. The automation went on.")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: /Fermer/ })).not.toBeInTheDocument();
+  });
+
+  it("walks on with j and k from where the request read was, once it left", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      approval("VEL-1", "2026-01-01T10:00:00.000Z"),
+      approval("VEL-2", "2026-01-01T09:00:00.000Z"),
+      approval("VEL-3", "2026-01-01T08:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />);
+    await userEvent.click(screen.getByTestId("inbox-automation-VEL-2"));
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-2" })).toBeVisible();
+    store.automations = [
+      store.automations[0]!,
+      approval("VEL-2", "2026-01-01T09:00:00.000Z", {
+        outcome: "expired",
+        doneAt: "2026-01-01T11:00:00.000Z",
+      }),
+      store.automations[2]!,
+    ];
+    await screen.rerender(<InboxPage />);
+    await expect
+      .element(screen.getByRole("button", { name: "Fermer VEL-2" }))
+      .not.toBeInTheDocument();
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-3" })).toBeVisible();
+  });
+
+  it("puts a message away once it is left, and keeps an approval until it is answered", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      message("m1", "2026-01-01T10:00:00.000Z"),
+      approval("VEL-1", "2026-01-01T09:00:00.000Z"),
+      message("m2", "2026-01-01T08:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />);
+    await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-1" })).toBeVisible();
+    await expect.poll(() => store.putAway).toEqual(["m1"]);
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("heading", { name: "Message m2" })).toBeVisible();
+    await screen.unmount();
+    await expect.poll(() => store.putAway).toEqual(["m1", "m2"]);
   });
 
   it("counts on the tab what the icon counts: an approval and two messages", async () => {

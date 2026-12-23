@@ -36,11 +36,13 @@ import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
+import { type Issue, type PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as Automations from "./Automations.ts";
+import { filterMismatch } from "./automationWorkflow.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
 
@@ -97,6 +99,18 @@ const MISSED_AT_MOST = Duration.hours(12);
 export const QUEUED_AT_MOST = 20;
 /** Rows of starts that did not happen kept per automation. */
 const EVENTS_KEPT = 50;
+/** How often a project is read for new issues or pull requests. */
+const LOOK_EVERY = Duration.minutes(1);
+/**
+ * Projects read in one sweep at most, those read longest ago first, so a restart spreads its reads.
+ * Two sweeps a minute make 720 reads an hour at most, under a third of the 2,500 requests an hour
+ * Linear allows an API key: five or ten projects are read every minute, twenty every 100 seconds.
+ */
+const READS_PER_SWEEP = 6;
+/** Items one page of a read holds. */
+const PAGE_SIZE = 100;
+/** Pages one read goes through at most; past them, what is older is said to be missed. */
+const PAGES_AT_MOST = 10;
 
 const isValidTimeZone = (zone: string) => Option.isSome(DateTime.zoneMakeNamed(zone));
 
@@ -177,6 +191,14 @@ const decodeScheduleRows = Schema.decodeUnknownEffect(Schema.Array(ScheduleRow))
 const RunRow = Schema.Struct({ runId: Schema.String });
 const decodeRunRows = Schema.decodeUnknownEffect(Schema.Array(RunRow));
 
+const jsonObjectOf = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
+
+interface Watched {
+  readonly kind: "issues" | "pullRequests";
+  readonly project: string;
+  readonly versions: Array<Automations.RunnableVersion>;
+}
+
 const storageFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
 
@@ -187,6 +209,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const inbox = yield* AutomationInbox.AutomationInbox;
   const workflows = yield* Workflows.Workflows;
   const definitions = yield* WorkflowDefinitions;
+  const forge = yield* WorkflowForge;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
@@ -262,6 +285,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     trigger: AutomationRunInput["trigger"],
     key: string,
   ) {
+    // Started already, by a sweep the server stopped before it noted the next time.
+    const started = yield* sql`
+      SELECT 1 FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
+    `.pipe(Effect.mapError(storageFailed));
+    if (started.length > 0) return;
     const refused = yield* turnedDown(version.id, version.graph);
     if (refused !== null) return yield* noted(version.id, refused.kind, refused.reason);
     yield* workflows.start(
@@ -341,13 +370,192 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (next !== null) yield* setNext(version.id, triggerKey, next);
   });
 
-  let wasOn: boolean | undefined;
+  /**
+   * What a project has from `oldest` on, newest created first, page after page; one page when
+   * nothing says where to stop, and almost always one page anyway. Past the last page it reads,
+   * what is older is not looked at, and `complete` says so.
+   */
+  const readSince = Effect.fn("AutomationRuns.readSince")(function* (
+    watched: Watched,
+    oldest: string | undefined,
+  ) {
+    const items: Array<Issue | PullRequest> = [];
+    let cursors: Readonly<Record<string, string>> | undefined;
+    for (let page = 0; page < PAGES_AT_MOST; page++) {
+      const query = {
+        project: watched.project,
+        state: "all",
+        limit: PAGE_SIZE,
+        ...(cursors === undefined ? {} : { cursors }),
+      } as const;
+      const read =
+        watched.kind === "issues"
+          ? yield* forge.issues.listPage({ ...query, sort: "created" })
+          : yield* forge.pullRequests.listPage({ ...query, sort: "created" });
+      items.push(...read.entries);
+      if (oldest === undefined || read.entries.some((item) => item.createdAt < oldest)) {
+        return { items, complete: true };
+      }
+      // A host that gives one page by creation hands no cursor on: a full page of new items may
+      // have more behind it.
+      if (read.cursors === undefined) return { items, complete: read.entries.length < PAGE_SIZE };
+      cursors = read.cursors;
+    }
+    return { items, complete: false };
+  });
+
+  /** Where a first read leaves an automation: after everything there. */
+  const markerOf = (items: ReadonlyArray<Issue | PullRequest>): AutomationInbox.WatchMarker => {
+    const at =
+      items
+        .map((item) => item.createdAt)
+        .toSorted()
+        .at(-1) ?? "";
+    return { at, ids: items.filter((item) => item.createdAt === at).map((item) => item.url) };
+  };
+
+  /**
+   * Starts, for one project's new items, the automations that watch it and want them. New is
+   * told by the tracker's own dates and addresses, never by this computer's clock.
+   */
+  const lookAt = Effect.fn("AutomationRuns.lookAt")(function* (watched: Watched) {
+    const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
+    for (const version of watched.versions) {
+      markers.set(version.id, yield* inbox.marker(version.id));
+    }
+    const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
+    const oldest = known.map((marker) => marker.at).toSorted()[0];
+    const { items, complete } = yield* readSince(watched, oldest);
+    // What a run created, or is creating and has not claimed yet, starts nothing.
+    const created =
+      watched.kind === "issues"
+        ? yield* inbox.createdAmong(
+            watched.project,
+            items.map((item) => ({ url: item.url, title: item.title })),
+          )
+        : new Set<string>();
+    for (const version of watched.versions) {
+      const marker = markers.get(version.id);
+      // The first read is where it starts from: what is there already starts nothing.
+      if (marker === undefined) {
+        yield* inbox.setMarker(version.id, markerOf(items));
+        continue;
+      }
+      if (!complete) {
+        yield* noted(
+          version.id,
+          "missed",
+          `Only the newest ${items.length} ${watched.kind === "issues" ? "issues" : "pull requests"} of ${watched.project} were read: more came in between two reads, and the older ones were not looked at.`,
+        );
+      }
+      const trigger = version.graph.trigger;
+      const fresh = items
+        .filter(
+          (item) =>
+            item.createdAt > marker.at ||
+            (item.createdAt === marker.at && !marker.ids.includes(item.url)),
+        )
+        .toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
+      let at = marker.at;
+      let ids = [...marker.ids];
+      for (const item of fresh) {
+        const fired = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
+        if (created.has(item.url)) {
+          yield* noted(version.id, "skipped", `An automation created ${item.url}: it starts none.`);
+        } else if (trigger !== null && filterMismatch(trigger, fired) === null) {
+          // Not started, it is looked at again the next time.
+          const started = yield* fire(version, fired, `opened:${version.id}:${item.url}`).pipe(
+            Effect.as(true),
+            Effect.catchCause((cause) =>
+              Effect.as(Effect.logWarning("A new item did not start its automation", cause), false),
+            ),
+          );
+          if (!started) break;
+        }
+        if (item.createdAt > at) {
+          at = item.createdAt;
+          ids = [];
+        }
+        ids.push(item.url);
+      }
+      if (at !== marker.at || ids.length !== marker.ids.length) {
+        yield* inbox.setMarker(version.id, { at, ids });
+      }
+    }
+  });
+
+  /** What an automation that starts on new items watches: the same one keeps its marker. */
+  const watchedBy = (trigger: AutomationGraph["trigger"] | undefined) =>
+    trigger?.type === "issueOpened" || trigger?.type === "pullRequestOpened"
+      ? `${trigger.type === "issueOpened" ? "issues" : "pullRequests"}:${trigger.project ?? ""}`
+      : null;
+
+  const watchedGroups = Effect.fn("AutomationRuns.watchedGroups")(function* () {
+    const watched = new Map<string, Watched>();
+    for (const version of yield* automations.startingOn(["issueOpened", "pullRequestOpened"])) {
+      const trigger = version.graph.trigger;
+      if (trigger?.type !== "issueOpened" && trigger?.type !== "pullRequestOpened") continue;
+      if (trigger.project === undefined) continue;
+      const kind = trigger.type === "issueOpened" ? "issues" : "pullRequests";
+      const key = `${kind}:${trigger.project}`;
+      const group = watched.get(key) ?? { kind, project: trigger.project, versions: [] };
+      group.versions.push(version);
+      watched.set(key, group);
+    }
+    return watched;
+  });
+
+  /**
+   * Reads now what one automation turned on watches, so that read is where it starts from. A read
+   * that fails says so in its history; until one succeeds, it does not watch yet.
+   */
+  const startWatching = Effect.fn("AutomationRuns.startWatching")(function* (id: AutomationId) {
+    for (const group of (yield* watchedGroups()).values()) {
+      const versions = group.versions.filter((version) => version.id === id);
+      if (versions.length === 0) continue;
+      yield* lookAt({ ...group, versions }).pipe(
+        Effect.catchCause((cause) =>
+          noted(
+            id,
+            "missed",
+            `It could not read ${group.project} yet, so it does not watch it yet. It tries again every minute.`,
+          ).pipe(
+            Effect.andThen(Effect.logWarning("An automation could not read its project", cause)),
+          ),
+        ),
+      );
+    }
+  });
+
+  const readAt = new Map<string, number>();
+  /** Reads each watched project once a minute, shared by every automation watching it. */
+  const watch = Effect.fn("AutomationRuns.watch")(function* (now: DateTime.Utc) {
+    const watched = yield* watchedGroups();
+    const at = DateTime.toEpochMillis(now);
+    const due = [...watched.keys()]
+      .filter((key) => at - (readAt.get(key) ?? 0) >= Duration.toMillis(LOOK_EVERY))
+      .toSorted((left, right) => (readAt.get(left) ?? 0) - (readAt.get(right) ?? 0))
+      .slice(0, READS_PER_SWEEP);
+    for (const key of due) {
+      readAt.set(key, at);
+      const group = watched.get(key);
+      if (group === undefined) continue;
+      yield* lookAt(group).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("A project could not be read for new items", { key, cause }),
+        ),
+      );
+    }
+  });
+
   const sweep = Effect.gen(function* () {
-    const on = yield* isOn;
-    // Turned on again, every automation counts from now: what was missed while off stays missed.
-    if (on && wasOn === false) yield* sql`DELETE FROM automation_schedules`;
-    wasOn = on;
-    if (!on) return;
+    // Off, every automation forgets when it was next due and since when it looks at new items,
+    // in the database, so turned on again, after a restart or not, it counts from then: what was
+    // missed or came in while off starts nothing.
+    if (!(yield* isOn)) {
+      yield* inbox.forgetWatch(null);
+      return yield* sql`DELETE FROM automation_schedules`;
+    }
     const now = yield* DateTime.now;
     // Waits and approvals end on moments kept apart from the engine, whose timers start over.
     const { wakes, overdue } = yield* inbox.due(DateTime.formatIso(now));
@@ -362,9 +570,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .withdraw(runId, step, { by: "the deadline", reason: "No answer came before it." })
         .pipe(Effect.catchCause((cause) => Effect.logWarning("An approval did not expire", cause)));
     }
-    const versions = yield* automations.runnable;
-    for (const version of versions) {
-      if (!version.latest || !version.enabled) continue;
+    yield* watch(now);
+    for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("An automation's schedule did not run", { id: version.id, cause }),
@@ -379,6 +586,34 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   if (sweeping) {
     yield* sweep.pipe(Effect.repeat(Schedule.spaced(SWEEP_EVERY)), Effect.forkScoped);
   }
+
+  /**
+   * New items are told by their creation, so a trigger on them needs a tracker or a host that
+   * lists newest created first. One that cannot is refused, not read some other way.
+   */
+  const watchProblems = Effect.fn("AutomationRuns.watchProblems")(function* (
+    graph: AutomationGraph,
+  ) {
+    const trigger = graph.trigger;
+    if (trigger?.type !== "issueOpened" && trigger?.type !== "pullRequestOpened") return [];
+    if (trigger.project === undefined) return [];
+    const issues = trigger.type === "issueOpened";
+    const lists = yield* (
+      issues
+        ? forge.issues.listsByCreation(trigger.project)
+        : forge.pullRequests.listsByCreation(trigger.project)
+    ).pipe(Effect.orElseSucceed(() => true));
+    if (lists) return [];
+    const problem: AutomationProblem = {
+      code: "cannotWatch",
+      step: "trigger",
+      detail: "project",
+      message: issues
+        ? "Yunoo cannot watch new issues on this service yet."
+        : "Yunoo cannot watch new pull requests on this service yet.",
+    };
+    return [problem];
+  });
 
   const workflowNames = Effect.map(definitions.read, (files) => {
     const names = new Set<string>();
@@ -424,7 +659,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     setEnabled: Effect.fn("AutomationRuns.setEnabled")(function* (input) {
       const automation = yield* automations.setEnabled(input);
-      if (input.enabled) return automation;
+      if (input.enabled) {
+        // Read at once, so what comes in from now on starts it.
+        yield* startWatching(input.id).pipe(Effect.ignore);
+        return automation;
+      }
+      // Turned on again, it reads its project anew: what came in while paused starts nothing.
+      yield* inbox.forgetWatch(input.id);
       // Paused, it starts nothing more: the runs waiting their turn are stopped, and say so. The
       // one going on goes to its end.
       const queued = yield* sql`
@@ -444,9 +685,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode) {
       const automation = yield* automations.get(input);
-      const problems = serverProblems(automation.draft.graph, yield* workflowNames, mayRunCode);
+      const problems = [
+        ...serverProblems(automation.draft.graph, yield* workflowNames, mayRunCode),
+        ...(yield* watchProblems(automation.draft.graph)),
+      ];
       if (problems.length > 0) return yield* new AutomationGraphError({ problems });
-      return yield* automations.publish(input);
+      const published = yield* automations.publish(input);
+      // A version that watches what the last one did reads on from the same place; one that
+      // watches another project reads it anew.
+      if (watchedBy(automation.published?.trigger) !== watchedBy(published.published?.trigger)) {
+        yield* inbox.forgetWatch(input.id);
+        if (published.enabled) {
+          yield* startWatching(input.id).pipe(Effect.ignore);
+        }
+      }
+      return published;
     }),
 
     delete: Effect.fn("AutomationRuns.delete")(function* (input) {
