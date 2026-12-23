@@ -25,7 +25,7 @@ const inputGroupVariants = cva(
         ghost:
           "border-transparent bg-transparent shadow-none hover:bg-muted/40 has-[input:focus-visible,textarea:focus-visible]:bg-background",
         filled:
-          "rounded-xl border-transparent bg-input/48 shadow-none dark:bg-input/32 **:[input]:ps-0",
+          "rounded-xl border-transparent bg-input/48 shadow-none dark:bg-input/32 has-data-[align=inline-start]:**:[input]:ps-0",
       },
     },
   },

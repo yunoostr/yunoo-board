@@ -87,6 +87,13 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
       ownSkillDirs: Schema.Array(Schema.String),
       /** The folder of each checked skill that lives in another tool's folder; Claude Code may read them. */
       sharedSkillDirs: Schema.optional(Schema.Array(Schema.String)),
+      /**
+       * Skills the agent must not load itself in this thread, as another version of the name wins:
+       * by name (Claude Code), by `SKILL.md` path (Codex). The plan behind the instructions.
+       */
+      skillsOff: Schema.optional(
+        Schema.Struct({ names: Schema.Array(Schema.String), paths: Schema.Array(Schema.String) }),
+      ),
     }),
   ),
 });

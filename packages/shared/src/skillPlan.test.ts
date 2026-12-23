@@ -1,0 +1,132 @@
+import { BotId, type SkillLibraryEntry, type SkillVersion } from "@yunoo/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import { planBotSkills } from "./skillPlan.ts";
+
+const hugo = BotId.make("hugo");
+const project = "/work/shop";
+const version = (path: string, origin: string, botId?: BotId): SkillVersion => ({
+  path,
+  source: origin === "project" ? "project" : origin === "bot" ? "bot" : "claude",
+  origin,
+  ...(botId === undefined ? {} : { botId }),
+});
+const entry = (name: string, versions: ReadonlyArray<SkillVersion>): SkillLibraryEntry => ({
+  name,
+  description: "",
+  category: "code",
+  versions,
+  botIds: [hugo],
+});
+// Three versions of one name: Claude Code's, Codex's, and the project's.
+const review = entry("review", [
+  version("/home/me/.claude/skills/review/SKILL.md", "claude"),
+  version("/home/me/.codex/skills/review/SKILL.md", "codex"),
+  version("/work/shop/.agents/skills/review/SKILL.md", "project"),
+]);
+const plan = (agent: "claude" | "codex", projectRoot: string | null, library = [review]) =>
+  planBotSkills({ agent, botId: hugo, botSkills: ["review", "solo"], projectRoot, library });
+
+describe("planBotSkills", () => {
+  it("gives a Claude bot Claude Code's version outside the project, the project's inside", () => {
+    expect(plan("claude", null)).toEqual({ prompt: [], ownBeaten: [], offNames: [], offPaths: [] });
+    expect(plan("claude", project)).toEqual({
+      prompt: [{ name: "review", path: "/work/shop/.agents/skills/review/SKILL.md" }],
+      ownBeaten: [],
+      offNames: ["review"],
+      offPaths: [],
+    });
+  });
+
+  it("gives a Codex bot Codex's version outside the project, the project's inside", () => {
+    expect(plan("codex", null)).toEqual({
+      prompt: [],
+      ownBeaten: [],
+      offNames: [],
+      offPaths: [],
+    });
+    expect(plan("codex", project)).toEqual({
+      prompt: [],
+      ownBeaten: [],
+      offNames: [],
+      offPaths: ["/home/me/.codex/skills/review/SKILL.md"],
+    });
+  });
+
+  it("changes version with the bot's agent", () => {
+    const shared = entry("review", [
+      version("/home/me/.claude/skills/review/SKILL.md", "claude"),
+      version("/home/me/.codex/skills/review/SKILL.md", "codex"),
+      version("/home/me/.agents/skills/review/SKILL.md", "agents"),
+    ]);
+    // Claude Code loads its own; Codex keeps its own and drops the shared copy it would load too.
+    expect(plan("claude", null, [shared]).prompt).toEqual([]);
+    expect(plan("codex", null, [shared]).offPaths).toEqual([
+      "/home/me/.agents/skills/review/SKILL.md",
+    ]);
+  });
+
+  it("puts the bot's own version before its agent's, and the project's before both", () => {
+    const own = entry("review", [
+      version("/bots/hugo/skills/review/SKILL.md", "bot", hugo),
+      version("/home/me/.claude/skills/review/SKILL.md", "claude"),
+      version("/work/shop/.claude/skills/review/SKILL.md", "project"),
+    ]);
+    expect(plan("claude", null, [own])).toEqual({
+      prompt: [],
+      ownBeaten: [],
+      offNames: ["review"],
+      offPaths: [],
+    });
+    expect(plan("claude", project, [own])).toEqual({
+      prompt: [{ name: "review", path: "/work/shop/.claude/skills/review/SKILL.md" }],
+      ownBeaten: ["review"],
+      offNames: ["review"],
+      offPaths: [],
+    });
+  });
+
+  it("leaves a skill with one version as before", () => {
+    const solo = (path: string, origin: string) => [entry("solo", [version(path, origin)])];
+    // Claude Code: its own folder loads alone, a shared folder goes in the prompt.
+    expect(plan("claude", null, solo("/home/me/.claude/skills/solo/SKILL.md", "claude"))).toEqual({
+      prompt: [],
+      ownBeaten: [],
+      offNames: [],
+      offPaths: [],
+    });
+    expect(
+      plan("claude", null, solo("/home/me/.agents/skills/solo/SKILL.md", "agents")).prompt,
+    ).toEqual([{ name: "solo", path: "/home/me/.agents/skills/solo/SKILL.md" }]);
+    // Codex: left to find its own.
+    expect(plan("codex", null, solo("/home/me/.agents/skills/solo/SKILL.md", "agents"))).toEqual({
+      prompt: [],
+      ownBeaten: [],
+      offNames: [],
+      offPaths: [],
+    });
+  });
+
+  it("gives Codex by its path a version it cannot load, when versions differ", () => {
+    const library: ReadonlyArray<SkillLibraryEntry> = [
+      {
+        name: "plan",
+        description: "",
+        category: "other",
+        versions: [
+          version("/home/me/.claude/skills/plan/SKILL.md", "claude"),
+          version("/home/me/.omp/agent/skills/plan/SKILL.md", "omp"),
+        ],
+        botIds: [hugo],
+      },
+    ];
+    const codex = planBotSkills({
+      agent: "codex",
+      botId: hugo,
+      botSkills: ["plan"],
+      projectRoot: null,
+      library,
+    });
+    expect(codex.prompt).toEqual([{ name: "plan", path: "/home/me/.claude/skills/plan/SKILL.md" }]);
+  });
+});

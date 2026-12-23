@@ -63,14 +63,15 @@ describe("editSkillMarkdown", () => {
       .split("\n")
       .join(eol);
     for (const text of TEXTS) {
-      const edited = editSkillMarkdown({
+      const result = editSkillMarkdown({
         previous,
         fields: { name: "kit", description: text },
         changed: ["description"],
         body: BODY,
       });
       // A refusal writes nothing, which keeps the file; anything written reads back as asked.
-      if (edited === undefined) continue;
+      if ("unsafe" in result) continue;
+      const edited = result.text;
       const read = readSkillFrontmatter(edited);
       expect(read.description, `${form} / ${JSON.stringify(text)}`).toBe(text);
       expect(splitSkillMarkdown(edited).body).toBe(BODY.split("\n").join(eol));
@@ -88,12 +89,13 @@ describe("editSkillMarkdown", () => {
   it("refuses only what it cannot write back", () => {
     const refused = Object.entries(HEADERS).flatMap(([form, header]) =>
       TEXTS.flatMap((text) =>
+        "unsafe" in
         editSkillMarkdown({
           previous: header === null ? BODY : `---\n${header}\n---\n\n${BODY}`,
           fields: { name: "kit", description: text },
           changed: ["description"],
           body: BODY,
-        }) === undefined
+        })
           ? [`${form} / ${JSON.stringify(text)}`]
           : [],
       ),
@@ -111,7 +113,19 @@ describe("editSkillMarkdown", () => {
           changed: [],
           body: BODY,
         }),
-      ).toBe(previous);
+      ).toEqual({ text: previous });
     }
+  });
+
+  it("names the key that stands in the way", () => {
+    const edit = (header: string) =>
+      editSkillMarkdown({
+        previous: `---\n${header}\n---\n\n${BODY}`,
+        fields: { name: "kit", description: "New." },
+        changed: ["description"],
+        body: BODY,
+      });
+    expect(edit("name: kit\nmodel: a\nmodel: b\ndescription: Old.")).toEqual({ unsafe: "model" });
+    expect(edit("name: kit\ndescription: &d Old.\nsummary: *d")).toEqual({ unsafe: "summary" });
   });
 });

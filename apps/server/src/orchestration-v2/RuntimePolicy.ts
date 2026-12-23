@@ -74,6 +74,11 @@ export const RuntimePolicyV2Override = Schema.Struct({
 });
 export type RuntimePolicyV2Override = typeof RuntimePolicyV2Override.Type;
 
+type SkillsOff = {
+  readonly names: ReadonlyArray<string>;
+  readonly paths: ReadonlyArray<string>;
+};
+
 export interface RuntimePolicyV2Shape {
   readonly resolve: (input: {
     readonly thread: OrchestrationV2AppThread;
@@ -242,8 +247,44 @@ export const layerFromProjectStore: Layer.Layer<
                           resolved.map((project) => project.root),
                         )
                         .pipe(
-                          Effect.map((task) => ({
+                          // On Claude Code and Codex, each skill comes in the version its rule picks
+                          // for this thread's folder; other agents keep the bot's lists as they are.
+                          Effect.flatMap(
+                            Effect.fnUntraced(function* (task) {
+                              const agent =
+                                instance?.driverKind === "claudeAgent"
+                                  ? "claude"
+                                  : instance?.driverKind === "codex"
+                                    ? "codex"
+                                    : undefined;
+                              if (agent === undefined) {
+                                return { task, planned: null as SkillsOff | null };
+                              }
+                              const plan = yield* bots.value.skillPlan({
+                                id: botId,
+                                agent,
+                                projectRoot: cwd,
+                                projectRoots: resolved.map((project) => project.root),
+                              });
+                              return {
+                                task: {
+                                  ...task,
+                                  skills: task.skills.filter(
+                                    (skill) => !plan.ownBeaten.includes(skill.name),
+                                  ),
+                                  sharedSkills: plan.prompt,
+                                },
+                                // The agent's own copies the same plan turns off.
+                                planned: {
+                                  names: plan.offNames,
+                                  paths: plan.offPaths,
+                                } as SkillsOff | null,
+                              };
+                            }),
+                          ),
+                          Effect.map(({ task, planned }) => ({
                             task,
+                            planned,
                             team,
                             projects: resolved.map(({ id, title }) => ({ id, title })),
                           })),
@@ -251,13 +292,13 @@ export const layerFromProjectStore: Layer.Layer<
                     }),
                   ),
                 ),
-                Effect.map(({ task, team, projects: botProjects }) => ({
+                Effect.map(({ task, planned, team, projects: botProjects }) => ({
                   instructions: botInstructions(
                     task,
                     team.bots.filter((other) => other.id !== botId),
                     botProjects,
                     {
-                      sharedSkills: instance?.driverKind === "claudeAgent",
+                      sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
                       mainChat: task.bot.mainThreadId === input.thread.id,
                     },
                   ),
@@ -268,6 +309,7 @@ export const layerFromProjectStore: Layer.Layer<
                   skills: task.bot.skills,
                   ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
                   sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
+                  ...(planned === null ? {} : { skillsOff: planned }),
                 })),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {
