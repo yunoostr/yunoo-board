@@ -307,7 +307,7 @@ async function inbox() {
 }
 async function environments() {
   await dismissLoadNotice();
-  await press(LABELS.environment);
+  await press(LABELS.environment, isButton);
   await capture("05-environments");
   await press(LABELS.addEnvironment, isButton);
   // The iPad's sheet cuts its end: scroll it to show the Tailscale note under the address.
