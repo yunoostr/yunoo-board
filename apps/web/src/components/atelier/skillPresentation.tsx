@@ -1,5 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
-import type { Bot, EnvironmentId, SkillCategory, SkillLibraryEntry } from "@yunoo/contracts";
+import type {
+  Bot,
+  EnvironmentId,
+  SkillCategory,
+  SkillLibraryEntry,
+  SkillVersion,
+} from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import {
   CodeIcon,
@@ -20,6 +26,15 @@ import { BotStack } from "../catalog/BotStack";
 import { CatalogRow } from "../catalog/Catalog";
 import { ClaudeAI, OpenAI } from "../Icons";
 import { cn } from "~/lib/utils";
+
+/** One version per file: a folder linked to another one is the same version, found twice. */
+export const fileVersions = (versions: ReadonlyArray<SkillVersion>) =>
+  versions.filter(
+    (version, index) =>
+      versions.findIndex(
+        (other) => (other.realPath ?? other.path) === (version.realPath ?? version.path),
+      ) === index,
+  );
 
 export const SOURCES = ["claude", "plugin", "agents", "codex", "omp", "project", "bot"] as const;
 export type SkillSource = (typeof SOURCES)[number];
@@ -110,8 +125,9 @@ export function SkillRow(props: {
   const gt = useGT();
   const navigate = useNavigate();
   const { skill } = props;
-  const count = skill.versions.length;
-  const ownerId = skill.versions.length === 1 ? skill.versions[0]?.botId : undefined;
+  const files = fileVersions(skill.versions);
+  const count = files.length;
+  const ownerId = files.length === 1 ? files[0]?.botId : undefined;
   const ownerName = ownerId === undefined ? undefined : props.bots.get(ownerId)?.name;
   const broken = skill.versions.find((version) => version.broken !== undefined)?.broken;
   const note =

@@ -25,6 +25,8 @@ const under = (root: string, file: string) => {
   const inside = file.split(SEP).filter((part) => part !== "");
   return parts.length < inside.length && parts.every((part, index) => inside[index] === part);
 };
+/** The file a version is, through links. */
+const realOf = (version: SkillVersion) => version.realPath ?? version.path;
 /** The tool folder a project version sits in: `.claude`, `.agents`, `.codex` or `.omp`. */
 const projectFolder = (root: string, file: string) =>
   file.split(SEP).filter((part) => part !== "")[
@@ -131,10 +133,19 @@ export function planBotSkills(input: {
     const versions = entry.versions.filter(
       (version) => version.botId === undefined || version.botId === input.botId,
     );
-    if (versions.length === 1) {
+    // One file found at several paths is one version: the path placed highest for this thread
+    // stands for it.
+    const files = new Map<string, Array<SkillVersion>>();
+    for (const version of versions) {
+      files.set(realOf(version), [...(files.get(realOf(version)) ?? []), version]);
+    }
+    const candidates = [...files.values()].map(
+      (found) => pickSkillVersion(found, input) ?? found[0]!,
+    );
+    if (candidates.length === 1) {
       // One version: as before the rule. Claude Code is told about a shared skill it cannot find
       // on its own; Codex finds its own.
-      const only = versions[0]!;
+      const only = candidates[0]!;
       const folder = only.path.split(SEP).at(-4);
       if (
         input.agent === "claude" &&
@@ -146,8 +157,10 @@ export function planBotSkills(input: {
       }
       continue;
     }
-    const winner = pickSkillVersion(versions, input);
+    const winner = pickSkillVersion(candidates, input);
     if (winner === undefined) continue;
+    // The winner's file, wherever the agent finds it, is never turned off.
+    const isWinner = (version: SkillVersion) => realOf(version) === realOf(winner);
     const native = nativeVersions(versions, input.agent, input.projectRoot);
     const ownWins = winner.botId === input.botId;
     if (own && !ownWins) ownBeaten.push(entry.name);
@@ -157,13 +170,13 @@ export function planBotSkills(input: {
         if (native.length > 0) offNames.push(entry.name);
         continue;
       }
-      if (native[0]?.path === winner.path) continue;
+      if (native[0] !== undefined && isWinner(native[0])) continue;
       if (native.length > 0) offNames.push(entry.name);
       prompt.push({ name: entry.name, path: winner.path });
     } else {
-      const others = native.filter((version) => version.path !== winner.path);
+      const others = native.filter((version) => !isWinner(version));
       offPaths.push(...others.map((version) => version.path));
-      const loaded = native.some((version) => version.path === winner.path);
+      const loaded = native.some(isWinner);
       // A version Codex cannot load reaches it by its path.
       if (!ownWins && !loaded) {
         prompt.push({ name: entry.name, path: winner.path });

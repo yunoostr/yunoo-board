@@ -416,9 +416,14 @@ export class Bots extends Context.Service<
       readonly projectRoot: string | null;
       /** The bot's projects: a skill only one of them holds still reaches every thread. */
       readonly projectRoots: ReadonlyArray<string>;
-      /** A draft's trial gets the draft over every version of its name. */
+      /**
+       * Kept for this thread, so its agent's switches follow the same plan as its instructions. A
+       * draft's trial gets the draft over every version of its name.
+       */
       readonly threadId?: ThreadId;
     }) => Effect.Effect<SkillPlan, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /** The plan last made for a thread's instructions, which its agent's switches follow. */
+    readonly plannedSkills: (threadId: ThreadId) => Effect.Effect<Option.Option<SkillPlan>>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
     /** The whole list first, then each change. */
@@ -888,13 +893,11 @@ const make = Effect.gen(function* () {
       machine.filter((skill) => skill.origin === "claude"),
       machine.filter((skill) => skill.origin !== "claude"),
     ];
-    // A version is a real file: a folder linked to another one is the same version, kept once.
-    const seen = new Set<string>();
+    // Every path stays, with the file it leads to: where a version is found decides who gets it,
+    // its real path tells two finds of one file apart from two files.
     for (const skill of [...own.flat(), ...home, ...plugins, ...others, ...projects]) {
-      const real = yield* fs.realPath(skill.path).pipe(Effect.orElseSucceed(() => skill.path));
-      if (seen.has(real)) continue;
-      seen.add(real);
-      byName.set(skill.name, [...(byName.get(skill.name) ?? []), skill]);
+      const realPath = yield* fs.realPath(skill.path).pipe(Effect.orElseSucceed(() => skill.path));
+      byName.set(skill.name, [...(byName.get(skill.name) ?? []), { ...skill, realPath }]);
     }
     // A name a bot has on that no folder holds any more: listed with no version, so it can be taken off.
     const missing = bots
@@ -1393,6 +1396,9 @@ const make = Effect.gen(function* () {
     );
   });
 
+  // ponytail: one plan per thread in memory, the oldest dropped past 1000.
+  const plans = new Map<ThreadId, SkillPlan>();
+  const realOrSame = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => file));
   const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")(function* ({
     id,
     agent,
@@ -1401,28 +1407,63 @@ const make = Effect.gen(function* () {
     threadId,
   }) {
     const bot = yield* readBot(id);
+    // Folders compare as they really are: a thread or a project reached through a link is the
+    // folder it leads to.
+    const root = projectRoot === null ? null : yield* realOrSame(projectRoot);
+    const roots = yield* Effect.forEach(projectRoots, realOrSame);
     const library = yield* skillLibrary({
       // In the bot's order, as its instructions list them; the thread's folder after them.
-      projectRoots: [
-        ...projectRoots,
-        ...(projectRoot === null || projectRoots.includes(projectRoot) ? [] : [projectRoot]),
-      ],
+      projectRoots: [...roots, ...(root === null || roots.includes(root) ? [] : [root])],
     });
+    // Where a version is found, its folders resolved and the skill folder as found: a skill folder
+    // linked elsewhere is still found where it is linked.
     const tried =
       threadId === undefined
         ? undefined
-        : (yield* draftsOf(id)).find((draft) => draft.trial?.threadId === threadId);
-    return planBotSkills({
+        : (yield* draftsOf(id)).find(
+            (draft) => draft.trial?.threadId === threadId && draft.name !== "",
+          );
+    const located: Array<SkillLibraryEntry> = [];
+    const found = new Map<string, string>();
+    for (const entry of library) {
+      const theirs =
+        bot.skills.includes(entry.name) ||
+        entry.versions.some((version) => version.botId === id) ||
+        entry.name === tried?.name;
+      if (!theirs) continue;
+      const versions = yield* Effect.forEach(entry.versions, (version) =>
+        Effect.map(realOrSame(path.dirname(path.dirname(version.path))), (skills) => {
+          const at = path.join(skills, path.basename(path.dirname(version.path)), SKILL_FILE);
+          found.set(at, version.path);
+          return { ...version, path: at };
+        }),
+      );
+      located.push({ ...entry, versions });
+    }
+    const planned = planBotSkills({
       agent,
       botId: id,
       botSkills: bot.skills,
-      projectRoot,
-      library,
-      ...(tried === undefined || tried.name === ""
-        ? {}
-        : { draft: { name: tried.name, path: draftSkillFile(tried) } }),
+      projectRoot: root,
+      library: located,
+      ...(tried === undefined ? {} : { draft: { name: tried.name, path: draftSkillFile(tried) } }),
     });
+    // Paths go out as they were found.
+    const asFound = (file: string) => found.get(file) ?? file;
+    const plan = {
+      ...planned,
+      prompt: planned.prompt.map((skill) => ({ ...skill, path: asFound(skill.path) })),
+      offPaths: planned.offPaths.map(asFound),
+    };
+    if (threadId !== undefined) {
+      plans.delete(threadId);
+      plans.set(threadId, plan);
+      if (plans.size > 1000) plans.delete(plans.keys().next().value!);
+    }
+    return plan;
   });
+  const plannedSkills: Bots["Service"]["plannedSkills"] = (threadId) =>
+    Effect.sync(() => Option.fromUndefinedOr(plans.get(threadId)));
 
   // A bot's skill drafts: `skill-drafts/<id>/` holds the files, `skill-drafts/<id>.json` the rest.
   const draftsDir = (botId: BotId) => path.join(botDir(botId), DRAFTS_DIR);
@@ -2013,6 +2054,7 @@ const make = Effect.gen(function* () {
     listSkills,
     skillLibrary,
     skillPlan,
+    plannedSkills,
     readSkill,
     shareSkill,
     readSkillFiles,

@@ -53,7 +53,13 @@ import {
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { AtelierBreadcrumb } from "./AtelierPage";
 import { type SkillDraft, SkillEditor } from "./SkillEditor";
-import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
+import {
+  fileVersions,
+  SkillIcon,
+  SkillRow,
+  useCategoryLabels,
+  useSourceLabels,
+} from "./skillPresentation";
 import { useGiveSkill } from "./useGiveSkill";
 
 const NEAR = 4;
@@ -208,16 +214,19 @@ function Versions(props: {
   const shared = versions.filter((version) => version.botId === undefined);
   const claude = pickSkillVersion(shared, { agent: "claude", botId: null, projectRoot: null });
   const codex = pickSkillVersion(shared, { agent: "codex", botId: null, projectRoot: null });
+  // One row per file, however many places it is found at.
+  const rows = fileVersions(versions);
   return (
     <section>
       <h2 className="mb-2 text-base font-semibold">
-        {gt`${{ count: versions.length }} versions, each in its place`}
+        {gt`${{ count: rows.length }} versions, each in its place`}
       </h2>
       <ul>
-        {versions.map((version) => {
+        {rows.map((version) => {
           const bot = version.botId === undefined ? undefined : props.bots.get(version.botId);
-          const forClaude = claude?.path === version.path;
-          const forCodex = codex?.path === version.path;
+          const file = version.realPath ?? version.path;
+          const forClaude = (claude?.realPath ?? claude?.path) === file;
+          const forCodex = (codex?.realPath ?? codex?.path) === file;
           const name =
             version.origin === "project"
               ? projectOf(version.path)
@@ -374,7 +383,7 @@ function SkillBody(props: {
                 </span>
               </div>
             ))}
-          {skill.versions.length > 1 ? (
+          {fileVersions(skill.versions).length > 1 ? (
             <Versions
               versions={skill.versions}
               environmentId={props.environmentId}
