@@ -3178,6 +3178,10 @@ export const layerWsRpc = (
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
         [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
+        [WS_METHODS.botsMergeSkill]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            skillDrafts.merge({ ...input, projectRoots }),
+          ),
         [WS_METHODS.botsReadSkillDraft]: (input) => bots.readSkillDraft(input),
         [WS_METHODS.botsWriteSkillDraft]: (input) => bots.writeSkillDraft(input),
         [WS_METHODS.botsDiscardSkillDraft]: (input) => skillDrafts.discard(input),

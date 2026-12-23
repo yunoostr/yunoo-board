@@ -11,6 +11,8 @@ import {
   type SkillDraftRef,
   type SkillDraftStartInput,
   type SkillDraftTryInput,
+  type SkillMergeStartInput,
+  type SkillVersion,
   ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
@@ -52,6 +54,14 @@ export class SkillDrafts extends Context.Service<
      * project changes without the user's approval. While one runs, it stays and is returned.
      */
     readonly try: (input: SkillDraftTryInput) => Effect.Effect<SkillDraft, DraftError>;
+    /**
+     * A draft that brings every version of a skill together: it starts as a copy of the first
+     * version, and the bot's thread gets all of them in its first message. Nothing outside the
+     * draft is written; keeping it goes through a sync.
+     */
+    readonly merge: (
+      input: SkillMergeStartInput & { readonly projectRoots: ReadonlyArray<string> },
+    ) => Effect.Effect<SkillDraft, DraftError>;
     /** Stops the trial's thread and archives it. */
     readonly endTrial: (ref: SkillDraftRef) => Effect.Effect<SkillDraft, DraftError>;
     /** Stops and archives the draft's threads, then removes its folder. */
@@ -68,6 +78,50 @@ const draftTrialMessage = (name: string, file: string) =>
     "This is a trial. Do not change any file of the project, do not commit, push or send anything, and do not save anything to your memory. Where the skill writes a file, show what you would write instead.",
     "End with the result, as the user would see it.",
   ].join("\n");
+
+/** What a version is called in the bot's message: where it lives. */
+const versionLabel = (version: SkillVersion) => {
+  const parts = version.path.split(/[\\/]/);
+  if (version.origin === "project") return `the project ${parts.at(-5) ?? version.path}`;
+  return (
+    {
+      claude: "Claude Code",
+      codex: "Codex",
+      agents: "the shared folder",
+      omp: "Oh My Pi",
+      plugin: "a plugin",
+      bot: "a bot's own folder",
+    }[version.origin] ?? version.origin
+  );
+};
+/** A version's SKILL.md in the message, cut where it gets long. */
+const VERSION_TEXT_MAX = 16_000;
+
+/** Model-facing: the first message of a thread that brings versions together. */
+const mergeMessage = (
+  name: string,
+  request: string,
+  versions: ReadonlyArray<{
+    readonly label: string;
+    readonly text: string;
+    readonly files: ReadonlyArray<string>;
+  }>,
+) =>
+  [
+    `Bring the ${versions.length} versions of the skill \`${name}\` below together into one SKILL.md, in your working folder. It starts as a copy of the first version; keep its header and its name, ${name}.`,
+    ...(request.trim() === "" ? [] : [`What the user expects: ${request.trim()}`]),
+    'A rule that only a project\'s version has stays limited to that project: write it as "In <project>, ...".',
+    "Write nothing outside your working folder. When you are done, say in two sentences what you kept and from which version.",
+    ...versions.map((version) =>
+      [
+        `<version from="${version.label}"${version.files.length <= 1 ? "" : ` files="${version.files.join(", ")}"`}>`,
+        version.text.length > VERSION_TEXT_MAX
+          ? `${version.text.slice(0, VERSION_TEXT_MAX)}\n[cut here]`
+          : version.text,
+        "</version>",
+      ].join("\n"),
+    ),
+  ].join("\n\n");
 
 const make = Effect.gen(function* () {
   const bots = yield* Bots.Bots;
@@ -148,6 +202,77 @@ const make = Effect.gen(function* () {
         creationSource: "server",
         // The sentence alone: what a writing thread does with it is in the bot's instructions.
         initialMessage: { text: request, attachments: [] },
+      })
+      .pipe(
+        Effect.tapError(() => bots.removeSkillDraft({ botId, id })),
+        Effect.mapError((cause) => new SkillDraftThreadError({ reason: cause.message })),
+      );
+    return draft;
+  });
+
+  const merge: SkillDrafts["Service"]["merge"] = Effect.fn("SkillDrafts.merge")(function* ({
+    botId,
+    name,
+    request,
+    projectRoots,
+  }) {
+    const entry = (yield* bots.skillLibrary({ projectRoots })).find((skill) => skill.name === name);
+    const versions = (entry?.versions ?? []).filter((version) => version.broken === undefined);
+    const first = versions[0];
+    if (first === undefined || versions.length < 2) {
+      return yield* new SkillDraftThreadError({
+        reason: `${name} has no versions to bring together.`,
+      });
+    }
+    const read = yield* Effect.forEach(versions, (version) =>
+      Effect.map(bots.readSkill({ path: version.path, projectRoots }), (content) => ({
+        label: versionLabel(version),
+        text: content.text,
+        files: content.files,
+      })),
+    );
+    const bot = yield* bots.get(botId);
+    const { projectId } = yield* folders.ensureScratchProject.pipe(
+      Effect.mapError((cause) => new SkillDraftThreadError({ reason: cause.message })),
+    );
+    const modelSelection = yield* modelOf(bot, projectId);
+    const id = yield* uuid;
+    const threadId = ThreadId.make(`${SKILL_DRAFT_THREAD_PREFIX}${bot.id}:${id}`);
+    const { draft, folder } = yield* bots.createSkillDraft({
+      botId,
+      id,
+      request,
+      threadId,
+      merge: { name },
+    });
+    // The first version is the start: the same safe write as any edit of a draft.
+    const seed = yield* bots.readSkillFiles({ path: first.path, projectRoots });
+    yield* bots
+      .writeSkillDraft({
+        botId,
+        id,
+        name: seed.name,
+        description: seed.description,
+        files: seed.files,
+        token: null,
+        removed: [],
+      })
+      .pipe(Effect.tapError(() => bots.removeSkillDraft({ botId, id })));
+    yield* launches
+      .launch({
+        commandId: CommandId.make(`skill-draft-create:${threadId}`),
+        threadId,
+        projectId,
+        title: `Skill: ${name}`,
+        titleRenamed: true,
+        modelSelection,
+        runtimeMode: "auto-accept-edits",
+        interactionMode: "default",
+        workspaceStrategy: { type: "existing_worktree", worktreePath: folder },
+        botId,
+        createdBy: "user",
+        creationSource: "server",
+        initialMessage: { text: mergeMessage(name, request, read), attachments: [] },
       })
       .pipe(
         Effect.tapError(() => bots.removeSkillDraft({ botId, id })),
@@ -240,7 +365,14 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return SkillDrafts.of({ start, try: tryDraft, endTrial: endTrialLocked, discard, discardAll });
+  return SkillDrafts.of({
+    start,
+    merge,
+    try: tryDraft,
+    endTrial: endTrialLocked,
+    discard,
+    discardAll,
+  });
 });
 
 export const layer = Layer.effect(SkillDrafts, make);

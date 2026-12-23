@@ -145,7 +145,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botsReadMemory]: AuthOrchestrationReadScope,
   [WS_METHODS.botsListSkills]: AuthOrchestrationReadScope,
   [WS_METHODS.botsSkillLibrary]: AuthOrchestrationReadScope,
-  [WS_METHODS.botsSkillDrafts]: AuthOrchestrationReadScope,
+  // Each draft carries the sentence it started from: only the owner reads the list.
+  [WS_METHODS.botsSkillDrafts]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,
   [WS_METHODS.botsReadSkill]: AuthOrchestrationReadScope,
   [WS_METHODS.botsSubscribe]: AuthOrchestrationReadScope,

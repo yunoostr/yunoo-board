@@ -4,6 +4,8 @@ import type {
   Bot,
   BotSkillName,
   EnvironmentId,
+  SkillDraft,
+  SkillDraftRef,
   SkillSyncPlan,
   SkillSyncResult,
   SkillSyncState,
@@ -14,7 +16,7 @@ import { T, useGT, useLocale, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { botEnvironment, useSkillContent, useSkillSyncState } from "~/state/bots";
+import { botEnvironment, useSkillContent, useSkillDrafts, useSkillSyncState } from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { ClaudeAI, OpenAI } from "../Icons";
@@ -30,7 +32,9 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Radio, RadioGroup } from "../ui/radio-group";
+import { MergeProposal } from "./MergeProposal";
 import { fileVersions, useSourceLabels } from "./skillPresentation";
+import { SkillWithBot } from "./SkillWithBot";
 
 /** One version as the page names it: whose it is, who gets it, its picture. */
 type VersionRow = {
@@ -243,6 +247,8 @@ function ConfirmReplace(props: {
   readonly keep: VersionRow;
   /** What the server will replace, read when the version was picked. */
   readonly plan: SkillSyncPlan;
+  /** A bot's draft that becomes the kept version. */
+  readonly from?: SkillDraftRef | undefined;
   readonly rows: ReadonlyArray<VersionRow>;
   readonly environmentId: EnvironmentId;
   readonly onBack: () => void;
@@ -259,7 +265,10 @@ function ConfirmReplace(props: {
   const count = plan.copies.length - skip.length;
   const replace = async () => {
     setPending(true);
-    const result = await apply({ environmentId, input: { name, keep, skip } });
+    const result = await apply({
+      environmentId,
+      input: { name, keep, skip, ...(props.from === undefined ? {} : { from: props.from }) },
+    });
     setPending(false);
     if (result._tag !== "Success") {
       setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
@@ -367,11 +376,19 @@ export function SkillVersions(props: {
   const locale = useLocale();
   const rows = useVersionRows(props.versions, props.environmentId, props.bots);
   const shownRow = rowFor(rows, props.shown);
+  const shownText = useSkillContent(props.environmentId, props.shown).data?.text ?? "";
   const sync = useSkillSyncState(props.environmentId, props.name).data;
   const restore = useAtomCommand(botEnvironment.skillSyncRestore, { reportFailure: false });
   const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
   const [comparing, setComparing] = useState<string | null>(null);
+  const [merging, setMerging] = useState<"ask" | SkillDraft | null>(null);
+  const discardDraft = useAtomCommand(botEnvironment.discardSkillDraft, { reportFailure: false });
+  // A version a bot proposed and that is not kept yet.
+  const proposed = (useSkillDrafts(props.environmentId).data ?? []).find(
+    (draft) => draft.merge?.name === props.name,
+  );
   const [keeping, setKeeping] = useState<{
+    readonly from?: SkillDraft;
     readonly row: VersionRow;
     readonly plan: SkillSyncPlan;
   } | null>(null);
@@ -440,9 +457,24 @@ export function SkillVersions(props: {
             {gt`You are reading the version from ${{ name: shownRow.name }}. "Modify" changes this one.`}
           </p>
         )}
-        <Button variant="outline" className="mt-4" onClick={() => setComparing(props.shown)}>
-          <T>Keep one version</T>
-        </Button>
+        {proposed === undefined ? null : (
+          <p className="mt-3 flex items-center gap-3 text-sm">
+            <span>
+              {gt`${{ name: props.bots.get(proposed.botId)?.name ?? "" }} proposed a version.`}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => setMerging(proposed)}>
+              <T>See it</T>
+            </Button>
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setComparing(props.shown)}>
+            <T>Keep one version</T>
+          </Button>
+          <Button variant="ghost" onClick={() => setMerging("ask")}>
+            <T>Ask a bot to bring them together</T>
+          </Button>
+        </div>
       </>
     );
   } else if (changed.length === 0) {
@@ -580,19 +612,76 @@ export function SkillVersions(props: {
           }}
         />
       )}
+      {merging === "ask" ? (
+        <SkillWithBot
+          environmentId={props.environmentId}
+          bots={[...props.bots.values()]}
+          botId={null}
+          merge={{ name: props.name, count: rows.length }}
+          onClose={() => setMerging(null)}
+          onStarted={setMerging}
+        />
+      ) : merging === null ? null : (
+        <MergeProposal
+          environmentId={props.environmentId}
+          draft={merging}
+          bot={props.bots.get(merging.botId)}
+          base={shownText}
+          others={rows.length - 1}
+          onClose={() => setMerging(null)}
+          onKeep={async () => {
+            if (shownRow === undefined) return;
+            setError(null);
+            const result = await planOf({
+              environmentId: props.environmentId,
+              input: {
+                name: props.name,
+                keep: shownRow.version.path,
+                from: { botId: merging.botId, id: merging.id },
+              },
+            });
+            if (result._tag !== "Success") {
+              setError(
+                thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`,
+              );
+              return;
+            }
+            setKeeping({
+              // The proposal goes where the version the page reads is, under the bot's name.
+              row: { ...shownRow, name: props.bots.get(merging.botId)?.name ?? shownRow.name },
+              plan: result.value,
+              from: merging,
+            });
+          }}
+        />
+      )}
       {keeping === null ? null : (
         <ConfirmReplace
           name={props.name}
           keep={keeping.row}
           plan={keeping.plan}
+          from={
+            keeping.from === undefined
+              ? undefined
+              : { botId: keeping.from.botId, id: keeping.from.id }
+          }
           rows={rows}
           environmentId={props.environmentId}
           onBack={() => {
-            setComparing(keeping.row.version.path);
+            if (keeping.from === undefined) setComparing(keeping.row.version.path);
             setKeeping(null);
           }}
           onDone={(result) => {
+            const from = keeping.from;
             setKeeping(null);
+            // Kept: the proposal and its thread go.
+            if (from !== undefined) {
+              setMerging(null);
+              void discardDraft({
+                environmentId: props.environmentId,
+                input: { botId: from.botId, id: from.id },
+              });
+            }
             setReplaced(result.replaced.length);
             if (result.failed.length > 0) {
               setError(

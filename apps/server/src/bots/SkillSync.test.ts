@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { BotSkillName } from "@yunoo/contracts";
+import { BotSkillName, ThreadId } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -196,6 +196,71 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
         assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "Codex");
       }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
       yield* fs.chmod(codex, 0o755);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps a bot's draft as the one version, writing nothing before", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-merge-" });
+      const kept = path.join(home, ".claude", "skills", "review");
+      const codex = path.join(home, ".codex", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [codex, "Codex"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      const read = (dir: string) => fs.readFileString(path.join(dir, "SKILL.md"));
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const sync = yield* SkillSync.SkillSync;
+        const bot = yield* bots.create({ name: "Juno" });
+        const ref = { botId: bot.id, id: "6f0d2c1a-7d8f-4e3b-9a6c-1f2d3e4c5b6a" };
+        const { folder } = yield* bots.createSkillDraft({
+          ...ref,
+          request: "",
+          threadId: ThreadId.make("merge"),
+          merge: { name: review },
+        });
+        yield* fs.writeFileString(path.join(folder, "SKILL.md"), "---\nname: review\n---\nBoth\n");
+        const keep = path.join(kept, "SKILL.md");
+        // The plan names the kept folder too, and writes nothing.
+        const plan = yield* sync.plan({ name: review, keep, from: ref, projectRoots: [] });
+        assert.deepStrictEqual(
+          plan.copies.map((copy) => copy.path),
+          [keep, path.join(codex, "SKILL.md")],
+        );
+        assert.include(yield* read(kept), "Kept");
+        // A draft that is gone empties nothing.
+        const gone = yield* sync
+          .apply({
+            name: review,
+            keep,
+            skip: [],
+            from: { ...ref, id: "00000000-0000-4000-8000-000000000000" },
+            projectRoots: [],
+          })
+          .pipe(Effect.flip);
+        assert.strictEqual(gone._tag, "BotSkillRejectedError");
+        assert.include(yield* read(kept), "Kept");
+        const result = yield* sync.apply({
+          name: review,
+          keep,
+          skip: [],
+          from: ref,
+          projectRoots: [],
+        });
+        assert.deepStrictEqual(result.failed, []);
+        assert.include(yield* read(kept), "Both");
+        assert.include(yield* read(codex), "Both");
+        // Back to where they were.
+        yield* sync.revert({ name: review });
+        assert.include(yield* read(kept), "Kept");
+        assert.include(yield* read(codex), "Codex");
+      }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
     }).pipe(Effect.scoped),
   );
 });

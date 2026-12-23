@@ -519,6 +519,7 @@ import {
   SkillDraft,
   SkillDraftRef,
   SkillDraftStartInput,
+  SkillMergeStartInput,
   SkillDraftTryInput,
   SkillDraftWriteInput,
   SkillDraftWritten,
@@ -805,6 +806,7 @@ export const WS_METHODS = {
   botsSaveSkill: "bots.saveSkill",
   botsSkillDrafts: "bots.skillDrafts",
   botsStartSkillDraft: "bots.startSkillDraft",
+  botsMergeSkill: "bots.mergeSkill",
   botsReadSkillDraft: "bots.readSkillDraft",
   botsWriteSkillDraft: "bots.writeSkillDraft",
   botsDiscardSkillDraft: "bots.discardSkillDraft",
@@ -2932,6 +2934,12 @@ const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
   error: BotRpcError,
 });
 
+const WsBotsMergeSkillRpc = Rpc.make(WS_METHODS.botsMergeSkill, {
+  payload: SkillMergeStartInput,
+  success: SkillDraft,
+  error: BotRpcError,
+});
+
 const WsBotsReadSkillDraftRpc = Rpc.make(WS_METHODS.botsReadSkillDraft, {
   payload: SkillDraftRef,
   success: SkillFiles,
@@ -3354,6 +3362,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSaveSkillRpc,
   WsBotsSkillDraftsRpc,
   WsBotsStartSkillDraftRpc,
+  WsBotsMergeSkillRpc,
   WsBotsReadSkillDraftRpc,
   WsBotsWriteSkillDraftRpc,
   WsBotsDiscardSkillDraftRpc,

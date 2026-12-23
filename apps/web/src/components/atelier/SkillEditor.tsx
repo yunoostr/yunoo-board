@@ -10,6 +10,7 @@ import {
   type EnvironmentId,
   type SkillDraft as BotSkillDraft,
   type SkillFile,
+  BotSkillRejectedError,
   type SkillSaveResult,
   SkillDraftThreadError,
 } from "@yunoo/contracts";
@@ -47,6 +48,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SimpleThread, SKILL_CHAT_FORM } from "./SimpleThread";
 
 const isThreadError = Schema.is(SkillDraftThreadError);
+const isRejected = Schema.is(BotSkillRejectedError);
 const SKILL_FILE = "SKILL.md";
 const isSkillName = Schema.is(BotSkillName);
 const EMPTY_LAYOUT = { ungrouped: [], groups: [] };
@@ -524,15 +526,20 @@ function useBotDraft(
   };
   /** The draft did not read: what went wrong, which the bot can be asked to fix. */
   const [unreadable, setUnreadable] = useState<string | null>(null);
+  /** Too large to read: the files taking the most room, which can be taken out. */
+  const [largest, setLargest] = useState<
+    ReadonlyArray<{ readonly path: string; readonly size: number }>
+  >([]);
   const reload = async () => {
     if (ref === null) return;
     const result = await read({ environmentId, input: ref });
     if (result._tag !== "Success") {
-      setUnreadable(
-        thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
-      );
+      const failure = squashAtomCommandFailure(result);
+      setLargest(isRejected(failure) ? (failure.largest ?? []) : []);
+      setUnreadable(thrownErrorMessage(failure, m) ?? gt`Something went wrong.`);
       return;
     }
+    setLargest([]);
     setUnreadable(null);
     const next = {
       ...latest.current,
@@ -638,6 +645,42 @@ function useBotDraft(
         >
           <T>Stop</T>
         </Button>
+      </span>
+    ) : unreadable !== null && largest.length > 0 ? (
+      <span role="alert" className="flex flex-col gap-2 text-foreground">
+        <T>The draft is too large to open. These files take the most room:</T>
+        <ul className="flex flex-col gap-1">
+          {largest.map((file) => (
+            <li key={file.path} className="flex items-center gap-3">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.path}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {gt`${{ size: Math.ceil(file.size / 1024) }} KB`}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  // Nothing written, one file taken out: the same write as any hand edit.
+                  const result = await write({
+                    environmentId,
+                    input: {
+                      ...ref,
+                      name: "",
+                      description: "",
+                      files: [],
+                      token: null,
+                      removed: [file.path],
+                    },
+                  });
+                  if (result._tag === "Success") void reload();
+                  else failed(result);
+                }}
+              >
+                <T>Take it out</T>
+              </Button>
+            </li>
+          ))}
+        </ul>
       </span>
     ) : unreadable !== null ? (
       <span role="alert" className="flex items-center gap-3 text-foreground">

@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   type BotDetails,
   BotId,
+  BotSkillName,
   DEFAULT_SERVER_SETTINGS,
   type OrchestrationV2ServerCommand,
   ProjectId,
@@ -63,6 +64,7 @@ function setup(instance: string, refuseStop = false) {
   const drafts = new Map<string, SkillDraft>();
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const commands: Array<OrchestrationV2ServerCommand> = [];
+  const seeded: Array<string> = [];
   const known = (id: string) => {
     const draft = drafts.get(id);
     return draft === undefined ? Effect.die("no draft") : Effect.succeed(draft);
@@ -72,9 +74,17 @@ function setup(instance: string, refuseStop = false) {
       Layer.mergeAll(
         Layer.mock(Bots.Bots)({
           get: () => Effect.succeed(bot),
-          createSkillDraft: ({ botId, id, request, threadId }) =>
+          createSkillDraft: ({ botId, id, request, threadId, merge }) =>
             Effect.sync(() => {
-              const draft = { botId, id, request, threadId, name: "", updatedAt: "" };
+              const draft = {
+                botId,
+                id,
+                request,
+                threadId,
+                name: "",
+                ...(merge === undefined ? {} : { merge }),
+                updatedAt: "",
+              };
               drafts.set(id, draft);
               return { draft, folder: `/bots/hugo/skill-drafts/${id}` };
             }),
@@ -89,6 +99,38 @@ function setup(instance: string, refuseStop = false) {
             ),
           skillDraftFile: ({ id }) => Effect.succeed(`/bots/hugo/skill-drafts/${id}/SKILL.md`),
           removeSkillDraft: ({ id }) => Effect.sync(() => void drafts.delete(id)),
+          // Two versions of `review`: Claude Code's and a project's.
+          skillLibrary: () =>
+            Effect.succeed([
+              {
+                name: "review",
+                description: "",
+                category: "code",
+                versions: [
+                  { path: "/home/me/.claude/skills/review/SKILL.md", origin: "claude" },
+                  { path: "/work/shop/.claude/skills/review/SKILL.md", origin: "project" },
+                ],
+              },
+            ] as never),
+          readSkill: ({ path }) =>
+            Effect.succeed({
+              text: path.startsWith("/work") ? "Check the locks." : "Read the diff.",
+              truncated: false,
+              files: ["SKILL.md"],
+              addedAt: null,
+            }),
+          readSkillFiles: () =>
+            Effect.succeed({
+              name: "review",
+              description: "Reviews.",
+              files: [{ path: "SKILL.md", content: "Read the diff." }],
+              token: "t",
+            } as never),
+          writeSkillDraft: (input) =>
+            Effect.sync(() => {
+              seeded.push(input.files.map((file) => file.content).join());
+              return { token: "t2" };
+            }),
         }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
@@ -132,7 +174,7 @@ function setup(instance: string, refuseStop = false) {
       ),
     ),
   );
-  return { layer, drafts, launches, commands };
+  return { layer, drafts, launches, commands, seeded };
 }
 
 it.effect("writes a draft in a thread of its own, and tries it supervised in a project", () => {
@@ -225,5 +267,31 @@ it.effect("keeps a draft whose thread will not stop, and says so", () => {
     const refused = yield* service.discard({ botId: hugo, id: draft.id }).pipe(Effect.flip);
     assert.strictEqual(refused._tag, "SkillDraftThreadError");
     assert.strictEqual(test.drafts.size, 1);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("brings a skill's versions together in a draft, from the first one", () => {
+  const test = setup("claude");
+  return Effect.gen(function* () {
+    const service = yield* SkillDrafts.SkillDrafts;
+    const draft = yield* service.merge({
+      botId: hugo,
+      name: BotSkillName.make("review"),
+      request: "One review for Claude and Codex.",
+      projectRoots: ["/work/shop"],
+    });
+    assert.deepStrictEqual(draft.merge, { name: "review" });
+    assert.deepStrictEqual(test.seeded, ["Read the diff."]);
+    const message = test.launches[0]?.initialMessage?.text ?? "";
+    for (const part of [
+      "Bring the 2 versions of the skill `review`",
+      "What the user expects: One review for Claude and Codex.",
+      "stays limited to that project",
+      '<version from="Claude Code">\nRead the diff.',
+      '<version from="the project shop">\nCheck the locks.',
+    ]) {
+      assert.include(message, part);
+    }
+    assert.strictEqual(test.launches[0]?.runtimeMode, "auto-accept-edits");
   }).pipe(Effect.provide(test.layer));
 });

@@ -370,6 +370,8 @@ export const SkillDraft = Schema.Struct({
   /** As its `SKILL.md` names it; empty until the bot writes one. */
   name: Schema.String,
   trial: Schema.optional(Schema.Struct({ threadId: ThreadId, projectId: ProjectId })),
+  /** A draft that brings a skill's versions together into one, kept through a sync. */
+  merge: Schema.optional(Schema.Struct({ name: BotSkillName })),
   updatedAt: Schema.String,
 });
 export type SkillDraft = typeof SkillDraft.Type;
@@ -379,6 +381,14 @@ export const SkillDraftStartInput = Schema.Struct({
   request: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
 });
 export type SkillDraftStartInput = typeof SkillDraftStartInput.Type;
+
+/** A bot reads every version of `name` and proposes one; `request` is what the user expects. */
+export const SkillMergeStartInput = Schema.Struct({
+  botId: BotId,
+  name: BotSkillName,
+  request: Schema.String.check(Schema.isMaxLength(4000)),
+});
+export type SkillMergeStartInput = typeof SkillMergeStartInput.Type;
 
 export const SkillDraftRef = Schema.Struct({ botId: BotId, id: SkillDraftId });
 export type SkillDraftRef = typeof SkillDraftRef.Type;
@@ -411,7 +421,12 @@ export const SkillDraftTryInput = Schema.Struct({
 export type SkillDraftTryInput = typeof SkillDraftTryInput.Type;
 
 /** Keeping one version of a skill everywhere: which version, and what it replaces. */
-export const SkillSyncPlanInput = Schema.Struct({ name: BotSkillName, keep: Schema.String });
+export const SkillSyncPlanInput = Schema.Struct({
+  name: BotSkillName,
+  keep: Schema.String,
+  /** A bot's draft that becomes the kept version, which is then replaced too. */
+  from: Schema.optional(SkillDraftRef),
+});
 export type SkillSyncPlanInput = typeof SkillSyncPlanInput.Type;
 
 export const SkillSyncPlan = Schema.Struct({
@@ -430,6 +445,7 @@ export const SkillSyncApplyInput = Schema.Struct({
   keep: Schema.String,
   /** Copies left as they are, as a project file the user keeps out. */
   skip: Schema.Array(Schema.String),
+  from: Schema.optional(SkillDraftRef),
 });
 export type SkillSyncApplyInput = typeof SkillSyncApplyInput.Type;
 
@@ -629,6 +645,10 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
     ]),
     /** The header key a `header-unsafe` refusal is about. */
     key: Schema.optional(Schema.String),
+    /** For `too-large`: the files that take the most room, biggest first. */
+    largest: Schema.optional(
+      Schema.Array(Schema.Struct({ path: Schema.String, size: Schema.Number })),
+    ),
   },
 ) {
   override get message(): string {

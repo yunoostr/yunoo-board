@@ -106,6 +106,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.botsReadSkillFiles]: AuthSettingsWriteScope,
   // A draft is a skill folder a bot writes, and its threads run with the bot's rights.
   [WS_METHODS.botsStartSkillDraft]: AuthSettingsWriteScope,
+  [WS_METHODS.botsMergeSkill]: AuthSettingsWriteScope,
   [WS_METHODS.botsReadSkillDraft]: AuthSettingsWriteScope,
   [WS_METHODS.botsWriteSkillDraft]: AuthSettingsWriteScope,
   [WS_METHODS.botsDiscardSkillDraft]: AuthSettingsWriteScope,

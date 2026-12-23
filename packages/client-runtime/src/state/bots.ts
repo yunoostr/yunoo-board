@@ -240,6 +240,12 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsStartSkillDraft,
       concurrency,
     }),
+    /** A bot's draft that brings a skill's versions together; nothing else is written. */
+    mergeSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:merge-skill",
+      tag: WS_METHODS.botsMergeSkill,
+      concurrency,
+    }),
     /** A draft's files, read when its bot's turn ends: the bot writes them on disk. */
     readSkillDraft: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:read-skill-draft",

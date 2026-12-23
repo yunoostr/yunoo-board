@@ -333,12 +333,18 @@ const make = Effect.gen(function* () {
   const plan: SkillSync["Service"]["plan"] = Effect.fn("SkillSync.plan")(function* ({
     name,
     keep,
+    from,
     projectRoots,
   }) {
-    const { copies, aside } = yield* versionsOf(name, keep, projectRoots);
+    const { kept, keptDir, copies, aside } = yield* versionsOf(name, keep, projectRoots);
+    // From a draft, the kept version's folder is replaced as well.
+    const replaced =
+      from === undefined
+        ? copies
+        : [{ path: kept.path, dir: keptDir, origin: kept.origin }, ...copies];
     return {
       keep,
-      copies: yield* Effect.forEach(copies, (copy) =>
+      copies: yield* Effect.forEach(replaced, (copy) =>
         Effect.map(tracked(copy.path), (gitTracked) => ({
           path: copy.path,
           origin: copy.origin,
@@ -353,18 +359,38 @@ const make = Effect.gen(function* () {
     name,
     keep,
     skip,
+    from,
     projectRoots,
   }) {
     return yield* lock.withPermits(1)(
       Effect.gen(function* () {
         const { keptDir, copies } = yield* versionsOf(name, keep, projectRoots);
         const chosen = copies.filter((copy) => !skip.includes(copy.path));
+        // A draft that is gone or has no SKILL.md would empty the kept folder: refused first.
+        const draft =
+          from === undefined
+            ? undefined
+            : yield* bots.skillDraft(from).pipe(Effect.andThen(bots.skillDraftFile(from)));
+        if (
+          draft !== undefined &&
+          !(yield* fs.exists(draft).pipe(Effect.orElseSucceed(() => false)))
+        ) {
+          return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
+        }
         const previous = yield* readState(name);
         const id = yield* backup(name, [keptDir, ...chosen.map((copy) => copy.dir)]).pipe(
           Effect.mapError((cause): SyncError =>
             cause._tag === "PlatformError" ? storage("write")(cause) : cause,
           ),
         );
+        // A bot's draft becomes the kept version, written over it once everything is backed up.
+        if (draft !== undefined) {
+          yield* mirror(path.dirname(draft), keptDir).pipe(
+            Effect.mapError((cause): SyncError =>
+              cause._tag === "PlatformError" ? storage("write")(cause) : cause,
+            ),
+          );
+        }
         // The kept version as chosen: copies and later restores come from it.
         yield* fs.remove(keptSnapshot(name), { recursive: true }).pipe(Effect.ignore);
         yield* backupFolder(keptDir, keptSnapshot(name)).pipe(

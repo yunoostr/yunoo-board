@@ -123,6 +123,7 @@ const DraftMeta = Schema.Struct({
   threadId: ThreadIdSchema,
   createdAt: Schema.String,
   trial: Schema.optional(Schema.Struct({ threadId: ThreadIdSchema, projectId: ProjectId })),
+  merge: Schema.optional(Schema.Struct({ name: BotSkillName })),
 });
 type DraftMeta = typeof DraftMeta.Type;
 const decodeDraftMeta = Schema.decodeUnknownOption(Schema.fromJsonString(DraftMeta));
@@ -447,7 +448,11 @@ export class Bots extends Context.Service<
     >;
     /** An empty draft folder in the bot's, and what it was started from. */
     readonly createSkillDraft: (
-      input: SkillDraftRef & { readonly request: string; readonly threadId: ThreadId },
+      input: SkillDraftRef & {
+        readonly request: string;
+        readonly threadId: ThreadId;
+        readonly merge?: { readonly name: BotSkillName };
+      },
     ) => Effect.Effect<
       { readonly draft: SkillDraft; readonly folder: string },
       BotNotFoundError | BotFileInvalidError | BotStorageError
@@ -1356,9 +1361,16 @@ const make = Effect.gen(function* () {
   /** A skill folder for the editor; a `SKILL.md` without a name takes `fallbackName`. */
   const readFolder = Effect.fn("Bots.readFolder")(function* (dir: string, fallbackName: string) {
     const listed = yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1);
-    if (listed.length > BOT_SKILL_IMPORT_MAX_FILES) {
-      return yield* new BotSkillRejectedError({ reason: "too-large" });
-    }
+    // Too large: the biggest files are named, so they can be taken out.
+    const tooLarge = () =>
+      new BotSkillRejectedError({
+        reason: "too-large",
+        largest: listed
+          .toSorted((left, right) => right.size - left.size)
+          .slice(0, 5)
+          .map((entry) => ({ path: entry.path, size: entry.size })),
+      });
+    if (listed.length > BOT_SKILL_IMPORT_MAX_FILES) return yield* tooLarge();
     // A file linked out of the folder is not handed out, nor written through.
     const inside = yield* insideOf(dir);
     for (const entry of listed) {
@@ -1371,9 +1383,7 @@ const make = Effect.gen(function* () {
     let header = "";
     for (const entry of listed) {
       total += entry.size;
-      if (total > BOT_SKILL_IMPORT_MAX_BYTES) {
-        return yield* new BotSkillRejectedError({ reason: "too-large" });
-      }
+      if (total > BOT_SKILL_IMPORT_MAX_BYTES) return yield* tooLarge();
       const bytes = yield* fs
         .readFile(path.join(dir, ...entry.path.split("/")))
         .pipe(Effect.mapError(storageError("read")));
@@ -1798,6 +1808,7 @@ const make = Effect.gen(function* () {
       threadId: meta.value.threadId,
       name,
       ...(meta.value.trial === undefined ? {} : { trial: meta.value.trial }),
+      ...(meta.value.merge === undefined ? {} : { merge: meta.value.merge }),
       updatedAt: touched ?? meta.value.createdAt,
     });
   });
@@ -1839,16 +1850,27 @@ const make = Effect.gen(function* () {
   });
 
   const createSkillDraft: Bots["Service"]["createSkillDraft"] = Effect.fn("Bots.createSkillDraft")(
-    function* ({ botId, id, request, threadId }) {
+    function* ({ botId, id, request, threadId, merge }) {
       yield* readBot(botId);
       const folder = draftFolder({ botId, id });
       yield* fs
         .makeDirectory(folder, { recursive: true })
         .pipe(Effect.mapError(storageError("write", botId)));
       const createdAt = yield* nowIso;
-      yield* writeDraftMeta({ botId, id }, { request, threadId, createdAt });
+      yield* writeDraftMeta(
+        { botId, id },
+        { request, threadId, createdAt, ...(merge === undefined ? {} : { merge }) },
+      );
       return {
-        draft: { botId, id, request, threadId, name: "", updatedAt: createdAt },
+        draft: {
+          botId,
+          id,
+          request,
+          threadId,
+          name: "",
+          ...(merge === undefined ? {} : { merge }),
+          updatedAt: createdAt,
+        },
         folder,
       };
     },
@@ -1864,6 +1886,7 @@ const make = Effect.gen(function* () {
       threadId: draft.threadId,
       createdAt,
       ...(trial === null ? {} : { trial }),
+      ...(draft.merge === undefined ? {} : { merge: draft.merge }),
     });
     const { trial: _old, ...rest } = draft;
     return trial === null ? rest : { ...rest, trial };
