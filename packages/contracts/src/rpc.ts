@@ -452,6 +452,19 @@ import {
   WorkflowRunsSubscribeInput,
 } from "./workflow.ts";
 import {
+  Automation,
+  AutomationCreateInput,
+  AutomationDeleteInput,
+  AutomationDeleteResult,
+  AutomationGetInput,
+  AutomationListInput,
+  AutomationListResult,
+  AutomationPublishInput,
+  AutomationRpcError,
+  AutomationSetEnabledInput,
+  AutomationUpdateDraftInput,
+} from "./automation.ts";
+import {
   ScheduledTaskDeleteInput,
   ScheduledTaskDeleteResult,
   ScheduledTaskError,
@@ -733,6 +746,14 @@ export const WS_METHODS = {
   workflowsGetDefinition: "workflows.getDefinition",
   workflowsSaveDefinition: "workflows.saveDefinition",
   workflowsDeleteDefinition: "workflows.deleteDefinition",
+
+  automationsList: "automations.list",
+  automationsGet: "automations.get",
+  automationsCreate: "automations.create",
+  automationsUpdateDraft: "automations.updateDraft",
+  automationsPublish: "automations.publish",
+  automationsSetEnabled: "automations.setEnabled",
+  automationsDelete: "automations.delete",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2683,6 +2704,50 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsAutomationsListRpc = Rpc.make(WS_METHODS.automationsList, {
+  payload: AutomationListInput,
+  success: AutomationListResult,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsGetRpc = Rpc.make(WS_METHODS.automationsGet, {
+  payload: AutomationGetInput,
+  success: Automation,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsCreateRpc = Rpc.make(WS_METHODS.automationsCreate, {
+  payload: AutomationCreateInput,
+  success: Automation,
+  error: AutomationRpcError,
+});
+
+/** Saves the draft; what runs does not change until it is published. */
+const WsAutomationsUpdateDraftRpc = Rpc.make(WS_METHODS.automationsUpdateDraft, {
+  payload: AutomationUpdateDraftInput,
+  success: Automation,
+  error: AutomationRpcError,
+});
+
+/** Makes the draft a new version, which runs started from now on use. */
+const WsAutomationsPublishRpc = Rpc.make(WS_METHODS.automationsPublish, {
+  payload: AutomationPublishInput,
+  success: Automation,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsSetEnabledRpc = Rpc.make(WS_METHODS.automationsSetEnabled, {
+  payload: AutomationSetEnabledInput,
+  success: Automation,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsDeleteRpc = Rpc.make(WS_METHODS.automationsDelete, {
+  payload: AutomationDeleteInput,
+  success: AutomationDeleteResult,
+  error: AutomationRpcError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -3091,6 +3156,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsGetDefinitionRpc,
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
+  WsAutomationsListRpc,
+  WsAutomationsGetRpc,
+  WsAutomationsCreateRpc,
+  WsAutomationsUpdateDraftRpc,
+  WsAutomationsPublishRpc,
+  WsAutomationsSetEnabledRpc,
+  WsAutomationsDeleteRpc,
   WsScheduledTasksSubscribeRpc,
   WsBotsListRpc,
   WsBotsGetRpc,

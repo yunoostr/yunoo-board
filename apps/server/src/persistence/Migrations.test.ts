@@ -180,6 +180,41 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+  it.effect("adds the automation tables without touching tasks or workflow runs", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 146 });
+      yield* sql`
+        INSERT INTO scheduled_tasks (
+          task_id, title, prompt, enabled, schedule_json, project_id, thread_id,
+          workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode,
+          created_by, creation_source, created_at, updated_at, next_run_at, last_run_at,
+          last_run_status, last_run_error, run_count
+        )
+        VALUES (
+          'task-1', 'Triage', 'Triage the issues', 1, '{"type":"interval","everyMs":60000}',
+          'project-1', NULL, '{"type":"root"}', '{"instanceId":"codex","model":"gpt-5"}',
+          'full-access', 'default', 'user', 'web', '2026-12-01T00:00:00.000Z',
+          '2026-12-01T00:00:00.000Z', '2026-12-01T00:01:00.000Z', NULL, 'never', NULL, 0
+        )
+      `;
+      const schemaOf = sql`
+        SELECT name, sql FROM sqlite_master
+        WHERE name LIKE 'scheduled%' OR name LIKE 'workflow%' ORDER BY name
+      `;
+      const before = { tasks: yield* sql`SELECT * FROM scheduled_tasks`, schema: yield* schemaOf };
+
+      assert.deepStrictEqual(yield* runMigrations(), [[147, "Automations"]]);
+
+      assert.deepStrictEqual(
+        { tasks: yield* sql`SELECT * FROM scheduled_tasks`, schema: yield* schemaOf },
+        before,
+      );
+      assert.lengthOf(yield* sql`SELECT * FROM automations`, 0);
+      assert.lengthOf(yield* sql`SELECT * FROM automation_versions`, 0);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect("adds a task's bot without losing tasks, and drops back cleanly", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
