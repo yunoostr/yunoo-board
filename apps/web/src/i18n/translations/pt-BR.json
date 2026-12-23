@@ -15741,6 +15741,8 @@
     ["name"],
     ". Recomeça em Supervisionado, sem projeto nem skill compartilhada."
   ],
+  "66ec9b2e1d23d749": "Recomeçar do zero",
+  "41f776882fc442a0": "Recuperar as configurações antigas",
   "9fe3434a9900a0b3": "Revisar configurações",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nome",
@@ -15751,8 +15753,12 @@
   "53f9c8e2d790a3a5": "Trabalho",
   "9a7160012020a576": "Memória",
   "49acdb7e15af8e7b": "Zona de perigo",
-  "41f776882fc442a0": "Recuperar as configurações antigas",
   "a28b01290eb508cb": ["Recuperar as configurações antigas de ", ["name"], "?"],
+  "155dc245f34698e6": [
+    "O bot.json dele não pode mais ser lido. ",
+    ["name"],
+    " só pode recomeçar do zero: Supervisionado, sem projeto nem skill compartilhada."
+  ],
   "f3aaa5391eda5dd6": ["Talvez o próprio bot as tenha mudado. ", ["name"], " ficaria com:"],
   "86e8c15cc15ae18c": "Faz merge sozinho: sim",
   "ac46005e72928901": "Faz merge sozinho: não",

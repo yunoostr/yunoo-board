@@ -2319,4 +2319,96 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.strictEqual(yield* fs.readFileString(marker), pending);
     }).pipe(Effect.scoped),
   );
+
+  it.effect("waits for the person's choice about old settings that changed", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-choice-" });
+      const start = Bots.layer.pipe(
+        Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+      );
+      const settingsDir = path.join(base, "userdata", "bot-settings");
+      const marker = path.join(settingsDir, ".imported-from-bot-json");
+      for (const id of ["arthur", "thomas", "zoe"]) {
+        yield* fs.makeDirectory(path.join(base, "bots", id, "skills"), { recursive: true });
+        yield* fs.writeFileString(
+          path.join(base, "bots", id, "bot.json"),
+          JSON.stringify({
+            id,
+            name: id,
+            role: "",
+            picture: { kind: "yunoo", color: "#38a8f5", accessory: "beret" },
+            projects: ["project-1"],
+            model: null,
+            effort: null,
+            permissions: "full-access",
+            skills: ["review"],
+            mergesAlone: true,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          }),
+        );
+      }
+      // Thomas fails to be taken at the first start: his settings can't be written.
+      const locked = path.join(base, "locked");
+      yield* fs.makeDirectory(settingsDir, { recursive: true });
+      yield* fs.makeDirectory(locked);
+      yield* fs.chmod(locked, 0o555);
+      yield* Effect.addFinalizer(() => fs.chmod(locked, 0o755).pipe(Effect.ignore));
+      yield* fs.symlink(
+        path.join(locked, "sub", "thomas.json"),
+        path.join(settingsDir, "thomas.json"),
+      );
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        // Thomas, still to take with the same old settings, gets a skill he already had.
+        yield* fs.remove(path.join(settingsDir, "thomas.json"));
+        yield* bots.createSkill({
+          id: "thomas" as BotId,
+          name: "review" as BotSkillName,
+          description: "",
+        });
+        assert.deepStrictEqual((yield* bots.get("thomas" as BotId)).skills, ["review"]);
+      }).pipe(Effect.provide(start));
+
+      // Arthur and Zoe still to take, with old settings changed since Yunoo tried.
+      yield* fs.remove(path.join(settingsDir, "arthur.json"));
+      yield* fs.remove(path.join(settingsDir, "zoe.json"));
+      yield* fs.writeFileString(
+        marker,
+        JSON.stringify({
+          at: "2026-01-01T00:00:00.000Z",
+          pending: [
+            { id: "arthur", hash: "older" },
+            { id: "zoe", hash: "older" },
+          ],
+        }),
+      );
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const arthur = yield* bots.get("arthur" as BotId);
+        assert.strictEqual(arthur.settingsNotice, "changed");
+        // A change, or a skill, does not choose for the person.
+        assert.strictEqual(
+          (yield* bots.update({ id: arthur.id, permissions: "auto" }).pipe(Effect.flip))._tag,
+          "BotFileInvalidError",
+        );
+        assert.strictEqual(
+          (yield* bots
+            .createSkill({ id: arthur.id, name: "notes" as BotSkillName, description: "" })
+            .pipe(Effect.flip))._tag,
+          "BotFileInvalidError",
+        );
+        // Starting over keeps the change on cautious settings.
+        const fresh = yield* bots.update({ id: arthur.id, permissions: "auto", startOver: true });
+        assert.include(fresh, { permissions: "auto", mergesAlone: false });
+        assert.isUndefined(fresh.settingsNotice);
+        assert.deepStrictEqual(fresh.projects, []);
+        // Deleting Zoe takes her off the bots still to take.
+        yield* bots.remove("zoe" as BotId);
+      }).pipe(Effect.provide(start));
+      assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(marker)).pending, []);
+    }).pipe(Effect.scoped),
+  );
 });

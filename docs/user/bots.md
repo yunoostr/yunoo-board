@@ -123,8 +123,8 @@ The settings themselves live in `~/.yunoo/userdata/bot-settings/<id>.json`. The 
 
 When this version first starts, it takes each bot's settings from its `bot.json`. A bot it can't take then (a `bot.json` that doesn't read, a settings file that can't be written) runs as below, with its app rights kept for when it is taken:
 
-- At a later start, Yunoo takes it if its `bot.json` holds the same settings as when taking them failed. If they changed since, perhaps by the bot itself, Yunoo doesn't take them on its own: the bot's page offers **Take the old settings**.
-- When you change one of its settings, or give it a skill, before that, it starts from its old settings and your change applies to them. A project the server gives it is kept the same way.
+- At a later start, Yunoo takes it if its `bot.json` holds the same settings as when taking them failed. If they changed since, perhaps by the bot itself, Yunoo doesn't take them on its own: the bot's page shows what they would give it and asks you to take them or start over. Until you choose, changing one of its settings opens the same choice, and a skill can't be given to it.
+- When you change one of its settings, or give it a skill, while its old settings are unchanged, it starts from them and your change applies to them. A project the server gives it is kept the same way; one given while it waits for your choice is not kept, and the server's log says so.
 
 After that:
 

@@ -217,6 +217,8 @@ export const BotUpdateInput = Schema.Struct({
    * they were shown: refused if they changed again since.
    */
   takeOldSettings: Schema.optionalKey(BotOldSettings),
+  /** The person sets up a bot whose old settings changed without them, from scratch. */
+  startOver: Schema.optionalKey(Schema.Literal(true)),
 });
 export type BotUpdateInput = typeof BotUpdateInput.Type;
 

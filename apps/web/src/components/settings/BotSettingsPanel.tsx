@@ -553,6 +553,18 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   );
   const role = useAutosave(bot.role, (value) => save({ role: value.trim() }));
   const [takeError, setTakeError] = useState<string | null>(null);
+  // Old settings changed without the person: a change under Work waits for their choice.
+  const [deciding, setDeciding] = useState<Omit<BotUpdateInput, "id"> | null>(null);
+  const saveWork: BotSave = async (fields) => {
+    if (
+      bot.settingsNotice === "changed" &&
+      WORK_FIELDS.some((field) => fields[field] !== undefined)
+    ) {
+      setDeciding(fields);
+      return null;
+    }
+    return save(fields);
+  };
 
   return (
     <SettingsPageContainer className="gap-8">
@@ -578,14 +590,10 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         </div>
         {bot.settingsNotice === undefined ? null : (
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            {bot.settingsNotice === "changed" && bot.oldSettings !== undefined ? (
-              <BotOldSettingsDialog
-                environmentId={environmentId}
-                name={bot.name}
-                old={bot.oldSettings}
-                take={(old) => save({ takeOldSettings: old })}
-                onError={setTakeError}
-              />
+            {bot.settingsNotice === "changed" ? (
+              <Button size="sm" variant="outline" onClick={() => setDeciding({})}>
+                {bot.oldSettings === undefined ? gt`Start over` : gt`Take the old settings`}
+              </Button>
             ) : null}
             <Button
               size="sm"
@@ -659,15 +667,32 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         )}
       </SettingsSection>
       <SettingsSection id="bot-work" title={gt`Work`}>
-        <BotModelRow environmentId={environmentId} bot={bot} save={save} />
-        <BotPermissionsRow bot={bot} save={save} />
-        <BotMergesAloneRow bot={bot} save={save} />
-        <BotProjectsRow environmentId={environmentId} bot={bot} save={save} />
+        <BotModelRow environmentId={environmentId} bot={bot} save={saveWork} />
+        <BotPermissionsRow bot={bot} save={saveWork} />
+        <BotMergesAloneRow bot={bot} save={saveWork} />
+        <BotProjectsRow environmentId={environmentId} bot={bot} save={saveWork} />
         <BotSkillsRow environmentId={environmentId} bot={bot} />
       </SettingsSection>
       <SettingsSection id="bot-memory" title={gt`Memory`}>
         <BotMemoryRow environmentId={environmentId} folder={details.data?.folder ?? null} />
       </SettingsSection>
+      {deciding === null ? null : (
+        <BotOldSettingsDialog
+          environmentId={environmentId}
+          name={bot.name}
+          old={bot.oldSettings}
+          choose={async (choice) => {
+            const error = await save(
+              choice === "take" && bot.oldSettings !== undefined
+                ? { ...deciding, takeOldSettings: bot.oldSettings }
+                : { ...deciding, startOver: true },
+            );
+            setTakeError(error);
+            setDeciding(null);
+          }}
+          onCancel={() => setDeciding(null)}
+        />
+      )}
       <SettingsSection id="bot-danger" title={gt`Danger`}>
         <BotDeleteRow
           environmentId={environmentId}
@@ -679,52 +704,66 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   );
 }
 
-/** What taking a bot's changed old settings would give it, before the person agrees. */
+// Fields a person sets under Work, which wait for a choice about changed old settings.
+const WORK_FIELDS = [
+  "projects",
+  "model",
+  "effort",
+  "permissions",
+  "skills",
+  "mergesAlone",
+  "addProjects",
+  "removeProjects",
+  "addSkills",
+  "removeSkills",
+] as const;
+
+/**
+ * A bot whose old settings changed without the person: what taking them would give it, or
+ * starting over. Cancel changes nothing.
+ */
 function BotOldSettingsDialog(props: {
   environmentId: EnvironmentId;
   name: string;
-  old: BotOldSettings;
-  take: (old: BotOldSettings) => Promise<string | null>;
-  onError: (error: string | null) => void;
+  old: BotOldSettings | undefined;
+  choose: (choice: "take" | "start-over") => Promise<void>;
+  onCancel: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const projects = useProjects().filter((project) => project.environmentId === props.environmentId);
   const { old, name } = props;
-  const titles = old.projects.map(
-    (id) => projects.find((project) => project.id === id)?.title ?? id,
-  );
-  const confirm = async () => {
+  const choose = async (choice: "take" | "start-over") => {
     setPending(true);
-    const error = await props.take(old);
+    await props.choose(choice);
     setPending(false);
-    props.onError(error);
-    setOpen(false);
   };
   return (
-    <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        {gt`Take the old settings`}
-      </Button>
-      <AlertDialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{gt`Take ${{ name }}'s old settings?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {gt`The bot may have changed them itself. ${{ name }} would get:`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
+    <AlertDialog open onOpenChange={(next) => !pending && !next && props.onCancel()}>
+      <AlertDialogPopup>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{gt`Take ${{ name }}'s old settings?`}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {old === undefined
+              ? gt`Their bot.json no longer reads. ${{ name }} can only start over: Supervised, with no project and no shared skill.`
+              : gt`The bot may have changed them itself. ${{ name }} would get:`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {old === undefined ? null : (
           <ul className="grid gap-1 px-6 text-sm">
             <li className={old.permissions === "full-access" ? "text-warning" : undefined}>
               {gt`Permissions: ${{ mode: m(runtimeModeConfig[old.permissions].label) }}`}
             </li>
             <li>{old.mergesAlone ? gt`Merges alone: yes` : gt`Merges alone: no`}</li>
             <li>
-              {titles.length === 0
+              {old.projects.length === 0
                 ? gt`Projects: none`
-                : gt`Projects: ${{ projects: titles.join(", ") }}`}
+                : gt`Projects: ${{
+                    projects: old.projects
+                      .map((id) => projects.find((project) => project.id === id)?.title ?? id)
+                      .join(", "),
+                  }}`}
             </li>
             <li>
               {old.skills.length === 0
@@ -732,17 +771,22 @@ function BotOldSettingsDialog(props: {
                 : gt`Skills: ${{ skills: old.skills.join(", ") }}`}
             </li>
           </ul>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button disabled={pending} onClick={() => void confirm()}>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
+            <T>Cancel</T>
+          </AlertDialogClose>
+          <Button variant="outline" disabled={pending} onClick={() => void choose("start-over")}>
+            {gt`Start over`}
+          </Button>
+          {old === undefined ? null : (
+            <Button disabled={pending} onClick={() => void choose("take")}>
               {gt`Take them`}
             </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
-    </>
+          )}
+        </AlertDialogFooter>
+      </AlertDialogPopup>
+    </AlertDialog>
   );
 }
 

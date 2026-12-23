@@ -1655,9 +1655,20 @@ const make = Effect.gen(function* () {
 
   const enableSkill = Effect.fn("Bots.enableSkill")(function* (bot: Bot, name: string) {
     if (bot.skills.includes(name)) return;
+    // A skill given while the person has not chosen about old settings waits for that choice.
+    if (bot.settingsNotice === "changed") {
+      return yield* new BotFileInvalidError({
+        id: bot.id,
+        cause: "take its old settings or start over first",
+      });
+    }
     const now = yield* nowIso;
     const taken = yield* takeOld(bot, undefined);
     const base = Option.getOrElse(taken, () => bot);
+    if (base.skills.includes(name)) {
+      if (Option.isSome(taken)) yield* writeBot(base, true).pipe(Effect.andThen(settled(bot.id)));
+      return;
+    }
     const next: Bot = {
       ...(Option.isSome(taken) ? base : asSaved(base, now)),
       skills: [...base.skills, name],
@@ -1901,6 +1912,7 @@ const make = Effect.gen(function* () {
       addSkills,
       removeSkills,
       takeOldSettings,
+      startOver,
       ...fields
     } = input;
     return yield* locked(
@@ -1910,12 +1922,25 @@ const make = Effect.gen(function* () {
         // Only the person sets these; the server adding a project to a bot does not count.
         const personal =
           takeOldSettings !== undefined ||
+          startOver === true ||
           SETTINGS_FIELDS.some((field) => input[field] !== undefined);
         // A bot still to take starts from its old settings, then the change applies.
         const taken =
           personal || addProjects !== undefined
             ? yield* takeOld(before, takeOldSettings)
             : Option.none<Bot>();
+        // Old settings changed without the person wait for their choice: take them, or start over.
+        if (
+          before.settingsNotice === "changed" &&
+          takeOldSettings === undefined &&
+          startOver !== true &&
+          SETTINGS_FIELDS.some((field) => input[field] !== undefined)
+        ) {
+          return yield* new BotFileInvalidError({
+            id,
+            cause: "take its old settings or start over first",
+          });
+        }
         if (takeOldSettings !== undefined && Option.isNone(taken)) {
           return yield* new BotFileInvalidError({
             id,
@@ -2017,6 +2042,7 @@ const make = Effect.gen(function* () {
         // Then its settings: a bot put back from the trash runs on cautious ones. A file left
         // here is set aside at the next start.
         yield* fs.remove(settingsPath(id), { force: true }).pipe(Effect.ignoreCause({ log: true }));
+        yield* settled(id);
         yield* publish({ type: "removed", id });
         yield* libraryChanged;
       }).pipe(

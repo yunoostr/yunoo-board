@@ -15763,6 +15763,8 @@
     ["name"],
     " repart en Supervisé, sans projet ni skill partagé."
   ],
+  "66ec9b2e1d23d749": "Repartir de zéro",
+  "41f776882fc442a0": "Reprendre les anciens réglages",
   "9fe3434a9900a0b3": "Revoir ses réglages",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nom",
@@ -15773,8 +15775,12 @@
   "53f9c8e2d790a3a5": "Travail",
   "9a7160012020a576": "Mémoire",
   "49acdb7e15af8e7b": "Zone dangereuse",
-  "41f776882fc442a0": "Reprendre les anciens réglages",
   "a28b01290eb508cb": ["Reprendre les anciens réglages de ", ["name"], " ?"],
+  "155dc245f34698e6": [
+    "Son bot.json ne se lit plus. ",
+    ["name"],
+    " ne peut que repartir de zéro : Supervisé, sans projet ni skill partagé."
+  ],
   "f3aaa5391eda5dd6": ["Le bot les a peut-être changés lui-même. ", ["name"], " aurait :"],
   "86e8c15cc15ae18c": "Fusionne seul : oui",
   "ac46005e72928901": "Fusionne seul : non",
