@@ -1,4 +1,6 @@
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { threadRuntimeIsActive } from "@yunoo/client-runtime/state/shell";
 import { completeBotLayout } from "@yunoo/client-runtime/state/bots";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
@@ -6,16 +8,20 @@ import {
   type BotId,
   BotSkillName,
   type EnvironmentId,
+  type SkillDraft as BotSkillDraft,
   type SkillFile,
 } from "@yunoo/contracts";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
 import { CodeIcon, EyeIcon, FileTextIcon, FolderIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { cn } from "~/lib/utils";
 import { botEnvironment, useBotLayouts, useBotsOf, useSkillLibrary } from "~/state/bots";
+import { useProjects, useQuietThreadShell } from "~/state/entities";
+import { threadEnvironment } from "~/state/threads";
+import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import ChatMarkdown from "../ChatMarkdown";
@@ -33,7 +39,9 @@ import {
 import { Input } from "../ui/input";
 import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { Textarea } from "../ui/textarea";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { EmbeddedThread } from "./EmbeddedThread";
 
 const SKILL_FILE = "SKILL.md";
 const isSkillName = Schema.is(BotSkillName);
@@ -71,6 +79,7 @@ const newFileName = (files: ReadonlyArray<SkillFile>) => {
 function FilePane(props: {
   readonly file: SkillFile;
   readonly preview: boolean;
+  readonly readOnly: boolean;
   readonly onChange: (content: string) => void;
 }) {
   const gt = useGT();
@@ -99,6 +108,7 @@ function FilePane(props: {
       <textarea
         aria-label={gt`Content of ${{ file: props.file.path }}`}
         value={props.file.content}
+        readOnly={props.readOnly}
         onChange={(event) => props.onChange(event.currentTarget.value)}
         spellCheck={false}
         wrap="off"
@@ -115,6 +125,16 @@ function EditorStep(props: {
   readonly onNext: () => void;
   readonly onCancel: () => void;
   readonly pending: boolean;
+  /** Written with a bot: the window's title, the chat beside the skill, and what else it shows. */
+  readonly withBot?: {
+    readonly title: ReactNode;
+    readonly chat: ReactNode;
+    /** While the bot writes: why the fields wait. */
+    readonly locked: ReactNode | null;
+    /** In place of the files, as a trial. */
+    readonly pane: ReactNode | null;
+    readonly actions: ReactNode;
+  };
 }) {
   const gt = useGT();
   const [selected, setSelected] = useState(SKILL_FILE);
@@ -140,11 +160,16 @@ function EditorStep(props: {
       files: draft.files.map((entry) => (entry.path === path ? { ...entry, ...next } : entry)),
     });
   const ready = isSkillName(draft.name) && nameProblem === null && draft.description.trim() !== "";
+  const locked = props.withBot?.locked != null;
+  // A bot's skill shows its fields once it has written something.
+  const empty = props.withBot !== undefined && draft.files.length === 0;
   return (
     <>
       <DialogHeader>
         <DialogTitle>
-          {editing ? (
+          {props.withBot !== undefined ? (
+            props.withBot.title
+          ) : editing ? (
             draft.name
           ) : draft.imported ? (
             <T>Import a skill</T>
@@ -158,154 +183,176 @@ function EditorStep(props: {
         </DialogTitle>
       </DialogHeader>
       {/* Not a DialogPanel: its scroll area has no height for the files to fill. */}
-      <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 pb-1">
-        <div className="flex min-h-0 flex-1 flex-col gap-5">
-          <div className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-start lg:gap-5">
-            <label className="flex min-w-0 flex-col gap-2 lg:w-60">
-              <span className="text-sm font-medium">
-                <T>Name</T>
-              </span>
-              <InputGroup variant="filled" size="xl">
-                <InputGroupInput
-                  value={draft.name}
-                  readOnly={editing}
-                  aria-invalid={nameProblem !== null}
-                  placeholder="weekly-changelog"
-                  onChange={(event) => props.onDraft({ ...draft, name: event.currentTarget.value })}
-                />
-              </InputGroup>
-              {nameProblem === null ? null : (
-                <span role="alert" className="text-xs text-destructive-foreground">
-                  {nameProblem}
+      <div className="flex min-h-0 flex-1 gap-6 px-6 pt-1 pb-1">
+        {props.withBot === undefined ? null : (
+          <div className="hidden w-96 shrink-0 flex-col md:flex">{props.withBot.chat}</div>
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-5">
+          {empty ? null : (
+            <div className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-start lg:gap-5">
+              <label className="flex min-w-0 flex-col gap-2 lg:w-60">
+                <span className="text-sm font-medium">
+                  <T>Name</T>
                 </span>
-              )}
-            </label>
-            <label className="flex min-w-0 flex-1 flex-col gap-2">
-              <span className="text-sm font-medium">
-                <T>What it does, and when to use it</T>
-              </span>
-              <InputGroup variant="filled">
-                <Textarea
-                  unstyled
-                  value={draft.description}
-                  rows={2}
-                  onChange={(event) =>
-                    props.onDraft({ ...draft, description: event.currentTarget.value })
-                  }
-                />
-              </InputGroup>
-            </label>
-          </div>
-          <div className="flex h-[28rem] overflow-hidden rounded-2xl border bg-background lg:h-auto lg:min-h-0 lg:flex-1">
-            <div className="hidden w-56 shrink-0 flex-col border-e md:flex">
-              <ul className="min-h-0 flex-1 overflow-y-auto p-2">
-                <li className="flex items-center gap-2 px-2.5 py-2 text-sm text-muted-foreground">
-                  <FolderIcon aria-hidden className="size-4 shrink-0" />
-                  <span className="truncate">{draft.name || gt`new skill`}</span>
-                </li>
-                {draft.files.map((entry) => (
-                  <li key={entry.path}>
-                    <button
-                      type="button"
-                      aria-current={entry.path === file?.path ? "true" : undefined}
-                      onClick={() => setSelected(entry.path)}
-                      className="flex w-full items-center gap-2 rounded-lg py-2 ps-8 pe-2.5 text-start text-sm text-muted-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:font-medium aria-[current]:text-foreground"
-                    >
-                      <FileTextIcon aria-hidden className="size-4 shrink-0" />
-                      <span className="truncate">{entry.path}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() => {
-                  const path = newFileName(draft.files);
-                  props.onDraft({ ...draft, files: [...draft.files, { path, content: "" }] });
-                  setSelected(path);
-                }}
-                className="flex items-center gap-2 border-t px-4 py-3.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-              >
-                <PlusIcon aria-hidden className="size-4" />
-                <T>Add a file</T>
-              </button>
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col">
-              {file === undefined ? null : (
-                <>
-                  <div className="flex h-12 items-center gap-3 px-5 pt-2">
-                    {file.path === SKILL_FILE ? (
-                      <span className="flex-1 font-mono text-xs text-muted-foreground">
-                        {file.path}
-                      </span>
-                    ) : (
-                      <Input
-                        size="sm"
-                        aria-label={gt`File name`}
-                        defaultValue={file.path}
-                        key={file.path}
-                        className="max-w-80 flex-1"
-                        onBlur={(event) => {
-                          const path = event.currentTarget.value.trim();
-                          if (path === "" || path === file.path) return;
-                          if (draft.files.some((entry) => entry.path === path)) return;
-                          setFile(file.path, { path });
-                          setSelected(path);
-                        }}
-                      />
-                    )}
-                    <span className="flex-1" />
-                    <ToggleGroup
-                      aria-label={gt`Show as`}
-                      value={[preview ? "preview" : "code"]}
-                      onValueChange={(values) => setPreview(values[0] === "preview")}
-                    >
-                      <Toggle value="preview" aria-label={gt`Preview`}>
-                        <EyeIcon />
-                      </Toggle>
-                      <Toggle
-                        value="code"
-                        aria-label={gt({ context: "source text of a file" })`Code`}
-                      >
-                        <CodeIcon />
-                      </Toggle>
-                    </ToggleGroup>
-                    {file.path === SKILL_FILE ? null : (
-                      <Button
-                        size="icon-sm"
-                        variant="ghost-muted"
-                        aria-label={gt`Delete ${{ file: file.path }}`}
-                        onClick={() => {
-                          props.onDraft({
-                            ...draft,
-                            files: draft.files.filter((entry) => entry.path !== file.path),
-                          });
-                          setSelected(SKILL_FILE);
-                        }}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    )}
-                  </div>
-                  <FilePane
-                    file={file}
-                    preview={preview}
-                    onChange={(content) => setFile(file.path, { content })}
+                <InputGroup variant="filled" size="xl">
+                  <InputGroupInput
+                    value={draft.name}
+                    readOnly={editing || locked}
+                    aria-invalid={nameProblem !== null}
+                    placeholder="weekly-changelog"
+                    onChange={(event) =>
+                      props.onDraft({ ...draft, name: event.currentTarget.value })
+                    }
                   />
-                </>
-              )}
+                </InputGroup>
+                {nameProblem === null ? null : (
+                  <span role="alert" className="text-xs text-destructive-foreground">
+                    {nameProblem}
+                  </span>
+                )}
+              </label>
+              <label className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className="text-sm font-medium">
+                  <T>What it does, and when to use it</T>
+                </span>
+                <InputGroup variant="filled">
+                  <Textarea
+                    unstyled
+                    value={draft.description}
+                    readOnly={locked}
+                    rows={2}
+                    onChange={(event) =>
+                      props.onDraft({ ...draft, description: event.currentTarget.value })
+                    }
+                  />
+                </InputGroup>
+              </label>
             </div>
-          </div>
+          )}
+          {props.withBot?.pane != null ? (
+            props.withBot.pane
+          ) : (
+            <div className="flex h-[28rem] overflow-hidden rounded-2xl border bg-background lg:h-auto lg:min-h-0 lg:flex-1">
+              <div className="hidden w-56 shrink-0 flex-col border-e md:flex">
+                <ul className="min-h-0 flex-1 overflow-y-auto p-2">
+                  <li className="flex items-center gap-2 px-2.5 py-2 text-sm text-muted-foreground">
+                    <FolderIcon aria-hidden className="size-4 shrink-0" />
+                    <span className="truncate">{draft.name || gt`new skill`}</span>
+                  </li>
+                  {draft.files.map((entry) => (
+                    <li key={entry.path}>
+                      <button
+                        type="button"
+                        aria-current={entry.path === file?.path ? "true" : undefined}
+                        onClick={() => setSelected(entry.path)}
+                        className="flex w-full items-center gap-2 rounded-lg py-2 ps-8 pe-2.5 text-start text-sm text-muted-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current]:bg-accent aria-[current]:font-medium aria-[current]:text-foreground"
+                      >
+                        <FileTextIcon aria-hidden className="size-4 shrink-0" />
+                        <span className="truncate">{entry.path}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  disabled={locked || empty}
+                  onClick={() => {
+                    const path = newFileName(draft.files);
+                    props.onDraft({ ...draft, files: [...draft.files, { path, content: "" }] });
+                    setSelected(path);
+                  }}
+                  className="flex items-center gap-2 border-t px-4 py-3.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
+                  <PlusIcon aria-hidden className="size-4" />
+                  <T>Add a file</T>
+                </button>
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col">
+                {empty ? (
+                  <p className="m-auto p-6 text-sm text-muted-foreground">
+                    <T>The skill will be written here.</T>
+                  </p>
+                ) : null}
+                {file === undefined ? null : (
+                  <>
+                    <div className="flex h-12 items-center gap-3 px-5 pt-2">
+                      {file.path === SKILL_FILE ? (
+                        <span className="flex-1 font-mono text-xs text-muted-foreground">
+                          {file.path}
+                        </span>
+                      ) : (
+                        <Input
+                          size="sm"
+                          aria-label={gt`File name`}
+                          defaultValue={file.path}
+                          key={file.path}
+                          className="max-w-80 flex-1"
+                          onBlur={(event) => {
+                            const path = event.currentTarget.value.trim();
+                            if (path === "" || path === file.path) return;
+                            if (draft.files.some((entry) => entry.path === path)) return;
+                            setFile(file.path, { path });
+                            setSelected(path);
+                          }}
+                        />
+                      )}
+                      <span className="flex-1" />
+                      <ToggleGroup
+                        aria-label={gt`Show as`}
+                        value={[preview ? "preview" : "code"]}
+                        onValueChange={(values) => setPreview(values[0] === "preview")}
+                      >
+                        <Toggle value="preview" aria-label={gt`Preview`}>
+                          <EyeIcon />
+                        </Toggle>
+                        <Toggle
+                          value="code"
+                          aria-label={gt({ context: "source text of a file" })`Code`}
+                        >
+                          <CodeIcon />
+                        </Toggle>
+                      </ToggleGroup>
+                      {file.path === SKILL_FILE || locked ? null : (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost-muted"
+                          aria-label={gt`Delete ${{ file: file.path }}`}
+                          onClick={() => {
+                            props.onDraft({
+                              ...draft,
+                              files: draft.files.filter((entry) => entry.path !== file.path),
+                            });
+                            setSelected(SKILL_FILE);
+                          }}
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      )}
+                    </div>
+                    <FilePane
+                      file={file}
+                      preview={preview}
+                      readOnly={locked}
+                      onChange={(content) => setFile(file.path, { content })}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
       <DialogFooter variant="bare" className="items-center">
-        <span className="me-auto text-sm text-muted-foreground">
-          <T>Your bots read the name and the sentence to know when to use it.</T>
+        <span role="status" className="me-auto text-sm text-muted-foreground">
+          {props.withBot?.locked ?? (
+            <T>Your bots read the name and the sentence to know when to use it.</T>
+          )}
         </span>
         <Button variant="ghost" onClick={props.onCancel}>
           <T>Cancel</T>
         </Button>
-        <Button disabled={!ready || props.pending} onClick={props.onNext}>
+        {props.withBot?.actions}
+        <Button disabled={!ready || props.pending || locked} onClick={props.onNext}>
           {direct ? <T>Save</T> : <T>Next</T>}
         </Button>
       </DialogFooter>
@@ -397,6 +444,202 @@ function BotsStep(props: {
 }
 
 /**
+ * A skill written with a bot: its chat beside the skill, the draft read again each time the bot's
+ * turn ends, hand edits written back to the draft, and a trial in a project. While the bot works
+ * the fields wait, as a read at the end of its turn would replace what was typed meanwhile.
+ */
+function useBotDraft(
+  environmentId: EnvironmentId,
+  withBot: { readonly draft: BotSkillDraft; readonly botName: string } | undefined,
+  draft: SkillDraft,
+  setDraft: (draft: SkillDraft) => void,
+) {
+  const gt = useGT();
+  const m = useMessages();
+  const [session, setSession] = useState(withBot?.draft ?? null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const read = useAtomCommand(botEnvironment.readSkillDraft, { reportFailure: false });
+  const write = useAtomCommand(botEnvironment.writeSkillDraft, { reportFailure: false });
+  const discard = useAtomCommand(botEnvironment.discardSkillDraft, { reportFailure: false });
+  const tryDraft = useAtomCommand(botEnvironment.trySkillDraft, { reportFailure: false });
+  const endTrial = useAtomCommand(botEnvironment.endSkillTrial, { reportFailure: false });
+  const interrupt = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
+  const projects = useProjects().filter(
+    (project) =>
+      project.environmentId === environmentId &&
+      project.isScratch !== true &&
+      (project.archivedAt ?? null) === null,
+  );
+  const shell = useQuietThreadShell(
+    session === null ? null : scopeThreadRef(environmentId, session.threadId),
+  );
+  const running = threadRuntimeIsActive(shell?.runtime);
+  const pendingWrite = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The draft as last edited or read, for writes that run after the render that made it.
+  const latest = useRef(draft);
+  const ref = session === null ? null : { botId: session.botId, id: session.id };
+  const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
+    setProblem(
+      thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
+    );
+
+  const reload = async () => {
+    if (ref === null) return;
+    const result = await read({ environmentId, input: ref });
+    if (result._tag !== "Success") return failed(result);
+    const next = {
+      ...latest.current,
+      name: result.value.name,
+      description: result.value.description,
+      files: result.value.files,
+    };
+    latest.current = next;
+    setDraft(next);
+  };
+  const flush = async () => {
+    if (pendingWrite.current === null || ref === null) return;
+    clearTimeout(pendingWrite.current);
+    pendingWrite.current = null;
+    const next = latest.current;
+    const result = await write({
+      environmentId,
+      input: {
+        ...ref,
+        name: next.name,
+        description: next.description.trim(),
+        files: next.files,
+      },
+    });
+    if (result._tag !== "Success") failed(result);
+  };
+  const wasRunning = useRef<boolean | null>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot writes the draft on disk: it is read again when the window opens and each time the bot's turn ends
+  useEffect(() => {
+    if (session === null || wasRunning.current === running) return;
+    const first = wasRunning.current === null;
+    wasRunning.current = running;
+    if (first || !running) void reload();
+  });
+  if (session === null || withBot === undefined || ref === null) return null;
+
+  const trialProject = projects.find((project) => project.id === session.trial?.projectId);
+  const view = {
+    title: (
+      <T>
+        Create a skill with <Var>{withBot.botName}</Var>
+      </T>
+    ),
+    chat: <EmbeddedThread threadRef={scopeThreadRef(environmentId, session.threadId)} />,
+    locked: running ? (
+      <span className="flex items-center gap-3">
+        <T>
+          <Var>{withBot.botName}</Var> is writing. The fields free up when it is done.
+        </T>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void interrupt({ environmentId, input: { threadId: session.threadId } })}
+        >
+          <T>Stop</T>
+        </Button>
+      </span>
+    ) : problem === null ? null : (
+      <span role="alert" className="text-destructive-foreground">
+        {problem}
+      </span>
+    ),
+    pane:
+      session.trial === undefined ? null : (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-background">
+          <div className="flex items-center gap-3 border-b px-5 py-3 text-sm">
+            <span className="min-w-0 flex-1 truncate font-medium">
+              {trialProject === undefined ? (
+                <T>Trial</T>
+              ) : (
+                <T>
+                  Trial in <Var>{trialProject.title}</Var>
+                </T>
+              )}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                const result = await endTrial({ environmentId, input: ref });
+                if (result._tag === "Success") setSession(result.value);
+                else failed(result);
+              }}
+            >
+              <T>Back to the skill</T>
+            </Button>
+          </div>
+          <EmbeddedThread threadRef={scopeThreadRef(environmentId, session.trial.threadId)} />
+        </div>
+      ),
+    actions:
+      session.trial !== undefined || projects.length === 0 ? null : (
+        <Menu>
+          <MenuTrigger
+            render={<Button variant="outline" disabled={running || draft.files.length === 0} />}
+          >
+            <T>Try it</T>
+          </MenuTrigger>
+          <MenuPopup align="end">
+            {projects.map((project) => (
+              <MenuItem
+                key={project.id}
+                onClick={async () => {
+                  await flush();
+                  const result = await tryDraft({
+                    environmentId,
+                    input: { ...ref, projectId: project.id },
+                  });
+                  if (result._tag === "Success") setSession(result.value);
+                  else failed(result);
+                }}
+              >
+                <T>
+                  In <Var>{project.title}</Var>
+                </T>
+              </MenuItem>
+            ))}
+          </MenuPopup>
+        </Menu>
+      ),
+  };
+  return {
+    view,
+    flush,
+    /** Hand edits, written to the draft a moment after the last key. */
+    edit: (next: SkillDraft) => {
+      setDraft(next);
+      latest.current = next;
+      if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
+      pendingWrite.current = setTimeout(() => void flush(), 600);
+    },
+    discard: async () => {
+      if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
+      pendingWrite.current = null;
+      await discard({ environmentId, input: ref });
+    },
+    /** Cancel asks whether to keep the draft; closing the window keeps it. */
+    cancel: async (onClose: () => void) => {
+      const thrown = await (requestConfirmDialog(
+        gt`Throw this draft away?
+Close the window instead to keep it and resume it from the Atelier.`,
+      ) ?? Promise.resolve(false));
+      if (!thrown) return;
+      if (pendingWrite.current !== null) clearTimeout(pendingWrite.current);
+      pendingWrite.current = null;
+      await discard({ environmentId, input: ref });
+      onClose();
+    },
+  };
+}
+
+/**
  * Writes a skill: the editor, then for a new skill who gets it, then one save. Nothing is written
  * before the last button, and closing with changes asks first.
  */
@@ -407,6 +650,8 @@ export function SkillEditor(props: {
   readonly onSaved: (name: string) => void;
   /** After a save that stopped halfway: reads the skill again from disk. */
   readonly onReopen?: () => void;
+  /** Written with a bot, in a draft its thread writes. */
+  readonly withBot?: { readonly draft: BotSkillDraft; readonly botName: string };
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -422,8 +667,15 @@ export function SkillEditor(props: {
     reason: string | null;
   } | null>(null);
   const takenNames = (library.data ?? []).map((entry) => entry.name);
+  const bot = useBotDraft(props.environmentId, props.withBot, draft, setDraft);
 
   const close = async () => {
+    if (bot !== null) {
+      // Closing keeps the draft, to resume from the Atelier.
+      await bot.flush();
+      props.onClose();
+      return;
+    }
     if (!sameDraft(draft, props.initial) || chosen.length > 0) {
       const confirmed = await (requestConfirmDialog(
         gt`Close without saving?
@@ -462,6 +714,8 @@ Your changes will be lost.`,
     setPending(false);
     if (result._tag === "Success") {
       library.refresh();
+      // Saved: the draft and its threads go.
+      if (bot !== null) await bot.discard();
       props.onSaved(draft.name);
       return;
     }
@@ -485,10 +739,11 @@ Your changes will be lost.`,
         {step === "edit" ? (
           <EditorStep
             draft={draft}
-            onDraft={setDraft}
+            onDraft={bot?.edit ?? setDraft}
             takenNames={takenNames}
             pending={pending}
-            onCancel={() => void close()}
+            {...(bot === null ? {} : { withBot: bot.view })}
+            onCancel={() => void (bot === null ? close() : bot.cancel(props.onClose))}
             onNext={() =>
               draft.edit === undefined && draft.forBot === undefined
                 ? setStep("bots")
