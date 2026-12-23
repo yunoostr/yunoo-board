@@ -41,7 +41,7 @@ import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { Textarea } from "../ui/textarea";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { EmbeddedThread } from "./EmbeddedThread";
+import { SimpleThread, SKILL_CHAT_FORM } from "./SimpleThread";
 
 const SKILL_FILE = "SKILL.md";
 const isSkillName = Schema.is(BotSkillName);
@@ -344,17 +344,28 @@ function EditorStep(props: {
       </div>
       <DialogFooter variant="bare" className="items-center">
         <span role="status" className="me-auto text-sm text-muted-foreground">
-          {props.withBot?.locked ?? (
+          {props.withBot === undefined ? (
             <T>Your bots read the name and the sentence to know when to use it.</T>
+          ) : (
+            props.withBot.locked
           )}
         </span>
         <Button variant="ghost" onClick={props.onCancel}>
           <T>Cancel</T>
         </Button>
-        {props.withBot?.actions}
-        <Button disabled={!ready || props.pending || locked} onClick={props.onNext}>
-          {direct ? <T>Save</T> : <T>Next</T>}
-        </Button>
+        {empty ? (
+          // Before the bot writes, the window's button sends the line to it.
+          <Button type="submit" form={SKILL_CHAT_FORM}>
+            <T>Send</T>
+          </Button>
+        ) : (
+          <>
+            {props.withBot?.actions}
+            <Button disabled={!ready || props.pending || locked} onClick={props.onNext}>
+              {direct ? <T>Save</T> : <T>Next</T>}
+            </Button>
+          </>
+        )}
       </DialogFooter>
     </>
   );
@@ -453,6 +464,7 @@ function useBotDraft(
   withBot: { readonly draft: BotSkillDraft; readonly botName: string } | undefined,
   draft: SkillDraft,
   setDraft: (draft: SkillDraft) => void,
+  bot: Bot | undefined,
 ) {
   const gt = useGT();
   const m = useMessages();
@@ -531,7 +543,14 @@ function useBotDraft(
         Create a skill with <Var>{withBot.botName}</Var>
       </T>
     ),
-    chat: <EmbeddedThread threadRef={scopeThreadRef(environmentId, session.threadId)} />,
+    chat: (
+      <SimpleThread
+        environmentId={environmentId}
+        threadRef={scopeThreadRef(environmentId, session.threadId)}
+        bot={bot}
+        reply
+      />
+    ),
     locked: running ? (
       <span className="flex items-center gap-3">
         <T>
@@ -575,7 +594,14 @@ function useBotDraft(
               <T>Back to the skill</T>
             </Button>
           </div>
-          <EmbeddedThread threadRef={scopeThreadRef(environmentId, session.trial.threadId)} />
+          <div className="flex min-h-0 flex-1 flex-col px-8 pt-4">
+            <SimpleThread
+              environmentId={environmentId}
+              threadRef={scopeThreadRef(environmentId, session.trial.threadId)}
+              bot={bot}
+              reply={false}
+            />
+          </div>
         </div>
       ),
     actions:
@@ -667,7 +693,13 @@ export function SkillEditor(props: {
     reason: string | null;
   } | null>(null);
   const takenNames = (library.data ?? []).map((entry) => entry.name);
-  const bot = useBotDraft(props.environmentId, props.withBot, draft, setDraft);
+  const bot = useBotDraft(
+    props.environmentId,
+    props.withBot,
+    draft,
+    setDraft,
+    bots.find((candidate) => candidate.id === props.withBot?.draft.botId),
+  );
 
   const close = async () => {
     if (bot !== null) {

@@ -8754,8 +8754,6 @@
     }
   ],
   "3d9761e81798fcd8": "Återuppta",
-  "16f1a3f1b6ae2035": "Den här tråden finns inte längre.",
-  "4963c6955bddfb92": "Läser in tråden…",
   "4297fcd4169f1b48": "Mappen har ingen SKILL.md överst.",
   "0fb448fdfad0b624": "Mappen är för stor för att importeras.",
   "5d5a4ec1f8051989": "Släpp en mapp i taget.",
@@ -8764,6 +8762,16 @@
   "cb235bb7261a1687": "En mapp med en SKILL.md-fil och det den använder.",
   "530f9dd366662989": "Släpp mappen här",
   "c647474ebb5e8958": "Välj en mapp",
+  "2106c6c828226506": "Be om en ändring",
+  "ce3ab78c217d6376": ["Be ", ["name"], " om en ändring"],
+  "3c1b66a2c683daa3": "Skicka",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " provar den."
+  ],
   "27a891745be4bb6a": ["Innehåll i ", ["file"]],
   "efb13b3f4a5bfa88": "Ge den ett namn med små latinska bokstäver, siffror och bindestreck, som weekly-changelog.",
   "d22c5460e496919f": "Använd gemener, siffror och bindestreck.",
@@ -8801,6 +8809,7 @@
   "744aedccf96bdaca": "Lägg till en fil",
   "24d931b7885924bb": "Skillen skrivs här.",
   "3887f174e327fb8a": "Dina bottar läser namnet och meningen för att veta när den ska användas.",
+  "653405e4ed498d9f": "Skicka",
   "f8109a429aa5e5b3": [
     "Vem får ",
     {
@@ -12261,7 +12270,6 @@
   "24cb27df6ff1c9fc": "Godkänn",
   "595bddf2b8ca27f2": "Avböj",
   "d27377e3d05dde53": "Lägg undan",
-  "653405e4ed498d9f": "Skicka",
   "5e258cadc58568b4": "Varför",
   "7366f3d6b2488efc": "Behörighetsläge",
   "c28f422543af48ca": "Tillåt alltid i det här projektet",
@@ -22046,6 +22054,8 @@
     " kräver en anledning."
   ],
   "5b89593fcd070edf": "kan ha fastnat",
+  "16f1a3f1b6ae2035": "Den här tråden finns inte längre.",
+  "4963c6955bddfb92": "Läser in tråden…",
   "11dd359b78813cb2": "Brödsmulor för arbetsflöden",
   "1cc2901cea59419c": "Visning av arbetsflöden",
   "5a91caa9e89d9378": "Definitioner",

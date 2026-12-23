@@ -8849,8 +8849,6 @@
     }
   ],
   "3d9761e81798fcd8": "Fortsetzen",
-  "16f1a3f1b6ae2035": "Diesen Thread gibt es nicht mehr.",
-  "4963c6955bddfb92": "Thread wird geladen…",
   "4297fcd4169f1b48": "Dieser Ordner hat keine SKILL.md auf oberster Ebene.",
   "0fb448fdfad0b624": "Dieser Ordner ist zu groß zum Importieren.",
   "5d5a4ec1f8051989": "Bitte jeweils nur einen Ordner ablegen.",
@@ -8859,6 +8857,16 @@
   "cb235bb7261a1687": "Ein Ordner mit einer SKILL.md-Datei und allem, was sie nutzt.",
   "530f9dd366662989": "Ordner hier ablegen",
   "c647474ebb5e8958": "Ordner auswählen",
+  "2106c6c828226506": "Eine Änderung erbitten",
+  "ce3ab78c217d6376": [["name"], " um eine Änderung bitten"],
+  "3c1b66a2c683daa3": "Senden",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " probiert ihn aus."
+  ],
   "27a891745be4bb6a": ["Inhalt von ", ["file"]],
   "efb13b3f4a5bfa88": "Geben Sie einen Namen aus lateinischen Kleinbuchstaben, Ziffern und Bindestrichen ein, etwa weekly-changelog.",
   "d22c5460e496919f": "Kleinbuchstaben, Ziffern und Bindestriche verwenden.",
@@ -8897,6 +8905,7 @@
   "744aedccf96bdaca": "Datei hinzufügen",
   "24d931b7885924bb": "Der Skill wird hier geschrieben.",
   "3887f174e327fb8a": "Ihre Bots lesen den Namen und den Satz, um zu wissen, wann sie ihn nutzen.",
+  "653405e4ed498d9f": "Senden",
   "f8109a429aa5e5b3": [
     "Wer bekommt ",
     {
@@ -12417,7 +12426,6 @@
   "24cb27df6ff1c9fc": "Zustimmen",
   "595bddf2b8ca27f2": "Ablehnen",
   "d27377e3d05dde53": "Ablegen",
-  "653405e4ed498d9f": "Senden",
   "5e258cadc58568b4": "Warum",
   "7366f3d6b2488efc": "Berechtigungsmodus",
   "c28f422543af48ca": "In diesem Projekt immer erlauben",
@@ -22217,6 +22225,8 @@
     " braucht eine Begründung."
   ],
   "5b89593fcd070edf": "hängt möglicherweise",
+  "16f1a3f1b6ae2035": "Diesen Thread gibt es nicht mehr.",
+  "4963c6955bddfb92": "Thread wird geladen…",
   "11dd359b78813cb2": "Workflows-Breadcrumb",
   "1cc2901cea59419c": "Anzeige der Workflows",
   "5a91caa9e89d9378": "Definitionen",

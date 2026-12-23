@@ -9728,8 +9728,6 @@
     }
   ],
   "3d9761e81798fcd8": "Wznów",
-  "16f1a3f1b6ae2035": "Ten wątek już tam nie ma.",
-  "4963c6955bddfb92": "Wczytywanie wątku…",
   "4297fcd4169f1b48": "Ten folder nie ma SKILL.md na najwyższym poziomie.",
   "0fb448fdfad0b624": "Ten folder jest za duży, by go zaimportować.",
   "5d5a4ec1f8051989": "Upuszczaj jeden folder naraz.",
@@ -9738,6 +9736,16 @@
   "cb235bb7261a1687": "Folder z plikiem SKILL.md i tym, czego używa.",
   "530f9dd366662989": "Upuść folder tutaj",
   "c647474ebb5e8958": "Wybierz folder",
+  "2106c6c828226506": "Poproś o zmianę",
+  "ce3ab78c217d6376": ["Poproś ", ["name"], " o zmianę"],
+  "3c1b66a2c683daa3": "Wyślij",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " go wypróbowuje."
+  ],
   "27a891745be4bb6a": ["Zawartość ", ["file"]],
   "efb13b3f4a5bfa88": "Nadaj nazwę z małych liter łacińskich, cyfr i myślników, np. weekly-changelog.",
   "d22c5460e496919f": "Używaj małych liter, cyfr i myślników.",
@@ -9777,6 +9785,7 @@
   "744aedccf96bdaca": "Dodaj plik",
   "24d931b7885924bb": "Skill zostanie napisany tutaj.",
   "3887f174e327fb8a": "Boty czytają nazwę i zdanie, by wiedzieć, kiedy go użyć.",
+  "653405e4ed498d9f": "Wyślij",
   "f8109a429aa5e5b3": [
     "Kto dostanie ",
     {
@@ -13365,7 +13374,6 @@
   "24cb27df6ff1c9fc": "Zatwierdź",
   "595bddf2b8ca27f2": "Odrzuć",
   "d27377e3d05dde53": "Odłóż",
-  "653405e4ed498d9f": "Wyślij",
   "5e258cadc58568b4": "Dlaczego",
   "7366f3d6b2488efc": "Tryb uprawnień",
   "c28f422543af48ca": "Zawsze zezwalaj w tym projekcie",
@@ -23737,6 +23745,8 @@
     " wymaga podania powodu."
   ],
   "5b89593fcd070edf": "możliwe zawieszenie",
+  "16f1a3f1b6ae2035": "Ten wątek już tam nie ma.",
+  "4963c6955bddfb92": "Wczytywanie wątku…",
   "11dd359b78813cb2": "Okruszek workflowów",
   "1cc2901cea59419c": "Sposób wyświetlania workflowów",
   "5a91caa9e89d9378": "Definicje",
