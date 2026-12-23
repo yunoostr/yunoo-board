@@ -171,7 +171,7 @@ it("says a service that asks to wait is tried again, with nothing to reconnect",
 it("offers to edit an automation whose state is gone", async () => {
   await using screen = await render(
     <AutomationInboxDetail
-      entry={{ environmentId, item: { ...failure("missingState", ["Tri"]), stateName: "Triage" } }}
+      entry={{ environmentId, item: { ...failure("missingState", ["Tri"]), gone: "Triage" } }}
       showEnvironment={false}
       closed={false}
       onSent={() => {}}
