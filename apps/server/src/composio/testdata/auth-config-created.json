@@ -1,0 +1,12 @@
+{
+  "toolkit": {
+    "slug": "notion"
+  },
+  "auth_config": {
+    "id": "ac_fake000001",
+    "auth_scheme": "OAUTH2",
+    "is_composio_managed": true,
+    "managed_app_id": "ma_fake",
+    "restrict_to_following_tools": []
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "items": [
+    {
+      "name": "Gmail",
+      "slug": "gmail",
+      "no_auth": false,
+      "auth_schemes": ["OAUTH2", "S2S_OAUTH2"],
+      "composio_managed_auth_schemes": ["OAUTH2"],
+      "meta": {
+        "description": "Gmail is Google’s email service, featuring spam protection, search functions, and seamless integration with other G Suite apps for productivity",
+        "logo": "https://logos.composio.dev/api/gmail",
+        "categories": [
+          {
+            "id": "email",
+            "name": "email"
+          }
+        ],
+        "tools_count": 61
+      }
+    },
+    {
+      "name": "Composio",
+      "slug": "composio",
+      "no_auth": true,
+      "auth_schemes": ["NO_AUTH"],
+      "composio_managed_auth_schemes": [],
+      "meta": {
+        "description": "Composio enables AI Agents and LLMs to authenticate and integrate with various tools via function calling.",
+        "logo": "https://logos.composio.dev/api/composio",
+        "categories": [
+          {
+            "id": "ai-agents",
+            "name": "ai agents"
+          },
+          {
+            "id": "developer-tools",
+            "name": "developer tools"
+          }
+        ],
+        "tools_count": 17
+      }
+    },
+    {
+      "name": "GitHub",
+      "slug": "github",
+      "no_auth": false,
+      "auth_schemes": ["OAUTH2"],
+      "composio_managed_auth_schemes": ["OAUTH2"],
+      "meta": {
+        "description": "GitHub is a code hosting platform for version control and collaboration, offering Git-based repository management, issue tracking, and continuous integration features",
+        "logo": "https://logos.composio.dev/api/github",
+        "categories": [
+          {
+            "id": "developer-tools",
+            "name": "developer tools"
+          }
+        ],
+        "tools_count": 1310
+      }
+    },
+    {
+      "name": "Google Calendar",
+      "slug": "googlecalendar",
+      "no_auth": false,
+      "auth_schemes": ["OAUTH2", "S2S_OAUTH2"],
+      "composio_managed_auth_schemes": ["OAUTH2"],
+      "meta": {
+        "description": "Google Calendar is a time management tool providing scheduling features, event reminders, and integration with email and other apps for streamlined organization",
+        "logo": "https://logos.composio.dev/api/googlecalendar",
+        "categories": [
+          {
+            "id": "scheduling-&-booking",
+            "name": "scheduling & booking"
+          }
+        ],
+        "tools_count": 47
+      }
+    },
+    {
+      "name": "Twitter",
+      "slug": "twitter",
+      "no_auth": false,
+      "auth_schemes": ["OAUTH2"],
+      "composio_managed_auth_schemes": [],
+      "meta": {
+        "description": "Twitter, Inc. was an American social media company based in San Francisco, California, which operated and was named for named for its flagship social media network prior to its rebrand as X.",
+        "logo": "https://logos.composio.dev/api/twitter",
+        "categories": [
+          {
+            "id": "social-media-accounts",
+            "name": "social media accounts"
+          },
+          {
+            "id": "social-media-marketing",
+            "name": "social media marketing"
+          }
+        ],
+        "tools_count": 87
+      }
+    },
+    {
+      "name": "Supadata",
+      "slug": "supadata",
+      "no_auth": false,
+      "auth_schemes": ["API_KEY"],
+      "composio_managed_auth_schemes": [],
+      "meta": {
+        "description": "Supadata is a web and video-to-text API that extracts transcripts from YouTube, TikTok, Instagram, Facebook, X (Twitter) and video files, retrieves social media metadata, and converts web content to markdown for AI training and content analysis.",
+        "logo": "https://logos.composio.dev/api/supadata",
+        "categories": [
+          {
+            "id": "audio-&-speech",
+            "name": "audio & speech"
+          },
+          {
+            "id": "ai-web-scraping",
+            "name": "ai web scraping"
+          },
+          {
+            "id": "transcription",
+            "name": "transcription"
+          }
+        ],
+        "tools_count": 20
+      }
+    }
+  ],
+  "next_cursor": null,
+  "total_items": 6
+}
