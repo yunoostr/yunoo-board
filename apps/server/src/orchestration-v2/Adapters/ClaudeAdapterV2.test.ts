@@ -370,6 +370,39 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.isUndefined(plain.allowedTools);
   });
 
+  it("gives a skill's writing thread no shell and no write to Claude Code's settings in its folder", () => {
+    const writing = (cwd: string) =>
+      ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-draft",
+        resume: false,
+        cwd,
+        bot: {
+          instructions: "",
+          soulPath: "/bots/hugo/SOUL.md",
+          memoryDir: "/bots/hugo/memory",
+          memoryIndexPath: "/bots/hugo/MEMORY.md",
+          skillsDir: "/bots/hugo/skills",
+          skills: [],
+          ownSkillDirs: [],
+          skillDraft: true,
+        },
+      }).disallowedTools;
+    const rules = (folder: string) =>
+      [`${folder}/.claude/**`, `${folder}/.mcp.json`].flatMap((file) =>
+        ["Write", "Edit", "MultiEdit", "NotebookEdit"].map((tool) => `${tool}(${file})`),
+      );
+    assert.deepEqual(writing("/bots/hugo/skill-drafts/d"), [
+      "Bash",
+      ...rules("//bots/hugo/skill-drafts/d"),
+    ]);
+    // A Windows folder takes Claude's `//c/...` form.
+    assert.deepEqual(writing("C:\\Users\\me\\.yunoo\\bots\\hugo\\skill-drafts\\d"), [
+      "Bash",
+      ...rules("//c/Users/me/.yunoo/bots/hugo/skill-drafts/d"),
+    ]);
+  });
+
   it("passes the thread's other folders and every --add-dir and --plugin-dir launch directory to Claude", () => {
     const options = ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,

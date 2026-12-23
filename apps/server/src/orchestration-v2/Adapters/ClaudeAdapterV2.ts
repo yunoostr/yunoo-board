@@ -2851,7 +2851,14 @@ export function makeClaudeQueryOptions(input: {
     ...(input.allowedTools === undefined && input.bot === undefined
       ? {}
       : { allowedTools: [...(input.allowedTools ?? []), ...claudeBotAllowedTools(input.bot)] }),
-    ...(input.disallowedTools === undefined ? {} : { disallowedTools: [...input.disallowedTools] }),
+    ...(input.disallowedTools === undefined && input.bot?.skillDraft !== true
+      ? {}
+      : {
+          disallowedTools: [
+            ...(input.disallowedTools ?? []),
+            ...claudeSkillDraftDisallowedTools(input.bot, input.cwd),
+          ],
+        }),
     ...(input.canUseTool === undefined ? {} : { canUseTool: input.canUseTool }),
     ...(input.allowDangerouslySkipPermissions === true
       ? { allowDangerouslySkipPermissions: true }
@@ -2959,6 +2966,25 @@ function claudeBotAllowedTools(
     `Read(${claudeAbsolutePathRule(`${bot.skillsDir}/**`)})`,
     ...(bot.sharedSkillDirs ?? []).map((dir) => `Read(${claudeAbsolutePathRule(`${dir}/**`)})`),
   ];
+}
+
+/**
+ * A skill's writing thread runs in the draft folder, which Claude Code reads its settings from:
+ * no shell, and no write to `.claude/` or `.mcp.json` there, even with edits accepted.
+ */
+function claudeSkillDraftDisallowedTools(
+  bot: ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"],
+  cwd: string | null,
+): Array<string> {
+  if (bot?.skillDraft !== true) return [];
+  const settings =
+    cwd === null
+      ? []
+      : [`${cwd}/.claude/**`, `${cwd}/.mcp.json`].flatMap((file) => {
+          const rule = claudeAbsolutePathRule(file);
+          return [`Write(${rule})`, `Edit(${rule})`, `MultiEdit(${rule})`, `NotebookEdit(${rule})`];
+        });
+  return ["Bash", ...settings];
 }
 
 /**

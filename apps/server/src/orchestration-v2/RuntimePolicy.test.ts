@@ -227,6 +227,7 @@ const arthur: Bots.BotTask = {
 const layerWithBots = layerTest.pipe(
   Layer.provide(
     Layer.mock(Bots.Bots)({
+      skillDraftThread: () => Effect.succeed(null),
       get: (id) =>
         id === arthur.bot.id
           ? Effect.succeed(arthur.bot)
@@ -291,6 +292,7 @@ const layerBotProjects = layerWithPolicy(
 ).pipe(
   Layer.provide(
     Layer.mock(Bots.Bots)({
+      skillDraftThread: () => Effect.succeed(null),
       get: () => Effect.succeed({ ...arthur.bot, projects: projectsOfArthur }),
       task: () => Effect.succeed({ ...arthur, bot: { ...arthur.bot, projects: projectsOfArthur } }),
       list: Effect.succeed({ bots: [arthur.bot], broken: [] }),

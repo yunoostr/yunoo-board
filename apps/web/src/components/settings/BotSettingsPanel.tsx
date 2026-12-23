@@ -555,13 +555,32 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
     <SettingsPageContainer className="gap-8">
       <div className="flex items-center gap-4">
         <StillBotAvatar environmentId={environmentId} bot={bot} size={48} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold">{bot.name}</h1>
           <p className="text-sm text-muted-foreground">
             {bot.role === "" ? "" : `${bot.role}. `}
             {gt`Changes save as you type.`}
           </p>
+          {/* Settings missing or unreadable: the bot started over on the most cautious ones. */}
+          {bot.settingsNotice === undefined ? null : (
+            <p className="text-sm text-warning">
+              {gt`Yunoo did not find ${{ name: bot.name }}'s settings. They start again on Supervised, with no project and no shared skill.`}
+            </p>
+          )}
         </div>
+        {bot.settingsNotice === undefined ? null : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const work = document.getElementById("bot-work");
+              work?.scrollIntoView({ behavior: "smooth", block: "start" });
+              work?.focus({ preventScroll: true });
+            }}
+          >
+            {gt`Review their settings`}
+          </Button>
+        )}
       </div>
       <SettingsSection id="bot-profile" title={gt`Profile`}>
         <SettingsRow

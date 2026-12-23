@@ -922,6 +922,17 @@ function codexRuntimeModeTurnDefaults(runtimeMode: RuntimeMode): {
   }
 }
 
+/** Asks only for MCP elicitations; a command that would leave the sandbox is refused. */
+const CODEX_SKILL_DRAFT_APPROVAL_POLICY: CodexSchema.V2TurnStartParams__AskForApproval = {
+  granular: {
+    mcp_elicitations: true,
+    request_permissions: false,
+    rules: false,
+    sandbox_approval: false,
+    skill_approval: false,
+  },
+};
+
 const isCodexCyberAccessProgram = Schema.is(CodexSchema.V2TurnStartParams__CyberAccessProgram);
 
 function codexCyberAccess(
@@ -967,15 +978,23 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
     readonly configuredReasoningSummary?: CodexSchema.V2TurnStartParams__ReasoningSummary;
   }) {
     const runtimeModeDefaults = codexRuntimeModeTurnDefaults(input.runtimePolicy.runtimeMode);
-    const approvalPolicy =
-      input.runtimePolicy.approvalPolicy === undefined
+    const bot = input.runtimePolicy.bot;
+    // A skill's writing thread: Codex's sandbox keeps `.codex` and `.agents` read-only, and no
+    // command may ask to leave it.
+    const skillDraft = bot?.skillDraft === true;
+    const approvalPolicy = skillDraft
+      ? CODEX_SKILL_DRAFT_APPROVAL_POLICY
+      : input.runtimePolicy.approvalPolicy === undefined
         ? runtimeModeDefaults.approvalPolicy
         : yield* decodeTurnApprovalPolicy(input.runtimePolicy.approvalPolicy);
-    const baseSandboxPolicy =
+    const configuredSandboxPolicy =
       input.runtimePolicy.sandboxPolicy === undefined
         ? runtimeModeDefaults.sandboxPolicy
         : yield* decodeTurnSandboxPolicy(input.runtimePolicy.sandboxPolicy);
-    const bot = input.runtimePolicy.bot;
+    const baseSandboxPolicy =
+      skillDraft && configuredSandboxPolicy?.type !== "readOnly"
+        ? { type: "workspaceWrite" as const }
+        : configuredSandboxPolicy;
     const extraRoots = input.runtimePolicy.workspace?.extraRoots ?? [];
     const sandboxPolicy =
       baseSandboxPolicy?.type === "workspaceWrite" && extraRoots.length > 0

@@ -104,6 +104,9 @@ const NO_RESUME_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const DEFAULT_MAX_IDLE_PIN_MS = 4 * 60 * 60 * 1000;
 const RELEASE_SCOPE_CLOSE_TIMEOUT_MS = 30 * 1000;
 /** Past adapters' own 10 s stop fallbacks, so they settle first when the provider answers at all. */
+
+/** What a skill trial's thread, and any thread under it, may not use. */
+const TRIAL_WITHOUT = ["orchestration", "worktree", "pull-requests", "issues"] as const;
 export const PROVIDER_INTERRUPT_TIMEOUT_MS = 15 * 1000;
 
 const busyTurnPrefix = (providerThreadId: ProviderThreadId) => `${providerThreadId}#`;
@@ -840,14 +843,31 @@ export const layerWithOptions = (
                   capabilities.add("background-wait");
                 }
                 const lineage = yield* projectionStore.getThread(threadId).pipe(
-                  Effect.map((thread) => ({
-                    subagent: thread.lineage.relationshipToParent === "subagent",
-                    botTask: thread.botId !== undefined && Option.isSome(bots),
-                  })),
-                  Effect.orElseSucceed(() => ({ subagent: false, botTask: false })),
+                  Effect.flatMap((thread) =>
+                    (Option.isNone(bots)
+                      ? Effect.succeed(null)
+                      : bots.value.skillDraftThread({
+                          id: thread.id,
+                          rootThreadId: thread.lineage.rootThreadId,
+                        })
+                    ).pipe(
+                      Effect.map((draft) => ({
+                        subagent: thread.lineage.relationshipToParent === "subagent",
+                        trial: draft?.role === "trial",
+                        botTask:
+                          thread.botId !== undefined &&
+                          Option.isSome(bots) &&
+                          draft?.role !== "trial",
+                      })),
+                    ),
+                  ),
+                  Effect.orElseSucceed(() => ({ subagent: false, trial: false, botTask: false })),
                 );
-                const { subagent, botTask } = lineage;
+                const { subagent, trial, botTask } = lineage;
+                // A skill trial leaves nothing behind and opens nothing: no memory, no mail, no
+                // thread, worktree, pull request or issue. What runs under it is held the same.
                 if (botTask) capabilities.add("bot-memory");
+                const withheld = trial ? TRIAL_WITHOUT : [];
                 const existing = yield* mcpSessions.read(threadId);
                 if (existing !== undefined) {
                   // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -870,6 +890,7 @@ export const layerWithOptions = (
                     resolved.capabilities.has("preview") === browserToolsAvailable &&
                     resolved.capabilities.has("device") === deviceToolsAvailable &&
                     resolved.capabilities.has("bot-memory") === botTask &&
+                    resolved.capabilities.has("orchestration") === !trial &&
                     // A failed capability read cannot tell that the live credential is wrong.
                     (Option.isNone(backgroundWait) ||
                       resolved.capabilities.has("background-wait") === backgroundWait.value) &&
@@ -919,6 +940,7 @@ export const layerWithOptions = (
                   providerInstanceId,
                   browserToolsAvailable,
                   capabilities,
+                  withheld,
                   subagent,
                 });
                 yield* mcpSessions.set({

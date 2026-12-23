@@ -8820,9 +8820,11 @@
   "7464ee9e2bc32568": "Am häufigsten genutzt",
   "81bcabfc3450cf51": "Atelier-Navigationspfad",
   "9d40334d5855c751": "Skill suchen",
+  "25197516bf749b63": "Mit einem Bot erstellen",
   "d7715e5da50c6184": "Skill von Hand schreiben",
   "17cbe8c6de5fa470": ["Skill für ", ["name"], " schreiben"],
   "db43b1ebcfe2909e": "Ordner importieren",
+  "98d0201859e56ec5": "Skills in Arbeit",
   "85dce58cc95211df": "Anzeigen",
   "c317fa79a76d4963": "Quelle",
   "4247e939405e707a": "Was ein Bot hat",
@@ -8839,6 +8841,14 @@
   "3b23e39a43de1d91": "Kategorien",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Geben Sie Ihre Skills Ihren Bots.",
+  "99b5581db9761fe1": [
+    "In Arbeit mit ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3d9761e81798fcd8": "Fortsetzen",
   "4297fcd4169f1b48": "Dieser Ordner hat keine SKILL.md auf oberster Ebene.",
   "0fb448fdfad0b624": "Dieser Ordner ist zu groß zum Importieren.",
   "5d5a4ec1f8051989": "Bitte jeweils nur einen Ordner ablegen.",
@@ -8847,6 +8857,21 @@
   "cb235bb7261a1687": "Ein Ordner mit einer SKILL.md-Datei und allem, was sie nutzt.",
   "530f9dd366662989": "Ordner hier ablegen",
   "c647474ebb5e8958": "Ordner auswählen",
+  "c1fd0e57c22529a3": "Das hat nicht geklappt.",
+  "2106c6c828226506": "Eine Änderung erbitten",
+  "0c74d1bfbb308dbd": "Antworten",
+  "ce3ab78c217d6376": [["name"], " um eine Änderung bitten"],
+  "dea2502f06f15321": ["Antworten Sie ", ["name"]],
+  "3c1b66a2c683daa3": "Senden",
+  "ee2e4562ff3c6874": "Wartet",
+  "0be6b2546df12f66": "Stoppen",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " probiert ihn aus."
+  ],
   "27a891745be4bb6a": ["Inhalt von ", ["file"]],
   "efb13b3f4a5bfa88": "Geben Sie einen Namen aus lateinischen Kleinbuchstaben, Ziffern und Bindestrichen ein, etwa weekly-changelog.",
   "d22c5460e496919f": "Kleinbuchstaben, Ziffern und Bindestriche verwenden.",
@@ -8867,6 +8892,12 @@
       }
     ]
   ],
+  "d1f7fb86eb6d81b8": [
+    "Der Thread von ",
+    ["name"],
+    " lässt sich nicht stoppen. Der Entwurf bleibt erhalten; versuchen Sie es gleich noch einmal."
+  ],
+  "f5c16cd98e84eec0": "Diesen Entwurf verwerfen?\nSchließen Sie stattdessen das Fenster, um ihn zu behalten und im Atelier fortzusetzen.",
   "70f8420ffdcd45fe": "Ohne Speichern schließen?\nIhre Änderungen gehen verloren.",
   "18865ce4acde83e9": "Speichern fehlgeschlagen.",
   "83c92ffe99d8f5cc": "Diese Datei ist kein Text. Sie bleibt, wie sie ist.",
@@ -8882,7 +8913,9 @@
   ],
   "62c91ed6d74f7f51": "Was er tut und wann man ihn nutzt",
   "744aedccf96bdaca": "Datei hinzufügen",
+  "24d931b7885924bb": "Der Skill wird hier geschrieben.",
   "3887f174e327fb8a": "Ihre Bots lesen den Namen und den Satz, um zu wissen, wann sie ihn nutzen.",
+  "653405e4ed498d9f": "Senden",
   "f8109a429aa5e5b3": [
     "Wer bekommt ",
     {
@@ -8892,6 +8925,47 @@
     "?"
   ],
   "e04711b6da25d49d": "Sie können das auf seiner Seite ändern.",
+  "a94397425678d4b6": [
+    "Skill mit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " erstellen"
+  ],
+  "13c33384c44cbcbf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " schreibt. Die Felder werden frei, sobald er fertig ist."
+  ],
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat den Skill geändert, während Sie ihn bearbeitet haben."
+  ],
+  "1be31c4b3e8fec17": "Meine Änderungen behalten",
+  "bb409c0b6c32d7eb": "Seine Version übernehmen",
+  "e0d21ddcf9ba936e": "Test",
+  "ccc4d23dea758422": [
+    "Test in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5f3d85fb42f6eb1b": "Zurück zum Skill",
+  "e1aaa3ac82b7f697": "Ausprobieren",
+  "4c86020ced5afd21": [
+    "In ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a78369edda900217": "Trotzdem speichern",
   "657414164445a742": "Skill erneut öffnen",
   "cbc8c349c33c0b8b": "Mehr",
@@ -8942,6 +9016,12 @@
     },
     " auf diesem Computer."
   ],
+  "9e1ea18c875f3325": "Ein Skill, der freitags das Changelog aus den gemergten Pull Requests schreibt.",
+  "4732ed44293b5652": "Skill mit einem Bot erstellen",
+  "ef2e1b194034e359": "Er stellt seine Fragen, schreibt ihn vor Ihren Augen, dann probieren Sie ihn aus.",
+  "373d014ea900208d": "Welcher Bot?",
+  "8c77616b0f4faf02": "Was Sie wollen, in einem Satz",
+  "7a4e5e17bc86fd03": "Starten",
   "3d864f68a1c3f9d2": "Code und Server",
   "2bc2627bee08eafa": "Tickets und Projekte",
   "0da32272d48028a1": "Schreiben",
@@ -9103,48 +9183,6 @@
   "984c25ffcae69300": "Backend hinzufügen",
   "08570ee0982df89d": "Wird gekoppelt...",
   "3bbae7c96b6cbfc3": "App öffnen",
-  "77c0f975e83753fb": "Issues",
-  "6eefc4a4a2fea182": "Code",
-  "58e317e5277e9454": "Ihre Zustimmung",
-  "d7fd5405856262ab": "Posteingang",
-  "50ceba036b295a2a": ["Nutzt: ", ["apps"]],
-  "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
-  "ce3ae8e6e6cfb327": "Sieht nicht, was sie beobachtet: Ihr Konto ist getrennt",
-  "d78269d366176513": "Sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht",
-  "21f88aa0b1bdfea0": "Sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten",
-  "e53ff4b8e487b23f": "Der beobachtete Status existiert nicht mehr",
-  "d6c0e1bd92ba4b8d": "Das beobachtete Label existiert nicht mehr",
-  "4efcb94a1c360925": "Sieht nicht, was sie beobachtet",
-  "581c251c13798dd4": "Beobachtet noch nicht: Sie konnte ihr Projekt nicht lesen. Sie versucht es jede Minute erneut.",
-  "93efe2d31392f93f": "Pausiert",
-  "f0448589a20f31cc": ["Pausiert seit ", ["when"]],
-  "418c1721efc9c9e5": ["Läuft seit ", ["when"]],
-  "97df44dab3fd5a35": [["when"], ": beendet"],
-  "eab07709f5ffa2ef": [["when"], ": vor dem Ende gestoppt"],
-  "c1932313e7664923": [["when"], ": wegen eines Fehlers gestoppt"],
-  "0d1546398bbfc42e": [["when"], ": gestoppt: ", ["detail"]],
-  "52f9ff85c7afbaa8": "Noch nicht veröffentlicht",
-  "6cbb6051f9be3e73": ["Nächstes Mal ", ["when"]],
-  "a4e59a231ef415b5": "Noch nicht gelaufen",
-  "ee108aaf16281eef": "Entwurf",
-  "86f8962fe5efbbe6": "Brotkrumen der Automatisierungen",
-  "1b8004a1453b1d76": "Automatisierung suchen",
-  "b98ac16cb9f38f0c": "Anzuzeigende Automatisierungen",
-  "a69c03101cfa0656": "Alle",
-  "d8a0a7fd37718444": "Aktive",
-  "ff9744622d869d5a": "Pausiert",
-  "8dd1af28f77c440a": "Antworten",
-  "a94f4f487f873c7c": "Entwurf",
-  "2543655df54b5176": "Aktiv",
-  "6e1cf7870eb5af9c": "Pausiert",
-  "80bbda74ee500b82": "Rechner",
-  "a3bf9c945c7318bb": "Automatisierungen",
-  "b6bb4fa7694505d1": "Automatisierungen sind ausgeschaltet. Schalten Sie sie unter Einstellungen, Labs ein.",
-  "5d4a490ab1dd7891": "Automatisierungen werden gelesen…",
-  "4ba253c41b2a9b0b": "Noch keine Automatisierung.",
-  "7de9b7fddf1d188a": "Keine Automatisierung passt.",
-  "969e6adce536dcf0": "Ihre Automatisierungen",
-  "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
   "2a387d9b2eb2c654": [
     ["label"],
     " ist getrennt. Die Bots sind ausgeblendet, bis die Verbindung wiederhergestellt ist."
@@ -9245,6 +9283,7 @@
   "f5b66c481aa3e4df": "Bearbeiten",
   "52d0aad8b2121b6d": "Profil",
   "fb976abe5b22bbe6": "Aufgaben",
+  "a3bf9c945c7318bb": "Automatisierungen",
   "051acc34eaf9d1df": "Aktivität",
   "955f3e9f7ccccc6d": "Web-Dev",
   "2c889b0f3d127e5f": "Frontend, Barrierefreiheit",
@@ -9508,8 +9547,8 @@
   "c330893fdf28e9a1": [["title"], " ist fehlgeschlagen"],
   "ab3334726d49d9c4": [["title"], " ist fertig"],
   "c93a9e02cc5ca579": [["title"], " stoppen"],
+  "8dd1af28f77c440a": "Antworten",
   "115c69de3202f664": "Öffnen",
-  "0be6b2546df12f66": "Stoppen",
   "410ca2b79a82f31f": [
     "Ausgabe konnte nicht geladen werden: ",
     {
@@ -10328,6 +10367,7 @@
   "945aec5c9eb93728": "Vorlesen pausieren",
   "e8390228d598643b": "Vorlesen",
   "da71f3e542e592d1": "Vorlesen wird vorbereitet",
+  "93efe2d31392f93f": "Pausiert",
   "1651b2b4470b3502": "Wird vorgelesen",
   "ee5965c6551e270b": "Zur aktuellen Stelle",
   "3156457de567e2e3": "Vorlesegeschwindigkeit",
@@ -12390,13 +12430,7 @@
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
-  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
   "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
-  "60a8125f4f35579a": [
-    "Sie haben „",
-    ["choice"],
-    "“ gewählt. Die Automatisierung nahm den anderen Weg."
-  ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
@@ -12416,125 +12450,7 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "24cb27df6ff1c9fc": "Zustimmen",
   "595bddf2b8ca27f2": "Ablehnen",
-  "72e7c6715f434c10": "Automatisierung ansehen",
-  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
-  "7265cc88f80607f7": "Automatisierung bearbeiten",
   "d27377e3d05dde53": "Ablegen",
-  "3947010c65ccb2c6": ["„", ["name"], "“"],
-  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Pull Requests in ",
-          ["projects"],
-          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ],
-        "other": [
-          ["names"],
-          " können die Pull Requests in ",
-          ["projects"],
-          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Issues in ",
-          ["projects"],
-          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ],
-        "other": [
-          ["names"],
-          " können die Issues in ",
-          ["projects"],
-          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
-          ["service"],
-          " wieder verbunden ist."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["Der Status „", ["state"], "“ existiert in ", ["projects"], " nicht mehr"],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " startet nichts, bis sie einen existierenden Status nennt."],
-        "other": [["names"], " starten nichts, bis sie einen existierenden Status nennen."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["Das Label „", ["label"], "“ existiert in ", ["projects"], " nicht mehr"],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " startet nichts, bis sie ein existierendes Label nennt."],
-        "other": [["names"], " starten nichts, bis sie ein existierendes Label nennen."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
-  "74f065be0e5153c2": [["service"], " antwortet nicht"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Pull Requests in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ],
-        "other": [
-          ["names"],
-          " können die Pull Requests in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " kann die Issues in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ],
-        "other": [
-          ["names"],
-          " können die Issues in ",
-          ["projects"],
-          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
-        ]
-      }
-    ]
-  ],
-  "653405e4ed498d9f": "Senden",
   "5e258cadc58568b4": "Warum",
   "7366f3d6b2488efc": "Berechtigungsmodus",
   "c28f422543af48ca": "In diesem Projekt immer erlauben",
@@ -15898,6 +15814,12 @@
   ],
   "d70b4159cda5342e": "Gib dem Bot einen Namen.",
   "15d0d352573f3830": "Änderungen werden beim Tippen gespeichert.",
+  "626440f0828cd61b": [
+    "Yunoo hat die Einstellungen von ",
+    ["name"],
+    " nicht gefunden. Der Bot startet neu als Beaufsichtigt, ohne Projekt und ohne geteilten Skill."
+  ],
+  "9fe3434a9900a0b3": "Einstellungen prüfen",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Name",
   "cded8c830f65d560": "Sein Vorname, angezeigt in der Seitenleiste und in Threads.",
@@ -17477,6 +17399,7 @@
   "9cab5bd6475291cf": "Diese Adresse prüfen",
   "03ce9bea5f88ddbd": "Diese App kann nicht bestätigen, dass es einer deiner Rechner ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
   "30b696434167411f": "Verknüpft",
+  "80bbda74ee500b82": "Rechner",
   "613383a88d730855": "Mehrere Umgebungen verknüpfen",
   "5b94e4df777b5267": ["Mehrere Rechner von ", ["source"], " aus verknüpfen"],
   "7a06c344a44a1337": "Nichts auswählen",
@@ -21089,6 +21012,7 @@
   "b9bb3d505fb6423f": "Versionskontrolle & Issues",
   "b5833e5aa46f8faa": "Freigabe & Zugriff",
   "aba29d437ae25c42": "Präferenzen",
+  "6eefc4a4a2fea182": "Code",
   "b35682794f0edef1": "Verbindungen",
   "b9ffed6cd6a28aed": [["label"], "-Konten und -Token"],
   "867dca6444e71536": [["label"], "-Anmeldedaten"],
@@ -21375,6 +21299,7 @@
   "5d951bbad16901a1": "Angeheftet",
   "0eea71d7a78ba91a": "Noch niemand hier",
   "3888550b6f06a08c": "Bot erstellen",
+  "ee108aaf16281eef": "Entwurf",
   "f7b3812de6dc74fe": [
     "Kein Bot in ",
     ["project"],
@@ -21384,8 +21309,6 @@
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
   "2c2c225af0044a1e": "Yunoo-Startseite",
-  "25ec058309ad6cd3": "Automatisierungen: eine braucht Sie",
-  "0728a315e728f99e": ["Automatisierungen: ", ["count"], " brauchen Sie"],
   "31e8f90ffa80ae62": "Atelier",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
@@ -21443,6 +21366,7 @@
   "4845d80ee1fe19a3": "Bis es behoben ist",
   "8ecce321b138f497": "Für 1 Stunde",
   "ade891d044b9530c": "Bis morgen",
+  "d7fd5405856262ab": "Posteingang",
   "1f3ae0f93a1574a2": [["name"], ", ", ["count"], " warten auf dich"],
   "dea9c96863abf141": "Die Seitenleiste zeigt jetzt Ihre Bots",
   "fb1f65eeb9cb59b6": "Die Threads, die sie starten, stehen unter jedem von ihnen. Ihre Threads ohne Bot stehen unten.",
@@ -22313,7 +22237,6 @@
       "v": "v"
     }
   ],
-  "3d9761e81798fcd8": "Fortsetzen",
   "8cebd63fc4c967d5": "Nur der fehlgeschlagene Schritt läuft erneut; zuvor Abgeschlossenes bleibt erhalten.",
   "bc1e0a2a0f1e9552": "Braucht dich",
   "baafd874834e2074": "Zur Entscheidung",
@@ -22593,5 +22516,165 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
+  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Der Status „", ["state"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie einen existierenden Status nennt."],
+        "other": [["names"], " starten nichts, bis sie einen existierenden Status nennen."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Das Label „", ["label"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie ein existierendes Label nennt."],
+        "other": [["names"], " starten nichts, bis sie ein existierendes Label nennen."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
+  "74f065be0e5153c2": [["service"], " antwortet nicht"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
+  "77c0f975e83753fb": "Issues",
+  "58e317e5277e9454": "Ihre Zustimmung",
+  "50ceba036b295a2a": ["Nutzt: ", ["apps"]],
+  "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
+  "ce3ae8e6e6cfb327": "Sieht nicht, was sie beobachtet: Ihr Konto ist getrennt",
+  "d78269d366176513": "Sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht",
+  "21f88aa0b1bdfea0": "Sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten",
+  "e53ff4b8e487b23f": "Der beobachtete Status existiert nicht mehr",
+  "d6c0e1bd92ba4b8d": "Das beobachtete Label existiert nicht mehr",
+  "4efcb94a1c360925": "Sieht nicht, was sie beobachtet",
+  "581c251c13798dd4": "Beobachtet noch nicht: Sie konnte ihr Projekt nicht lesen. Sie versucht es jede Minute erneut.",
+  "f0448589a20f31cc": ["Pausiert seit ", ["when"]],
+  "418c1721efc9c9e5": ["Läuft seit ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": beendet"],
+  "eab07709f5ffa2ef": [["when"], ": vor dem Ende gestoppt"],
+  "c1932313e7664923": [["when"], ": wegen eines Fehlers gestoppt"],
+  "0d1546398bbfc42e": [["when"], ": gestoppt: ", ["detail"]],
+  "52f9ff85c7afbaa8": "Noch nicht veröffentlicht",
+  "6cbb6051f9be3e73": ["Nächstes Mal ", ["when"]],
+  "a4e59a231ef415b5": "Noch nicht gelaufen",
+  "86f8962fe5efbbe6": "Brotkrumen der Automatisierungen",
+  "1b8004a1453b1d76": "Automatisierung suchen",
+  "b98ac16cb9f38f0c": "Anzuzeigende Automatisierungen",
+  "a69c03101cfa0656": "Alle",
+  "d8a0a7fd37718444": "Aktive",
+  "ff9744622d869d5a": "Pausiert",
+  "a94f4f487f873c7c": "Entwurf",
+  "2543655df54b5176": "Aktiv",
+  "6e1cf7870eb5af9c": "Pausiert",
+  "b6bb4fa7694505d1": "Automatisierungen sind ausgeschaltet. Schalten Sie sie unter Einstellungen, Labs ein.",
+  "5d4a490ab1dd7891": "Automatisierungen werden gelesen…",
+  "4ba253c41b2a9b0b": "Noch keine Automatisierung.",
+  "7de9b7fddf1d188a": "Keine Automatisierung passt.",
+  "969e6adce536dcf0": "Ihre Automatisierungen",
+  "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
+  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
+  "60a8125f4f35579a": [
+    "Sie haben „",
+    ["choice"],
+    "“ gewählt. Die Automatisierung nahm den anderen Weg."
+  ],
+  "72e7c6715f434c10": "Automatisierung ansehen",
+  "7265cc88f80607f7": "Automatisierung bearbeiten",
+  "3947010c65ccb2c6": ["„", ["name"], "“"],
+  "25ec058309ad6cd3": "Automatisierungen: eine braucht Sie",
+  "0728a315e728f99e": ["Automatisierungen: ", ["count"], " brauchen Sie"]
 }

@@ -129,4 +129,33 @@ describe("planBotSkills", () => {
     });
     expect(codex.prompt).toEqual([{ name: "plan", path: "/home/me/.claude/skills/plan/SKILL.md" }]);
   });
+
+  it("gives a trial the draft over every version of its name", () => {
+    const library: ReadonlyArray<SkillLibraryEntry> = [
+      {
+        name: "plan",
+        description: "",
+        category: "other",
+        versions: [
+          version("/home/me/.claude/skills/plan/SKILL.md", "claude"),
+          version("/home/me/.codex/skills/plan/SKILL.md", "codex"),
+        ],
+        botIds: [hugo],
+      },
+    ];
+    const draft = { name: "plan", path: "/bots/hugo/skill-drafts/x/SKILL.md" };
+    const plan = (agent: "claude" | "codex") =>
+      planBotSkills({
+        agent,
+        botId: hugo,
+        botSkills: ["plan"],
+        projectRoot: project,
+        library,
+        draft,
+      });
+    expect(plan("claude").prompt).toEqual([draft]);
+    expect(plan("claude").offNames).toEqual(["plan"]);
+    expect(plan("codex").prompt).toEqual([draft]);
+    expect(plan("codex").offPaths).toEqual(["/home/me/.codex/skills/plan/SKILL.md"]);
+  });
 });

@@ -299,6 +299,13 @@ export function useSkillLibrary(environmentId: EnvironmentId | null) {
   );
 }
 
+/** The skills bots are writing, so the Atelier can offer to resume one. */
+export function useSkillDrafts(environmentId: EnvironmentId | null) {
+  return useEnvironmentQuery(
+    environmentId === null ? null : botEnvironment.skillDrafts({ environmentId, input: {} }),
+  );
+}
+
 /** One version's SKILL.md and the files of its folder; a null path reads nothing. */
 export function useSkillContent(environmentId: EnvironmentId | null, path: string | null) {
   return useEnvironmentQuery(
