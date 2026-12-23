@@ -3,12 +3,15 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AUTOMATION_TRIGGER_ID,
   type Automation,
+  AutomationConflictError,
   type AutomationGraph,
+  AutomationGraphError,
   type AutomationProblem,
   type AutomationStep,
   AutomationId,
   type EnvironmentId,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import {
   ChevronDownIcon,
@@ -52,6 +55,8 @@ import { useStepText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const SAVE_AFTER_MS = 500;
+const isConflict = Schema.is(AutomationConflictError);
+const isRefusedGraph = Schema.is(AutomationGraphError);
 const HISTORY_KEPT = 100;
 
 /** What started the run, to name the issue or the pull request a new step acts on. */
@@ -176,8 +181,13 @@ function Editor(props: {
 
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
     const failure = squashAtomCommandFailure(result);
-    if (failure instanceof Error && failure.message.includes("revision")) props.onReload();
-    setError(failure instanceof Error ? failure.message : gt`The change was not saved`);
+    // Changed elsewhere meanwhile: it starts again from what the server has.
+    if (isConflict(failure)) return props.onReload();
+    setError(
+      isRefusedGraph(failure)
+        ? gt`It cannot run like this yet: the steps marked with a warning still need settings.`
+        : gt`The change was not saved. Try again.`,
+    );
   };
 
   // The draft saves itself, a moment after the last change.
