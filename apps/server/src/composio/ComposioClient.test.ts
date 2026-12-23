@@ -475,6 +475,7 @@ it("reads by the first verb after the app, and writes what adds an effect or mak
     ["SLACK_LIST_PENDING_WORKSPACE_INVITE_REQUESTS", "slack"],
     ["MICROSOFT_TEAMS_GET_CHANNEL_MESSAGE_REPLY", "microsoft_teams"],
     ["GMAIL_SETTINGS_SEND_AS_GET", "gmail"],
+    ["JIRA_GET_ISSUE_CREATE_METADATA", "jira"],
   ] as const) {
     assert.strictEqual(kind(slug, app), "read", slug);
   }
