@@ -515,6 +515,11 @@ import {
   BotShareSkillInput,
   SkillFiles,
   SkillSaveInput,
+  SkillDraft,
+  SkillDraftRef,
+  SkillDraftStartInput,
+  SkillDraftTryInput,
+  SkillDraftWriteInput,
   BotUpdateInput,
 } from "./bots.ts";
 import {
@@ -790,6 +795,13 @@ export const WS_METHODS = {
   botsShareSkill: "bots.shareSkill",
   botsReadSkillFiles: "bots.readSkillFiles",
   botsSaveSkill: "bots.saveSkill",
+  botsSkillDrafts: "bots.skillDrafts",
+  botsStartSkillDraft: "bots.startSkillDraft",
+  botsReadSkillDraft: "bots.readSkillDraft",
+  botsWriteSkillDraft: "bots.writeSkillDraft",
+  botsDiscardSkillDraft: "bots.discardSkillDraft",
+  botsTrySkillDraft: "bots.trySkillDraft",
+  botsEndSkillTrial: "bots.endSkillTrial",
   botsSkillLibraryChanges: "bots.skillLibraryChanges",
   botsCreateSkill: "bots.createSkill",
   botsImportSkill: "bots.importSkill",
@@ -2895,6 +2907,48 @@ const WsBotsSaveSkillRpc = Rpc.make(WS_METHODS.botsSaveSkill, {
   error: BotRpcError,
 });
 
+const WsBotsSkillDraftsRpc = Rpc.make(WS_METHODS.botsSkillDrafts, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(SkillDraft),
+  error: BotRpcError,
+});
+
+const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
+  payload: SkillDraftStartInput,
+  success: SkillDraft,
+  error: BotRpcError,
+});
+
+const WsBotsReadSkillDraftRpc = Rpc.make(WS_METHODS.botsReadSkillDraft, {
+  payload: SkillDraftRef,
+  success: SkillFiles,
+  error: BotRpcError,
+});
+
+const WsBotsWriteSkillDraftRpc = Rpc.make(WS_METHODS.botsWriteSkillDraft, {
+  payload: SkillDraftWriteInput,
+  success: Schema.Void,
+  error: BotRpcError,
+});
+
+const WsBotsDiscardSkillDraftRpc = Rpc.make(WS_METHODS.botsDiscardSkillDraft, {
+  payload: SkillDraftRef,
+  success: Schema.Void,
+  error: BotRpcError,
+});
+
+const WsBotsTrySkillDraftRpc = Rpc.make(WS_METHODS.botsTrySkillDraft, {
+  payload: SkillDraftTryInput,
+  success: SkillDraft,
+  error: BotRpcError,
+});
+
+const WsBotsEndSkillTrialRpc = Rpc.make(WS_METHODS.botsEndSkillTrial, {
+  payload: SkillDraftRef,
+  success: SkillDraft,
+  error: BotRpcError,
+});
+
 const WsBotsCreateSkillRpc = Rpc.make(WS_METHODS.botsCreateSkill, {
   payload: BotCreateSkillInput,
   success: BotSkill,
@@ -3255,6 +3309,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsShareSkillRpc,
   WsBotsReadSkillFilesRpc,
   WsBotsSaveSkillRpc,
+  WsBotsSkillDraftsRpc,
+  WsBotsStartSkillDraftRpc,
+  WsBotsReadSkillDraftRpc,
+  WsBotsWriteSkillDraftRpc,
+  WsBotsDiscardSkillDraftRpc,
+  WsBotsTrySkillDraftRpc,
+  WsBotsEndSkillTrialRpc,
   WsBotsCreateSkillRpc,
   WsBotsImportSkillRpc,
   WsBotsCreateRpc,

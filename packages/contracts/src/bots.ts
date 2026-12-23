@@ -306,6 +306,62 @@ export const SkillFiles = Schema.Struct({
 });
 export type SkillFiles = typeof SkillFiles.Type;
 
+export const SkillDraftId = Schema.String.check(Schema.isPattern(/^[0-9a-f-]{36}$/));
+export type SkillDraftId = typeof SkillDraftId.Type;
+
+/**
+ * A skill a bot writes in a chat: a folder in the bot's own, which no agent loads, until it is
+ * saved. Its writing thread runs in that folder; a trial runs it in a project, supervised.
+ */
+export const SkillDraft = Schema.Struct({
+  botId: BotId,
+  id: SkillDraftId,
+  /** The sentence it started from. */
+  request: Schema.String,
+  threadId: ThreadId,
+  /** As its `SKILL.md` names it; empty until the bot writes one. */
+  name: Schema.String,
+  trial: Schema.optional(Schema.Struct({ threadId: ThreadId, projectId: ProjectId })),
+  updatedAt: Schema.String,
+});
+export type SkillDraft = typeof SkillDraft.Type;
+
+export const SkillDraftStartInput = Schema.Struct({
+  botId: BotId,
+  request: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+});
+export type SkillDraftStartInput = typeof SkillDraftStartInput.Type;
+
+export const SkillDraftRef = Schema.Struct({ botId: BotId, id: SkillDraftId });
+export type SkillDraftRef = typeof SkillDraftRef.Type;
+
+/** Hand edits to a draft: its folder becomes these files. */
+export const SkillDraftWriteInput = Schema.Struct({
+  botId: BotId,
+  id: SkillDraftId,
+  name: Schema.String.check(Schema.isMaxLength(64)),
+  description: Schema.String.check(Schema.isMaxLength(1024)),
+  files: Schema.Array(SkillFile).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
+});
+export type SkillDraftWriteInput = typeof SkillDraftWriteInput.Type;
+
+export const SkillDraftTryInput = Schema.Struct({
+  botId: BotId,
+  id: SkillDraftId,
+  projectId: ProjectId,
+});
+export type SkillDraftTryInput = typeof SkillDraftTryInput.Type;
+
+/** A draft's writing thread or trial could not start. */
+export class SkillDraftThreadError extends Schema.TaggedError<SkillDraftThreadError>()(
+  "SkillDraftThreadError",
+  { reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return `Could not start the bot's thread: ${this.reason}`;
+  }
+}
+
 /**
  * Writes a skill folder and the header of its `SKILL.md`. A new skill goes to the shared skills and
  * is turned on for `botIds`, or to one bot's own folder. An edit names the `SKILL.md` it opened, the
@@ -509,6 +565,7 @@ export const BotOpenMainThreadResult = Schema.Struct({ threadId: ThreadId });
 export type BotOpenMainThreadResult = typeof BotOpenMainThreadResult.Type;
 
 export const BotError = Schema.Union([
+  SkillDraftThreadError,
   BotNotFoundError,
   BotFileInvalidError,
   BotPictureRejectedError,

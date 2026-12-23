@@ -106,12 +106,24 @@ export function planBotSkills(input: {
   readonly botSkills: ReadonlyArray<string>;
   readonly projectRoot: string | null;
   readonly library: ReadonlyArray<SkillLibraryEntry>;
+  /** A draft being tried: it wins its name over every other version, which goes off. */
+  readonly draft?: { readonly name: string; readonly path: string };
 }): SkillPlan {
   const prompt: Array<{ name: string; path: string }> = [];
   const ownBeaten: Array<string> = [];
   const offNames: Array<string> = [];
   const offPaths: Array<string> = [];
+  const draft = input.draft;
+  if (draft !== undefined) {
+    const versions = input.library.find((entry) => entry.name === draft.name)?.versions ?? [];
+    const native = nativeVersions(versions, input.agent, input.projectRoot);
+    if (input.agent === "claude" && native.length > 0) offNames.push(draft.name);
+    if (input.agent === "codex") offPaths.push(...native.map((version) => version.path));
+    if (versions.some((version) => version.botId === input.botId)) ownBeaten.push(draft.name);
+    prompt.push({ name: draft.name, path: draft.path });
+  }
   for (const entry of input.library) {
+    if (entry.name === draft?.name) continue;
     const own = entry.versions.some((version) => version.botId === input.botId);
     if (!own && !input.botSkills.includes(entry.name)) continue;
     // Another bot's own version never reaches this one.
