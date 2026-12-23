@@ -332,12 +332,16 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
           `The state "${state}" no longer exists for ${detail.displayKey}. Its states are ${detail.states.map((known) => known.name).join(", ")}.`,
         );
       }
-      const names = (yield* forge.issues.stateNames(project)) !== null;
+      // Unread, whether the tracker names its states is not known: the change is noted both ways.
+      const names = yield* forge.issues.stateNames(project).pipe(
+        Effect.map((known) => [known !== null]),
+        Effect.orElseSucceed(() => [true, false]),
+      );
       yield* ownChange(
         writing,
         detail.url,
         "state",
-        [changeValue("state", target, names)],
+        [...new Set(names.map((each) => changeValue("state", target, each, detail.tracker)))],
         forge.issues.setState(address, state),
       );
       return { state };
@@ -356,13 +360,14 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
     case "replaceLabels": {
       const labels = each.labels ?? [];
       const detail = yield* forge.issues.read(address);
-      const carried = new Set(detail.labels.map((label) => label.name));
+      const key = (label: string) => changeValue("label", label, false, detail.tracker);
+      const carried = new Set(detail.labels.map((label) => key(label.name)));
       // Only a label it adds is its change: one already there was put by someone else.
       yield* ownChange(
         writing,
         detail.url,
         "label",
-        labels.filter((label) => !carried.has(label)),
+        [...new Set(labels.map(key))].filter((label) => !carried.has(label)),
         forge.issues.update(address, { labels }),
       );
       return { labels: [...labels] };
@@ -373,7 +378,8 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         writing,
         address.url,
         "assignee",
-        [assignee],
+        // A login's case never matters, whatever the tracker.
+        [changeValue("assignee", assignee, false, "")],
         forge.issues.update(address, { assignees: [assignee] }),
       );
       return { assignee };

@@ -687,7 +687,8 @@ export const layer = Layer.effect(
               scope: scope.scope,
             })
             .pipe(Effect.mapError(failed));
-          return candidates.truncated || candidates.labels.length === 0
+          return (candidates.labelsTruncated ?? candidates.truncated) ||
+            candidates.labels.length === 0
             ? null
             : candidates.labels.map((label) => label.name);
         }),
