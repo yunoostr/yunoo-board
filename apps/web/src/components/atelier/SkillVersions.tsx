@@ -127,6 +127,15 @@ function RowIcon(props: { readonly children: ReactNode }) {
   );
 }
 
+/** Enough of a path to tell it apart: from the project's folder, or the agent's folder on. */
+const shortPath = (file: string, origin: string) => {
+  const parts = segments(file);
+  const kept = origin === "project" ? parts.slice(-5) : parts.slice(-4);
+  return kept.length === parts.length ? file : `…/${kept.join("/")}`;
+};
+/** The SKILL.md without its header, as the page shows it. */
+const withoutHeader = (text: string) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
+
 const rowFor = (rows: ReadonlyArray<VersionRow>, path: string) =>
   rows.find((row) => row.version.path === path || fileOf(row.version) === path);
 
@@ -141,7 +150,7 @@ function VersionText(props: { readonly environmentId: EnvironmentId; readonly pa
   return (
     <>
       <pre className="font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-        {content.data.text}
+        {withoutHeader(content.data.text)}
       </pre>
       {others.length === 0 ? null : (
         <ul className="mt-4 border-t pt-3 font-mono text-xs text-muted-foreground">
@@ -297,7 +306,7 @@ function ConfirmReplace(props: {
                       {gt`The version from ${{ name: row?.name ?? copy.origin }}`}
                     </span>
                     <span className="block font-mono text-xs break-all text-muted-foreground">
-                      {copy.path}
+                      {shortPath(copy.path, copy.origin)}
                     </span>
                     {copy.gitTracked ? (
                       <label className="mt-2 flex items-center gap-2 text-xs text-warning-foreground">
@@ -461,9 +470,13 @@ export function SkillVersions(props: {
             <T>Up to date everywhere</T>
           </span>
         </div>
-        <Button variant="link" className="mt-3" onClick={() => void run(revert)}>
+        <button
+          type="button"
+          className="mt-4 rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          onClick={() => void run(revert)}
+        >
           {gt`Go back to the ${{ count: rows.length }} versions`}
-        </Button>
+        </button>
       </>
     );
   } else {
