@@ -1,0 +1,596 @@
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+
+import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ComposioKeyStore from "./ComposioKeyStore.ts";
+
+const BASE_URL = "https://backend.composio.dev/api/v3.1";
+// Yunoo connects these itself (Versions et tickets): their Composio copy stays hidden and is never
+// deleted from here.
+const YUNOO_OWNED = new Set(["linear", "github", "jira"]);
+const CATALOG_LIFETIME = Duration.days(1);
+const POLL_INTERVAL = Duration.seconds(2);
+// The most a stop waits on Composio to clean up a pending connection.
+const STOP_TIMEOUT = Duration.seconds(3);
+// No call to Composio may hold a caller longer than this.
+const CALL_TIMEOUT = Duration.seconds(20);
+// Composio's links last ten minutes; this stands in when its date cannot be read.
+const LINK_LIFETIME = Duration.minutes(10);
+// However a link's date reads, nobody waits on a connection longer than this.
+const MAX_WAIT = Duration.minutes(15);
+const PAGE_SIZE = 500;
+const MAX_PAGES = 20;
+// Links open in the user's browser and logos load in the app: only Composio's own hosts, in https.
+const LINK_HOSTS = new Set(["connect.composio.dev"]);
+const LOGO_HOSTS = new Set(["logos.composio.dev"]);
+// Logos drawn in black only, unreadable on the dark theme, from a scan of the 300 most used on
+// 23 December 2026. Brands forbid recoloring their mark, so these sit on a light tile instead.
+const DARK_LOGOS = new Set([
+  "retellai",
+  "launch_darkly",
+  "more_trees",
+  "apaleo",
+  "_8x8_connect",
+  "agent37",
+  "agentql",
+]);
+
+/** How an app connects: Composio's own app, the user's app, an API key, or nothing. */
+export type ComposioConnection = "managed" | "own-app" | "key" | "none";
+
+export const ComposioApp = Schema.Struct({
+  slug: Schema.String,
+  /** Plain text, as every text from Composio. */
+  name: Schema.String,
+  description: Schema.String,
+  /** An https URL on Composio's logo host, or null. */
+  logo: Schema.NullOr(Schema.String),
+  /** Black only: show it on a light tile in the dark theme. */
+  darkLogo: Schema.Boolean,
+  categories: Schema.Array(Schema.String),
+  /** 0 for the most used app. */
+  rank: Schema.Number,
+  connection: Schema.Literals(["managed", "own-app", "key", "none"]),
+});
+export type ComposioApp = typeof ComposioApp.Type;
+
+export const ComposioAccountStatus = Schema.Literals([
+  "connecting",
+  "connected",
+  "expired",
+  "failed",
+  "revoked",
+  "disabled",
+]);
+export type ComposioAccountStatus = typeof ComposioAccountStatus.Type;
+
+export const ComposioAccount = Schema.Struct({
+  id: Schema.String,
+  app: Schema.String,
+  status: ComposioAccountStatus,
+  /** The name Composio shows for the account, when it has one. Plain text. */
+  label: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+});
+export type ComposioAccount = typeof ComposioAccount.Type;
+
+export interface ComposioLink {
+  readonly accountId: string;
+  /** Opened in the user's browser; an https link on Composio's host. */
+  readonly url: string;
+  readonly expiresAt: number;
+}
+
+export class ComposioError extends Schema.TaggedError<ComposioError>()("ComposioError", {
+  reason: Schema.Literals([
+    "no-key",
+    "rejected-key",
+    "missing-permission",
+    "limit",
+    "not-found",
+    "not-ours",
+    "not-connectable",
+    "abandoned",
+    "unavailable",
+  ]),
+  status: Schema.optional(Schema.Number),
+  cause: Schema.optional(Schema.Defect()),
+}) {
+  override get message(): string {
+    switch (this.reason) {
+      case "no-key":
+        return "No Composio key is set.";
+      case "rejected-key":
+        return "Composio does not accept this key.";
+      case "missing-permission":
+        return "The Composio key lacks a permission this needs.";
+      case "limit":
+        return "Composio's limit is reached.";
+      case "not-found":
+        return "Composio has no such item.";
+      case "not-ours":
+        return "This account does not belong to this Yunoo.";
+      case "not-connectable":
+        return "This app cannot be connected through Composio's own app.";
+      case "abandoned":
+        return "The connection was not finished in time.";
+      case "unavailable":
+        return `Composio could not be reached${this.status === undefined ? "" : ` (HTTP ${this.status})`}.`;
+    }
+  }
+}
+
+export class ComposioClient extends Context.Service<
+  ComposioClient,
+  {
+    /** The catalog by popularity, read once a day; the last known one when Composio is out of reach. */
+    readonly apps: Effect.Effect<ReadonlyArray<ComposioApp>, ComposioError>;
+    /** This environment's accounts, or the last known ones (`stale`) when Composio is out of reach. */
+    readonly accounts: Effect.Effect<
+      { readonly accounts: ReadonlyArray<ComposioAccount>; readonly stale: boolean },
+      ComposioError
+    >;
+    /** Starts connecting an account of a catalog app Composio has its own app for. */
+    readonly connect: (app: string) => Effect.Effect<ComposioLink, ComposioError>;
+    /**
+     * Follows a started connection until it settles. One still pending when its link expires, or
+     * whose wait is interrupted, is deleted at Composio; one connected by then is kept.
+     */
+    readonly awaitConnected: (link: ComposioLink) => Effect.Effect<ComposioAccount, ComposioError>;
+    /** Deletes one of this environment's accounts, read again at Composio first. */
+    readonly disconnect: (accountId: string) => Effect.Effect<void, ComposioError>;
+  }
+>()("yunoo/composio/ComposioClient") {}
+
+const Category = Schema.Struct({ name: Schema.String });
+const Toolkit = Schema.Struct({
+  slug: Schema.String,
+  name: Schema.String,
+  no_auth: Schema.NullOr(Schema.Boolean),
+  auth_schemes: Schema.NullOr(Schema.Array(Schema.String)),
+  composio_managed_auth_schemes: Schema.NullOr(Schema.Array(Schema.String)),
+  meta: Schema.Struct({
+    description: Schema.String,
+    logo: Schema.String,
+    categories: Schema.Array(Category),
+  }),
+});
+const RemoteAccount = Schema.Struct({
+  id: Schema.String,
+  status: Schema.String,
+  user_id: Schema.String,
+  toolkit: Schema.Struct({ slug: Schema.String }),
+  alias: Schema.optional(Schema.NullOr(Schema.String)),
+  created_at: Schema.String,
+});
+const AuthConfig = Schema.Struct({
+  id: Schema.String,
+  is_composio_managed: Schema.optional(Schema.NullOr(Schema.Boolean)),
+});
+const page = <S extends Schema.Top>(item: S) =>
+  Schema.Struct({ items: Schema.Array(item), next_cursor: Schema.NullOr(Schema.String) });
+const CreatedAuthConfig = Schema.Struct({ auth_config: AuthConfig });
+const Link = Schema.Struct({
+  redirect_url: Schema.String,
+  expires_at: Schema.String,
+  connected_account_id: Schema.String,
+});
+const ApiError = Schema.Struct({
+  error: Schema.Struct({ code: Schema.Number, status: Schema.Number }),
+});
+
+// What survives a restart: known apps and accounts show without network, but only for the key
+// they were read with, and a connection left pending is cleaned up.
+const Saved = Schema.Struct({
+  keyHash: Schema.String,
+  apps: Schema.Array(ComposioApp),
+  appsReadAt: Schema.Number,
+  accounts: Schema.Array(ComposioAccount),
+  pending: Schema.Array(Schema.Struct({ accountId: Schema.String, expiresAt: Schema.Number })),
+});
+type Saved = typeof Saved.Type;
+const SavedJson = Schema.fromJsonString(Saved);
+const decodeSaved = Schema.decodeEffect(SavedJson);
+const encodeSaved = Schema.encodeEffect(SavedJson);
+const isComposioError = Schema.is(ComposioError);
+const EMPTY: Saved = { keyHash: "", apps: [], appsReadAt: 0, accounts: [], pending: [] };
+/** The saved state for this key: another key's apps and accounts are dropped, pending ones kept. */
+const forKey = (current: Saved, keyHash: string): Saved =>
+  current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
+
+const OAUTH = new Set(["OAUTH1", "OAUTH2"]);
+const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {
+  if (toolkit.no_auth === true) return "none";
+  if ((toolkit.composio_managed_auth_schemes ?? []).length > 0) return "managed";
+  return (toolkit.auth_schemes ?? []).some((scheme) => OAUTH.has(scheme)) ? "own-app" : "key";
+};
+
+/** Text from Composio, shown as plain text: no control, invisible or direction characters. */
+const plain = (text: string, max: number) =>
+  text
+    .replace(/[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .trim()
+    .slice(0, max);
+
+const onHost = (hosts: ReadonlySet<string>, raw: string): string | null => {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && hosts.has(url.hostname) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+};
+
+const STATUS: Record<string, ComposioAccountStatus> = {
+  INITIALIZING: "connecting",
+  INITIATED: "connecting",
+  ACTIVE: "connected",
+  EXPIRED: "expired",
+  FAILED: "failed",
+  REVOKED: "revoked",
+  INACTIVE: "disabled",
+};
+const toAccount = (remote: typeof RemoteAccount.Type): ComposioAccount => ({
+  id: remote.id,
+  app: remote.toolkit.slug,
+  status: STATUS[remote.status] ?? "failed",
+  label: remote.alias ? plain(remote.alias, 200) : null,
+  createdAt: remote.created_at,
+});
+
+const make = Effect.gen(function* () {
+  const http = yield* HttpClient.HttpClient;
+  const keys = yield* ComposioKeyStore.ComposioKeyStore;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const digest = yield* Digest.Digest;
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  // Composio groups accounts by user: here, one per Yunoo environment.
+  const userId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
+  const savedPath = path.join(stateDir, "composio.json");
+  // Two connections to one app at once still find or create a single auth config.
+  const connecting = yield* Semaphore.make(1);
+
+  const unavailable = <E>(cause: E) => new ComposioError({ reason: "unavailable", cause });
+
+  let saved: Saved = yield* fileSystem.readFileString(savedPath).pipe(
+    Effect.flatMap(decodeSaved),
+    Effect.orElseSucceed(() => EMPTY),
+  );
+  // Each change applies to the state as it is when saved, so one never drops another's.
+  const save = (change: (current: Saved) => Saved) =>
+    Effect.sync(() => {
+      saved = change(saved);
+      return saved;
+    }).pipe(
+      Effect.flatMap(encodeSaved),
+      Effect.flatMap((json) => fileSystem.writeFileString(savedPath, json, { mode: 0o600 })),
+      // Only a cache: a failed write keeps the memory copy.
+      Effect.ignore,
+    );
+
+  const currentKey = keys.read.pipe(
+    Effect.mapError(unavailable),
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.fail(new ComposioError({ reason: "no-key" })),
+        onSome: Effect.succeed,
+      }),
+    ),
+  );
+  const hashOf = (key: string) =>
+    digest.digest(Digest.sha256, new TextEncoder().encode(key)).pipe(
+      Effect.map((bytes) =>
+        Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(""),
+      ),
+      Effect.orDie,
+    );
+  /** What was saved under the key in use; nothing for another key. */
+  const known = currentKey.pipe(
+    Effect.flatMap(hashOf),
+    Effect.map((keyHash) => ({
+      keyHash,
+      saved: forKey(saved, keyHash),
+    })),
+  );
+
+  const send = Effect.fn("ComposioClient.send")(function* (
+    request: HttpClientRequest.HttpClientRequest,
+  ) {
+    const key = yield* currentKey;
+    const response = yield* http
+      .execute(HttpClientRequest.setHeader(request, "x-api-key", key))
+      .pipe(
+        Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+        Effect.timeout(CALL_TIMEOUT),
+        Effect.mapError(unavailable),
+      );
+    if (response.status < 400) return response;
+    const code = yield* HttpClientResponse.schemaBodyJson(ApiError)(response).pipe(
+      Effect.map((body) => body.error.code),
+      Effect.timeout(CALL_TIMEOUT),
+      Effect.orElseSucceed(() => undefined),
+    );
+    return yield* new ComposioError({
+      reason:
+        response.status === 401 || code === 801
+          ? "rejected-key"
+          : code === 812
+            ? "missing-permission"
+            : response.status === 429
+              ? "limit"
+              : response.status === 404
+                ? "not-found"
+                : "unavailable",
+      status: response.status,
+    });
+  });
+
+  const read = <S extends Schema.Top>(schema: S, request: HttpClientRequest.HttpClientRequest) =>
+    send(request).pipe(
+      Effect.flatMap((response) =>
+        HttpClientResponse.schemaBodyJson(schema)(response).pipe(Effect.timeout(CALL_TIMEOUT)),
+      ),
+      // A decoding failure quotes the body, which can hold an account's tokens: keep none of it.
+      Effect.mapError((error) =>
+        isComposioError(error) ? error : new ComposioError({ reason: "unavailable" }),
+      ),
+    );
+
+  const readAll = Effect.fn("ComposioClient.readAll")(function* <S extends Schema.Top>(
+    item: S,
+    url: string,
+    params: Record<string, string>,
+  ) {
+    const items: Array<S["Type"]> = [];
+    let cursor: string | null = null;
+    for (let pages = 0; pages < MAX_PAGES; pages++) {
+      const next: {
+        readonly items: ReadonlyArray<S["Type"]>;
+        readonly next_cursor: string | null;
+      } = yield* read(
+        page(item),
+        HttpClientRequest.get(`${BASE_URL}${url}`, {
+          urlParams: { ...params, limit: String(PAGE_SIZE), ...(cursor ? { cursor } : {}) },
+        }),
+      );
+      items.push(...next.items);
+      cursor = next.next_cursor;
+      if (cursor === null) break;
+    }
+    return items;
+  });
+
+  const fetchApps = readAll(Toolkit, "/toolkits", { sort_by: "usage" }).pipe(
+    Effect.map((toolkits) =>
+      toolkits
+        .filter((toolkit) => !YUNOO_OWNED.has(toolkit.slug))
+        .map((toolkit, rank): ComposioApp => ({
+          slug: toolkit.slug,
+          name: plain(toolkit.name, 100),
+          description: plain(toolkit.meta.description, 600),
+          logo: onHost(LOGO_HOSTS, toolkit.meta.logo),
+          darkLogo: DARK_LOGOS.has(toolkit.slug),
+          categories: toolkit.meta.categories.map((category) => plain(category.name, 60)),
+          rank,
+          connection: connectionOf(toolkit),
+        })),
+    ),
+  );
+
+  const apps = Effect.gen(function* () {
+    const { keyHash, saved: mine } = yield* known;
+    const now = yield* Clock.currentTimeMillis;
+    if (mine.apps.length > 0 && now - mine.appsReadAt < Duration.toMillis(CATALOG_LIFETIME)) {
+      return mine.apps;
+    }
+    return yield* fetchApps.pipe(
+      Effect.tap((fresh) =>
+        save((current) => ({ ...forKey(current, keyHash), apps: fresh, appsReadAt: now })),
+      ),
+      // Out of reach or out of calls: the last catalog this key saw.
+      Effect.catchIf(
+        (error) =>
+          (error.reason === "unavailable" || error.reason === "limit") && mine.apps.length > 0,
+        () => Effect.succeed(mine.apps),
+      ),
+    );
+  });
+
+  const accounts = Effect.gen(function* () {
+    const { keyHash, saved: mine } = yield* known;
+    return yield* readAll(RemoteAccount, "/connected_accounts", { user_ids: userId }).pipe(
+      Effect.map((remote) =>
+        remote
+          .filter((account) => account.user_id === userId && !YUNOO_OWNED.has(account.toolkit.slug))
+          .map(toAccount),
+      ),
+      Effect.tap((fresh) => save((current) => ({ ...forKey(current, keyHash), accounts: fresh }))),
+      Effect.map((fresh) => ({ accounts: fresh, stale: false })),
+      Effect.catchIf(
+        (error) => error.reason === "unavailable" || error.reason === "limit",
+        () => Effect.succeed({ accounts: mine.accounts, stale: true }),
+      ),
+    );
+  });
+
+  /** One of this environment's accounts, read at Composio now; any other is refused. */
+  const ours = (accountId: string) =>
+    read(
+      RemoteAccount,
+      HttpClientRequest.get(`${BASE_URL}/connected_accounts/${encodeURIComponent(accountId)}`),
+    ).pipe(
+      Effect.filterOrFail(
+        (account) => account.user_id === userId && !YUNOO_OWNED.has(account.toolkit.slug),
+        () => new ComposioError({ reason: "not-ours" }),
+      ),
+    );
+
+  const remove = (accountId: string) =>
+    send(
+      HttpClientRequest.delete(`${BASE_URL}/connected_accounts/${encodeURIComponent(accountId)}`),
+    ).pipe(Effect.asVoid);
+
+  const disconnect = Effect.fn("ComposioClient.disconnect")(function* (accountId: string) {
+    yield* ours(accountId).pipe(
+      Effect.flatMap(() => remove(accountId)),
+      Effect.catchIf(
+        (error) => error.reason === "not-found",
+        () => Effect.void,
+      ),
+    );
+  });
+
+  const forgetPending = (accountId: string) =>
+    save((current) => ({
+      ...current,
+      pending: current.pending.filter((entry) => entry.accountId !== accountId),
+    }));
+
+  /** Read again: a connected account is kept and returned, a pending one deleted. */
+  const settle = (accountId: string) =>
+    ours(accountId).pipe(
+      Effect.flatMap((remote) => {
+        const account = toAccount(remote);
+        if (account.status !== "connecting") return Effect.succeedSome(account);
+        return remove(accountId).pipe(Effect.as(Option.none<ComposioAccount>()));
+      }),
+      Effect.catchIf(
+        (error) => error.reason === "not-found" || error.reason === "not-ours",
+        () => Effect.succeedNone,
+      ),
+      // Forgotten only once Composio answered: after an outage, the next start tries again.
+      Effect.tap(() => forgetPending(accountId)),
+    );
+
+  /** The end of a wait: a connection made by then is returned, a pending one deleted. */
+  const lastLook = Effect.fn("ComposioClient.lastLook")(function* (accountId: string) {
+    const settled = yield* settle(accountId);
+    if (Option.isSome(settled)) return settled.value;
+    return yield* new ComposioError({ reason: "abandoned" });
+  });
+
+  const managedAuthConfig = (app: string) =>
+    readAll(AuthConfig, "/auth_configs", { toolkit_slug: app }).pipe(
+      Effect.flatMap((configs) => {
+        const managed = configs.find((config) => config.is_composio_managed === true);
+        if (managed) return Effect.succeed(managed.id);
+        return read(
+          CreatedAuthConfig,
+          HttpClientRequest.post(`${BASE_URL}/auth_configs`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              toolkit: { slug: app },
+              auth_config: { type: "use_composio_managed_auth" },
+            }),
+          ),
+        ).pipe(Effect.map((created) => created.auth_config.id));
+      }),
+    );
+
+  const connect = Effect.fn("ComposioClient.connect")(function* (app: string) {
+    const entry = (yield* apps).find((candidate) => candidate.slug === app);
+    if (entry?.connection !== "managed") {
+      return yield* new ComposioError({ reason: "not-connectable" });
+    }
+    // No return address: Composio shows its own last page, and the server follows the account.
+    const link = yield* connecting.withPermits(1)(
+      managedAuthConfig(app).pipe(
+        Effect.flatMap((authConfigId) =>
+          read(
+            Link,
+            HttpClientRequest.post(`${BASE_URL}/connected_accounts/link`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ auth_config_id: authConfigId, user_id: userId }),
+            ),
+          ),
+        ),
+      ),
+    );
+    const url = onHost(LINK_HOSTS, link.redirect_url);
+    if (url === null) {
+      yield* Effect.ignore(remove(link.connected_account_id));
+      return yield* new ComposioError({ reason: "unavailable" });
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const parsed = Date.parse(link.expires_at);
+    const expiresAt = Math.min(
+      Number.isFinite(parsed) ? parsed : now + Duration.toMillis(LINK_LIFETIME),
+      now + Duration.toMillis(MAX_WAIT),
+    );
+    yield* save((current) => ({
+      ...current,
+      pending: [...current.pending, { accountId: link.connected_account_id, expiresAt }],
+    }));
+    return { accountId: link.connected_account_id, url, expiresAt };
+  });
+
+  const awaitConnected = Effect.fn("ComposioClient.awaitConnected")(
+    function* (link: ComposioLink) {
+      const deadline = Math.min(
+        link.expiresAt,
+        (yield* Clock.currentTimeMillis) + Duration.toMillis(MAX_WAIT),
+      );
+      while ((yield* Clock.currentTimeMillis) < deadline) {
+        // A read that fails on the way does not end the wait; the next one may answer.
+        const read = yield* ours(link.accountId).pipe(
+          Effect.asSome,
+          Effect.catchIf(
+            (error) => error.reason === "unavailable" || error.reason === "limit",
+            () => Effect.succeedNone,
+          ),
+        );
+        if (Option.isNone(read)) {
+          yield* Effect.sleep(POLL_INTERVAL);
+          continue;
+        }
+        const account = toAccount(read.value);
+        if (account.status !== "connecting") {
+          yield* forgetPending(link.accountId);
+          return account;
+        }
+        yield* Effect.sleep(POLL_INTERVAL);
+      }
+      // The link expired: one connected at the last moment is kept.
+      return yield* lastLook(link.accountId);
+    },
+    (effect, link) =>
+      effect.pipe(
+        // A wait the user gave up on leaves no pending account behind, but keeps a connected one.
+        // Bounded, so stopping the server never waits long on Composio.
+        Effect.onInterrupt(() =>
+          Effect.ignore(settle(link.accountId).pipe(Effect.timeout(STOP_TIMEOUT))),
+        ),
+        Effect.timeoutOrElse({
+          duration: Duration.sum(MAX_WAIT, Duration.minutes(1)),
+          orElse: () => lastLook(link.accountId),
+        }),
+      ),
+  );
+
+  // Connections a stopped server left pending: settle each once its link has expired.
+  yield* Effect.forEach(
+    saved.pending,
+    (entry) =>
+      Clock.currentTimeMillis.pipe(
+        Effect.flatMap((now) => Effect.sleep(Duration.millis(Math.max(0, entry.expiresAt - now)))),
+        Effect.andThen(settle(entry.accountId)),
+        Effect.ignore,
+      ),
+    { discard: true },
+  ).pipe(Effect.forkScoped);
+
+  return ComposioClient.of({ apps, accounts, connect, awaitConnected, disconnect });
+});
+
+export const layer = Layer.effect(ComposioClient, make);

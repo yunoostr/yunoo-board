@@ -1,0 +1,9 @@
+{
+  "link_token": "lk_fake",
+  "redirect_url": "https://connect.composio.dev/link/lk_fake",
+  "expires_at": "2026-12-23T18:22:39.222Z",
+  "connected_account_id": "ca_fake000001",
+  "experimental": {
+    "account_type": "PRIVATE"
+  }
+}
