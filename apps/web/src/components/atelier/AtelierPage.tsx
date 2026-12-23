@@ -12,7 +12,6 @@ import { ListFilterIcon, LockIcon, ShapesIcon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { useBotsOf, useSkillLibrary } from "~/state/bots";
-import { usePrimaryEnvironmentId } from "~/state/environments";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import {
   CatalogCategories,
@@ -43,6 +42,7 @@ import {
   useCategoryLabels,
   useSourceLabels,
 } from "./skillPresentation";
+import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { useGiveSkill } from "./useGiveSkill";
 
 export type AtelierView = "used" | "unused" | SkillCategory;
@@ -52,7 +52,31 @@ export interface AtelierSearch {
   readonly view?: AtelierView | undefined;
   /** Shows what one bot has, with a switch per skill. */
   readonly bot?: string | undefined;
+  /** The computer whose skills show; this one when absent. */
+  readonly env?: string | undefined;
+  readonly show?: "given" | "unused" | undefined;
+  /** Origins, comma-separated. */
+  readonly source?: string | undefined;
 }
+
+/** What the address keeps from one view of the Atelier to the next: the computer and the filter. */
+const kept = (search: AtelierSearch): AtelierSearch => ({
+  ...(search.env === undefined ? {} : { env: search.env }),
+  ...(search.show === undefined ? {} : { show: search.show }),
+  ...(search.source === undefined ? {} : { source: search.source }),
+});
+
+const filterOf = (search: AtelierSearch): SkillFilter => ({
+  ...NO_FILTER,
+  given: search.show === "given",
+  unused: search.show === "unused",
+  sources: search.source?.split(",").filter((source) => source !== "") ?? [],
+});
+
+const filterSearch = (filter: SkillFilter): AtelierSearch => ({
+  ...(filter.given === filter.unused ? {} : { show: filter.given ? "given" : "unused" }),
+  ...(filter.sources.length === 0 ? {} : { source: filter.sources.join(",") }),
+});
 
 const HOME_USED = 12;
 const HOME_UNUSED = 8;
@@ -119,7 +143,8 @@ function SkillFilterMenu(props: {
             <div className="mb-1 text-xs font-medium text-muted-foreground">
               <T>What a bot has</T>
             </div>
-            <div className="flex max-h-72 flex-col overflow-y-auto">
+            {/* Eight and a half rows: the cut one says the list scrolls. */}
+            <div className="flex max-h-[17rem] flex-col overflow-y-auto">
               {props.bots.map((bot) => (
                 <button
                   key={bot.id}
@@ -237,10 +262,10 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
   const categoryLabels = useCategoryLabels();
-  const environmentId = usePrimaryEnvironmentId();
+  const { environmentId, connected } = useAtelierEnvironment(props.search.env);
   const library = useSkillLibrary(environmentId);
   const { bots } = useBotsOf(environmentId);
-  const [filter, setFilter] = useState<SkillFilter>(NO_FILTER);
+  const filter = filterOf(props.search);
   const [showAllOthers, setShowAllOthers] = useState(false);
   const query = props.search.q ?? "";
   const view = props.search.view;
@@ -253,8 +278,24 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
     all.some((skill) => skill.versions.some((version) => version.origin === source)),
   );
   const setSearch = (next: AtelierSearch) =>
-    void navigate({ to: "/atelier", search: next, replace: true });
-  const open = (next: AtelierView) => void navigate({ to: "/atelier", search: { view: next } });
+    void navigate({ to: "/atelier", search: { ...kept(props.search), ...next }, replace: true });
+  const open = (next: AtelierView) =>
+    void navigate({ to: "/atelier", search: { ...kept(props.search), view: next } });
+  const here = {
+    ...(view === undefined ? {} : { view }),
+    ...(forBot === null ? {} : { bot: forBot.id }),
+    ...(query === "" ? {} : { q: query }),
+  };
+  const setFilter = (next: SkillFilter) =>
+    void navigate({
+      to: "/atelier",
+      search: {
+        ...(props.search.env === undefined ? {} : { env: props.search.env }),
+        ...here,
+        ...filterSearch(next),
+      },
+      replace: true,
+    });
   const rows = (list: ReadonlyArray<SkillLibraryEntry>) =>
     list.map((skill) => (
       <SkillRow key={skill.name} skill={skill} environmentId={environmentId} bots={botsById} />
@@ -280,10 +321,20 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           : sortedByName(skills.filter((skill) => skill.category === view));
 
   let body: ReactNode;
-  if (library.error !== null && library.data === null) {
+  if (environmentId === null) {
+    body = (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>No computer is connected.</T>
+      </p>
+    );
+  } else if (library.error !== null && library.data === null) {
     body = <p className="px-2 text-sm text-destructive-foreground">{library.error}</p>;
   } else if (library.data === null) {
-    body = null;
+    body = (
+      <p className="px-2 text-sm text-muted-foreground">
+        <T>Reading the skills…</T>
+      </p>
+    );
   } else if (forBot !== null) {
     body = (
       <BotSkills
@@ -350,19 +401,22 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
     <CatalogPage
       area="atelier"
       breadcrumbLabel={gt`Atelier breadcrumb`}
-      breadcrumb={<AtelierBreadcrumb current={forBot?.name ?? viewTitle} />}
+      breadcrumb={
+        <AtelierBreadcrumb current={forBot?.name ?? viewTitle} search={kept(props.search)} />
+      }
+      headerEnd={
+        <AtelierEnvironmentPicker
+          environmentId={environmentId}
+          connected={connected}
+          onChange={(env) => setSearch({ env })}
+        />
+      }
     >
       <CatalogHeader
         title={<T>Atelier</T>}
         description={<T>Give your skills to your bots.</T>}
         search={query}
-        onSearchChange={(q) =>
-          setSearch({
-            ...(view === undefined ? {} : { view }),
-            ...(forBot === null ? {} : { bot: forBot.id }),
-            q,
-          })
-        }
+        onSearchChange={(q) => setSearch({ ...here, q })}
         searchPlaceholder={gt`Search a skill`}
         controls={
           <SkillFilterMenu
@@ -387,7 +441,10 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
 }
 
 /** "Atelier", then the open view or skill after a slash; "Atelier" goes back to the start. */
-export function AtelierBreadcrumb(props: { readonly current: string | undefined }) {
+export function AtelierBreadcrumb(props: {
+  readonly current: string | undefined;
+  readonly search?: AtelierSearch;
+}) {
   // The icon sits beside the text, so the text keeps its trimmed box and lines up with the next item.
   const atelier = (
     <>
@@ -406,6 +463,7 @@ export function AtelierBreadcrumb(props: { readonly current: string | undefined 
       <WorkspaceBreadcrumbItem>
         <Link
           to="/atelier"
+          search={props.search ?? {}}
           className="flex min-w-0 items-center gap-1.5 rounded-md outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           {atelier}

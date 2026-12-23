@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   type AtomCommandResult,
@@ -22,7 +23,6 @@ import {
   useSkillContent,
   useSkillLibrary,
 } from "~/state/bots";
-import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { BotPicker } from "../catalog/BotPicker";
@@ -40,6 +40,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "../ui/menu";
+import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { AtelierBreadcrumb } from "./AtelierPage";
 import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
 import { useGiveSkill } from "./useGiveSkill";
@@ -207,6 +208,29 @@ function SkillBody(props: {
               </Button>
             </div>
           ) : null}
+          {skill.versions
+            .filter((version) => version.broken !== undefined)
+            .map((version) => (
+              <div
+                key={version.path}
+                className="flex items-start gap-3 rounded-xl border px-4 py-3"
+              >
+                <AlertTriangleIcon
+                  aria-hidden
+                  className="mt-0.5 size-4 shrink-0 text-warning-foreground"
+                />
+                <span className="min-w-0 flex-1 text-sm">
+                  {version.broken === "unreadable"
+                    ? gt`This SKILL.md cannot be read.`
+                    : version.broken === "too-large"
+                      ? gt`The header of this SKILL.md is too long to read.`
+                      : gt`The header of this SKILL.md does not parse.`}
+                  <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
+                    {version.path}
+                  </span>
+                </span>
+              </div>
+            ))}
           <section>
             <h2 className="mb-2 text-base font-semibold">
               <T>My bots</T>
@@ -329,9 +353,10 @@ function SkillBody(props: {
   );
 }
 
-export function SkillPage(props: { readonly name: string }) {
+export function SkillPage(props: { readonly name: string; readonly env: string | undefined }) {
   const gt = useGT();
-  const environmentId = usePrimaryEnvironmentId();
+  const navigate = useNavigate();
+  const { environmentId, connected } = useAtelierEnvironment(props.env);
   const library = useSkillLibrary(environmentId);
   const { bots } = useBotsOf(environmentId);
   const skill = library.data?.find((entry) => entry.name === props.name);
@@ -339,10 +364,37 @@ export function SkillPage(props: { readonly name: string }) {
     <CatalogPage
       area="atelier"
       breadcrumbLabel={gt`Atelier breadcrumb`}
-      breadcrumb={<AtelierBreadcrumb current={props.name} />}
+      breadcrumb={
+        <AtelierBreadcrumb
+          current={props.name}
+          search={environmentId === null ? {} : { env: environmentId }}
+        />
+      }
+      headerEnd={
+        <AtelierEnvironmentPicker
+          environmentId={environmentId}
+          connected={connected}
+          onChange={(env) =>
+            void navigate({
+              to: "/atelier/skills/$name",
+              params: { name: props.name },
+              search: { env },
+              replace: true,
+            })
+          }
+        />
+      }
     >
-      {environmentId === null || library.data === null ? (
-        library.error === null ? null : (
+      {environmentId === null ? (
+        <p className="text-sm text-muted-foreground">
+          <T>No computer is connected.</T>
+        </p>
+      ) : library.data === null ? (
+        library.error === null ? (
+          <p className="text-sm text-muted-foreground">
+            <T>Reading the skills…</T>
+          </p>
+        ) : (
           <p className="text-sm text-destructive-foreground">{library.error}</p>
         )
       ) : skill === undefined ? (

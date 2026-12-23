@@ -16,6 +16,8 @@ export function CatalogPage(props: {
   readonly area: string;
   readonly breadcrumbLabel: string;
   readonly breadcrumb: ReactNode;
+  /** At the end of the top bar, such as the computer the page reads. */
+  readonly headerEnd?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
@@ -28,6 +30,12 @@ export function CatalogPage(props: {
           <WorkspaceBreadcrumb ariaLabel={props.breadcrumbLabel}>
             {props.breadcrumb}
           </WorkspaceBreadcrumb>
+          {props.headerEnd === undefined ? null : (
+            <>
+              <span className="min-w-0 flex-1" />
+              {props.headerEnd}
+            </>
+          )}
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="@container mx-auto flex max-w-[1180px] flex-col gap-10 px-6 pt-8 pb-20 sm:px-10 min-[1700px]:max-w-[1360px]">
@@ -68,8 +76,17 @@ export function CatalogHeader<Value extends string>(props: {
     const view = input.current?.ownerDocument.defaultView;
     if (!view) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.defaultPrevented || isEditableFocused(event.target)) return;
+      if (event.key !== "/" || event.metaKey || event.defaultPrevented) return;
+      // On keyboards where "/" needs AltGr, Windows reports Ctrl and Alt with it.
+      const altGraph = event.getModifierState("AltGraph") || (event.ctrlKey && event.altKey);
+      if ((event.ctrlKey || event.altKey) && !altGraph) return;
+      // Typing, or a popup with the focus such as the filter, keeps its "/".
+      if (isEditableFocused(event.target)) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"], [role="menu"]') !== null
+      )
+        return;
       event.preventDefault();
       input.current?.focus();
     };

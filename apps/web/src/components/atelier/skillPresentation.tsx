@@ -117,14 +117,15 @@ export function SkillRow(props: {
   const note =
     count === 0
       ? gt`Not on this computer`
-      : broken === "unreadable"
-        ? gt`SKILL.md unreadable`
-        : broken === "too-large"
-          ? gt`SKILL.md header too long`
-          : broken !== undefined
-            ? gt`SKILL.md header unreadable`
-            : count > 1
-              ? gt`${{ count }} versions`
+      : // A broken version among several shows on the skill's page.
+        count > 1
+        ? gt`${{ count }} versions`
+        : broken === "unreadable"
+          ? gt`SKILL.md unreadable`
+          : broken === "too-large"
+            ? gt`SKILL.md header too long`
+            : broken !== undefined
+              ? gt`SKILL.md header unreadable`
               : ownerName === undefined
                 ? undefined
                 : gt`for ${{ name: ownerName }}`;
@@ -134,7 +135,13 @@ export function SkillRow(props: {
       name={skill.name}
       note={note}
       description={skill.description}
-      onOpen={() => void navigate({ to: "/atelier/skills/$name", params: { name: skill.name } })}
+      onOpen={() =>
+        void navigate({
+          to: "/atelier/skills/$name",
+          params: { name: skill.name },
+          search: props.environmentId === null ? {} : { env: props.environmentId },
+        })
+      }
       trailing={
         props.trailing ?? (
           <BotStack

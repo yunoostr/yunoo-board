@@ -29,7 +29,9 @@ export function BotSkillsRow(props: { environmentId: EnvironmentId; bot: Bot }) 
         <Button
           size="sm"
           variant="outline"
-          onClick={() => void navigate({ to: "/atelier", search: { bot: bot.id } })}
+          onClick={() =>
+            void navigate({ to: "/atelier", search: { bot: bot.id, env: props.environmentId } })
+          }
         >
           {gt`Choose in the Atelier`}
           <ArrowUpRightIcon />
