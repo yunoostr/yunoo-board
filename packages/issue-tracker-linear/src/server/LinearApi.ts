@@ -97,6 +97,8 @@ export interface LinearTeamScope {
   readonly workspaceLabels: ReadonlyArray<LinearTeamLabel>;
   /** Linear had more than one page of something; a missing label or member may still exist. */
   readonly truncated: boolean;
+  /** Linear had more than one page of labels. */
+  readonly labelsTruncated: boolean;
 }
 
 /** Issues read per request; a page of 100 with every field costs well under Linear's limit. */
@@ -471,6 +473,8 @@ export const make = Effect.gen(function* () {
             team.labels.pageInfo.hasNextPage ||
             team.members.pageInfo.hasNextPage ||
             data.issueLabels.pageInfo.hasNextPage,
+          labelsTruncated:
+            team.labels.pageInfo.hasNextPage || data.issueLabels.pageInfo.hasNextPage,
         };
       }),
     );

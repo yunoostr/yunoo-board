@@ -7,6 +7,7 @@ import {
   type SkillSyncPlan,
   type SkillSyncPlanInput,
   type SkillSyncResult,
+  type SkillSyncRevertPlan,
   type SkillSyncState,
   type SkillSyncStateInput,
 } from "@yunoo/contracts";
@@ -20,7 +21,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type * as PlatformError from "effect/PlatformError";
+import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -31,19 +32,20 @@ import * as Bots from "./Bots.ts";
 type SyncError = BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError;
 
 /**
- * One version of a skill kept everywhere: the other versions become copies of it, their old
- * folders backed up first. Nothing is copied from the disk by itself: only a choice made in Yunoo,
- * or an edit made in the Atelier, goes to the copies.
+ * One version of a skill kept everywhere: the other versions become copies of it. No file is ever
+ * lost: every folder is backed up before Yunoo writes in it, backups are never removed, and each
+ * folder keeps its own original, as it was the first time Yunoo replaced it. Nothing is copied
+ * from the disk by itself: only a choice made in Yunoo, or an edit made in the Atelier.
  */
 export class SkillSync extends Context.Service<
   SkillSync,
   {
-    /** What keeping `keep` replaces: the copies, which a project tracks with git, which stay. */
+    /** What keeping `keep` replaces, which a project tracks with git, and what stays aside. */
     readonly plan: (
       input: SkillSyncPlanInput & { readonly projectRoots: ReadonlyArray<string> },
     ) => Effect.Effect<SkillSyncPlan, SyncError>;
     /**
-     * Backs every copy up whole, reads the backup back, then makes each copy the kept version's
+     * Backs every folder up, records the originals, then makes each copy the kept version's
      * visible files. A copy that cannot be written is named; the others are written.
      */
     readonly apply: (
@@ -51,45 +53,66 @@ export class SkillSync extends Context.Service<
     ) => Effect.Effect<SkillSyncResult, SyncError>;
     /** The kept version and each copy: in step, modified elsewhere, or gone. Null when none. */
     readonly state: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncState | null, SyncError>;
-    /** Writes the kept version again over the copies modified elsewhere, backed up first. */
+    /** Writes the kept version again over the folders changed elsewhere, backed up first. */
     readonly restore: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncResult, SyncError>;
+    /** What "go back" will put back, before it does. */
+    readonly revertPlan: (
+      input: SkillSyncStateInput,
+    ) => Effect.Effect<SkillSyncRevertPlan, SyncError>;
     /**
-     * Puts back every folder as it was before the first sync, to the byte, modes and dates
-     * included; a copy changed since the last sync is backed up first. The sync ends.
+     * Puts each folder's own original back, to the byte, after backing up what is there now. A
+     * folder that is gone is made again where its parent still is; the others go on. The sync ends.
      */
     readonly revert: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncResult, SyncError>;
-    /** After an edit in the Atelier of one copy: the others get it, backed up first. */
+    /** After an edit in the Atelier of one folder of a sync: the others get it, backed up first. */
     readonly afterEdit: (file: string) => Effect.Effect<void, SyncError>;
   }
 >()("yunoo/bots/SkillSync") {}
 
 const SKILL_FILE = "SKILL.md";
-/** Backups kept besides the original one, which is never removed. */
-const BACKUPS_KEPT = 5;
+const PARTIAL = ".partial";
 
-// Decoding: this service's own state file.
-const SyncCopy = Schema.Struct({
+// Decoding: this service's own files.
+const SyncFolder = Schema.Struct({
   path: Schema.String,
+  /** The real folder. */
   dir: Schema.String,
-  fingerprint: Schema.String,
+  /** What Yunoo last left there, exactly; null while it is being written. */
+  print: Schema.NullOr(Schema.String),
+  /** The same, line ends aside: what the page compares. */
+  view: Schema.NullOr(Schema.String),
 });
 const SyncFile = Schema.Struct({
   kept: Schema.String,
   keptDir: Schema.String,
-  keptFingerprint: Schema.String,
-  copies: Schema.Array(SyncCopy),
+  /** The backup holding the version every folder gets. */
+  source: Schema.String,
+  /** The kept version's folder first. */
+  folders: Schema.Array(SyncFolder),
   syncedAt: Schema.String,
-  /** The backup from before the first sync, which revert puts back. */
-  original: Schema.String,
-  backups: Schema.Array(Schema.String),
 });
 type SyncFile = typeof SyncFile.Type;
 const decodeSyncFile = Schema.decodeUnknownOption(Schema.fromJsonString(SyncFile));
-const BackupManifest = Schema.Struct({
-  folders: Schema.Array(Schema.Struct({ index: Schema.Number, dir: Schema.String })),
+/**
+ * Each folder's original backup, by real folder: never removed. It is written before the first
+ * file changes, then confirmed; one a stop left unconfirmed over an untouched folder is dropped at
+ * the next start, as nothing was replaced.
+ */
+const Originals = Schema.Record(
+  Schema.String,
+  Schema.Struct({ id: Schema.String, confirmed: Schema.Boolean }),
+);
+type Originals = typeof Originals.Type;
+const decodeOriginals = Schema.decodeUnknownOption(Schema.fromJsonString(Originals));
+const BackupMeta = Schema.Struct({
+  dir: Schema.String,
+  print: Schema.String,
+  createdAt: Schema.String,
 });
-const decodeManifest = Schema.decodeUnknownOption(Schema.fromJsonString(BackupManifest));
-const encodeManifest = Schema.encodeEffect(Schema.fromJsonString(BackupManifest));
+type BackupMeta = typeof BackupMeta.Type;
+const decodeBackupMeta = Schema.decodeUnknownOption(Schema.fromJsonString(BackupMeta));
+const encodeBackupMeta = Schema.encodeEffect(Schema.fromJsonString(BackupMeta));
+const encodeOriginals = Schema.encodeEffect(Schema.fromJsonString(Originals));
 
 const make = Effect.gen(function* () {
   const bots = yield* Bots.Bots;
@@ -101,114 +124,185 @@ const make = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const lock = yield* Semaphore.make(1);
   const root = path.join(config.baseDir, "skill-sync");
-  const stateFile = (name: string) => path.join(root, `${name}.json`);
-  const backupsDir = (name: string) => path.join(root, name, "backups");
-  const keptSnapshot = (name: string) => path.join(root, name, "kept");
+  const home = (name: string) => path.join(root, name);
+  const stateFile = (name: string) => path.join(home(name), "state.json");
+  const originalsFile = (name: string) => path.join(home(name), "originals.json");
+  const backupsDir = (name: string) => path.join(home(name), "backups");
+  const backupFiles = (name: string, id: string) => path.join(backupsDir(name), id, "files");
   const storage =
     (operation: "read" | "write" | "delete") => (cause: PlatformError.PlatformError) =>
       new BotStorageError({ operation, cause });
+  const writing = <A, E, R>(effect: Effect.Effect<A, E | PlatformError.PlatformError, R>) =>
+    effect.pipe(
+      Effect.catchIf(PlatformError.isPlatformError, (cause) =>
+        Effect.fail(storage("write")(cause)),
+      ),
+    );
   const real = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => file));
+  const lstat = (file: string) => fs.lstat(file).pipe(Effect.option);
+  const writeJson = (file: string, value: string) =>
+    writeFileStringAtomically({ filePath: file, contents: value }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(HostProcess.Platform, platform),
+      Effect.mapError(storage("write")),
+    );
 
-  /** A folder's visible regular files, `/`-separated and sorted; links and dot entries left out. */
-  const visibleFiles = Effect.fn("SkillSync.visibleFiles")(function* (dir: string) {
-    const found: Array<string> = [];
+  /** Every entry under `dir`, hidden ones and links included, `/`-separated and sorted. */
+  const entriesOf = Effect.fn("SkillSync.entriesOf")(function* (dir: string) {
+    const found: Array<{ readonly path: string; readonly info: FileSystem.File.Info }> = [];
     const queue: Array<string> = [""];
     while (queue.length > 0) {
       const relative = queue.shift()!;
-      const entries = yield* fs
-        .readDirectory(path.join(dir, relative))
+      const names = yield* fs
+        .readDirectory(path.join(dir, ...relative.split("/").filter(Boolean)))
         .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-      for (const name of entries.toSorted()) {
-        if (name.startsWith(".")) continue;
+      for (const name of names.toSorted()) {
         const entry = relative === "" ? name : `${relative}/${name}`;
-        const info = yield* fs.lstat(path.join(dir, ...entry.split("/"))).pipe(Effect.option);
+        const info = yield* lstat(path.join(dir, ...entry.split("/")));
         if (Option.isNone(info)) continue;
+        found.push({ path: entry, info: info.value });
         if (info.value.type === "Directory") queue.push(entry);
-        else if (info.value.type === "File") found.push(entry);
       }
     }
-    return found.toSorted();
+    return found.toSorted((left, right) => left.path.localeCompare(right.path));
   });
+
+  const hash = (parts: ReadonlyArray<Uint8Array>) =>
+    Effect.map(digest.digest(Digest.sha256, Buffer.concat(parts)), (sum) =>
+      Buffer.from(sum).toString("hex"),
+    );
 
   /**
-   * What a folder's visible files hold: paths, bytes and modes (not on Windows). Line ends count
-   * as `\n`, so git turning them into `\r\n` is no change.
+   * Everything a folder holds: every entry, hidden ones included, each file's exact bytes and
+   * mode (not on Windows), each link's target. What a backup must match, and what tells a folder
+   * changed. A folder that is gone reads as "missing".
    */
-  const fingerprint = Effect.fn("SkillSync.fingerprint")(function* (dir: string) {
+  const exactPrint = Effect.fn("SkillSync.exactPrint")(function* (dir: string) {
+    if (Option.isNone(yield* lstat(dir))) return "missing";
     const parts: Array<Uint8Array> = [];
-    for (const file of yield* visibleFiles(dir)) {
-      const full = path.join(dir, ...file.split("/"));
-      const bytes = yield* fs.readFile(full).pipe(Effect.orElseSucceed(() => new Uint8Array()));
-      const text = Buffer.from(bytes).toString("latin1").replaceAll("\r\n", "\n");
-      const mode =
-        platform === "win32"
-          ? ""
-          : String(
-              yield* fs.stat(full).pipe(
-                Effect.map((info) => info.mode & 0o777),
-                Effect.orElseSucceed(() => 0),
-              ),
-            );
-      parts.push(Buffer.from(`${file}\0${mode}\0${text.length}\0`), Buffer.from(text, "latin1"));
+    for (const entry of yield* entriesOf(dir)) {
+      const full = path.join(dir, ...entry.path.split("/"));
+      const mode = platform === "win32" ? "" : String(entry.info.mode & 0o777);
+      if (entry.info.type === "File") {
+        const bytes = yield* fs.readFile(full);
+        parts.push(Buffer.from(`f\0${entry.path}\0${mode}\0${bytes.length}\0`), bytes);
+      } else if (entry.info.type === "SymbolicLink") {
+        parts.push(Buffer.from(`l\0${entry.path}\0${yield* fs.readLink(full)}\0`));
+      } else {
+        parts.push(Buffer.from(`d\0${entry.path}\0`));
+      }
     }
-    const sum = yield* digest.digest(Digest.sha256, Buffer.concat(parts));
-    return Buffer.from(sum).toString("hex");
+    return yield* hash(parts);
   });
 
-  /** A read-only folder copied as is could not be pruned; its files keep their modes. */
-  const ownerWritable: (dir: string) => Effect.Effect<void> = Effect.fnUntraced(function* (
-    dir: string,
-  ) {
-    const info = yield* fs.lstat(dir).pipe(Effect.option);
-    if (Option.isNone(info) || info.value.type !== "Directory") return;
-    yield* fs.chmod(dir, (info.value.mode & 0o777) | 0o700).pipe(Effect.ignore);
-    const entries = yield* fs.readDirectory(dir).pipe(Effect.orElseSucceed(() => []));
-    for (const name of entries) yield* ownerWritable(path.join(dir, name));
+  /** The visible files as the page sees them: a change of line ends alone is no change. */
+  const viewPrint = Effect.fn("SkillSync.viewPrint")(function* (dir: string) {
+    if (Option.isNone(yield* lstat(dir))) return "missing";
+    const parts: Array<Uint8Array> = [];
+    for (const entry of yield* entriesOf(dir)) {
+      if (
+        entry.info.type !== "File" ||
+        entry.path.split("/").some((part) => part.startsWith("."))
+      ) {
+        continue;
+      }
+      const bytes = yield* fs.readFile(path.join(dir, ...entry.path.split("/")));
+      const text = Buffer.from(bytes).toString("latin1").replaceAll("\r\n", "\n");
+      const mode = platform === "win32" ? "" : String(entry.info.mode & 0o777);
+      parts.push(
+        Buffer.from(`${entry.path}\0${mode}\0${text.length}\0`),
+        Buffer.from(text, "latin1"),
+      );
+    }
+    return yield* hash(parts);
   });
 
-  /** A folder copied whole, hidden files, links, modes and dates included; then read back. */
-  const backupFolder = Effect.fn("SkillSync.backupFolder")(function* (from: string, to: string) {
-    yield* fs.makeDirectory(path.dirname(to), { recursive: true });
-    yield* fs.copy(from, to, { overwrite: true, preserveTimestamps: true });
-    if (platform !== "win32") yield* ownerWritable(to);
-    // The backup is whole before a single file is replaced.
-    if ((yield* fingerprint(from)) !== (yield* fingerprint(to))) {
+  /** Whether any entry of the folder is a link: Yunoo writes through none of them. */
+  const hasLink = (dir: string) =>
+    Effect.map(entriesOf(dir), (entries) =>
+      entries.some((entry) => entry.info.type === "SymbolicLink"),
+    );
+
+  /**
+   * Copies a folder exactly into `to`, which must not exist: files with their bytes, modes and
+   * dates, links as links with their own target, never followed.
+   */
+  const copyExact = Effect.fn("SkillSync.copyExact")(function* (from: string, to: string) {
+    yield* fs.makeDirectory(to, { recursive: true });
+    for (const entry of yield* entriesOf(from)) {
+      const source = path.join(from, ...entry.path.split("/"));
+      const target = path.join(to, ...entry.path.split("/"));
+      if (entry.info.type === "Directory") {
+        yield* fs.makeDirectory(target, { recursive: true });
+      } else if (entry.info.type === "SymbolicLink") {
+        yield* fs.symlink(yield* fs.readLink(source), target);
+      } else if (entry.info.type === "File") {
+        yield* fs.writeFile(target, yield* fs.readFile(source));
+        if (platform !== "win32") yield* fs.chmod(target, entry.info.mode & 0o777);
+        const date = Option.getOrUndefined(entry.info.mtime);
+        if (date !== undefined) yield* fs.utimes(target, date, date);
+      }
+    }
+  });
+
+  /** Removes what a folder holds, links unlinked and never followed; the folder stays. */
+  const emptyFolder = Effect.fn("SkillSync.emptyFolder")(function* (dir: string) {
+    for (const name of yield* fs.readDirectory(dir)) {
+      yield* fs.remove(path.join(dir, name), { recursive: true });
+    }
+  });
+
+  const readMeta = (name: string, id: string) =>
+    fs.readFileString(path.join(backupsDir(name), id, "meta.json")).pipe(
+      Effect.map(decodeBackupMeta),
+      Effect.orElseSucceed(() => Option.none<BackupMeta>()),
+    );
+  const backupIds = (name: string) =>
+    fs.readDirectory(backupsDir(name)).pipe(
+      Effect.map((names) => names.filter((id) => !id.endsWith(PARTIAL)).toSorted()),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+
+  let backupCount = 0;
+  const newBackupId = Effect.map(
+    DateTime.now,
+    (now) =>
+      `${DateTime.formatIso(now).replace(/[:.]/g, "-")}-${String(++backupCount).padStart(4, "0")}`,
+  );
+
+  /**
+   * A whole backup of `dir`, read back before it counts: written beside, then renamed into place,
+   * so a stop halfway leaves a `.partial` folder the next start removes. A folder already backed up
+   * with the same content is not backed up again. Null when the folder is gone.
+   */
+  const backupOf = Effect.fn("SkillSync.backupOf")(function* (name: string, dir: string) {
+    const print = yield* exactPrint(dir);
+    if (print === "missing") return null;
+    for (const id of yield* backupIds(name)) {
+      const meta = yield* readMeta(name, id);
+      if (Option.isSome(meta) && meta.value.dir === dir && meta.value.print === print) return id;
+    }
+    // A start again within the same millisecond counts from one again: a taken id is skipped.
+    let id = yield* newBackupId;
+    while (
+      (yield* fs.exists(path.join(backupsDir(name), id))) ||
+      (yield* fs.exists(path.join(backupsDir(name), `${id}${PARTIAL}`)))
+    ) {
+      id = yield* newBackupId;
+    }
+    const partial = path.join(backupsDir(name), `${id}${PARTIAL}`);
+    yield* copyExact(dir, path.join(partial, "files"));
+    if ((yield* exactPrint(path.join(partial, "files"))) !== print) {
       return yield* new BotSkillRejectedError({ reason: "partly-saved" });
     }
-  });
-
-  /**
-   * Makes `to` hold `from`'s visible files: a file that differs is replaced through a temporary
-   * file, one `from` lacks is removed. Hidden files stay, and nothing is written through a link.
-   */
-  const mirror = Effect.fn("SkillSync.mirror")(function* (from: string, to: string) {
-    const wanted = yield* visibleFiles(from);
-    const present = yield* visibleFiles(to);
-    const realTo = yield* real(to);
-    for (const file of wanted) {
-      const target = path.join(to, ...file.split("/"));
-      const folder = yield* real(path.dirname(target));
-      const relative = path.relative(realTo, folder);
-      if (relative.startsWith("..") || path.isAbsolute(relative)) {
-        return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
-      }
-      const bytes = yield* fs.readFile(path.join(from, ...file.split("/")));
-      const old = yield* fs.readFile(target).pipe(Effect.option);
-      if (Option.isSome(old) && Buffer.from(old.value).equals(Buffer.from(bytes))) continue;
-      yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-      yield* writeFileStringAtomically({ filePath: target, contents: bytes }).pipe(
-        Effect.provideService(FileSystem.FileSystem, fs),
-        Effect.provideService(Path.Path, path),
-        Effect.provideService(HostProcess.Platform, platform),
-      );
-      if (platform !== "win32") {
-        const mode = (yield* fs.stat(path.join(from, ...file.split("/")))).mode & 0o777;
-        yield* fs.chmod(target, mode);
-      }
-    }
-    for (const file of present.filter((entry) => !wanted.includes(entry))) {
-      yield* fs.remove(path.join(to, ...file.split("/")));
-    }
+    const meta: BackupMeta = { dir, print, createdAt: DateTime.formatIso(yield* DateTime.now) };
+    yield* fs.writeFileString(
+      path.join(partial, "meta.json"),
+      yield* encodeBackupMeta(meta).pipe(Effect.orDie),
+    );
+    yield* fs.rename(partial, path.join(backupsDir(name), id));
+    return id;
   });
 
   const readState = (name: string) =>
@@ -217,15 +311,103 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => Option.none<SyncFile>()),
     );
   const writeState = (name: string, state: SyncFile) =>
-    writeFileStringAtomically({
-      filePath: stateFile(name),
-      contents: `${JSON.stringify(state, null, 2)}\n`,
-    }).pipe(
-      Effect.provideService(FileSystem.FileSystem, fs),
-      Effect.provideService(Path.Path, path),
-      Effect.provideService(HostProcess.Platform, platform),
-      Effect.mapError(storage("write")),
+    writeJson(stateFile(name), `${JSON.stringify(state, null, 2)}\n`);
+  const readOriginals = (name: string) =>
+    fs.readFileString(originalsFile(name)).pipe(
+      Effect.map((text): Originals => Option.getOrElse(decodeOriginals(text), () => ({}))),
+      Effect.orElseSucceed((): Originals => ({})),
     );
+
+  /**
+   * Before Yunoo replaces a folder: its backup, and its original if it has none yet, written down
+   * before the first file changes.
+   */
+  const writeOriginals = (name: string, originals: Originals) =>
+    Effect.flatMap(encodeOriginals(originals).pipe(Effect.orDie), (text) =>
+      writeJson(originalsFile(name), text),
+    );
+  const beforeReplace = Effect.fn("SkillSync.beforeReplace")(function* (name: string, dir: string) {
+    const id = yield* backupOf(name, dir);
+    if (id === null) return;
+    const originals = yield* readOriginals(name);
+    if (originals[dir] !== undefined) return;
+    yield* writeOriginals(name, { ...originals, [dir]: { id, confirmed: false } });
+  });
+  /** Once a folder is written, its original stands. */
+  const confirmOriginal = Effect.fn("SkillSync.confirmOriginal")(function* (
+    name: string,
+    dir: string,
+  ) {
+    const originals = yield* readOriginals(name);
+    const entry = originals[dir];
+    if (entry === undefined || entry.confirmed) return;
+    yield* writeOriginals(name, { ...originals, [dir]: { ...entry, confirmed: true } });
+  });
+
+  /**
+   * Makes `to` hold the visible files of `from`: a file that differs is replaced through a
+   * temporary file, a visible file `from` lacks is removed. Hidden files stay. A folder with a link
+   * anywhere in it is refused before anything is written.
+   */
+  const mirror = Effect.fn("SkillSync.mirror")(function* (from: string, to: string) {
+    if (yield* hasLink(to)) return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+    const visible = (
+      entries: ReadonlyArray<{ readonly path: string; readonly info: FileSystem.File.Info }>,
+    ) =>
+      entries
+        .filter(
+          (entry) =>
+            entry.info.type === "File" &&
+            !entry.path.split("/").some((part) => part.startsWith(".")),
+        )
+        .map((entry) => entry.path);
+    const wanted = visible(yield* entriesOf(from));
+    const present = visible(yield* entriesOf(to));
+    yield* fs.makeDirectory(to, { recursive: true });
+    for (const file of wanted) {
+      const source = path.join(from, ...file.split("/"));
+      const target = path.join(to, ...file.split("/"));
+      const bytes = yield* fs.readFile(source);
+      const old = yield* fs.readFile(target).pipe(Effect.option);
+      if (Option.isNone(old) || !Buffer.from(old.value).equals(Buffer.from(bytes))) {
+        yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+        yield* writeFileStringAtomically({ filePath: target, contents: bytes }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+          Effect.provideService(HostProcess.Platform, platform),
+        );
+      }
+      if (platform !== "win32") yield* fs.chmod(target, (yield* fs.stat(source)).mode & 0o777);
+    }
+    for (const file of present.filter((entry) => !wanted.includes(entry))) {
+      yield* fs.remove(path.join(to, ...file.split("/")));
+    }
+  });
+
+  /** Whether making `to` hold the visible files of `from` would change anything. */
+  const wouldChange = Effect.fn("SkillSync.wouldChange")(function* (from: string, to: string) {
+    const visible = Effect.fnUntraced(function* (dir: string) {
+      const files = new Map<string, string>();
+      for (const entry of yield* entriesOf(dir)) {
+        if (
+          entry.info.type !== "File" ||
+          entry.path.split("/").some((part) => part.startsWith("."))
+        ) {
+          continue;
+        }
+        const mode = platform === "win32" ? "" : String(entry.info.mode & 0o777);
+        const bytes = yield* fs.readFile(path.join(dir, ...entry.path.split("/")));
+        files.set(entry.path, `${mode}\0${Buffer.from(bytes).toString("base64")}`);
+      }
+      return files;
+    });
+    const wanted = yield* visible(from);
+    const present = yield* visible(to);
+    return (
+      wanted.size !== present.size ||
+      [...wanted].some(([file, content]) => present.get(file) !== content)
+    );
+  });
 
   /** Whether git tracks `file` in the repository holding it. */
   const tracked = (file: string) =>
@@ -244,7 +426,10 @@ const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => false),
           );
 
-  /** The versions of `name`: the kept one, the copies (one per real folder), those left aside. */
+  /**
+   * The versions of `name`: the kept one, the copies (one per real folder), and the ones left
+   * aside: a plugin's, which is never written, and one with a link in it, which nothing follows.
+   */
   const versionsOf = Effect.fn("SkillSync.versionsOf")(function* (
     name: string,
     keep: string,
@@ -259,75 +444,61 @@ const make = Effect.gen(function* () {
     const seen = new Set([keptDir]);
     const copies: Array<{ readonly path: string; readonly dir: string; readonly origin: string }> =
       [];
-    const aside: Array<{ readonly path: string; readonly reason: "plugin" }> = [];
+    const aside: Array<{ readonly path: string; readonly reason: "plugin" | "link" }> = [];
     for (const version of entry.versions) {
       if (version.path === kept.path) continue;
       if (version.origin === "plugin") {
         aside.push({ path: version.path, reason: "plugin" });
         continue;
       }
-      // Two paths to one real folder are written once.
+      // Two paths to one real folder are written once; a skill folder that is a link is fine.
       const dir = yield* real(path.dirname(version.path));
       if (seen.has(dir)) continue;
       seen.add(dir);
-      copies.push({ path: version.path, dir, origin: version.origin });
+      if (yield* hasLink(dir)) aside.push({ path: version.path, reason: "link" });
+      else copies.push({ path: version.path, dir, origin: version.origin });
     }
     return { kept, keptDir, copies, aside };
   });
 
-  let backupCount = 0;
-  // Sorted by date; the count keeps two backups of the same millisecond apart.
-  const newBackupId = Effect.map(
-    DateTime.now,
-    (now) =>
-      `${DateTime.formatIso(now).replace(/[:.]/g, "-")}-${String(++backupCount).padStart(4, "0")}`,
-  );
-
-  /** Every folder in `dirs` backed up whole under one id, with what each was. */
-  const backup = Effect.fn("SkillSync.backup")(function* (
-    name: string,
-    dirs: ReadonlyArray<string>,
-  ) {
-    const id = yield* newBackupId;
-    const dir = path.join(backupsDir(name), id);
-    for (const [index, from] of dirs.entries()) {
-      yield* backupFolder(from, path.join(dir, String(index)));
-    }
-    const manifest = yield* encodeManifest({
-      folders: dirs.map((from, index) => ({ index, dir: from })),
-    }).pipe(Effect.orDie);
-    yield* fs
-      .writeFileString(path.join(dir, "manifest.json"), manifest)
-      .pipe(Effect.mapError(storage("write")));
-    return id;
-  });
-
-  /** Keeps the last backups and the original one. */
-  const pruneBackups = Effect.fn("SkillSync.pruneBackups")(function* (
+  /** Writes the source over each folder, backed up first; each one written is noted at once. */
+  const replaceAll = Effect.fn("SkillSync.replaceAll")(function* (
     name: string,
     state: SyncFile,
-  ) {
-    const others = state.backups.filter((id) => id !== state.original);
-    const dropped = others.slice(0, Math.max(0, others.length - BACKUPS_KEPT));
-    for (const id of dropped) {
-      yield* fs.remove(path.join(backupsDir(name), id), { recursive: true }).pipe(Effect.ignore);
-    }
-    return { ...state, backups: state.backups.filter((id) => !dropped.includes(id)) };
-  });
-
-  /** Writes the kept snapshot to each copy; the ones that fail are named, not undone. */
-  const writeCopies = Effect.fn("SkillSync.writeCopies")(function* (
-    from: string,
-    copies: ReadonlyArray<{ readonly path: string; readonly dir: string }>,
+    targets: ReadonlyArray<string>,
   ) {
     const replaced: Array<string> = [];
     const failed: Array<{ readonly path: string; readonly reason: string }> = [];
-    for (const copy of copies) {
-      const outcome = yield* mirror(from, copy.dir).pipe(Effect.exit);
-      if (outcome._tag === "Success") replaced.push(copy.path);
-      else failed.push({ path: copy.path, reason: "cannot-write" });
+    const folders = [...state.folders];
+    const current = () => ({ ...state, folders });
+    for (const dir of targets) {
+      const index = folders.findIndex((entry) => entry.dir === dir);
+      const folder = folders[index];
+      if (folder === undefined) continue;
+      // A folder with a link in it is left as it is, its original untouched.
+      if (yield* hasLink(dir)) {
+        failed.push({ path: folder.path, reason: "link" });
+        continue;
+      }
+      const outcome = yield* Effect.gen(function* () {
+        // Already the source: nothing is replaced, so no original is taken.
+        if (!(yield* wouldChange(backupFiles(name, state.source), dir))) return false;
+        yield* beforeReplace(name, dir);
+        yield* mirror(backupFiles(name, state.source), dir);
+        yield* confirmOriginal(name, dir);
+        return true;
+      }).pipe(Effect.exit);
+      if (outcome._tag === "Failure") {
+        failed.push({ path: folder.path, reason: "cannot-write" });
+        continue;
+      }
+      if (outcome.value) replaced.push(folder.path);
+      const print = yield* exactPrint(dir);
+      const view = yield* viewPrint(dir);
+      folders[index] = { ...folder, print, view };
+      yield* writeState(name, current());
     }
-    return { replaced, failed };
+    return { replaced, failed, state: current() };
   });
 
   const plan: SkillSync["Service"]["plan"] = Effect.fn("SkillSync.plan")(function* ({
@@ -337,7 +508,7 @@ const make = Effect.gen(function* () {
     projectRoots,
   }) {
     const { kept, keptDir, copies, aside } = yield* versionsOf(name, keep, projectRoots);
-    // From a draft, the kept version's folder is replaced as well.
+    // From a bot's draft, the kept version's folder is replaced as well.
     const replaced =
       from === undefined
         ? copies
@@ -363,67 +534,52 @@ const make = Effect.gen(function* () {
     projectRoots,
   }) {
     return yield* lock.withPermits(1)(
-      Effect.gen(function* () {
-        const { keptDir, copies } = yield* versionsOf(name, keep, projectRoots);
-        const chosen = copies.filter((copy) => !skip.includes(copy.path));
-        // A draft that is gone or has no SKILL.md would empty the kept folder: refused first.
-        const draft =
-          from === undefined
-            ? undefined
-            : yield* bots.skillDraft(from).pipe(Effect.andThen(bots.skillDraftFile(from)));
-        if (
-          draft !== undefined &&
-          !(yield* fs.exists(draft).pipe(Effect.orElseSucceed(() => false)))
-        ) {
-          return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
-        }
-        const previous = yield* readState(name);
-        const id = yield* backup(name, [keptDir, ...chosen.map((copy) => copy.dir)]).pipe(
-          Effect.mapError((cause): SyncError =>
-            cause._tag === "PlatformError" ? storage("write")(cause) : cause,
-          ),
-        );
-        // A bot's draft becomes the kept version, written over it once everything is backed up.
-        if (draft !== undefined) {
-          yield* mirror(path.dirname(draft), keptDir).pipe(
-            Effect.mapError((cause): SyncError =>
-              cause._tag === "PlatformError" ? storage("write")(cause) : cause,
-            ),
-          );
-        }
-        // The kept version as chosen: copies and later restores come from it.
-        yield* fs.remove(keptSnapshot(name), { recursive: true }).pipe(Effect.ignore);
-        yield* backupFolder(keptDir, keptSnapshot(name)).pipe(
-          Effect.mapError((cause): SyncError =>
-            cause._tag === "PlatformError" ? storage("write")(cause) : cause,
-          ),
-        );
-        const { replaced, failed } = yield* writeCopies(keptSnapshot(name), chosen);
-        const keptFingerprint = yield* fingerprint(keptDir).pipe(Effect.mapError(storage("read")));
-        const state: SyncFile = {
-          kept: keep,
-          keptDir,
-          keptFingerprint,
-          copies: yield* Effect.forEach(
-            chosen.filter((copy) => replaced.includes(copy.path)),
-            (copy) =>
-              Effect.map(fingerprint(copy.dir), (print) => ({
+      writing(
+        Effect.gen(function* () {
+          const { kept, keptDir, copies } = yield* versionsOf(name, keep, projectRoots);
+          const chosen = copies.filter((copy) => !skip.includes(copy.path));
+          // 1. Backups: the source as it is, and every folder before anything changes.
+          // A draft that is gone or has no SKILL.md would empty the kept folder: refused first.
+          const draft =
+            from === undefined
+              ? undefined
+              : yield* bots.skillDraft(from).pipe(Effect.andThen(bots.skillDraftFile(from)));
+          if (draft !== undefined && !(yield* fs.exists(draft))) {
+            return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
+          }
+          // A bot's draft becomes the version every folder gets, the kept one's included.
+          const source = yield* backupOf(name, draft === undefined ? keptDir : path.dirname(draft));
+          if (source === null) return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
+          for (const copy of chosen) yield* backupOf(name, copy.dir);
+          // 2. The state, with what each folder will be once written.
+          const targets = [
+            ...(draft === undefined ? [] : [keptDir]),
+            ...chosen.map((copy) => copy.dir),
+          ];
+          const keptPrint = draft === undefined ? yield* exactPrint(keptDir) : null;
+          const keptView = draft === undefined ? yield* viewPrint(keptDir) : null;
+          const state: SyncFile = {
+            kept: kept.path,
+            keptDir,
+            source,
+            folders: [
+              { path: kept.path, dir: keptDir, print: keptPrint, view: keptView },
+              ...chosen.map((copy) => ({
                 path: copy.path,
                 dir: copy.dir,
-                fingerprint: print,
+                print: null,
+                view: null,
               })),
-          ).pipe(Effect.mapError(storage("read"))),
-          syncedAt: DateTime.formatIso(yield* DateTime.now),
-          original: Option.match(previous, { onNone: () => id, onSome: (found) => found.original }),
-          backups: [
-            ...Option.match(previous, { onNone: () => [], onSome: (found) => found.backups }),
-            id,
-          ],
-        };
-        yield* writeState(name, yield* pruneBackups(name, state));
-        yield* bots.notifyLibraryChanged;
-        return { replaced, failed };
-      }),
+            ],
+            syncedAt: DateTime.formatIso(yield* DateTime.now),
+          };
+          yield* writeState(name, state);
+          // 3. The replacements, each folder's original written down before its first change.
+          const { replaced, failed } = yield* replaceAll(name, state, targets);
+          yield* bots.notifyLibraryChanged;
+          return { replaced, failed };
+        }),
+      ),
     );
   });
 
@@ -431,34 +587,33 @@ const make = Effect.gen(function* () {
     const found = yield* readState(name);
     if (Option.isNone(found)) return null;
     const sync = found.value;
-    /** The last write among a folder's visible files, to date a change made elsewhere. */
+    /** The last write among a folder's files, to date a change made elsewhere. */
     const changedAt = Effect.fnUntraced(function* (dir: string) {
       let last = 0;
-      for (const file of yield* visibleFiles(dir)) {
-        const info = yield* fs.stat(path.join(dir, ...file.split("/"))).pipe(Effect.option);
-        if (Option.isSome(info) && Option.isSome(info.value.mtime)) {
-          last = Math.max(last, info.value.mtime.value.getTime());
+      for (const entry of yield* entriesOf(dir)) {
+        if (entry.info.type === "File" && Option.isSome(entry.info.mtime)) {
+          last = Math.max(last, entry.info.mtime.value.getTime());
         }
       }
       return last === 0 ? null : DateTime.formatIso(DateTime.makeUnsafe(last));
     });
-    const statusOf = Effect.fnUntraced(function* (dir: string, print: string) {
-      const exists = yield* fs.exists(dir).pipe(Effect.orElseSucceed(() => false));
-      if (!exists) return { status: "missing" as const, changedAt: null };
-      if ((yield* fingerprint(dir)) === print)
-        return { status: "synced" as const, changedAt: null };
-      return { status: "modified" as const, changedAt: yield* changedAt(dir) };
+    const statusOf = Effect.fnUntraced(function* (folder: SyncFile["folders"][number]) {
+      const view = yield* viewPrint(folder.dir).pipe(Effect.orElseSucceed(() => "missing"));
+      if (view === "missing") return { status: "missing" as const, changedAt: null };
+      if (view === folder.view) return { status: "synced" as const, changedAt: null };
+      return { status: "modified" as const, changedAt: yield* changedAt(folder.dir) };
     });
-    const kept = yield* statusOf(sync.keptDir, sync.keptFingerprint);
+    const [first, ...rest] = sync.folders;
+    const kept =
+      first === undefined
+        ? { status: "missing" as const, changedAt: null }
+        : yield* statusOf(first);
     return {
       kept: sync.kept,
       keptStatus: kept.status,
       keptChangedAt: kept.changedAt,
-      copies: yield* Effect.forEach(sync.copies, (copy) =>
-        Effect.map(statusOf(copy.dir, copy.fingerprint), (found) => ({
-          path: copy.path,
-          ...found,
-        })),
+      copies: yield* Effect.forEach(rest, (folder) =>
+        Effect.map(statusOf(folder), (found) => ({ path: folder.path, ...found })),
       ),
       syncedAt: sync.syncedAt,
     };
@@ -468,160 +623,171 @@ const make = Effect.gen(function* () {
     name,
   }) {
     return yield* lock.withPermits(1)(
-      Effect.gen(function* () {
-        const found = yield* readState(name);
-        if (Option.isNone(found)) return { replaced: [], failed: [] };
-        const sync = found.value;
-        const all = [
-          { path: sync.kept, dir: sync.keptDir, fingerprint: sync.keptFingerprint },
-          ...sync.copies,
-        ];
-        const changed: Array<(typeof all)[number]> = [];
-        for (const copy of all) {
-          const now = yield* fingerprint(copy.dir).pipe(Effect.orElseSucceed(() => ""));
-          if (now !== copy.fingerprint) changed.push(copy);
-        }
-        if (changed.length === 0) return { replaced: [], failed: [] };
-        const id = yield* backup(
-          name,
-          yield* Effect.filter(
-            changed.map((copy) => copy.dir),
-            (dir) => fs.exists(dir).pipe(Effect.orElseSucceed(() => false)),
-          ),
-        ).pipe(
-          Effect.mapError((cause): SyncError =>
-            cause._tag === "PlatformError" ? storage("write")(cause) : cause,
-          ),
-        );
-        const result = yield* writeCopies(keptSnapshot(name), changed);
-        const prints = new Map<string, string>();
-        for (const copy of all) {
-          prints.set(copy.dir, yield* fingerprint(copy.dir).pipe(Effect.orElseSucceed(() => "")));
-        }
-        yield* writeState(
-          name,
-          yield* pruneBackups(name, {
-            ...sync,
-            keptFingerprint: prints.get(sync.keptDir) ?? sync.keptFingerprint,
-            copies: sync.copies.map((copy) => ({
-              ...copy,
-              fingerprint: prints.get(copy.dir) ?? copy.fingerprint,
-            })),
-            backups: [...sync.backups, id],
-          }),
-        );
-        yield* bots.notifyLibraryChanged;
-        return result;
-      }),
+      writing(
+        Effect.gen(function* () {
+          const found = yield* readState(name);
+          if (Option.isNone(found)) return { replaced: [], failed: [] };
+          const sync = found.value;
+          const changed: Array<string> = [];
+          for (const folder of sync.folders) {
+            if ((yield* exactPrint(folder.dir)) !== folder.print) changed.push(folder.dir);
+          }
+          const { replaced, failed } = yield* replaceAll(name, sync, changed);
+          yield* bots.notifyLibraryChanged;
+          return { replaced, failed };
+        }),
+      ),
     );
   });
+
+  const revertPlan: SkillSync["Service"]["revertPlan"] = Effect.fn("SkillSync.revertPlan")(
+    function* ({ name }) {
+      const originals = yield* readOriginals(name);
+      const sync = yield* readState(name);
+      const pathOf = (dir: string) =>
+        Option.match(sync, {
+          onNone: () => path.join(dir, SKILL_FILE),
+          onSome: (found) =>
+            found.folders.find((folder) => folder.dir === dir)?.path ?? path.join(dir, SKILL_FILE),
+        });
+      const folders: Array<SkillSyncRevertPlan["folders"][number]> = [];
+      for (const [dir, { id }] of Object.entries(originals).toSorted(([left], [right]) =>
+        left.localeCompare(right),
+      )) {
+        const meta = yield* readMeta(name, id);
+        const there =
+          Option.isSome(yield* lstat(dir)) || Option.isSome(yield* lstat(path.dirname(dir)));
+        folders.push({
+          path: pathOf(dir),
+          originalAt: Option.match(meta, { onNone: () => "", onSome: (found) => found.createdAt }),
+          restorable: there,
+        });
+      }
+      return { folders };
+    },
+  );
 
   const revert: SkillSync["Service"]["revert"] = Effect.fn("SkillSync.revert")(function* ({
     name,
   }) {
     return yield* lock.withPermits(1)(
-      Effect.gen(function* () {
-        const found = yield* readState(name);
-        if (Option.isNone(found)) return { replaced: [], failed: [] };
-        const sync = found.value;
-        const originalDir = path.join(backupsDir(name), sync.original);
-        const manifest = yield* fs.readFileString(path.join(originalDir, "manifest.json")).pipe(
-          Effect.map(decodeManifest),
-          Effect.orElseSucceed(() => Option.none<typeof BackupManifest.Type>()),
-        );
-        if (Option.isNone(manifest)) {
-          return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
-        }
-        // A folder changed since the last sync is kept too, before it is put back.
-        const all = [{ dir: sync.keptDir, fingerprint: sync.keptFingerprint }, ...sync.copies];
-        const changed: Array<string> = [];
-        for (const copy of all) {
-          const now = yield* fingerprint(copy.dir).pipe(Effect.orElseSucceed(() => ""));
-          if (now !== "" && now !== copy.fingerprint) changed.push(copy.dir);
-        }
-        if (changed.length > 0) {
-          yield* backup(name, changed).pipe(
-            Effect.mapError((cause): SyncError =>
-              cause._tag === "PlatformError" ? storage("write")(cause) : cause,
-            ),
-          );
-        }
-        const replaced: Array<string> = [];
-        const failed: Array<{ readonly path: string; readonly reason: string }> = [];
-        for (const folder of manifest.value.folders) {
-          const from = path.join(originalDir, String(folder.index));
-          const outcome = yield* Effect.gen(function* () {
-            yield* fs.remove(folder.dir, { recursive: true });
-            yield* fs.copy(from, folder.dir, { overwrite: true, preserveTimestamps: true });
-          }).pipe(Effect.exit);
-          const file = path.join(folder.dir, SKILL_FILE);
-          if (outcome._tag === "Success") replaced.push(file);
-          else failed.push({ path: file, reason: "cannot-write" });
-        }
-        if (failed.length === 0) {
-          yield* fs.remove(stateFile(name)).pipe(Effect.ignore);
-          yield* fs.remove(path.join(root, name), { recursive: true }).pipe(Effect.ignore);
-        }
-        yield* bots.notifyLibraryChanged;
-        return { replaced, failed };
-      }),
+      writing(
+        Effect.gen(function* () {
+          const originals = yield* readOriginals(name);
+          const sync = yield* readState(name);
+          const pathOf = (dir: string) =>
+            Option.match(sync, {
+              onNone: () => path.join(dir, SKILL_FILE),
+              onSome: (found) =>
+                found.folders.find((folder) => folder.dir === dir)?.path ??
+                path.join(dir, SKILL_FILE),
+            });
+          const replaced: Array<string> = [];
+          const failed: Array<{ readonly path: string; readonly reason: string }> = [];
+          for (const [dir, { id }] of Object.entries(originals)) {
+            const outcome = yield* Effect.gen(function* () {
+              const original = backupFiles(name, id);
+              if ((yield* exactPrint(dir)) === (yield* exactPrint(original)))
+                return "same" as const;
+              // What is there now is kept as well, before the original goes back.
+              yield* backupOf(name, dir);
+              const there = yield* lstat(dir);
+              if (Option.isNone(there)) {
+                if (Option.isNone(yield* lstat(path.dirname(dir))))
+                  return "missing-parent" as const;
+              } else if (there.value.type !== "Directory") {
+                return "cannot-write" as const;
+              } else {
+                yield* emptyFolder(dir);
+              }
+              yield* copyExact(original, dir);
+              return "done" as const;
+            }).pipe(Effect.exit);
+            if (outcome._tag === "Success" && outcome.value !== "missing-parent") {
+              if (outcome.value === "done") replaced.push(pathOf(dir));
+            } else {
+              failed.push({
+                path: pathOf(dir),
+                reason: outcome._tag === "Success" ? outcome.value : "cannot-write",
+              });
+            }
+          }
+          // The sync ends; the backups and the originals stay.
+          if (failed.length === 0) yield* fs.remove(stateFile(name)).pipe(Effect.ignore);
+          yield* bots.notifyLibraryChanged;
+          return { replaced, failed };
+        }),
+      ),
     );
   });
 
   const afterEdit: SkillSync["Service"]["afterEdit"] = Effect.fn("SkillSync.afterEdit")(
     function* (file) {
       const dir = yield* real(path.dirname(file));
-      const entries = yield* fs
+      const names = yield* fs
         .readDirectory(root)
         .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-      for (const entry of entries.filter((name) => name.endsWith(".json"))) {
-        const name = entry.slice(0, -".json".length);
-        const found = yield* readState(name);
-        if (Option.isNone(found)) continue;
-        const sync = found.value;
-        const dirs = [sync.keptDir, ...sync.copies.map((copy) => copy.dir)];
-        if (!dirs.includes(dir)) continue;
-        yield* lock.withPermits(1)(
-          Effect.gen(function* () {
-            const others = [
-              { path: sync.kept, dir: sync.keptDir },
-              ...sync.copies.map(({ path: copyPath, dir: copyDir }) => ({
-                path: copyPath,
-                dir: copyDir,
-              })),
-            ].filter((copy) => copy.dir !== dir);
-            const id = yield* backup(
-              name,
-              others.map((copy) => copy.dir),
-            );
-            yield* fs.remove(keptSnapshot(name), { recursive: true }).pipe(Effect.ignore);
-            yield* backupFolder(dir, keptSnapshot(name));
-            yield* writeCopies(keptSnapshot(name), others);
-            const printOf = (copyDir: string) =>
-              fingerprint(copyDir).pipe(Effect.orElseSucceed(() => ""));
-            yield* writeState(
-              name,
-              yield* pruneBackups(name, {
+      for (const name of names) {
+        const changed = yield* lock.withPermits(1)(
+          writing(
+            Effect.gen(function* () {
+              // Read under the lock: a sync running meanwhile is seen as it ends.
+              const found = yield* readState(name);
+              if (Option.isNone(found)) return false;
+              const sync = found.value;
+              if (!sync.folders.some((folder) => folder.dir === dir)) return false;
+              const source = yield* backupOf(name, dir);
+              if (source === null) return false;
+              const print = yield* exactPrint(dir);
+              const view = yield* viewPrint(dir);
+              const next: SyncFile = {
                 ...sync,
-                keptFingerprint: yield* printOf(sync.keptDir),
-                copies: yield* Effect.forEach(sync.copies, (copy) =>
-                  Effect.map(printOf(copy.dir), (print) => ({ ...copy, fingerprint: print })),
+                source,
+                folders: sync.folders.map((folder) =>
+                  folder.dir === dir ? { ...folder, print, view } : folder,
                 ),
-                backups: [...sync.backups, id],
-              }),
-            );
-          }).pipe(
-            Effect.mapError((cause): SyncError =>
-              cause._tag === "PlatformError" ? storage("write")(cause) : cause,
-            ),
+              };
+              yield* writeState(name, next);
+              yield* replaceAll(
+                name,
+                next,
+                next.folders.map((folder) => folder.dir).filter((other) => other !== dir),
+              );
+              return true;
+            }),
           ),
         );
-        yield* bots.notifyLibraryChanged;
+        if (changed) yield* bots.notifyLibraryChanged;
       }
     },
   );
 
-  return SkillSync.of({ plan, apply, state, restore, revert, afterEdit });
+  // A backup a stop left halfway is not one, and an original over a folder nothing was written in
+  // is not one either: both go at start.
+  for (const name of yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => []))) {
+    const originals = yield* readOriginals(name);
+    const kept: Record<string, Originals[string]> = {};
+    for (const [dir, entry] of Object.entries(originals)) {
+      const meta = yield* readMeta(name, entry.id);
+      const untouched =
+        !entry.confirmed &&
+        Option.isSome(meta) &&
+        (yield* exactPrint(dir).pipe(Effect.orElseSucceed(() => ""))) === meta.value.print;
+      if (!untouched) kept[dir] = entry;
+    }
+    if (Object.keys(kept).length !== Object.keys(originals).length) {
+      yield* writeOriginals(name, kept).pipe(Effect.ignore);
+    }
+    for (const id of yield* fs
+      .readDirectory(backupsDir(name))
+      .pipe(Effect.orElseSucceed(() => []))) {
+      if (id.endsWith(PARTIAL)) {
+        yield* fs.remove(path.join(backupsDir(name), id), { recursive: true }).pipe(Effect.ignore);
+      }
+    }
+  }
+
+  return SkillSync.of({ plan, apply, state, restore, revertPlan, revert, afterEdit });
 });
 
 export const layer = Layer.effect(SkillSync, make);

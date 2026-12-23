@@ -107,7 +107,7 @@ const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
 export const automationInbox = createAutomationInboxEnvironmentAtoms(connectionAtomRuntime);
 
 /** What automations tell the owner or wait on them for, on every connected server running them. */
-const automationEntriesAtom = Atom.make((get) => {
+export const automationEntriesAtom = Atom.make((get) => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
   const configs = get(environmentPresentations.serverConfigsAtom);
   const entries: Array<EnvironmentAutomationItem> = [];

@@ -8,6 +8,7 @@ import type {
   SkillDraftRef,
   SkillSyncPlan,
   SkillSyncResult,
+  SkillSyncRevertPlan,
   SkillSyncState,
   SkillVersion,
 } from "@yunoo/contracts";
@@ -327,7 +328,9 @@ function ConfirmReplace(props: {
                 key={copy.path}
                 className="border-b py-3 text-sm text-muted-foreground last:border-b-0"
               >
-                {gt`Left as it is, Yunoo does not write there: ${{ path: copy.path }}`}
+                {copy.reason === "link"
+                  ? gt`Left as it is: a link in this folder is never followed. ${{ path: copy.path }}`
+                  : gt`Left as it is, Yunoo does not write there: ${{ path: copy.path }}`}
               </li>
             ))}
           </ul>
@@ -346,6 +349,57 @@ function ConfirmReplace(props: {
           </Button>
           <Button disabled={count === 0 || pending} onClick={() => void replace()}>
             <T>Replace</T>
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+/** Says, before anything moves, which original each folder gets back, and from when. */
+function ConfirmRevert(props: {
+  readonly plan: SkillSyncRevertPlan;
+  readonly onBack: () => void;
+  readonly onRevert: () => void;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  return (
+    <Dialog open onOpenChange={(open) => !open && props.onBack()}>
+      <DialogPopup className="sm:max-w-[560px]">
+        <DialogHeader>
+          <DialogTitle>
+            <T>Go back to the old versions?</T>
+          </DialogTitle>
+          <DialogDescription>
+            <T>
+              Each folder gets back what it held the first time Yunoo replaced it. What it holds now
+              is backed up first.
+            </T>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          <ul>
+            {props.plan.folders.map((folder) => (
+              <li key={folder.path} className="border-b py-3 last:border-b-0">
+                <span className="block font-mono text-xs break-all">{folder.path}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {!folder.restorable
+                    ? gt`Its folder no longer exists: it stays as it is.`
+                    : folder.originalAt === ""
+                      ? gt`As it was before Yunoo replaced it.`
+                      : gt`As it was on ${{ date: new Date(folder.originalAt).toLocaleString(locale, { dateStyle: "long", timeStyle: "short" }) }}.`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </DialogPanel>
+        <DialogFooter>
+          <Button variant="ghost" onClick={props.onBack}>
+            <T>Back</T>
+          </Button>
+          <Button onClick={props.onRevert}>
+            <T>Go back</T>
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -396,6 +450,18 @@ export function SkillVersions(props: {
   const [error, setError] = useState<string | null>(null);
   // Files just replaced, said at the bottom of the page with a way back, as in the mockup.
   const [replaced, setReplaced] = useState<number | null>(null);
+  const revertPlanOf = useAtomCommand(botEnvironment.skillSyncRevertPlan, { reportFailure: false });
+  const [reverting, setReverting] = useState<SkillSyncRevertPlan | null>(null);
+  /** "Go back" first says what it will put back. */
+  const askRevert = async () => {
+    setError(null);
+    const result = await revertPlanOf({
+      environmentId: props.environmentId,
+      input: { name: props.name },
+    });
+    if (result._tag === "Success") setReverting(result.value);
+    else setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`);
+  };
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that takes the notice away after a while
   useEffect(() => {
     if (replaced === null) return;
@@ -499,7 +565,7 @@ export function SkillVersions(props: {
         <button
           type="button"
           className="mt-4 rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          onClick={() => void run(revert)}
+          onClick={() => void askRevert()}
         >
           {gt`Go back to the ${{ count: rows.length }} versions`}
         </button>
@@ -580,12 +646,22 @@ export function SkillVersions(props: {
             className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             onClick={() => {
               setReplaced(null);
-              void run(revert);
+              void askRevert();
             }}
           >
             <T>Undo</T>
           </button>
         </div>
+      )}
+      {reverting === null ? null : (
+        <ConfirmRevert
+          plan={reverting}
+          onBack={() => setReverting(null)}
+          onRevert={() => {
+            setReverting(null);
+            void run(revert);
+          }}
+        />
       )}
       {comparing === null ? null : (
         <CompareVersions

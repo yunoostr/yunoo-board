@@ -144,17 +144,24 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
         assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "twice");
         assert.include(yield* fs.readFileString(path.join(project, "SKILL.md")), "twice");
 
-        // Revert: every folder as it was before the first sync, to the byte.
+        // Revert says what it puts back: each copy's own original.
+        const revertPlan = yield* sync.revertPlan({ name: review });
+        assert.deepStrictEqual(
+          revertPlan.folders.map((folder) => [folder.path, folder.restorable]).toSorted(),
+          [
+            [path.join(codex, "SKILL.md"), true],
+            [path.join(project, "SKILL.md"), true],
+          ].toSorted(),
+        );
+        // Then every copy is as it was before Yunoo first replaced it, to the byte. The kept
+        // version was never replaced: it keeps the edit made in the Atelier.
         const reverted = yield* sync.revert({ name: review });
         assert.deepStrictEqual(reverted.failed, []);
         assert.deepStrictEqual(
-          {
-            kept: yield* snapshot(kept),
-            codex: yield* snapshot(codex),
-            project: yield* snapshot(project),
-          },
-          before,
+          { codex: yield* snapshot(codex), project: yield* snapshot(project) },
+          { codex: before.codex, project: before.project },
         );
+        assert.include(yield* fs.readFileString(path.join(kept, "SKILL.md")), "twice");
         assert.isNull(yield* sync.state({ name: review }));
       }).pipe(Effect.provide(layerAt(home, baseDir)));
     }).pipe(Effect.scoped),

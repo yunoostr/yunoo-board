@@ -459,6 +459,20 @@ export type SkillSyncResult = typeof SkillSyncResult.Type;
 export const SkillSyncStateInput = Schema.Struct({ name: BotSkillName });
 export type SkillSyncStateInput = typeof SkillSyncStateInput.Type;
 
+/** What "go back" puts back: each folder's own original, from the first time Yunoo replaced it. */
+export const SkillSyncRevertPlan = Schema.Struct({
+  folders: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      /** When the original was taken. */
+      originalAt: Schema.String,
+      /** False when the folder is gone and so is the folder that held it. */
+      restorable: Schema.Boolean,
+    }),
+  ),
+});
+export type SkillSyncRevertPlan = typeof SkillSyncRevertPlan.Type;
+
 const SkillSyncStatus = Schema.Literals(["synced", "modified", "missing"]);
 export const SkillSyncState = Schema.Struct({
   kept: Schema.String,

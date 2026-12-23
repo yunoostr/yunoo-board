@@ -32,6 +32,7 @@ import * as Schema from "effect/Schema";
 
 import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import {
@@ -347,6 +348,16 @@ export class WorkflowForge extends Context.Service<
       readonly labelNames: (
         project: string,
       ) => Effect.Effect<ReadonlyArray<string> | null, WorkflowForgeError>;
+      /**
+       * The services a project's issues and pull requests are on, by kind (`linear`, `github`),
+       * read from its settings without a request; null where it has none.
+       */
+      readonly servicesOf: (
+        project: string,
+      ) => Effect.Effect<
+        { readonly issues: string | null; readonly pullRequests: string | null },
+        WorkflowForgeError
+      >;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
       readonly comment: (
         issue: IssueAddress,
@@ -431,6 +442,7 @@ export const unavailable = WorkflowForge.of({
     listsByCreation: missing("Issues"),
     stateNames: missing("Issues"),
     labelNames: missing("Issues"),
+    servicesOf: missing("Issues"),
     read: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
@@ -455,6 +467,10 @@ export const layer = Layer.effect(
     const issues = yield* IssueService.IssueService;
     const pullRequests = yield* PullRequestService.PullRequestService;
     const projects = yield* ProjectService.ProjectService;
+    // Where a project's shell does not know its repository yet; absent in tests.
+    const repositoryIdentities = yield* Effect.serviceOption(
+      RepositoryIdentityResolver.RepositoryIdentityResolver,
+    );
     const creations = yield* Effect.serviceOption(WorkflowCreations);
 
     const projectIdOf = Effect.fn("WorkflowForge.projectIdOf")(function* (project: string) {
@@ -673,6 +689,27 @@ export const layer = Layer.effect(
           }
           return candidates.states.map((state) => state.name);
         }),
+        servicesOf: Effect.fn("WorkflowForge.issues.servicesOf")(function* (project) {
+          const projectId = yield* projectIdOf(project);
+          const issuesOn = yield* issues.projectScope(projectId).pipe(
+            Effect.map((scope): string | null => scope.tracker),
+            Effect.orElseSucceed(() => null),
+          );
+          const shell = yield* projects
+            .getShell(projectId)
+            .pipe(
+              Effect.mapError(
+                (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
+              ),
+            );
+          const known = Option.getOrNull(shell);
+          const pullRequestsOn =
+            known?.repositoryIdentity?.provider ??
+            (known === null || Option.isNone(repositoryIdentities)
+              ? null
+              : (yield* repositoryIdentities.value.resolve(known.workspaceRoot))?.provider);
+          return { issues: issuesOn, pullRequests: pullRequestsOn ?? null };
+        }),
         labelNames: Effect.fn("WorkflowForge.issues.labelNames")(function* (project) {
           const failed = (cause: IssueError) =>
             new WorkflowForgeError({ reason: "Could not read the tracker's labels", cause });
@@ -687,7 +724,8 @@ export const layer = Layer.effect(
               scope: scope.scope,
             })
             .pipe(Effect.mapError(failed));
-          return candidates.truncated || candidates.labels.length === 0
+          return (candidates.labelsTruncated ?? candidates.truncated) ||
+            candidates.labels.length === 0
             ? null
             : candidates.labels.map((label) => label.name);
         }),
