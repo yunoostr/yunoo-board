@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import * as Schema from "effect/Schema";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
@@ -7,6 +8,7 @@ import {
   type Bot,
   type BotSetPictureInput,
   type BotOldSettings,
+  BotSettingsDecisionError,
   type BotUpdateInput,
   type EnvironmentId,
   ProviderDriverKind,
@@ -541,8 +543,15 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
   const details = useBotDetails(environmentId, bot.id);
 
-  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
-    thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`;
+  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+    const error = squashAtomCommandFailure(result);
+    if (isDecisionError(error)) {
+      return error.reason === "undecided"
+        ? gt`${{ name: error.botName }} waits for your choice: take their old settings or start over.`
+        : gt`${{ name: error.botName }}'s old settings changed again since you saw them. Look at them again.`;
+    }
+    return thrownErrorMessage(error, m) ?? gt`Could not save.`;
+  };
   const save = async (fields: Omit<BotUpdateInput, "id">) => {
     const result = await update({ environmentId, input: { id: bot.id, ...fields } });
     return result._tag === "Success" ? null : failure(result);
@@ -684,7 +693,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
           choose={async (choice) => {
             const error = await save(
               choice === "take" && bot.oldSettings !== undefined
-                ? { ...deciding, takeOldSettings: bot.oldSettings }
+                ? { ...deciding, takeOldSettings: bot.oldSettings.hash }
                 : { ...deciding, startOver: true },
             );
             setTakeError(error);
@@ -703,6 +712,8 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
     </SettingsPageContainer>
   );
 }
+
+const isDecisionError = Schema.is(BotSettingsDecisionError);
 
 // Fields a person sets under Work, which wait for a choice about changed old settings.
 const WORK_FIELDS = [
@@ -769,6 +780,12 @@ function BotOldSettingsDialog(props: {
               {old.skills.length === 0
                 ? gt`Skills: none`
                 : gt`Skills: ${{ skills: old.skills.join(", ") }}`}
+            </li>
+            <li>
+              {old.model === null ? gt`Model: default` : gt`Model: ${{ model: old.model.model }}`}
+            </li>
+            <li>
+              {old.effort === null ? gt`Effort: default` : gt`Effort: ${{ effort: old.effort }}`}
             </li>
           </ul>
         )}

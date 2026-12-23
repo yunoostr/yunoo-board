@@ -9781,6 +9781,7 @@
   "f5c16cd98e84eec0": "Odrzucić ten szkic?\nZamknij zamiast tego okno, aby go zachować i wznowić z Atelier.",
   "70f8420ffdcd45fe": "Zamknąć bez zapisywania?\nTwoje zmiany przepadną.",
   "18865ce4acde83e9": "Nie udało się zapisać.",
+  "1cee5ef274a8967a": [["name"], " czeka na Twoją decyzję w sprawie starych ustawień."],
   "83c92ffe99d8f5cc": "Ten plik nie jest tekstem. Zostaje bez zmian.",
   "dcab7558d658cb63": "Importuj skill",
   "c3e2b5d19996f2ac": "Napisz skill",
@@ -9845,6 +9846,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Otwórz ustawienia",
   "a78369edda900217": "Zapisz mimo to",
   "657414164445a742": "Otwórz skill ponownie",
   "cbc8c349c33c0b8b": "Więcej",
@@ -17096,6 +17098,15 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " czeka na Twój wybór: przejmij stare ustawienia albo zacznij od zera."
+  ],
+  "0d72e326d5f84eb0": [
+    "Stare ustawienia bota ",
+    ["name"],
+    " znów się zmieniły, odkąd je widziałeś. Sprawdź je jeszcze raz."
+  ],
   "d70b4159cda5342e": "Nadaj botowi nazwę.",
   "15d0d352573f3830": "Zmiany zapisują się w trakcie pisania.",
   "bdb121c40129e804": [
@@ -17132,6 +17143,10 @@
   "5d469f9dbd386428": "Projekty: brak",
   "caa143954fc2e495": "Skille: brak",
   "1c98d6c81f1f99cd": ["Skille: ", ["skills"]],
+  "2b7023d54bd020f5": "Model: domyślny",
+  "9133aab202ae40be": ["Model: ", ["model"]],
+  "c92f7f9c0681c9df": "Wysiłek: domyślny",
+  "61d13ac1c3d4e03d": ["Wysiłek: ", ["effort"]],
   "cd6c6e3669ad8810": "Przejmij",
   "cf96fff9177f91b2": [
     "Kim jest ",

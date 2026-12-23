@@ -16,6 +16,7 @@ import {
   BotPictureRejectedError,
   BotSkillName,
   type BotOldSettings,
+  BotSettingsDecisionError,
   BotSettingsNotice,
   BotSkillRejectedError,
   BotStorageError,
@@ -38,6 +39,7 @@ import {
   type SkillFile,
   type SkillFiles,
   type SkillSaveInput,
+  type SkillSaveResult,
   type SkillDraft,
   type SkillDraftRef,
   type SkillDraftWriteInput,
@@ -168,11 +170,14 @@ const decodeImportMarker = Schema.decodeEffect(Schema.fromJsonString(ImportMarke
 const hashText = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
 const importMarkerJson = (marker: typeof ImportMarker.Type) =>
   `${JSON.stringify(marker, null, 2)}\n`;
-const shownOf = (settings: BotSettings): BotOldSettings => ({
+const shownOf = (settings: BotSettings, hash: string): BotOldSettings => ({
   permissions: settings.permissions,
   mergesAlone: settings.mergesAlone,
   projects: settings.projects,
   skills: settings.skills,
+  model: settings.model,
+  effort: settings.effort,
+  hash,
 });
 const settingsOf = (bot: Bot): BotSettings => ({
   permissions: bot.permissions,
@@ -398,7 +403,11 @@ export class Bots extends Context.Service<
       input: BotShareSkillInput,
     ) => Effect.Effect<
       void,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     /** The files of a skill folder the library lists, for the editor, with its SKILL.md split. */
     readonly readSkillFiles: (
@@ -411,8 +420,12 @@ export class Bots extends Context.Service<
     readonly saveSkill: (
       input: SkillSaveInput & { readonly projectRoots: ReadonlyArray<string> },
     ) => Effect.Effect<
-      SkillReadInput,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      SkillSaveResult,
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     readonly setSkillCategory: (
       input: SkillSetCategoryInput,
@@ -472,14 +485,22 @@ export class Bots extends Context.Service<
       input: BotCreateSkillInput,
     ) => Effect.Effect<
       BotSkill,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     /** Copies a skill folder into `skills/` and turns it on. Symbolic links and big folders are refused. */
     readonly importSkill: (
       input: BotImportSkillInput,
     ) => Effect.Effect<
       BotSkill,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     /**
      * Writes `memory/<date>-<topic>.md` and puts its line at the top of `MEMORY.md`. A topic
@@ -495,7 +516,10 @@ export class Bots extends Context.Service<
     readonly create: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
     readonly update: (
       input: BotUpdateInput,
-    ) => Effect.Effect<Bot, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    ) => Effect.Effect<
+      Bot,
+      BotNotFoundError | BotFileInvalidError | BotSettingsDecisionError | BotStorageError
+    >;
     /** Names the bot's main chat; only the server sets it, when it creates that thread. */
     readonly setMainThread: (
       id: BotId,
@@ -639,19 +663,14 @@ const make = Effect.gen(function* () {
    * A pending bot's old settings, when the person sets it up: taken when its bot.json holds the
    * same as when taking them failed, or when the person asks for them.
    */
-  const takeOld = Effect.fn("Bots.takeOld")(function* (
-    bot: Bot,
-    asked: BotOldSettings | undefined,
-  ) {
+  const takeOld = Effect.fn("Bots.takeOld")(function* (bot: Bot, asked: string | undefined) {
     const recorded = pending.get(bot.id);
     if (bot.settingsNotice === undefined || recorded === undefined) return Option.none<Bot>();
     const old = yield* readOldSettings(bot.id);
     if (Option.isNone(old.settings)) return Option.none<Bot>();
-    // Taken unasked only as they were when taking them failed; asked, only as they were shown.
-    const allowed =
-      asked === undefined
-        ? old.hash === recorded
-        : settingsJson({ ...old.settings.value, ...asked }) === settingsJson(old.settings.value);
+    // Taken unasked only as they were when taking them failed; asked, only as they were shown,
+    // by the hash of every setting, creation date included.
+    const allowed = old.hash === (asked ?? recorded);
     return allowed ? Option.some(withSettings(bot, old.settings.value)) : Option.none<Bot>();
   });
   const settled = (id: string) =>
@@ -714,7 +733,9 @@ const make = Effect.gen(function* () {
     if (settings === "missing" && recorded !== undefined && old.hash !== recorded) {
       return {
         ...cautious({ ...bot, id }, "changed"),
-        ...(Option.isSome(old.settings) ? { oldSettings: shownOf(old.settings.value) } : {}),
+        ...(Option.isSome(old.settings)
+          ? { oldSettings: shownOf(old.settings.value, old.hash) }
+          : {}),
       };
     }
     return cautious({ ...bot, id }, settings);
@@ -1588,7 +1609,7 @@ const make = Effect.gen(function* () {
             folderName: path.basename(path.dirname(target.path)),
           });
           yield* libraryChanged;
-          return { path: target.path };
+          return { path: target.path, waiting: [] };
         }
         // A new skill is written aside, then moved in whole.
         const parent = path.dirname(dir);
@@ -1619,14 +1640,19 @@ const make = Effect.gen(function* () {
           yield* fs.chmod(staging, 0o755);
           yield* fs.rename(staging, dir);
         }).pipe(Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)));
+        // A bot waiting for a choice about its old settings does not stop the others.
+        const waiting: Array<{ readonly id: BotId; readonly name: string }> = [];
         if (target.kind === "new") {
           for (const botId of target.botIds) {
-            yield* enableSkill(yield* readBot(botId), name);
+            const bot = yield* readBot(botId);
+            if (bot.settingsNotice === "changed") waiting.push({ id: bot.id, name: bot.name });
+            else yield* enableSkill(bot, name);
           }
         }
         yield* libraryChanged;
         return {
           path: path.join(dir, SKILL_FILE),
+          waiting,
         };
       }).pipe(
         Effect.catchTags({
@@ -1928,9 +1954,10 @@ const make = Effect.gen(function* () {
     if (bot.skills.includes(name)) return;
     // A skill given while the person has not chosen about old settings waits for that choice.
     if (bot.settingsNotice === "changed") {
-      return yield* new BotFileInvalidError({
+      return yield* new BotSettingsDecisionError({
         id: bot.id,
-        cause: "take its old settings or start over first",
+        botName: bot.name,
+        reason: "undecided",
       });
     }
     const now = yield* nowIso;
@@ -2196,8 +2223,9 @@ const make = Effect.gen(function* () {
           startOver === true ||
           SETTINGS_FIELDS.some((field) => input[field] !== undefined);
         // A bot still to take starts from its old settings, then the change applies.
+        // Starting over never takes them, even unchanged.
         const taken =
-          personal || addProjects !== undefined
+          startOver !== true && (personal || addProjects !== undefined)
             ? yield* takeOld(before, takeOldSettings)
             : Option.none<Bot>();
         // Old settings changed without the person wait for their choice: take them, or start over.
@@ -2207,15 +2235,17 @@ const make = Effect.gen(function* () {
           startOver !== true &&
           SETTINGS_FIELDS.some((field) => input[field] !== undefined)
         ) {
-          return yield* new BotFileInvalidError({
+          return yield* new BotSettingsDecisionError({
             id,
-            cause: "take its old settings or start over first",
+            botName: before.name,
+            reason: "undecided",
           });
         }
         if (takeOldSettings !== undefined && Option.isNone(taken)) {
-          return yield* new BotFileInvalidError({
+          return yield* new BotSettingsDecisionError({
             id,
-            cause: "its old settings changed again since they were shown",
+            botName: before.name,
+            reason: "changed-again",
           });
         }
         const base = Option.getOrElse(taken, () => before);

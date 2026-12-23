@@ -8900,6 +8900,7 @@
   "f5c16cd98e84eec0": "Diesen Entwurf verwerfen?\nSchließen Sie stattdessen das Fenster, um ihn zu behalten und im Atelier fortzusetzen.",
   "70f8420ffdcd45fe": "Ohne Speichern schließen?\nIhre Änderungen gehen verloren.",
   "18865ce4acde83e9": "Speichern fehlgeschlagen.",
+  "1cee5ef274a8967a": [["name"], " wartet auf deine Entscheidung zu den alten Einstellungen."],
   "83c92ffe99d8f5cc": "Diese Datei ist kein Text. Sie bleibt, wie sie ist.",
   "dcab7558d658cb63": "Skill importieren",
   "c3e2b5d19996f2ac": "Skill schreiben",
@@ -8966,6 +8967,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Einstellungen öffnen",
   "a78369edda900217": "Trotzdem speichern",
   "657414164445a742": "Skill erneut öffnen",
   "cbc8c349c33c0b8b": "Mehr",
@@ -15812,6 +15814,15 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " wartet auf deine Wahl: alte Einstellungen übernehmen oder neu anfangen."
+  ],
+  "0d72e326d5f84eb0": [
+    "Die alten Einstellungen von ",
+    ["name"],
+    " haben sich erneut geändert, seit du sie gesehen hast. Sieh sie dir noch einmal an."
+  ],
   "d70b4159cda5342e": "Gib dem Bot einen Namen.",
   "15d0d352573f3830": "Änderungen werden beim Tippen gespeichert.",
   "bdb121c40129e804": [
@@ -15848,6 +15859,10 @@
   "5d469f9dbd386428": "Projekte: keine",
   "caa143954fc2e495": "Skills: keine",
   "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "2b7023d54bd020f5": "Modell: Standard",
+  "9133aab202ae40be": ["Modell: ", ["model"]],
+  "c92f7f9c0681c9df": "Aufwand: Standard",
+  "61d13ac1c3d4e03d": ["Aufwand: ", ["effort"]],
   "cd6c6e3669ad8810": "Übernehmen",
   "cf96fff9177f91b2": [
     "Wer ",

@@ -2287,12 +2287,14 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         const { createdAt: _date, ...settings } = fixture(3);
         assert.deepStrictEqual(
           {
-            ...shown,
+            permissions: shown.permissions,
+            mergesAlone: shown.mergesAlone,
             projects: [...shown.projects],
             skills: [...shown.skills],
           },
           settings,
         );
+        assert.deepStrictEqual([shown.model, shown.effort], [null, null]);
         const bots = yield* Bots.Bots;
         const file = path.join(base, "bots", "bot3", "bot.json");
         yield* fs.writeFileString(
@@ -2300,12 +2302,13 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           JSON.stringify({ ...JSON.parse(botJson(3)), permissions: "auto" }),
         );
         assert.strictEqual(
-          (yield* bots.update({ id: "bot3" as BotId, takeOldSettings: shown }).pipe(Effect.flip))
-            ._tag,
-          "BotFileInvalidError",
+          (yield* bots
+            .update({ id: "bot3" as BotId, takeOldSettings: shown.hash })
+            .pipe(Effect.flip))._tag,
+          "BotSettingsDecisionError",
         );
         yield* fs.writeFileString(file, botJson(3));
-        yield* bots.update({ id: "bot3" as BotId, takeOldSettings: shown });
+        yield* bots.update({ id: "bot3" as BotId, takeOldSettings: shown.hash });
         return yield* look;
       }).pipe(Effect.provide(start));
       assert.deepStrictEqual(third.list.broken, []);
@@ -2454,12 +2457,15 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-choice-" });
+      // A home of its own: a new skill is shared there.
       const start = Bots.layer.pipe(
         Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+        Layer.provide(Layer.succeed(HostProcess.HomeDirectory, path.join(base, "home"))),
+        Layer.provide(Layer.succeed(HostProcess.Environment, {})),
       );
       const settingsDir = path.join(base, "userdata", "bot-settings");
       const marker = path.join(settingsDir, ".imported-from-bot-json");
-      for (const id of ["arthur", "thomas", "zoe"]) {
+      for (const id of ["arthur", "max", "thomas", "zoe"]) {
         yield* fs.makeDirectory(path.join(base, "bots", id, "skills"), { recursive: true });
         yield* fs.writeFileString(
           path.join(base, "bots", id, "bot.json"),
@@ -2485,10 +2491,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       yield* fs.makeDirectory(locked);
       yield* fs.chmod(locked, 0o555);
       yield* Effect.addFinalizer(() => fs.chmod(locked, 0o755).pipe(Effect.ignore));
-      yield* fs.symlink(
-        path.join(locked, "sub", "thomas.json"),
-        path.join(settingsDir, "thomas.json"),
-      );
+      for (const id of ["max", "thomas"]) {
+        yield* fs.symlink(
+          path.join(locked, "sub", `${id}.json`),
+          path.join(settingsDir, `${id}.json`),
+        );
+      }
       yield* Effect.gen(function* () {
         const bots = yield* Bots.Bots;
         // Thomas, still to take with the same old settings, gets a skill he already had.
@@ -2511,6 +2519,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           pending: [
             { id: "arthur", hash: "older" },
             { id: "zoe", hash: "older" },
+            ...JSON.parse(yield* fs.readFileString(marker)).pending,
           ],
         }),
       );
@@ -2521,19 +2530,34 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         // A change, or a skill, does not choose for the person.
         assert.strictEqual(
           (yield* bots.update({ id: arthur.id, permissions: "auto" }).pipe(Effect.flip))._tag,
-          "BotFileInvalidError",
+          "BotSettingsDecisionError",
         );
         assert.strictEqual(
           (yield* bots
             .createSkill({ id: arthur.id, name: "notes" as BotSkillName, description: "" })
             .pipe(Effect.flip))._tag,
-          "BotFileInvalidError",
+          "BotSettingsDecisionError",
         );
+        // A new skill for several bots goes to those who can take it, and names the one waiting.
+        const saved = yield* bots.saveSkill({
+          name: BotSkillName.make("standup"),
+          description: "Sums up the day.",
+          files: [{ path: "SKILL.md", content: "# Standup" }],
+          target: { kind: "new", botIds: [arthur.id, "thomas" as BotId] },
+          projectRoots: [],
+        });
+        assert.deepStrictEqual(saved.waiting, [{ id: arthur.id, name: "arthur" }]);
+        assert.include((yield* bots.get("thomas" as BotId)).skills, "standup");
         // Starting over keeps the change on cautious settings.
         const fresh = yield* bots.update({ id: arthur.id, permissions: "auto", startOver: true });
         assert.include(fresh, { permissions: "auto", mergesAlone: false });
         assert.isUndefined(fresh.settingsNotice);
         assert.deepStrictEqual(fresh.projects, []);
+        // Starting over never takes old settings, even unchanged ones.
+        yield* fs.remove(path.join(settingsDir, "max.json"));
+        const max = yield* bots.update({ id: "max" as BotId, startOver: true });
+        assert.include(max, { permissions: "approval-required", mergesAlone: false });
+        assert.deepStrictEqual(max.skills, []);
         // Deleting Zoe takes her off the bots still to take.
         yield* bots.remove("zoe" as BotId);
       }).pipe(Effect.provide(start));

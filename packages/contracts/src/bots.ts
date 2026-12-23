@@ -126,6 +126,10 @@ export const BotOldSettings = Schema.Struct({
   mergesAlone: Schema.Boolean,
   projects: Schema.Array(ProjectId),
   skills: Schema.Array(TrimmedNonEmptyString),
+  model: Schema.NullOr(BotModel),
+  effort: Schema.NullOr(TrimmedNonEmptyString),
+  /** Of every setting taking them gives, creation date included: sent back to take them. */
+  hash: Schema.String,
 });
 export type BotOldSettings = typeof BotOldSettings.Type;
 
@@ -213,10 +217,10 @@ export const BotUpdateInput = Schema.Struct({
   addSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   removeSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   /**
-   * The person takes the old settings of a bot's `bot.json` that changed since Yunoo tried, as
-   * they were shown: refused if they changed again since.
+   * The person takes the old settings of a bot's `bot.json` that changed since Yunoo tried, by
+   * the hash they were shown with: refused if they changed again since.
    */
-  takeOldSettings: Schema.optionalKey(BotOldSettings),
+  takeOldSettings: Schema.optionalKey(Schema.String),
   /** The person sets up a bot whose old settings changed without them, from scratch. */
   startOver: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -309,6 +313,13 @@ export const SkillReadInput = Schema.Struct({
   path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
 });
 export type SkillReadInput = typeof SkillReadInput.Type;
+
+/** A saved skill, and the bots it could not go to yet: they wait for a choice about old settings. */
+export const SkillSaveResult = Schema.Struct({
+  ...SkillReadInput.fields,
+  waiting: Schema.Array(Schema.Struct({ id: BotId, name: BotName })),
+});
+export type SkillSaveResult = typeof SkillSaveResult.Type;
 
 /** The SKILL.md text, cut past a limit; `files` are paths inside the skill folder, `/`-separated. */
 export const SkillContent = Schema.Struct({
@@ -522,6 +533,22 @@ export class BotFileInvalidError extends Schema.TaggedError<BotFileInvalidError>
   }
 }
 
+/** A bot whose old settings changed without the person waits for their choice about them. */
+export class BotSettingsDecisionError extends Schema.TaggedError<BotSettingsDecisionError>()(
+  "BotSettingsDecisionError",
+  {
+    id: Schema.String,
+    botName: Schema.String,
+    reason: Schema.Literals(["undecided", "changed-again"]),
+  },
+) {
+  override get message(): string {
+    return this.reason === "undecided"
+      ? `${this.botName} waits for your choice: take their old settings or start over.`
+      : `${this.botName}'s old settings changed again since you saw them. Look at them again.`;
+  }
+}
+
 export class BotPictureRejectedError extends Schema.TaggedError<BotPictureRejectedError>()(
   "BotPictureRejectedError",
   { reason: Schema.Literals(["too-large", "unsupported-format"]) },
@@ -615,6 +642,7 @@ export const BotError = Schema.Union([
   SkillDraftThreadError,
   BotNotFoundError,
   BotFileInvalidError,
+  BotSettingsDecisionError,
   BotPictureRejectedError,
   BotSkillRejectedError,
   BotStorageError,
