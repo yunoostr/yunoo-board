@@ -3,6 +3,7 @@ import type { ExpoConfig } from "expo/config";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { CHANNEL_ICONS } from "../../scripts/lib/channel-icons.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import themeVariables from "./generated-uniwind-default-theme-variables.json";
 import { version } from "./package.json";
 
 type AppVariant = "development" | "preview" | "production";
@@ -392,9 +393,10 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        backgroundColor: "#ffffff",
+        // The app's first frame paints this screen color, so the launch shows no flash.
+        backgroundColor: themeVariables.light["--color-screen"],
         dark: {
-          backgroundColor: "#0a0a0a",
+          backgroundColor: themeVariables.dark["--color-screen"],
         },
       },
     ],

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { BUILT_IN_THEMES as SHARED_BUILT_IN_THEMES } from "@yunoo/shared/themePalettes";
+import { BUILT_IN_THEME_SOURCES } from "@yunoo/shared/themePalettes";
 import { converter } from "culori/fn";
 
 import {
@@ -408,11 +408,11 @@ describe("built-in palettes", () => {
     },
   );
 
-  // The shared palettes, as the mobile app paints them, against what this client paints.
+  // The palettes as written, against what every client paints.
   const sharedDark = BUILT_IN_THEMES.map((theme, index) => ({
     name: theme.id,
     colors: getThemeColorsForMode(theme, "dark")!,
-    shared: getThemeColorsForMode(SHARED_BUILT_IN_THEMES[index]!, "dark")!,
+    shared: getThemeColorsForMode(BUILT_IN_THEME_SOURCES[index]!, "dark")!,
   }));
 
   it.each(sharedDark)(

@@ -1,3 +1,14 @@
+import {
+  formatOklchThemeColor,
+  solveOklchLightness,
+  themeContrastRatio,
+  themeOklchToRgb,
+  themeRelativeLuminance,
+  themeRgbToHexColor,
+  themeRgbToOklch,
+  type ThemeOklch,
+} from "./themeColorMath.ts";
+
 export const BUILT_IN_THEME_IDS = ["yunoo-chat", "grove", "ocean", "ember", "iris"] as const;
 
 export const MOBILE_DEFAULT_THEME_ID = "yunoo";
@@ -115,59 +126,59 @@ export const YUNOO_LIGHT_THEME_COLORS: ThemeColors = {
   searchMatchForeground: "#21180a",
   searchMatchActiveBackground: "#eea52b",
   searchMatchActiveForeground: "#21180a",
-  canvas: "#fcfcfc",
-  chrome: "#fcfcfc",
-  toolbar: "#fcfcfc",
-  toolbarForeground: "#27272a",
-  toolbarBorder: "#e4e4e7",
+  canvas: "#ffffff",
+  chrome: "#ffffff",
+  toolbar: "#ffffff",
+  toolbarForeground: "#18181c",
+  toolbarBorder: "#d2d2d9",
   toolbarControl: "#ffffff",
-  toolbarControlForeground: "#27272a",
-  toolbarControlHover: "#f4f4f5",
-  surface: "#ffffff",
-  surfaceRaised: "#fcfcfc",
+  toolbarControlForeground: "#18181c",
+  toolbarControlHover: "#f3f3f4",
+  surface: "#f5f5f7",
+  surfaceRaised: "#f5f5f7",
   surfaceOverlay: "#ffffff",
-  text: "#27272a",
-  textMuted: "#71717b",
-  border: "#e4e4e7",
-  input: "#d4d4d8",
-  focus: "#1b4ed8",
-  accent: "#1b4ed8",
+  text: "#18181c",
+  textMuted: "#5c5d66",
+  border: "#d2d2d9",
+  input: "#d2d2d9",
+  focus: "#2a5cda",
+  accent: "#2a5cda",
   accentForeground: "#ffffff",
-  secondary: "#fafafa",
-  secondaryForeground: "#27272a",
-  muted: "#fafafa",
-  mutedForeground: "#71717b",
-  placeholder: "#71717b",
-  secondaryLabel: "#71717b",
-  iconMuted: "#71717b",
+  secondary: "#f5f5f7",
+  secondaryForeground: "#18181c",
+  muted: "#f5f5f7",
+  mutedForeground: "#5c5d66",
+  placeholder: "#63646d",
+  secondaryLabel: "#63646d",
+  iconMuted: "#63646d",
   error: "#fb2c36",
   errorForeground: "#c10007",
   errorSurface: "#fcebec",
   warning: "#fe9a00",
-  warningForeground: "#bb4d00",
+  warningForeground: "#92400e",
   warningSurface: "#fcf4e8",
-  update: "#1b4ed8",
-  updateForeground: "#1b4ed8",
+  update: "#2a5cda",
+  updateForeground: "#2a5cda",
   updateSurface: "#e0e6f7",
-  accentSurface: "#f4f4f5",
-  accentSurfaceForeground: "#18181b",
-  messageSurface: "#f4f4f5",
-  messageForeground: "#27272a",
-  messageAction: "#1b4ed8",
+  accentSurface: "#f3f3f4",
+  accentSurfaceForeground: "#18181c",
+  messageSurface: "#ececf0",
+  messageForeground: "#18181c",
+  messageAction: "#2a5cda",
   messageActionForeground: "#ffffff",
-  messageActionHover: "#3160db",
+  messageActionHover: "#3f6cde",
   codeBackground: "#ffffff",
-  codeForeground: "#27272a",
-  sidebar: "#fafafa",
-  sidebarForeground: "#27272a",
-  sidebarMutedForeground: "#71717b",
-  sidebarControlSurface: "#f4f4f5",
-  sidebarRowHover: "#fcfcfc",
+  codeForeground: "#18181c",
+  sidebar: "#efeff2",
+  sidebarForeground: "#18181c",
+  sidebarMutedForeground: "#5c5d66",
+  sidebarControlSurface: "#e3e3e8",
+  sidebarRowHover: "#e4e4e8",
   sidebarRowActive: "#ffffff",
   sidebarRowSelected: "#ffffff",
-  sidebarBorder: "#e4e4e7",
-  terminalBackground: "#fcfcfc",
-  terminalForeground: "#27272a",
+  sidebarBorder: "#e3e3e8",
+  terminalBackground: "#ffffff",
+  terminalForeground: "#18181c",
   terminalCursor: "#26384e",
   terminalSelection: "#d0d6dd",
   terminalScrollbar: "#d6d6d6",
@@ -179,66 +190,67 @@ export const YUNOO_DARK_THEME_COLORS: ThemeColors = {
   searchMatchForeground: "#f5f5f5",
   searchMatchActiveBackground: "#eea52b",
   searchMatchActiveForeground: "#21180a",
-  canvas: "#0a0a0a",
-  chrome: "#0a0a0a",
-  toolbar: "#0a0a0a",
-  toolbarForeground: "#f5f5f5",
-  toolbarBorder: "#191919",
-  toolbarControl: "#111111",
-  toolbarControlForeground: "#f5f5f5",
-  toolbarControlHover: "#141414",
-  surface: "#111111",
-  surfaceRaised: "#111111",
-  surfaceOverlay: "#111111",
-  text: "#f5f5f5",
-  textMuted: "#818181",
-  border: "#191919",
-  input: "#1e1e1e",
-  focus: "#346bf1",
-  accent: "#346bf1",
+  canvas: "#212226",
+  chrome: "#212226",
+  toolbar: "#212226",
+  toolbarForeground: "#ececf0",
+  toolbarBorder: "#3c3d40",
+  toolbarControl: "#2f3036",
+  toolbarControlForeground: "#ececf0",
+  toolbarControlHover: "#2c2d31",
+  surface: "#2a2b30",
+  surfaceRaised: "#2a2b30",
+  surfaceOverlay: "#2f3036",
+  text: "#ececf0",
+  textMuted: "#a3a4ad",
+  border: "#3c3d40",
+  input: "#3c3d40",
+  focus: "#3266e4",
+  accent: "#3266e4",
   accentForeground: "#ffffff",
-  secondary: "#111111",
-  secondaryForeground: "#f5f5f5",
-  muted: "#111111",
-  mutedForeground: "#818181",
-  placeholder: "#818181",
-  secondaryLabel: "#818181",
-  iconMuted: "#818181",
+  secondary: "#2a2b30",
+  secondaryForeground: "#ececf0",
+  muted: "#2a2b30",
+  mutedForeground: "#a3a4ad",
+  placeholder: "#9a9ba5",
+  secondaryLabel: "#9a9ba5",
+  iconMuted: "#9a9ba5",
   error: "#fb414a",
   errorForeground: "#ff6467",
   errorSurface: "#301214",
   warning: "#fe9a00",
   warningForeground: "#ffb900",
   warningSurface: "#312108",
-  update: "#346bf1",
+  update: "#3266e4",
   updateForeground: "#51a2ff",
   updateSurface: "#121b34",
-  accentSurface: "#141414",
-  accentSurfaceForeground: "#f5f5f5",
-  messageSurface: "#141414",
-  messageForeground: "#f5f5f5",
-  messageAction: "#346bf1",
+  accentSurface: "#2c2d31",
+  accentSurfaceForeground: "#ececf0",
+  messageSurface: "#303137",
+  messageForeground: "#ececf0",
+  messageAction: "#3266e4",
   messageActionForeground: "#ffffff",
-  messageActionHover: "#3061d9",
-  codeBackground: "#111111",
-  codeForeground: "#f5f5f5",
-  sidebar: "#000000",
-  sidebarForeground: "#f1f3f7",
-  sidebarMutedForeground: "#a3a3a3",
-  sidebarControlSurface: "#0a0a0a",
-  sidebarRowHover: "#131313",
-  sidebarRowActive: "#1a1b1b",
-  sidebarRowSelected: "#111111",
-  sidebarBorder: "#141414",
-  terminalBackground: "#0a0a0a",
-  terminalForeground: "#f5f5f5",
+  messageActionHover: "#305fd1",
+  codeBackground: "#212226",
+  codeForeground: "#ececf0",
+  sidebar: "#18191c",
+  sidebarForeground: "#ececf0",
+  sidebarMutedForeground: "#a3a4ad",
+  sidebarControlSurface: "#141518",
+  sidebarRowHover: "#242527",
+  sidebarRowActive: "#212226",
+  sidebarRowSelected: "#212226",
+  sidebarBorder: "#28292c",
+  terminalBackground: "#212226",
+  terminalForeground: "#ececf0",
   terminalCursor: "#b4cbff",
   terminalSelection: "#343a47",
   terminalScrollbar: "#222222",
   terminalScrollbarHover: "#363636",
 };
 
-export const YUNOO_CHAT_THEME: ThemeDefinition = {
+/** The Chat palette as written. Saved custom themes fill missing roles from it. */
+export const YUNOO_CHAT_SOURCE: ThemeDefinition = {
   id: "yunoo-chat",
   label: "Chat",
   appearance: "light",
@@ -373,7 +385,7 @@ export const YUNOO_CHAT_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const GROVE_THEME: ThemeDefinition = {
+const GROVE_SOURCE: ThemeDefinition = {
   id: "grove",
   label: "Grove",
   appearance: "light",
@@ -489,13 +501,13 @@ export const GROVE_THEME: ThemeDefinition = {
       searchMatchForeground: "oklch(0.970151 0 0)",
       searchMatchActiveBackground: "oklch(0.774202 0.151946 74.331)",
       searchMatchActiveForeground: "oklch(0.216164 0.028283 77.423)",
-      sidebar: "oklch(0.309925 0.032827 160.944)",
+      sidebar: "oklch(0.221865 0.032827 160.944)",
       sidebarForeground: "oklch(0.990339 0.008411 325.64)",
       sidebarMutedForeground: "oklch(0.711387 0.007643 175.89)",
-      sidebarControlSurface: "oklch(0.432727 0.024549 163.654)",
-      sidebarRowHover: "oklch(0.374959 0.047124 159.686)",
-      sidebarRowActive: "oklch(0.41688 0.056069 159.165)",
-      sidebarRowSelected: "oklch(0.437466 0.060406 158.958)",
+      sidebarControlSurface: "oklch(0.344667 0.024549 163.654)",
+      sidebarRowHover: "oklch(0.286899 0.047124 159.686)",
+      sidebarRowActive: "oklch(0.32882 0.056069 159.165)",
+      sidebarRowSelected: "oklch(0.349406 0.060406 158.958)",
       sidebarBorder: "oklch(0.569253 0.015933 167.062)",
       terminalBackground: "oklch(0.260865 0.02152 162.75)",
       terminalForeground: "oklch(0.990339 0.008411 325.64)",
@@ -508,7 +520,7 @@ export const GROVE_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const OCEAN_THEME: ThemeDefinition = {
+const OCEAN_SOURCE: ThemeDefinition = {
   id: "ocean",
   label: "Ocean",
   appearance: "light",
@@ -624,13 +636,13 @@ export const OCEAN_THEME: ThemeDefinition = {
       searchMatchForeground: "oklch(0.970151 0 0)",
       searchMatchActiveBackground: "oklch(0.774202 0.151946 74.331)",
       searchMatchActiveForeground: "oklch(0.216164 0.028283 77.423)",
-      sidebar: "oklch(0.290387 0.032043 247.274)",
+      sidebar: "oklch(0.203641 0.032043 247.274)",
       sidebarForeground: "oklch(0.990339 0.008411 325.64)",
       sidebarMutedForeground: "oklch(0.69099 0.01395 266.424)",
-      sidebarControlSurface: "oklch(0.417822 0.02535 250.162)",
-      sidebarRowHover: "oklch(0.353381 0.042285 245.043)",
-      sidebarRowActive: "oklch(0.393878 0.048778 244.179)",
-      sidebarRowSelected: "oklch(0.413744 0.051943 243.848)",
+      sidebarControlSurface: "oklch(0.331076 0.02535 250.162)",
+      sidebarRowHover: "oklch(0.266635 0.042285 245.043)",
+      sidebarRowActive: "oklch(0.307132 0.048778 244.179)",
+      sidebarRowSelected: "oklch(0.326998 0.051943 243.848)",
       sidebarBorder: "oklch(0.55859 0.019001 256.223)",
       terminalBackground: "oklch(0.242641 0.024125 250.573)",
       terminalForeground: "oklch(0.990339 0.008411 325.64)",
@@ -643,7 +655,7 @@ export const OCEAN_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const EMBER_THEME: ThemeDefinition = {
+const EMBER_SOURCE: ThemeDefinition = {
   id: "ember",
   label: "Ember",
   appearance: "light",
@@ -759,13 +771,13 @@ export const EMBER_THEME: ThemeDefinition = {
       searchMatchForeground: "oklch(0.970151 0 0)",
       searchMatchActiveBackground: "oklch(0.774202 0.151946 74.331)",
       searchMatchActiveForeground: "oklch(0.216164 0.028283 77.423)",
-      sidebar: "oklch(0.293349 0.029554 46.882)",
+      sidebar: "oklch(0.206899 0.029554 46.882)",
       sidebarForeground: "oklch(0.990339 0.008411 325.64)",
       sidebarMutedForeground: "oklch(0.691874 0.012538 24.638)",
-      sidebarControlSurface: "oklch(0.420227 0.022893 43.226)",
-      sidebarRowHover: "oklch(0.356163 0.042933 49.385)",
-      sidebarRowActive: "oklch(0.396617 0.051353 50.201)",
-      sidebarRowSelected: "oklch(0.416477 0.055442 50.489)",
+      sidebarControlSurface: "oklch(0.333777 0.022893 43.226)",
+      sidebarRowHover: "oklch(0.269713 0.042933 49.385)",
+      sidebarRowActive: "oklch(0.310167 0.051353 50.201)",
+      sidebarRowSelected: "oklch(0.330027 0.055442 50.489)",
       sidebarBorder: "oklch(0.560372 0.016998 36.179)",
       terminalBackground: "oklch(0.245899 0.019144 42.044)",
       terminalForeground: "oklch(0.990339 0.008411 325.64)",
@@ -778,7 +790,7 @@ export const EMBER_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const IRIS_THEME: ThemeDefinition = {
+const IRIS_SOURCE: ThemeDefinition = {
   id: "iris",
   label: "Iris",
   appearance: "light",
@@ -894,13 +906,13 @@ export const IRIS_THEME: ThemeDefinition = {
       searchMatchForeground: "oklch(0.970151 0 0)",
       searchMatchActiveBackground: "oklch(0.774202 0.151946 74.331)",
       searchMatchActiveForeground: "oklch(0.216164 0.028283 77.423)",
-      sidebar: "oklch(0.266743 0.044689 294.138)",
+      sidebar: "oklch(0.186975 0.044689 294.138)",
       sidebarForeground: "oklch(0.990339 0.008411 325.64)",
       sidebarMutedForeground: "oklch(0.668773 0.021522 302.949)",
-      sidebarControlSurface: "oklch(0.399977 0.035678 297.031)",
-      sidebarRowHover: "oklch(0.320808 0.062152 294.23)",
-      sidebarRowActive: "oklch(0.355677 0.073167 294.217)",
-      sidebarRowSelected: "oklch(0.372806 0.078525 294.203)",
+      sidebarControlSurface: "oklch(0.320209 0.035678 297.031)",
+      sidebarRowHover: "oklch(0.24104 0.062152 294.23)",
+      sidebarRowActive: "oklch(0.275909 0.073167 294.217)",
+      sidebarRowSelected: "oklch(0.293038 0.078525 294.203)",
       sidebarBorder: "oklch(0.545895 0.027522 299.871)",
       terminalBackground: "oklch(0.225975 0.031062 293.741)",
       terminalForeground: "oklch(0.990339 0.008411 325.64)",
@@ -913,14 +925,6 @@ export const IRIS_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
-export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
-  YUNOO_CHAT_THEME,
-  GROVE_THEME,
-  OCEAN_THEME,
-  EMBER_THEME,
-  IRIS_THEME,
-];
-
 export function getThemeColorsForAppearance(
   theme: ThemeDefinition,
   appearance: ThemeAppearance,
@@ -928,3 +932,205 @@ export function getThemeColorsForAppearance(
   if (theme.appearance === appearance) return theme.colors;
   return theme.variants?.[appearance] ?? null;
 }
+
+/** Text aims a little above 4.5:1 so storing a color in 8 bits never drops it under AA. */
+export const TEXT_CONTRAST_TARGET = 4.55;
+
+// ponytail: palettes are written in hex or OKLCH only; the web editor parses any CSS color.
+function parseThemeColor(value: string): { color: ThemeOklch; alpha: number } | null {
+  const oklch = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+(-?[\d.]+)\s*\)$/.exec(value);
+  if (oklch) {
+    return { color: { L: Number(oklch[1]), C: Number(oklch[2]), h: Number(oklch[3]) }, alpha: 1 };
+  }
+  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(value);
+  if (!hex) return null;
+  const [r, g, b] = [hex[1]!, hex[2]!, hex[3]!].map((channel) => Number.parseInt(channel, 16));
+  return { color: themeRgbToOklch({ r: r!, g: g!, b: b! }), alpha: 1 };
+}
+
+/** Moves only the lightness of `color` until it reaches `minContrast` on `surface`. */
+function readableThemeColorOn(color: string, surface: string, minContrast: number): string {
+  const parsedColor = parseThemeColor(color);
+  const parsedSurface = parseThemeColor(surface);
+  if (!parsedColor || !parsedSurface) return color;
+  const surfaceRgb = themeOklchToRgb(parsedSurface.color);
+  if (themeContrastRatio(themeOklchToRgb(parsedColor.color), surfaceRgb) >= minContrast) {
+    return color;
+  }
+  const direction = themeRelativeLuminance(surfaceRgb) < 0.179 ? "lighter" : "darker";
+  const solved = solveOklchLightness(parsedColor.color, [surfaceRgb], minContrast, direction);
+  // The 8-bit color the solver measured: the unrounded OKLCH can round just under the target.
+  return themeRgbToHexColor(themeOklchToRgb(solved));
+}
+
+const CONTENT_SURFACES: ReadonlyArray<ThemeColorRole> = [
+  "canvas",
+  "surface",
+  "surfaceRaised",
+  "surfaceOverlay",
+  "secondary",
+  "muted",
+  "accentSurface",
+];
+const SIDEBAR_SURFACES: ReadonlyArray<ThemeColorRole> = [
+  "sidebar",
+  "sidebarRowHover",
+  "sidebarRowActive",
+  "sidebarRowSelected",
+  "sidebarControlSurface",
+];
+
+/** Each text role and the surfaces it is read on. */
+export const THEME_TEXT_SURFACES: ReadonlyArray<
+  readonly [ThemeColorRole, ReadonlyArray<ThemeColorRole>]
+> = [
+  ...(
+    [
+      "text",
+      "textMuted",
+      "placeholder",
+      "secondaryLabel",
+      "mutedForeground",
+      "errorForeground",
+      "warningForeground",
+    ] as const
+  ).map((role) => [role, CONTENT_SURFACES] as const),
+  ["secondaryForeground", ["muted", "secondary"]],
+  ["updateForeground", ["muted", "secondary"]],
+  // Only the message itself is shown in the bubble; its links are solved below.
+  ["messageForeground", ["messageSurface"]],
+  ["sidebarForeground", SIDEBAR_SURFACES],
+  ["sidebarMutedForeground", SIDEBAR_SURFACES],
+];
+
+/** Moves each text role just far enough in lightness to pass AA on every surface it is read on. */
+function withReadableText(colors: ThemeColors): ThemeColors {
+  const readable: Record<ThemeColorRole, string> = { ...colors };
+  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
+    readable[role] = surfaces.reduce(
+      (color, surface) => readableThemeColorOn(color, colors[surface], TEXT_CONTRAST_TARGET),
+      colors[role],
+    );
+  }
+  return readable;
+}
+
+// Ardoise's steps in OKLCH lightness: cards sit 0.035 above the chat, menus 0.02 above cards,
+// and the hover tone 0.02 above menus so a highlighted menu item still shows.
+const DARK_CARD_STEP = 0.035;
+const DARK_MENU_STEP = 0.02;
+
+function withLightnessAtLeast(color: string, lightness: number): string {
+  const parsed = parseThemeColor(color);
+  if (!parsed || parsed.color.L >= lightness) return color;
+  return formatOklchThemeColor({ ...parsed.color, L: lightness }, parsed.alpha);
+}
+
+/** In dark, cards, menus and the hover tone never sit below the chat: no black card on gray. */
+function withRaisedDarkSurfaces(colors: ThemeColors): ThemeColors {
+  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
+  const surfaceRaised = withLightnessAtLeast(
+    colors.surfaceRaised,
+    canvasLightness + DARK_CARD_STEP,
+  );
+  const cardLightness = parseThemeColor(surfaceRaised)?.color.L ?? 0;
+  const surfaceOverlay = withLightnessAtLeast(
+    colors.surfaceOverlay,
+    cardLightness + DARK_MENU_STEP,
+  );
+  const menuLightness = parseThemeColor(surfaceOverlay)?.color.L ?? 0;
+  return {
+    ...colors,
+    surface: withLightnessAtLeast(colors.surface, canvasLightness + DARK_CARD_STEP),
+    surfaceRaised,
+    surfaceOverlay,
+    accentSurface: withLightnessAtLeast(colors.accentSurface, menuLightness + DARK_MENU_STEP),
+  };
+}
+
+const STATUS_TEXT_ROLES: ReadonlySet<ThemeColorRole> = new Set([
+  "errorForeground",
+  "warningForeground",
+]);
+const DARK_ELEVATED_SURFACES: ReadonlyArray<ThemeColorRole> = CONTENT_SURFACES.filter(
+  (role) => role !== "canvas",
+);
+
+/**
+ * Error and warning text keep their color: a red lightened to pass on a light card turns pink.
+ * In dark, the surfaces above the chat move closer to it instead, all by the same ratio so cards,
+ * menus and the bubble keep their order, just enough for that text to pass.
+ */
+function withStatusReadableDarkSurfaces(colors: ThemeColors): ThemeColors {
+  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
+  let ratio = 1;
+  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
+    const text = STATUS_TEXT_ROLES.has(role) ? parseThemeColor(colors[role]) : null;
+    if (!text) continue;
+    const textRgb = themeOklchToRgb(text.color);
+    for (const surfaceRole of surfaces) {
+      // The hover tone moves with the stack but does not set it: it ends a step above menus.
+      if (surfaceRole === "accentSurface") continue;
+      const surface = parseThemeColor(colors[surfaceRole])?.color;
+      if (!surface || surface.L <= canvasLightness) continue;
+      const surfaceRgb = themeOklchToRgb(surface);
+      if (
+        themeRelativeLuminance(surfaceRgb) >= themeRelativeLuminance(textRgb) ||
+        themeContrastRatio(textRgb, surfaceRgb) >= TEXT_CONTRAST_TARGET
+      ) {
+        continue;
+      }
+      const solved = solveOklchLightness(surface, [textRgb], TEXT_CONTRAST_TARGET, "darker");
+      ratio = Math.min(ratio, (solved.L - canvasLightness) / (surface.L - canvasLightness));
+    }
+  }
+  if (ratio >= 1) return colors;
+  const moved: Record<ThemeColorRole, string> = { ...colors };
+  for (const role of DARK_ELEVATED_SURFACES) {
+    const surface = parseThemeColor(colors[role]);
+    if (!surface || surface.color.L <= canvasLightness) continue;
+    const lightness = canvasLightness + (surface.color.L - canvasLightness) * Math.max(0, ratio);
+    moved[role] = formatOklchThemeColor({ ...surface.color, L: lightness }, surface.alpha);
+  }
+  return moved;
+}
+
+/**
+ * A palette as every client paints it: readable text, and in dark cards and menus above the chat.
+ */
+function readableTheme(theme: ThemeDefinition): ThemeDefinition {
+  const dark = theme.variants?.dark;
+  return {
+    ...theme,
+    colors: withReadableText(theme.colors),
+    variants: {
+      ...theme.variants,
+      ...(dark
+        ? { dark: withReadableText(withRaisedDarkSurfaces(withStatusReadableDarkSurfaces(dark))) }
+        : {}),
+    },
+  };
+}
+
+/** The built-in palettes as written, before `readableTheme`. */
+export const BUILT_IN_THEME_SOURCES: ReadonlyArray<ThemeDefinition> = [
+  YUNOO_CHAT_SOURCE,
+  GROVE_SOURCE,
+  OCEAN_SOURCE,
+  EMBER_SOURCE,
+  IRIS_SOURCE,
+];
+
+export const YUNOO_CHAT_THEME = readableTheme(YUNOO_CHAT_SOURCE);
+export const GROVE_THEME = readableTheme(GROVE_SOURCE);
+export const OCEAN_THEME = readableTheme(OCEAN_SOURCE);
+export const EMBER_THEME = readableTheme(EMBER_SOURCE);
+export const IRIS_THEME = readableTheme(IRIS_SOURCE);
+
+export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
+  YUNOO_CHAT_THEME,
+  GROVE_THEME,
+  OCEAN_THEME,
+  EMBER_THEME,
+  IRIS_THEME,
+];
