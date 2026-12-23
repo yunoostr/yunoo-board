@@ -215,10 +215,14 @@ export const fakeTracker = () => {
       )
       .toSorted((left, right) => right[by].localeCompare(left[by]));
   };
-  const pullRequestsFor = (query: PullRequestQuery) =>
-    pullRequests
+  const pullRequestsFor = (query: PullRequestQuery) => {
+    const by = query.sort === "created" ? "createdAt" : "updatedAt";
+    return pullRequests
       .filter((pullRequest) => pullRequest.projectId === query.project)
-      .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+      .toSorted((left, right) => right[by].localeCompare(left[by]));
+  };
+  /** What the services can list newest created first; a create that fails before it writes. */
+  const can = { issuesByCreation: true, pullRequestsByCreation: true, create: true };
   const listed = (what: string) =>
     Effect.suspend(() => {
       listings.push(what);
@@ -235,6 +239,7 @@ export const fakeTracker = () => {
         Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query).entries),
       listPage: (query) =>
         Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query)),
+      listsByCreation: () => Effect.sync(() => can.issuesByCreation),
       read: (address) =>
         Effect.suspend(() => {
           const issue = issueAt(address);
@@ -260,6 +265,7 @@ export const fakeTracker = () => {
       setState: (_address, state) => Effect.sync(() => void states.push(state)),
       create: (input) =>
         Effect.gen(function* () {
+          if (!can.create) return yield* new WorkflowForgeError({ reason: "The tracker refused." });
           const key = String(100 + issues.length);
           const issue = issueOf({
             key,
@@ -280,8 +286,13 @@ export const fakeTracker = () => {
           listed(`pullRequests:${query.project}`),
           paged(pullRequestsFor(query), query).entries,
         ),
+      // By creation, as the hosts do: one page, nothing past it.
       listPage: (query) =>
-        Effect.as(listed(`pullRequests:${query.project}`), paged(pullRequestsFor(query), query)),
+        Effect.as(listed(`pullRequests:${query.project}`), {
+          ...paged(pullRequestsFor(query), query),
+          ...(query.sort === "created" ? { cursors: undefined } : {}),
+        }),
+      listsByCreation: () => Effect.sync(() => can.pullRequestsByCreation),
       read: (address) =>
         Effect.suspend(() => {
           const pullRequest = pullRequestAt(address);
@@ -335,6 +346,7 @@ export const fakeTracker = () => {
     states,
     merged,
     listings,
+    can,
     clock,
     cut,
     failing,

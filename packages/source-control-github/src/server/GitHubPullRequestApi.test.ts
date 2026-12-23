@@ -1538,6 +1538,34 @@ layer("GitHubPullRequestApi.layer", (it) => {
     }),
   );
 
+  it.effect(
+    "asks for the newest created first when told to, and the newest updated otherwise",
+    () =>
+      Effect.gen(function* () {
+        mockedExecute.mockImplementation((call) =>
+          Effect.succeed(
+            call.kind === "graphql" && call.operationName === "PullRequestList"
+              ? emptyList()
+              : emptySearch(),
+          ),
+        );
+        const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+
+        yield* cli.listPullRequests({
+          cwd: "/w",
+          repository: "acme/web",
+          host: "github.com",
+          state: "all",
+          involvement: "all",
+          viewer: "bilal",
+          limit: 10,
+          sort: "created",
+        });
+
+        expect(searchOfCall(0)).toBe("is:pr sort:created-desc repo:acme/web");
+      }),
+  );
+
   it.effect("carries on from the instant the last slice ended on", () =>
     Effect.gen(function* () {
       mockedExecute.mockReturnValue(Effect.succeed(output(pullRequests(3, 1))));

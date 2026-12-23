@@ -34,6 +34,7 @@ import {
   type PullRequestFileViewed,
   type PullRequestInvolvement,
   type PullRequestListFilters,
+  type PullRequestListSort,
   type PullRequestListState,
   type PullRequestMergeMethod,
   type PullRequestOmittedFileStat,
@@ -535,6 +536,8 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly query?: string | undefined;
       readonly cursor?: ProviderListCursor | undefined;
       readonly filters?: PullRequestListFilters | undefined;
+      /** `created` asks for a first page, newest created first. */
+      readonly sort?: PullRequestListSort | undefined;
     }) => Effect.Effect<GitHubPullRequestListBatch, GitHubPullRequestApiError>;
 
     readonly searchPullRequests: (input: {
@@ -1014,6 +1017,7 @@ function searchQuery(input: {
   readonly query?: string | undefined;
   readonly cursor?: Pick<ProviderListCursor, "updatedBefore"> | undefined;
   readonly filters?: PullRequestListFilters | undefined;
+  readonly sort?: PullRequestListSort | undefined;
 }): string | null {
   if (input.repositories.length === 0) return null;
   const repositories = input.repositories.map((repository) => repository.trim());
@@ -1029,7 +1033,7 @@ function searchQuery(input: {
     ...(query.length === 0 ? [] : [searchPhrase(query)]),
     ...(input.cursor === undefined ? [] : [`updated:<=${input.cursor.updatedBefore}`]),
     ...filterQualifiers(input.filters, input.viewer),
-    "sort:updated-desc",
+    input.sort === "created" ? "sort:created-desc" : "sort:updated-desc",
     ...repositories.map((repository) => `repo:${repository}`),
   ].join(" ");
 }

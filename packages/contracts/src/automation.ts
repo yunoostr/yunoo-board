@@ -369,6 +369,7 @@ const PROBLEM_CODES = [
   "unknownWorkflow",
   "needsTerminalAccess",
   "mergeNeedsApproval",
+  "cannotWatch",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -753,6 +754,11 @@ export const AutomationSummary = Schema.Struct({
   publishedVersion: Schema.NullOr(AutomationVersionNumber),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
+  /**
+   * False while it starts on new items and has not read its project yet: what comes in then
+   * starts nothing. Absent for other triggers, and from servers that predate it.
+   */
+  watching: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 

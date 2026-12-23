@@ -117,6 +117,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       publishedVersion: fields.publishedVersion,
       createdAt: fields.createdAt,
       updatedAt: fields.updatedAt,
+      watching: Schema.NullOr(Schema.Number),
     })),
   ),
 );
@@ -234,17 +235,27 @@ const make = Effect.gen(function* () {
       // A summary needs no graph: those are read one automation at a time.
       const rows = yield* sql`
         SELECT
-          automation_id AS "id",
-          name,
-          enabled,
-          published_version AS "publishedVersion",
-          created_at AS "createdAt",
-          updated_at AS "updatedAt"
-        FROM automations
-        ORDER BY created_at, automation_id
+          a.automation_id AS "id",
+          a.name,
+          a.enabled,
+          a.published_version AS "publishedVersion",
+          a.created_at AS "createdAt",
+          a.updated_at AS "updatedAt",
+          CASE
+            WHEN json_extract(v.graph_json, '$.trigger.type') IN ('issueOpened', 'pullRequestOpened')
+            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = a.automation_id)
+          END AS "watching"
+        FROM automations a
+        LEFT JOIN automation_versions v
+          ON v.automation_id = a.automation_id AND v.version = a.published_version
+        ORDER BY a.created_at, a.automation_id
       `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
       return {
-        automations: rows.map((row) => ({ ...row, enabled: row.enabled === 1 })),
+        automations: rows.map(({ watching, ...row }) => ({
+          ...row,
+          enabled: row.enabled === 1,
+          ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
+        })),
       };
     }).pipe(Effect.withSpan("Automations.list")),
 

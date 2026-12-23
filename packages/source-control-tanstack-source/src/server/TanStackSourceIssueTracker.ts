@@ -34,6 +34,8 @@ const CAPABILITIES: IssueCapabilities = {
   linkedPullRequests: true,
   events: true,
   search: true,
+  // Source lists in its own order: it takes no sort.
+  listsByCreation: false,
 };
 
 const OPEN: IssueState = { category: "open", name: "Open" };

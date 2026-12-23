@@ -19,6 +19,7 @@ import type {
   PullRequestInvolvement,
   PullRequestLabel,
   PullRequestListFilters,
+  PullRequestListSort,
   PullRequestListState,
   PullRequestMergeCapabilities,
   PullRequestMergeMethod,
@@ -397,6 +398,8 @@ export interface PullRequestProviderApi {
   readonly readsPublicHostWithoutCheckout?: boolean;
   /** Concurrent summary reads share requests, so callers may keep many in flight. */
   readonly batchesReads?: boolean;
+  /** Lists newest created first when asked: a first page, with no cursor past it. */
+  readonly listsByCreation?: boolean;
   /**
    * Absent means every host detected as this kind is read. A host it refuses is listed as one that
    * cannot be browsed here, and nothing is sent for it.
@@ -419,6 +422,8 @@ export interface PullRequestProviderApi {
       readonly cursor?: ProviderListCursor | undefined;
       /** The caller applies any filters the host ignores. */
       readonly filters?: PullRequestListFilters | undefined;
+      /** Absent or `updated` by default; `created` only where `listsByCreation`. */
+      readonly sort?: PullRequestListSort | undefined;
     },
   ) => Effect.Effect<ProviderChangeRequestPage, PullRequestProviderError>;
 

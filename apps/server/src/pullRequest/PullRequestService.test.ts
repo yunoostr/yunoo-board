@@ -1548,6 +1548,74 @@ it.effect("a listing narrowed to some projects is its own cache entry", () =>
   }),
 );
 
+it.effect(
+  "lists newest created first only where the host can, apart from the listing by update",
+  () =>
+    Effect.gen(function* () {
+      const asked: Array<string | undefined> = [];
+      const rows = [
+        { ...changeRequest(1, "2026-07-03T00:00:00Z"), createdAt: "2026-07-01T00:00:00Z" },
+        { ...changeRequest(2, "2026-07-02T00:00:00Z"), createdAt: "2026-07-02T00:00:00Z" },
+      ];
+      const listing = (sorts: boolean) =>
+        fakePullRequestProvider(SourceControlProviderKind.make(sorts ? "github" : "bitbucket"), {
+          ...(sorts ? { listsByCreation: true } : {}),
+          listChangeRequests: (input) =>
+            Effect.sync(() => {
+              asked.push(input.sort);
+              return { items: rows, truncated: false, continues: true };
+            }),
+        });
+      const service = yield* makeService({
+        projects: [
+          project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
+        ],
+        providers: [listing(true)],
+      });
+
+      // As a client that predates the order asks: by update, as before.
+      const updated = yield* service.list({ state: "open" });
+      assert.deepStrictEqual(asked, [undefined]);
+      assert.deepStrictEqual(
+        updated.entries.map((entry) => entry.number),
+        [1, 2],
+      );
+      // By creation is its own listing, read apart, and never handed the other one's rows.
+      const created = yield* service.list({ state: "open", sort: "created" });
+      assert.deepStrictEqual(asked, [undefined, "created"]);
+      assert.deepStrictEqual(
+        created.entries.map((entry) => entry.number),
+        [2, 1],
+      );
+      assert.deepStrictEqual(created.nextCursors, {});
+      yield* service.list({ state: "open" });
+      yield* service.list({ state: "open", sort: "created" });
+      assert.lengthOf(asked, 2);
+
+      // A host that cannot is not read some other way: it says so.
+      const unsorted = yield* makeService({
+        projects: [
+          project({
+            id: "p2",
+            title: "docs",
+            workspaceRoot: "/b",
+            repository: "acme/docs",
+            provider: "bitbucket",
+            host: "bitbucket.org",
+          }),
+        ],
+        providers: [listing(false)],
+      });
+      const refused = yield* unsorted.list({ state: "open", sort: "created" });
+      assert.deepStrictEqual(refused.entries, []);
+      assert.include(
+        refused.errors[0]?.message ?? "",
+        "cannot list pull requests newest created first",
+      );
+      assert.lengthOf(asked, 2);
+    }),
+);
+
 it.effect("a finished turn leaves another project's cached listing in place", () =>
   Effect.gen(function* () {
     const reads: string[] = [];

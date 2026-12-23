@@ -144,7 +144,7 @@ export class AutomationInbox extends Context.Service<
       step: string,
       item: string,
     ) => Effect.Effect<boolean, AutomationStorageError>;
-    /** Which of these issues of `project` a run created, or is creating now. */
+    /** Which of these issues of `project`, newest first, a run created or is creating now. */
     readonly createdAmong: (
       project: string,
       issues: ReadonlyArray<{ readonly url: string; readonly title: string }>,
@@ -269,6 +269,11 @@ const make = Effect.gen(function* () {
       yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`.pipe(
         Effect.mapError(failed("write")),
       );
+      // What it was about to write hides nothing more; what it created is kept for good.
+      yield* sql`
+        DELETE FROM automation_intents
+        WHERE run_id = ${runId} AND NOT (kind = 'issueCreate' AND claimed IS NOT NULL)
+      `.pipe(Effect.mapError(failed("write")));
       yield* tell;
     }),
     wakeAt: Effect.fn("AutomationInbox.wakeAt")(function* (runId, step, at) {
@@ -371,21 +376,34 @@ const make = Effect.gen(function* () {
     }),
     createdAmong: Effect.fn("AutomationInbox.createdAmong")(function* (project, issues) {
       if (issues.length === 0) return new Set<string>();
-      const rows = yield* sql<{ readonly claimed: string | null; readonly body: string }>`
-        SELECT claimed, body FROM automation_intents
-        WHERE kind = 'issueCreate' AND (
-          claimed IN ${sql.in(issues.map((issue) => issue.url))}
-          OR (claimed IS NULL AND target = ${project})
+      // Pending: a step of a run still open tried to create it, and was cut before claiming it.
+      const rows = yield* sql<{
+        readonly claimed: string | null;
+        readonly body: string;
+        readonly after: string | null;
+      }>`
+        SELECT i.claimed, i.body, i.after FROM automation_intents i
+        WHERE i.kind = 'issueCreate' AND (
+          i.claimed IN ${sql.in(issues.map((issue) => issue.url))}
+          OR (
+            i.claimed IS NULL AND i.target = ${project} AND i.tries > 0
+            AND EXISTS (
+              SELECT 1 FROM workflow_runs r WHERE r.run_id = i.run_id AND r.ended_at IS NULL
+            )
+          )
         )
       `.pipe(Effect.mapError(failed("read")));
-      const claimed = new Set(rows.flatMap((row) => (row.claimed === null ? [] : [row.claimed])));
-      const pending = new Set(rows.flatMap((row) => (row.claimed === null ? [row.body] : [])));
-      // One being created, whose step stopped before it could claim it, is one too.
-      return new Set(
-        issues
-          .filter((issue) => claimed.has(issue.url) || pending.has(issue.title))
-          .map((issue) => issue.url),
-      );
+      const created = new Set(rows.flatMap((row) => (row.claimed === null ? [] : [row.claimed])));
+      for (const row of rows) {
+        if (row.claimed !== null) continue;
+        // What it made is the first issue of its title after the one it noted: one, not every
+        // later issue that happens to have that title.
+        const noted = issues.findIndex((issue) => issue.url === row.after);
+        const newer = issues.slice(0, noted < 0 ? issues.length : noted);
+        const made = newer.filter((issue) => issue.title === row.body).at(-1);
+        if (made !== undefined) created.add(made.url);
+      }
+      return created;
     }),
     forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
       yield* (

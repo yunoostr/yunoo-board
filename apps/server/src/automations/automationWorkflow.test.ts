@@ -690,6 +690,59 @@ it.effect.each(SKEWS)("two runs writing the same comment each keep their own (%d
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a run stopped before it wrote hides nothing: the same title by hand starts it", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [
+        {
+          id: "file",
+          title: "",
+          type: "issue",
+          action: "create",
+          project: "project-1",
+          issueTitle: text("Suivi"),
+        },
+      ],
+      links: [{ from: "trigger", to: "file" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        yield* runs.sweep;
+        // The tracker refuses the new issue: the step stops before anything is written.
+        tracker.can.create = false;
+        tracker.issues.push(issueOf({ key: "80", createdAt: "2026-12-23T09:00:30.000Z" }));
+        let paused = yield* workflows.list({ status: "paused" });
+        for (let tries = 0; paused.length === 0 && tries < 10; tries++) {
+          yield* TestClock.adjust("1 minute");
+          yield* runs.sweep;
+          paused = yield* workflows.list({ status: "paused" });
+        }
+        yield* workflows.cancel(paused[0]!.runId);
+        yield* workflows.waitFor(paused[0]!.runId, (run) => run.endedAt !== null);
+        // Someone files an issue of that title by hand: it is new, and starts the automation.
+        tracker.can.create = true;
+        yield* TestClock.adjust("1 minute");
+        tracker.issues.push(
+          issueOf({ key: "81", createdAt: "2026-12-23T09:05:00.000Z", title: "Suivi" }),
+        );
+        let all = yield* workflows.list();
+        for (let tries = 0; all.length < 2 && tries < 10; tries++) {
+          yield* TestClock.adjust("1 minute");
+          yield* runs.sweep;
+          all = yield* workflows.list();
+        }
+        assert.lengthOf(all, 2);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a pull request comment is posted once after a cut", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();
