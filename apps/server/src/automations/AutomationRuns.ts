@@ -393,13 +393,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           ? yield* forge.issues.listPage({ ...query, sort: "created" })
           : yield* forge.pullRequests.listPage({ ...query, sort: "created" });
       items.push(...read.entries);
-      if (
-        read.cursors === undefined ||
-        oldest === undefined ||
-        read.entries.some((item) => item.createdAt < oldest)
-      ) {
+      if (oldest === undefined || read.entries.some((item) => item.createdAt < oldest)) {
         return { items, complete: true };
       }
+      // A host that gives one page by creation hands no cursor on: a full page of new items may
+      // have more behind it.
+      if (read.cursors === undefined) return { items, complete: read.entries.length < PAGE_SIZE };
       cursors = read.cursors;
     }
     return { items, complete: false };
@@ -446,7 +445,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         yield* noted(
           version.id,
           "missed",
-          `More than ${PAGES_AT_MOST * PAGE_SIZE} items of ${watched.project} came in between two reads: the older ones were not looked at.`,
+          `Only the newest ${items.length} ${watched.kind === "issues" ? "issues" : "pull requests"} of ${watched.project} were read: more came in between two reads, and the older ones were not looked at.`,
         );
       }
       const trigger = version.graph.trigger;
