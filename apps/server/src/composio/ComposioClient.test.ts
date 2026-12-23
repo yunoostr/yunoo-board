@@ -465,24 +465,31 @@ it.effect("hands bots an app's tools, read only when Composio says so, never its
   }).pipe(Effect.provide(layer(fake)));
 });
 
-it("counts a read-only tool named for an effect as a write, even after a lookup verb", () => {
-  const readOnly = ["readOnlyHint"];
-  assert.strictEqual(ComposioClient.kindOf({ slug: "GMAIL_LIST_LABELS", tags: readOnly }), "read");
-  assert.strictEqual(ComposioClient.kindOf({ slug: "LINEAR_GET_COMMENT", tags: readOnly }), "read");
-  for (const slug of [
-    "GITHUB_GET_REPO_AND_DELETE",
-    "SUPABASE_GET_SIGNED_DOWNLOAD_URL",
-    "GMAIL_FORWARD_MESSAGE",
-    "STRIPE_LIST_AND_PAY",
-    "TRELLO_MOVE_CARD",
-  ]) {
-    assert.strictEqual(ComposioClient.kindOf({ slug, tags: readOnly }), "write", slug);
+it("reads by the first verb after the app, and writes what adds an effect or makes something", () => {
+  const kind = (slug: string, app: string, tags = ["readOnlyHint"]) =>
+    ComposioClient.kindOf({ slug, tags }, app);
+  for (const [slug, app] of [
+    ["GMAIL_LIST_LABELS", "gmail"],
+    ["GOOGLEDRIVE_DOWNLOAD_FILE", "googledrive"],
+    ["NOTION_FETCH_BLOCK_CONTENTS", "notion"],
+    ["SLACK_LIST_PENDING_WORKSPACE_INVITE_REQUESTS", "slack"],
+    ["MICROSOFT_TEAMS_GET_CHANNEL_MESSAGE_REPLY", "microsoft_teams"],
+    ["GMAIL_SETTINGS_SEND_AS_GET", "gmail"],
+  ] as const) {
+    assert.strictEqual(kind(slug, app), "read", slug);
   }
-  assert.strictEqual(
-    ComposioClient.kindOf({ slug: "GMAIL_LIST_LABELS", tags: [...readOnly, "updateHint"] }),
-    "write",
-  );
-  assert.strictEqual(ComposioClient.kindOf({ slug: "GMAIL_LIST_LABELS", tags: [] }), "write");
+  for (const [slug, app] of [
+    ["GITHUB_GET_REPO_AND_DELETE", "github"],
+    ["SUPABASE_GET_SIGNED_OBJECT_HEADERS", "supabase"],
+    ["SUPABASE_CREATE_SIGNED_DOWNLOAD_URL", "supabase"],
+    ["GMAIL_FORWARD_MESSAGE", "gmail"],
+    ["SNOWFLAKE_CORTEX_COMPLETE", "snowflake"],
+    ["GITHUB_ACTIONS_DOWNLOAD_ARTIFACT", "github"],
+  ] as const) {
+    assert.strictEqual(kind(slug, app), "write", slug);
+  }
+  assert.strictEqual(kind("GMAIL_LIST_LABELS", "gmail", ["readOnlyHint", "updateHint"]), "write");
+  assert.strictEqual(kind("GMAIL_LIST_LABELS", "gmail", []), "write");
 });
 
 it.effect("runs a tool in a session limited to one app and one account", () => {

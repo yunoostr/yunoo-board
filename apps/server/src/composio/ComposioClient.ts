@@ -273,116 +273,56 @@ const EMPTY: Saved = { keyHash: "", apps: [], appsReadAt: 0, accounts: [], pendi
 const forKey = (current: Saved, keyHash: string): Saved =>
   current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
 
-/** Read only when Composio says so and says nothing of a change; anything unclear writes. */
-// A tool whose name holds a verb of effect (delete, update, move, reply, forward, pay, cancel,
-// download, share…) writes, whatever its tag and wherever the verb sits: `GET_…_DOWNLOAD_URL`
-// writes too. Nouns that are rarely verbs (comment, post, report, draft) do not count. Over the
-// 50 most used apps on 23 December 2026, this turns 206 of 4,223 read-only tools into writes.
-const EFFECT_WORD = new RegExp(
-  `(^|_)(${[
-    "ACCEPT",
-    "ADD",
-    "APPEND",
-    "APPROVE",
-    "ARCHIVE",
-    "ASSIGN",
-    "BAN",
-    "BLOCK",
-    "BOOK",
-    "CANCEL",
-    "CHARGE",
-    "CLEAR",
-    "CLOSE",
-    "COMPLETE",
-    "COPY",
-    "CREATE",
-    "DECLINE",
-    "DELETE",
-    "DISABLE",
-    "DISMISS",
-    "DOWNLOAD",
-    "DUPLICATE",
-    "EDIT",
-    "EMPTY",
-    "ENABLE",
-    "EXECUTE",
-    "EXPORT",
-    "FOLLOW",
-    "FORWARD",
-    "GENERATE",
-    "GRANT",
-    "IMPORT",
-    "INSERT",
-    "INVITE",
-    "JOIN",
-    "KICK",
-    "LEAVE",
-    "LIKE",
-    "LINK",
-    "LOCK",
-    "MARK",
-    "MERGE",
-    "MODIFY",
-    "MOVE",
-    "MUTE",
-    "PATCH",
-    "PAY",
-    "PIN",
-    "PUBLISH",
-    "PURCHASE",
-    "PUT",
-    "REACT",
-    "REFUND",
-    "REJECT",
-    "REMOVE",
-    "RENAME",
-    "REOPEN",
-    "REPLY",
-    "RESET",
-    "RESOLVE",
-    "RESTORE",
-    "REVOKE",
-    "RUN",
-    "RSVP",
-    "SEND",
-    "SET",
-    "SHARE",
-    "SHARING",
-    "SNOOZE",
-    "STAR",
-    "START",
-    "STOP",
-    "SUBMIT",
-    "SUBSCRIBE",
-    "SYNC",
-    "TRANSFER",
-    "TRASH",
-    "TRIGGER",
-    "UNARCHIVE",
-    "UNBLOCK",
-    "UNFOLLOW",
-    "UNLOCK",
-    "UNMUTE",
-    "UNPIN",
-    "UNSTAR",
-    "UNSUBSCRIBE",
-    "UNTRASH",
-    "UPDATE",
-    "UPLOAD",
-    "UPSERT",
-    "VOTE",
-    "WRITE",
-  ].join("|")})(_|$)`,
+// Verbs of effect. Nouns that are rarely verbs here (comment, post, report, draft) are left out.
+const EFFECT_VERBS = (
+  "ACCEPT ADD APPEND APPROVE ARCHIVE ASSIGN BAN BLOCK BOOK CANCEL CHARGE CLEAR CLOSE COMPLETE " +
+  "COPY CREATE DECLINE DELETE DISABLE DISMISS DOWNLOAD DUPLICATE EDIT EMPTY ENABLE EXECUTE " +
+  "EXPORT FOLLOW FORWARD GENERATE GRANT IMPORT INSERT INVITE JOIN KICK LEAVE LIKE LINK LOCK " +
+  "MARK MERGE MODIFY MOVE MUTE PATCH PAY PIN PUBLISH PURCHASE PUT REACT REFUND REJECT REMOVE " +
+  "RENAME REOPEN REPLY RESET RESOLVE RESTORE REVOKE RUN RSVP SEND SET SHARE SHARING SNOOZE STAR " +
+  "START STOP SUBMIT SUBSCRIBE SYNC TRANSFER TRASH TRIGGER UNARCHIVE UNBLOCK UNFOLLOW UNLOCK " +
+  "UNMUTE UNPIN UNSTAR UNSUBSCRIBE UNTRASH UPDATE UPLOAD UPSERT VOTE WRITE"
+).replaceAll(" ", "|");
+const EFFECT_WORD = new RegExp(`(^|_)(${EFFECT_VERBS})(_|$)`);
+const ADDED_EFFECT = new RegExp(`_AND_(${EFFECT_VERBS})(_|$)`);
+const READ_VERBS = new Set(
+  "GET LIST FETCH RETRIEVE SEARCH FIND READ LOOKUP COUNT DESCRIBE CHECK QUERY VIEW DOWNLOAD EXPORT".split(
+    " ",
+  ),
 );
-export const kindOf = (tool: {
-  readonly slug: string;
-  readonly tags: ReadonlyArray<string>;
-}): "read" | "write" =>
-  tool.tags.includes("readOnlyHint") &&
-  !tool.tags.some((tag) => WRITE_HINTS.includes(tag)) &&
-  !EFFECT_WORD.test(tool.slug)
-    ? "read"
-    : "write";
+// Tools that make something, even when they start like a lookup: a link, a file, a text.
+const MAKES = /(^|_)(CREATE|GENERATE|SIGNED)(_|$)/;
+// Useful reads whose names say otherwise, each checked against its description in Composio's
+// catalog on 23 December 2026.
+const READ_BY_NAME = new Set([
+  "GMAIL_SETTINGS_SEND_AS_GET",
+  "GITHUB_ACTIONS_DOWNLOAD_STEP_LOGS_FOR_WORKFLOW_RUN_JOB",
+  "GITHUB_ACTIONS_DOWNLOAD_WORKFLOW_RUN_ATTEMPT_LOGS",
+  "SUPABASE_RUN_READ_ONLY_QUERY",
+  "SALESFORCE_RUN_SOQL_QUERY",
+  "SALESFORCE_EXECUTE_SOQL_QUERY",
+  "SALESFORCE_RUN_REPORT",
+]);
+
+/**
+ * Read only when Composio says so, says nothing of a change, and the name agrees. A name whose
+ * first verb after the app is a lookup reads, unless it adds an effect (`_AND_DELETE`) or makes
+ * something; any other name writes when it holds a verb of effect anywhere.
+ */
+export const kindOf = (
+  tool: { readonly slug: string; readonly tags: ReadonlyArray<string> },
+  app: string,
+): "read" | "write" => {
+  if (!tool.tags.includes("readOnlyHint") || tool.tags.some((tag) => WRITE_HINTS.includes(tag)))
+    return "write";
+  if (READ_BY_NAME.has(tool.slug)) return "read";
+  const prefix = `${app.toUpperCase()}_`;
+  const name = tool.slug.startsWith(prefix) ? tool.slug.slice(prefix.length) : tool.slug;
+  const writes = READ_VERBS.has(name.split("_")[0]!)
+    ? MAKES.test(name) || ADDED_EFFECT.test(name)
+    : EFFECT_WORD.test(name);
+  return writes ? "write" : "read";
+};
 
 const OAUTH = new Set(["OAUTH1", "OAUTH2"]);
 const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {
@@ -816,7 +756,7 @@ const make = Effect.gen(function* () {
         name: tool.slug,
         title: plain(tool.name, 100),
         description: plain(tool.description, 1000),
-        kind: kindOf(tool),
+        kind: kindOf(tool, app),
         parameters: tool.input_parameters,
       }));
     toolLists.set(app, { at: now, tools: fresh });
