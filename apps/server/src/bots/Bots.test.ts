@@ -641,6 +641,142 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("gathers every skill of a name in one entry, with its versions and bots", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      const project = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-project-" });
+      for (const [root, relative] of [
+        [home, ".claude/skills"],
+        [home, ".codex/skills"],
+        [project, ".claude/skills"],
+      ] as const) {
+        yield* writeSkill(root, relative, "tdd");
+      }
+      const plugin = path.join(home, ".claude", "plugins", "cache", "shop", "1.0.0");
+      yield* writeSkill(plugin, "skills", "lint");
+      yield* fs.writeFileString(
+        path.join(home, ".claude", "plugins", "installed_plugins.json"),
+        JSON.stringify({ plugins: { "shop@market": [{ scope: "user", installPath: plugin }] } }),
+      );
+      yield* fs.writeFileString(
+        path.join(home, ".claude", "settings.json"),
+        '{"enabledPlugins":{"shop@market":true}}',
+      );
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const writer = yield* bots.create({ name: "Plume" });
+        yield* bots.createSkill({
+          id: writer.id,
+          name: BotSkillName.make("notes"),
+          description: "Keeps the notes.",
+        });
+        const reviewer = yield* bots.create({ name: "Arthur", skills: ["tdd", "shop:lint"] });
+        const library = yield* bots.skillLibrary({ projectRoots: [project] });
+        const entry = (name: string) => library.find((skill) => skill.name === name);
+        assert.deepStrictEqual(
+          entry("tdd")?.versions.map(({ origin, source }) => ({ origin, source })),
+          [
+            { origin: "claude", source: "claude" },
+            { origin: "codex", source: "claude" },
+            { origin: "project", source: "project" },
+          ],
+        );
+        assert.deepStrictEqual(entry("tdd")?.botIds, [reviewer.id]);
+        assert.deepStrictEqual(entry("notes")?.versions[0]?.botId, writer.id);
+        assert.deepStrictEqual(entry("notes")?.botIds, [writer.id]);
+        assert.deepStrictEqual(entry("shop:lint")?.versions[0]?.origin, "plugin");
+        assert.deepStrictEqual(entry("shop:lint")?.botIds, [reviewer.id]);
+        // A bot's sheet lists the plugin skill, and Claude Code finds it without a path.
+        assert.isTrue(
+          (yield* bots.listSkills({ id: reviewer.id, projectRoots: [] })).some(
+            (skill) => skill.name === "shop:lint",
+          ),
+        );
+        assert.deepStrictEqual((yield* bots.task(reviewer.id)).sharedSkills, []);
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("lists a skill whose header does not parse, and says so", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* writeSkill(home, ".agents/skills", "fine");
+      yield* fs.makeDirectory(path.join(home, ".agents", "skills", "torn"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(home, ".agents", "skills", "torn", "SKILL.md"),
+        "---\nname: [torn\ndescription: {\n---\n",
+      );
+      yield* Effect.gen(function* () {
+        const library = yield* (yield* Bots.Bots).skillLibrary({ projectRoots: [] });
+        assert.deepStrictEqual(
+          library.map(({ name, versions }) => ({ name, broken: versions[0]?.broken })),
+          [
+            { name: "fine", broken: undefined },
+            { name: "torn", broken: true },
+          ],
+        );
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("puts a skill in the category chosen by hand, then its header's, then its words'", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      for (const [name, header] of [
+        ["sql-explain", "description: Explains a slow SQL query."],
+        ["brand-voice", "description: Explains a slow SQL query.\ncategory: Writing"],
+        ["booking-rules", "description: The rules of the shop."],
+      ] as const) {
+        yield* fs.makeDirectory(path.join(home, ".agents", "skills", name), { recursive: true });
+        yield* fs.writeFileString(
+          path.join(home, ".agents", "skills", name, "SKILL.md"),
+          `---\nname: ${name}\n${header}\n---\n`,
+        );
+      }
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const categories = Effect.map(bots.skillLibrary({ projectRoots: [] }), (library) =>
+          Object.fromEntries(library.map((skill) => [skill.name, skill.category])),
+        );
+        assert.deepStrictEqual(yield* categories, {
+          "booking-rules": "other",
+          "brand-voice": "writing",
+          "sql-explain": "data",
+        });
+        yield* bots.setSkillCategory({ name: "sql-explain", category: "code" });
+        yield* bots.setSkillCategory({ name: "brand-voice", category: "design" });
+        yield* bots.setSkillCategory({ name: "brand-voice", category: null });
+        assert.deepStrictEqual(yield* categories, {
+          "booking-rules": "other",
+          "brand-voice": "writing",
+          "sql-explain": "code",
+        });
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("lists 250 skills", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* Effect.forEach(
+        Array.from({ length: 250 }, (_, index) => `skill-${index}`),
+        (name) => writeSkill(home, ".agents/skills", name),
+        { concurrency: 16 },
+      );
+      yield* Effect.gen(function* () {
+        const library = yield* (yield* Bots.Bots).skillLibrary({ projectRoots: [] });
+        assert.strictEqual(library.length, 250);
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("keeps every change when skills and projects are toggled at once", () =>
     Effect.gen(function* () {
       const bots = yield* Bots.Bots;

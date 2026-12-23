@@ -1,3 +1,4 @@
+import { SKILL_CATEGORIES, type SkillCategory } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { parse as parseYaml } from "yaml";
@@ -5,19 +6,95 @@ import { parse as parseYaml } from "yaml";
 const Frontmatter = Schema.Struct({
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
+  category: Schema.optional(Schema.String),
 });
 const decodeFrontmatter = Schema.decodeUnknownOption(Frontmatter);
 
-/** The `name` and `description` of a SKILL.md header; a missing or broken header reads empty. */
-export const readSkillFrontmatter = (text: string) => {
+/**
+ * The `name`, `description` and `category` of a SKILL.md header. A missing header reads empty; a
+ * header that does not parse reads empty too, with `broken`.
+ */
+export const readSkillFrontmatter = (
+  text: string,
+): typeof Frontmatter.Type & { readonly broken?: true } => {
   const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
   if (header === undefined) return {};
   try {
-    return Option.getOrElse(decodeFrontmatter(parseYaml(header)), () => ({}));
+    return Option.getOrElse(decodeFrontmatter(parseYaml(header)), () => ({ broken: true }));
   } catch {
-    return {};
+    return { broken: true };
   }
 };
 
 export const skillMarkdown = (name: string, description: string) =>
   `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n# ${name}\n\n`;
+
+// A word ending in `*` matches as a prefix, any other matches whole or with an `s`. Ties go to the
+// category listed first, the narrower one.
+const CATEGORY_WORDS: ReadonlyArray<readonly [SkillCategory, string]> = [
+  [
+    "security",
+    "faille* sécurité security secret* clé vuln* menace* threat* password* cve pentest* xss injection*",
+  ],
+  ["mobile", "mobile ios android expo simulat* émulat* emulat* swift* kotlin"],
+  [
+    "data",
+    "donnée* data sql csv chiffre* graphique* chart* graph tableau* table* tableur* spreadsheet* excel xlsx notebook* pdf facture* invoice* statist* index* requête* query* queries migration* database* metric* dashboard* analytic*",
+  ],
+  [
+    "design",
+    "design* visuel* visual* interface* ui ux maquette* mockup* capture* screenshot* anim* typo* couleur* color* colour* jeton* token* accessib* a11y tailwind shadcn image* logo* vidéo* video* miniature* thumbnail* sous-titre* subtitle* caption* montage* écran* screen* motion css figma font*",
+  ],
+  [
+    "research",
+    "cherche* recherche* search* research* source* enquête* investigat* concurren* competitor* entretien* interview* évaluat* evaluat* compar* rapport* report* benchmark*",
+  ],
+  [
+    "projects",
+    "issue* tâche* task* projet* project* standup retro* rétro* réunion* meeting* triage équipe* team* brief* délégu* delegat* plan planning bot dispatch* semaine* week* sprint* roadmap* ticket* linear jira mémoire memory workflow*",
+  ],
+  [
+    "writing",
+    "texte* text rédig* écri* writ* doc docs documentation readme traduc* tradui* translat* i18n tone newsletter* e-mail* email* mail glossaire* glossary style landing prix pricing seo copy copywriting prompt* résum* summar* présentation* presentation* slide* mermaid portable répond* reply blog* article* post",
+  ],
+  [
+    "code",
+    "code coding test* tdd bug* debug* diff pr refactor* typescript javascript react hook api regex python script* bash commit* rebase ci git changelog release* playwright e2e deploy* docker worker terraform k8s kubernetes pod cron log cloudflare wrangler serveur server* infra* rollback version* perf* astro seed review* relecture revue lint* build* sdk cli backend devtools débogue journaux",
+  ],
+];
+
+const CATEGORY_PATTERNS = CATEGORY_WORDS.map(
+  ([category, words]) =>
+    [
+      category,
+      new RegExp(
+        `(?<![\\p{L}\\d])(?:${words
+          .split(" ")
+          .map((word) => (word.endsWith("*") ? word.slice(0, -1) : `${word}s?(?![\\p{L}\\d])`))
+          .join("|")})`,
+        "giu",
+      ),
+    ] as const,
+);
+const isCategory = (value: string): value is SkillCategory =>
+  SKILL_CATEGORIES.some((category) => category === value);
+
+/** A hand choice, then the header's `category`, then the words of the name and description. */
+export const skillCategory = (input: {
+  readonly name: string;
+  readonly description: string;
+  readonly chosen?: string | undefined;
+  readonly declared?: string | undefined;
+}): SkillCategory => {
+  for (const given of [input.chosen, input.declared?.trim().toLowerCase()]) {
+    if (given !== undefined && isCategory(given)) return given;
+  }
+  const text = `${input.name.replace(/[-_:]/g, " ")} ${input.description}`;
+  let best: SkillCategory = "other";
+  let bestScore = 0;
+  for (const [category, pattern] of CATEGORY_PATTERNS) {
+    const score = text.match(pattern)?.length ?? 0;
+    if (score > bestScore) [best, bestScore] = [category, score];
+  }
+  return best;
+};

@@ -75,7 +75,15 @@ export type BotSkillSource = (typeof BOT_SKILL_SOURCES)[number];
  * Where a skill was found, for the sections of the skill list. `BotSkill.origin` is a plain string
  * so an older client still decodes an origin it does not know; it falls back to `source`.
  */
-export const BOT_SKILL_ORIGINS = ["bot", "agents", "claude", "codex", "omp", "project"] as const;
+export const BOT_SKILL_ORIGINS = [
+  "bot",
+  "agents",
+  "claude",
+  "plugin",
+  "codex",
+  "omp",
+  "project",
+] as const;
 export type BotSkillOrigin = (typeof BOT_SKILL_ORIGINS)[number];
 
 /** An imported skill folder may hold at most this many bytes in at most this many files. */
@@ -216,6 +224,56 @@ export type BotSkill = typeof BotSkill.Type;
 
 export const BotSkillList = Schema.Array(BotSkill);
 export type BotSkillList = typeof BotSkillList.Type;
+
+/** The categories of the Atelier, in the order of its grid; `other` takes what fits none. */
+export const SKILL_CATEGORIES = [
+  "code",
+  "projects",
+  "writing",
+  "design",
+  "data",
+  "security",
+  "research",
+  "mobile",
+  "other",
+] as const;
+export const SkillCategory = Schema.Literals(SKILL_CATEGORIES);
+export type SkillCategory = typeof SkillCategory.Type;
+
+/** One SKILL.md of a name; `botId` names the bot whose `skills/` folder holds it, which always has it. */
+export const SkillVersion = Schema.Struct({
+  path: Schema.String,
+  source: Schema.Literals(BOT_SKILL_SOURCES),
+  origin: Schema.String,
+  description: Schema.String,
+  botId: Schema.optional(BotId),
+  /** The header does not parse: the folder name stands for the name and the description is empty. */
+  broken: Schema.optional(Schema.Boolean),
+});
+export type SkillVersion = typeof SkillVersion.Type;
+
+/**
+ * Every skill of one name on the machine. `category` is a plain string so an older client decodes
+ * a category it does not know; `botIds` are the bots that have it, its own bots included.
+ */
+export const SkillLibraryEntry = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  description: Schema.String,
+  category: Schema.String,
+  versions: Schema.Array(SkillVersion),
+  botIds: Schema.Array(BotId),
+});
+export type SkillLibraryEntry = typeof SkillLibraryEntry.Type;
+
+export const SkillLibrary = Schema.Array(SkillLibraryEntry);
+export type SkillLibrary = typeof SkillLibrary.Type;
+
+/** A category chosen by hand wins over the SKILL.md and the words; none goes back to them. */
+export const SkillSetCategoryInput = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  category: Schema.NullOr(SkillCategory),
+});
+export type SkillSetCategoryInput = typeof SkillSetCategoryInput.Type;
 
 export const BotCreateSkillInput = Schema.Struct({
   id: BotId,

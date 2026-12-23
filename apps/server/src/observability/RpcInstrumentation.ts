@@ -136,6 +136,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botsOpenMainThread]: "bots",
   [WS_METHODS.botsReadMemory]: "bots",
   [WS_METHODS.botsListSkills]: "bots",
+  [WS_METHODS.botsSkillLibrary]: "bots",
+  [WS_METHODS.botsSetSkillCategory]: "bots",
   [WS_METHODS.botsCreateSkill]: "bots",
   [WS_METHODS.botsImportSkill]: "bots",
   [WS_METHODS.botsCreate]: "bots",
