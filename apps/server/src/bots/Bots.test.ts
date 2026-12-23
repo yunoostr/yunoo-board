@@ -744,11 +744,19 @@ it.layer(NodeServices.layer)("Bots", (it) => {
             { name: "torn", length: 0, broken: true },
           ],
         );
-        // A bot's sheet lists what it listed before: the readable ones.
+        // A bot's sheet lists what it listed before: the readable ones, the whole description,
+        // and a header with a field that is not text read as empty, so "half" keeps its folder name.
         const bot = yield* bots.create({ name: "Arthur" });
         assert.deepStrictEqual(
-          (yield* bots.listSkills({ id: bot.id, projectRoots: [] })).map((skill) => skill.name),
-          ["fine", "halved", "long", "torn"],
+          (yield* bots.listSkills({ id: bot.id, projectRoots: [] })).map(
+            ({ name, description }) => ({ name, length: description.length }),
+          ),
+          [
+            { name: "fine", length: 0 },
+            { name: "half", length: 0 },
+            { name: "long", length: 1000 },
+            { name: "torn", length: 0 },
+          ],
         );
       }).pipe(Effect.provide(layerBotsAt(home)));
     }).pipe(Effect.scoped),
