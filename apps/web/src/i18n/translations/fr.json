@@ -22626,5 +22626,125 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
+  "2ec581c9a0c56c00": [["service"], " est déconnecté"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les pull requests dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les pull requests dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les issues dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les issues dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["L'état “", ["state"], "” n'existe plus dans ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un état qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un état qui existe."
+        ]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Le libellé « ", ["label"], " » n'existe plus dans ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un libellé qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un libellé qui existe."
+        ]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
+  "74f065be0e5153c2": [["service"], " ne répond pas"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les issues dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les issues dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ]
 }

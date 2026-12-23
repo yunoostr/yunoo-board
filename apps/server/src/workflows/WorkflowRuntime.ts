@@ -1124,6 +1124,12 @@ export const layer = Layer.effectContext(
     const settings = yield* ServerSettings.ServerSettingsService;
     const automations = yield* Automations.Automations;
     const inbox = yield* AutomationInbox.AutomationInbox;
+    // What a workflow makes starts no automation.
+    const creations = Layer.succeed(WorkflowForge.WorkflowCreations, {
+      made: Effect.fn("WorkflowCreations.made")(function* (url: string) {
+        yield* inbox.made(url).pipe(Effect.ignore);
+      }),
+    });
     const where = Option.getOrElse(override, () => config.workflowsDir);
     const changes = yield* settings.subscribeChanges;
     // One engine runs both: workflow files only with Workflows on, automations only with theirs.
@@ -1156,7 +1162,11 @@ export const layer = Layer.effectContext(
           (engine) => (definitions) =>
             engine
               .layer(definitions)
-              .pipe(Layer.provide(WorkflowAgentThreads.layer), Layer.provide(forge)),
+              .pipe(
+                Layer.provide(WorkflowAgentThreads.layer),
+                Layer.provide(forge),
+                Layer.provide(creations),
+              ),
         ),
         where,
         sql`SELECT 1 FROM workflow_runs LIMIT 1`.pipe(

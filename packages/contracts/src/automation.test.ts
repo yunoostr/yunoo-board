@@ -359,7 +359,7 @@ describe("what a newer version wrote, at its limits", () => {
 
   it("saves a draft whose newer trigger has several ways out", () => {
     const graph = decode({
-      trigger: { type: "issueChanged", tracker: "linear" },
+      trigger: { type: "commentAdded", tracker: "linear" },
       steps: [notify("a"), notify("b")],
       links: [
         { from: "trigger", to: "a", branch: "yes" },
@@ -472,5 +472,22 @@ describe("Linear and GitHub", () => {
     assert.deepStrictEqual(codes(replacing("replaceLabels"), true), ["required:a:labels"]);
     assert.deepStrictEqual(codes(replacing("replaceAssignees"), true), ["required:a:assignee"]);
     assert.deepStrictEqual(codes(replacing("setLabels"), true), ["unsupported:a:action"]);
+  });
+
+  it("starts on an issue that changes, once it says to what", () => {
+    const moved: AutomationGraph = {
+      trigger: { type: "issueChanged", project: "atelier", change: "state", to: "Triage" },
+      steps: [notify("a")],
+      links: [{ from: "trigger", to: "a" }],
+    };
+    assert.deepStrictEqual(fromJson(toJson(moved)), moved);
+    assert.deepStrictEqual(codes(moved, true), []);
+    assert.deepStrictEqual(
+      codes({ ...moved, trigger: { type: "issueChanged", project: "atelier" } }, true),
+      ["required:trigger:change", "required:trigger:to"],
+    );
+    const newer = decode({ ...moved, trigger: { ...moved.trigger, change: "estimate" } });
+    assert.deepStrictEqual(fromJson(toJson(newer)), newer);
+    assert.deepStrictEqual(codes(newer, true), ["unsupported:trigger:change"]);
   });
 });

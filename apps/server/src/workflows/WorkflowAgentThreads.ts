@@ -40,7 +40,13 @@ import {
   WorkflowAgents,
 } from "./WorkflowAgents.ts";
 import { noteReference } from "./runReferences.ts";
-import { type IssueAddress, linkedPullRequestReferences, WorkflowForge } from "./WorkflowForge.ts";
+import {
+  type IssueAddress,
+  linkedPullRequestReferences,
+  madeBy,
+  WorkflowCreations,
+  WorkflowForge,
+} from "./WorkflowForge.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
 
 // A turn can run for hours. Each look is bounded so a wait that lost its event is asked again.
@@ -73,6 +79,7 @@ const make = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const linked = yield* WorkflowAgentLinks.make;
   const forge = yield* WorkflowForge;
+  const creations = yield* Effect.serviceOption(WorkflowCreations);
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
   const scope = yield* Effect.scope;
   // The step records its turn only once `start` returns, so a slow or down tracker must not
@@ -112,15 +119,24 @@ const make = Effect.gen(function* () {
           Effect.forkIn(scope),
           Effect.asVoid,
         );
-  // What the agent opened or linked while it worked is part of what its step touched.
+  // What the agent opened or linked while it worked is part of what its step touched, and,
+  // made by a workflow, starts no automation.
   const noteLinked = (threadId: ThreadId, sinceMillis: number | undefined) =>
     threads.getThreadShell(threadId).pipe(
       Effect.flatMap((shell) =>
         shell === null
           ? Effect.void
-          : Effect.forEach(linkedPullRequestReferences(shell, sinceMillis), noteReference, {
-              discard: true,
-            }),
+          : Effect.forEach(
+              linkedPullRequestReferences(shell, sinceMillis),
+              (reference) =>
+                Effect.andThen(
+                  noteReference(reference),
+                  typeof reference.url === "string"
+                    ? madeBy(creations, reference.url)
+                    : Effect.void,
+                ),
+              { discard: true },
+            ),
       ),
       Effect.ignore,
     );

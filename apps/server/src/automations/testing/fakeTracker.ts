@@ -136,10 +136,16 @@ export const fakeTracker = () => {
       events: false,
       search: true,
     },
-    states: [
-      { name: "Triage", category: "open" },
-      { name: "Todo", category: "open" },
-    ],
+    states:
+      can.states === null
+        ? [
+            { name: "Open", category: "open" },
+            { name: "Closed", category: "closed" },
+          ]
+        : [
+            { name: "Triage", category: "open" },
+            { name: "Todo", category: "open" },
+          ],
     viewerPermissions: { setState: true, comment: true, edit: true, labels: true, assignees: true },
     viewer: VIEWER,
     body: "",
@@ -182,7 +188,10 @@ export const fakeTracker = () => {
   });
 
   /** On, reads fail with this, as a disconnected account or a reached limit does. */
-  const failing = { reads: null as string | null };
+  const failing = {
+    reads: null as string | null,
+    trouble: "disconnected" as "disconnected" | "unavailable" | "waiting",
+  };
   /** One page from `cursors` on, as a tracker gives them. */
   const paged = <A>(
     all: ReadonlyArray<A>,
@@ -211,7 +220,10 @@ export const fakeTracker = () => {
               : issue.state.category === "open")) &&
           (query.labels ?? []).every((label) =>
             issue.labels.some((carried) => carried.name === label),
-          ),
+          ) &&
+          (query.assignee === undefined ||
+            issue.assignees.some((assignee) => assignee.login === query.assignee)) &&
+          (query.stateName === undefined || issue.state.name === query.stateName),
       )
       .toSorted((left, right) => right[by].localeCompare(left[by]));
   };
@@ -222,13 +234,33 @@ export const fakeTracker = () => {
       .toSorted((left, right) => right[by].localeCompare(left[by]));
   };
   /** What the services can list newest created first; a create that fails before it writes. */
-  const can = { issuesByCreation: true, pullRequestsByCreation: true, create: true };
+  const can = {
+    issuesByCreation: true,
+    pullRequestsByCreation: true,
+    create: true,
+    comment: true,
+    /** The workflow states a listing narrows to; null for a tracker of open and closed only. */
+    states: ["Backlog", "Triage", "Todo"] as ReadonlyArray<string> | null,
+    /** The project's labels; null when the tracker does not say them all. */
+    labels: null as ReadonlyArray<string> | null,
+    /** Off, the tracker refuses to change a state, labels or assignees. */
+    write: true,
+  };
+  const refused = new WorkflowForgeError({ reason: "The tracker refused." });
   const listed = (what: string) =>
     Effect.suspend(() => {
       listings.push(what);
       return failing.reads === null
         ? Effect.void
-        : Effect.fail(new WorkflowForgeError({ reason: failing.reads }));
+        : Effect.fail(
+            new WorkflowForgeError({
+              reason: failing.reads,
+              trouble: failing.trouble,
+              service: "linear",
+              account: "linear.app",
+              project: "atelier",
+            }),
+          );
     });
 
   const service = WorkflowForge.of({
@@ -240,6 +272,8 @@ export const fakeTracker = () => {
       listPage: (query) =>
         Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query)),
       listsByCreation: () => Effect.sync(() => can.issuesByCreation),
+      stateNames: () => Effect.sync(() => can.states),
+      labelNames: () => Effect.sync(() => can.labels),
       read: (address) =>
         Effect.suspend(() => {
           const issue = issueAt(address);
@@ -249,6 +283,8 @@ export const fakeTracker = () => {
         }),
       comment: (address, body) =>
         Effect.gen(function* () {
+          if (!can.comment)
+            return yield* new WorkflowForgeError({ reason: "The tracker refused." });
           const issue = issueAt(address);
           if (issue === undefined) return yield* missing("issue");
           const comments = issueComments.get(issue.url) ?? [];
@@ -262,7 +298,41 @@ export const fakeTracker = () => {
           issueComments.set(issue.url, comments);
           yield* written;
         }),
-      setState: (_address, state) => Effect.sync(() => void states.push(state)),
+      setState: (address, state) =>
+        Effect.gen(function* () {
+          if (!can.write) return yield* refused;
+          states.push(state);
+          const at = issues.findIndex((issue) => issue.url === urlOf(address));
+          const issue = issues[at];
+          if (issue === undefined) return;
+          const category = can.states === null && state === "Closed" ? "closed" : "open";
+          issues[at] = { ...issue, state: { name: state, category }, updatedAt: yield* now };
+        }),
+      update: (address, change) =>
+        Effect.gen(function* () {
+          if (!can.write) return yield* refused;
+          const at = issues.findIndex(
+            (issue) => issue.url === urlOf(address) || issue.key === urlOf(address),
+          );
+          const issue = issues[at];
+          if (issue === undefined) return yield* missing("issue");
+          issues[at] = {
+            ...issue,
+            ...(change.labels === undefined
+              ? {}
+              : { labels: change.labels.map((name) => ({ name, color: null })) }),
+            ...(change.assignees === undefined
+              ? {}
+              : {
+                  assignees: change.assignees.map((login) => ({
+                    login,
+                    name: null,
+                    avatarUrl: null,
+                  })),
+                }),
+            updatedAt: yield* now,
+          };
+        }),
       create: (input) =>
         Effect.gen(function* () {
           if (!can.create) return yield* new WorkflowForgeError({ reason: "The tracker refused." });
@@ -292,7 +362,8 @@ export const fakeTracker = () => {
           ...paged(pullRequestsFor(query), query),
           ...(query.sort === "created" ? { cursors: undefined } : {}),
         }),
-      listsByCreation: () => Effect.sync(() => can.pullRequestsByCreation),
+      notListingByCreation: () =>
+        Effect.sync(() => (can.pullRequestsByCreation ? [] : ["git.example.com"])),
       read: (address) =>
         Effect.suspend(() => {
           const pullRequest = pullRequestAt(address);

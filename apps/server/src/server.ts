@@ -590,6 +590,7 @@ const layerWorkflowForge = WorkflowForge.layer.pipe(
   Layer.provide(layerIssueService),
   Layer.provide(layerPullRequestService),
   Layer.provide(RuntimeLayer.layerProjectService),
+  Layer.provide(AutomationInbox.layerWorkflowCreations),
 );
 
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(

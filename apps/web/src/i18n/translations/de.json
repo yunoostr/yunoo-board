@@ -22580,5 +22580,119 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
+  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Der Status „", ["state"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie einen existierenden Status nennt."],
+        "other": [["names"], " starten nichts, bis sie einen existierenden Status nennen."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Das Label „", ["label"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie ein existierendes Label nennt."],
+        "other": [["names"], " starten nichts, bis sie ein existierendes Label nennen."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
+  "74f065be0e5153c2": [["service"], " antwortet nicht"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ]
 }

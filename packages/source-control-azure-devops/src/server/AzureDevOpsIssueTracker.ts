@@ -53,6 +53,7 @@ const CAPABILITIES: IssueCapabilities = {
   linkedPullRequests: true,
   events: true,
   search: true,
+  filtersStateName: true,
 };
 
 /**
@@ -695,6 +696,9 @@ export const make: Effect.Effect<
                 (input.assignee === undefined
                   ? ""
                   : ` AND [System.AssignedTo] = ${quoted(input.assignee)}`) +
+                (input.stateName === undefined
+                  ? ""
+                  : ` AND [System.State] = ${quoted(input.stateName)}`) +
                 (cursor === undefined
                   ? ""
                   : ` AND (${dateField} < ${quoted(cursor.date)} OR (${dateField} = ${quoted(cursor.date)} AND [System.Id] < ${cursor.id}))`) +
