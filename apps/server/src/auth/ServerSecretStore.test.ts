@@ -71,6 +71,26 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerSecretStor
     }).pipe(Effect.provide(layerServerSecretStore())),
   );
 
+  it.effect("writes secrets 600 and clears a write cut short at the next start", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const config = yield* ServerConfig.ServerConfig;
+      const leftover = `${config.secretsDir}/composio-api-key.bin.cut-short.tmp`;
+      yield* Effect.gen(function* () {
+        const secretStore = yield* ServerSecretStore.ServerSecretStore;
+        yield* secretStore.set("composio-api-key", new TextEncoder().encode("fake"));
+        const stat = yield* fileSystem.stat(`${config.secretsDir}/composio-api-key.bin`);
+        assert.strictEqual(stat.mode & 0o777, 0o600);
+        yield* fileSystem.writeFileString(leftover, "fake");
+      }).pipe(Effect.provide(ServerSecretStore.layer));
+
+      yield* Effect.gen(function* () {
+        yield* ServerSecretStore.ServerSecretStore;
+        assert.isFalse(yield* fileSystem.exists(leftover));
+      }).pipe(Effect.provide(ServerSecretStore.layer));
+    }).pipe(Effect.provide(layerServerConfig())),
+  );
+
   it.effect("refuses a name that would leave the secrets directory", () =>
     Effect.gen(function* () {
       const secretStore = yield* ServerSecretStore.ServerSecretStore;

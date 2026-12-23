@@ -163,6 +163,7 @@ describe("renderCliShim", () => {
       entry: "/opt/yunoo's/app.asar/bin.mjs",
     });
     expect(run(shim, ["browser", "setup"]).stdout.split("\n").slice(1)).toEqual([
+      "--disable-sigusr1",
       "/opt/yunoo's/app.asar/bin.mjs",
       "browser",
       "setup",
@@ -186,5 +187,8 @@ describe("renderCliShim", () => {
     );
     expect(bare).toEqual([]);
     expect(lines).toContain('set "YUNOO_CLI_PATH=C:\\Users\\José\\.yunoo\\bin\\yunoo.cmd"');
+    expect(lines).toContain(
+      '"C:\\Apps\\R&whoami&X 100%%\\!CHANNEL!\\yunoo.exe" --disable-sigusr1 "C:\\Apps\\server.asar\\bin.mjs" %*',
+    );
   });
 });

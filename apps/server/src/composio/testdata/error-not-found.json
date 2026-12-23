@@ -1,0 +1,10 @@
+{
+  "error": {
+    "message": "Connected account \"ca_fake000001\" not found",
+    "code": 606,
+    "slug": "ConnectedAccount_ResourceNotFound",
+    "status": 404,
+    "request_id": "00000000-0000-4000-8000-000000000000",
+    "suggested_fix": ""
+  }
+}

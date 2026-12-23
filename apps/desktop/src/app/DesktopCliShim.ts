@@ -13,6 +13,7 @@ const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");
 export const MARKER = "Written by yunoo: runs the desktop app's bundled yunoo CLI.";
 
 const SERVER_ENTRY = "apps/server/dist/bin.mjs";
+// SIGUSR1 would open Node's inspector to any program of the same user.
 
 const shellWord = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
 /** cmd.exe expands `%` even inside quotes; Windows paths cannot contain `"`. */
@@ -61,7 +62,7 @@ export const renderCliShim = (input: {
       `echo ${MOVED} 1>&2`,
       "exit /b 127",
       ":run",
-      `${cmdWord(target.executable)} ${cmdWord(target.entry)} %*`,
+      `${cmdWord(target.executable)} --disable-sigusr1 ${cmdWord(target.entry)} %*`,
       'set "yunoo_exit=%ERRORLEVEL%"',
       ...restore,
       "exit /b %yunoo_exit%",
@@ -82,10 +83,12 @@ export const renderCliShim = (input: {
     "fi",
   ];
   if (target.kind === "direct") {
-    return [...header, `exec "$app" ${shellWord(target.entry)} "$@"`, ""].join("\n");
+    return [...header, `exec "$app" --disable-sigusr1 ${shellWord(target.entry)} "$@"`, ""].join(
+      "\n",
+    );
   }
   const run = (root: string) =>
-    `"${root}/${target.executableName}" "${root}/resources/app.asar/${SERVER_ENTRY}" "$@"`;
+    `"${root}/${target.executableName}" --disable-sigusr1 "${root}/resources/app.asar/${SERVER_ENTRY}" "$@"`;
   return [
     ...header,
     // Extract-and-run would make the runtime start the app instead of mounting it.

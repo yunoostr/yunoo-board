@@ -182,6 +182,15 @@ export const make = Effect.gen(function* () {
     ),
   );
 
+  // A write cut short leaves its temp file: remove it before anything reads the directory.
+  for (const entry of yield* fileSystem
+    .readDirectory(serverConfig.secretsDir)
+    .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))) {
+    if (entry.endsWith(".tmp")) {
+      yield* fileSystem.remove(path.join(serverConfig.secretsDir, entry)).pipe(Effect.ignore);
+    }
+  }
+
   // Some names carry text from outside the server; one with a separator would leave the directory.
   const resolveSecretPath = (name: string): Effect.Effect<string, SecretStoreNameError> =>
     /[/\\\0]/.test(name)
@@ -229,7 +238,8 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((uuid) => {
         const tempPath = `${secretPath}.${uuid}.tmp`;
         return Effect.gen(function* () {
-          yield* fileSystem.writeFile(tempPath, value);
+          // Created 600, so the secret is never readable by others, not even for a moment.
+          yield* fileSystem.writeFile(tempPath, value, { flag: "wx", mode: 0o600 });
           yield* fileSystem.chmod(tempPath, 0o600);
           yield* fileSystem.rename(tempPath, secretPath);
           yield* fileSystem.chmod(secretPath, 0o600);
