@@ -209,7 +209,7 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
                 className="flex w-full items-center gap-3 rounded-lg py-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default"
               >
                 <FileTextIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate font-mono text-sm">{file.path}</span>
+                <span className="max-w-[50%] shrink-0 truncate font-mono text-sm">{file.path}</span>
                 {file.change === undefined || file.change === "same" ? null : (
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {file.change === "added"
@@ -222,8 +222,8 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
                 <span
                   className={
                     label.warn
-                      ? "shrink-0 text-end text-sm text-warning-foreground"
-                      : "shrink-0 text-end text-sm text-muted-foreground"
+                      ? "min-w-0 flex-1 text-end text-sm text-warning-foreground"
+                      : "min-w-0 flex-1 text-end text-sm text-muted-foreground"
                   }
                 >
                   {label.text}
