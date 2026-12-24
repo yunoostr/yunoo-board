@@ -543,6 +543,81 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("sees a command in disguise, and an unusual or huge header", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-github-" });
+      // Every known command, each letter that has a twin written as its twin.
+      const twinOf = new Map(
+        Object.entries(SkillGithub.ASCII_TWINS)
+          .filter(([char]) => char === char.toLowerCase())
+          .map(([char, ascii]) => [ascii, char] as const),
+      );
+      const disguised = SkillGithub.COMMAND_WORDS.map((word) =>
+        [...word].map((char) => twinOf.get(char) ?? char).join(""),
+      ).filter((word, index) => word !== SkillGithub.COMMAND_WORDS[index]);
+      assert.isAbove(disguised.length, 30);
+      const files: Record<string, Entry> = {
+        "SKILL.md": { content: "---\nname: twins\ndescription: D.\n---\n" },
+        "comment.md": { content: "```\n# привет мир\n```\n" },
+        "read.md": { content: "```!\ngit status\n```\n" },
+        "format.md": { content: "Number \u0600 and keycap 1\ufe0f.\n" },
+      };
+      for (const [index, word] of disguised.entries()) {
+        files[`block-${index}.md`] = { content: `\`\`\`\n${word} --help\n\`\`\`\n` };
+        files[`inline-${index}.md`] = { content: `Run \`${word} --help\` now.\n` };
+        files[`line-${index}.md`] = { content: `Then:\n${word} --help\n` };
+      }
+      const state = {
+        downloads: 0,
+        limited: false,
+        repos: {
+          "acme/twins": repoOf([{ sha: sha("a"), files }]),
+          "acme/end": repoOf([
+            {
+              sha: sha("a"),
+              files: { "SKILL.md": { content: "---\nname: end\ndescription: D.\n----\nBody\n" } },
+            },
+          ]),
+          "acme/huge": repoOf([
+            {
+              sha: sha("a"),
+              files: {
+                "SKILL.md": {
+                  content: `---\nname: huge\ndescription: ${"a: ".repeat(200_000)}\n---\n`,
+                },
+              },
+            },
+          ]),
+        } as Record<string, Repo>,
+      };
+      yield* Effect.gen(function* () {
+        const github = yield* SkillGithub.SkillGithub;
+        const read = yield* github.preview("acme/twins");
+        const file = (name: string) => read.files.find((entry) => entry.path === name)!;
+        for (const index of disguised.keys()) {
+          for (const kind of ["block", "inline", "line"]) {
+            const signals = file(`${kind}-${index}.md`).signals;
+            assert.include(signals, "lookalike", `${kind} ${disguised[index]}`);
+            assert.include(signals, "commands", `${kind} ${disguised[index]}`);
+          }
+        }
+        assert.notInclude(file("block-0.md").text ?? "", disguised[0]!);
+        assert.deepStrictEqual(file("comment.md").signals, []);
+        assert.include(file("read.md").signals, "runs-alone");
+        assert.include(file("format.md").signals, "hidden");
+        assert.include(file("format.md").text ?? "", "\\u{600}");
+        assert.include(file("format.md").text ?? "", "\\u{FE0F}");
+        // A header closed by a line that only starts with --- is unusual.
+        const end = yield* github.preview("acme/end");
+        assert.include(end.files[0]?.signals ?? [], "odd-header");
+        // A huge header is refused before any reader sees it: read, it would outlast the test.
+        const huge = yield* github.preview("acme/huge").pipe(Effect.flip);
+        assert.strictEqual(huge._tag === "SkillGithubError" && huge.reason, "header-too-large");
+      }).pipe(Effect.provide(layerAt(home, state)));
+    }).pipe(Effect.scoped),
+  );
+
   it("reads long names, links and files from a tar archive", () => {
     const archive = NodeZlib.gunzipSync(
       tarOf("repo-x", { "a.md": { content: "A" }, b: { content: "", link: "a.md" } }),

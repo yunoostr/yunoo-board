@@ -89,9 +89,14 @@ function useGithubProblem() {
         return gt`The new version has another name. Nothing was replaced.`;
       case "no-backup":
         return gt`The copy of the version before is gone. Nothing was changed.`;
+      case "header-too-large":
+        return gt`This SKILL.md's header is too long to read. Nothing was installed.`;
     }
   };
 }
+
+/** How many files left out are named; the rest are counted. */
+const SKIPPED_SHOWN = 3;
 
 /** A long text is read a part at a time, every part reachable. */
 const PART = 20_000;
@@ -148,7 +153,7 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
         case "unknown-setting":
           return [gt`Settings Yunoo does not know: ${{ names: file.settings.join(", ") }}`];
         case "odd-header":
-          return [gt`A header that does not read as expected`];
+          return [gt`Unusual header`];
         case "hidden":
           return [gt`Contains hidden characters`];
         case "lookalike":
@@ -246,7 +251,9 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
       </ul>
       {preview.skipped.length === 0 ? null : (
         <p className="text-sm text-muted-foreground">
-          {gt`Not copied: ${{ files: preview.skipped.join(", ") }}`}
+          {preview.skipped.length <= SKIPPED_SHOWN
+            ? gt`Hidden files not copied, which the skill may need: ${{ files: preview.skipped.join(", ") }}`
+            : gt`Hidden files not copied, which the skill may need: ${{ files: preview.skipped.slice(0, SKIPPED_SHOWN).join(", ") }} and ${{ count: preview.skipped.length - SKIPPED_SHOWN }} others`}
         </p>
       )}
       <p className="text-sm text-muted-foreground">

@@ -8931,10 +8931,11 @@
   "a4ce80147269e9a7": "Den här skillen ändrades här sedan du läste uppdateringen. Inget ersattes.",
   "484c97aef6b3e592": "Den nya versionen har ett annat namn. Inget ersattes.",
   "d2f2efabecd9449e": "Kopian av versionen innan finns inte längre. Inget ändrades.",
+  "ff0900ab16c5305d": "Rubriken i den här SKILL.md är för lång för att läsas. Inget installerades.",
   "c4de09a187612623": "Borttagen",
   "b4691d49952dfc7d": ["Yunoo kan inte visa den här filen: ", ["type"], ", ", ["size"]],
   "d5bd66d8ec8f5a5b": ["Inställningar som Yunoo inte känner till: ", ["names"]],
-  "e5d811dd4e68af2f": "En rubrik som inte läses som väntat",
+  "79f4218516c508df": "Ovanlig rubrik",
   "01126715964efa0e": "Innehåller dolda tecken",
   "c4b25ec9f319c32d": "Bokstäver som utger sig för att vara andra",
   "ec723f1442301b2b": "Ett skript som boten kan köra",
@@ -8944,7 +8945,14 @@
   "e56837afd39a7255": "En fil som boten läser",
   "0475363ab0dea4b0": "Ny",
   "f19e9319e14f738a": "Ändrad",
-  "3f64cfffd3e23776": ["Inte kopierade: ", ["files"]],
+  "6b54d26f85a8c1dc": ["Dolda filer som inte kopierades och som skillen kan behöva: ", ["files"]],
+  "009824aceee4f0e2": [
+    "Dolda filer som inte kopierades och som skillen kan behöva: ",
+    ["files"],
+    " och ",
+    ["count"],
+    " till"
+  ],
   "159f5c5e20239875": ["Den nya versionen av ", ["name"]],
   "b5cc13abba65e8a5": [
     "Den här versionen heter ",

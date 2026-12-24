@@ -502,6 +502,7 @@ export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("Sk
     "changed-here",
     "renamed",
     "no-backup",
+    "header-too-large",
   ]),
   /** For `rate-limited`: when GitHub takes questions again. */
   retryAt: Schema.optional(Schema.String),
@@ -548,6 +549,8 @@ export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("Sk
         return "The new version has another name. Nothing was replaced.";
       case "no-backup":
         return "The copy of the version before is gone. Nothing was changed.";
+      case "header-too-large":
+        return "This SKILL.md's header is too long to read. Nothing was installed.";
     }
   }
 }

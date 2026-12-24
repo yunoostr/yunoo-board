@@ -9022,10 +9022,11 @@
   "a4ce80147269e9a7": "Ce skill a changé ici depuis que vous avez lu la mise à jour. Rien n’a été remplacé.",
   "484c97aef6b3e592": "La nouvelle version a un autre nom. Rien n’a été remplacé.",
   "d2f2efabecd9449e": "La copie de la version d’avant n’existe plus. Rien n’a été changé.",
+  "ff0900ab16c5305d": "L’en-tête de ce SKILL.md est trop long pour être lu. Rien n’a été installé.",
   "c4de09a187612623": "Retiré",
   "b4691d49952dfc7d": ["Yunoo ne peut pas montrer ce fichier : ", ["type"], ", ", ["size"]],
   "d5bd66d8ec8f5a5b": ["Réglages que Yunoo ne connaît pas : ", ["names"]],
-  "e5d811dd4e68af2f": "Un en-tête qui ne se lit pas comme prévu",
+  "79f4218516c508df": "En-tête inhabituel",
   "01126715964efa0e": "Contient des caractères cachés",
   "c4b25ec9f319c32d": "Des lettres qui se font passer pour d’autres",
   "ec723f1442301b2b": "Un script que le bot pourra lancer",
@@ -9035,7 +9036,14 @@
   "e56837afd39a7255": "Un fichier que le bot lira",
   "0475363ab0dea4b0": "Nouveau",
   "f19e9319e14f738a": "Modifiée",
-  "3f64cfffd3e23776": ["Pas copiés : ", ["files"]],
+  "6b54d26f85a8c1dc": ["Fichiers cachés pas copiés, dont le skill peut avoir besoin : ", ["files"]],
+  "009824aceee4f0e2": [
+    "Fichiers cachés pas copiés, dont le skill peut avoir besoin : ",
+    ["files"],
+    " et ",
+    ["count"],
+    " autres"
+  ],
   "159f5c5e20239875": ["La nouvelle version de ", ["name"]],
   "b5cc13abba65e8a5": [
     "Cette version s’appelle ",

@@ -9021,10 +9021,11 @@
   "a4ce80147269e9a7": "Este skill mudou aqui desde que você leu a atualização. Nada foi substituído.",
   "484c97aef6b3e592": "A nova versão tem outro nome. Nada foi substituído.",
   "d2f2efabecd9449e": "A cópia da versão anterior não existe mais. Nada foi alterado.",
+  "ff0900ab16c5305d": "O cabeçalho deste SKILL.md é longo demais para ler. Nada foi instalado.",
   "c4de09a187612623": "Removido",
   "b4691d49952dfc7d": ["O Yunoo não pode mostrar este arquivo: ", ["type"], ", ", ["size"]],
   "d5bd66d8ec8f5a5b": ["Configurações que o Yunoo não conhece: ", ["names"]],
-  "e5d811dd4e68af2f": "Um cabeçalho que não se lê como esperado",
+  "79f4218516c508df": "Cabeçalho incomum",
   "01126715964efa0e": "Contém caracteres ocultos",
   "c4b25ec9f319c32d": "Letras que se passam por outras",
   "ec723f1442301b2b": "Um script que o bot poderá executar",
@@ -9034,7 +9035,16 @@
   "e56837afd39a7255": "Um arquivo que o bot vai ler",
   "0475363ab0dea4b0": "Novo",
   "f19e9319e14f738a": "Alterada",
-  "3f64cfffd3e23776": ["Não copiados: ", ["files"]],
+  "6b54d26f85a8c1dc": [
+    "Arquivos ocultos não copiados, dos quais o skill pode precisar: ",
+    ["files"]
+  ],
+  "009824aceee4f0e2": [
+    "Arquivos ocultos não copiados, dos quais o skill pode precisar: ",
+    ["files"],
+    " e mais ",
+    ["count"]
+  ],
   "159f5c5e20239875": ["A nova versão de ", ["name"]],
   "b5cc13abba65e8a5": [
     "Esta versão se chama ",

@@ -296,11 +296,33 @@ const make = Effect.gen(function* () {
     }
   });
 
-  /** Removes what a folder holds, links unlinked and never followed; the folder stays. */
-  const emptyFolder = Effect.fn("SkillSync.emptyFolder")(function* (dir: string) {
-    for (const name of yield* fs.readDirectory(dir)) {
-      yield* fs.remove(path.join(dir, name), { recursive: true });
+  // Beside a folder while another takes its place: hidden, so no skill list reads them.
+  const beside = (dir: string, role: "new" | "old") =>
+    path.join(path.dirname(dir), `.yunoo-${path.basename(dir)}.${role}`);
+  /**
+   * Puts an exact copy of `from` in place of `dir`: written beside it first, then the folders
+   * swapped, so a stop never leaves `dir` empty or half written.
+   */
+  const swapIn = Effect.fn("SkillSync.swapIn")(function* (from: string, dir: string) {
+    const fresh = beside(dir, "new");
+    const old = beside(dir, "old");
+    yield* fs.remove(fresh, { recursive: true, force: true });
+    yield* fs.remove(old, { recursive: true, force: true });
+    yield* copyExact(from, fresh);
+    const there = Option.isSome(yield* lstat(dir));
+    if (there) yield* fs.rename(dir, old);
+    yield* fs.rename(fresh, dir);
+    if (there) yield* fs.remove(old, { recursive: true });
+  });
+  /** A swap a stop cut short: the folder as it was is put back, and what was beside goes. */
+  const settleSwap = Effect.fn("SkillSync.settleSwap")(function* (dir: string) {
+    const fresh = beside(dir, "new");
+    const old = beside(dir, "old");
+    if (Option.isNone(yield* lstat(dir)) && Option.isSome(yield* lstat(old))) {
+      yield* fs.rename(old, dir);
     }
+    yield* fs.remove(fresh, { recursive: true, force: true });
+    yield* fs.remove(old, { recursive: true, force: true });
   });
 
   const readMeta = (name: string, id: string) =>
@@ -879,10 +901,8 @@ const make = Effect.gen(function* () {
                 yield* fs.makeDirectory(path.dirname(dir), { recursive: true });
               } else if (there.value.type !== "Directory") {
                 return "cannot-write" as const;
-              } else {
-                yield* emptyFolder(dir);
               }
-              yield* copyExact(original, dir);
+              yield* swapIn(original, dir);
               return "done" as const;
             }).pipe(Effect.exit);
             if (
@@ -963,6 +983,9 @@ const make = Effect.gen(function* () {
   // is not one either: both go at start.
   const tidy = Effect.fn("SkillSync.tidy")(function* (name: string) {
     const originals = yield* readOriginals(name);
+    for (const dir of Object.keys(originals)) {
+      yield* settleSwap(dir).pipe(Effect.ignore);
+    }
     const kept: Record<string, Originals[string]> = {};
     let changed = false;
     for (const [dir, entry] of Object.entries(originals)) {
@@ -1091,8 +1114,7 @@ const make = Effect.gen(function* () {
               return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
             }
             yield* backupOf(name, dir);
-            yield* emptyFolder(dir);
-            yield* copyExact(backupFiles(name, id), dir);
+            yield* swapIn(backupFiles(name, id), dir);
             yield* bots.notifyLibraryChanged;
             return true;
           }),

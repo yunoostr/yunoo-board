@@ -9910,10 +9910,11 @@
   "a4ce80147269e9a7": "Ten skill zmienił się tutaj od przeczytania aktualizacji. Niczego nie zastąpiono.",
   "484c97aef6b3e592": "Nowa wersja ma inną nazwę. Niczego nie zastąpiono.",
   "d2f2efabecd9449e": "Kopii poprzedniej wersji już nie ma. Nic nie zmieniono.",
+  "ff0900ab16c5305d": "Nagłówek tego SKILL.md jest za długi, by go przeczytać. Nic nie zainstalowano.",
   "c4de09a187612623": "Usunięty",
   "b4691d49952dfc7d": ["Yunoo nie może pokazać tego pliku: ", ["type"], ", ", ["size"]],
   "d5bd66d8ec8f5a5b": ["Ustawienia, których Yunoo nie zna: ", ["names"]],
-  "e5d811dd4e68af2f": "Nagłówek, który nie czyta się zgodnie z oczekiwaniami",
+  "79f4218516c508df": "Nietypowy nagłówek",
   "01126715964efa0e": "Zawiera ukryte znaki",
   "c4b25ec9f319c32d": "Litery udające inne",
   "ec723f1442301b2b": "Skrypt, który bot może uruchomić",
@@ -9923,7 +9924,14 @@
   "e56837afd39a7255": "Plik, który bot przeczyta",
   "0475363ab0dea4b0": "Nowy",
   "f19e9319e14f738a": "Zmieniona",
-  "3f64cfffd3e23776": ["Nieskopiowane: ", ["files"]],
+  "6b54d26f85a8c1dc": ["Nieskopiowane ukryte pliki, których skill może potrzebować: ", ["files"]],
+  "009824aceee4f0e2": [
+    "Nieskopiowane ukryte pliki, których skill może potrzebować: ",
+    ["files"],
+    " i ",
+    ["count"],
+    " innych"
+  ],
   "159f5c5e20239875": ["Nowa wersja: ", ["name"]],
   "b5cc13abba65e8a5": [
     "Ta wersja nazywa się ",

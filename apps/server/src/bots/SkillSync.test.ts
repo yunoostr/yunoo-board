@@ -725,4 +725,44 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
       }).pipe(Effect.provide(layerAt(home, baseDir)));
     }).pipe(Effect.scoped),
   );
+
+  it.effect("puts a folder back by swapping it in whole, even after a stop halfway", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const baseDir = path.join(home, "yunoo");
+      const kept = path.join(home, ".claude", "skills", "review");
+      const shared = path.join(home, ".agents", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [shared, "Shared"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      const skills = path.join(home, ".agents", "skills");
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        yield* sync.apply({
+          name: review,
+          keep: path.join(kept, "SKILL.md"),
+          skip: [],
+          projectRoots: [],
+        });
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+      // A stop between the two renames: the folder is beside, under its hidden name.
+      yield* fs.rename(shared, path.join(skills, ".yunoo-review.old"));
+      yield* fs.makeDirectory(path.join(skills, ".yunoo-review.new"));
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Kept");
+        assert.deepStrictEqual(yield* fs.readDirectory(skills), ["review"]);
+        const reverted = yield* sync.revert({ name: review });
+        assert.deepStrictEqual(reverted.failed, []);
+        assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Shared");
+        assert.deepStrictEqual(yield* fs.readDirectory(skills), ["review"]);
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
+  );
 });

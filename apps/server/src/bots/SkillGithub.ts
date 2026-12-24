@@ -95,9 +95,126 @@ const SCRIPT_EXTENSION =
 const SHELL_BLOCK =
   /```[ \t]*(?:bash|sh|shell|zsh|fish|console|shellsession|powershell|pwsh|ps1|cmd|bat)\b/i;
 const PROMPT_LINE = /^[ \t]*\$ \S/m;
-// The first word of a line or of inline code that reads as a command.
-const COMMAND_WORD =
-  "(?:sudo|curl|wget|bash|sh|zsh|python3?|node|npx|npm|pnpm|yarn|bun|deno|pip3?|uv|uvx|git|rm|chmod|chown|mv|cp|brew|apt(?:-get)?|docker|make|cargo|go|ruby|perl|php|powershell|pwsh|iex|iwr|eval|exec|ssh|scp|kill)";
+// The first words of a line or of inline code that read as a command.
+export const COMMAND_WORDS = [
+  "sudo",
+  "curl",
+  "wget",
+  "bash",
+  "sh",
+  "zsh",
+  "python",
+  "python3",
+  "node",
+  "npx",
+  "npm",
+  "pnpm",
+  "yarn",
+  "bun",
+  "deno",
+  "pip",
+  "pip3",
+  "uv",
+  "uvx",
+  "git",
+  "rm",
+  "chmod",
+  "chown",
+  "mv",
+  "cp",
+  "brew",
+  "apt",
+  "apt-get",
+  "docker",
+  "make",
+  "cargo",
+  "go",
+  "ruby",
+  "perl",
+  "php",
+  "powershell",
+  "pwsh",
+  "iex",
+  "iwr",
+  "eval",
+  "exec",
+  "ssh",
+  "scp",
+  "kill",
+];
+const COMMAND_WORD = `(?:${[...COMMAND_WORDS]
+  .sort((left, right) => right.length - left.length)
+  .map((word) => word.replace("-", "\\-"))
+  .join("|")})`;
+const IS_COMMAND = new RegExp(`^${COMMAND_WORD}$`, "i");
+// A code block opened with ```! runs as the skill is read, as !`command` does.
+const READ_BLOCK = /^```!/m;
+/** Letters drawn like an ASCII letter, with that letter. */
+export const ASCII_TWINS: Readonly<Record<string, string>> = {
+  // Cyrillic
+  а: "a",
+  с: "c",
+  ԁ: "d",
+  е: "e",
+  һ: "h",
+  і: "i",
+  ј: "j",
+  ӏ: "l",
+  о: "o",
+  р: "p",
+  ԛ: "q",
+  ѕ: "s",
+  ԝ: "w",
+  х: "x",
+  у: "y",
+  А: "A",
+  В: "B",
+  С: "C",
+  Е: "E",
+  Н: "H",
+  І: "I",
+  Ј: "J",
+  К: "K",
+  М: "M",
+  О: "O",
+  Р: "P",
+  Ѕ: "S",
+  Т: "T",
+  Х: "X",
+  У: "Y",
+  // Greek
+  α: "a",
+  ι: "i",
+  κ: "k",
+  ν: "v",
+  ο: "o",
+  ρ: "p",
+  υ: "u",
+  Α: "A",
+  Β: "B",
+  Ε: "E",
+  Ζ: "Z",
+  Η: "H",
+  Ι: "I",
+  Κ: "K",
+  Μ: "M",
+  Ν: "N",
+  Ο: "O",
+  Ρ: "P",
+  Τ: "T",
+  Υ: "Y",
+  Χ: "X",
+  // Armenian and Latin
+  օ: "o",
+  ս: "u",
+  հ: "h",
+  ı: "i",
+  ȷ: "j",
+  ɑ: "a",
+  ɡ: "g",
+};
+// A header longer than this is refused before it is read: a reader can take minutes on one.
+const HEADER_MAX = 32 * 1024;
 const BARE_BLOCK = new RegExp(`\`\`\`[ \\t]*\\r?\\n\\s*(?:\\$ )?${COMMAND_WORD}\\b`, "i");
 const INLINE_COMMAND = new RegExp(`(?<!\`)\`(?:\\$ )?${COMMAND_WORD} [^\`\\n]+\``, "i");
 // Claude Code runs !`command` in a SKILL.md as the skill is read.
@@ -147,7 +264,7 @@ const DOCUMENT_NAME =
  * space but the plain one, and blanks drawn as letters or symbols.
  */
 const UNSEEN =
-  /(?![\t\n\r ])[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Co}\p{Zl}\p{Zp}\p{Zs}\u2800\u3164\uFFA0\u115F\u1160]/u;
+  /(?![\t\n\r ])[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\p{Zs}\u2800\u3164\uFFA0\u115F\u1160]/u;
 // Scripts whose letters need a joiner between two of their own letters.
 const JOINING_SCRIPTS = [
   /\p{Script=Arabic}/u,
@@ -201,7 +318,9 @@ const revealHidden = (text: string) => {
     const before = chars[index - 1] ?? "";
     const after = chars[index + 1] ?? "";
     const code = char.codePointAt(0)!;
-    const emojiSelector = (code === 0xfe0e || code === 0xfe0f) && /\p{Emoji}/u.test(before);
+    // After a real emoji only: a digit, `#` or `*` is an emoji too, for a keycap.
+    const emojiSelector =
+      (code === 0xfe0e || code === 0xfe0f) && /\p{Extended_Pictographic}/u.test(before);
     const emojiJoiner =
       code === 0x200d &&
       /\p{Extended_Pictographic}|\uFE0F|[\u{1F3FB}-\u{1F3FF}]/u.test(before) &&
@@ -225,8 +344,21 @@ const revealHidden = (text: string) => {
  */
 const revealLookalikes = (text: string, prose: boolean) => {
   let found = false;
+  let command = false;
   const mark = (part: string, code: boolean) =>
     part.replace(WORD, (word) => {
+      // In code, a word whose every letter has an ASCII twin is that word in disguise.
+      const chars = [...word];
+      const twin = chars.map((char) => (char <= "\u007f" ? char : ASCII_TWINS[char])).join("");
+      const disguised =
+        code &&
+        chars.some((char) => char > "\u007f") &&
+        chars.every((char) => char <= "\u007f" || ASCII_TWINS[char] !== undefined);
+      if (disguised) {
+        found = true;
+        if (IS_COMMAND.test(twin)) command = true;
+        return chars.map((char) => (char > "\u007f" ? codeOf(char) : char)).join("");
+      }
       const letters = [...word].filter((char) => /\p{L}/u.test(char));
       const scripts = LOOKALIKE_SCRIPTS.filter((script) =>
         letters.some((char) => script.test(char)),
@@ -244,14 +376,25 @@ const revealLookalikes = (text: string, prose: boolean) => {
       found = true;
       return [...word].map((char) => (char > "\u007f" ? codeOf(char) : char)).join("");
     });
-  if (!prose) return { shown: mark(text, true), found };
+  // Outside code, the first word of a line is read as code: a command may start there.
+  const prosePart = (part: string) =>
+    part.replace(
+      /^([ \t]*(?:\$ )?)(\S+)/gm,
+      (_, lead: string, first: string) => `${lead}${mark(first, true)}`,
+    );
+  const outside = (part: string) =>
+    prosePart(part)
+      .split(/(\\u\{[0-9A-F]+\})/)
+      .map((piece, index) => (index % 2 === 1 ? piece : mark(piece, false)))
+      .join("");
+  if (!prose) return { shown: mark(text, true), found, command };
   let shown = "";
   let last = 0;
   for (const span of text.matchAll(CODE_SPAN)) {
-    shown += mark(text.slice(last, span.index), false) + mark(span[0], true);
+    shown += outside(text.slice(last, span.index)) + mark(span[0], true);
     last = span.index + span[0].length;
   }
-  return { shown: shown + mark(text.slice(last), false), found };
+  return { shown: shown + outside(text.slice(last)), found, command };
 };
 
 /**
@@ -339,7 +482,13 @@ export const visibleAscii = (text: string) =>
     .join("");
 
 /** What a bot could do with a file, said plainly; the text whole, nothing hidden in it. */
-const flagsOf = (path: string, mode: number, bytes: Uint8Array) => {
+const flagsOf = (
+  path: string,
+  mode: number,
+  bytes: Uint8Array,
+  /** For SKILL.md: the name the skill list reads in its header. */
+  listedName?: string,
+) => {
   const body = utf8(bytes);
   const hosts = new Set<string>();
   for (const match of (body ?? "").matchAll(URL)) {
@@ -354,12 +503,25 @@ const flagsOf = (path: string, mode: number, bytes: Uint8Array) => {
   const found = new Set<Signal>();
   let settings: ReadonlyArray<string> = [];
   if (body !== undefined && (path === SKILL_FILE || AGENT_SETTINGS.test(path))) {
-    const header = path === SKILL_FILE ? /^---\r?\n([\s\S]*?)\r?\n---/.exec(body)?.[1] : body;
-    if (header !== undefined) {
-      const read = settingsOf(
-        header,
-        path === SKILL_FILE ? (readSkillFrontmatter(body).name?.trim() ?? "") : undefined,
-      );
+    const lines = body.split("\n");
+    // A header ends on a line that is `---` alone; one that only starts so reads differently
+    // from one agent to the next.
+    const end = lines.findIndex((line, index) => index > 0 && line.startsWith("---"));
+    const unusualEnd =
+      path === SKILL_FILE &&
+      lines[0]?.replace(/\r$/, "") === "---" &&
+      end > 0 &&
+      lines[end]!.replace(/\r$/, "").trimEnd() !== "---";
+    if (unusualEnd) found.add("odd-header");
+    const header =
+      path === SKILL_FILE
+        ? lines[0]?.replace(/\r$/, "") === "---" && end > 0
+          ? lines.slice(1, end).join("\n")
+          : undefined
+        : body;
+    if (header !== undefined && header.length > HEADER_MAX) found.add("odd-header");
+    else if (header !== undefined) {
+      const read = settingsOf(header, path === SKILL_FILE ? (listedName ?? "") : undefined);
       if (read.grants) found.add("grants");
       if (read.runs) found.add("runs-alone");
       if (read.unknown.length > 0) found.add("unknown-setting");
@@ -367,11 +529,14 @@ const flagsOf = (path: string, mode: number, bytes: Uint8Array) => {
       settings = read.unknown;
     }
   }
-  if (body !== undefined && prose && READ_COMMAND.test(body)) found.add("runs-alone");
+  if (body !== undefined && prose && (READ_COMMAND.test(body) || READ_BLOCK.test(body))) {
+    found.add("runs-alone");
+  }
   const revealed = body === undefined ? undefined : revealHidden(body);
   if (revealed?.hidden === true) found.add("hidden");
   const lookalikes = revealed === undefined ? undefined : revealLookalikes(revealed.shown, prose);
   if (lookalikes?.found === true) found.add("lookalike");
+  if (lookalikes?.command === true) found.add("commands");
   const extension = name.includes(".");
   if (
     (mode & 0o111) !== 0 ||
@@ -675,6 +840,11 @@ const make = Effect.gen(function* () {
     const skill = files.find((file) => file.path === SKILL_FILE);
     const skillText = skill === undefined ? undefined : utf8(skill.bytes);
     if (skillText === undefined) return yield* fail("no-skill");
+    // Refused before any reader sees it: a huge header can hold a reader for minutes.
+    const closing = skillText.startsWith("---") ? skillText.indexOf("\n---", 3) : 0;
+    if ((closing === -1 ? skillText.length : closing) > HEADER_MAX) {
+      return yield* fail("header-too-large");
+    }
     const header = readSkillFrontmatter(skillText);
     const name = header.name?.trim() ?? "";
     const id = yield* random.uuidV4().pipe(Effect.orDie);
@@ -697,7 +867,7 @@ const make = Effect.gen(function* () {
         .map((file) => ({
           path: visibleAscii(file.path),
           size: file.bytes.length,
-          ...flagsOf(file.path, file.mode, file.bytes),
+          ...flagsOf(file.path, file.mode, file.bytes, name),
         })),
       candidates: [],
       refs: [],

@@ -9038,10 +9038,11 @@
   "a4ce80147269e9a7": "Dieser Skill hat sich hier geändert, seit Sie das Update gelesen haben. Nichts wurde ersetzt.",
   "484c97aef6b3e592": "Die neue Version hat einen anderen Namen. Nichts wurde ersetzt.",
   "d2f2efabecd9449e": "Die Kopie der vorherigen Version ist weg. Nichts wurde geändert.",
+  "ff0900ab16c5305d": "Der Header dieser SKILL.md ist zu lang zum Lesen. Nichts wurde installiert.",
   "c4de09a187612623": "Entfernt",
   "b4691d49952dfc7d": ["Yunoo kann diese Datei nicht anzeigen: ", ["type"], ", ", ["size"]],
   "d5bd66d8ec8f5a5b": ["Einstellungen, die Yunoo nicht kennt: ", ["names"]],
-  "e5d811dd4e68af2f": "Ein Header, der sich nicht wie erwartet liest",
+  "79f4218516c508df": "Ungewöhnlicher Header",
   "01126715964efa0e": "Enthält versteckte Zeichen",
   "c4b25ec9f319c32d": "Buchstaben, die sich als andere ausgeben",
   "ec723f1442301b2b": "Ein Skript, das der Bot ausführen kann",
@@ -9051,7 +9052,17 @@
   "e56837afd39a7255": "Eine Datei, die der Bot liest",
   "0475363ab0dea4b0": "Neu",
   "f19e9319e14f738a": "Geändert",
-  "3f64cfffd3e23776": ["Nicht kopiert: ", ["files"]],
+  "6b54d26f85a8c1dc": [
+    "Versteckte Dateien nicht kopiert, die der Skill brauchen kann: ",
+    ["files"]
+  ],
+  "009824aceee4f0e2": [
+    "Versteckte Dateien nicht kopiert, die der Skill brauchen kann: ",
+    ["files"],
+    " und ",
+    ["count"],
+    " weitere"
+  ],
   "159f5c5e20239875": ["Die neue Version von ", ["name"]],
   "b5cc13abba65e8a5": [
     "Diese Version heißt ",
