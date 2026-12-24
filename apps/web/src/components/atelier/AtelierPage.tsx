@@ -57,6 +57,8 @@ import {
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { ImportSkillFolder } from "./ImportSkillFolder";
 import { type SkillDraft, SkillEditor } from "./SkillEditor";
+import { GitIcon } from "../Icons";
+import { SkillFromGithub } from "./SkillFromGithub";
 import { SkillWithBot } from "./SkillWithBot";
 import { useGiveSkill } from "./useGiveSkill";
 
@@ -300,7 +302,7 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const filter = filterOf(props.search);
   const [showAllOthers, setShowAllOthers] = useState(false);
   const [adding, setAdding] = useState<
-    "import" | "with-bot" | SkillDraft | { readonly botDraft: BotSkillDraft } | null
+    "import" | "with-bot" | "github" | SkillDraft | { readonly botDraft: BotSkillDraft } | null
   >(null);
   const drafts = useSkillDrafts(environmentId);
   const query = props.search.q ?? "";
@@ -517,6 +519,12 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                       icon: <FolderInputIcon />,
                       onSelect: () => setAdding("import"),
                     },
+                    {
+                      id: "github",
+                      label: gt`From GitHub`,
+                      icon: <GitIcon />,
+                      onSelect: () => setAdding("github"),
+                    },
                   ],
                 ]}
               />
@@ -534,7 +542,21 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
         />
       )}
       {body}
-      {environmentId === null || adding === null ? null : adding === "import" ? (
+      {environmentId === null || adding === null ? null : adding === "github" ? (
+        <SkillFromGithub
+          environmentId={environmentId}
+          bots={bots}
+          onClose={() => setAdding(null)}
+          onInstalled={(name) => {
+            setAdding(null);
+            void navigate({
+              to: "/atelier/skills/$name",
+              params: { name },
+              search: { env: environmentId },
+            });
+          }}
+        />
+      ) : adding === "import" ? (
         <ImportSkillFolder onClose={() => setAdding(null)} onRead={setAdding} />
       ) : adding === "with-bot" ? (
         <SkillWithBot

@@ -30,6 +30,8 @@ export function MergeProposal(props: {
   readonly others: number;
   /** What each version is called on the page, by its path. */
   readonly versionNames: ReadonlyMap<string, string>;
+  /** Why it is still open after it was kept: a folder could not take it. */
+  readonly notice: string | null;
   readonly onClose: () => void;
   /** Resolves to what went wrong, said in the window. */
   /** With the token of the draft as the window read it; resolves to what went wrong. */
@@ -150,9 +152,9 @@ export function MergeProposal(props: {
             )}
           </div>
         </div>
-        {keepProblem === null ? null : (
+        {(keepProblem ?? props.notice) === null ? null : (
           <p role="alert" className="px-6 text-sm text-destructive-foreground">
-            {keepProblem}
+            {keepProblem ?? props.notice}
           </p>
         )}
         <DialogFooter>

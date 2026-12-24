@@ -161,6 +161,7 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
+import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
@@ -1964,6 +1965,7 @@ export const layerWsRpc = (
       const botMainThread = yield* BotMainThread.BotMainThread;
       const skillDrafts = yield* SkillDrafts.SkillDrafts;
       const skillSync = yield* SkillSync.SkillSync;
+      const skillGithub = yield* SkillGithub.SkillGithub;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3181,6 +3183,14 @@ export const layerWsRpc = (
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
         [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
+        [WS_METHODS.botsGithubPreview]: (input) => skillGithub.preview(input.address, input.ref),
+        [WS_METHODS.botsGithubInstall]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            skillGithub.install({ ...input, projectRoots }),
+          ),
+        [WS_METHODS.botsGithubUpdate]: (input) => skillGithub.update(input.name),
+        [WS_METHODS.botsGithubUpdatePreview]: (input) => skillGithub.updatePreview(input.name),
+        [WS_METHODS.botsGithubGoBack]: (input) => skillGithub.goBack(input.name),
         [WS_METHODS.botsMergeSkill]: (input) =>
           Effect.flatMap(allProjectRoots, (projectRoots) =>
             skillDrafts.merge({ ...input, projectRoots }),
