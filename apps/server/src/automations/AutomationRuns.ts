@@ -545,13 +545,28 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const lastRun = Effect.fn("AutomationRuns.lastRun")(function* (id: AutomationId) {
     const [row] = yield* sql`
       SELECT run_id AS "runId", input_json AS "input" FROM workflow_runs
-      WHERE workflow = ${Automations.workflowName(id)} AND status != 'skipped'
+      WHERE workflow = ${Automations.workflowName(id)} AND status NOT IN ('skipped', 'cancelled')
       ORDER BY started_at DESC LIMIT 1
     `.pipe(Effect.flatMap(decodeLastRun), Effect.mapError(readFailed));
     if (row === undefined) return null;
     const input = row.input;
     const fired = isRunInputValue(input) ? input.trigger : isFired(input) ? input : null;
     return { runId: row.runId, fired };
+  });
+
+  /** What each step gave a run, by step id. */
+  const resultsOf = Effect.fn("AutomationRuns.resultsOf")(function* (runId: string) {
+    const rows = yield* sql`
+      SELECT name, result_json AS "result" FROM workflow_steps
+      WHERE run_id = ${runId} AND result_json IS NOT NULL
+    `.pipe(Effect.flatMap(decodeStepResults), Effect.mapError(readFailed));
+    const mask = yield* secrets;
+    const results = Object.fromEntries(rows.map((row) => [row.name, mask.json(row.result)]));
+    // What the steps after a bot read is noted apart from its raw reply.
+    for (const { name } of rows) {
+      if (name.endsWith("/uses")) results[name.slice(0, -"/uses".length)] = results[name] ?? null;
+    }
+    return results;
   });
 
   const unfinished = (id: AutomationId) =>
@@ -2116,6 +2131,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     tryIt: Effect.fn("AutomationRuns.tryIt")(function* (input) {
       yield* requireOn;
       const last = yield* lastRun(input.id);
+      const answered = last === null ? {} : yield* resultsOf(last.runId);
       const trigger = input.graph.trigger;
       return yield* Effect.gen(function* () {
         const items = yield* tryItems(trigger, last?.fired ?? null);
@@ -2134,7 +2150,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             reason: "This issue or pull request does not suit what starts the automation.",
           });
         }
-        const tried = yield* tryGraph(input.graph, chosen, items);
+        const tried = yield* tryGraph(input.graph, chosen, items, answered);
         return (yield* secrets).json(tried);
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
@@ -2157,13 +2173,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (kindOf(trigger) !== null && (last.fired === null || !suits(trigger, last.fired))) {
         return { results: {} };
       }
-      const rows = yield* sql`
-        SELECT name, result_json AS "result" FROM workflow_steps
-        WHERE run_id = ${last.runId} AND result_json IS NOT NULL
-      `.pipe(Effect.flatMap(decodeStepResults), Effect.mapError(readFailed));
       return {
         results: {
-          ...Object.fromEntries(rows.map((row) => [row.name, mask.json(row.result)])),
+          ...(yield* resultsOf(last.runId)),
           ...(last.fired === null ? {} : { trigger: mask.json(last.fired) }),
           ...kept,
         },

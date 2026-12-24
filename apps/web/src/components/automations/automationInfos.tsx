@@ -20,7 +20,10 @@ import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SelectButton } from "../ui/select";
 
-/** The names of what steps give, by path: a path means the same whichever step gives it. */
+/**
+ * The names of what steps give, by path: a path means the same whichever step gives it, except
+ * what a bot answers, which its own step names.
+ */
 export function useInfoNames() {
   const gt = useGT();
   const names = new Map<string, string>([
@@ -36,7 +39,13 @@ export function useInfoNames() {
     ["headBranch", gt`Branch`],
     ["value", gt`What it returned`],
   ]);
-  return (path: ReadonlyArray<string>) => names.get(path.join(".")) ?? path.at(-1) ?? "";
+  return (path: ReadonlyArray<string>, of?: AutomationTrigger | AutomationStep | null) => {
+    if (path[0] === "answers") {
+      const asked = of?.type === "bot" ? of.answers : undefined;
+      return asked?.find((answer) => answer.key === path[1])?.label || gt`An answer`;
+    }
+    return names.get(path.join(".")) ?? path.at(-1) ?? "";
+  };
 }
 
 const ISSUE = ["title", "displayKey", "url", "author.login", "labels.name", "state.name"];
@@ -59,6 +68,10 @@ export const infoPaths = (
         return of.action === "read" ? [...PULL_REQUEST, "body"] : [];
       case "workflow":
         return ["value"];
+      case "bot":
+        return (of.answers ?? [])
+          .filter((answer) => answer.label.trim() !== "")
+          .map((answer) => `answers.${answer.key}`);
       default:
         return [];
     }
@@ -260,6 +273,8 @@ export interface InfoGroup {
     readonly path: ReadonlyArray<string>;
     readonly label: string;
     readonly example: string | null;
+    /** A yes or no: a rule compares it, a text has no word for it. */
+    readonly yesNo?: boolean;
   }>;
 }
 
@@ -333,7 +348,7 @@ export function InfoPicker(props: {
                     props.onPick({ step: group.step, path: info.path });
                   }}
                 >
-                  <span className="w-28 shrink-0">{info.label}</span>
+                  <span className="w-32 shrink-0">{info.label}</span>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">
                     {info.example ?? ""}
                   </span>

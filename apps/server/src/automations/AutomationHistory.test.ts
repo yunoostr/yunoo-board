@@ -580,6 +580,22 @@ it.effect("a secret of the server is in nothing a run shows or keeps of what it 
   );
 });
 
+it.effect("a comment left empty is not told as written", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(fromTrigger("nothing")),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 0);
+      const [line] = (yield* pageOf(id)).entries;
+      assert.deepInclude(line, { kind: "run", runId, did: [] });
+    }),
+  );
+});
+
 it.effect("a secret in what an older server kept comes out nowhere a run is told", () => {
   const tracker = tracked();
   return withAutomation(
@@ -628,6 +644,27 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
         UPDATE workflow_steps SET status = 'failed', failure_json = ${JSON.stringify(failure)}
         WHERE name LIKE 'ok%'
       `;
+      const answers = JSON.stringify({ answers: { note: SECRET } });
+      yield* sql`
+        INSERT INTO workflow_steps (run_id, name, kind, status, started_at, result_json)
+        VALUES (${runId}, 'bot/uses', 'step', 'completed', '2026-12-23T09:02:00.000Z', ${answers})
+      `;
+      const botGraph: AutomationGraph = {
+        trigger: { type: "manual" },
+        steps: [
+          { id: "bot", title: "", type: "bot", bot: "hugo", brief: text("Trie") },
+          {
+            id: "say",
+            title: "",
+            type: "notify",
+            message: [{ ref: { step: "bot", path: ["answers", "note"] } }],
+          },
+        ],
+        links: [
+          { from: "trigger", to: "bot" },
+          { from: "bot", to: "say" },
+        ],
+      };
       yield* sql`
         INSERT INTO workflow_run_references (
           run_id, kind, key, address_json, title, url, state, steps_json, origin, noted_at
@@ -674,6 +711,7 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
         automationsEvents: JSON.stringify(yield* runs.events({ id })),
         automationsExamples: JSON.stringify(yield* runs.examples({ id })),
         automationsTry: JSON.stringify(yield* runs.tryIt({ id, graph })),
+        automationsTryLastAnswers: JSON.stringify(yield* runs.tryIt({ id, graph: botGraph })),
         automationsTryRefused: JSON.stringify(
           yield* refusedRead(runs.tryIt({ id, graph, item: one })),
         ),

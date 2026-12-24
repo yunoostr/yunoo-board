@@ -1,18 +1,22 @@
 import { Link } from "@tanstack/react-router";
-import type {
-  AutomationGraph,
-  AutomationStep,
+import {
+  type AutomationGraph,
+  type AutomationStep,
   EnvironmentId,
-  WorkflowRunSubject,
+  ThreadId,
+  type WorkflowRunDetail,
+  type WorkflowRunSubject,
 } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale } from "gt-react";
-import { CheckIcon, LoaderCircleIcon, UserCheckIcon, XIcon } from "lucide-react";
+import { CheckIcon, LoaderCircleIcon, TriangleAlertIcon, UserCheckIcon, XIcon } from "lucide-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
+import { useThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
+import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
 import { useStepAction } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -40,49 +44,86 @@ const itemName = (subject: Pick<WorkflowRunSubject, "kind" | "key" | "title">) =
 const ranAs = (step: AutomationStep, name: string) =>
   name === step.id || name.startsWith(`${step.id}/`);
 
+/** The automation's newest run with its steps, as it happens; `started` is one the live list may not have yet. */
+export function useNewestRun(
+  environmentId: EnvironmentId,
+  automationId: string,
+  started: string | null,
+) {
+  const live = useEnvironmentQuery(
+    serverEnvironment.workflowsLive({ environmentId: environmentId, input: {} }),
+  ).data;
+  const runs = (live?.runs ?? []).filter(
+    (run) => run.workflow === `automation:${automationId}` && run.status !== "skipped",
+  );
+  // One cancelled, as when a pause comes before its turn, says nothing of what the last one did.
+  const newest = runs
+    .filter((run) => run.status !== "cancelled")
+    .reduce<(typeof runs)[number] | undefined>(
+      (latest, run) => (latest === undefined || run.startedAt > latest.startedAt ? run : latest),
+      undefined,
+    );
+  const runId =
+    started !== null && !runs.some((run) => run.runId === started)
+      ? started
+      : (newest?.runId ?? null);
+  const detail = useEnvironmentQuery(
+    runId === null
+      ? null
+      : serverEnvironment.workflowRun({ environmentId: environmentId, input: { runId } }),
+  ).data;
+  // The server looks once a minute whether a bot at work asks something: its thread says so at once.
+  const working = detail?.steps.find((step) => step.kind === "agent" && step.status === "running");
+  const thread = useThreadShell(
+    working === undefined || working.threadId === null
+      ? null
+      : {
+          environmentId: EnvironmentId.make(working.environmentId ?? environmentId),
+          threadId: ThreadId.make(working.threadId),
+        },
+  );
+  if (detail === null || working === undefined || thread === null) return detail;
+  const asks = thread.hasPendingUserInput || thread.hasPendingApprovals;
+  return {
+    ...detail,
+    run: { ...detail.run, detail: `${asks ? "asks" : "agent"} ${working.name}` },
+  };
+}
+
 /**
  * What the automation's newest run did, at the top of its editor and as it happens: where it ran,
  * then each step that wrote, with a link to what it wrote. A stopped run has its own banner.
  */
 export function AutomationLastRun(props: {
   readonly environmentId: EnvironmentId;
-  readonly automationId: string;
   /** The graph that runs. */
   readonly graph: AutomationGraph;
-  /** A run started here a moment ago, before the live list has it. */
-  readonly started: string | null;
+  readonly bots: StepBots;
+  readonly detail: WorkflowRunDetail | null | undefined;
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const stepAction = useStepAction();
+  const stepAction = useStepAction(props.bots);
   // "2026-12-24T11:57", in UTC: the minute it is now, which draws it again each minute.
   const now = Date.parse(`${useNowMinute()}Z`);
-  const live = useEnvironmentQuery(
-    serverEnvironment.workflowsLive({ environmentId: props.environmentId, input: {} }),
-  ).data;
-  const runs = (live?.runs ?? []).filter(
-    (run) => run.workflow === `automation:${props.automationId}` && run.status !== "skipped",
-  );
-  const newest = runs.reduce<(typeof runs)[number] | undefined>(
-    (latest, run) => (latest === undefined || run.startedAt > latest.startedAt ? run : latest),
-    undefined,
-  );
-  const runId =
-    props.started !== null && !runs.some((run) => run.runId === props.started)
-      ? props.started
-      : (newest?.runId ?? null);
-  const detail = useEnvironmentQuery(
-    runId === null
-      ? null
-      : serverEnvironment.workflowRun({ environmentId: props.environmentId, input: { runId } }),
-  ).data;
+  const { detail } = props;
   if (detail === undefined || detail === null || detail.run.status === "stopped") return null;
   const { run } = detail;
+  const asking = props.graph.steps.find((step) => run.detail === `asks ${step.id}`);
+  const asker = asking?.type === "bot" ? botOf(props.bots, asking) : undefined;
   const going = run.endedAt === null;
   // What started it: the subject a run declares, else the item its trigger brought.
   const started = run.subject ?? detail.references.find((each) => each.origin === "trigger");
   const on = started === undefined ? null : itemName(started);
-  const waiting = going && run.status === "waiting";
+  // A run also waits for its bot, a delay or its turn: none of those is a person.
+  const waiting =
+    going && run.status === "waiting" && !/^(agent|sleep|queue) /.test(run.detail ?? "");
+  // A step that failed holds the run until someone resumes or stops it.
+  const stuck = run.status === "paused";
+  const failed = props.graph.steps.find((step) =>
+    detail.steps.some((each) => each.name === step.id && each.status === "failed"),
+  );
+  const unable = failed?.type === "bot" ? (botOf(props.bots, failed)?.name ?? gt`A bot`) : null;
   const ago = (() => {
     const minutes = Math.max(
       0,
@@ -101,20 +142,33 @@ export function AutomationLastRun(props: {
       (reference) => reference.kind !== "url" && reference.steps.some((name) => ranAs(step, name)),
     );
     const item = touched === undefined ? on : itemName(touched);
-    const action = stepAction(step, item);
-    if (action === null) return [];
     const status = ran.some((each) => each.status === "failed")
       ? ("failed" as const)
       : ran.some((each) => each.status === "running")
         ? ("running" as const)
         : ("done" as const);
+    const name = step.type === "bot" ? (botOf(props.bots, step)?.name ?? gt`A bot`) : null;
+    const action =
+      name === null || status === "running"
+        ? stepAction(step, item)
+        : status === "failed"
+          ? gt`${{ name }} could not finish`
+          : gt`${{ name }} has finished`;
+    if (action === null) return [];
     const inbox = step.type === "notify" || step.type === "approval";
-    return [{ id: step.id, action, status, inbox, url: touched?.url ?? null }];
+    const thread =
+      step.type === "bot"
+        ? (botStepRun(detail, step.id, props.environmentId)?.thread ?? null)
+        : null;
+    const url = step.type === "bot" ? null : (touched?.url ?? null);
+    return [{ id: step.id, action, status, inbox, thread, url }];
   });
   return (
     <div role="status" className="flex flex-col gap-1.5 border-b px-6 py-2 text-sm">
       <div className="flex items-center gap-2">
-        {waiting ? (
+        {stuck ? (
+          <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
+        ) : waiting ? (
           <UserCheckIcon aria-hidden className="size-4 shrink-0 text-info-foreground" />
         ) : going ? (
           <LoaderCircleIcon aria-hidden className="size-4 shrink-0 animate-spin" />
@@ -122,17 +176,25 @@ export function AutomationLastRun(props: {
           <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
         )}
         <span className="min-w-0 flex-1 font-medium">
-          {waiting
-            ? on === null
-              ? gt`Waiting for your answer`
-              : gt`Waiting for your answer about ${{ item: on }}`
-            : going
-              ? on === null
-                ? gt`Running…`
-                : gt`Running on ${{ item: on }}…`
-              : on === null
-                ? gt`Ran ${{ when: ago }}`
-                : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
+          {stuck
+            ? unable === null
+              ? gt`A step could not finish`
+              : gt`${{ name: unable }} could not finish`
+            : waiting
+              ? asker !== undefined
+                ? on === null
+                  ? gt`${{ name: asker.name }} is waiting for your answer`
+                  : gt`${{ name: asker.name }} is waiting for your answer about ${{ item: on }}`
+                : on === null
+                  ? gt`Waiting for your answer`
+                  : gt`Waiting for your answer about ${{ item: on }}`
+              : going
+                ? on === null
+                  ? gt`Running…`
+                  : gt`Running on ${{ item: on }}…`
+                : on === null
+                  ? gt`Ran ${{ when: ago }}`
+                  : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
         </span>
         <Link
           to="/workflows"
@@ -154,7 +216,14 @@ export function AutomationLastRun(props: {
                 <CheckIcon aria-hidden className="size-3.5 shrink-0" />
               )}
               <span className="min-w-0 truncate">{line.action}</span>
-              {line.inbox ? (
+              {line.thread !== null ? (
+                <BotThreadLink
+                  thread={line.thread}
+                  className="shrink-0 text-xs underline underline-offset-2"
+                >
+                  {gt`Open the thread`}
+                </BotThreadLink>
+              ) : line.inbox ? (
                 <Link
                   to="/inbox"
                   search={{ env: props.environmentId }}

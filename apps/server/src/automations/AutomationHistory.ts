@@ -81,6 +81,8 @@ const StepRow = Schema.Struct({
   attempts: Schema.Number,
   detail: Schema.NullOr(Schema.String),
   failure: Schema.NullOr(Schema.fromJsonString(WorkflowStepFailure)),
+  /** It had nothing to write, so it wrote nothing. */
+  empty: Schema.Number,
 });
 const decodeSteps = Schema.decodeUnknownEffect(Schema.Array(StepRow));
 const TouchedRow = Schema.Struct({
@@ -144,7 +146,8 @@ const make = Effect.gen(function* () {
     const mask = yield* secrets;
     const ids = runs.map((run) => run.runId);
     const steps = yield* sql`
-      SELECT run_id AS "runId", name, status, attempts, detail, failure_json AS "failure"
+      SELECT run_id AS "runId", name, status, attempts, detail, failure_json AS "failure",
+        COALESCE(json_extract(result_json, '$.empty') = 1, 0) AS "empty"
       FROM workflow_steps WHERE run_id IN ${sql.in(ids)} ORDER BY started_at, rowid
     `.pipe(Effect.flatMap(decodeSteps));
     const touched = yield* sql`
@@ -164,12 +167,13 @@ const make = Effect.gen(function* () {
         const graph = graphs.get(run.version);
         const own = steps.filter((step) => step.runId === run.runId);
         const did: Array<AutomationRunDid> = [];
-        for (const { name, status } of own) {
+        for (const { name, status, empty } of own) {
           const step = graph?.steps.find((each) => each.id === name);
           if (step === undefined || status !== "completed") continue;
           const type = step.type === "unsupported" ? step.original.type : step.type;
           const action =
             step.type === "issue" || step.type === "pullRequest" ? step.action : undefined;
+          if (action !== undefined && empty === 1) continue;
           const on = touched.find((row) => row.runId === run.runId && row.steps.includes(name));
           const touchedOne = on === undefined ? null : touchedItem(on);
           const item = touchedOne === null ? null : KnownSecrets.maskedItem(mask, touchedOne);

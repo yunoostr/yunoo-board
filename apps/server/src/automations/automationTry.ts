@@ -94,6 +94,7 @@ interface Done {
 const tryStep = Effect.fnUntraced(function* (
   each: AutomationStep,
   results: ReadonlyMap<string, Schema.Json>,
+  answered: Schema.Json | undefined,
 ): Effect.fn.Return<Done, string, WorkflowForge> {
   const step = each.id;
   switch (each.type) {
@@ -110,8 +111,13 @@ const tryStep = Effect.fnUntraced(function* (
       // It writes wherever its apps reach: a try never launches it, and shows the brief it would
       // get, its infos in place.
       return {
-        shown: { step, outcome: "skipped", text: resolve(each.brief, results) },
-        result: null,
+        shown: {
+          step,
+          outcome: "skipped",
+          text: resolve(each.brief, results),
+          ...(answered === undefined ? {} : { lastAnswers: true }),
+        },
+        result: answered ?? null,
       };
     case "notify": {
       const text = resolve(each.message, results);
@@ -150,6 +156,23 @@ const tryStep = Effect.fnUntraced(function* (
       return yield* Effect.fail("This step needs a newer version of Yunoo.");
   }
 });
+
+/** The bot's step whose answer this one uses, when none was given yet. */
+const botAwaited = (
+  each: AutomationStep,
+  steps: ReadonlyMap<string, AutomationStep>,
+  results: ReadonlyMap<string, Schema.Json>,
+) => {
+  return automationStepValues(each)
+    .flatMap((value) => value ?? [])
+    .flatMap((part) =>
+      isAutomationReferencePart(part) &&
+      steps.get(part.ref.step)?.type === "bot" &&
+      lookup(results.get(part.ref.step), part.ref.path) === undefined
+        ? [part.ref.step]
+        : [],
+    )[0];
+};
 
 /** Whether a value names the same as `to`, as a tracker reads a label, a login or a state. */
 const sameName = (value: Schema.Json | undefined, to: string) =>
@@ -274,6 +297,8 @@ export const tryGraph = Effect.fnUntraced(function* (
   fired: typeof Fired.Type | null,
   /** What else it could be tried on, for the person to choose. */
   items: ReadonlyArray<typeof Fired.Type> = [],
+  /** What each bot's step gave the last run, by step id: a try launches no bot. */
+  answered: Readonly<Record<string, Schema.Json>> = {},
 ) {
   const steps = new Map(graph.steps.map((each) => [each.id, each] as const));
   const next = (from: string, branch?: "yes" | "no") =>
@@ -306,7 +331,12 @@ export const tryGraph = Effect.fnUntraced(function* (
       ),
     ];
     const said = empty.length === 0 ? {} : { empty };
-    const done = yield* tryStep(each, results).pipe(Effect.result);
+    const awaited = botAwaited(each, steps, results);
+    if (awaited !== undefined) {
+      shown.push({ step: each.id, outcome: "skipped", needs: awaited });
+      break;
+    }
+    const done = yield* tryStep(each, results, answered[each.id]).pipe(Effect.result);
     if (done._tag === "Failure") {
       shown.push({ step: each.id, outcome: "failed", text: done.failure, ...said });
       break;

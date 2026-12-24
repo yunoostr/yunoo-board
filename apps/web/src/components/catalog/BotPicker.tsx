@@ -8,13 +8,8 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 
-/**
- * "Give to another bot": a dashed plus that opens a search and the bots by group, in the owner's
- * order. A bot that already has it shows checked and cannot be picked again. The popover stays
- * open, so several bots are given one after the other.
- */
-export function BotPicker(props: {
-  readonly label: string;
+/** A search and the bots by group, in the owner's order; those of `has` are checked and not picked. */
+export function BotPickerList(props: {
   readonly environmentId: EnvironmentId | null;
   readonly bots: ReadonlyArray<Bot>;
   readonly layout: BotLayout;
@@ -41,7 +36,65 @@ export function BotPicker(props: {
     }))
     .filter((section) => section.bots.length > 0);
   return (
-    <Popover onOpenChange={(open) => !open && setSearch("")}>
+    <div className="flex w-[21rem] max-w-[calc(100vw-2rem)] flex-col gap-1">
+      <InputGroup variant="filled">
+        <InputGroupAddon>
+          <SearchIcon aria-hidden />
+        </InputGroupAddon>
+        <InputGroupInput
+          autoFocus
+          aria-label={gt`Search a bot`}
+          placeholder={gt`Search a bot`}
+          value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+        />
+      </InputGroup>
+      <div className="max-h-[300px] overflow-y-auto">
+        {sections.map((section) => (
+          <div key={section.id} role="group" aria-label={section.name ?? undefined}>
+            {section.name === null ? null : (
+              <div className="px-2.5 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
+                {section.name}
+              </div>
+            )}
+            {section.bots.map((bot) => {
+              const has = props.has.includes(bot.id);
+              return (
+                <button
+                  key={bot.id}
+                  type="button"
+                  disabled={has}
+                  aria-pressed={has}
+                  onClick={() => props.onPick(bot)}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:text-muted-foreground disabled:hover:bg-transparent"
+                >
+                  <StillBotAvatar environmentId={props.environmentId} bot={bot} size={22} />
+                  <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+                  {has ? <CheckIcon aria-hidden className="size-4" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "Give to another bot": a dashed plus that opens the bots. The popover stays open, so several bots
+ * are given one after the other.
+ */
+export function BotPicker(props: {
+  readonly label: string;
+  readonly environmentId: EnvironmentId | null;
+  readonly bots: ReadonlyArray<Bot>;
+  readonly layout: BotLayout;
+  readonly has: ReadonlyArray<BotId>;
+  readonly onPick: (bot: Bot) => void;
+}) {
+  return (
+    <Popover>
       <PopoverTrigger
         render={
           <button
@@ -56,48 +109,13 @@ export function BotPicker(props: {
         {props.label}
       </PopoverTrigger>
       <PopoverPopup align="start" aria-label={props.label}>
-        <div className="flex w-[21rem] max-w-[calc(100vw-2rem)] flex-col gap-1">
-          <InputGroup variant="filled">
-            <InputGroupAddon>
-              <SearchIcon aria-hidden />
-            </InputGroupAddon>
-            <InputGroupInput
-              autoFocus
-              aria-label={gt`Search a bot`}
-              placeholder={gt`Search a bot`}
-              value={search}
-              onChange={(event) => setSearch(event.currentTarget.value)}
-            />
-          </InputGroup>
-          <div className="max-h-[300px] overflow-y-auto">
-            {sections.map((section) => (
-              <div key={section.id} role="group" aria-label={section.name ?? undefined}>
-                {section.name === null ? null : (
-                  <div className="px-2.5 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
-                    {section.name}
-                  </div>
-                )}
-                {section.bots.map((bot) => {
-                  const has = props.has.includes(bot.id);
-                  return (
-                    <button
-                      key={bot.id}
-                      type="button"
-                      disabled={has}
-                      aria-pressed={has}
-                      onClick={() => props.onPick(bot)}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:text-muted-foreground disabled:hover:bg-transparent"
-                    >
-                      <StillBotAvatar environmentId={props.environmentId} bot={bot} size={22} />
-                      <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-                      {has ? <CheckIcon aria-hidden className="size-4" /> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </div>
+        <BotPickerList
+          environmentId={props.environmentId}
+          bots={props.bots}
+          layout={props.layout}
+          has={props.has}
+          onPick={props.onPick}
+        />
       </PopoverPopup>
     </Popover>
   );
