@@ -62,7 +62,10 @@ export class BotAppAccess extends Context.Service<
     /** How many calls a thread made to each app, as the trace has them. */
     readonly callsIn: (
       threadId: ThreadId,
-    ) => Effect.Effect<ReadonlyArray<{ readonly app: string; readonly count: number }>, BotAppAccessError>;
+    ) => Effect.Effect<
+      ReadonlyArray<{ readonly app: string; readonly count: number }>,
+      BotAppAccessError
+    >;
   }
 >()("yunoo/composio/BotAppAccess") {}
 
@@ -211,10 +214,7 @@ const make = Effect.gen(function* () {
   const callsIn = (threadId: ThreadId) =>
     sql`
       SELECT app, COUNT(*) AS count FROM app_calls WHERE thread_id = ${threadId} GROUP BY app
-    `.pipe(
-      Effect.flatMap(decodeCalls),
-      Effect.mapError(failed),
-    );
+    `.pipe(Effect.flatMap(decodeCalls), Effect.mapError(failed));
 
   return BotAppAccess.of({ of, set, begin, finish, callsIn });
 });

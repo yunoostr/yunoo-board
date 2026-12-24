@@ -82,8 +82,8 @@ describe("AutomationGraph", () => {
         {
           id: "hugo",
           title: "Hugo étudie l'issue",
-          type: "bot",
-          botId: "bot-hugo",
+          type: "team",
+          teamId: "team-hugo",
           answers: [{ key: "missing", kind: "boolean" }],
         },
       ],
@@ -324,7 +324,7 @@ describe("values a newer version added", () => {
     const graph = decode({
       trigger: { type: "manual" },
       steps: [
-        { id: "bot", title: "Hugo", type: "bot", answers: [] },
+        { id: "bot", title: "Hugo", type: "team", answers: [] },
         { id: "a", title: "", type: "notify", message: [{ text: "a" }] },
         { id: "b", title: "", type: "notify", message: [{ text: "b" }] },
         { id: "c", title: "", type: "notify", message: [{ text: "c" }] },

@@ -37,7 +37,7 @@ import {
   ProjectId,
   BotId,
   BotNotFoundError,
-  type Bot,
+  Bot,
   ThreadId,
   TurnItemId,
   ProviderDriverKind,
@@ -5023,6 +5023,20 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 
+const decodeBot = Schema.decodeUnknownEffect(Bot);
+const deletedBotJson = {
+  id: "arthur",
+  name: "Arthur",
+  role: "",
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+  projects: [],
+  model: null,
+  effort: null,
+  permissions: "approval-required",
+  skills: [],
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+};
 const botsDeleteTags = [WS_METHODS.botsDelete] as const;
 const botsDeleteRpcs = WsRpcGroup.omit(
   ...[...WsRpcGroup.requests.keys()].filter(
@@ -5055,10 +5069,17 @@ it.effect.each([
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(Bots.Bots)({
         skillDraftThread: () => Effect.succeed(null),
+        get: (id) =>
+          id === "arthur"
+            ? decodeBot(deletedBotJson).pipe(Effect.orDie)
+            : Effect.fail(new BotNotFoundError({ id })),
         remove: (id) =>
           id === "arthur"
             ? Effect.sync(() => void calls.push(`remove:${id}`))
             : Effect.fail(new BotNotFoundError({ id })),
+      }),
+      Layer.mock(AutomationRuns.AutomationRuns)({
+        stopForBot: (id, name) => Effect.sync(() => void calls.push(`stopForBot:${id}:${name}`)),
       }),
       Layer.mock(ScheduledTasks.ScheduledTaskService)({
         deleteForBot: (id) =>
@@ -5093,7 +5114,8 @@ it.effect.each([
       Effect.flip,
     );
     assert.equal(missing._tag, "BotNotFoundError");
-    assert.deepEqual(calls, ["remove:arthur", "deleteForBot:arthur"]);
+    // Its automation threads stop before it goes, and say who was deleted.
+    assert.deepEqual(calls, ["stopForBot:arthur:Arthur", "remove:arthur", "deleteForBot:arthur"]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 
