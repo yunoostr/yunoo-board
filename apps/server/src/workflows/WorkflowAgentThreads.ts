@@ -1,5 +1,6 @@
 // Agent steps as threads: a step's turn is an ordinary thread turn that was asked for a result.
 import {
+  BotId,
   CommandId,
   MessageId,
   type ModelSelection,
@@ -25,6 +26,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { OrchestratorCommandRejectedError } from "../orchestration-v2/Orchestrator.ts";
+import * as Bots from "../bots/Bots.ts";
+import { botLaunch } from "../bots/botTask.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -81,6 +84,7 @@ const make = Effect.gen(function* () {
   const forge = yield* WorkflowForge;
   const creations = yield* Effect.serviceOption(WorkflowCreations);
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
+  const bots = yield* Effect.serviceOption(Bots.Bots);
   const scope = yield* Effect.scope;
   // The step records its turn only once `start` returns, so a slow or down tracker must not
   // hold that up or cost the step its agent.
@@ -184,10 +188,106 @@ const make = Effect.gen(function* () {
     return found.value.id;
   });
 
+  /**
+   * A bot's job, launched as its own task as a scheduled one is: the bot's model, effort and
+   * permissions, read now, which the step can only narrow, in a worktree of the bot's project.
+   */
+  const startBot = Effect.fn("WorkflowAgentThreads.startBot")(function* (
+    input: Parameters<WorkflowAgents["Service"]["start"]>[0],
+    botName: string,
+    id: string,
+  ) {
+    if (Option.isNone(bots)) {
+      return yield* new WorkflowAgentError({ reason: "Bots are not available on this server." });
+    }
+    const bot = yield* bots.value.get(BotId.make(botName)).pipe(
+      Effect.mapError(
+        (cause) =>
+          new WorkflowAgentError({
+            reason:
+              cause._tag === "BotNotFoundError"
+                ? `Bot ${botName} no longer exists.`
+                : `Bot ${botName} could not be read: ${cause.message}`,
+          }),
+      ),
+    );
+    const project = input.project ?? bot.projects[0];
+    if (project === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} has no project to work in. Give the step a project.`,
+      });
+    }
+    const projectId = yield* projectIdOf(project);
+    // The project's default model only for a bot that has none of its own.
+    const defaults = bot.model === null ? yield* projectDefaults(projectId) : undefined;
+    const fallback =
+      bot.model ??
+      (defaults === undefined
+        ? undefined
+        : resolveNewThreadModelSelection({
+            defaultSelection: defaults.defaultModelSelection,
+            fallbackSelection: defaults.fallbackModelSelection,
+            providers: yield* providers.getProviders,
+            settings: defaults,
+            projectId,
+            now: DateTime.toEpochMillis(yield* DateTime.now),
+          }).selection);
+    if (fallback === null || fallback === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} has no model, and project ${project} has none either.`,
+      });
+    }
+    const launch = yield* botLaunch(
+      bot,
+      {
+        modelSelection: fallback,
+        runtimeMode: bot.permissions,
+        workspaceStrategy: input.launch?.workspace ?? { type: "root" },
+        ...(input.launch?.runtimeMode === undefined ? {} : { ceiling: input.launch.runtimeMode }),
+      },
+      yield* providers.getProviders,
+    ).pipe(Effect.mapError((cause) => new WorkflowAgentError({ reason: cause.message })));
+    const messageId = MessageId.make(id);
+    const launched = yield* launches
+      .launch({
+        commandId: CommandId.make(id),
+        threadId: ThreadId.make(id),
+        projectId,
+        title: input.title,
+        titleRenamed: true,
+        ...launch,
+        botId: bot.id,
+        interactionMode: input.launch?.interactionMode ?? "default",
+        initialMessage: {
+          messageId,
+          text: input.prompt,
+          attachments: [],
+          ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
+        },
+        createdBy: "system",
+        creationSource: "server",
+        workflowRun: { environmentId: here, ...input.origin },
+      })
+      .pipe(Effect.mapError(failed("Could not start the bot's thread")));
+    const run = launched.projection.runs.find((candidate) => candidate.userMessageId === messageId);
+    if (run === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `Thread ${launched.threadId} started without a turn for its first message.`,
+      });
+    }
+    yield* showIssue(input.issue, launched.threadId);
+    return { threadId: launched.threadId, turnId: run.id };
+  });
+
   const agents = WorkflowAgents.of({
     start: Effect.fn("WorkflowAgentThreads.start")(function* (input) {
       const id = yield* idOf(input.key);
       const environment = elsewhere(input.environment);
+      if (environment !== undefined && input.bot !== undefined) {
+        return yield* new WorkflowAgentError({
+          reason: "A bot on another machine cannot take a step yet.",
+        });
+      }
       if (environment !== undefined) return yield* linked.start(input, environment, id, here);
       const commandId = CommandId.make(id);
       const messageId = MessageId.make(id);
@@ -223,6 +323,7 @@ const make = Effect.gen(function* () {
         return { threadId, turnId: sent.run.id };
       }
 
+      if (input.bot !== undefined) return yield* startBot(input, input.bot, id);
       if (input.project === undefined) {
         return yield* new WorkflowAgentError({
           reason: "An agent step needs a `project` to start in, or a `thread` to continue.",

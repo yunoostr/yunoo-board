@@ -94,6 +94,11 @@ export class WorkflowAgents extends Context.Service<
       readonly issue?: IssueAddress | undefined;
       /** How a new thread starts. Refused with `thread`, which keeps how it started. */
       readonly launch?: AgentLaunch | undefined;
+      /**
+       * The bot whose task a new thread is: its model, effort and permissions, read at each start;
+       * `launch.runtimeMode` can only narrow them.
+       */
+      readonly bot?: string | undefined;
     }) => Effect.Effect<AgentTurn, WorkflowAgentError>;
     /**
      * Wait for the turn to end and return what it produced. With `quiet`, a turn that ended

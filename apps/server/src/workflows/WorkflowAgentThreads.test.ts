@@ -1,0 +1,134 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { assert, it } from "@effect/vitest";
+import {
+  type BotDetails,
+  BotId,
+  EnvironmentId,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type RuntimeMode,
+  type ServerProvider,
+} from "@yunoo/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import * as Bots from "../bots/Bots.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as ProjectService from "../project/ProjectService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
+import { WorkflowAgents } from "./WorkflowAgents.ts";
+import { WorkflowForge, unavailable as unavailableForge } from "./WorkflowForge.ts";
+
+const shop = ProjectId.make("project:shop");
+const claude: ServerProvider = {
+  instanceId: ProviderInstanceId.make("claude"),
+  driver: ProviderDriverKind.make("claudeAgent"),
+  status: "ready",
+  enabled: true,
+  installed: true,
+  auth: { status: "authenticated" },
+  checkedAt: "2026-12-24T00:00:00.000Z",
+  version: "1.0.0",
+  slashCommands: [],
+  skills: [],
+  models: [],
+};
+
+/** One bot with `permissions`, and the threads launched for it. */
+const setup = (permissions: RuntimeMode) => {
+  const bot: BotDetails = {
+    id: BotId.make("hugo"),
+    name: "Hugo",
+    role: "Team lead",
+    picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+    projects: [shop],
+    model: { instanceId: ProviderInstanceId.make("claude"), model: "m" },
+    effort: null,
+    permissions,
+    skills: [],
+    mergesAlone: false,
+    createdAt: "2026-12-24T00:00:00.000Z",
+    updatedAt: "2026-12-24T00:00:00.000Z",
+    instructions: "",
+    folder: "/bots/hugo",
+  };
+  const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
+  const layer = WorkflowAgentThreads.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          launch: (input) =>
+            Effect.sync(() => {
+              launches.push(input);
+              return {
+                threadId: input.threadId!,
+                resumed: false,
+                projection: {
+                  runs: [{ id: "run-1", userMessageId: input.initialMessage?.messageId }],
+                } as never,
+              };
+            }),
+        }),
+        Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        Layer.mock(ThreadIssueService.ThreadIssueService)({}),
+        Layer.mock(ProjectService.ProjectService)({}),
+        Layer.mock(PeerLinks.PeerLinks)({}),
+        Layer.mock(PeerMcpClient.PeerMcpClient)({}),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([claude]) }),
+        Layer.mock(ServerEnvironment.ServerEnvironment)({
+          getEnvironmentId: Effect.succeed(EnvironmentId.make("here")),
+        }),
+        Layer.mock(Bots.Bots)({ get: () => Effect.succeed(bot) }),
+        Layer.succeed(WorkflowForge, unavailableForge),
+        ServerSettings.layerTest(),
+        NodeCrypto.layer,
+      ),
+    ),
+  );
+  return { layer, launches, bot };
+};
+
+const start = (key: string, runtimeMode?: RuntimeMode) =>
+  Effect.flatMap(WorkflowAgents, (agents) =>
+    agents.start({
+      key,
+      origin: { runId: "run", workflow: "automation", step: "study" },
+      title: "Hugo studies the issue",
+      prompt: "Study it.",
+      outputSchema: undefined,
+      model: undefined,
+      project: undefined,
+      environment: undefined,
+      thread: undefined,
+      bot: "hugo",
+      ...(runtimeMode === undefined ? {} : { launch: { runtimeMode } }),
+    }),
+  );
+
+it.effect("starts a bot's job as its own task, never with more than its permissions", () =>
+  Effect.gen(function* () {
+    const full = setup("full-access");
+    yield* start("a").pipe(Effect.provide(full.layer));
+    yield* start("b", "approval-required").pipe(Effect.provide(full.layer));
+    assert.deepStrictEqual(
+      full.launches.map((launch) => [launch.botId, launch.runtimeMode, launch.projectId]),
+      [
+        [BotId.make("hugo"), "full-access", shop],
+        [BotId.make("hugo"), "approval-required", shop],
+      ],
+    );
+    // A step may only take rights away: a supervised bot stays supervised.
+    const supervised = setup("approval-required");
+    yield* start("c", "full-access").pipe(Effect.provide(supervised.layer));
+    assert.strictEqual(supervised.launches[0]?.runtimeMode, "approval-required");
+    assert.strictEqual(supervised.launches[0]?.workspaceStrategy?.type, "worktree");
+  }),
+);

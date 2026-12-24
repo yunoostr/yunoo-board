@@ -56,6 +56,11 @@ export interface AgentOptions<A, I> extends AgentLaunch {
   /** How long the agent has. Past it the thread is stopped and the step has failed. */
   readonly timeout?: Duration.Input;
   /**
+   * A bot whose task the new thread is, with the bot's model, effort and permissions;
+   * `runtimeMode` can only narrow them. In the bot's first project unless `project` names one.
+   */
+  readonly bot?: string;
+  /**
    * Let the agent end a turn without its `returns` and answer from a later one, as an agent does
    * that waits to be woken: by a pull request it watches, by work it left running. Only when
    * its thread has done nothing for this long is it asked for the result. Without it, a turn
@@ -79,6 +84,7 @@ const AGENT_OPTIONS = [
   "timeout",
   "quiet",
   "title",
+  "bot",
   "workspace",
   "runtimeMode",
   "interactionMode",
@@ -86,6 +92,7 @@ const AGENT_OPTIONS = [
 
 // What only shapes a new thread: a continued one keeps its project, machine, model and modes.
 const NEW_THREAD_OPTIONS = [
+  "bot",
   "project",
   "environment",
   "model",
@@ -256,6 +263,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         environment: thread === undefined ? options.environment : thread.environment,
         thread: thread?.threadId,
         issue: options.issue,
+        bot: thread === undefined ? options.bot : undefined,
       })
       .pipe(
         Effect.provideContext(touches),
