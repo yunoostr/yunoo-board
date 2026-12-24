@@ -186,3 +186,20 @@ it("counts two questions open together once, and says since when it waits", () =
     waitingSince: DateTime.toEpochMillis(at(30)),
   });
 });
+
+it("counts a skill of the bot only when its file is opened, never when it is named", () => {
+  const used = WorkflowAgentThreads.skillsUsed(
+    [
+      { tool: "Skill", input: { skill: "research" } },
+      { tool: "Read", input: { file_path: "/bots/hugo/skills/research/SKILL.md" } },
+      { command: "cat /bots/hugo/skills/release/SKILL.md" },
+      // Named, not opened.
+      { command: "grep -r todo /bots/hugo/skills/release/SKILL.md /src" },
+      { tool: "Write", input: { file_path: "/bots/hugo/skills/release/SKILL.md" } },
+      // Opened, but not one of the bot's skills.
+      { tool: "Skill", input: { skill: "someone-else" } },
+    ],
+    ["research", "release"],
+  );
+  assert.deepStrictEqual(Object.fromEntries(used), { research: 2, release: 1 });
+});

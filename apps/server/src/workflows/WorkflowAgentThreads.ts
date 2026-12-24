@@ -72,19 +72,10 @@ const refusalOf = (cause: unknown): string | undefined =>
       : undefined;
 
 const decodeJson = Schema.decodeUnknownOption(Schema.Json);
-// A skill opened by reading its SKILL.md, by any tool or command.
-const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md/g;
-/** Every text in a tool's input. */
-const textsIn = (value: Schema.Json | undefined): ReadonlyArray<string> =>
-  typeof value === "string"
-    ? [value]
-    : Array.isArray(value)
-      ? value.flatMap(textsIn)
-      : typeof value === "object" && value !== null
-        ? Object.values(value).flatMap(textsIn)
-        : [];
-const skillsOpened = (texts: ReadonlyArray<string>) =>
-  texts.flatMap((text) => [...text.matchAll(SKILL_FILE_PATH)].map((match) => match[1]!));
+// A skill's file, which reading opens the skill.
+const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md$/;
+// A command that only reads one file, as Codex reads a skill.
+const READ_COMMAND = /^\s*(?:cat|head|tail|less|more|bat|sed\s+-n\s+\S+)\s+(['"]?)(\S+)\1\s*$/;
 /** The skill Claude's Skill tool was called with. */
 const skillNamed = (input: Schema.Json | undefined) => {
   if (typeof input !== "object" || input === null) return undefined;
@@ -92,6 +83,38 @@ const skillNamed = (input: Schema.Json | undefined) => {
   const named =
     fields.find(([key]) => key === "skill")?.[1] ?? fields.find(([key]) => key === "command")?.[1];
   return typeof named === "string" && named.trim() !== "" ? named.trim() : undefined;
+};
+
+/** One tool call of a thread: a tool and its input, or a command line. */
+export type ToolUse =
+  | { readonly tool: string | null; readonly input: Schema.Json | undefined }
+  | { readonly command: string };
+
+/**
+ * The bot's skills a thread really opened, and how often: by the Skill tool, or by reading the
+ * skill's file. A path only named in a command or a message opens nothing.
+ */
+export const skillsUsed = (uses: ReadonlyArray<ToolUse>, mine: ReadonlyArray<string>) => {
+  const counted = new Map<string, number>();
+  for (const use of uses) {
+    const path =
+      "command" in use
+        ? READ_COMMAND.exec(use.command)?.[2]
+        : use.tool === "Read" &&
+            typeof use.input === "object" &&
+            use.input !== null &&
+            !Array.isArray(use.input)
+          ? Object.entries(use.input).find(([key]) => key === "file_path")?.[1]
+          : undefined;
+    const name =
+      "tool" in use && use.tool === "Skill"
+        ? skillNamed(use.input)
+        : typeof path === "string"
+          ? SKILL_FILE_PATH.exec(path)?.[1]
+          : undefined;
+    if (name !== undefined && mine.includes(name)) counted.set(name, (counted.get(name) ?? 0) + 1);
+  }
+  return counted;
 };
 
 const failed = (reason: string) => (cause: unknown) =>
@@ -367,18 +390,6 @@ const make = Effect.gen(function* () {
         turnItemTypes: ["dynamic_tool", "command_execution"],
       })
       .pipe(Effect.mapError(failed("Could not read the thread")));
-    const skills = new Map<string, number>();
-    const count = (name: string) => skills.set(name, (skills.get(name) ?? 0) + 1);
-    for (const item of records.turnItems) {
-      if (item.type === "dynamic_tool") {
-        const input = Option.getOrUndefined(decodeJson(item.input));
-        const named = item.toolName === "Skill" ? skillNamed(input) : undefined;
-        if (named !== undefined) count(named);
-        else for (const name of skillsOpened(textsIn(input))) count(name);
-      } else if (item.type === "command_execution") {
-        for (const name of skillsOpened([item.input])) count(name);
-      }
-    }
     const apps = Option.isNone(appAccess)
       ? []
       : yield* appAccess.value
@@ -389,6 +400,16 @@ const make = Effect.gen(function* () {
       : yield* bots.value
           .get(BotId.make(botName))
           .pipe(Effect.option, Effect.map(Option.getOrUndefined));
+    const skills = skillsUsed(
+      records.turnItems.flatMap((item): ReadonlyArray<ToolUse> =>
+        item.type === "dynamic_tool"
+          ? [{ tool: item.toolName, input: Option.getOrUndefined(decodeJson(item.input)) }]
+          : item.type === "command_execution"
+            ? [{ command: item.input }]
+            : [],
+      ),
+      bot?.skills ?? [],
+    );
     // The apps it may use: its accounts, by the app they are on.
     const mine =
       bot === undefined || Option.isNone(appAccess) || Option.isNone(composio)
