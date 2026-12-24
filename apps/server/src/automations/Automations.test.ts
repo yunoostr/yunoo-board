@@ -93,6 +93,26 @@ describe("Automations", () => {
     );
   });
 
+  it.effect("stays paused by the person, whichever pause is written last", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const { id } = yield* automations.create({ name: "Tri", graph: LINEAR });
+      yield* automations.publish({ id, baseVersion: null, revision: 0 });
+      const byPerson = automations.setEnabled({ id, enabled: false });
+      const byStarts = automations.setEnabled({ id, enabled: false }, "starts");
+      const pausedByStarts = Effect.map(automations.newest(id), (each) => each?.pausedByStarts);
+      yield* automations.setEnabled({ id, enabled: true });
+      yield* byStarts;
+      assert.isTrue(yield* pausedByStarts);
+      yield* byPerson;
+      assert.isFalse(yield* pausedByStarts);
+      yield* automations.setEnabled({ id, enabled: true });
+      yield* byPerson;
+      yield* byStarts;
+      assert.isFalse(yield* pausedByStarts);
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
   it.effect("renames without a revision, so another window's next save is no conflict", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;

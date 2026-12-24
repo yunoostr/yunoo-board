@@ -625,17 +625,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       );
       return true;
     }
-    if (!(yield* isStored(id, start.key))) {
-      const refused = yield* turnedDown(id, version.graph);
-      if (refused?.kind === "queueFull") return false;
+    // It waits for the run going on when a start then is skipped, or for room in the queue.
+    // ponytail: the sweep looks again, so one start each half minute at most when it skips.
+    if (!(yield* isStored(id, start.key)) && (yield* turnedDown(id, version.graph)) !== null) {
+      return false;
     }
     const outcome = yield* fireNow(version, trigger, start.key).pipe(
       Effect.catchCause((cause) =>
         Effect.as(Effect.logWarning("A kept start did not start", cause), "failed" as const),
       ),
     );
-    // Paused again, or the queue filled up: it waits with its first time.
-    if (outcome === "held" || outcome === "heldFull" || outcome === "queueFull") return false;
+    // Paused again: it waits with its first time.
+    if (outcome === "held" || outcome === "heldFull") return false;
     // Each row goes once its start is made: a release cut short leaves the rest, and its start
     // key keeps the next one from starting any twice.
     if (outcome !== "failed") yield* forget;
@@ -659,23 +660,61 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
   });
 
-  /** Paused, it starts nothing more: the runs waiting their turn are stopped, and say so. */
-  const stopWaiting = Effect.fn("AutomationRuns.stopWaiting")(function* (id: AutomationId) {
-    // Turned on again, it reads its project anew: what came in while paused starts nothing.
-    yield* inbox.forgetWatch(id);
-    yield* inbox.forgetIssues(id);
-    const queued = yield* sql`
+  const runsQueued = (id: AutomationId) =>
+    sql`
       SELECT DISTINCT run_id AS "runId" FROM workflow_pool_places
       WHERE pool = ${Automations.workflowName(id)} AND state = 'queued'
     `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
-    for (const { runId } of queued) {
-      yield* workflows.cancel(runId, "The automation was paused before this run started.").pipe(
-        Effect.andThen(noted(id, "cancelled", "Paused before it started.")),
-        Effect.catchCause((cause) =>
-          Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+
+  /** The runs that did nothing yet. One of them can begin any time: only `stopRuns` ends it safely. */
+  const runsNotBegun = (id: AutomationId) =>
+    sql`
+      SELECT r.run_id AS "runId" FROM workflow_runs r
+      WHERE r.workflow = ${Automations.workflowName(id)} AND r.ended_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM workflow_pool_places p WHERE p.run_id = r.run_id AND p.state != 'queued'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id AND s.kind != 'queue'
+        )
+    `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
+
+  /** Paused, it starts nothing more: those of these runs still queued are stopped, and say so. */
+  const stopRuns = Effect.fn("AutomationRuns.stopRuns")(function* (
+    id: AutomationId,
+    waiting: ReadonlyArray<typeof RunRow.Type>,
+  ) {
+    // Turned on again, it reads its project anew: what came in while paused starts nothing.
+    yield* inbox.forgetWatch(id);
+    yield* inbox.forgetIssues(id);
+    yield* Effect.forEach(
+      waiting,
+      ({ runId }) =>
+        workflows.cancelQueued(runId, "The automation was paused before this run started.").pipe(
+          // Publishing stops the engine, which can cut a cancel short: the next one takes it.
+          Effect.sandbox,
+          Effect.retry({ times: 32, schedule: Schedule.spaced("250 millis") }),
+          Effect.matchCauseEffect({
+            // One that began since it was listed goes to its end, as any other.
+            onSuccess: (stopped) =>
+              stopped ? noted(id, "cancelled", "Paused before it started.") : Effect.void,
+            onFailure: (cause) =>
+              Effect.andThen(
+                Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+                noted(
+                  id,
+                  "failed",
+                  "A run that was waiting could not be stopped, so it may still run.",
+                ),
+              ),
+          }),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("What a pause did to a waiting run was not noted", cause),
+          ),
         ),
-      );
-    }
+      // Together, so none takes the place of the one before it.
+      { concurrency: 32, discard: true },
+    );
   });
 
   const setEnabled: AutomationRuns["Service"]["setEnabled"] = Effect.fn(
@@ -683,8 +722,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   )(function* (input: AutomationSetEnabledInput) {
     if (!input.enabled) {
       const paused = yield* automations.setEnabled(input);
-      // The one going on goes to its end.
-      yield* stopWaiting(input.id);
+      // Once the start under way is made, no other is. The run going on goes to its end.
+      const waiting = yield* lockOf(input.id).withPermits(1)(runsNotBegun(input.id));
+      yield* stopRuns(input.id, waiting);
       return paused;
     }
     const { published } = yield* automations.find(input);
@@ -802,9 +842,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const called = version.graph.trigger?.type === "webhook";
         yield* automations.setEnabled({ id: version.id, enabled: false }, "starts").pipe(
           // The calls whose runs wait their turn were accepted: those still run.
-          Effect.andThen(called ? Effect.void : stopWaiting(version.id)),
+          Effect.andThen(
+            called
+              ? Effect.void
+              : Effect.flatMap(runsQueued(version.id), (queued) => stopRuns(version.id, queued)),
+          ),
           Effect.ignore,
         );
+        // A person paused it meanwhile: it is theirs, and says nothing of this one.
+        if ((yield* automations.newest(version.id))?.pausedByStarts !== true) return outcome;
         const meanwhile = called
           ? "Calls that come meanwhile wait: turned back on, it starts them, unless you drop them."
           : "What had come waits: turned back on, it starts it, unless you drop it. What comes while it is paused starts nothing.";
