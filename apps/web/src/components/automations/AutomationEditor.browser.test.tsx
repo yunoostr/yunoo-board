@@ -482,26 +482,31 @@ it("renames from the breadcrumb and from its menu, at once, and deletes after as
   await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
 });
 
-it("keeps an info of an earlier step until asked to write instead", async () => {
+it("keeps an info of an earlier step as a chip while text is written around it", async () => {
   freshServer();
   server.graph = step({
+    trigger: { type: "issueOpened", project: "p" },
     steps: [
       {
         id: "tell",
         title: "",
         type: "notify",
-        message: [{ ref: { step: "trigger", path: ["startedBy"] } }],
+        message: [{ ref: { step: "trigger", path: ["title"] } }],
       },
     ],
     links: [{ from: "trigger", to: "tell" }],
   });
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
-  await expect
-    .element(screen.getByRole("textbox", { name: "The message" }))
-    .not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Write instead" }));
-  await expect.element(screen.getByRole("textbox", { name: "The message" })).toBeVisible();
+  const message = screen.getByRole("textbox", { name: "The message" });
+  await expect.element(message).toHaveTextContent("Title");
+  await userEvent.click(message);
+  await userEvent.keyboard("{End} is new");
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({
+      message: [{ ref: { step: "trigger", path: ["title"] } }, { text: " is new" }],
+    }),
+  );
 });
 
 it("lets a number be emptied to type another, and puts it back when left empty", async () => {
@@ -546,7 +551,9 @@ it("offers the item that started it only when the trigger brings one, and says s
   // Made a pull request step, it keeps its comment.
   await userEvent.click(screen.getByRole("combobox", { name: "What it does" }));
   await userEvent.click(page.getByRole("option", { name: "Comment on the pull request" }));
-  await expect.element(screen.getByRole("textbox", { name: "The comment" })).toHaveValue("Hi");
+  await expect
+    .element(screen.getByRole("textbox", { name: "The comment" }))
+    .toHaveTextContent("Hi");
 });
 
 it("undoes a name typed in one field as one step", async () => {
@@ -555,8 +562,10 @@ it("undoes a name typed in one field as one step", async () => {
   await addNotify();
   await userEvent.fill(screen.getByRole("textbox", { name: "Name of the step" }), "Hello");
   await userEvent.type(screen.getByRole("textbox", { name: "Name of the step" }), " you");
+  await expect.element(screen.getByRole("button", { name: /^Hello you/ })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-  await expect.element(screen.getByRole("textbox", { name: "Name of the step" })).toHaveValue("");
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
 });
 
 it("read only, takes nothing out with Delete and announces nothing", async () => {

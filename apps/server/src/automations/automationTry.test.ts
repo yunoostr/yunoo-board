@@ -1,0 +1,218 @@
+// A try writes nothing in an app: every step type and every action is tried on a tracker whose
+// writes fail the test, and every method of the tracker is known as a read or a write.
+import { assert, describe, it } from "@effect/vitest";
+import {
+  AUTOMATION_ISSUE_ACTIONS,
+  AUTOMATION_PULL_REQUEST_ACTIONS,
+  AUTOMATION_STEP_TYPES,
+  type AutomationGraph,
+  type AutomationStep,
+  type AutomationStepType,
+} from "@yunoo/contracts";
+import * as Effect from "effect/Effect";
+
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { ISSUE_ACTIONS, PULL_REQUEST_ACTIONS, triedOn, tryGraph } from "./automationTry.ts";
+import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
+
+const READS = {
+  issues: [
+    "list",
+    "listPage",
+    "listsByCreation",
+    "stateNames",
+    "labelNames",
+    "servicesOf",
+    "allServices",
+    "read",
+  ],
+  pullRequests: ["list", "listPage", "notListingByCreation", "read", "comments"],
+};
+const WRITES = {
+  issues: ["comment", "setState", "update", "create"],
+  pullRequests: ["comment", "label", "act"],
+};
+
+const text = (value: string) => [{ text: value }];
+const FROM_TRIGGER = [{ ref: { step: "trigger", path: ["url"] } }];
+const PULL_REQUEST = "https://github.com/acme/web/pull/7";
+
+/** At least one step of each type, and one of each action. */
+const SAMPLES: { readonly [Type in AutomationStepType]: ReadonlyArray<AutomationStep> } = {
+  condition: [
+    {
+      id: "s",
+      title: "",
+      type: "condition",
+      rules: [
+        {
+          left: [{ ref: { step: "trigger", path: ["labels", "name"] } }],
+          operator: "contains",
+          right: text("bug"),
+        },
+      ],
+    },
+  ],
+  wait: [{ id: "s", title: "", type: "wait", duration: { amount: 2, unit: "hours" } }],
+  notify: [{ id: "s", title: "", type: "notify", message: text("Hello") }],
+  approval: [{ id: "s", title: "", type: "approval", question: text("Merge it?") }],
+  workflow: [{ id: "s", title: "", type: "workflow", workflow: "deploy", payload: text("{}") }],
+  issue: AUTOMATION_ISSUE_ACTIONS.map((action) => ({
+    id: "s",
+    title: "",
+    type: "issue",
+    action,
+    project: "project-1",
+    issue: FROM_TRIGGER,
+    body: text("A comment"),
+    issueTitle: text("A new issue"),
+    state: "Todo",
+    priority: "high",
+    labels: ["bug"],
+    assignee: text("ann"),
+  })),
+  pullRequest: AUTOMATION_PULL_REQUEST_ACTIONS.map((action) => ({
+    id: "s",
+    title: "",
+    type: "pullRequest",
+    action,
+    project: "project-1",
+    pullRequest: text(PULL_REQUEST),
+    body: text("A comment"),
+    labels: ["ready"],
+    mergeMethod: "squash",
+  })),
+};
+
+const setUp = () => {
+  const fake = fakeTracker();
+  fake.issues.push(
+    issueOf({
+      key: "52",
+      createdAt: "2026-12-01T09:00:00.000Z",
+      title: "Paid twice",
+      labels: ["bug", "payment"],
+    }),
+  );
+  fake.pullRequests.push(pullRequestOf({ number: 7, createdAt: "2026-12-01T09:00:00.000Z" }));
+  const wrote: Array<string> = [];
+  const refuse = (name: string) => () =>
+    Effect.suspend(() => {
+      wrote.push(name);
+      return Effect.die(new Error(`A try called ${name}.`));
+    });
+  const { issues, pullRequests } = fake.service;
+  const forge = WorkflowForge.of({
+    ...fake.service,
+    issues: {
+      ...issues,
+      comment: refuse("issues.comment"),
+      setState: refuse("issues.setState"),
+      update: refuse("issues.update"),
+      create: refuse("issues.create"),
+    },
+    pullRequests: {
+      ...pullRequests,
+      comment: refuse("pullRequests.comment"),
+      label: refuse("pullRequests.label"),
+      act: refuse("pullRequests.act"),
+    },
+  });
+  return { fake, forge, wrote };
+};
+
+const graphOf = (step: AutomationStep): AutomationGraph => ({
+  trigger: { type: "issueOpened", project: "project-1" },
+  steps: [step],
+  links: [{ from: "trigger", to: step.id }],
+});
+
+describe("a try", () => {
+  it("knows every method of the tracker and the git host as a read or a write", () => {
+    const { fake } = setUp();
+    assert.deepStrictEqual(
+      Object.keys(fake.service.issues).toSorted(),
+      [...READS.issues, ...WRITES.issues].toSorted(),
+    );
+    assert.deepStrictEqual(
+      Object.keys(fake.service.pullRequests).toSorted(),
+      [...READS.pullRequests, ...WRITES.pullRequests].toSorted(),
+    );
+  });
+
+  it("knows every action as one that reads or one that writes", () => {
+    assert.deepStrictEqual(
+      Object.keys(ISSUE_ACTIONS).toSorted(),
+      [...AUTOMATION_ISSUE_ACTIONS].toSorted(),
+    );
+    assert.deepStrictEqual(
+      Object.keys(PULL_REQUEST_ACTIONS).toSorted(),
+      [...AUTOMATION_PULL_REQUEST_ACTIONS].toSorted(),
+    );
+  });
+
+  it.effect.each(AUTOMATION_STEP_TYPES)("writes nothing for a %s step", (type) =>
+    Effect.gen(function* () {
+      assert.isAbove(SAMPLES[type].length, 0);
+      for (const step of SAMPLES[type]) {
+        const { forge, wrote } = setUp();
+        const graph = graphOf(step);
+        const tried = yield* triedOn(graph.trigger, null).pipe(
+          Effect.flatMap((fired) => tryGraph(graph, fired)),
+          Effect.provideService(WorkflowForge, forge),
+        );
+        assert.deepStrictEqual(wrote, []);
+        const shown = tried.steps.find((each) => each.step === "s");
+        assert.notStrictEqual(shown?.outcome, "failed", shown?.text);
+        const action = step.type === "issue" || step.type === "pullRequest" ? step.action : "";
+        const writes =
+          (step.type === "issue" &&
+            Object.entries(ISSUE_ACTIONS).some(
+              ([name, does]) => name === action && does === "writes",
+            )) ||
+          (step.type === "pullRequest" &&
+            Object.entries(PULL_REQUEST_ACTIONS).some(
+              ([name, does]) => name === action && does === "writes",
+            ));
+        if (writes) assert.strictEqual(shown?.outcome, "held");
+      }
+    }),
+  );
+
+  it.effect("is tried on the newest issue it would start on, and fills in what it reads", () =>
+    Effect.gen(function* () {
+      const { forge } = setUp();
+      const graph: AutomationGraph = {
+        trigger: { type: "issueOpened", project: "project-1", labels: ["bug"] },
+        steps: [
+          {
+            id: "ask",
+            title: "",
+            type: "issue",
+            action: "comment",
+            project: "project-1",
+            issue: FROM_TRIGGER,
+            body: [
+              { text: "About " },
+              { ref: { step: "trigger", path: ["title"] } },
+              { text: ": " },
+              { ref: { step: "trigger", path: ["labels", "name"] } },
+            ],
+          },
+        ],
+        links: [{ from: "trigger", to: "ask" }],
+      };
+      const tried = yield* triedOn(graph.trigger, null).pipe(
+        Effect.flatMap((fired) => tryGraph(graph, fired)),
+        Effect.provideService(WorkflowForge, forge),
+      );
+      assert.deepStrictEqual(tried, {
+        on: "VEL-52",
+        steps: [
+          { step: "trigger", outcome: "read", text: "Paid twice" },
+          { step: "ask", outcome: "held", text: "About Paid twice: bug, payment" },
+        ],
+      });
+    }),
+  );
+});

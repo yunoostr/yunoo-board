@@ -2,6 +2,7 @@ import {
   type Automation,
   type AutomationStep,
   type AutomationTrigger,
+  type AutomationTryStep,
   type AutomationValue,
   isAutomationTextPart,
 } from "@yunoo/contracts";
@@ -20,6 +21,7 @@ import {
 import type { ElementType } from "react";
 
 import { useProjects } from "~/state/entities";
+import { useInfoNames } from "./automationInfos";
 import { LinearIcon } from "../Icons";
 import { issueTrackerPresentation, IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -44,13 +46,16 @@ export interface StepText {
   readonly logo: boolean;
 }
 
-/** A setting as one line: its text, with what an earlier step gives in brackets. */
-export const valueText = (value: AutomationValue | undefined) =>
-  (value ?? [])
-    .map((part) => (isAutomationTextPart(part) ? part.text : `[${part.ref.path.join(".")}]`))
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim();
+/** A setting as one line: its text, with the name of each info an earlier step gives. */
+function useValueText() {
+  const infoName = useInfoNames();
+  return (value: AutomationValue | undefined) =>
+    (value ?? [])
+      .map((part) => (isAutomationTextPart(part) ? part.text : infoName(part.ref.path)))
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim();
+}
 
 /** The hour as people say it: "9 h", "9:30" in French; "9 AM" in English. */
 function useClockTime() {
@@ -74,6 +79,7 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
   const locale = useLocale();
   const clock = useClockTime();
   const projects = useProjects();
+  const valueText = useValueText();
   const projectName = (project: string | undefined) =>
     projects.find((each) => each.id === project)?.title ?? project ?? "";
   const service = (project: string | undefined, kind: "issues" | "pullRequests") => {
@@ -280,4 +286,39 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
   };
 
   return { trigger, step };
+}
+
+/** What a step did in a try, in one line; null where its usual line says it. */
+export function useTryText() {
+  const gt = useGT();
+  return (step: AutomationStep | null, tried: AutomationTryStep, on: string | null) => {
+    switch (tried.outcome) {
+      case "failed":
+        return tried.text ?? gt`It stopped here.`;
+      case "decided":
+        return tried.branch === "yes" ? gt`Yes` : gt`No`;
+      case "skipped":
+        return step?.type === "wait" ? gt`A try does not wait` : gt`A try does not start it`;
+      case "read": {
+        const title = tried.text;
+        if (step !== null) return title ?? null;
+        if (on === null) return title ?? null;
+        return title === undefined ? on : gt`${{ item: on }}: ${{ title }}`;
+      }
+      case "held":
+        if (step?.type === "notify") return gt`Message ready, not sent`;
+        if (step?.type === "approval") return gt`Question ready, not asked; goes on as if approved`;
+        if (step?.type === "issue" && step.action === "create") return gt`Issue ready, not filed`;
+        if (step?.type === "issue" && step.action === "setState") {
+          return gt`Would move to ${{ state: tried.text ?? "" }}`;
+        }
+        if (step?.type === "pullRequest" && step.action === "merge") {
+          return gt`Merge ready, not done`;
+        }
+        if ((step?.type === "issue" || step?.type === "pullRequest") && step.action === "comment") {
+          return gt`Comment ready, not posted`;
+        }
+        return gt`Change ready, not made`;
+    }
+  };
 }

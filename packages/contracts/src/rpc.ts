@@ -464,6 +464,10 @@ import {
   AutomationRunNowResult,
   AutomationNamesInput,
   AutomationNames,
+  AutomationTryInput,
+  AutomationTryResult,
+  AutomationExamplesInput,
+  AutomationExamples,
   AutomationGetInput,
   AutomationListInput,
   AutomationListResult,
@@ -785,6 +789,8 @@ export const WS_METHODS = {
   automationsDelete: "automations.delete",
   automationsRunNow: "automations.runNow",
   automationsNames: "automations.names",
+  automationsTry: "automations.try",
+  automationsExamples: "automations.examples",
   automationsInboxSubscribe: "automations.inboxSubscribe",
   automationsAnswer: "automations.answer",
   automationsInboxDone: "automations.inboxDone",
@@ -2817,6 +2823,20 @@ const WsAutomationsRunNowRpc = Rpc.make(WS_METHODS.automationsRunNow, {
   error: AutomationRpcError,
 });
 
+/** Walks a graph once on what last started it, reading and writing nothing. */
+const WsAutomationsTryRpc = Rpc.make(WS_METHODS.automationsTry, {
+  payload: AutomationTryInput,
+  success: AutomationTryResult,
+  error: AutomationRpcError,
+});
+
+/** What each step gave the last run, for the editor to show as examples. */
+const WsAutomationsExamplesRpc = Rpc.make(WS_METHODS.automationsExamples, {
+  payload: AutomationExamplesInput,
+  success: AutomationExamples,
+  error: AutomationRpcError,
+});
+
 /** What automations tell the owner or wait on them for: the whole list, then again on each change. */
 const WsAutomationsInboxSubscribeRpc = Rpc.make(WS_METHODS.automationsInboxSubscribe, {
   payload: AutomationInboxSubscribeInput,
@@ -3379,6 +3399,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsDeleteRpc,
   WsAutomationsRunNowRpc,
   WsAutomationsNamesRpc,
+  WsAutomationsTryRpc,
+  WsAutomationsExamplesRpc,
   WsAutomationsInboxSubscribeRpc,
   WsAutomationsAnswerRpc,
   WsAutomationsInboxDoneRpc,

@@ -270,6 +270,12 @@ const KNOWN_STEPS = {
 };
 
 export type AutomationStepType = keyof typeof KNOWN_STEPS;
+/** Every step type this version runs. */
+export const AUTOMATION_STEP_TYPES = Object.keys(KNOWN_STEPS) as ReadonlyArray<AutomationStepType>;
+export type AutomationIssueAction = (typeof AUTOMATION_ISSUE_ACTION.known)[number];
+export const AUTOMATION_ISSUE_ACTIONS = AUTOMATION_ISSUE_ACTION.known;
+export type AutomationPullRequestAction = (typeof AUTOMATION_PULL_REQUEST_ACTION.known)[number];
+export const AUTOMATION_PULL_REQUEST_ACTIONS = AUTOMATION_PULL_REQUEST_ACTION.known;
 export type AutomationTriggerType = keyof typeof KNOWN_TRIGGERS;
 
 const UNSUPPORTED = "unsupported" as const;
@@ -948,6 +954,44 @@ export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;
 
 export const AutomationRunNowResult = Schema.Struct({ runId: Schema.String });
 export type AutomationRunNowResult = typeof AutomationRunNowResult.Type;
+
+/** A try of a graph: it reads what the steps read and writes nothing. */
+export const AutomationTryInput = Schema.Struct({ id: AutomationId, graph: AutomationGraph });
+export type AutomationTryInput = typeof AutomationTryInput.Type;
+
+/** What one step did in a try, in the order it came. */
+export const AutomationTryStep = Schema.Struct({
+  /** A step's id, or `trigger`. */
+  step: Schema.String,
+  /**
+   * `read`: it read the app. `held`: what it would write, not written. `decided`: it chose a path.
+   * `skipped`: a try does not run it, as a wait or a workflow. `failed`: it could not.
+   */
+  outcome: Schema.Literals(["read", "held", "decided", "skipped", "failed"]),
+  branch: Schema.optionalKey(AUTOMATION_BRANCH.schema),
+  /** What it would write, the item it read, or why it failed. */
+  text: Schema.optionalKey(Schema.String),
+});
+export type AutomationTryStep = typeof AutomationTryStep.Type;
+
+export const AutomationTryResult = Schema.Struct({
+  /** The item it was tried on, as its tracker names it, such as "VEL-52"; null for none. */
+  on: Schema.NullOr(Schema.String),
+  steps: Schema.Array(AutomationTryStep),
+});
+export type AutomationTryResult = typeof AutomationTryResult.Type;
+
+export const AutomationExamplesInput = Schema.Struct({ id: AutomationId });
+export type AutomationExamplesInput = typeof AutomationExamplesInput.Type;
+
+/**
+ * What each step gave the last run, by step id, what started it under `trigger`. It can hold
+ * private data: it stays on the server that ran it, which never logs it.
+ */
+export const AutomationExamples = Schema.Struct({
+  results: Schema.Record(Schema.String, Schema.Json),
+});
+export type AutomationExamples = typeof AutomationExamples.Type;
 
 /** What a run gives its steps as the trigger's result. */
 export const AutomationRunInput = Schema.Struct({

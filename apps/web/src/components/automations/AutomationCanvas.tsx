@@ -1,6 +1,7 @@
-import type { AutomationStep } from "@yunoo/contracts";
+import type { AutomationStep, AutomationTryStep } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import {
+  CircleCheckIcon,
   HourglassIcon,
   InboxIcon,
   PlusIcon,
@@ -156,10 +157,15 @@ function StepCard(props: {
   readonly id: string;
   readonly selected: boolean;
   readonly problem: boolean;
+  /** In a try: what it did there, or null when the try did not go through it. */
+  readonly tried?: { readonly step: AutomationTryStep | null; readonly line: string | null };
   readonly onSelect: () => void;
 }) {
   const gt = useGT();
-  const { text } = props;
+  const { text, tried } = props;
+  const went = tried?.step !== null && tried?.step !== undefined;
+  const failed = tried?.step?.outcome === "failed";
+  const held = tried?.step?.outcome === "held" ? (tried.step.text ?? "") : "";
   return (
     <button
       type="button"
@@ -167,8 +173,10 @@ function StepCard(props: {
       aria-pressed={props.selected}
       onClick={props.onSelect}
       className={cn(
-        "flex w-[300px] items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left shadow-xs/5 hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "flex w-[300px] flex-wrap items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left shadow-xs/5 hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         props.selected && "border-primary ring-1 ring-primary",
+        tried !== undefined && !went && "opacity-50",
+        went && !failed && !props.selected && "border-success/60",
       )}
     >
       <span
@@ -182,8 +190,25 @@ function StepCard(props: {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{text.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{text.line}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {tried?.line ?? text.line}
+        </span>
       </span>
+      {went ? (
+        failed ? (
+          <TriangleAlertIcon
+            role="img"
+            aria-label={gt`The try stopped here`}
+            className="size-4 shrink-0 text-destructive-foreground"
+          />
+        ) : (
+          <CircleCheckIcon
+            role="img"
+            aria-label={gt`The try went through it`}
+            className="size-4 shrink-0 text-success"
+          />
+        )
+      ) : null}
       {props.problem ? (
         <TriangleAlertIcon
           role="img"
@@ -191,6 +216,11 @@ function StepCard(props: {
           className="size-4 shrink-0 text-warning-foreground"
         />
       ) : null}
+      {held === "" ? null : (
+        <span className="line-clamp-2 w-full whitespace-pre-wrap border-t pt-2 text-xs text-muted-foreground">
+          {held}
+        </span>
+      )}
     </button>
   );
 }
@@ -206,6 +236,11 @@ export interface CanvasProps {
   readonly readOnly?: boolean;
   /** What a "+" at this place says to a screen reader. */
   readonly afterName: (place: Place) => string;
+  /** In a try, what each step did there, by step id; absent outside one. */
+  readonly tried?: (node: CanvasNode) => {
+    readonly step: AutomationTryStep | null;
+    readonly line: string | null;
+  };
   readonly choices: ReadonlyArray<StepChoice>;
   readonly textOf: (node: CanvasNode) => StepText;
   readonly nameOf: (step: AutomationStep) => string;
@@ -305,6 +340,7 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
         text={props.textOf(node)}
         selected={props.selected === node.id}
         problem={props.problems.has(node.id)}
+        {...(props.tried === undefined ? {} : { tried: props.tried(node) })}
         onSelect={() => props.onSelect(node.id)}
       />
       {below}

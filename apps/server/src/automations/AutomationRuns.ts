@@ -14,9 +14,13 @@ import {
   AutomationPausedError,
   type AutomationPublishInput,
   AutomationRunError,
-  type AutomationRunInput,
+  AutomationRunInput,
   type AutomationRunNowInput,
   type AutomationRunNowResult,
+  type AutomationExamples,
+  type AutomationExamplesInput,
+  type AutomationTryInput,
+  type AutomationTryResult,
   type AutomationSetEnabledInput,
   AutomationsDisabledError,
   AutomationStorageError,
@@ -43,6 +47,7 @@ import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as Automations from "./Automations.ts";
+import { triedOn, tryGraph } from "./automationTry.ts";
 import { filterMismatch } from "./automationWorkflow.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
@@ -59,6 +64,12 @@ export class AutomationRuns extends Context.Service<
       input: AutomationRunNowInput,
       by: string,
     ) => Effect.Effect<AutomationRunNowResult, RunError>;
+    /** Walks `graph` once on what last started the automation, writing nothing. */
+    readonly tryIt: (input: AutomationTryInput) => Effect.Effect<AutomationTryResult, RunError>;
+    /** What each step gave the last run. Private data: returned, never logged. */
+    readonly examples: (
+      input: AutomationExamplesInput,
+    ) => Effect.Effect<AutomationExamples, RunError>;
     /**
      * Publishes the draft once what only this server knows also holds: its time zone, the
      * workflows it starts, and, for those, that `mayRunCode` the caller can run code here.
@@ -225,6 +236,22 @@ interface Watched {
 
 const storageFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
+const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
+  new AutomationStorageError({ operation: "read", cause });
+
+const LastRunRow = Schema.Struct({
+  runId: Schema.String,
+  input: Schema.NullOr(Schema.fromJsonString(Schema.Json)),
+});
+const decodeLastRun = Schema.decodeUnknownEffect(Schema.Array(LastRunRow));
+const StepResultRow = Schema.Struct({
+  name: Schema.String,
+  result: Schema.fromJsonString(Schema.Json),
+});
+const decodeStepResults = Schema.decodeUnknownEffect(Schema.Array(StepResultRow));
+const Fired = Schema.Record(Schema.String, Schema.Json);
+const isFired = Schema.is(Fired);
+const isRunInputValue = Schema.is(AutomationRunInput);
 
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const sql = yield* SqlClient.SqlClient;
@@ -244,6 +271,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const requireOn = Effect.flatMap(isOn, (on) =>
     on ? Effect.void : Effect.fail(new AutomationsDisabledError()),
   );
+
+  /** The last run that went past its trigger, and what started it. */
+  const lastRun = Effect.fn("AutomationRuns.lastRun")(function* (id: AutomationId) {
+    const [row] = yield* sql`
+      SELECT run_id AS "runId", input_json AS "input" FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(id)} AND status != 'skipped'
+      ORDER BY started_at DESC LIMIT 1
+    `.pipe(Effect.flatMap(decodeLastRun), Effect.mapError(readFailed));
+    if (row === undefined) return null;
+    const input = row.input;
+    const fired = isRunInputValue(input) ? input.trigger : isFired(input) ? input : null;
+    return { runId: row.runId, fired };
+  });
 
   const unfinished = (id: AutomationId) =>
     sql`
@@ -1139,6 +1179,32 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   return AutomationRuns.of({
+    tryIt: Effect.fn("AutomationRuns.tryIt")(function* (input) {
+      yield* requireOn;
+      const last = yield* lastRun(input.id);
+      return yield* triedOn(input.graph.trigger, last?.fired ?? null).pipe(
+        Effect.flatMap((fired) => tryGraph(input.graph, fired)),
+        Effect.provideService(WorkflowForge, forge),
+        Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+      );
+    }),
+
+    examples: Effect.fn("AutomationRuns.examples")(function* (input) {
+      yield* requireOn;
+      const last = yield* lastRun(input.id);
+      if (last === null) return { results: {} };
+      const rows = yield* sql`
+        SELECT name, result_json AS "result" FROM workflow_steps
+        WHERE run_id = ${last.runId} AND result_json IS NOT NULL
+      `.pipe(Effect.flatMap(decodeStepResults), Effect.mapError(readFailed));
+      return {
+        results: {
+          ...Object.fromEntries(rows.map((row) => [row.name, row.result])),
+          ...(last.fired === null ? {} : { trigger: last.fired }),
+        },
+      };
+    }),
+
     runNow: Effect.fn("AutomationRuns.runNow")(function* (input, by) {
       const automation = yield* automations.find(input);
       if (!automation.enabled || automation.publishedVersion === null) {

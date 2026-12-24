@@ -47,13 +47,21 @@ const durationOf = (duration: AutomationDuration): Duration.Duration =>
       ? Duration.hours(duration.amount)
       : Duration.minutes(duration.amount);
 
-const lookup = (value: Schema.Json | undefined, path: ReadonlyArray<string>) => {
-  let at = value;
-  for (const key of path) {
-    if (typeof at !== "object" || at === null) return undefined;
-    at = Object.entries(at).find(([name]) => name === key)?.[1];
+/** What `path` names in `value`. Through a list, the list of what it names in each item. */
+const lookup = (
+  value: Schema.Json | undefined,
+  path: ReadonlyArray<string>,
+): Schema.Json | undefined => {
+  const [key, ...rest] = path;
+  if (key === undefined) return value;
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => {
+      const found = lookup(item, path);
+      return found === undefined ? [] : [found];
+    });
   }
-  return at;
+  if (typeof value !== "object" || value === null) return undefined;
+  return lookup(Object.entries(value).find(([name]) => name === key)?.[1], rest);
 };
 
 const textOf = (value: Schema.Json | undefined): string =>
@@ -61,12 +69,17 @@ const textOf = (value: Schema.Json | undefined): string =>
     ? ""
     : typeof value === "string"
       ? value
-      : typeof value === "object"
-        ? JSON.stringify(value)
-        : String(value);
+      : Array.isArray(value) && value.every((item) => typeof item !== "object" || item === null)
+        ? value.map(textOf).join(", ")
+        : typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value);
 
 /** A setting as text, with what earlier steps produced put in. */
-const resolve = (value: AutomationValue | undefined, results: ReadonlyMap<string, Schema.Json>) =>
+export const resolve = (
+  value: AutomationValue | undefined,
+  results: ReadonlyMap<string, Schema.Json>,
+) =>
   (value ?? [])
     .map((part) =>
       isAutomationReferencePart(part)
@@ -112,7 +125,7 @@ const holds = Effect.fnUntraced(function* (
 });
 
 /** `yes` when the rules hold, as many as `match` asks. */
-const decide = Effect.fnUntraced(function* (
+export const decide = Effect.fnUntraced(function* (
   condition: Extract<AutomationStep, { readonly type: "condition" }>,
   results: ReadonlyMap<string, Schema.Json>,
 ) {
@@ -158,7 +171,7 @@ export const filterMismatch = (
   return null;
 };
 
-const jsonOfDetail = (detail: unknown) => Option.getOrNull(jsonOf(detail));
+export const jsonOfDetail = (detail: unknown) => Option.getOrNull(jsonOf(detail));
 
 /** What a step that writes to a tracker knows of its run. */
 interface Writing {
@@ -192,7 +205,7 @@ const ownChange = <A, E, R>(
     Effect.tap(() => writing.inbox.settleChange(url, field, values, true)),
   );
 
-const addressOf = (
+export const addressOf = (
   each: IssueStep | PullRequestStep,
   results: ReadonlyMap<string, Schema.Json>,
 ) => ({

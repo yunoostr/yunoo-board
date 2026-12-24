@@ -9,6 +9,7 @@ import {
   type AutomationProblem,
   automationProblems,
   type AutomationStep,
+  type AutomationTryResult,
   AutomationId,
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -20,6 +21,7 @@ import {
   EllipsisIcon,
   MaximizeIcon,
   MinusIcon,
+  PlayIcon,
   PlusIcon,
   Redo2Icon,
   Undo2Icon,
@@ -60,7 +62,7 @@ import {
 } from "./automationCanvas.logic";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
-import { servicePresentation, useStepText } from "./automationStepText";
+import { servicePresentation, useStepText, useTryText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const SAVE_AFTER_MS = 500;
@@ -190,6 +192,18 @@ function Editor(props: {
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
+  const runNow = useAtomCommand(automationEnvironment.runNow);
+  const tryGraph = useAtomCommand(automationEnvironment.tryIt, { reportFailure: false });
+  // What each step gave the last run: shown as examples, kept on the server that ran it.
+  const examples = useEnvironmentQuery(
+    automationEnvironment.examples({
+      environmentId,
+      input: { id: AutomationId.make(automation.id) },
+    }),
+  ).data?.results;
+  /** What the last try did, step by step; null outside a try. */
+  const [trial, setTrial] = useState<AutomationTryResult | null>(null);
+  const [trying, setTrying] = useState(false);
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
   const [published, setPublished] = useState(publishedOf(automation));
@@ -231,6 +245,7 @@ function Editor(props: {
   const canvas = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const text = useStepText(automation);
+  const tryText = useTryText();
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
@@ -281,6 +296,7 @@ function Editor(props: {
   /** A change; with a key, one made right after another of the same key undoes with it. */
   const change = (next: AutomationGraph, key?: string) => {
     if (readOnly) return;
+    setTrial(null);
     setRefused([]);
     const now = Date.now();
     const last = lastChange.current;
@@ -379,6 +395,36 @@ function Editor(props: {
       setName(before);
       setError(gt`The new name was not saved.`);
     }
+  };
+  // A try walks the canvas on screen on the item that last started it, reading what the steps
+  // read and showing what they would write. It writes nothing.
+  const startTry = async () => {
+    if (trying) return;
+    setTrying(true);
+    const result = await tryGraph({ environmentId, input: { id, graph } });
+    setTrying(false);
+    if (result._tag === "Success") setTrial(result.value);
+    else setError(gt`The try could not be made.`);
+  };
+  // For real is a second choice: it runs what is turned on, after saying what it will write.
+  const runForReal = async () => {
+    const writes = (published.graph ?? graph).steps.flatMap((step) =>
+      (step.type === "issue" || step.type === "pullRequest") && (step.action ?? "read") !== "read"
+        ? [text.step(step)]
+        : [],
+    );
+    const confirmed = await (requestConfirmDialog(
+      [
+        gt`Do it for real?`,
+        writes.length === 0
+          ? gt`It runs the automation as it is turned on.`
+          : gt`It runs the automation as it is turned on. It will really write:`,
+        ...writes.map((write) => `• ${write.name} (${write.line})`),
+      ].join("\n"),
+    ) ?? Promise.resolve(false));
+    if (!confirmed) return;
+    setTrial(null);
+    void runNow({ environmentId, input: { id } });
   };
   /** Asks first, saying which run it stops, then goes back to the list. */
   const removeAll = async () => {
@@ -546,6 +592,14 @@ function Editor(props: {
     selected: open,
     problems: flagged,
     readOnly,
+    ...(trial === null
+      ? {}
+      : {
+          tried: (node: CanvasNode) => {
+            const step = trial.steps.find((each) => each.step === node.id) ?? null;
+            return { step, line: step === null ? null : tryText(node.step, step, trial.on) };
+          },
+        }),
     afterName: (place: Place) =>
       place.branch === undefined
         ? gt`Add a step after “${{ name: stepName(place.from) }}”`
@@ -605,15 +659,50 @@ function Editor(props: {
               </button>
             )}
           </WorkspaceBreadcrumbItem>
+          {trial === null ? null : (
+            <>
+              <WorkspaceBreadcrumbSeparator />
+              <WorkspaceBreadcrumbItem current>
+                <WorkspaceBreadcrumbText>
+                  {trial.on === null ? gt`Try` : gt`Try on ${{ item: trial.on }}`}
+                </WorkspaceBreadcrumbText>
+              </WorkspaceBreadcrumbItem>
+            </>
+          )}
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex items-center gap-2">
+          {trial !== null ? (
+            <>
+              <span role="status" className="text-sm text-muted-foreground">
+                <T>Try: nothing was written in your apps</T>
+              </span>
+              {published.version === null || !mayWrite ? null : (
+                <Button variant="outline" size="sm" onClick={() => void runForReal()}>
+                  <T>Do it for real</T>
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setTrial(null)}>
+                <T>Close the try</T>
+              </Button>
+            </>
+          ) : !mayWrite ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={trying || graph.trigger === null}
+              onClick={() => void startTry()}
+            >
+              {trying ? <Spinner /> : <PlayIcon />}
+              <T>Try</T>
+            </Button>
+          )}
           {leaving ? (
             <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Spinner size="sm" tone="muted" />
               <T>Saving…</T>
             </span>
           ) : null}
-          {readOnly ? null : published.version === null ? (
+          {readOnly || trial !== null ? null : published.version === null ? (
             <Button size="sm" disabled={busy || conflict} onClick={() => void apply(true)}>
               <T>Turn on</T>
             </Button>
@@ -786,6 +875,10 @@ function Editor(props: {
             title={selectedTitle}
             problems={[...shown, ...refused]}
             readOnly={readOnly}
+            examples={examples}
+            trial={trial}
+            trying={trying}
+            onTry={() => void startTry()}
             onChangeTrigger={(trigger) => change({ ...graph, trigger }, "trigger")}
             fresh={fresh.has(open)}
             onChangeStep={(step) => {

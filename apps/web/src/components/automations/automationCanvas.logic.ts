@@ -4,6 +4,7 @@ import {
   type AutomationBranch,
   type AutomationGraph,
   type AutomationStep,
+  type AutomationValue,
 } from "@yunoo/contracts";
 
 /** Where a path goes on: after a step, and on a branching step's `yes` or `no`. */
@@ -159,3 +160,84 @@ const canonical = (value: AutomationGraph | null) =>
 /** Whether two graphs say the same, whatever order their fields were written in. */
 export const sameGraph = (left: AutomationGraph | null, right: AutomationGraph | null) =>
   canonical(left) === canonical(right);
+/**
+ * The trigger and the steps that run before `id` on every path to it, in the order they run: the
+ * only ones whose infos it can use. None for a step nothing leads to.
+ */
+export function runsBefore(graph: AutomationGraph, id: string): ReadonlyArray<string> {
+  const known = new Map<string, ReadonlySet<string> | null>();
+  const before = (at: string, open: ReadonlySet<string>): ReadonlySet<string> | null => {
+    if (at === AUTOMATION_TRIGGER_ID) return new Set();
+    const done = known.get(at);
+    if (done !== undefined) return done;
+    if (open.has(at)) return null;
+    const inner = new Set([...open, at]);
+    const each = graph.links
+      .filter((link) => link.to === at)
+      .flatMap((link) => {
+        const found = before(link.from, inner);
+        return found === null ? [] : [new Set([...found, link.from])];
+      });
+    const [first, ...rest] = each;
+    const result =
+      first === undefined
+        ? null
+        : new Set([...first].filter((step) => rest.every((other) => other.has(step))));
+    known.set(at, result);
+    return result;
+  };
+  const found = before(id, new Set());
+  if (found === null) return [];
+  // Breadth first from the trigger: the order the steps run in on every path.
+  const order = [AUTOMATION_TRIGGER_ID];
+  for (const at of order) {
+    for (const link of graph.links) {
+      if (link.from === at && !order.includes(link.to)) order.push(link.to);
+    }
+  }
+  return order.filter((step) => found.has(step));
+}
+
+/** The step with each of its values changed by `change`. */
+export function mapValues(
+  step: AutomationStep,
+  change: (value: AutomationValue) => AutomationValue,
+): AutomationStep {
+  switch (step.type) {
+    case "condition":
+      return {
+        ...step,
+        rules: step.rules.map((rule) => ({
+          ...rule,
+          left: change(rule.left),
+          right: change(rule.right),
+        })),
+      };
+    case "notify":
+      return { ...step, message: change(step.message) };
+    case "approval":
+      return { ...step, question: change(step.question) };
+    case "workflow":
+      return step.payload === undefined ? step : { ...step, payload: change(step.payload) };
+    case "issue": {
+      const { issue, body, issueTitle, assignee } = step;
+      return {
+        ...step,
+        ...(issue === undefined ? {} : { issue: change(issue) }),
+        ...(body === undefined ? {} : { body: change(body) }),
+        ...(issueTitle === undefined ? {} : { issueTitle: change(issueTitle) }),
+        ...(assignee === undefined ? {} : { assignee: change(assignee) }),
+      };
+    }
+    case "pullRequest": {
+      const { pullRequest, body } = step;
+      return {
+        ...step,
+        ...(pullRequest === undefined ? {} : { pullRequest: change(pullRequest) }),
+        ...(body === undefined ? {} : { body: change(body) }),
+      };
+    }
+    default:
+      return step;
+  }
+}

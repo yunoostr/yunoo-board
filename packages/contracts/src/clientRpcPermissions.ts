@@ -147,6 +147,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.automationsSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsRunNow]: AuthOrchestrationOperateScope,
+  // A try reads the trackers as the project's account does.
+  [WS_METHODS.automationsTry]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsAnswer]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsInboxDone]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
