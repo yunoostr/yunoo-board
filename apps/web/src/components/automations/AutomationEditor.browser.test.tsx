@@ -44,6 +44,11 @@ const server = vi.hoisted(() => ({
   /** Set, the next save fails. */
   failNext: false,
   names: [] as Array<string>,
+  /** The name the server has. */
+  name: "Rapport du lundi",
+  /** The names asked for, as each request comes in. */
+  nameAsked: [] as Array<string>,
+  readCount: 0,
   /** Set, a name change waits for it. */
   nameHeld: null as Promise<void> | null,
   deletedIds: [] as Array<string>,
@@ -51,7 +56,7 @@ const server = vi.hoisted(() => ({
 
 const automation = (id = "a1"): Automation => ({
   id: AutomationId.make(id),
-  name: id === "a1" ? "Rapport du lundi" : "Tri des issues",
+  name: id === "a1" ? server.name : "Tri des issues",
   enabled: server.enabled,
   publishedVersion: server.version,
   createdAt: "2026-12-20T09:00:00.000Z",
@@ -84,6 +89,7 @@ vi.mock("~/state/use-atom-command", () => ({
         Partial<AutomationPublishInput & AutomationSetEnabledInput>;
     }) => {
       if (command.label.endsWith(":read")) {
+        server.readCount += 1;
         await server.reads.get(call.input.id);
         return AsyncResult.success(automation(call.input.id));
       }
@@ -114,8 +120,11 @@ vi.mock("~/state/use-atom-command", () => ({
       if (!command.label.endsWith(":update-draft")) throw new Error(command.label);
       // A name alone changes no revision, as the server does: it is not what a conflict guards.
       if (call.input.graph === undefined && call.input.name !== undefined) {
+        const asked = call.input.name;
+        server.nameAsked.push(asked);
         await server.nameHeld;
-        server.names.push(call.input.name);
+        server.names.push(asked);
+        server.name = asked;
         return AsyncResult.success(automation());
       }
       await server.held;
@@ -176,6 +185,9 @@ const freshServer = () => {
   server.refuse = null;
   server.failNext = false;
   server.names = [];
+  server.name = "Rapport du lundi";
+  server.nameAsked = [];
+  server.readCount = 0;
   server.nameHeld = null;
   server.deletedIds = [];
 };
@@ -666,4 +678,41 @@ it("refused, keeps a step just added marked until it is set", async () => {
       screen.getByRole("button", { name: /^Notify me In your inbox Something is missing/ }).first(),
     )
     .toBeVisible();
+});
+
+const renameTo = async (screen: Screen, from: string, to: string) => {
+  await userEvent.click(screen.getByRole("button", { name: `Rename “${from}”` }));
+  await userEvent.fill(screen.getByRole("textbox", { name: "Name of the automation" }), to);
+  await userEvent.keyboard("{Enter}");
+};
+
+it("sends one rename at a time, in the order they were made", async () => {
+  freshServer();
+  const held = Promise.withResolvers<void>();
+  server.nameHeld = held.promise;
+  await using screen = await render(editor());
+  await renameTo(screen, "Rapport du lundi", "Point");
+  await renameTo(screen, "Point", "Point du lundi");
+  // The second waits for the first one's answer.
+  expect(server.nameAsked).toEqual(["Point"]);
+  held.resolve();
+  await vi.waitFor(() => expect(server.names).toEqual(["Point", "Point du lundi"]));
+  await expect
+    .element(screen.getByRole("button", { name: "Rename “Point du lundi”" }))
+    .toBeVisible();
+});
+
+it("past the delay, shows the name the server has rather than guessing", async () => {
+  freshServer();
+  server.nameHeld = new Promise(() => {});
+  await using screen = await render(editor());
+  // The server took it, but its answer is lost.
+  server.name = "Point du lundi";
+  await renameTo(screen, "Rapport du lundi", "Point du lundi");
+  // Past the delay, it reads the automation again.
+  await vi.waitFor(() => expect(server.readCount).toBe(2));
+  await expect
+    .element(screen.getByRole("button", { name: "Rename “Point du lundi”" }))
+    .toBeVisible();
+  await expect.element(screen.getByText("The new name was not saved.")).not.toBeInTheDocument();
 });

@@ -240,6 +240,8 @@ function Editor(props: {
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   /** The last change, so typing in one field undoes as one step. */
   const lastChange = useRef<{ readonly key: string; readonly at: number } | null>(null);
+  /** The renames in flight, one after the other. */
+  const renames = useRef<Promise<void>>(Promise.resolve());
   /** Deleted: nothing more is saved, and leaving asks nothing. */
   const deleted = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
@@ -376,25 +378,29 @@ function Editor(props: {
   });
 
   /** A new name, at once and without Apply: it is not part of what runs. */
-  const rename = async (typed: string) => {
+  const rename = (typed: string) => {
     setRenaming(false);
     const next = typed.trim();
     if (next === "" || next === name) return;
     const before = name;
     setName(next);
-    // A name alone moves no revision on the server: it goes straight away, conflict or not, and
-    // gives up after the same delay as a save.
-    const saved = await answeredWithin(
-      updateDraft({ environmentId, input: { id, revision: saver.revision(), name: next } }).then(
-        (result) => result._tag === "Success",
-      ),
-      ANSWER_WITHIN_MS,
-      false,
-    );
-    if (!saved) {
-      setName(before);
-      setError(gt`The new name was not saved.`);
-    }
+    // One at a time, each after the last one's answer. A name alone moves no revision on the
+    // server: it goes straight away, conflict or not, and gives up after the delay of a save.
+    renames.current = renames.current.then(async () => {
+      const outcome = await answeredWithin(
+        updateDraft({ environmentId, input: { id, revision: saver.revision(), name: next } }).then(
+          (result) => (result._tag === "Success" ? "saved" : "refused"),
+        ),
+        ANSWER_WITHIN_MS,
+        "late",
+      );
+      if (outcome === "saved") return;
+      // No answer in time: the name is read back, as it may have been taken all the same.
+      const fresh = outcome === "late" ? await read({ environmentId, input: { id } }) : null;
+      const known = fresh?._tag === "Success" ? fresh.value.name : before;
+      setName(known);
+      if (known !== next) setError(gt`The new name was not saved.`);
+    });
   };
   // A try walks the canvas on screen on the item that last started it, reading what the steps
   // read and showing what they would write. It writes nothing.
@@ -640,9 +646,9 @@ function Editor(props: {
                 aria-label={gt`Name of the automation`}
                 defaultValue={name}
                 className="min-w-0 rounded-md border bg-background px-2 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onBlur={(event) => void rename(event.target.value)}
+                onBlur={(event) => rename(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") void rename(event.currentTarget.value);
+                  if (event.key === "Enter") rename(event.currentTarget.value);
                   if (event.key === "Escape") setRenaming(false);
                 }}
               />
