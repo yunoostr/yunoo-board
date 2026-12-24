@@ -290,6 +290,8 @@ function Editor(props: {
   /** What the last try did, step by step; null outside a try. */
   const [trial, setTrial] = useState<AutomationTryResult | null>(null);
   const [trying, setTrying] = useState(false);
+  /** How many times the canvas changed, for a try to tell whether it is still the one it walked. */
+  const canvasChanges = useRef(0);
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
   const [answered, setAnswered] = useState(publishedOf(automation));
@@ -404,10 +406,15 @@ function Editor(props: {
     graph.steps.some((step) => step.type === "unsupported");
   const readOnly = newer || !mayWrite;
 
+  /** What a try showed, or is about to show, is of the canvas as it was. */
+  const closeTrial = () => {
+    canvasChanges.current += 1;
+    setTrial(null);
+  };
   /** A change; with a key, one made right after another of the same key undoes with it. */
   const change = (next: AutomationGraph, key?: string) => {
     if (readOnly) return;
-    setTrial(null);
+    closeTrial();
     setRefused([]);
     const now = Date.now();
     const last = lastChange.current;
@@ -421,12 +428,14 @@ function Editor(props: {
     lastChange.current = null;
     const previous = history.past.at(-1);
     if (previous === undefined) return;
+    closeTrial();
     setHistory({ past: history.past.slice(0, -1), future: [graph, ...history.future] });
     setGraph(previous);
   };
   const redo = () => {
     const [next, ...rest] = history.future;
     if (next === undefined) return;
+    closeTrial();
     setHistory({ past: [...history.past, graph], future: rest });
     setGraph(next);
   };
@@ -517,11 +526,13 @@ function Editor(props: {
   const startTry = async (item?: string) => {
     if (trying) return;
     setTrying(true);
+    const changes = canvasChanges.current;
     const result = await tryGraph({
       environmentId,
       input: { id, graph, ...(item === undefined ? {} : { item }) },
     });
     setTrying(false);
+    if (changes !== canvasChanges.current) return;
     if (result._tag === "Success") return setTrial(result.value);
     tryFailed(result, item);
   };

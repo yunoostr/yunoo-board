@@ -58,6 +58,7 @@ const server = vi.hoisted(() => ({
   name: "Rapport du lundi",
   /** What a try gives. */
   trial: null as AutomationTryResult | null,
+  tryHeld: null as Promise<void> | null,
   /** What the automations page lists, when set. */
   list: null as AutomationListResult | null,
   /** The names asked for, as each request comes in. */
@@ -217,6 +218,7 @@ vi.mock("~/state/use-atom-command", () => ({
       }
       if (command.label.endsWith(":try")) {
         server.tried.push(call.input.item);
+        await server.tryHeld;
         if (server.tryFails !== null) return AsyncResult.failure(Cause.fail(server.tryFails));
         return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
@@ -301,6 +303,7 @@ const freshServer = () => {
   server.nameAsked = [];
   server.list = null;
   server.trial = null;
+  server.tryHeld = null;
   server.readCount = 0;
   server.nameHeld = null;
   server.deletedIds = [];
@@ -1568,6 +1571,29 @@ it("flags a rule that compares to a choice the bot no longer has", async () => {
   await expect
     .element(screen.getByRole("img", { name: "Something is missing" }))
     .not.toBeInTheDocument();
+});
+
+it("closes a try once the canvas is undone or redone, and drops one that was on its way", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.trial = twoIssues;
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.keyboard("{Delete}");
+  const tryIt = screen.getByRole("button", { name: "Try", exact: true });
+  for (const name of ["Undo", "Redo"]) {
+    await userEvent.click(tryIt);
+    await expect.element(screen.getByText("Try on VEL-52")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name }));
+    await expect.element(screen.getByText("Try on VEL-52")).not.toBeInTheDocument();
+  }
+  const slow = Promise.withResolvers<void>();
+  server.tryHeld = slow.promise;
+  await userEvent.click(tryIt);
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  slow.resolve();
+  await expect.element(tryIt).toBeEnabled();
+  await expect.element(screen.getByText("Try on VEL-52")).not.toBeInTheDocument();
 });
 
 it("for real, promises nothing that goes by what the bot answered on another issue", async () => {
