@@ -1,4 +1,5 @@
 import * as Predicate from "effect/Predicate";
+import type * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import { Tool } from "effect/ai";
 
@@ -144,19 +145,18 @@ const compact = (
   return result;
 };
 
-const annotatedArguments = (tool: Tool.Any, name: "advertiseNull" | "unadvertised") => {
-  const parameters = tool.parametersSchema.ast;
-  return new Set(
-    SchemaAST.isObjects(parameters)
-      ? parameters.propertySignatures
+const annotatedArguments = ({ ast }: Schema.Top, name: "advertiseNull" | "unadvertised") =>
+  new Set(
+    SchemaAST.isObjects(ast)
+      ? ast.propertySignatures
           .filter((property) => property.type.context?.annotations?.[name] === true)
           .map((property) => String(property.name))
       : [],
   );
-};
 
-/** The arguments a tool takes without showing them to agents. */
-export const unadvertisedArguments = (tool: Tool.Any) => annotatedArguments(tool, "unadvertised");
+/** The arguments a tool of these parameters takes without showing them to agents. */
+export const unadvertisedArguments = (parameters: Schema.Top) =>
+  annotatedArguments(parameters, "unadvertised");
 
 /**
  * The input schema yunoo advertises for a tool, without JSON noise every thread pays for. Optional
@@ -167,9 +167,9 @@ export const advertisedJsonSchema = (tool: Tool.Any) => {
   const schema = compact(
     Tool.getJsonSchema(tool),
     false,
-    annotatedArguments(tool, "advertiseNull"),
+    annotatedArguments(tool.parametersSchema, "advertiseNull"),
   ) as ReturnType<typeof Tool.getJsonSchema>;
-  const unadvertised = unadvertisedArguments(tool);
+  const unadvertised = unadvertisedArguments(tool.parametersSchema);
   if (unadvertised.size === 0 || !Predicate.isObject(schema.properties)) return schema;
   return {
     ...schema,

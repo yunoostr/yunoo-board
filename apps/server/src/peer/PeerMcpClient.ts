@@ -53,6 +53,8 @@ export class PeerMcpClient extends Context.Service<
       readonly sender?: OrchestrationV2LinkedSender;
       /** The bot whose work the calling agent does, sent as `yunoo-sender-bot`. */
       readonly senderBotId?: BotId;
+      /** The workflow engine makes the call itself, said as `yunoo-workflow-engine`. */
+      readonly workflowEngine?: true;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -279,6 +281,10 @@ const make = Effect.gen(function* () {
                 input.senderBotId.toWellFormed(),
               ),
             };
+      const workflowEngineHeader =
+        input.workflowEngine === undefined
+          ? {}
+          : { [McpInvocationContext.WORKFLOW_ENGINE_HEADER]: "true" };
       // The peer keeps the name this environment paired with; this one follows a rename.
       const labelHeader = {
         [McpInvocationContext.LINK_LABEL_HEADER]: encodeURIComponent(
@@ -300,6 +306,7 @@ const make = Effect.gen(function* () {
             ...limitHeader,
             ...senderHeader,
             ...senderBotHeader,
+            ...workflowEngineHeader,
             ...labelHeader,
             "mcp-session-id": sessionId,
             "mcp-protocol-version": PROTOCOL_VERSION,

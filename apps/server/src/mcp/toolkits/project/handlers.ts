@@ -191,17 +191,17 @@ type LaunchInput = Tool.Parameters<typeof ProjectToolkit.tools.yunoo_thread_laun
 const refusedJob = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
 
-/** The bot here a linked machine gives a step of its workflow to; undefined for any other launch. */
+/** The bot here a linked machine gives a step of its workflow to; nobody else may name one. */
 const botGivenJob = Effect.fn("mcp.botGivenJob")(function* (
   scope: McpInvocationContext.McpInvocationScope,
   input: LaunchInput,
 ) {
-  if (input.botId === undefined || scope.client?.linked !== true) return undefined;
-  if (scope.client.senderThread !== undefined)
+  if (input.botId === undefined) return undefined;
+  if (scope.client?.workflowEngine !== true)
     return yield* new OrchestratorMcpFailure({
       code: "capability_denied",
       message:
-        "An agent of a linked environment cannot start a bot's thread; only a workflow step there can. No thread was created.",
+        "Only a workflow step of a linked environment can start a bot's thread. No thread was created.",
     });
   const { botId } = input;
   const bots = yield* Effect.serviceOption(Bots.Bots);

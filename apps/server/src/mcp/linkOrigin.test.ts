@@ -252,6 +252,13 @@ const clientScope = (
 });
 const laptop = clientScope("laptop", true, "auto");
 const desk = clientScope("desk", true, "auto");
+/** `scope`, as its environment's workflow engine calls. */
+const engineOf = (
+  scope: McpInvocationContext.McpInvocationScope,
+): McpInvocationContext.McpInvocationScope => ({
+  ...scope,
+  client: { ...scope.client!, workflowEngine: true },
+});
 const trusted = clientScope("trusted", true, "full-access");
 const claudeCode = clientScope("claude-code", false, "full-access");
 
@@ -432,22 +439,29 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
           launchRequestId,
           stop: true,
         });
-      assert.equal((yield* stop(laptop, "workflow:lost")).isError, false);
+      assert.equal((yield* stop(engineOf(laptop), "workflow:lost")).isError, false);
       // Never arrived there: nothing to stop.
-      assert.equal(failureCode(yield* stop(laptop, "workflow:unsent")), "thread_not_found");
-      // The request is the link's own: no other machine or client reaches the thread with it.
-      for (const scope of [desk, trusted, claudeCode]) {
+      assert.equal(
+        failureCode(yield* stop(engineOf(laptop), "workflow:unsent")),
+        "thread_not_found",
+      );
+      // The request is the link's own: no other machine or client reaches the thread with it, nor
+      // what the link forwards for someone else.
+      for (const scope of [laptop, engineOf(desk), engineOf(trusted), claudeCode]) {
         assert.equal(failureCode(yield* stop(scope, "workflow:lost")), "thread_not_found");
       }
     }),
   );
 
-  it.effect("reads the bot a job is for from a linked machine only", () =>
+  it.effect("takes the bot a job is for from a linked machine's workflow engine only", () =>
     Effect.gen(function* () {
       const job = { projectId, title: "Its job", message: "Sort it.", botId: "nobody" };
-      const refused = yield* call(laptop, "yunoo_thread_launch", job);
-      assert.equal(failureCode(refused), "invalid_request");
-      yield* launch(claudeCode, "An outside client's", { botId: "nobody" });
+      const read = yield* call(engineOf(laptop), "yunoo_thread_launch", job);
+      assert.equal(failureCode(read), "invalid_request");
+      for (const scope of [laptop, claudeCode]) {
+        const refused = yield* call(scope, "yunoo_thread_launch", job);
+        assert.equal(failureCode(refused), "capability_denied");
+      }
     }),
   );
 

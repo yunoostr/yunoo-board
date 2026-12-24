@@ -297,7 +297,7 @@ const handlers = {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         // Named by its launch, the thread is one this same link started: the id holds its session.
         const threadId =
-          input.launchRequestId === undefined || scope.client?.linked !== true
+          input.launchRequestId === undefined || scope.client?.workflowEngine !== true
             ? input.threadId
             : ThreadId.make(yield* launchCommandId(scope.requestNamespace, input.launchRequestId));
         return yield* service.interruptThread(scope, { ...input, threadId });

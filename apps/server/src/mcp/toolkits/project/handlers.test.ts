@@ -144,6 +144,9 @@ const clientLaunchHarness = (input: {
               label: "Claude Code",
               access: input.runtimeModeCeiling,
               ...(input.linked ? { linked: true } : {}),
+              ...(input.linked && input.forAgent === undefined
+                ? { workflowEngine: true as const }
+                : {}),
               ...(input.senderBotId === undefined ? {} : { senderBotId: input.senderBotId }),
               ...(input.forAgent === undefined
                 ? {}
@@ -1029,18 +1032,13 @@ it.effect("a bot takes a job only from a linked machine itself, and only where i
     });
     expect(elsewhere.launched).toHaveLength(0);
 
-    // Not a linked machine: the bot is not read, and the caller's own ceiling still refuses.
+    // Nor does one from here start: it would run without the bot, so with other permissions.
     const outside = yield* launchBot(
-      { linked: false, access: "auto" },
+      { linked: false },
       { projectId: ProjectId.make("project:client-target") },
     );
-    expect(outside.launched.map((launch) => launch.botId)).toEqual([undefined]);
-    const above = yield* launchBot(
-      { linked: false, access: "auto" },
-      { projectId: ProjectId.make("project:client-target"), runtimeMode: "full-access" },
-    );
-    expect(above.result).toMatchObject({ code: "runtime_mode_escalation_denied" });
-    expect(above.launched).toHaveLength(0);
+    expect(outside.result).toMatchObject({ code: "capability_denied" });
+    expect(outside.launched).toHaveLength(0);
   }),
 );
 
