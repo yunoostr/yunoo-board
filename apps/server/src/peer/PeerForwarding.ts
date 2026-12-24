@@ -21,6 +21,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Tool from "effect/ai/Tool";
 
+import { unadvertisedArguments } from "../mcp/advertisedJsonSchema.ts";
 import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import { assertNotLinked } from "../mcp/linkOrigin.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
@@ -176,6 +177,15 @@ const make = Effect.gen(function* () {
       params,
     ).pipe(Effect.mapError(unavailable))) as Record<string, unknown>;
     const { environmentId: _target, ...args } = encoded;
+    // Hidden from every caller here: only the workflow engine sets them, and it does not forward.
+    const hidden = unadvertisedArguments(parameters);
+    const refused = Object.keys(args).filter((name) => hidden.has(name));
+    if (refused.length > 0) {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: `${toolName} does not take ${refused.join(", ")} for a linked environment. Nothing was sent there.`,
+      });
+    }
     yield* assertWithinLinkAccess(environmentId, args.runtimeMode);
     // A pending upload lives here, so it cannot go with the call.
     if (Array.isArray(args.attachments) && args.attachments.length > 0) {

@@ -7,7 +7,6 @@ import {
   type AutomationCall,
   type AutomationGraph,
   type AutomationId,
-  AutomationId as AutomationIds,
   EnvironmentHttpApi,
   type ManagedPolicyDocument,
 } from "@yunoo/contracts";
@@ -54,7 +53,8 @@ const KEY = "signing/key+of the=owner";
 const setup = Effect.fnUntraced(function* () {
   const started: Array<{ readonly key: string; readonly call: AutomationCall }> = [];
   /** What the next starts do before one goes through. */
-  const next: Array<"notReady" | "fails" | "startsThenFails"> = [];
+  const next: Array<"notReady" | "fails" | "startsThenFails" | Effect.Effect<void>> = [];
+  const cancelled: Array<string> = [];
   const database = yield* Layer.build(SqlitePersistence.layerMemory);
   const sql = Context.get(database, SqlClient.SqlClient);
   yield* runMigrations().pipe(Effect.provideContext(database));
@@ -70,7 +70,8 @@ const setup = Effect.fnUntraced(function* () {
           start: (workflow, input, start) =>
             Effect.gen(function* () {
               const fate = next.shift();
-              if (fate === "notReady") {
+              if (typeof fate === "object") yield* fate;
+              if (fate === "notReady" || typeof fate === "object") {
                 return yield* new Workflows.WorkflowNotRegisteredError({ workflow });
               }
               if (fate === "fails") return yield* Effect.die(new Error("The engine stopped."));
@@ -93,6 +94,7 @@ const setup = Effect.fnUntraced(function* () {
               }
               return { runId: start.idempotencyKey };
             }),
+          cancel: (runId) => Effect.sync(() => void cancelled.push(runId)),
         }),
       ),
       Layer.provide(
@@ -113,7 +115,7 @@ const setup = Effect.fnUntraced(function* () {
       Layer.provideMerge(Layer.succeedContext(database)),
     );
   yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-24T09:00:00.000Z")));
-  return { started, next, sql, server };
+  return { started, next, cancelled, sql, server };
 });
 
 type Trigger = Partial<Extract<AutomationGraph["trigger"], { readonly type: "webhook" }>>;
@@ -190,6 +192,48 @@ const heard = Effect.fnUntraced(function* (screen: Effect.Success<ReturnType<typ
   const { signature, outcome, callId } = last;
   return { signature, outcome, kept: callId !== undefined };
 });
+
+/** Makes the step of every version one of a bot, or no longer: no test here has a bot to name. */
+const stepIs = (sql: SqlClient.SqlClient, type: "bot" | "notify") => {
+  const step = { id: "tell", title: "", type, bot: "bot-1", brief: [{ text: "Trie" }] };
+  return sql`
+    UPDATE automation_versions SET graph_json = json_set(graph_json, '$.steps',
+      json(${JSON.stringify([type === "bot" ? step : graphOn({}).steps[0]])}))
+  `;
+};
+
+/** Twenty-one calls to an automation with a bot: it pauses on the last, `n: 20`, and keeps it. */
+const pausedByStarts = Effect.fnUntraced(function* (
+  sql: SqlClient.SqlClient,
+  graph?: Partial<AutomationGraph>,
+) {
+  const automations = yield* Automations.Automations;
+  const id = yield* live({}, graph);
+  yield* stepIs(sql, "bot");
+  for (let count = 0; count < 21; count++) {
+    assert.strictEqual(yield* send(id, numbered(count)), "accepted");
+  }
+  assert.isFalse((yield* automations.find({ id })).enabled);
+  // Past the minute that takes sixty calls.
+  yield* TestClock.adjust("61 seconds");
+  return id;
+});
+const numbered = (n: number): Sent => ({ body: `{"n":${n}}` });
+
+const heldStarts = Effect.gen(function* () {
+  const { automations } = yield* (yield* Automations.Automations).list;
+  return automations.map((each) => each.heldStarts);
+});
+
+/** Twenty-one runs not over: one goes on and twenty wait, all its queue takes. */
+const fillQueue = (sql: SqlClient.SqlClient, id: AutomationId) => sql`
+  INSERT INTO workflow_runs (
+    run_id, workflow, version, engine_tag, idempotency_key, title, status, started_at, updated_at
+  )
+  WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 21)
+  SELECT 'held-' || i, ${Automations.workflowName(id)}, 1, 'tag', 'held-' || i, 'held',
+    'waiting', '2026-12-24T08:00:00.000Z', '2026-12-24T08:00:00.000Z' FROM n
+`;
 
 /** Changes the draft of a published automation, and nothing of what is published. */
 const redraft = Effect.fnUntraced(function* (id: AutomationId, trigger: Trigger) {
@@ -511,44 +555,47 @@ describe("AutomationHooks", () => {
       const call = (name: string) => ({ headers: { "idempotency-key": name } });
       yield* Effect.gen(function* () {
         const id = yield* live({}, { whileRunning: "queue" });
-        next.push("fails");
-        assert.strictEqual(yield* send(id, call("a")), "error");
+        // The sender is told before it gives up waiting, those behind the first one included.
+        next.push(...Array.from({ length: 40 }, () => "notReady" as const));
+        const waiting = yield* Effect.forEach(["a", "b"], (name) =>
+          Effect.forkChild(send(id, call(name))),
+        );
+        yield* TestClock.adjust("8 seconds");
+        assert.deepStrictEqual(yield* Effect.forEach(waiting, Fiber.join), ["error", "error"]);
+        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 2 }]);
+        next.length = 0;
         assert.strictEqual(yield* send(id, call("a")), "accepted");
-
-        next.push(...Array.from({ length: 13 }, () => "notReady" as const));
-        const waiting = yield* Effect.forkChild(send(id, call("b")));
-        yield* TestClock.adjust("5 seconds");
-        assert.strictEqual(yield* Fiber.join(waiting), "error");
         // Ready a moment later, it takes the call without its sender noticing.
-        next.push("notReady", "notReady");
+        next.push("notReady", "fails", "notReady");
         const soon = yield* Effect.forkChild(send(id, call("b")));
         yield* TestClock.adjust("1 second");
         assert.strictEqual(yield* Fiber.join(soon), "accepted");
 
-        yield* sql`
-          INSERT INTO workflow_runs (
-            run_id, workflow, version, engine_tag, idempotency_key, title, status,
-            started_at, updated_at
-          )
-          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 21)
-          SELECT 'held-' || i, ${Automations.workflowName(id)}, 1, 'tag', 'held-' || i, 'held',
-            'waiting', '2026-12-24T09:00:00.000Z', '2026-12-24T09:00:00.000Z' FROM n
-        `;
+        yield* fillQueue(sql, id);
         assert.strictEqual(yield* send(id, call("c")), "queue_full");
         yield* sql`DELETE FROM workflow_runs WHERE status = 'waiting'`;
         assert.strictEqual(yield* send(id, call("c")), "accepted");
         assert.lengthOf(started, 3);
 
-        // Stopped once the run was stored, before it was noted: sent again, it starts no other.
+        // The engine stops once the run is stored, before it says so: the call did start one.
         next.push("startsThenFails");
-        assert.strictEqual(yield* send(id, call("d")), "error");
+        assert.strictEqual(yield* send(id, call("d")), "accepted");
         assert.lengthOf(started, 4);
+        assert.notInclude(
+          (yield* history(id)).map(({ kind }) => kind),
+          "duplicate",
+        );
+        const all = yield* live({ ignoreDuplicates: false });
+        next.push("startsThenFails");
+        assert.strictEqual(yield* send(all), "accepted");
+        assert.lengthOf(started, 5);
+        assert.deepStrictEqual(yield* history(all), []);
       }).pipe(Effect.provide(server()));
       yield* Effect.gen(function* () {
-        const [{ id } = { id: AutomationIds.make("") }] = (yield* (yield* Automations.Automations)
-          .list).automations;
-        assert.strictEqual(yield* send(id, call("d")), "duplicate");
-        assert.lengthOf(started, 4);
+        const list = yield* (yield* Automations.Automations).list;
+        const answers = yield* Effect.forEach(list.automations, ({ id }) => send(id, call("d")));
+        assert.sameMembers(answers, ["duplicate", "accepted"]);
+        assert.lengthOf(started, 6);
       }).pipe(Effect.provide(server()));
     }),
   );
@@ -584,31 +631,234 @@ describe("AutomationHooks", () => {
     }),
   );
 
-  it.effect("pauses an automation with a bot that calls start too often, and keeps the call", () =>
+  it.effect("keeps the calls that come once it paused by itself, each for one start", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
       yield* Effect.gen(function* () {
-        const automations = yield* Automations.Automations;
-        const id = yield* live();
-        // A bot step asks for a bot this server knows, which is not what this is about.
-        const bot = { id: "tell", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Trie" }] };
-        yield* sql`
-          UPDATE automation_versions SET graph_json = json_set(graph_json, '$.steps',
-            json(${JSON.stringify([bot])}))
-        `;
-        for (let count = 0; count < 21; count++) {
-          assert.strictEqual(yield* send(id, { body: `{"n":${count}}` }), "accepted");
-        }
-        assert.lengthOf(started, 20);
-        assert.isFalse((yield* automations.find({ id })).enabled);
-        assert.strictEqual(yield* send(id), "disabled");
         const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* pausedByStarts(sql);
+        assert.lengthOf(started, 20);
         const paused = (yield* runs.events({ id })).events.find(({ kind }) => kind === "cancelled");
-        assert.include(paused?.reason, "Calls that come meanwhile are refused.");
-        assert.notInclude(paused?.reason, "What comes meanwhile waits");
-        yield* TestClock.adjust("1 second");
-        yield* runs.setEnabled({ id, enabled: true, held: "start" });
+        assert.include(paused?.reason, "Calls that come meanwhile wait");
+        const screen = yield* listen(id);
+        for (let count = 21; count < 31; count++) {
+          assert.strictEqual(yield* send(id, numbered(count)), "accepted");
+          yield* TestClock.adjust("1 second");
+        }
+        assert.deepInclude(yield* heard(screen), { outcome: "held" });
+        assert.strictEqual(yield* send(id, numbered(30)), "duplicate");
+        assert.lengthOf(started, 20);
+        assert.deepStrictEqual(yield* heldStarts, [11]);
+        yield* runs.setEnabled({ id, enabled: true });
+        assert.deepStrictEqual(
+          started.map(({ call }) => call.body),
+          Array.from({ length: 31 }, (_, n) => ({ n })),
+        );
+        yield* runs.sweep;
+        assert.lengthOf(started, 31);
+        assert.deepStrictEqual(yield* heldStarts, [0]);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("keeps a call to a paused automation whose bot was taken away since", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      const id = yield* pausedByStarts(sql).pipe(Effect.provide(server()));
+      yield* stepIs(sql, "notify");
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        assert.strictEqual(yield* send(id, numbered(21)), "accepted");
+        assert.lengthOf(started, 20);
+        yield* runs.setEnabled({ id, enabled: true, held: "drop" });
+        yield* runs.sweep;
+        assert.lengthOf(started, 20);
+        assert.strictEqual(yield* send(id, numbered(22)), "accepted");
+        assert.lengthOf(started, 21);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("refuses for good a call that comes once a person paused it", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* pausedByStarts(sql);
+        yield* runs.setEnabled({ id, enabled: false });
+        assert.strictEqual(yield* send(id, numbered(21)), "disabled");
+        yield* runs.setEnabled({ id, enabled: true });
         assert.deepStrictEqual(started.at(-1)?.call.body, { n: 20 });
+        yield* runs.setEnabled({ id, enabled: false });
+        assert.strictEqual(yield* send(id, numbered(22)), "disabled");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.sweep;
+        assert.lengthOf(started, 21);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect(
+    "refuses a call past what a paused automation keeps, and takes it once there is room",
+    () =>
+      Effect.gen(function* () {
+        const { server, sql, started } = yield* setup();
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const id = yield* pausedByStarts(sql);
+          yield* sql`
+          INSERT INTO automation_held_starts (
+            automation_id, start_key, trigger_json, watched, held_at
+          )
+          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 198)
+          SELECT ${id}, 'kept-' || i, '{}', 'webhook:', '2026-12-24T09:00:00.000Z' FROM n
+        `;
+          assert.strictEqual(yield* send(id, numbered(21)), "accepted");
+          yield* TestClock.adjust("1 second");
+          const screen = yield* listen(id);
+          assert.strictEqual(yield* send(id, numbered(22)), "queue_full");
+          assert.deepInclude(yield* heard(screen), { outcome: "queueFull" });
+          assert.deepStrictEqual(yield* heldStarts, [200]);
+          assert.deepInclude(yield* history(id), { kind: "refused", count: 1 });
+          // One kept already is said again to be, however full it is.
+          assert.strictEqual(yield* send(id, numbered(21)), "duplicate");
+          yield* sql`DELETE FROM automation_held_starts WHERE start_key LIKE 'kept-%'`;
+          assert.strictEqual(yield* send(id, numbered(22)), "accepted");
+          yield* TestClock.adjust("1 second");
+          yield* sql`
+          INSERT INTO automation_held_starts (
+            automation_id, start_key, trigger_json, watched, held_at
+          ) VALUES (
+            ${id}, 'large', '"' || replace(hex(zeroblob(10485760)), '00', 'éa') || '"', 'webhook:',
+            '2026-12-24T09:00:00.000Z'
+          )
+        `;
+          assert.strictEqual(yield* send(id, numbered(23)), "queue_full");
+          yield* sql`DELETE FROM automation_held_starts WHERE start_key = 'large'`;
+          assert.strictEqual(yield* send(id, numbered(23)), "accepted");
+          yield* TestClock.adjust("61 seconds");
+          yield* runs.setEnabled({ id, enabled: true });
+          assert.deepStrictEqual(
+            started.slice(20).map(({ call }) => call.body),
+            [20, 21, 22, 23].map((n) => ({ n })),
+          );
+        }).pipe(Effect.provide(server()));
+      }),
+  );
+
+  it.effect("starts what it kept as its queue makes room, though turned back on before", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* pausedByStarts(sql, { whileRunning: "queue" });
+        yield* fillQueue(sql, id);
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.sweep;
+        assert.lengthOf(started, 20);
+        assert.deepStrictEqual(yield* heldStarts, [1]);
+        assert.notInclude(
+          (yield* history(id)).map(({ kind }) => kind),
+          "queueFull",
+        );
+        yield* sql`DELETE FROM workflow_runs WHERE run_id = 'held-1'`;
+        yield* runs.sweep;
+        yield* runs.sweep;
+        assert.deepStrictEqual(
+          started.slice(20).map(({ call }) => call.body),
+          [{ n: 20 }],
+        );
+        assert.deepStrictEqual(yield* heldStarts, [0]);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("runs the calls accepted before it paused by itself, not before a person did", () =>
+    Effect.gen(function* () {
+      const { cancelled, server, sql } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live();
+        yield* stepIs(sql, "bot");
+        yield* send(id, numbered(0));
+        yield* sql`
+          INSERT INTO workflow_pool_places (pool, size, run_id, name, state)
+          SELECT workflow, 1, run_id, 'run', 'queued' FROM workflow_runs
+        `;
+        for (let count = 1; count < 21; count++) yield* send(id, numbered(count));
+        assert.isFalse((yield* (yield* Automations.Automations).find({ id })).enabled);
+        assert.lengthOf(cancelled, 0);
+        yield* runs.setEnabled({ id, enabled: false });
+        assert.lengthOf(cancelled, 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("starts a call on the version published while it was starting", () =>
+    Effect.gen(function* () {
+      const { next, server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const publish = (id: AutomationId, trigger: Trigger) =>
+          Effect.gen(function* () {
+            yield* redraft(id, trigger);
+            const { draft, publishedVersion } = yield* (yield* Automations.Automations).find({
+              id,
+            });
+            const { revision } = draft;
+            yield* runs.publish({ id, baseVersion: publishedVersion, revision }, false);
+          });
+        const services = yield* Effect.context<Automations.Automations>();
+        for (const ignoreDuplicates of [true, false]) {
+          const id = yield* live({ ignoreDuplicates });
+          const then = publish(id, { ignoreDuplicates }).pipe(
+            Effect.provideContext(services),
+            Effect.orDie,
+          );
+          next.push(then, then);
+          const sent = yield* Effect.forkChild(send(id));
+          yield* TestClock.adjust("1 second");
+          assert.strictEqual(yield* Fiber.join(sent), "accepted");
+          const versions = yield* sql`
+            SELECT version FROM workflow_runs WHERE workflow = ${Automations.workflowName(id)}
+          `;
+          assert.deepStrictEqual(versions, [{ version: 3 }]);
+        }
+        assert.lengthOf(started, 2);
+        // The new version checks signatures: the call it no longer takes starts nothing.
+        const id = yield* live();
+        yield* (yield* AutomationHooks.AutomationHooks).setKey({ id, key: KEY });
+        const stricter = publish(id, { verifySignature: true }).pipe(
+          Effect.provideContext(services),
+          Effect.orDie,
+        );
+        next.push(stricter);
+        const refused = yield* Effect.forkChild(send(id));
+        yield* TestClock.adjust("1 second");
+        assert.strictEqual(yield* Fiber.join(refused), "rejected_signature");
+        assert.lengthOf(started, 2);
+        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 1 }]);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("tells two events with one body apart, and one sent again with a new time", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* live();
+        const event = (name: string, at: string) => ({
+          headers: {
+            "x-event-key": name,
+            "x-acme-timestamp": at,
+            "x-acme-signature": `sealed-at-${at}`,
+          },
+        });
+        assert.strictEqual(yield* send(id, event("repo:push", "1766566800")), "accepted");
+        assert.strictEqual(yield* send(id, event("pr:opened", "1766566800")), "accepted");
+        yield* TestClock.adjust("30 seconds");
+        assert.strictEqual(yield* send(id, event("repo:push", "1766566830")), "duplicate");
+        assert.lengthOf(started, 2);
       }).pipe(Effect.provide(server()));
     }),
   );

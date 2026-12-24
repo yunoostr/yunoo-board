@@ -265,6 +265,8 @@ export const AutomationBotResult = Schema.Struct({
     Schema.Struct({ kind: Schema.Literals(["app", "skill"]), name: Schema.String }),
   ),
   threadId: Schema.String,
+  /** The linked machine the thread is on. Absent: this one. */
+  environmentId: Schema.optionalKey(Schema.String),
 });
 export type AutomationBotResult = typeof AutomationBotResult.Type;
 const AUTOMATION_ON_TIMEOUT = openLiterals(["approve", "refuse"]);
@@ -332,6 +334,8 @@ const KNOWN_STEPS = {
     ...stepFields,
     type: Schema.Literal("bot"),
     bot: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+    /** The linked machine the bot lives on. Absent: this one. */
+    environment: Schema.optionalKey(Name),
     /** What the bot has to do. */
     brief: Schema.optionalKey(AutomationValue),
     answers: Schema.optionalKey(
@@ -1332,6 +1336,8 @@ export const AutomationInboxMessage = Schema.Struct({
   kind: Schema.Literal("message"),
   text: Schema.String,
   about: Schema.optionalKey(AutomationInboxAbout),
+  /** The run waits for this linked machine, which is off; stopping the run ends the wait. */
+  waitsFor: Schema.optionalKey(Schema.Struct({ machine: Schema.String })),
 });
 
 /** A step that waits for the owner's approval. */

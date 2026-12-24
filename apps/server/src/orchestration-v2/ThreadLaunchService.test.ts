@@ -13,6 +13,7 @@ import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import { assert, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
+  AuthSessionId,
   BotId,
   ChatAttachmentId,
   ComposerContextId,
@@ -1176,9 +1177,23 @@ it.effect("renames a temporary branch with a configured prefix when generation s
   }).pipe(Effect.provide(harness.layer));
 });
 
-it.effect(
-  "starts a protected bot's task in a worktree of the bots' copy, never the owner's",
-  () => {
+it.effect.each([
+  { from: "here", origin: {} },
+  {
+    from: "a workflow step of a linked machine",
+    origin: {
+      linkOrigin: { sessionId: AuthSessionId.make("link"), label: "Mac", access: "auto" as const },
+      workflowRun: {
+        environmentId: EnvironmentId.make("mac"),
+        runId: "run-1",
+        workflow: "automation:sort",
+        step: "bot",
+      },
+    },
+  },
+])(
+  "starts a protected bot's task from $from in a worktree of the bots' copy, never the owner's",
+  ({ origin }) => {
     const copy = "/var/lib/yunoo-bots/work/project-launch-test-abc.git";
     const refreshed: Array<string> = [];
     const added: Array<{ readonly copy: string; readonly path: string; readonly base: string }> =
@@ -1208,6 +1223,7 @@ it.effect(
           workspace: { type: "worktree", baseRef: "refs/heads/main", startFromOrigin: true },
         }),
         botId: BotId.make("bot-1"),
+        ...origin,
       });
       const projection = yield* preparationSettled(launched.threadId);
       const tasks = "/var/lib/yunoo-bots/work/project-launch-test-abc-tasks/bot-thread";

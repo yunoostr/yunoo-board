@@ -45,6 +45,7 @@ import {
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { secretMask } from "./secretMask.ts";
+import { resentParts } from "./resentCall.ts";
 
 /** Addresses of automations name a hook that starts with this; no other hook's id does. */
 export const HOOK_PREFIX = "auto-";
@@ -192,6 +193,20 @@ const callOf = (
   };
 };
 
+/** What a screen that waits for a call is told of it. */
+const SHOWN_AS = {
+  started: "started",
+  held: "held",
+  heldFull: "queueFull",
+  skipped: "skipped",
+  queueFull: "queueFull",
+  duplicate: "duplicate",
+  unsigned: "refused",
+  paused: "refused",
+  gone: "refused",
+  failed: "failed",
+} satisfies Record<AutomationRuns.CallOutcome | "failed", Received["outcome"]>;
+
 const readFailed = (cause: SqlError.SqlError) =>
   new AutomationStorageError({ operation: "read", cause });
 const writeFailed = (cause: SqlError.SqlError) =>
@@ -313,7 +328,11 @@ const make = Effect.gen(function* () {
   }, Effect.orDie);
 
   /** What tells a call from another: the id its service gives it, else all it says. */
-  const sameness = Effect.fnUntraced(function* (request: HookRequest, body: Schema.Json) {
+  const sameness = Effect.fnUntraced(function* (
+    request: HookRequest,
+    body: Schema.Json,
+    trigger: CallTrigger,
+  ) {
     const named = DELIVERY_HEADERS.flatMap((header) => {
       const value = request.headers[header]?.trim() ?? "";
       return value === "" ? [] : [[header, value]];
@@ -324,7 +343,7 @@ const make = Effect.gen(function* () {
     const id = named ?? (typeof event === "string" && event !== "" ? ["stripe", event] : undefined);
     return id === undefined
       ? {
-          callKey: yield* digestOf([request.method, request.query], request.body),
+          callKey: yield* digestOf(resentParts(request, trigger.signature?.header), request.body),
           sameFor: SAME_CONTENT_FOR,
         }
       : { callKey: yield* digestOf(id, new Uint8Array()), sameFor: SAME_ID_FOR };
@@ -354,20 +373,22 @@ const make = Effect.gen(function* () {
       if (slot === "first_rejected") yield* tooMany;
       return "rate_limited" as const;
     }
-    const version = (yield* automations.startingOn(["webhook"])).find((each) => each.id === id);
-    const published = version?.graph.trigger;
+    const version = yield* automations.newest(id);
+    const published = AutomationRuns.takesCalls(version) ? version?.graph.trigger : undefined;
     const draft = (yield* automations.find({ id })).draft.graph.trigger;
     const onScreen: CallTrigger = draft?.type === "webhook" ? draft : { type: "webhook" };
-    const call = callOf(
-      request,
-      DateTime.formatIso(now),
-      key === null ? [token] : [token, key],
-      [published, onScreen].flatMap((each) =>
-        each?.type === "webhook" && each.signature !== undefined
-          ? [each.signature.header.toLowerCase()]
-          : [],
-      ),
-    );
+    const readBy = (trigger: AutomationGraph["trigger"] | undefined) =>
+      callOf(
+        request,
+        DateTime.formatIso(now),
+        key === null ? [token] : [token, key],
+        [trigger, onScreen].flatMap((each) =>
+          each?.type === "webhook" && each.signature !== undefined
+            ? [each.signature.header.toLowerCase()]
+            : [],
+        ),
+      );
+    let call = readBy(published);
     // Taken before anything is waited for, so one call and no other answers these screens.
     const screens = waiting.get(id);
     waiting.delete(id);
@@ -409,12 +430,25 @@ const make = Effect.gen(function* () {
       yield* tell("refused");
       return "rate_limited" as const;
     }
-    const same =
-      published.ignoreDuplicates === false
-        ? { callKey: null, sameFor: SAME_CONTENT_FOR }
-        : yield* sameness(request, call.body);
     const outcome = yield* runs
-      .startOnCall({ id, version: version.version, call, ...same })
+      .startOnCall({
+        id,
+        read: Effect.fnUntraced(function* (current) {
+          const trigger = current.graph.trigger;
+          if (trigger?.type !== "webhook") return null;
+          // Another version may have been published since: its own settings decide.
+          if (current.version !== version.version) {
+            if (!(yield* signedFor(trigger, key, request, place.at).pipe(Effect.orDie)))
+              return null;
+            call = readBy(trigger);
+          }
+          const same =
+            trigger.ignoreDuplicates === false
+              ? { callKey: null, sameFor: SAME_CONTENT_FOR }
+              : yield* sameness(request, call.body, trigger);
+          return { call, ...same };
+        }),
+      })
       .pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("A call did not start its automation", cause).pipe(
@@ -425,7 +459,7 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
-    yield* tell(outcome === "paused" || outcome === "gone" ? "refused" : outcome);
+    yield* tell(SHOWN_AS[outcome]);
     switch (outcome) {
       case "started":
       case "held":
@@ -436,6 +470,16 @@ const make = Effect.gen(function* () {
         return "duplicate" as const;
       case "queueFull":
         return "queue_full" as const;
+      case "heldFull":
+        yield* runs.noteCall(
+          id,
+          "refused",
+          "Too many calls already wait for the automation to be turned back on.",
+        );
+        return "queue_full" as const;
+      case "unsigned":
+        yield* badlySigned;
+        return "rejected_signature" as const;
       case "paused":
         return "disabled" as const;
       case "gone":

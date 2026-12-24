@@ -213,6 +213,7 @@ describe("runMigrations", () => {
         [152, "AutomationPausedAt"],
         [153, "AutomationHeldStarts"],
         [154, "AutomationHooks"],
+        [155, "AutomationPausedBy"],
       ]);
 
       assert.deepStrictEqual(

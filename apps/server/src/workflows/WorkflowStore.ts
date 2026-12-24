@@ -11,6 +11,7 @@ import {
   WorkflowStep,
 } from "@yunoo/contracts";
 import { splitsSurrogatePair } from "@yunoo/shared/assistantCitations";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -74,6 +75,9 @@ export interface RunRow extends RunSummaryRow {
   readonly input_json: string | null;
 }
 const CANCEL_STOP_PASS = "engine/cancel-stop-pass";
+
+/** The mark of since when, in epoch milliseconds, the machine of a run's agent step is off; 0 when it is not. */
+export const awayMark = (step: string) => `away-since:${step}`;
 
 interface RunningThread {
   readonly name: string;
@@ -281,6 +285,16 @@ export class WorkflowStore extends Context.Service<
     /** Says the run's agent `step` waits for a person's answer, or works again. */
     readonly runAsking: (runId: string, step: string, asking: boolean) => Effect.Effect<void>;
     /**
+     * Says the run's agent `step` waits for `machine`, which is off, or works again when undefined.
+     * Returns how long, in milliseconds, its machine has been off in all since `startedAt`.
+     */
+    readonly runAway: (
+      runId: string,
+      step: string,
+      machine: string | undefined,
+      startedAt: number | undefined,
+    ) => Effect.Effect<number>;
+    /**
      * A wait or an agent of the run is over. The run is running again, unless another it started
      * side by side is still out, which it then waits on.
      */
@@ -423,9 +437,10 @@ export class WorkflowStore extends Context.Service<
     readonly stepThread: (
       runId: string,
       name: string,
-      threadId: string,
+      /** Null with an environment: a start whose answer never came, which `turnId` is the key of. */
+      threadId: string | null,
       environment: string | null,
-      turnId: string,
+      turnId: string | null,
     ) => Effect.Effect<void>;
     /** The threads of agent steps still running in this run, with each step's own turn. */
     readonly runningThreads: (runId: string) => Effect.Effect<ReadonlyArray<RunningThread>>;
@@ -947,6 +962,55 @@ export const make = Effect.gen(function* () {
         `,
       );
     }),
+    runAway: Effect.fn("WorkflowStore.runAway")(function* (runId, step, machine, startedAt) {
+      const at = yield* now;
+      const nowMs = yield* Clock.currentTimeMillis;
+      const sinceMark = awayMark(step);
+      // Each try of the step counts its own time.
+      const totalMark = `away-ms:${step}:${startedAt ?? ""}`;
+      const marks = yield* sql<{ name: string; count: number | bigint }>`
+        SELECT name, count FROM workflow_marks
+        WHERE run_id = ${runId} AND name IN (${sinceMark}, ${totalMark})
+      `.pipe(Effect.orDie);
+      const countOf = (name: string) =>
+        Number(marks.find((mark) => mark.name === name)?.count ?? 0);
+      const since = countOf(sinceMark) || (machine === undefined ? 0 : nowMs);
+      const before = countOf(totalMark);
+      if (since === 0) return before;
+      const total =
+        before + (startedAt === undefined ? 0 : Math.max(0, nowMs - Math.max(since, startedAt)));
+      const keep = (name: string, count: number) => sql`
+        INSERT INTO workflow_marks (run_id, name, count) VALUES (${runId}, ${name}, ${count})
+        ON CONFLICT (run_id, name) DO UPDATE SET count = excluded.count
+      `;
+      const working = `agent ${step}`;
+      const off = `away ${step}\n`;
+      yield* write(
+        runId,
+        sql.withTransaction(
+          machine === undefined
+            ? Effect.all([
+                keep(sinceMark, 0),
+                keep(totalMark, total),
+                sql`
+                  UPDATE workflow_runs SET detail = ${working}, updated_at = ${at}
+                  WHERE run_id = ${runId} AND ended_at IS NULL AND status = 'waiting'
+                    AND substr(detail, 1, ${off.length}) = ${off}
+                `,
+              ]).pipe(Effect.asVoid)
+            : Effect.all([
+                keep(sinceMark, since),
+                sql`
+                  UPDATE workflow_runs
+                  SET detail = ${`${off}${machine.replaceAll(/\s+/g, " ")}`}, updated_at = ${at}
+                  WHERE run_id = ${runId} AND ended_at IS NULL AND status = 'waiting'
+                    AND detail IN (${working}, ${`asks ${step}`})
+                `,
+              ]).pipe(Effect.asVoid),
+        ),
+      );
+      return total;
+    }),
     runResumed: Effect.fn("WorkflowStore.runResumed")(function* (runId) {
       const at = yield* now;
       // One statement, so two of them ending at once cannot leave the run on one that has ended.
@@ -1422,11 +1486,11 @@ export const make = Effect.gen(function* () {
               UPDATE workflow_steps SET status = 'failed', detail = 'cancelled', ended_at = ${at}
               WHERE run_id = ${runId} AND status = 'running' AND name != ${except}
                 AND (
-                  (thread_id IS NULL AND (kind != 'agent' OR ${Number(closeAgentSteps)} = 1))
+                  (thread_id IS NULL AND environment_id IS NULL AND (kind != 'agent' OR ${Number(closeAgentSteps)} = 1))
                   OR (${Number(closeAgentSteps)} = 1 AND EXISTS (
                     SELECT 1 FROM json_each(${targets}) AS target
                     WHERE workflow_steps.name = json_extract(target.value, '$[0]')
-                      AND thread_id = json_extract(target.value, '$[1]')
+                      AND COALESCE(thread_id, '') = json_extract(target.value, '$[1]')
                       AND environment_id IS json_extract(target.value, '$[2]')
                       AND turn_id IS json_extract(target.value, '$[3]')
                   ))
@@ -1505,17 +1569,18 @@ export const make = Effect.gen(function* () {
     runningThreads: Effect.fn("WorkflowStore.runningThreads")(function* (runId) {
       const rows = yield* sql<{
         name: string;
-        thread_id: string;
+        thread_id: string | null;
         environment_id: string | null;
         turn_id: string | null;
       }>`
         SELECT name, thread_id, environment_id, turn_id FROM workflow_steps
-        WHERE run_id = ${runId} AND status = 'running' AND thread_id IS NOT NULL
+        WHERE run_id = ${runId} AND status = 'running'
+          AND (thread_id IS NOT NULL OR environment_id IS NOT NULL)
       `.pipe(Effect.orDie);
       return rows.map((row) => ({
         name: row.name,
         turn: {
-          threadId: row.thread_id,
+          threadId: row.thread_id ?? "",
           ...(row.environment_id === null ? {} : { environment: row.environment_id }),
           ...(row.turn_id === null ? {} : { turnId: row.turn_id }),
         },

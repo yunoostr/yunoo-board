@@ -48,6 +48,14 @@ it("drops JSON noise, merges tagged unions, and keeps null where it is required"
   });
 });
 
+it("leaves out what only a linked environment's workflow sends", () => {
+  const names = (tool: Tool.Any) => Object.keys(advertisedJsonSchema(tool).properties ?? {});
+  expect(names(ProjectToolkit.tools.yunoo_thread_launch)).not.toContain("botId");
+  const interrupt = names(OrchestratorToolkit.tools.yunoo_thread_interrupt);
+  expect(interrupt).toContain("threadId");
+  expect(interrupt).not.toContain("launchRequestId");
+});
+
 it("advertises only string enum values, which Gemini requires", () => {
   const enumValues: Array<unknown> = [];
   const collect = (node: unknown): void => {

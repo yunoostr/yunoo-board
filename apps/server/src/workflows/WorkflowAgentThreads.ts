@@ -164,6 +164,70 @@ export const waitedFor = (
   return { waitedMs, waitingSince: current?.open === true ? current.opened : null };
 };
 
+/**
+ * What a bot's thread used, counted from what happened in it: its app calls as the app trace
+ * holds them, and its skills as its tool calls opened them. Never from what the bot says.
+ */
+export const makeUsesOf = Effect.gen(function* () {
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const bots = yield* Effect.serviceOption(Bots.Bots);
+  const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
+  const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
+  return Effect.fn("WorkflowAgentThreads.uses")(function* (threadId: ThreadId, botName: string) {
+    const records = yield* threads
+      .getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["dynamic_tool", "command_execution"],
+      })
+      .pipe(Effect.mapError(failed("Could not read the thread")));
+    const apps = Option.isNone(appAccess)
+      ? []
+      : yield* appAccess.value
+          .callsIn(threadId)
+          .pipe(Effect.mapError(failed("Could not read the app calls")));
+    const bot = Option.isNone(bots)
+      ? undefined
+      : yield* bots.value
+          .get(BotId.make(botName))
+          .pipe(Effect.option, Effect.map(Option.getOrUndefined));
+    const skills = skillsUsed(
+      records.turnItems.flatMap((item): ReadonlyArray<ToolUse> =>
+        item.type === "dynamic_tool"
+          ? [{ tool: item.toolName, input: Option.getOrUndefined(decodeJson(item.input)) }]
+          : item.type === "command_execution"
+            ? [{ command: item.input }]
+            : [],
+      ),
+      bot?.skills ?? [],
+    );
+    // The apps it may use: its accounts, by the app they are on.
+    const mine =
+      bot === undefined || Option.isNone(appAccess) || Option.isNone(composio)
+        ? []
+        : yield* Effect.gen(function* () {
+            const rights = yield* appAccess.value.of(bot.id);
+            const { accounts } = yield* composio.value.accounts;
+            return [
+              ...new Set(accounts.filter((account) => rights.has(account.id)).map((a) => a.app)),
+            ];
+          }).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const used = [
+      ...apps.map((call) => ({ kind: "app" as const, name: call.app, count: call.count })),
+      ...[...skills].map(([name, times]) => ({ kind: "skill" as const, name, count: times })),
+    ];
+    return {
+      used,
+      unused: [
+        ...mine
+          .filter((app) => !apps.some((call) => call.app === app))
+          .map((name) => ({ kind: "app" as const, name })),
+        ...(bot?.skills ?? [])
+          .filter((name) => !skills.has(name))
+          .map((name) => ({ kind: "skill" as const, name })),
+      ],
+    };
+  });
+});
+
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const launches = yield* ThreadLaunch.ThreadLaunchService;
@@ -176,8 +240,7 @@ const make = Effect.gen(function* () {
   const creations = yield* Effect.serviceOption(WorkflowCreations);
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
   const bots = yield* Effect.serviceOption(Bots.Bots);
-  const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
-  const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
+  const usesOf = yield* makeUsesOf;
   const scope = yield* Effect.scope;
   // The step records its turn only once `start` returns, so a slow or down tracker must not
   // hold that up or cost the step its agent.
@@ -395,78 +458,10 @@ const make = Effect.gen(function* () {
     return { threadId: launched.threadId, turnId: run.id };
   });
 
-  /**
-   * What a bot's thread used, counted from what happened in it: its app calls as the app trace
-   * holds them, and its skills as its tool calls opened them. Never from what the bot says.
-   */
-  const usesOf = Effect.fn("WorkflowAgentThreads.uses")(function* (
-    thread: { readonly threadId: string; readonly environment?: string | undefined },
-    botName: string,
-  ) {
-    if (elsewhere(thread.environment) !== undefined) return { used: [], unused: [] };
-    const threadId = ThreadId.make(thread.threadId);
-    const records = yield* threads
-      .getThreadRecords(threadId, ["turnItems"], {
-        turnItemTypes: ["dynamic_tool", "command_execution"],
-      })
-      .pipe(Effect.mapError(failed("Could not read the thread")));
-    const apps = Option.isNone(appAccess)
-      ? []
-      : yield* appAccess.value
-          .callsIn(threadId)
-          .pipe(Effect.mapError(failed("Could not read the app calls")));
-    const bot = Option.isNone(bots)
-      ? undefined
-      : yield* bots.value
-          .get(BotId.make(botName))
-          .pipe(Effect.option, Effect.map(Option.getOrUndefined));
-    const skills = skillsUsed(
-      records.turnItems.flatMap((item): ReadonlyArray<ToolUse> =>
-        item.type === "dynamic_tool"
-          ? [{ tool: item.toolName, input: Option.getOrUndefined(decodeJson(item.input)) }]
-          : item.type === "command_execution"
-            ? [{ command: item.input }]
-            : [],
-      ),
-      bot?.skills ?? [],
-    );
-    // The apps it may use: its accounts, by the app they are on.
-    const mine =
-      bot === undefined || Option.isNone(appAccess) || Option.isNone(composio)
-        ? []
-        : yield* Effect.gen(function* () {
-            const rights = yield* appAccess.value.of(bot.id);
-            const { accounts } = yield* composio.value.accounts;
-            return [
-              ...new Set(accounts.filter((account) => rights.has(account.id)).map((a) => a.app)),
-            ];
-          }).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-    const used = [
-      ...apps.map((call) => ({ kind: "app" as const, name: call.app, count: call.count })),
-      ...[...skills].map(([name, times]) => ({ kind: "skill" as const, name, count: times })),
-    ];
-    return {
-      used,
-      unused: [
-        ...mine
-          .filter((app) => !apps.some((call) => call.app === app))
-          .map((name) => ({ kind: "app" as const, name })),
-        ...(bot?.skills ?? [])
-          .filter((name) => !skills.has(name))
-          .map((name) => ({ kind: "skill" as const, name })),
-      ],
-    };
-  });
-
   const agents = WorkflowAgents.of({
     start: Effect.fn("WorkflowAgentThreads.start")(function* (input) {
       const id = yield* idOf(input.key);
       const environment = elsewhere(input.environment);
-      if (environment !== undefined && input.bot !== undefined) {
-        return yield* new WorkflowAgentError({
-          reason: "A bot on another machine cannot take a step yet.",
-        });
-      }
       if (environment !== undefined) return yield* linked.start(input, environment, id, here);
       const commandId = CommandId.make(id);
       const messageId = MessageId.make(id);
@@ -638,9 +633,19 @@ const make = Effect.gen(function* () {
         };
       }
     }),
-    uses: usesOf,
+    // Another machine counts for itself: its answer comes with the turn's result.
+    uses: Effect.fnUntraced(function* (thread, bot) {
+      return elsewhere(thread.environment) === undefined
+        ? yield* usesOf(ThreadId.make(thread.threadId), bot)
+        : { used: [], unused: [] };
+    }),
     asked: Effect.fn("WorkflowAgentThreads.asked")(function* (thread, since) {
-      if (elsewhere(thread.environment) !== undefined) return { waitedMs: 0, waitingSince: null };
+      const environment = elsewhere(thread.environment);
+      if (environment !== undefined) {
+        return thread.bot === undefined
+          ? { waitedMs: 0, waitingSince: null }
+          : yield* linked.asked(thread.threadId, environment);
+      }
       const records = yield* threads
         .getThreadRecords(ThreadId.make(thread.threadId), ["runtimeRequests"])
         .pipe(Effect.mapError(failed("Could not read the thread")));

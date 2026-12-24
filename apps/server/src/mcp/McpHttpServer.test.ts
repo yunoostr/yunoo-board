@@ -1820,6 +1820,98 @@ it.effect(
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("takes a call as a workflow engine's from a linked environment only", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const clientOf = (sessionId: string, linked: boolean) =>
+        ({
+          environmentId,
+          requestNamespace: `client:${sessionId}`,
+          thread: undefined,
+          client: { sessionId, label: sessionId, access: "full-access", linked },
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+        }) satisfies McpInvocationContext.McpInvocationScope;
+      const clients = new Map([
+        ["Bearer linked", clientOf("linked", true)],
+        ["Bearer outside", clientOf("outside", false)],
+      ]);
+      const calls: Array<boolean> = [];
+      const ProbeToolkit = Toolkit.make(
+        Tool.make("probe", {
+          description: "Reports whether a workflow engine makes the call.",
+          success: Schema.Struct({ done: Schema.Boolean }),
+          dependencies: [McpInvocationContext.McpInvocationContext],
+        }),
+      );
+      const serverLayer = McpHttpServer.layerMcpTransport(
+        McpHttpServer.toolkitRegistration(
+          ProbeToolkit,
+          McpToolAccess.toLayer(ProbeToolkit, {
+            probe: McpToolAccess.reads(() =>
+              Effect.map(McpInvocationContext.McpInvocationContext, (scope) => {
+                calls.push(scope.client?.workflowEngine === true);
+                return { done: true };
+              }),
+            ),
+          }),
+        ),
+      ).pipe(
+        Layer.provide(ServerSettings.layerTest({ linkedEnvironmentsEnabled: true })),
+        Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+        Layer.provide(
+          Layer.mock(McpSessionRegistry.McpSessionRegistry)({ resolve: () => Effect.undefined }),
+        ),
+        Layer.provide(
+          Layer.succeed(McpHttpServer.McpClientAuthenticator, {
+            authenticate: (request) =>
+              Effect.succeed(clients.get(request.headers.authorization ?? "")),
+          }),
+        ),
+      );
+      yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
+        Layer.build,
+      );
+      const httpClient = yield* HttpClient.HttpClient;
+      const probe = (authorization: string, engine: string | undefined) =>
+        Effect.gen(function* () {
+          const headers = {
+            accept: "application/json, text/event-stream",
+            authorization,
+            ...(engine === undefined
+              ? {}
+              : { [McpInvocationContext.WORKFLOW_ENGINE_HEADER]: engine }),
+          };
+          const initialize = yield* httpClient.post("/mcp", {
+            headers,
+            body: HttpBody.text(
+              `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
+              "application/json",
+            ),
+          });
+          expect(initialize.status).toBe(200);
+          const response = yield* httpClient.post("/mcp", {
+            headers: {
+              ...headers,
+              "mcp-session-id": initialize.headers["mcp-session-id"]!,
+              "mcp-protocol-version": "2025-06-18",
+            },
+            body: HttpBody.text(
+              `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"probe","arguments":{}}}`,
+              "application/json",
+            ),
+          });
+          yield* response.text;
+          return calls.pop();
+        });
+
+      expect(yield* probe("Bearer linked", "true")).toBe(true);
+      expect(yield* probe("Bearer linked", undefined)).toBe(false);
+      expect(yield* probe("Bearer outside", "true")).toBe(false);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("lists optional tools to a deferring client only after tool_search loads them", () =>
   Effect.scoped(
     Effect.gen(function* () {

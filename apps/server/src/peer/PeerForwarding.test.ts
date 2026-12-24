@@ -6,6 +6,7 @@ import {
   BotId,
   EnvironmentId,
   managedPolicyDeniedMessage,
+  type BotDetails,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
   type SourceControlCloneRepositoryInput,
@@ -21,6 +22,7 @@ import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, McpServer } from "effect/ai";
 
@@ -42,11 +44,13 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as RemoteDelegation from "./RemoteDelegation.ts";
 import * as BotMail from "../bots/BotMail.ts";
+import * as Bots from "../bots/Bots.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as PeerMcpClient from "./PeerMcpClient.ts";
 import * as PeerLinkRequests from "./PeerLinkRequests.ts";
 import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
@@ -168,6 +172,7 @@ const boxThreads = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) => {
 /** B launches whatever it is asked to, and records it. */
 const boxLaunches = (seen: Ref.Ref<Seen>) =>
   Layer.mock(ThreadLaunch.ThreadLaunchService)({
+    checkWorktreeBase: () => Effect.void,
     launch: (input) =>
       Ref.update(seen, (current) => ({ ...current, launches: [...current.launches, input] })).pipe(
         Effect.as({
@@ -185,6 +190,24 @@ const boxLaunches = (seen: Ref.Ref<Seen>) =>
         } as unknown as ThreadLaunch.ThreadLaunchResult),
       ),
   });
+
+/** A bot of B, which any thread of its own would run as. */
+const nina: BotDetails = {
+  id: BotId.make("nina"),
+  name: "Nina",
+  role: "",
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+  projects: [boxProject],
+  model: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+  effort: null,
+  permissions: "auto",
+  skills: [],
+  mergesAlone: false,
+  createdAt: "2026-10-18T00:00:00.000Z",
+  updatedAt: "2026-10-18T00:00:00.000Z",
+  instructions: "",
+  folder: "/bots/nina",
+};
 
 /** B clones and registers whatever it is asked to, and records it. */
 const boxProjects = (seen: Ref.Ref<Seen>) =>
@@ -270,7 +293,10 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       Layer.provide(
         Layer.merge(
           Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
-          Layer.mock(BotMail.BotMail)({}),
+          Layer.merge(
+            Layer.mock(BotMail.BotMail)({}),
+            Layer.mock(Bots.Bots)({ get: () => Effect.succeed(nina) }),
+          ),
         ),
       ),
       Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
@@ -417,17 +443,26 @@ const makeLaptop = Effect.gen(function* () {
         ),
         Effect.provideService(McpSchema.McpServerClient, mcpClient),
       );
-  const callAsClient = (name: string, args: Record<string, unknown>) =>
+  const callAsClient = (
+    name: string,
+    args: Record<string, unknown>,
+    access: McpInvocationContext.McpClientCaller["access"] = "read-only",
+  ) =>
     server.callTool({ name, arguments: args }).pipe(
       Effect.provideService(McpInvocationContext.McpInvocationContext, {
         ...scopeOf("outside-client"),
         requestNamespace: "client:session-1",
         thread: undefined,
-        client: { sessionId: "session-1", label: "claude.ai", access: "read-only" },
+        client: { sessionId: "session-1", label: "claude.ai", access },
       }),
       Effect.provideService(McpSchema.McpServerClient, mcpClient),
     );
-  return { links: Context.get(linking, PeerLinks.PeerLinks), call, callAsClient };
+  return {
+    links: Context.get(linking, PeerLinks.PeerLinks),
+    peers: Context.get(linking, PeerMcpClient.PeerMcpClient),
+    call,
+    callAsClient,
+  };
 });
 
 const failureOf = (result: McpSchema.CallToolResult) => {
@@ -859,6 +894,70 @@ it.effect("refuses what a linked environment cannot take before anything leaves"
         expect(failureOf(relayed), name).toMatchObject({ code: "capability_denied" });
       }
       expect(yield* Ref.get(b.bearers)).toEqual([]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("refuses hidden fields when forwarding a call, whoever makes it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<Seen>(nothingSeen);
+      const linkSession = yield* Ref.make("");
+      const b = yield* serveBox(seen, linkSession);
+      const a = yield* makeLaptop;
+      yield* linkTo(a.links, b, "full-access");
+      yield* Ref.set(linkSession, (yield* b.linkedSessions)[0]!.sessionId);
+      yield* Ref.set(b.bearers, []);
+
+      const job = {
+        environmentId: box.environmentId,
+        title: "A job for Nina",
+        message: "Sort it.",
+        botId: nina.id,
+        workspaceStrategy: { type: "worktree", baseRef: "main" },
+      };
+      const stop = {
+        environmentId: box.environmentId,
+        threadId: boxThread,
+        launchRequestId: "workflow:k",
+        stop: true,
+      };
+      for (const [name, args, field] of [
+        ["yunoo_thread_launch", job, "botId"],
+        ["yunoo_thread_interrupt", stop, "launchRequestId"],
+      ] as const) {
+        for (const refused of [
+          yield* a.callAsClient(name, args, "full-access"),
+          yield* a.call("thread:laptop-full", name, args),
+        ]) {
+          expect(failureOf(refused), name).toMatchObject({
+            code: "invalid_request",
+            message: expect.stringContaining(field),
+          });
+        }
+      }
+      expect(yield* Ref.get(b.bearers)).toEqual([]);
+
+      // There, only a call the workflow engine says it makes may name a bot.
+      const direct = (workflowEngine?: true) =>
+        a.peers
+          .call({
+            environmentId: box.environmentId,
+            tool: "yunoo_thread_launch",
+            arguments: {
+              title: job.title,
+              message: job.message,
+              botId: nina.id,
+              projectId: "other",
+            },
+            limits: { runtimeMode: "full-access", interactionMode: "default" },
+            ...(workflowEngine === undefined ? {} : { workflowEngine }),
+            success: Schema.Struct({ threadId: Schema.String }),
+          })
+          .pipe(Effect.flip);
+      expect(yield* direct()).toMatchObject({ code: "capability_denied" });
+      expect((yield* direct(true)).message).toContain("Nina does not work in this project");
+      expect((yield* Ref.get(seen)).launches).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

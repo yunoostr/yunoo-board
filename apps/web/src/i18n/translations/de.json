@@ -469,6 +469,7 @@
   "fad02ca165bc267f": "Führt eigene Schritte aus",
   "a341e665c0919cf8": [["step"], " arbeitet"],
   "88682efee81ef2eb": [["step"], " wartet auf Ihre Antwort"],
+  "1508633e3e562e47": [["step"], " wartet, bis ", ["machine"], " wieder online ist"],
   "fa8574804caba656": ["Schläft bei ", ["step"]],
   "2f83677044ff3a39": ["Wartet auf ", ["pool"]],
   "9857884318f5d36c": ["Führt ", ["run"], " aus"],
