@@ -462,6 +462,7 @@
   "794853f6ca41f68e": "Uma etapa falhou",
   "fad02ca165bc267f": "Executando as próprias etapas",
   "a341e665c0919cf8": [["step"], " está trabalhando"],
+  "88682efee81ef2eb": [["step"], " aguarda sua resposta"],
   "fa8574804caba656": ["Dormindo em ", ["step"]],
   "2f83677044ff3a39": ["Na fila de ", ["pool"]],
   "9857884318f5d36c": ["Executa ", ["run"]],

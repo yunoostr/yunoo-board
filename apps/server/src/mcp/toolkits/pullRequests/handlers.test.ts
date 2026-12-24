@@ -53,6 +53,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
 import * as PullRequestsHandlers from "./handlers.ts";
 import { PullRequestsToolkit } from "./tools.ts";
+import { WorkflowCreations } from "../../../workflows/WorkflowForge.ts";
 
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
@@ -166,6 +167,8 @@ interface HarnessOptions {
   readonly pullRequests?: Partial<PullRequestService.PullRequestService["Service"]>;
   readonly git?: Partial<GitManager.GitManager["Service"]>;
   readonly managedPolicy?: Parameters<typeof ServerSettings.layerTest>[1];
+  /** The thread is a workflow's agent, and what workflows make is kept here. */
+  readonly made?: Array<string>;
 }
 
 const NO_GUIDE: PullRequestReviewGuideResult = { guide: null, run: null, currentHeadSha: "head-1" };
@@ -190,7 +193,14 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
       yield* Ref.update(commands, (recorded) => [...recorded, command]);
       return { sequence: 1, storedEvents: [] };
     });
+  const made = options.made;
   const layerDependencies = Layer.mergeAll(
+    made === undefined
+      ? Layer.empty
+      : Layer.succeed(
+          WorkflowCreations,
+          WorkflowCreations.of({ made: (url) => Effect.sync(() => void made.push(url)) }),
+        ),
     Layer.mock(PullRequestWatchService.PullRequestWatchService)({}),
     Layer.mock(ProjectService.ProjectService)({
       getShell: () => Effect.succeed(Option.fromNullishOr(project)),
@@ -216,7 +226,21 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
     }),
     Layer.mock(Orchestrator.OrchestratorV2)({
       getThreadShell: (id) =>
-        Effect.succeed(id === thread?.id ? v2PullRequestThread(thread) : null),
+        Effect.succeed(
+          id !== thread?.id
+            ? null
+            : options.made === undefined
+              ? v2PullRequestThread(thread)
+              : {
+                  ...v2PullRequestThread(thread),
+                  workflowRun: {
+                    environmentId: EnvironmentId.make("here"),
+                    runId: "run-1",
+                    workflow: "automation:a",
+                    step: "study",
+                  },
+                },
+        ),
       dispatch,
     }),
     Layer.mock(PullRequestService.PullRequestService)({
@@ -1089,6 +1113,29 @@ describe("source control tools", () => {
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         { type: "thread.pull-request.link", number: 43, source: "created" },
       ]);
+    }),
+  );
+
+  it.effect("keeps a PR a workflow's agent opens, so it starts no automation", () =>
+    Effect.gen(function* () {
+      const made: Array<string> = [];
+      const harness = yield* makeHarness({
+        made,
+        thread: { ...makeThread([]), worktreePath: "/workspace/worktree" },
+        git: {
+          createPullRequest: (input) =>
+            Effect.succeed({
+              status: "created" as const,
+              url: "https://github.com/yunoostr/yunoo/pull/44",
+              number: 44,
+              baseBranch: "main",
+              headBranch: "tools",
+              title: input.title,
+            }),
+        },
+      });
+      yield* harness.call("pull_request_create", { title: "Add tools", body: "Adds tools." });
+      expect(made).toEqual(["https://github.com/yunoostr/yunoo/pull/44"]);
     }),
   );
 

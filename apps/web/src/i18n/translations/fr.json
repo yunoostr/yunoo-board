@@ -467,6 +467,7 @@
   "794853f6ca41f68e": "Une étape a échoué",
   "fad02ca165bc267f": "Exécute ses propres étapes",
   "a341e665c0919cf8": [["step"], " est en cours"],
+  "88682efee81ef2eb": [["step"], " attend votre réponse"],
   "fa8574804caba656": ["En veille à ", ["step"]],
   "2f83677044ff3a39": ["En attente de ", ["pool"]],
   "9857884318f5d36c": ["Exécute ", ["run"]],

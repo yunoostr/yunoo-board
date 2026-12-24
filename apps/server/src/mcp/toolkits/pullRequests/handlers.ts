@@ -83,6 +83,7 @@ import {
   CHECKS_ALREADY_PASSED_WATCH_NEXT,
   CHILD_PULL_REQUEST_REPORT_NEXT,
 } from "./tools.ts";
+import { madeBy, WorkflowCreations } from "../../../workflows/WorkflowForge.ts";
 
 const ReadCursor = Schema.Union([
   Schema.Struct({ diff: TrimmedNonEmptyString }),
@@ -382,6 +383,7 @@ const pushHooksQuestion = (
 const OWN_PULL_REQUEST_REFUSAL = /can ?not (approve|request changes on) your own pull request/i;
 
 const make = Effect.gen(function* () {
+  const creations = yield* Effect.serviceOption(WorkflowCreations);
   const engine = yield* Orchestrator.OrchestratorV2;
   const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
   const watches = yield* PullRequestWatchService.PullRequestWatchService;
@@ -1405,6 +1407,8 @@ const make = Effect.gen(function* () {
             detail: `The host accepted the PR but does not list it yet. Find it with pull_request_list.${created.notDrafted === undefined ? "" : " It was not made a draft."}`,
           });
         }
+        // Opened by a workflow's agent, it starts no automation, as one the workflow opens.
+        if (thread.workflowRun !== undefined) yield* madeBy(creations, created.url);
         const target = yield* resolveTarget({ url: created.url }, project);
         yield* linkToThread(thread, target);
         const notes = [
