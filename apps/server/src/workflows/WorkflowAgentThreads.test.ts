@@ -66,7 +66,7 @@ const setup = (permissions: RuntimeMode, deletedOnLaunch = false) => {
     folder: "/bots/hugo",
   };
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
-  const stopped: Array<string> = [];
+  const stopped: Array<string | undefined> = [];
   const layer = WorkflowAgentThreads.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -87,7 +87,7 @@ const setup = (permissions: RuntimeMode, deletedOnLaunch = false) => {
           interruptThread: (input) =>
             Effect.sync(() => {
               stopped.push(input.threadId);
-              return { type: "interrupt_requested" } as const;
+              return { type: "no_active_run" } as const;
             }),
         }),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
