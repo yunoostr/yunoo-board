@@ -14,6 +14,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -68,6 +70,7 @@ const harness = Effect.fnUntraced(function* (
       | AutomationRuns.AutomationRuns
       | Automations.Automations
       | AutomationInbox.AutomationInbox
+      | ServerSettings.ServerSettingsService
       | SqlClient.SqlClient
       | Scope.Scope
     >,
@@ -337,6 +340,61 @@ it.effect("a wait keeps its time to wake through restarts, and ends once it is p
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["completed", "skipped"] as const)(
+  "an issue read again after its %s run starts nothing, once its history is cleaned",
+  (ended) =>
+    Effect.gen(function* () {
+      const tracker = fakeTracker();
+      const { boot, storage } = yield* harness(tracker.service);
+      yield* at("2026-12-23T09:00:00Z");
+      yield* automationWith({
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps: [{ id: "tell", title: "", type: "notify", message: text("Nouveau") }],
+        links: [{ from: "trigger", to: "tell" }],
+      }).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const settings = yield* ServerSettings.ServerSettingsService;
+          const sql = yield* SqlClient.SqlClient;
+          yield* settings.updateSettings({ workflowSkippedRunsKept: 0 });
+          yield* runs.sweep;
+          const before = yield* sql<{ readonly at: string; readonly ids: string }>`
+            SELECT marker_at AS at, marker_ids_json AS ids FROM automation_watches
+          `;
+          tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T09:01:00.000Z" }));
+          yield* at("2026-12-23T09:02:00Z");
+          yield* runs.sweep;
+          const [run] = yield* workflows.list();
+          yield* workflows.waitFor(run!.runId, (each) => each.status === "completed");
+          yield* sql`UPDATE workflow_runs SET status = ${ended}`;
+
+          yield* at("2026-12-23T11:10:00Z");
+          yield* workflows.sweep;
+          const [cleaned] = yield* sql<{ readonly runs: number; readonly receipts: number }>`
+            SELECT
+              (SELECT COUNT(*) FROM workflow_runs WHERE engine_pruned_at IS NOT NULL) AS runs,
+              (SELECT COUNT(*) FROM workflow_opened_run_receipts) AS receipts
+          `;
+          assert.deepStrictEqual(
+            { ...cleaned },
+            ended === "skipped" ? { runs: 0, receipts: 1 } : { runs: 1, receipts: 0 },
+          );
+          // Back where it was: a server stopped before it moved the marker.
+          yield* sql`
+            UPDATE automation_watches
+            SET marker_at = ${before[0]!.at}, marker_ids_json = ${before[0]!.ids}
+          `;
+          yield* runs.sweep;
+          assert.lengthOf(yield* workflows.list(), ended === "skipped" ? 0 : 1);
+          assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
+          assert.deepStrictEqual(messages(yield* inboxWhen(() => true)), ["Nouveau"]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a wait forgets its time to wake as soon as its run is stopped", () =>
@@ -1550,6 +1608,152 @@ it.effect("for real on an issue that no longer suits, says so and writes nothing
         const refused = yield* Effect.flip(runs.runNow({ id, item: shown.url }, "test"));
         assert.strictEqual(refused._tag, "AutomationRunError");
         assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("refuses an issue of another team than the project's, for a try and for real", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const foreign = {
+      ...issueOf({ key: "7", createdAt: "2026-12-20T09:00:00Z", title: "Ailleurs" }),
+      url: "https://linear.app/other/issue/OPS-7",
+    };
+    tracker.issues.push(foreign);
+    const graph: AutomationGraph = {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ text: "Bonjour" }])],
+      links: [{ from: "trigger", to: "say" }],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const tried = yield* Effect.flip(runs.tryIt({ id, graph, item: foreign.url }));
+        assert.strictEqual(tried._tag, "AutomationRunError");
+        const refused = yield* Effect.flip(runs.runNow({ id, item: foreign.url }, "test"));
+        assert.strictEqual(refused._tag, "AutomationRunError");
+        assert.lengthOf(tracker.issueComments.get(foreign.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("for real after another window published again, is a conflict and writes nothing", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ ref: { step: "trigger", path: ["url"] } }])],
+      links: [{ from: "trigger", to: "say" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        // The person saw version 1; another window publishes version 2.
+        const automations = yield* Automations.Automations;
+        const draft = yield* automations.find({ id });
+        yield* automations.publish({ id, baseVersion: 1, revision: draft.draft.revision });
+        const refused = yield* Effect.flip(
+          runs.runNow({ id, item: shown.url, version: 1 }, "test"),
+        );
+        assert.strictEqual(refused._tag, "AutomationConflictError");
+        assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("for real, a slow read of the item holds up no deletion of the automation", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const gate = yield* Deferred.make<void>();
+    const slow = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...tracker.service.issues,
+        read: (address) =>
+          Effect.andThen(Deferred.await(gate), tracker.service.issues.read(address)),
+      },
+    });
+    const { boot, storage } = yield* harness(slow);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ ref: { step: "trigger", path: ["url"] } }])],
+      links: [{ from: "trigger", to: "say" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const running = yield* Effect.forkChild(runs.runNow({ id, item: shown.url }, "test"));
+        // The read waits on the tracker; the deletion does not wait on the read.
+        yield* runs.delete({ id });
+        yield* Deferred.succeed(gate, undefined);
+        const ended = yield* Fiber.await(running);
+        assert.isTrue(Exit.isFailure(ended));
+        assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a try that cannot read the tracker says which service and why", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    tracker.failing.reads = "Linear authentication is unavailable.";
+    tracker.failing.trouble = "disconnected";
+    const { boot, storage } = yield* harness(tracker.service);
+    const graph: AutomationGraph = {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ text: "Bonjour" }])],
+      links: [{ from: "trigger", to: "say" }],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const failed = yield* Effect.flip(runs.tryIt({ id, graph }));
+        assert.strictEqual(failed._tag, "AutomationRunError");
+        if (failed._tag !== "AutomationRunError") return;
+        assert.strictEqual(failed.trouble, "disconnected");
+        assert.strictEqual(failed.service, "linear");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a message in the inbox says which issue started its run, with its address", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [{ id: "tell", title: "", type: "notify", message: text("Vu") }],
+      links: [{ from: "trigger", to: "tell" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* runs.runNow({ id, item: shown.url }, "test");
+        const list = yield* inboxWhen((each) => each.items.some((item) => item.kind === "message"));
+        const message = list.items.find((item) => item.kind === "message");
+        assert.deepStrictEqual(message?.kind === "message" ? message.about : undefined, {
+          name: shown.displayKey,
+          url: shown.url,
+        });
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

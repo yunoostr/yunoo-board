@@ -4,6 +4,7 @@ import {
   type AutomationAnswerInput,
   AutomationCall,
   AutomationAnswerClosedError,
+  AutomationConflictError,
   type AutomationDeleteInput,
   type AutomationDeleteResult,
   type AutomationEvent,
@@ -48,6 +49,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
+import { isCursorOf } from "../issue/IssueService.ts";
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
 import {
   Issue,
@@ -645,9 +647,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   ) {
     // Deleted since its version was read: it starts nothing.
     if (!(yield* exists(version.id))) return "gone" as const;
-    // Started already, by a sweep the server stopped before it noted the next time.
+    // Started already, by a sweep the server stopped before it noted the next time. A run the
+    // cleaning deleted since left its key in the receipts.
     const started = yield* sql`
       SELECT 1 FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
+      UNION ALL
+      SELECT 1 FROM workflow_opened_run_receipts
       WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
     `.pipe(Effect.mapError(storageFailed));
     if (started.length > 0) return "already" as const;
@@ -882,15 +888,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /**
-   * What a project has from `oldest` on, newest created first, page after page; one page when
-   * nothing says where to stop, and almost always one page anyway. Past the last page it reads,
-   * what is older is not looked at, and `complete` says so.
+   * What a project has from `oldest` on, newest first, page after page; one page when nothing says
+   * where to stop, and almost always one page anyway. Each service has its own pages, so each is
+   * read until it reaches `oldest`: one that did says nothing of the others. Past the last page it
+   * reads, what is older is not looked at, and `complete` says so.
    */
   const readSince = Effect.fn("AutomationRuns.readSince")(function* (
     watched: Watched,
     oldest: string | undefined,
   ) {
     const items: Array<Issue | PullRequest> = [];
+    const down = new Set<string>();
+    const dated = watched.kind === "changes" ? updatedAt : createdAt;
+    let complete = true;
     let cursors: Readonly<Record<string, string>> | undefined;
     for (let page = 0; page < PAGES_AT_MOST; page++) {
       const query = {
@@ -907,16 +917,37 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               sort: watched.kind === "changes" ? "updated" : "created",
             });
       items.push(...read.entries);
-      const dated = watched.kind === "changes" ? updatedAt : createdAt;
-      if (oldest === undefined || read.entries.some((item) => dated(item) < oldest)) {
-        return { items, complete: true };
+      const unanswered = ("unanswered" in read ? read.unanswered : undefined) ?? [];
+      for (const service of unanswered) down.add(service);
+      if (oldest === undefined) return { items, complete, down: [...down] };
+      const sources = new Map<string, Array<Issue | PullRequest>>();
+      for (const item of read.entries) {
+        const source = `${item.host} ${"key" in item ? item.scope : item.repository}`.toLowerCase();
+        sources.set(source, [...(sources.get(source) ?? []), item]);
       }
-      // A host that gives one page by creation hands no cursor on: a full page of new items may
-      // have more behind it.
-      if (read.cursors === undefined) return { items, complete: read.entries.length < PAGE_SIZE };
-      cursors = read.cursors;
+      const left = new Map(Object.entries(read.cursors ?? {}));
+      for (const entries of sources.values()) {
+        const carriesOn = [...left.keys()].filter((key) =>
+          entries.some((item) => "key" in item && isCursorOf(key, item)),
+        );
+        if (entries.some((item) => dated(item) < oldest)) {
+          for (const key of carriesOn) left.delete(key);
+        } else if (carriesOn.length === 0 && entries.length >= PAGE_SIZE) {
+          // A host that gives one page by creation hands no cursor on: a full page of new items
+          // may have more behind it.
+          complete = false;
+        }
+      }
+      for (const [key, cursor] of left) {
+        // Handed back as it was sent: that service failed on it, and is asked again next time.
+        if (cursors?.[key] !== cursor) continue;
+        left.delete(key);
+        if (unanswered.length === 0) complete = false;
+      }
+      if (left.size === 0) return { items, complete, down: [...down] };
+      cursors = Object.fromEntries(left);
     }
-    return { items, complete: false };
+    return { items, complete: false, down: [...down] };
   });
 
   /** The account a missing state stands for: one automation's own, never a service's. */
@@ -962,6 +993,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const createdAt: Dated = (item) => item.createdAt;
   const updatedAt: Dated = (item) => item.updatedAt;
 
+  /**
+   * The lowest a watch's start goes: the moment it is turned on.
+   * ponytail: five minutes below, for a tracker clock behind; a floor per service closes it.
+   */
+  const startFloor = DateTime.now.pipe(
+    Effect.map((now) => DateTime.formatIso(DateTime.subtractDuration(now, Duration.minutes(5)))),
+  );
+
   /** Where a first read leaves an automation: after everything there. */
   const markerOf = (
     items: ReadonlyArray<Issue | PullRequest>,
@@ -983,6 +1022,60 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           dated(item) > marker.at || (dated(item) === marker.at && !marker.ids.includes(item.url)),
       )
       .toSorted((left, right) => dated(left).localeCompare(dated(right)));
+
+  /** An item as it was looked at while a service was down: changed since, it is another. */
+  const lookedAt = (item: Issue | PullRequest, dated: Dated) => `${item.url}@${dated(item)}`;
+
+  /**
+   * Moves a marker past what came after it. While a service is down it stays where it is, so what
+   * that service holds still comes after it, and keeps what was looked at, so none is twice.
+   */
+  const moveMarker = Effect.fn("AutomationRuns.moveMarker")(function* (
+    id: AutomationId,
+    marker: AutomationInbox.WatchMarker,
+    came: ReadonlyArray<Issue | PullRequest>,
+    dated: Dated,
+    down: ReadonlyArray<string>,
+  ) {
+    const last = markerOf(came, dated);
+    const next =
+      down.length > 0
+        ? {
+            at: marker.at,
+            ids: [...new Set([...marker.ids, ...came.map((item) => lookedAt(item, dated))])],
+          }
+        : last.at > marker.at
+          ? last
+          : { at: marker.at, ids: [...new Set([...marker.ids, ...last.ids])] };
+    if (next.at !== marker.at || next.ids.length !== marker.ids.length) {
+      yield* inbox.setMarker(id, next);
+    }
+  });
+
+  /** The services each automation was told are down, so each outage is said once. */
+  const toldDown = new Set<string>();
+  const notedDown = Effect.fn("AutomationRuns.notedDown")(function* (
+    watched: Watched,
+    down: ReadonlyArray<string>,
+  ) {
+    for (const version of watched.versions) {
+      for (const key of toldDown) {
+        if (key.startsWith(`${version.id}:`) && !down.includes(key.slice(version.id.length + 1))) {
+          toldDown.delete(key);
+        }
+      }
+      for (const service of down) {
+        const key = `${version.id}:${service}`;
+        if (toldDown.has(key)) continue;
+        yield* noted(
+          version.id,
+          "missed",
+          `${service} does not answer for ${watched.project}: what it holds starts once it is back.`,
+        );
+        toldDown.add(key);
+      }
+    }
+  });
 
   /** Says in its history that a read did not cover everything. */
   const notedIncomplete = (id: AutomationId, watched: Watched, count: number) =>
@@ -1139,10 +1232,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       markers.set(version.id, yield* inbox.marker(version.id));
     }
     const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
-    const { items, complete } = yield* readSince(
+    const { items, complete, down } = yield* readSince(
       watched,
       known.map((marker) => marker.at).toSorted()[0],
     );
+    yield* notedDown(watched, down);
     // What a run created, or is creating and has not claimed yet, starts nothing.
     const created =
       watched.kind === "issues"
@@ -1154,15 +1248,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     for (const version of watched.versions) {
       const marker = markers.get(version.id);
       const trigger = version.graph.trigger;
-      // The first read is where it starts from: what is there already starts nothing.
+      // The first read is where it starts from, never below the moment it is turned on: a service
+      // silent then holds items from before too.
       if (marker === undefined) {
-        yield* inbox.setMarker(version.id, markerOf(items, createdAt));
+        const first = markerOf(items, createdAt);
+        const floor = yield* startFloor;
+        yield* inbox.setMarker(version.id, first.at >= floor ? first : { at: floor, ids: [] });
         continue;
       }
       if (!complete) yield* notedIncomplete(version.id, watched, items.length);
-      let at = marker.at;
-      let ids = [...marker.ids];
-      for (const item of after(items, marker, createdAt)) {
+      const came = after(items, marker, createdAt);
+      for (const item of came) {
+        if (marker.ids.includes(lookedAt(item, createdAt))) continue;
         const fired = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
         if (trigger !== null && filterMismatch(trigger, fired) === null) {
           if (created.has(item.url)) {
@@ -1175,15 +1272,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             yield* tryStart(version, item, `opened:${version.id}:${item.url}`);
           }
         }
-        if (item.createdAt > at) {
-          at = item.createdAt;
-          ids = [];
-        }
-        ids.push(item.url);
       }
-      if (at !== marker.at || ids.length !== marker.ids.length) {
-        yield* inbox.setMarker(version.id, { at, ids });
-      }
+      yield* moveMarker(version.id, marker, came, createdAt, down);
     }
   });
 
@@ -1210,6 +1300,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               : null;
     if (narrowed === null) return { urls: [], complete: false };
     const urls: Array<string> = [];
+    let silent = false;
     let cursors: Readonly<Record<string, string>> | undefined;
     for (let page = 0; page < PAGES_AT_MOST; page++) {
       const read = yield* forge.issues.listPage({
@@ -1226,7 +1317,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           .filter((issue) => matchesTarget(trigger, issue, names))
           .map((issue) => issue.url),
       );
-      if (read.cursors === undefined) return { urls, complete: true };
+      // A service silent now holds issues in the state too: what it has, once it answers, is
+      // older than the start and starts nothing.
+      silent ||= (read.unanswered ?? []).length > 0;
+      if (read.cursors === undefined) return { urls, complete: !silent };
       cursors = read.cursors;
     }
     return { urls, complete: false };
@@ -1242,10 +1336,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       markers.set(version.id, yield* inbox.marker(version.id));
     }
     const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
-    const { items, complete } = yield* readSince(
+    const { items, complete, down } = yield* readSince(
       watched,
       known.map((marker) => marker.at).toSorted()[0],
     );
+    yield* notedDown(watched, down);
     const issues = items.flatMap((item) => ("key" in item ? [item] : []));
     const created = yield* inbox.createdAmong(
       watched.project,
@@ -1288,14 +1383,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               complete: false,
               at: marker.at,
             });
+      const came = marker === undefined ? [] : after(issues, marker, updatedAt);
+      const fresh = came.filter((item) => !marker?.ids.includes(lookedAt(item, updatedAt)));
       // An issue about to leave what matches may be one whose state or label was just renamed:
       // the names kept a few minutes are read again first.
       const leaving =
-        marker !== undefined &&
         matching !== undefined &&
-        after(issues, marker, updatedAt).some(
-          (item) => matching.urls.has(item.url) && !matchesTarget(trigger, item, names),
-        );
+        fresh.some((item) => matching.urls.has(item.url) && !matchesTarget(trigger, item, names));
       if (leaving && !freshNames && field !== "assignee") {
         freshNames = true;
         if (stateTriggers) states = yield* namesOf("states", watched.project, true);
@@ -1320,8 +1414,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (gone) {
         // It reads on from here once the label or state is back, so the others' reads do not
         // reach further and further back for it.
-        const mark = markerOf(issues, updatedAt);
-        if (marker !== undefined && mark.at > marker.at) yield* inbox.setMarker(version.id, mark);
+        if (marker !== undefined) yield* moveMarker(version.id, marker, came, updatedAt, down);
         yield* inbox.watchFailed({
           account: targetAccount(version.id),
           service: watched.service ?? "",
@@ -1345,15 +1438,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           );
         }
         const mark = markerOf(issues, updatedAt);
-        yield* inbox.setMatching(version.id, { ...start, at: mark.at });
+        // What a silent service holds is older than the start, however little the others gave.
+        const floor = yield* startFloor;
+        yield* inbox.setMatching(version.id, { ...start, at: mark.at >= floor ? mark.at : floor });
         yield* inbox.setMarker(version.id, mark);
         continue;
       }
       if (!complete) yield* notedIncomplete(version.id, watched, items.length);
       const set = new Set(matching.urls);
-      let at = marker.at;
-      let ids = [...marker.ids];
-      for (const item of after(issues, marker, updatedAt)) {
+      for (const item of fresh) {
         const now = matchesTarget(trigger, item, names);
         const value = AutomationInbox.changeValue(field, to, names, item.tracker);
         const traced = traces.has(AutomationInbox.changeKey(item.url, field, value));
@@ -1383,15 +1476,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           set.add(item.url);
           yield* inbox.matches(version.id, item.url, true);
         }
-        if (item.updatedAt > at) {
-          at = item.updatedAt;
-          ids = [];
-        }
-        ids.push(item.url);
       }
-      if (at !== marker.at || ids.length !== marker.ids.length) {
-        yield* inbox.setMarker(version.id, { at, ids });
-      }
+      yield* moveMarker(version.id, marker, came, updatedAt, down);
     }
   });
 
@@ -1632,11 +1718,46 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /** A run of the published version now, unless what goes on says otherwise. */
-  const runNowLocked = Effect.fnUntraced(function* (input: AutomationRunNowInput, by: string) {
+  /** On, and still the version the person saw: published again meanwhile, it is a conflict. */
+  const runnable = Effect.fnUntraced(function* (input: AutomationRunNowInput) {
     const automation = yield* automations.find(input);
     if (!automation.enabled || automation.publishedVersion === null) {
       return yield* new AutomationPausedError({ id: input.id });
     }
+    if (input.version !== undefined && input.version !== automation.publishedVersion) {
+      return yield* new AutomationConflictError({ what: "version" });
+    }
+    return { automation, version: automation.publishedVersion };
+  });
+
+  /** A service that could not be read, with why, so the person is told in their language. */
+  const runErrorOf = (error: WorkflowForgeError) =>
+    new AutomationRunError({
+      problem: error.reason,
+      ...(error.trouble === undefined ? {} : { trouble: error.trouble }),
+      ...(error.service === undefined ? {} : { service: error.service }),
+    });
+
+  /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
+  const itemToRun = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, item?: string) {
+    if (kindOf(trigger) === null) return null;
+    if (item === undefined) {
+      return yield* new AutomationRunError({
+        problem: "Choose the issue or pull request to run it on.",
+      });
+    }
+    return yield* itemAt(trigger, item).pipe(
+      Effect.provideService(WorkflowForge, forge),
+      Effect.mapError(runErrorOf),
+    );
+  });
+
+  const runNowLocked = Effect.fnUntraced(function* (
+    input: AutomationRunNowInput,
+    by: string,
+    fired: { readonly [key: string]: Schema.Json } | null,
+  ) {
+    const { automation, version } = yield* runnable(input);
     // By hand as by any trigger: a run going on can turn it down, and says why.
     const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
     if (refused !== null) {
@@ -1650,6 +1771,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // On an issue or a pull request, the one a try showed, read again now: it runs only if it
     // still suits what starts the automation, so what was shown is what is written.
     const trigger = (automation.published ?? automation.draft.graph).trigger;
+    if (kindOf(trigger) !== null && (fired === null || !suits(trigger, fired))) {
+      return yield* new AutomationRunError({
+        problem: "It no longer suits what starts the automation, so nothing was written.",
+      });
+    }
     const example =
       trigger?.type === "webhook"
         ? yield* exampleCall(input.id, (yield* lastRun(input.id))?.fired ?? null)
@@ -1662,31 +1788,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const payload =
       example !== null
         ? { trigger: example }
-        : kindOf(trigger) === null
-          ? { trigger: { startedBy: by, startedAt: yield* nowIso } }
-          : yield* Effect.gen(function* () {
-              if (input.item === undefined) {
-                return yield* new AutomationRunError({
-                  problem: "Choose the issue or pull request to run it on.",
-                });
-              }
-              const fired = yield* itemAt(trigger, input.item).pipe(
-                Effect.provideService(WorkflowForge, forge),
-                Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
-              );
-              if (fired === null) {
-                return yield* new AutomationRunError({
-                  problem: "It no longer suits what starts the automation, so nothing was written.",
-                });
-              }
-              return fired;
-            });
+        : (fired ?? { trigger: { startedBy: by, startedAt: yield* nowIso } });
     const key = `manual:${input.id}:${yield* random.uuidV4()}`;
     // Turned on or published a moment ago, the engine may still be taking the version in.
     return yield* workflows
       .start(Automations.workflowName(input.id), payload, {
         idempotencyKey: key,
-        version: automation.publishedVersion,
+        version,
       })
       .pipe(
         Effect.retry({
@@ -1701,7 +1809,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     input: AutomationRunNowInput,
     by: string,
   ) {
-    return yield* lockOf(input.id).withPermits(1)(runNowLocked(input, by));
+    const { automation } = yield* runnable(input);
+    const fired = yield* itemToRun(
+      (automation.published ?? automation.draft.graph).trigger,
+      input.item,
+    );
+    return yield* lockOf(input.id).withPermits(1)(runNowLocked(input, by, fired));
   });
 
   /** Stops the runs that are not over, then deletes the automation. */
@@ -1745,10 +1858,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         return yield* tryGraph(input.graph, chosen, items);
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
-        Effect.catchTags({
-          WorkflowForgeError: (error) =>
-            Effect.fail(new AutomationRunError({ problem: error.reason })),
-        }),
+        Effect.catchTags({ WorkflowForgeError: (error) => Effect.fail(runErrorOf(error)) }),
       );
     }),
 

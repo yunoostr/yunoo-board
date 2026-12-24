@@ -12,7 +12,7 @@ import {
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { PlusIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
+import { BracesIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
 import { createContext, type ElementType, type ReactNode, use, useEffect, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -289,8 +289,8 @@ export function InfoPicker(props: {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {props.chosen === undefined ? (
-        <PopoverTrigger render={<Button variant="ghost" size="sm" className="self-start" />}>
-          <PlusIcon />
+        <PopoverTrigger render={<Button variant="outline" size="xs" className="self-start" />}>
+          <BracesIcon />
           {props.label}
         </PopoverTrigger>
       ) : (
@@ -364,6 +364,8 @@ export function ValueEditor(props: {
   readonly label: string;
   readonly value: AutomationValue | undefined;
   readonly multiline?: boolean;
+  /** An example of what to write, shown while it is empty. */
+  readonly placeholder?: string;
   readonly groups: ReadonlyArray<InfoGroup>;
   readonly onChange: (value: AutomationValue) => void;
 }) {
@@ -379,6 +381,7 @@ export function ValueEditor(props: {
         role: "textbox",
         "aria-label": props.label,
         ...(props.multiline ? { "aria-multiline": "true" } : {}),
+        ...(props.placeholder === undefined ? {} : { "aria-placeholder": props.placeholder }),
         class: cn(
           "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_p]:m-0",
           props.multiline && "min-h-24",
@@ -404,7 +407,17 @@ export function ValueEditor(props: {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm text-muted-foreground">{props.label}</span>
-      <EditorContent editor={editor} />
+      <div className="relative">
+        <EditorContent editor={editor} />
+        {props.placeholder === undefined || value.length > 0 ? null : (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-3 top-2 truncate text-sm text-muted-foreground/70"
+          >
+            {props.placeholder}
+          </span>
+        )}
+      </div>
       <InfoPicker
         groups={props.groups}
         label={gt`Insert an info`}

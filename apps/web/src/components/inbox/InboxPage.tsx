@@ -142,6 +142,13 @@ export function InboxPage() {
   const [lastShown, setLastShown] = useState<InboxPageEntry | null>(null);
   const [sentRef, setSentRef] = useState<PageRef | null>(null);
   const [answeredElsewhere, setAnsweredElsewhere] = useState<InboxPageEntry | null>(null);
+  /** An automation's request just answered: what its run writes next opens, not an older item. */
+  const [following, setFollowing] = useState<{
+    readonly environmentId: string;
+    readonly runId: string;
+    /** When the answered request was made: only what the run writes after it counts. */
+    readonly after: string;
+  } | null>(null);
   // What the owner reads stays on screen when it leaves the list, answered elsewhere, expired or
   // cancelled, without its buttons: nothing else takes its place but a choice of theirs.
   if (
@@ -190,6 +197,7 @@ export function InboxPage() {
       : (answeredElsewhere ?? selected);
 
   const open = (entry: InboxPageEntry) => {
+    setFollowing(null);
     setAnsweredElsewhere(null);
     setLastShown(entry);
     setSelectedRef(pageEntryRef(entry));
@@ -244,7 +252,26 @@ export function InboxPage() {
     if (next === undefined) setSelectedRef(null);
     else open(next);
     setAnsweredElsewhere(null);
+    if (entry.source === "automation") {
+      setFollowing({
+        environmentId: entry.environmentId,
+        runId: entry.item.runId,
+        after: entry.item.createdAt,
+      });
+    }
   };
+  // The run went on after the answer and wrote to the inbox: that opens.
+  const followed =
+    following === null
+      ? undefined
+      : tabItems.find(
+          (entry) =>
+            entry.source === "automation" &&
+            entry.environmentId === following.environmentId &&
+            entry.item.runId === following.runId &&
+            entry.item.createdAt > following.after,
+        );
+  if (followed !== undefined) open(followed);
 
   const changeTab = (next: InboxTab) => {
     setTab(next);

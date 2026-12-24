@@ -1027,6 +1027,16 @@ export const AutomationDraft = Schema.Struct({
 });
 export type AutomationDraft = typeof AutomationDraft.Type;
 
+/** The services of a server's projects, by project and kind (`linear`, `github`). */
+export const AutomationProjectServices = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    issues: Schema.NullOr(Schema.String),
+    pullRequests: Schema.NullOr(Schema.String),
+  }),
+);
+export type AutomationProjectServices = typeof AutomationProjectServices.Type;
+
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
@@ -1036,15 +1046,7 @@ export const Automation = Schema.Struct({
    * The services of the server's projects, and of those its draft names, by kind (`linear`,
    * `github`): the apps it can use, and their logos. A project with none is left out.
    */
-  services: Schema.optionalKey(
-    Schema.Record(
-      Schema.String,
-      Schema.Struct({
-        issues: Schema.NullOr(Schema.String),
-        pullRequests: Schema.NullOr(Schema.String),
-      }),
-    ),
-  ),
+  services: Schema.optionalKey(AutomationProjectServices),
 });
 export type Automation = typeof Automation.Type;
 
@@ -1060,7 +1062,11 @@ export type AutomationGetInput = typeof AutomationGetInput.Type;
 export const AutomationListInput = Schema.Struct({});
 export type AutomationListInput = typeof AutomationListInput.Type;
 
-export const AutomationListResult = Schema.Struct({ automations: Schema.Array(AutomationSummary) });
+export const AutomationListResult = Schema.Struct({
+  automations: Schema.Array(AutomationSummary),
+  /** Every project's services: what a template can use before any automation does. */
+  services: Schema.optionalKey(AutomationProjectServices),
+});
 export type AutomationListResult = typeof AutomationListResult.Type;
 
 export const AutomationUpdateDraftInput = Schema.Struct({
@@ -1117,6 +1123,8 @@ export const AutomationRunNowInput = Schema.Struct({
    * and refused if it no longer suits what starts the automation. Absent for a trigger with none.
    */
   item: Schema.optionalKey(Schema.String),
+  /** The published version the person saw: another one published meanwhile is a conflict. */
+  version: Schema.optionalKey(Schema.Number),
 });
 export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;
 
@@ -1288,11 +1296,20 @@ const AutomationInboxBase = {
   doneAt: Schema.NullOr(IsoDateTime),
 };
 
+/** The issue or pull request that started the run, as people name it, with its address. */
+export const AutomationInboxAbout = Schema.Struct({
+  /** Such as "YB-498" or "acme/web#42". */
+  name: Schema.String,
+  url: Schema.String,
+});
+export type AutomationInboxAbout = typeof AutomationInboxAbout.Type;
+
 /** A step that tells the owner something. */
 export const AutomationInboxMessage = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("message"),
   text: Schema.String,
+  about: Schema.optionalKey(AutomationInboxAbout),
 });
 
 /** A step that waits for the owner's approval. */
@@ -1317,6 +1334,7 @@ export const AutomationInboxApproval = Schema.Struct({
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
   /** The pull requests an approval lets merge, each at the commit the owner sees. */
   merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
+  about: Schema.optionalKey(AutomationInboxAbout),
 });
 
 /**
@@ -1446,7 +1464,13 @@ export class AutomationPausedError extends Schema.TaggedError<AutomationPausedEr
 
 export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()(
   "AutomationRunError",
-  { problem: Schema.String },
+  {
+    problem: Schema.String,
+    /** Where a service could not be read: why, said in the person's language. */
+    trouble: Schema.optionalKey(Schema.Literals(["disconnected", "unavailable", "waiting"])),
+    /** That service, such as `github` or `linear`. */
+    service: Schema.optionalKey(Schema.String),
+  },
 ) {
   override get message(): string {
     return this.problem;

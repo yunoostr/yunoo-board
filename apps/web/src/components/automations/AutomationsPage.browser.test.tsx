@@ -1,5 +1,15 @@
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
-import { AutomationId, type AutomationSummary, type EnvironmentId } from "@yunoo/contracts";
+import {
+  type AutomationCreateInput,
+  type AutomationGraph,
+  AutomationId,
+  type AutomationProjectServices,
+  automationProblems,
+  type AutomationSummary,
+  type EnvironmentId,
+} from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -32,6 +42,7 @@ const automation = (
 const store = vi.hoisted(() => ({
   entries: [] as Array<EnvironmentAutomation>,
   environments: [] as Array<EnvironmentId>,
+  services: new Map<EnvironmentId, AutomationProjectServices>(),
   waiting: new Map<string, WaitingApproval>(),
 }));
 
@@ -40,6 +51,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
   useAutomations: () => ({
     entries: store.entries,
     environments: store.environments,
+    services: store.services,
     loaded: true,
     waiting: store.waiting,
   }),
@@ -52,6 +64,43 @@ vi.mock(import("~/state/environments"), async (original) => ({
       { environmentId: vps, label: "VPS", connection: { phase: "connected" } },
     ],
   })),
+}));
+
+/** Whether Linear and GitHub answer, and what Create was asked. */
+const apps = vi.hoisted(() => ({ connected: true, created: [] as Array<AutomationCreateInput> }));
+
+vi.mock(import("~/state/query"), async (original) => {
+  const real = await original();
+  const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
+    const view = real.useEnvironmentQuery(atom, resolve);
+    const label = String(atom?.label?.[0] ?? "");
+    if (label.includes("issue-trackers:connections")) {
+      const trackers = [
+        { tracker: "linear", connected: true, account: apps.connected ? "me" : null },
+      ];
+      return { ...view, data: { trackers } as typeof view.data };
+    }
+    if (label.includes("source-control-discovery")) {
+      const status = apps.connected ? "authenticated" : "unauthenticated";
+      return {
+        ...view,
+        data: {
+          versionControlSystems: [],
+          sourceControlProviders: [{ kind: "github", auth: { status } }],
+        } as typeof view.data,
+      };
+    }
+    return view;
+  };
+  return { ...real, useEnvironmentQuery };
+});
+
+vi.mock("~/state/use-atom-command", () => ({
+  useAtomCommand: () => async (call: { readonly input: AutomationCreateInput }) => {
+    apps.created.push(call.input);
+    // Not opened: what it would open is what is checked.
+    return AsyncResult.failure(Cause.fail(new Error("not opened")));
+  },
 }));
 
 import { AutomationsPage } from "./AutomationsPage";
@@ -168,7 +217,7 @@ it("says in words why one cannot see what it watches", async () => {
   await using _viewport = await narrowDesktop();
   await using screen = await render(<AutomationsPage search={{}} />);
   await expect.element(screen.getByText("The state it watches no longer exists")).toBeVisible();
-  await expect.element(screen.getByText("Linear is disconnected")).toBeVisible();
+  await expect.element(screen.getByText("Linear is not connected")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
   // A stop names its step, never the service's own words, and offers to see the run.
   await expect
@@ -188,5 +237,74 @@ it("says how to turn them on while no machine has them", async () => {
   await using screen = await render(<AutomationsPage search={{}} />);
   await expect
     .element(screen.getByText("Automations are off. Turn them on in Settings, under Labs."))
+    .toBeVisible();
+});
+
+const emptyWithApps = (connected: boolean) => {
+  store.entries = [];
+  store.environments = [mac];
+  store.services = new Map([[mac, { p1: { issues: "linear", pullRequests: "github" } }]]);
+  apps.connected = connected;
+  apps.created = [];
+};
+
+it("on an empty page, offers to build one or to start from six templates", async () => {
+  emptyWithApps(true);
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("Nothing runs yet")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Build it myself" })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Templates to try" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /Post a checklist/ })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: /^Create a bot|Create with a bot/ }).elements(),
+  ).toEqual([]);
+});
+
+const TEMPLATES = [
+  "Notify me of each new issue",
+  "Post a checklist on each pull request",
+  "Sort urgent issues",
+  "Ask for my approval before finishing an issue",
+  "File an issue for each pull request",
+  "Monday morning reminder",
+];
+
+/** What the editor flags in a template, filled as a person would. */
+const filled = (graph: AutomationGraph): AutomationGraph => ({
+  ...graph,
+  trigger:
+    graph.trigger?.type === "issueChanged" ? { ...graph.trigger, to: "à terminer" } : graph.trigger,
+  steps: graph.steps.map((step) =>
+    step.type === "issue" && step.action === "setState" ? { ...step, state: "Done" } : step,
+  ),
+});
+
+it("opens each template as a draft on the one project, that runs once what it flags is filled", async () => {
+  emptyWithApps(true);
+  await using screen = await render(<AutomationsPage search={{}} />);
+  for (const name of TEMPLATES) {
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+  }
+  await vi.waitFor(() => expect(apps.created.map((each) => each.name)).toEqual(TEMPLATES));
+  for (const created of apps.created) {
+    const graph = created.graph!;
+    if (graph.trigger !== null && "project" in graph.trigger) {
+      expect(graph.trigger.project).toBe("p1");
+    }
+    expect(automationProblems(filled(graph), { publishing: true })).toEqual([]);
+  }
+});
+
+it("says a template's app is not connected, and offers to connect it", async () => {
+  emptyWithApps(false);
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("Linear is not connected.").first()).toBeVisible();
+  await expect.element(screen.getByText("GitHub is not connected.").first()).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect" }).first()).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: /^Notify me of each new issue/ }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: /^Monday morning reminder/ }))
     .toBeVisible();
 });

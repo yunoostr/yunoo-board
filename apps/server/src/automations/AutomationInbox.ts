@@ -1,6 +1,7 @@
 import {
   AutomationId,
   type AutomationInboxItem,
+  AutomationInboxAbout,
   AutomationMergePin,
   type AutomationInboxList,
   AutomationStorageError,
@@ -20,7 +21,7 @@ import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
 export type InboxEntry =
-  | { readonly kind: "message"; readonly text: string }
+  | { readonly kind: "message"; readonly text: string; readonly about?: AutomationInboxAbout }
   | ({ readonly kind: "failure" } & FailureBody)
   | {
       readonly kind: "approval";
@@ -29,6 +30,7 @@ export type InboxEntry =
       readonly refuseLabel: string;
       readonly deadline: string | null;
       readonly merges?: ReadonlyArray<AutomationMergePin>;
+      readonly about?: AutomationInboxAbout;
     };
 
 /** What an automation changes on an issue: a field and the value it sets. */
@@ -50,7 +52,10 @@ export interface FailureBody {
 export interface WatchMarker {
   /** The date of the last items read; empty while the project had none. */
   readonly at: string;
-  /** The addresses read at that date, so another of the same date still counts as new. */
+  /**
+   * The addresses read at that date, so another of the same date still counts as new. While a
+   * service is down, also what was looked at past that date, each with its own.
+   */
   readonly ids: ReadonlyArray<string>;
 }
 
@@ -267,7 +272,11 @@ export class AutomationInbox extends Context.Service<
 const itemId = (runId: string, step: string) => `${runId}:${step}`;
 
 const Entry = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("message"), text: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("message"),
+    text: Schema.String,
+    about: Schema.optionalKey(AutomationInboxAbout),
+  }),
   Schema.Struct({
     kind: Schema.Literal("failure"),
     service: Schema.String,
@@ -284,6 +293,7 @@ const Entry = Schema.Union([
     refuseLabel: Schema.String,
     deadline: Schema.NullOr(Schema.String),
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
+    about: Schema.optionalKey(AutomationInboxAbout),
   }),
 ]);
 /** A service down or asking to wait for less than this is not worth a message; a lost account is. */
@@ -317,7 +327,12 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
     doneAt: row.doneAt,
   };
   return row.body.kind === "message"
-    ? { ...base, kind: "message", text: row.body.text }
+    ? {
+        ...base,
+        kind: "message",
+        text: row.body.text,
+        ...(row.body.about === undefined ? {} : { about: row.body.about }),
+      }
     : row.body.kind === "failure"
       ? {
           ...base,
@@ -338,6 +353,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           deadline: row.body.deadline,
           outcome: row.outcome,
           ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
+          ...(row.body.about === undefined ? {} : { about: row.body.about }),
         };
 };
 

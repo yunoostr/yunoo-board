@@ -153,6 +153,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         Effect.provideService(SqlClient.SafeIntegers, false),
       ),
       read: plain(trackers.issues.read),
+      owns: plain(trackers.issues.owns),
       comment: plain(trackers.issues.comment),
       setState: plain(trackers.issues.setState),
       update: plain(trackers.issues.update),

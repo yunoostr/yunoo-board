@@ -57,7 +57,7 @@ export function useFlowChoices(): ReadonlyArray<StepChoice> {
     },
     {
       key: "notify",
-      label: gt`Notify me`,
+      label: gt`Notify me in Yunoo`,
       Icon: InboxIcon,
       section: "flow",
       make: (id) => ({ id, title: "", type: "notify", message: [] }),
@@ -118,13 +118,16 @@ function AddStep(props: {
             type="button"
             aria-label={props.label}
             className={cn(
-              "relative z-10 flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              "relative z-10 flex h-7 items-center justify-center gap-1.5 rounded-md border bg-background text-muted-foreground hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              props.onLink ? "w-7" : "px-2 text-xs",
               props.onLink && !open && "opacity-0 group-hover/link:opacity-100",
             )}
           />
         }
       >
         <PlusIcon className="size-4" />
+        {/* At a path's end it says what it does; on a link it stays a small "+". */}
+        {props.onLink ? null : <span aria-hidden>{gt`Add a step`}</span>}
       </PopoverTrigger>
       <PopoverPopup align="start" side="right" className="w-80">
         <label className="mb-1 flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1.5">

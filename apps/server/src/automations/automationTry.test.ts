@@ -25,6 +25,7 @@ const READS = {
     "servicesOf",
     "allServices",
     "read",
+    "owns",
   ],
   pullRequests: ["list", "listPage", "notListingByCreation", "read", "comments"],
 };

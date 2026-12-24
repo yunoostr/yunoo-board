@@ -1,5 +1,11 @@
 import { assert, it } from "@effect/vitest";
-import { IssueTrackerKind, ProjectId } from "@yunoo/contracts";
+import {
+  type IssueListProjectError,
+  IssueTrackerKind,
+  ProjectId,
+  PullRequestUnavailableError,
+  SourceControlProviderKind,
+} from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -133,4 +139,101 @@ it.effect("says what a workflow made, where something keeps it", () =>
     yield* issues.create({ project: "project-1", title: "Suivi" });
     assert.deepStrictEqual(made, ["https://linear.app/acme/issue/VEL-9"]);
   }),
+);
+
+const listing = (
+  errors: ReadonlyArray<"github" | "linear">,
+  reason: IssueListProjectError["reason"] = "unauthenticated",
+) =>
+  WorkflowForge.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(IssueService.IssueService)({
+          list: () =>
+            Effect.succeed({
+              viewers: {},
+              trackers: (["github", "linear"] as const).map((tracker) => ({
+                tracker: IssueTrackerKind.make(tracker),
+                host: tracker === "github" ? "github.com" : "linear.app",
+                projectCount: 1,
+                capabilities: null,
+                configured: true,
+                detail: null,
+              })),
+              entries: [],
+              errors: errors.map((tracker) => ({
+                projectId,
+                projectTitle: "app",
+                message: `${tracker} authentication is unavailable.`,
+                reason,
+                tracker: IssueTrackerKind.make(tracker),
+              })),
+              nextCursors: {},
+            } as never),
+        }),
+        Layer.mock(PullRequestService.PullRequestService)({}),
+        Layer.mock(ProjectService.ProjectService)({
+          getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+        }),
+      ),
+    ),
+  );
+
+it.effect("lists none where one tracker answered none, though another could not be read", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const page = yield* issues.listPage({ project: "/home/me/app", labels: ["essai"] });
+    assert.deepStrictEqual(page.entries, []);
+    // Never signed in, not down: it holds nothing back.
+    assert.strictEqual(page.unanswered, undefined);
+  }).pipe(Effect.provide(listing(["github"]))),
+);
+
+it.effect.each(["rate-limited", "failed"] as const)(
+  "names a tracker that is down while another answered (%s)",
+  (reason) =>
+    Effect.gen(function* () {
+      const { issues } = yield* WorkflowForge.WorkflowForge;
+      const page = yield* issues.listPage({ project: "/home/me/app" });
+      assert.deepStrictEqual(page.unanswered, ["github"]);
+    }).pipe(Effect.provide(listing(["github"], reason))),
+);
+
+it.effect("fails a listing where no tracker answered", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.trouble, "disconnected");
+  }).pipe(Effect.provide(listing(["github", "linear"]))),
+);
+
+it.effect("says a host that is not signed in is not connected, and which one", () =>
+  Effect.gen(function* () {
+    const { pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(pullRequests.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.trouble, "disconnected");
+    assert.strictEqual(failed.service, "github");
+  }).pipe(
+    Effect.provide(
+      WorkflowForge.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.mock(IssueService.IssueService)({}),
+            Layer.mock(PullRequestService.PullRequestService)({
+              list: () =>
+                Effect.fail(
+                  new PullRequestUnavailableError({
+                    reason: "cli-unauthenticated",
+                    provider: SourceControlProviderKind.make("github"),
+                  }),
+                ),
+            }),
+            Layer.mock(ProjectService.ProjectService)({
+              getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+            }),
+          ),
+        ),
+      ),
+    ),
+  ),
 );

@@ -51,6 +51,21 @@ const TRACKER_ICONS: Partial<Record<string, TrackerIcon>> = {
  * environment's projects to the tracker's scopes so their issues list beside the git
  * host's. Generic over the trackers the server reports; nothing here names Linear but its icon.
  */
+/**
+ * A tracker's own words for its credential and fields come from the server, in English: the
+ * known ones are said in the app's language, a new one as the server sends it.
+ */
+function useTrackerWords() {
+  const gt = useGT();
+  const known: Readonly<Record<string, string>> = {
+    "Personal API key": gt`Personal API key`,
+    "API token": gt`API token`,
+    Site: gt`Site`,
+    "Account email": gt`Account email`,
+  };
+  return (label: string) => known[label] ?? label;
+}
+
 export function IssueTrackerSettings({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
@@ -127,6 +142,7 @@ function TrackerRow({
   readonly canAddAccount: boolean;
 }) {
   const gt = useGT();
+  const trackerWord = useTrackerWords();
   const messages = useMessages();
   const Icon = TRACKER_ICONS[tracker.tracker];
   const canEdit = useAtomValue(issueTrackerEnvironment.connect.permissionAtom(environmentId));
@@ -237,7 +253,7 @@ function TrackerRow({
                 onChange={setDrafts}
               />
               <SettingsRow
-                title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
+                title={<label htmlFor={inputId}>{trackerWord(tracker.credential.label)}</label>}
                 description={
                   <>
                     <T>Stored on the server.</T>
@@ -362,7 +378,14 @@ function ProjectBindings({
     <>
       <SettingsRow
         title={gt`Projects`}
-        description={gt`Pick one or more ${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }}s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.`}
+        description={
+          // The server names its scopes in English: the known ones get whole sentences.
+          tracker.scopeNoun === "team"
+            ? gt`Pick one or more ${{ tracker: tracker.displayName }} teams for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.`
+            : tracker.scopeNoun === "project"
+              ? gt`Pick one or more ${{ tracker: tracker.displayName }} projects for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.`
+              : gt`Pick one or more ${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }}s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another.`
+        }
       />
       {projects.map((project) => {
         // A project bound to another tracker or account keeps that binding; this picker shows it unbound.
@@ -380,7 +403,13 @@ function ProjectBindings({
                 onValueChange={(next) => void change(project.id, next)}
               >
                 <SelectTrigger
-                  aria-label={gt`${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }} for ${{ project: project.title }}`}
+                  aria-label={
+                    tracker.scopeNoun === "team"
+                      ? gt`${{ tracker: tracker.displayName }} teams for ${{ project: project.title }}`
+                      : tracker.scopeNoun === "project"
+                        ? gt`${{ tracker: tracker.displayName }} projects for ${{ project: project.title }}`
+                        : gt`${{ tracker: tracker.displayName }} ${{ scope: tracker.scopeNoun }} for ${{ project: project.title }}`
+                  }
                   className="w-full @min-[32rem]/settings-row:w-56"
                   size="sm"
                 >
@@ -432,10 +461,11 @@ function CredentialFieldRows({
   readonly values: Readonly<Record<string, string>>;
   readonly onChange: (values: Readonly<Record<string, string>>) => void;
 }) {
+  const trackerWord = useTrackerWords();
   return (tracker.credential.fields ?? []).map((field) => (
     <SettingsRow
       key={field.key}
-      title={<label htmlFor={`${inputId}-${field.key}`}>{field.label}</label>}
+      title={<label htmlFor={`${inputId}-${field.key}`}>{trackerWord(field.label)}</label>}
       control={
         <div className="w-full min-w-0 @min-[32rem]/settings-row:w-56">
           <Input
@@ -463,6 +493,7 @@ function AddAccountRow({
   readonly onAdd: (token: string, values: Readonly<Record<string, string>>) => Promise<boolean>;
 }) {
   const gt = useGT();
+  const trackerWord = useTrackerWords();
   const [adding, setAdding] = useState(false);
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const inputId = `issue-tracker-${tracker.tracker}-add-account`;
@@ -489,7 +520,7 @@ function AddAccountRow({
         onChange={setValues}
       />
       <SettingsRow
-        title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
+        title={<label htmlFor={inputId}>{trackerWord(tracker.credential.label)}</label>}
         description={
           <>
             {gt`For the new ${{ tracker: tracker.displayName }} account.`}
