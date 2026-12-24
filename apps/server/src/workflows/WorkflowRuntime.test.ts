@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { AutomationStorageError } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -519,7 +520,8 @@ const waitsForWord = (version: number) =>
  * one a stored run still needs. `reading` is called once the list is read, before it is taken.
  */
 const published = Effect.fn("published")(function* (options: {
-  readonly reading?: Effect.Effect<void>;
+  readonly reading?: Effect.Effect<void, AutomationStorageError>;
+  readonly files?: boolean;
   readonly store?: typeof WorkflowStore.layer;
   readonly engine?: (
     definitions: ReadonlyArray<WorkflowDefinition>,
@@ -534,7 +536,7 @@ const published = Effect.fn("published")(function* (options: {
     undefined,
     options.store,
     {
-      files: false,
+      files: options.files ?? false,
       definitions: () =>
         Effect.map(stored, (needed) =>
           [...new Set([latest.version, ...needed])].map(waitsForWord),
@@ -602,9 +604,66 @@ it.effect("leaves no run behind that starts while its version is being replaced"
       // Turned down, it stored nothing, and who started it knows.
       if ((yield* Fiber.join(start))._tag === "Failure") {
         assert.deepStrictEqual(yield* stored, []);
-        yield* workflows.start("beside", {}, { idempotencyKey: "during", version: 2 });
+        yield* workflows
+          .start("beside", {}, { idempotencyKey: "during", version: 2 })
+          .pipe(Effect.retry(Schedule.spaced("1 second")));
       }
       assert.strictEqual(yield* seeThrough("during"), "completed");
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Reading the definitions beside the files fails for as long as `now` is true. */
+const unreadable = Effect.fn("unreadable")(function* (now: boolean) {
+  const failing = { now };
+  const tried = yield* Deferred.make<void>();
+  const reading = Effect.suspend(() =>
+    failing.now
+      ? Effect.andThen(
+          Deferred.succeed(tried, undefined),
+          Effect.fail(new AutomationStorageError({ operation: "read", cause: "no such table" })),
+        )
+      : Effect.void,
+  );
+  return { failing, tried, reading };
+});
+
+/** Whether a run of this workflow can start within a minute. */
+const starts = Effect.fn("starts")(function* (name: string, version: number) {
+  const workflows = yield* Workflows.Workflows;
+  return yield* workflows
+    .start(name, {}, { idempotencyKey: `${name}@${version}`, version })
+    .pipe(
+      Effect.retry(Schedule.spaced("1 second")),
+      Effect.as(true),
+      Effect.timeoutOrElse({ duration: "1 minute", orElse: () => Effect.succeed(false) }),
+    );
+});
+
+it.effect("keeps the versions that ran when the new ones cannot be read, then takes them in", () =>
+  Effect.gen(function* () {
+    const { failing, reading, tried } = yield* unreadable(false);
+    const { publish, runtime } = yield* published({ reading });
+    yield* Effect.gen(function* () {
+      yield* Workflows.Workflows;
+      failing.now = true;
+      yield* publish(2);
+      yield* Deferred.await(tried);
+      assert.isTrue(yield* starts("beside", 1), "what ran before is gone");
+      failing.now = false;
+      assert.isTrue(yield* starts("beside", 2), "the new version was never taken in");
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("runs the files at start-up when the definitions beside them cannot be read", () =>
+  Effect.gen(function* () {
+    const { failing, reading } = yield* unreadable(true);
+    const { runtime } = yield* published({ reading, files: true });
+    yield* Effect.gen(function* () {
+      assert.isTrue(yield* starts("hold", 1), "the files do not run");
+      failing.now = false;
+      assert.isTrue(yield* starts("beside", 1), "the others were never taken in");
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

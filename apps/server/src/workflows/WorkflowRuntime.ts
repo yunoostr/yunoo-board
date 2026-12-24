@@ -9,6 +9,7 @@ import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
 
 import type {
+  AutomationStorageError,
   ServerSettings as Settings,
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionFiles,
@@ -347,10 +348,13 @@ const definitionProblems = (
 export interface MoreDefinitions {
   /** False leaves the folder alone: no file loads, and none is watched. */
   readonly files: boolean;
-  /** What runs beside the files' definitions, which some may start. */
+  /**
+   * What runs beside the files' definitions, which some may start. When it fails, those it gave
+   * last run on and it is asked again.
+   */
   readonly definitions: (
     files: ReadonlyArray<WorkflowDefinition>,
-  ) => Effect.Effect<ReadonlyArray<WorkflowDefinition>>;
+  ) => Effect.Effect<ReadonlyArray<WorkflowDefinition>, AutomationStorageError>;
   /** The workflows `definitions` gives, whose runs no file is asked to keep. */
   readonly owns: (workflow: string) => boolean;
   /** Says `definitions` may give something else now. */
@@ -503,11 +507,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       engineScope = undefined;
       running = [];
       // Read with no engine up: a run stored since the list was read would find no engine for it.
-      const definitions = yield* wanted.pipe(
-        Effect.catchCause((cause) =>
-          Effect.as(Effect.logWarning("The workflows to run could not be read", cause), previous),
-        ),
-      );
+      const definitions = yield* wanted;
       if (definitions.length === 0 && !imported && !(yield* kept)) {
         yield* Deferred.succeed(next, Workflows.disabled);
         return null;
@@ -539,8 +539,22 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     Effect.uninterruptible,
   );
 
+  /** The definitions beside the files as last read. */
+  let others: ReadonlyArray<WorkflowDefinition> = [];
+  /** They could not be read since. */
+  let unread = false;
   const withMore = (files: ReadonlyArray<WorkflowDefinition>) =>
-    Effect.map(more.definitions(files), (others) => [...files, ...others]);
+    more.definitions(files).pipe(
+      Effect.map((read) => {
+        others = read;
+        unread = false;
+      }),
+      Effect.catchCause((cause) => {
+        unread = true;
+        return Effect.logWarning("The automations to run could not be read", cause);
+      }),
+      Effect.map(() => [...files, ...others]),
+    );
 
   // With no engine up no run can move, so the runs last seen still need their versions.
   let lastUnfinished: Effect.Success<Workflows.Workflows["Service"]["unfinished"]> = [];
@@ -733,8 +747,16 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     Stream.runForEach(() => lock.withPermits(1)(refresh)),
     Effect.forkIn(outer),
   );
-  /** Takes in the version of a run stored too late for the reload that dropped it. */
+  /**
+   * Takes in the version of a run stored too late for the reload that dropped it, and the
+   * definitions a reload could not read.
+   */
   const takeStrays = Effect.gen(function* () {
+    if (unread) {
+      yield* wantedNow;
+      if (!unread) yield* refresh;
+      return;
+    }
     const loaded = new Set(running.map(engineTag));
     const runs = yield* (yield* Deferred.await(ready)).unfinished;
     const strays = new Set(
@@ -1231,9 +1253,6 @@ export const layer = Layer.effectContext(
                       .toSorted((left, right) => right.version - left.version)[0],
                 }),
               ),
-            ),
-            Effect.catch((error) =>
-              Effect.as(Effect.logWarning("Automations could not be read", error), []),
             ),
           )
         : Effect.succeed([]);
