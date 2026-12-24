@@ -10207,12 +10207,12 @@
   "289ff57a344e4a9f": "Nowa nazwa nie została zapisana.",
   "6de01d40e2e37d35": "Ten adres nie wskazuje zgłoszenia ani pull requesta, które ją uruchamia.",
   "8c9542a6291f6eab": "Narzędzie do zgłoszeń",
-  "0a7e9adc1cbadd4f": "Nie udało się wykonać próby.",
-  "250c7319debdfa24": [
+  "8ecba6642861b31e": [
     "Próba nie mogła odczytać ",
     ["service"],
-    ": nie jest połączony. Połącz go w Ustawieniach, w sekcji Wersje i zgłoszenia, a potem spróbuj ponownie."
+    ": nie jest połączony. Połącz go i spróbuj ponownie."
   ],
+  "0a7e9adc1cbadd4f": "Nie udało się wykonać próby.",
   "0b9bac5118b115c1": [
     "Próba nie mogła odczytać ",
     ["service"],
@@ -10230,10 +10230,10 @@
   "549ba4351917f15e": "Wyświetlany schemat jeszcze nie działa. Zastosować zmiany, a potem wykonać naprawdę?",
   "23e1af7069cb6b6d": "próba go nie uruchamia, a może zapisywać",
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "4a22f0d1ddcf24d9": "Wykonać naprawdę?",
   "aa64c127765f0573": "Uruchamia automatyzację w wersji, w której jest włączona. Nic z tego, co robi, nie zapisuje.",
   "ee128422e7b0ef25": "Naprawdę zapisze:",
   "70c07aa6b2be6b28": ["Naprawdę zapisze w ", ["item"], ":"],
-  "4a22f0d1ddcf24d9": "Wykonać naprawdę?",
   "0e22c9b797212e4b": [
     ["item"],
     " nie pasuje już do tego, co ją uruchamia: nic nie zostało zapisane."
@@ -10254,6 +10254,12 @@
   "944e2e8c1bcfe80d": ["Zmień nazwę „", ["name"], "”"],
   "ebda38bf734e98b0": "Wypróbuj",
   "bf4630b0adb59ac6": ["Próba na ", ["item"]],
+  "5845a29c8e314266": "Uruchom",
+  "54696ff0d5fe1b8e": "Połącz",
+  "c6bf9a1c54204423": "Jej konto nie jest połączone: nie widzi tego, co obserwuje.",
+  "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
+  "9bc89d1a217c6cc5": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie.",
+  "f6570b3057a490f7": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada.",
   "2f826dc9c0e3b153": "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok się nie powiódł.",
   "be44a94543902b37": [
     "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok „",
@@ -10291,6 +10297,8 @@
   "6e32f8f1015a0a7a": "Weź tamtą",
   "06e48a8df82c12a8": "Zobacz uruchomienie",
   "a45c6be041fc9a8d": "Nic jeszcze nie prowadzi do tych kroków",
+  "ef5edd2b47698b04": "Czeka na Twoją odpowiedź",
+  "68d3abe0534e0ef9": ["Czeka na Twoją odpowiedź w sprawie ", ["item"]],
   "c7833cf9956f8ca1": "W toku…",
   "fd0784dc4d17ead9": ["W toku na ", ["item"], "…"],
   "b05482380ba48700": ["Uruchomiona ", ["when"]],
@@ -10372,7 +10380,7 @@
   "a4dd677409992e01": "Scal go",
   "2a0a72476e9ef8fd": "Jego tytuł",
   "c9d8d749604f9a67": "Które zgłoszenie",
-  "094f40f101f8d190": "To, które ją uruchomiło",
+  "7999f287061bb2d1": "To, które ją uruchomiło",
   "e19e783dc8dbff1c": "Jego opis",
   "32096534989eb4fb": "Komentarz",
   "0908a66d3aa1d0f5": "Priorytet",
@@ -10385,6 +10393,7 @@
   "61de1f4884a6ad66": "Kto, zamiast przypisanych",
   "3ba2d0480561d9b4": "Odczytaj pull request",
   "ed6a3f34f69be54c": "Który pull request",
+  "c044598c6b5fffc0": "Ten, który ją uruchomił",
   "0570a6e53e0bf1c0": "Etykiety",
   "acc5233c3676223a": "Workflow",
   "b06dd434b24f196b": "Zaktualizuj Yunoo, aby zmienić ten krok.",
@@ -10437,8 +10446,8 @@
   "94462360aca2f916": "wczoraj",
   "4a748b93515e6632": ["dzisiaj o ", ["time"]],
   "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
-  "ce3ae8e6e6cfb327": "Nie widzi tego, co obserwuje: konto jest rozłączone",
-  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
+  "7fc107b7cd837e7b": "Nie widzi tego, co obserwuje: konto nie jest połączone",
+  "7b20edcf86001346": [["service"], " nie jest połączony"],
   "d78269d366176513": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada",
   "21f88aa0b1bdfea0": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie",
   "e53ff4b8e487b23f": "Obserwowany stan już nie istnieje",
@@ -10578,7 +10587,6 @@
   "7498d2db00a51d90": "Żaden projekt nie ma jeszcze zgłoszeń.",
   "143c08b46c0b3802": "Żaden projekt nie ma jeszcze pull requestów.",
   "da3b756717fe1866": [["service"], " nie jest połączony."],
-  "54696ff0d5fe1b8e": "Połącz",
   "2a387d9b2eb2c654": [
     ["label"],
     " jest rozłączony. Jego boty są ukryte do czasu ponownego połączenia."
@@ -13900,6 +13908,7 @@
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
+  "4b572219b313cbf6": ["Uruchomiona przez ", ["item"]],
   "35bab78f54133aeb": ["Scala ", ["name"], " na commicie ", ["commit"], ", i żadnym późniejszym."],
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
@@ -13907,6 +13916,7 @@
   "7265cc88f80607f7": "Edytuj automatyzację",
   "d27377e3d05dde53": "Odłóż",
   "3947010c65ccb2c6": ["„", ["name"], "”"],
+  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
   "f7673f0a0b3c0848": [
     [
       "count",

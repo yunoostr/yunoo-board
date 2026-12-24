@@ -1380,3 +1380,30 @@ it.effect("a try that cannot read the tracker says which service and why", () =>
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("a message in the inbox says which issue started its run, with its address", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [{ id: "tell", title: "", type: "notify", message: text("Vu") }],
+      links: [{ from: "trigger", to: "tell" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* runs.runNow({ id, item: shown.url }, "test");
+        const list = yield* inboxWhen((each) => each.items.some((item) => item.kind === "message"));
+        const message = list.items.find((item) => item.kind === "message");
+        assert.deepStrictEqual(message?.kind === "message" ? message.about : undefined, {
+          name: shown.displayKey,
+          url: shown.url,
+        });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

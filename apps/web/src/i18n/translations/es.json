@@ -9279,12 +9279,12 @@
   "289ff57a344e4a9f": "El nuevo nombre no se guardó.",
   "6de01d40e2e37d35": "Esta dirección no es una incidencia ni una pull request que la inicie.",
   "8c9542a6291f6eab": "El gestor de incidencias",
-  "0a7e9adc1cbadd4f": "No se pudo hacer la prueba.",
-  "250c7319debdfa24": [
+  "8ecba6642861b31e": [
     "La prueba no pudo leer ",
     ["service"],
-    ": no está conectado. Conéctalo en Ajustes, en Control de versiones e incidencias, y vuelve a intentarlo."
+    ": no está conectado. Conéctalo y vuelve a intentarlo."
   ],
+  "0a7e9adc1cbadd4f": "No se pudo hacer la prueba.",
   "0b9bac5118b115c1": [
     "La prueba no pudo leer ",
     ["service"],
@@ -9302,10 +9302,10 @@
   "549ba4351917f15e": "El lienzo mostrado aún no se ejecuta. ¿Aplicar los cambios y luego hacerlo de verdad?",
   "23e1af7069cb6b6d": "una prueba no lo inicia, y puede escribir",
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "4a22f0d1ddcf24d9": "¿Hacerlo de verdad?",
   "aa64c127765f0573": "Ejecuta la automatización tal como está activada. Nada de lo que hace escribe.",
   "ee128422e7b0ef25": "Escribirá de verdad:",
   "70c07aa6b2be6b28": ["Escribirá de verdad en ", ["item"], ":"],
-  "4a22f0d1ddcf24d9": "¿Hacerlo de verdad?",
   "0e22c9b797212e4b": [["item"], " ya no encaja con lo que la inicia: no se escribió nada."],
   "590e6542eae411c3": "Se volvió a publicar en otra ventana: no se escribió nada. Recárgala y vuelve a intentarlo.",
   "8b1c7dc8062e563d": "No se pudo ejecutar.",
@@ -9323,6 +9323,12 @@
   "944e2e8c1bcfe80d": ["Cambiar el nombre de «", ["name"], "»"],
   "ebda38bf734e98b0": "Probar",
   "bf4630b0adb59ac6": ["Prueba con ", ["item"]],
+  "5845a29c8e314266": "Ejecutar",
+  "54696ff0d5fe1b8e": "Conectar",
+  "c6bf9a1c54204423": "Su cuenta no está conectada: no ve lo que vigila.",
+  "81a1bd68f5f270a9": [["service"], " no está conectado: no ve lo que vigila."],
+  "9bc89d1a217c6cc5": "Por ahora no ve lo que vigila: el servicio pide esperar.",
+  "f6570b3057a490f7": "Por ahora no ve lo que vigila: el servicio no responde.",
   "2f826dc9c0e3b153": "Está activa, pero su última ejecución se detuvo: falló un paso.",
   "be44a94543902b37": [
     "Está activa, pero su última ejecución se detuvo: falló el paso «",
@@ -9360,6 +9366,8 @@
   "6e32f8f1015a0a7a": "Tomar la otra",
   "06e48a8df82c12a8": "Ver la ejecución",
   "a45c6be041fc9a8d": "Aún nada lleva a estos pasos",
+  "ef5edd2b47698b04": "Espera tu respuesta",
+  "68d3abe0534e0ef9": ["Espera tu respuesta sobre ", ["item"]],
   "c7833cf9956f8ca1": "En curso…",
   "fd0784dc4d17ead9": ["En curso en ", ["item"], "…"],
   "b05482380ba48700": ["Se ejecutó ", ["when"]],
@@ -9441,7 +9449,7 @@
   "a4dd677409992e01": "Fusionarla",
   "2a0a72476e9ef8fd": "Su título",
   "c9d8d749604f9a67": "Qué incidencia",
-  "094f40f101f8d190": "La que la lanzó",
+  "7999f287061bb2d1": "La que la lanzó",
   "e19e783dc8dbff1c": "Su descripción",
   "32096534989eb4fb": "El comentario",
   "0908a66d3aa1d0f5": "La prioridad",
@@ -9454,6 +9462,7 @@
   "61de1f4884a6ad66": "Quién, en lugar de los asignados",
   "3ba2d0480561d9b4": "Leer la pull request",
   "ed6a3f34f69be54c": "Qué pull request",
+  "c044598c6b5fffc0": "La que la lanzó",
   "0570a6e53e0bf1c0": "Las etiquetas",
   "acc5233c3676223a": "El workflow",
   "b06dd434b24f196b": "Actualiza Yunoo para cambiar este paso.",
@@ -9506,8 +9515,8 @@
   "94462360aca2f916": "ayer",
   "4a748b93515e6632": ["hoy a las ", ["time"]],
   "8bd1c56b4e098eec": ["Espera su aprobación: ", ["question"]],
-  "ce3ae8e6e6cfb327": "No ve lo que vigila: su cuenta está desconectada",
-  "2ec581c9a0c56c00": [["service"], " está desconectado"],
+  "7fc107b7cd837e7b": "No ve lo que vigila: su cuenta no está conectada",
+  "7b20edcf86001346": [["service"], " no está conectado"],
   "d78269d366176513": "No ve lo que vigila por ahora: el servicio no responde",
   "21f88aa0b1bdfea0": "No ve lo que vigila por ahora: el servicio pide esperar",
   "e53ff4b8e487b23f": "El estado que vigila ya no existe",
@@ -9647,7 +9656,6 @@
   "7498d2db00a51d90": "Ningún proyecto tiene incidencias todavía.",
   "143c08b46c0b3802": "Ningún proyecto tiene pull requests todavía.",
   "da3b756717fe1866": [["service"], " no está conectado."],
-  "54696ff0d5fe1b8e": "Conectar",
   "2a387d9b2eb2c654": [
     ["label"],
     " está desconectado. Sus bots se ocultan hasta que se reconecte."
@@ -12847,6 +12855,7 @@
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
   "9b3a47f376d19968": "La automatización espera su aprobación para continuar.",
   "f9069de91ef70184": "La respuesta no se envió",
+  "4b572219b313cbf6": ["Iniciada por ", ["item"]],
   "35bab78f54133aeb": [
     "Fusiona ",
     ["name"],
@@ -12864,6 +12873,7 @@
   "7265cc88f80607f7": "Editar la automatización",
   "d27377e3d05dde53": "Archivar",
   "3947010c65ccb2c6": ["«", ["name"], "»"],
+  "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
     [
       "count",

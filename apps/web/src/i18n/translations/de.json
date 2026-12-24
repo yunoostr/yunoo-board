@@ -9336,12 +9336,12 @@
   "289ff57a344e4a9f": "Der neue Name wurde nicht gespeichert.",
   "6de01d40e2e37d35": "Diese Adresse ist kein Ticket und kein Pull Request, der sie startet.",
   "8c9542a6291f6eab": "Der Tracker",
-  "0a7e9adc1cbadd4f": "Der Test konnte nicht durchgeführt werden.",
-  "250c7319debdfa24": [
+  "8ecba6642861b31e": [
     "Der Test konnte ",
     ["service"],
-    " nicht lesen: Es ist nicht verbunden. Verbinden Sie es in den Einstellungen unter Versionen und Tickets und versuchen Sie es dann erneut."
+    " nicht lesen: Es ist nicht verbunden. Verbinden Sie es und versuchen Sie es dann erneut."
   ],
+  "0a7e9adc1cbadd4f": "Der Test konnte nicht durchgeführt werden.",
   "0b9bac5118b115c1": [
     "Der Test konnte ",
     ["service"],
@@ -9359,10 +9359,10 @@
   "549ba4351917f15e": "Die angezeigte Arbeitsfläche läuft noch nicht. Änderungen übernehmen und dann wirklich ausführen?",
   "23e1af7069cb6b6d": "ein Test startet ihn nicht, und er kann schreiben",
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "4a22f0d1ddcf24d9": "Wirklich ausführen?",
   "aa64c127765f0573": "Die Automatisierung läuft so, wie sie eingeschaltet ist. Nichts davon schreibt.",
   "ee128422e7b0ef25": "Sie schreibt wirklich:",
   "70c07aa6b2be6b28": ["Sie schreibt wirklich in ", ["item"], ":"],
-  "4a22f0d1ddcf24d9": "Wirklich ausführen?",
   "0e22c9b797212e4b": [
     ["item"],
     " passt nicht mehr zu dem, was sie startet: Es wurde nichts geschrieben."
@@ -9383,6 +9383,12 @@
   "944e2e8c1bcfe80d": ["„", ["name"], "“ umbenennen"],
   "ebda38bf734e98b0": "Testen",
   "bf4630b0adb59ac6": ["Test mit ", ["item"]],
+  "5845a29c8e314266": "Starten",
+  "54696ff0d5fe1b8e": "Verbinden",
+  "c6bf9a1c54204423": "Ihr Konto ist nicht verbunden: Sie sieht nicht, was sie beobachtet.",
+  "81a1bd68f5f270a9": [["service"], " ist nicht verbunden: Sie sieht nicht, was sie beobachtet."],
+  "9bc89d1a217c6cc5": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten.",
+  "f6570b3057a490f7": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht.",
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
     "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Der Schritt „",
@@ -9420,6 +9426,8 @@
   "6e32f8f1015a0a7a": "Die andere übernehmen",
   "06e48a8df82c12a8": "Durchlauf ansehen",
   "a45c6be041fc9a8d": "Noch führt nichts zu diesen Schritten",
+  "ef5edd2b47698b04": "Wartet auf Ihre Antwort",
+  "68d3abe0534e0ef9": ["Wartet auf Ihre Antwort zu ", ["item"]],
   "c7833cf9956f8ca1": "Läuft…",
   "fd0784dc4d17ead9": ["Läuft bei ", ["item"], "…"],
   "b05482380ba48700": ["Lief ", ["when"]],
@@ -9501,7 +9509,7 @@
   "a4dd677409992e01": "Ihn mergen",
   "2a0a72476e9ef8fd": "Sein Titel",
   "c9d8d749604f9a67": "Welches Issue",
-  "094f40f101f8d190": "Das, das sie gestartet hat",
+  "7999f287061bb2d1": "Das, das sie gestartet hat",
   "e19e783dc8dbff1c": "Seine Beschreibung",
   "32096534989eb4fb": "Der Kommentar",
   "0908a66d3aa1d0f5": "Die Priorität",
@@ -9514,6 +9522,7 @@
   "61de1f4884a6ad66": "Wer, anstelle der Zugewiesenen",
   "3ba2d0480561d9b4": "Den Pull Request lesen",
   "ed6a3f34f69be54c": "Welcher Pull Request",
+  "c044598c6b5fffc0": "Der, der sie gestartet hat",
   "0570a6e53e0bf1c0": "Die Labels",
   "acc5233c3676223a": "Der Workflow",
   "b06dd434b24f196b": "Aktualisieren Sie Yunoo, um diesen Schritt zu ändern.",
@@ -9566,8 +9575,8 @@
   "94462360aca2f916": "gestern",
   "4a748b93515e6632": ["heute um ", ["time"]],
   "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
-  "ce3ae8e6e6cfb327": "Sieht nicht, was sie beobachtet: Ihr Konto ist getrennt",
-  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "7fc107b7cd837e7b": "Sieht nicht, was sie beobachtet: Ihr Konto ist nicht verbunden",
+  "7b20edcf86001346": [["service"], " ist nicht verbunden"],
   "d78269d366176513": "Sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht",
   "21f88aa0b1bdfea0": "Sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten",
   "e53ff4b8e487b23f": "Der beobachtete Status existiert nicht mehr",
@@ -9713,7 +9722,6 @@
   "7498d2db00a51d90": "Noch kein Projekt hat Tickets.",
   "143c08b46c0b3802": "Noch kein Projekt hat Pull Requests.",
   "da3b756717fe1866": [["service"], " ist nicht verbunden."],
-  "54696ff0d5fe1b8e": "Verbinden",
   "2a387d9b2eb2c654": [
     ["label"],
     " ist getrennt. Die Bots sind ausgeblendet, bis die Verbindung wiederhergestellt ist."
@@ -12966,6 +12974,7 @@
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f9069de91ef70184": "Die Antwort wurde nicht gesendet",
+  "4b572219b313cbf6": ["Gestartet durch ", ["item"]],
   "35bab78f54133aeb": [
     "Führt ",
     ["name"],
@@ -12983,6 +12992,7 @@
   "7265cc88f80607f7": "Automatisierung bearbeiten",
   "d27377e3d05dde53": "Ablegen",
   "3947010c65ccb2c6": ["„", ["name"], "“"],
+  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
   "f7673f0a0b3c0848": [
     [
       "count",

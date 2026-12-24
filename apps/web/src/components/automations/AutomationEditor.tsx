@@ -315,9 +315,12 @@ function Editor(props: {
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const remove_ = useAtomCommand(automationEnvironment.delete, { reportFailure: false });
   const navigate = useNavigate();
-  const summary = useEnvironmentQuery(
-    automationEnvironment.list({ environmentId, input: {} }),
-  ).data?.automations.find((each) => each.id === automation.id);
+  const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
+  const summary = listed.data?.automations.find((each) => each.id === automation.id);
+  /** An error that comes of a service not connected: it offers to connect it. */
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const openConnections = () =>
+    void navigate({ to: "/settings/source-control", search: { machine: environmentId } });
   const [name, setName] = useState(automation.name);
   const [renaming, setRenaming] = useState(false);
   /** Steps added here and not set yet: what they lack is not held against them. */
@@ -499,24 +502,30 @@ function Editor(props: {
     });
     setTrying(false);
     if (result._tag === "Success") return setTrial(result.value);
+    tryFailed(result, item);
+  };
+  /** Why a try failed, in the person's words; a service not connected offers to connect it. */
+  const tryFailed = (result: Parameters<typeof squashAtomCommandFailure>[0], item?: string) => {
     if (item !== undefined) {
       return setError(gt`This address is not an issue or a pull request that starts it.`);
     }
-    // Why, in the person's words: a service not connected, not answering, or asking to wait.
     const failure = squashAtomCommandFailure(result);
     const service = isRunError(failure)
       ? servicePresentation(failure.service ?? "").providerName || gt`The tracker`
       : "";
+    if (isRunError(failure) && failure.trouble === "disconnected") {
+      const said = gt`The try could not read ${{ service }}: it is not connected. Connect it, then try again.`;
+      setConnectError(said);
+      return setError(said);
+    }
     setError(
       !isRunError(failure)
         ? gt`The try could not be made.`
-        : failure.trouble === "disconnected"
-          ? gt`The try could not read ${{ service }}: it is not connected. Connect it in Settings, under Source control and issues, then try again.`
-          : failure.trouble === "unavailable"
-            ? gt`The try could not read ${{ service }}: it is not answering for now. Try again in a moment.`
-            : failure.trouble === "waiting"
-              ? gt`The try could not read ${{ service }}: it asks to wait. Try again in a moment.`
-              : gt`The try could not be made: ${{ problem: failure.problem }}`,
+        : failure.trouble === "unavailable"
+          ? gt`The try could not read ${{ service }}: it is not answering for now. Try again in a moment.`
+          : failure.trouble === "waiting"
+            ? gt`The try could not read ${{ service }}: it asks to wait. Try again in a moment.`
+            : gt`The try could not be made: ${{ problem: failure.problem }}`,
     );
   };
   // For real is a second choice, on what the try showed: the same canvas, the same item, and a
@@ -526,16 +535,16 @@ function Editor(props: {
   /** The run started here for real, shown before the live list has it. */
   const [started, setStarted] = useState<string | null>(null);
   const [sendingForReal, setSendingForReal] = useState(false);
-  const runForReal = async () => {
+  const runForReal = async (shown: AutomationTryResult | null = trial) => {
     if (runningForReal.current) return;
     runningForReal.current = true;
     setSendingForReal(true);
-    await runForRealOnce().finally(() => {
+    await runForRealOnce(shown).finally(() => {
       runningForReal.current = false;
       setSendingForReal(false);
     });
   };
-  const runForRealOnce = async () => {
+  const runForRealOnce = async (trial: AutomationTryResult | null) => {
     if (trial === null) return;
     if (!published.enabled) {
       return setError(gt`It is paused: turn it on, then do it for real.`);
@@ -582,13 +591,15 @@ function Editor(props: {
     });
     const confirmed = await (requestConfirmDialog(
       [
+        // The dialog takes the first line that ends in a question mark as its title: this one,
+        // never a question the automation would ask.
+        gt`Do it for real?`,
         writes.length === 0
           ? gt`It runs the automation as it is turned on. Nothing it does writes.`
           : trial.on === null
             ? gt`It will really write:`
             : gt`It will really write on ${{ item: trial.on }}:`,
         ...writes,
-        gt`Do it for real?`,
       ].join("\n"),
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
@@ -615,6 +626,15 @@ function Editor(props: {
             ? gt`It is paused: turn it on, then do it for real.`
             : gt`It could not be run.`,
     );
+  };
+  /** Started by hand and on: run it, after the same confirmation a try then "for real" gives. */
+  const launch = async () => {
+    if (trying || runningForReal.current) return;
+    setTrying(true);
+    const result = await tryGraph({ environmentId, input: { id, graph } });
+    setTrying(false);
+    if (result._tag !== "Success") return tryFailed(result);
+    await runForReal(result.value);
   };
   /** Asks first, saying which run it stops, then goes back to the list. */
   const removeAll = async () => {
@@ -735,6 +755,8 @@ function Editor(props: {
     // What runs is what the server says it published, never what the editor supposes.
     setPublished(publishedOf(now));
     setBusy(false);
+    // Turned on, it may at once find it cannot see what it watches: said without waiting.
+    listed.refresh();
     if (!sameGraph(now.published, graph)) {
       saver.block();
       setConflict(true);
@@ -747,6 +769,7 @@ function Editor(props: {
     const result = await setEnabled({ environmentId, input: { id, enabled: !published.enabled } });
     if (result._tag !== "Success") return failed(result);
     setPublished(publishedOf(result.value));
+    listed.refresh();
   };
 
   const fit = () => {
@@ -906,15 +929,24 @@ function Editor(props: {
               </Button>
             </>
           ) : !mayWrite ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={trying || graph.trigger === null}
-              onClick={() => void startTry()}
-            >
-              {trying ? <Spinner /> : <PlayIcon />}
-              <T>Try</T>
-            </Button>
+            <>
+              {/* Started by hand and on: started from here, as it says. */}
+              {published.enabled && published.graph?.trigger?.type === "manual" ? (
+                <Button size="sm" disabled={trying || sendingForReal} onClick={() => void launch()}>
+                  {sendingForReal ? <Spinner /> : <PlayIcon />}
+                  {gt`Run it`}
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={trying || graph.trigger === null}
+                onClick={() => void startTry()}
+              >
+                {trying ? <Spinner /> : <PlayIcon />}
+                <T>Try</T>
+              </Button>
+            </>
           )}
           {leaving ? (
             <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -995,8 +1027,36 @@ function Editor(props: {
               <T>Try again</T>
             </Button>
           ) : null}
+          {error === connectError ? (
+            <Button size="xs" variant="outline" onClick={openConnections}>
+              {gt`Connect`}
+            </Button>
+          ) : null}
         </div>
       )}
+      {/* On, but blind to what it watches: said here as in the list, with the way to fix it. */}
+      {published.enabled &&
+      error === null &&
+      (summary?.problem === "disconnected" ||
+        summary?.problem === "unavailable" ||
+        summary?.problem === "waiting") ? (
+        <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-warning-foreground">
+            {summary.problem === "disconnected"
+              ? summary.triggerService === undefined
+                ? gt`Its account is not connected: it cannot see what it watches.`
+                : gt`${{ service: servicePresentation(summary.triggerService).providerName }} is not connected: it cannot see what it watches.`
+              : summary.problem === "waiting"
+                ? gt`It cannot see what it watches for now: the service asks to wait.`
+                : gt`It cannot see what it watches for now: the service is not answering.`}
+          </span>
+          {summary.problem === "disconnected" ? (
+            <Button size="xs" variant="outline" onClick={openConnections}>
+              {gt`Connect`}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {/* On, but stopping on an error: said at the top, with the run a click away. */}
       {published.enabled && summary?.lastRun?.status === "stopped" ? (
         <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">

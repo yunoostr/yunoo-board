@@ -1,5 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import { IssueTrackerKind, ProjectId } from "@yunoo/contracts";
+import {
+  IssueTrackerKind,
+  ProjectId,
+  PullRequestUnavailableError,
+  SourceControlProviderKind,
+} from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -184,4 +189,35 @@ it.effect("fails a listing where no tracker answered", () =>
     const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
     assert.strictEqual(failed.trouble, "disconnected");
   }).pipe(Effect.provide(listing(["github", "linear"]))),
+);
+
+it.effect("says a host that is not signed in is not connected, and which one", () =>
+  Effect.gen(function* () {
+    const { pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(pullRequests.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.trouble, "disconnected");
+    assert.strictEqual(failed.service, "github");
+  }).pipe(
+    Effect.provide(
+      WorkflowForge.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.mock(IssueService.IssueService)({}),
+            Layer.mock(PullRequestService.PullRequestService)({
+              list: () =>
+                Effect.fail(
+                  new PullRequestUnavailableError({
+                    reason: "cli-unauthenticated",
+                    provider: SourceControlProviderKind.make("github"),
+                  }),
+                ),
+            }),
+            Layer.mock(ProjectService.ProjectService)({
+              getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+            }),
+          ),
+        ),
+      ),
+    ),
+  ),
 );

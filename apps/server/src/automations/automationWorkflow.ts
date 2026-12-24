@@ -76,6 +76,25 @@ export const textOf = (value: Schema.Json | undefined): string =>
           : String(value);
 
 /** A setting as text, with what earlier steps produced put in. */
+/**
+ * The issue or pull request that started the run, as people name it: two messages of one
+ * automation then say which item each is about. Nothing for a start by hand or a time.
+ */
+const aboutOf = (results: ReadonlyMap<string, Schema.Json>) => {
+  const fired = results.get("trigger");
+  const url = lookup(fired, ["url"]);
+  const key = lookup(fired, ["displayKey"]);
+  const repository = lookup(fired, ["repository"]);
+  const number = lookup(fired, ["number"]);
+  const name =
+    typeof key === "string"
+      ? key
+      : typeof repository === "string" && typeof number === "number"
+        ? `${repository}#${number}`
+        : null;
+  return typeof url === "string" && name !== null ? { about: { name, url } } : {};
+};
+
 export const resolve = (
   value: AutomationValue | undefined,
   results: ReadonlyMap<string, Schema.Json>,
@@ -668,7 +687,12 @@ export const automationDefinition = (input: {
           each.id,
           { returns: Schema.Struct({ text: Schema.String }) },
           inbox
-            .put({ automationId: input.id, runId, step: each.id, entry: { kind: "message", text } })
+            .put({
+              automationId: input.id,
+              runId,
+              step: each.id,
+              entry: { kind: "message", text, ...aboutOf(results) },
+            })
             .pipe(Effect.as({ text })),
         ).pipe(Effect.map((result) => ({ result })));
       }
@@ -704,6 +728,7 @@ export const automationDefinition = (input: {
                   ...(pins.length === 0
                     ? {}
                     : { merges: pins.map(({ url, name, headSha }) => ({ url, name, headSha })) }),
+                  ...aboutOf(results),
                 },
               });
               return null;

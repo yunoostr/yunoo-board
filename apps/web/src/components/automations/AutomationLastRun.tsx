@@ -8,7 +8,7 @@ import type {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale } from "gt-react";
-import { CheckIcon, LoaderCircleIcon, XIcon } from "lucide-react";
+import { CheckIcon, LoaderCircleIcon, UserCheckIcon, XIcon } from "lucide-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useEnvironmentQuery } from "~/state/query";
@@ -79,7 +79,10 @@ export function AutomationLastRun(props: {
   if (detail === undefined || detail === null || detail.run.status === "stopped") return null;
   const { run } = detail;
   const going = run.endedAt === null;
-  const on = run.subject === undefined ? null : itemName(run.subject);
+  // What started it: the subject a run declares, else the item its trigger brought.
+  const started = run.subject ?? detail.references.find((each) => each.origin === "trigger");
+  const on = started === undefined ? null : itemName(started);
+  const waiting = going && run.status === "waiting";
   const ago = (() => {
     const minutes = Math.max(
       0,
@@ -111,19 +114,25 @@ export function AutomationLastRun(props: {
   return (
     <div role="status" className="flex flex-col gap-1.5 border-b px-6 py-2 text-sm">
       <div className="flex items-center gap-2">
-        {going ? (
+        {waiting ? (
+          <UserCheckIcon aria-hidden className="size-4 shrink-0 text-info-foreground" />
+        ) : going ? (
           <LoaderCircleIcon aria-hidden className="size-4 shrink-0 animate-spin" />
         ) : (
           <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
         )}
         <span className="min-w-0 flex-1 font-medium">
-          {going
+          {waiting
             ? on === null
-              ? gt`Running…`
-              : gt`Running on ${{ item: on }}…`
-            : on === null
-              ? gt`Ran ${{ when: ago }}`
-              : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
+              ? gt`Waiting for your answer`
+              : gt`Waiting for your answer about ${{ item: on }}`
+            : going
+              ? on === null
+                ? gt`Running…`
+                : gt`Running on ${{ item: on }}…`
+              : on === null
+                ? gt`Ran ${{ when: ago }}`
+                : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
         </span>
         <Link
           to="/workflows"

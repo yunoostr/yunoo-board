@@ -196,7 +196,11 @@ export function AutomationInboxRow(props: {
         <AutomationIcon className="size-6" />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-            <span className="min-w-0 truncate">{item.automationName}</span>
+            <span className="min-w-0 truncate">
+              {item.kind === "failure" || item.about === undefined
+                ? item.automationName
+                : `${item.automationName} · ${item.about.name}`}
+            </span>
             <span className="shrink-0">
               <InboxAge createdAt={item.createdAt} />
             </span>
@@ -264,6 +268,17 @@ export function AutomationInboxDetail(props: {
             ) : null}
           </p>
           <h2 className="text-lg font-semibold">{title}</h2>
+          {/* Two requests of one automation say which issue or pull request each is about. */}
+          {item.kind === "failure" || item.about === undefined ? null : (
+            <a
+              href={item.about.url}
+              target="_blank"
+              rel="noreferrer"
+              className="self-start text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              {gt`Started by ${{ item: item.about.name }}`}
+            </a>
+          )}
           {item.kind === "failure" ? <FailureBody item={item} /> : null}
           {item.kind === "approval"
             ? (item.merges ?? []).map((merge) => (

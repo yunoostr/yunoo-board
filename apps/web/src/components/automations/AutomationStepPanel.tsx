@@ -897,7 +897,9 @@ function StepFields(props: {
               label={gt`Which issue`}
               name="issue"
               fromTrigger={props.brings === "issue"}
-              startedLabel={gt`The one that started it`}
+              startedLabel={gt({
+                context: "the issue that started the automation",
+              })`The one that started it`}
               value={step.issue}
               onChange={(issue) => props.onChange({ ...step, issue })}
             />
@@ -1007,7 +1009,9 @@ function StepFields(props: {
             label={gt`Which pull request`}
             name="pullRequest"
             fromTrigger={props.brings === "pullRequest"}
-            startedLabel={gt`The one that started it`}
+            startedLabel={gt({
+              context: "the pull request that started the automation",
+            })`The one that started it`}
             value={step.pullRequest}
             onChange={(pullRequest) => props.onChange({ ...step, pullRequest })}
           />

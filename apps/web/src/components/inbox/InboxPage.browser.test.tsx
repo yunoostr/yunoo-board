@@ -141,6 +141,11 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
       return { _tag: "Success" };
     }),
 }));
+// The owner may answer, as a paired device with the right to run automations can.
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => true,
+}));
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
   useEnvironmentBots: () => ({ entries: [], loaded: true, answered: [] }),
@@ -499,6 +504,29 @@ describe("an automation's request", () => {
     await expect.element(screen.getByRole("heading", { name: "Message m2" })).toBeVisible();
     await screen.unmount();
     await expect.poll(() => store.putAway).toEqual(["m1", "m2"]);
+  });
+
+  it("after an answer, opens what the run writes next, not an older message", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      approval("VEL-9", "2026-01-01T10:00:00.000Z"),
+      message("m2", "2026-01-01T08:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Fermer VEL-9" }));
+    // The server closes the request, and the run goes on and writes to the inbox.
+    store.automations = [
+      { ...message("m3", "2026-01-01T10:00:05.000Z"), runId: "VEL-9" },
+      approval("VEL-9", "2026-01-01T10:00:00.000Z", {
+        outcome: "approved",
+        doneAt: "2026-01-01T10:00:04.000Z",
+      }),
+      message("m2", "2026-01-01T08:00:00.000Z"),
+    ];
+    await screen.rerender(<InboxPage />);
+    await expect.element(screen.getByRole("heading", { name: "Message m3" })).toBeVisible();
   });
 
   it("counts on the tab what the icon counts: an approval and two messages", async () => {

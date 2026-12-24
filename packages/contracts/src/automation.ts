@@ -1048,11 +1048,20 @@ const AutomationInboxBase = {
   doneAt: Schema.NullOr(IsoDateTime),
 };
 
+/** The issue or pull request that started the run, as people name it, with its address. */
+export const AutomationInboxAbout = Schema.Struct({
+  /** Such as "YB-498" or "acme/web#42". */
+  name: Schema.String,
+  url: Schema.String,
+});
+export type AutomationInboxAbout = typeof AutomationInboxAbout.Type;
+
 /** A step that tells the owner something. */
 export const AutomationInboxMessage = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("message"),
   text: Schema.String,
+  about: Schema.optionalKey(AutomationInboxAbout),
 });
 
 /** A step that waits for the owner's approval. */
@@ -1077,6 +1086,7 @@ export const AutomationInboxApproval = Schema.Struct({
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
   /** The pull requests an approval lets merge, each at the commit the owner sees. */
   merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
+  about: Schema.optionalKey(AutomationInboxAbout),
 });
 
 /**

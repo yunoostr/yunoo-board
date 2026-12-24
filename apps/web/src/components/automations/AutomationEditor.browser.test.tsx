@@ -1015,7 +1015,10 @@ it("does it for real on the issue tried, after naming it and each write", async 
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
   await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
   await vi.waitFor(() => expect(server.ran).toEqual([twoIssues.url]));
-  expect(host.asked[0]?.split("\n")[0]).toBe("It will really write on VEL-52:");
+  expect(host.asked[0]?.split("\n").slice(0, 2)).toEqual([
+    "Do it for real?",
+    "It will really write on VEL-52:",
+  ]);
   expect(host.asked[0]).toContain("Hi, about Paid twice");
 });
 
@@ -1275,8 +1278,81 @@ it("says why a try could not be made: which service, and what to do", async () =
   await expect
     .element(
       screen.getByText(
-        "The try could not read Linear: it is not connected. Connect it in Settings, under Source control and issues, then try again.",
+        "The try could not read Linear: it is not connected. Connect it, then try again.",
       ),
     )
     .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect" })).toBeVisible();
+});
+
+it("says a run waits for the owner's answer while it does", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  const going = ranOn(null);
+  server.runDetail = { ...going, run: { ...going.run, status: "waiting" } };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Waiting for your answer about VEL-52")).toBeVisible();
+});
+
+it("names what started a run from its trigger's item when the run declares none", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  const { subject: _subject, ...run } = ran.run;
+  server.runDetail = { ...ran, run };
+  vi.setSystemTime(new Date("2026-12-24T11:57:20.000Z"));
+  using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
+});
+
+it("on but blind to what it watches, says which service is not connected and offers to connect it", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.list = {
+    automations: [
+      {
+        id: AutomationId.make("a1"),
+        name: "Rapport du lundi",
+        enabled: true,
+        publishedVersion: 1,
+        createdAt: "2026-12-20T09:00:00.000Z",
+        updatedAt: "2026-12-20T09:00:00.000Z",
+        problem: "disconnected",
+        triggerService: "github",
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("GitHub is not connected: it cannot see what it watches."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect" })).toBeVisible();
+});
+
+it("started by hand and on, runs from its own button after the same confirmation", async () => {
+  freshServer();
+  server.graph = {
+    trigger: { type: "manual" },
+    steps: [{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }],
+    links: [{ from: "trigger", to: "tell" }],
+  };
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = { on: null, steps: [{ step: "tell", outcome: "held", text: "Hi" }] };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await vi.waitFor(() => expect(server.ran).toEqual([undefined]));
+  expect(host.asked[0]).toContain("• Message in your inbox: Hi");
 });

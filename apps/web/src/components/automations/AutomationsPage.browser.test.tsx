@@ -217,7 +217,7 @@ it("says in words why one cannot see what it watches", async () => {
   await using _viewport = await narrowDesktop();
   await using screen = await render(<AutomationsPage search={{}} />);
   await expect.element(screen.getByText("The state it watches no longer exists")).toBeVisible();
-  await expect.element(screen.getByText("Linear is disconnected")).toBeVisible();
+  await expect.element(screen.getByText("Linear is not connected")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
   // A stop names its step, never the service's own words, and offers to see the run.
   await expect
