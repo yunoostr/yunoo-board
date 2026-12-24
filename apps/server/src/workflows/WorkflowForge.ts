@@ -644,9 +644,17 @@ export const layer = Layer.effect(
             (cause) => new WorkflowForgeError({ reason: "Could not list issues", cause }),
           ),
         );
-      // A listing answers with what it could read. One that read nothing is a failure.
+      // A listing answers with what it could read. It fails only when no tracker answered: a
+      // project's Linear team that has none yet is an answer, even while its repository's own
+      // GitHub issues cannot be read.
       const problem = result.errors[0];
-      if (result.entries.length === 0 && problem !== undefined) {
+      const answered = result.trackers.some(
+        (each) =>
+          !result.errors.some(
+            (error) => error.tracker === undefined || error.tracker === each.tracker,
+          ),
+      );
+      if (result.entries.length === 0 && problem !== undefined && !answered) {
         const service = problem.tracker ?? result.trackers[0]?.tracker;
         return yield* new WorkflowForgeError({
           reason: `Could not list issues: ${problem.message}`,

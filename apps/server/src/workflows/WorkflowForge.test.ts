@@ -134,3 +134,54 @@ it.effect("says what a workflow made, where something keeps it", () =>
     assert.deepStrictEqual(made, ["https://linear.app/acme/issue/VEL-9"]);
   }),
 );
+
+const listing = (errors: ReadonlyArray<"github" | "linear">) =>
+  WorkflowForge.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(IssueService.IssueService)({
+          list: () =>
+            Effect.succeed({
+              viewers: {},
+              trackers: (["github", "linear"] as const).map((tracker) => ({
+                tracker: IssueTrackerKind.make(tracker),
+                host: tracker === "github" ? "github.com" : "linear.app",
+                projectCount: 1,
+                capabilities: null,
+                configured: true,
+                detail: null,
+              })),
+              entries: [],
+              errors: errors.map((tracker) => ({
+                projectId,
+                projectTitle: "app",
+                message: `${tracker} authentication is unavailable.`,
+                reason: "unauthenticated" as const,
+                tracker: IssueTrackerKind.make(tracker),
+              })),
+              nextCursors: {},
+            } as never),
+        }),
+        Layer.mock(PullRequestService.PullRequestService)({}),
+        Layer.mock(ProjectService.ProjectService)({
+          getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+        }),
+      ),
+    ),
+  );
+
+it.effect("lists none where one tracker answered none, though another could not be read", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const page = yield* issues.listPage({ project: "/home/me/app", labels: ["essai"] });
+    assert.deepStrictEqual(page.entries, []);
+  }).pipe(Effect.provide(listing(["github"]))),
+);
+
+it.effect("fails a listing where no tracker answered", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.trouble, "disconnected");
+  }).pipe(Effect.provide(listing(["github", "linear"]))),
+);
