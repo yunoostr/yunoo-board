@@ -365,6 +365,8 @@ interface LiveSessionEntry {
   /** Scope revocation to recorded credential ids so superseded sessions cannot revoke replacements opened before detach. */
   readonly mcpCredentialIdByThread: ReadonlyMap<ThreadId, string>;
   readonly supportsMultipleProviderThreads: boolean;
+  /** The session's agent runs under the bots' account; only threads that do may join it. */
+  readonly asBots: boolean;
   readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly eventSubscribers: Ref.Ref<
@@ -1920,6 +1922,11 @@ export const layerWithOptions = (
                     providerSessionId: input.providerSessionId,
                     reason: input.reason,
                   });
+                  // Only once its agent has stopped does a thread lose the account it ran under.
+                  if (Option.isSome(botAccount)) {
+                    for (const threadId of entry.attachedThreadIds)
+                      botAccount.value.release(threadId);
+                  }
                   const records = {
                     entry,
                     reason: input.reason,
@@ -3840,6 +3847,21 @@ export const layerWithOptions = (
               const key = sessionKey(input.providerSessionId);
               const live = (yield* Ref.get(sessions)).get(key);
               if (live !== undefined) yield* releaseForLinkedEnvironments(live);
+              // A bot's session opened as the owner before protection: replaced once idle.
+              if (
+                live !== undefined &&
+                !live.asBots &&
+                live.busyTurns.size === 0 &&
+                input.runtimePolicy.botThread === true &&
+                Option.isSome(botAccount) &&
+                (yield* botAccount.value.isOn)
+              ) {
+                yield* releaseEntry({
+                  providerSessionId: live.runtime.providerSessionId,
+                  reason: "idle_timeout",
+                  detail: "Protection is on: reopening this bot's session under the bots' account.",
+                }).pipe(logReleaseFailure(live.runtime.providerSessionId));
+              }
               const existing = (yield* Ref.get(sessions)).get(key);
               const target = {
                 providerSessionId: input.providerSessionId,
@@ -3857,13 +3879,17 @@ export const layerWithOptions = (
                   });
                 }
                 if (!attached) yield* agentScope.clear(input.threadId);
-                // A bot's thread under protection runs only in a process of its own account.
-                if (!attached && (yield* prepareAccount(input, existing.runtime.driver))) {
+                // A thread joins only a session that runs under its own account.
+                if (
+                  !attached &&
+                  (yield* prepareAccount(input, existing.runtime.driver)) !== existing.asBots
+                ) {
                   return yield* new ProviderSessionOpenError({
                     instanceId: input.modelSelection.instanceId,
                     providerSessionId: input.providerSessionId,
-                    cause:
-                      "A bot's thread under protection can't join a session that runs as the owner.",
+                    cause: existing.asBots
+                      ? "This thread runs as the owner, so it can't join a session that runs as the bots' account."
+                      : "A bot's thread under protection can't join a session that runs as the owner.",
                   });
                 }
                 yield* ensureThreadAttached({
@@ -3906,7 +3932,7 @@ export const layerWithOptions = (
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
               yield* agentScope.clear(input.threadId);
-              yield* prepareAccount(input, adapter.driver);
+              const asBots = yield* prepareAccount(input, adapter.driver);
               const runtime = yield* installationGate
                 .execute(
                   input.modelSelection.instanceId,
@@ -3977,6 +4003,7 @@ export const layerWithOptions = (
                 supportsMultipleProviderThreads:
                   runtime.providerSession.capabilities.sessions
                     .supportsMultipleProviderThreadsPerSession,
+                asBots,
                 runtime,
                 exposedRuntime,
                 eventSubscribers,

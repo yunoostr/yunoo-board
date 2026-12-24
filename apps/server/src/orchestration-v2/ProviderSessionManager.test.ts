@@ -80,6 +80,7 @@ import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
@@ -5506,6 +5507,63 @@ it.effect(
         ),
       );
     }),
+);
+
+it.effect("reopens a bot's idle session under the bots' account once protection is on", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    let protectionOn = false;
+    const released: Array<string> = [];
+    const botAccount = Layer.mock(BotAccount.BotAccount)({
+      prepare: () => Effect.void,
+      bound: () => protectionOn,
+      runsAsOwner: () => false,
+      release: (threadId) => void released.push(threadId),
+      isOn: Effect.sync(() => protectionOn),
+      launch: () => undefined,
+    });
+    const effect = Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const now = yield* DateTime.now;
+      const projectId = yield* idAllocator.allocate.project({
+        fixtureName: "provider-session-manager-protection",
+      });
+      const threadId = yield* idAllocator.allocate.thread({
+        fixtureName: "provider-session-manager-protection-bot",
+        projectId,
+      });
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      const botPolicy = { ...runtimePolicy, botThread: true as const };
+      yield* manager.open({
+        threadId,
+        providerSessionId,
+        modelSelection,
+        runtimePolicy: botPolicy,
+      });
+      protectionOn = true;
+      yield* manager.open({
+        threadId,
+        providerSessionId,
+        modelSelection,
+        runtimePolicy: botPolicy,
+      });
+      // The session opened as the owner closed, its thread lost that account, and it reopened.
+      assert.equal((yield* Ref.get(state)).closeCount, 1);
+      assert.equal((yield* Ref.get(state)).openCount, 2);
+      assert.deepStrictEqual(released, [threadId]);
+    });
+    yield* effect.pipe(
+      Effect.provide(layerTest({ state, idleTimeoutMs: 1000 }).pipe(Layer.provide(botAccount))),
+    );
+  }),
 );
 
 it.effect.each(["missing", "file"] as const)(

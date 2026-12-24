@@ -82,6 +82,12 @@ export class BotAccount extends Context.Service<
     }) => Effect.Effect<void, BotAccountError>;
     /** Whether the thread's agent must start under the bots' account. */
     readonly bound: (threadId: string) => boolean;
+    /** Whether the thread's live session runs under the owner's account. */
+    readonly runsAsOwner: (threadId: string) => boolean;
+    /** After the thread's session has closed: it has no account until its next session. */
+    readonly release: (threadId: string) => void;
+    /** Whether protection is on for this server now. */
+    readonly isOn: Effect.Effect<boolean>;
     /** The agent's launch under the bots' account, or undefined when it runs as the owner. */
     readonly launch: (input: {
       readonly threadId: string | undefined;
@@ -94,30 +100,51 @@ export class BotAccount extends Context.Service<
     readonly stop: (unit: string) => Effect.Effect<boolean>;
     /** Kills the thread's run under the bots' account. False when it has none. */
     readonly kill: (threadId: string) => Effect.Effect<boolean>;
+    /** A file a bot's thread names, read as the bots' account, at most `maxBytes`. */
+    readonly read: (
+      threadId: string,
+      path: string,
+      maxBytes: number,
+    ) => Effect.Effect<string, BotAccountError>;
   }
 >()("yunoo/protect/BotAccount") {}
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-// Flags whose value Claude Code also reads from a file: the value can hold the user's secrets.
-const FILE_FLAGS = new Set(["--settings", "--mcp-config"]);
+// Flags whose values Claude Code also reads from files, and how many each takes: they can hold
+// the user's secrets.
+const FILE_FLAGS = new Map([
+  ["--settings", "one"],
+  ["--mcp-config", "many"],
+]);
 
 /**
- * A bot's agent arguments with the inline values of FILE_FLAGS (`--flag {…}` or `--flag={…}`)
- * taken out, for files only the bots' account reads: a command line shows to every account and
- * goes to sudo's log. Undefined when they outnumber the launch's slots: it must not start.
+ * A bot's agent arguments with the inline values of FILE_FLAGS (`--flag {…}`, `--flag={…}`, or
+ * each of `--mcp-config`'s values) taken out, for files only the bots' account reads: a command
+ * line shows to every account and goes to sudo's log. Undefined when they outnumber the slots.
  */
 export const valuesAsFiles = (args: ReadonlyArray<string>, unit: string) => {
   const files: Array<string> = [];
-  const mark = () => `${BOT_FILE_ARG}${unit}:${files.length}`;
-  const out = args.map((arg, index) => {
+  const asFile = (value: string) => {
+    files.push(value);
+    return `${BOT_FILE_ARG}${unit}:${files.length}`;
+  };
+  const inline = (value: string) => value.trimStart().startsWith("{");
+  let taking: string | undefined;
+  const out = args.map((arg) => {
     const joined = /^(--[a-z-]+)=(.*)$/s.exec(arg);
-    const [flag, value, head] =
-      joined === null ? [args[index - 1], arg, ""] : [joined[1], joined[2]!, `${joined[1]}=`];
-    if (flag === undefined || !FILE_FLAGS.has(flag) || !value.trimStart().startsWith("{")) {
+    if (joined !== null) {
+      taking = undefined;
+      return FILE_FLAGS.has(joined[1]!) && inline(joined[2]!)
+        ? `${joined[1]}=${asFile(joined[2]!)}`
+        : arg;
+    }
+    if (arg.startsWith("-")) {
+      taking = FILE_FLAGS.has(arg) ? arg : undefined;
       return arg;
     }
-    files.push(value);
-    return `${head}${mark()}`;
+    const flag = taking;
+    if (FILE_FLAGS.get(flag ?? "") !== "many") taking = undefined;
+    return flag !== undefined && inline(arg) ? asFile(arg) : arg;
   });
   return files.length > BOT_FILE_SLOTS ? undefined : { args: out, files };
 };
@@ -207,7 +234,12 @@ export const make = Effect.gen(function* () {
     }
   }
 
-  const accountByThread = new Map<string, ProtectState>();
+  // Each thread with a live session: the bots' account it runs under, or the owner's.
+  const accountByThread = new Map<string, ProtectState | "owner">();
+  const botsState = (threadId: string) => {
+    const account = accountByThread.get(threadId);
+    return account === undefined || account === "owner" ? undefined : account;
+  };
   const runs = new Map<string, ProtectState>();
   const runByThread = new Map<string, string>();
 
@@ -226,11 +258,13 @@ export const make = Effect.gen(function* () {
   });
 
   return BotAccount.of({
+    // The thread keeps its account until the new one is known, never unprotected in between.
     prepare: Effect.fn("BotAccount.prepare")(function* ({ threadId, botThread, driver }) {
-      accountByThread.delete(threadId);
-      if (!botThread || platform !== "linux") return;
-      const state = yield* readState;
-      if (Option.isNone(state)) return;
+      const state = !botThread || platform !== "linux" ? Option.none() : yield* readState;
+      if (Option.isNone(state)) {
+        accountByThread.set(threadId, "owner");
+        return;
+      }
       if (!BOT_DRIVERS.has(driver)) {
         return yield* new BotAccountError({
           reason:
@@ -260,9 +294,15 @@ export const make = Effect.gen(function* () {
       }
       accountByThread.set(threadId, state.value);
     }),
-    bound: (threadId) => accountByThread.has(threadId),
+    bound: (threadId) => botsState(threadId) !== undefined,
+    runsAsOwner: (threadId) => accountByThread.get(threadId) === "owner",
+    release: (threadId) => void accountByThread.delete(threadId),
+    isOn: readState.pipe(
+      Effect.map(Option.isSome),
+      Effect.orElseSucceed(() => true),
+    ),
     launch: ({ threadId, name, command, args, env }) => {
-      const state = threadId === undefined ? undefined : accountByThread.get(threadId);
+      const state = threadId === undefined ? undefined : botsState(threadId);
       if (state === undefined || threadId === undefined || !BOT_AGENTS.has(name)) return undefined;
       const unit = `${prefix}${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
       runs.set(unit, state);
@@ -307,6 +347,47 @@ export const make = Effect.gen(function* () {
       };
     },
     stop,
+    read: Effect.fn("BotAccount.read")(function* (threadId, file, maxBytes) {
+      const state = botsState(threadId);
+      if (state === undefined) {
+        return yield* new BotAccountError({
+          reason: "This thread doesn't run as the bots' account.",
+        });
+      }
+      // A regular file only, read no further than one byte past the limit.
+      const result = yield* runner
+        .run({
+          command: "sudo",
+          args: [
+            "-n",
+            "-u",
+            state.account,
+            "--",
+            "/bin/sh",
+            "-c",
+            'test -f "$1" && exec head -c "$2" -- "$1"',
+            "yunoo-read",
+            file,
+            String(maxBytes + 1),
+          ],
+          timeout: "30 seconds",
+          maxOutputBytes: maxBytes + 1,
+          outputMode: "truncate",
+        })
+        .pipe(Effect.option);
+      if (Option.isNone(result) || result.value.code !== 0) {
+        return yield* new BotAccountError({
+          reason: `${file} isn't a file ${state.account} can read.`,
+        });
+      }
+      if (result.value.stdoutTruncated || Buffer.byteLength(result.value.stdout) > maxBytes) {
+        return yield* new BotAccountError({ reason: `${file} is larger than ${maxBytes} bytes.` });
+      }
+      if (result.value.stdoutInvalidUtf8) {
+        return yield* new BotAccountError({ reason: `${file} isn't UTF-8 text.` });
+      }
+      return result.value.stdout;
+    }),
     kill: Effect.fn("BotAccount.kill")(function* (threadId) {
       const unit = runByThread.get(threadId);
       if (unit === undefined) return false;
