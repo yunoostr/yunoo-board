@@ -117,6 +117,7 @@ const AUTOMATION_ISSUE_CHANGE = openLiterals(["state", "label", "assignee"]);
 const AUTOMATION_PULL_REQUEST_ACTION = openLiterals(["read", "comment", "label", "merge"]);
 const AUTOMATION_PRIORITY = openLiterals(["none", "urgent", "high", "medium", "low"]);
 const AUTOMATION_MERGE_METHOD = openLiterals(["merge", "squash", "rebase"]);
+const AUTOMATION_SIGNATURE_ENCODING = openLiterals(["hex", "base64"]);
 
 // A draft may leave any setting empty; publishing checks the ones a type needs.
 const KNOWN_TRIGGERS = {
@@ -176,6 +177,28 @@ const KNOWN_TRIGGERS = {
     project: Schema.optionalKey(Name),
     labels: Schema.optionalKey(Names),
     author: Schema.optionalKey(Name),
+  }),
+  /**
+   * A call to the automation's own address. The address and the signing key are secrets, so they
+   * are never in a graph: `automations.hook` gives the first, and nothing gives the second back.
+   */
+  webhook: open({
+    type: Schema.Literal("webhook"),
+    /** Absent: false. True needs a signing key, and refuses a call that is not signed with it. */
+    verifySignature: Schema.optionalKey(Schema.Boolean),
+    /**
+     * How the service signs, an HMAC-SHA256 of the body in one header. Absent: as GitHub, Stripe
+     * or Standard Webhooks do, told apart by their headers.
+     */
+    signature: Schema.optionalKey(
+      open({
+        header: Name,
+        encoding: AUTOMATION_SIGNATURE_ENCODING.schema,
+        prefix: Schema.optionalKey(Name),
+      }),
+    ),
+    /** Absent: true. The same call received twice starts one run. */
+    ignoreDuplicates: Schema.optionalKey(Schema.Boolean),
   }),
 };
 
@@ -462,6 +485,8 @@ const PROBLEM_CODES = [
   "badAnswer",
   "unknownBot",
   "notBotProject",
+  "missingKey",
+  "blockedByPolicy",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -566,6 +591,13 @@ const triggerRequiredOf = (
         ["project", (trigger.project ?? "").trim() === ""],
         ["change", trigger.change === undefined],
         ["to", (trigger.to ?? "").trim() === ""],
+      ];
+    case "webhook":
+      return [
+        [
+          "signature.header",
+          trigger.signature !== undefined && trigger.signature.header.trim() === "",
+        ],
       ];
     case "manual":
     case UNSUPPORTED:
@@ -781,6 +813,13 @@ export const automationProblems = (
     ) {
       newerValue(TRIGGER_ID, "ifMissed");
     }
+    if (
+      graph.trigger.type === "webhook" &&
+      graph.trigger.signature !== undefined &&
+      !AUTOMATION_SIGNATURE_ENCODING.is(graph.trigger.signature.encoding)
+    ) {
+      newerValue(TRIGGER_ID, "signature.encoding");
+    }
   }
 
   // The steps that run before each one on every path from the trigger: its dominators. Without a
@@ -992,6 +1031,16 @@ export const AutomationDraft = Schema.Struct({
 });
 export type AutomationDraft = typeof AutomationDraft.Type;
 
+/** The services of a server's projects, by project and kind (`linear`, `github`). */
+export const AutomationProjectServices = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    issues: Schema.NullOr(Schema.String),
+    pullRequests: Schema.NullOr(Schema.String),
+  }),
+);
+export type AutomationProjectServices = typeof AutomationProjectServices.Type;
+
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
@@ -1001,15 +1050,7 @@ export const Automation = Schema.Struct({
    * The services of the server's projects, and of those its draft names, by kind (`linear`,
    * `github`): the apps it can use, and their logos. A project with none is left out.
    */
-  services: Schema.optionalKey(
-    Schema.Record(
-      Schema.String,
-      Schema.Struct({
-        issues: Schema.NullOr(Schema.String),
-        pullRequests: Schema.NullOr(Schema.String),
-      }),
-    ),
-  ),
+  services: Schema.optionalKey(AutomationProjectServices),
 });
 export type Automation = typeof Automation.Type;
 
@@ -1025,7 +1066,11 @@ export type AutomationGetInput = typeof AutomationGetInput.Type;
 export const AutomationListInput = Schema.Struct({});
 export type AutomationListInput = typeof AutomationListInput.Type;
 
-export const AutomationListResult = Schema.Struct({ automations: Schema.Array(AutomationSummary) });
+export const AutomationListResult = Schema.Struct({
+  automations: Schema.Array(AutomationSummary),
+  /** Every project's services: what a template can use before any automation does. */
+  services: Schema.optionalKey(AutomationProjectServices),
+});
 export type AutomationListResult = typeof AutomationListResult.Type;
 
 export const AutomationUpdateDraftInput = Schema.Struct({
@@ -1082,6 +1127,8 @@ export const AutomationRunNowInput = Schema.Struct({
    * and refused if it no longer suits what starts the automation. Absent for a trigger with none.
    */
   item: Schema.optionalKey(Schema.String),
+  /** The published version the person saw: another one published meanwhile is a conflict. */
+  version: Schema.optionalKey(Schema.Number),
 });
 export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;
 
@@ -1146,6 +1193,96 @@ export const AutomationExamples = Schema.Struct({
 });
 export type AutomationExamples = typeof AutomationExamples.Type;
 
+/**
+ * A call to an automation's address, as its steps and the owner read it: without the headers that
+ * carry a credential or a signature, and with its own address and key masked wherever they appear.
+ */
+export const AutomationCall = Schema.Struct({
+  receivedAt: IsoDateTime,
+  method: Schema.String,
+  query: Schema.Record(Schema.String, Schema.String),
+  /** Names in lower case. */
+  headers: Schema.Record(Schema.String, Schema.String),
+  /** JSON and forms are read; any other body is its text. */
+  body: Schema.Json,
+});
+export type AutomationCall = typeof AutomationCall.Type;
+
+/** An automation's address. Its path is a secret, so reading it asks what changing it asks. */
+export const AutomationHook = Schema.Struct({
+  /** After the address of the server: `/api/hooks/...`. */
+  path: Schema.String,
+  /** Whether a signing key is kept. The key itself is never given back. */
+  hasKey: Schema.Boolean,
+});
+export type AutomationHook = typeof AutomationHook.Type;
+
+export const AutomationHookInput = Schema.Struct({ id: AutomationId });
+export type AutomationHookInput = typeof AutomationHookInput.Type;
+
+/** What waiting for one call says: that it waits, then the call, or that none came. */
+export const AutomationCallWait = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("waiting"), until: IsoDateTime }),
+  Schema.Struct({
+    kind: Schema.Literal("received"),
+    call: AutomationCall,
+    /** By the draft's settings: those on the screen that waits. */
+    signature: Schema.Literals(["verified", "invalid", "notChecked"]),
+    /**
+     * What the call did. An active automation runs its published version on it as on any other;
+     * `shown` is a call to one that is not active, which starts nothing.
+     */
+    outcome: Schema.Literals([
+      "started",
+      "shown",
+      "held",
+      "skipped",
+      "duplicate",
+      "refused",
+      "queueFull",
+      "failed",
+    ]),
+    /** Names the call to `automations.keepExample`. Absent for one that cannot be kept. */
+    callId: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  Schema.Struct({ kind: Schema.Literal("ended") }),
+]);
+export type AutomationCallWait = typeof AutomationCallWait.Type;
+
+export const AutomationKeepExampleInput = Schema.Struct({
+  id: AutomationId,
+  callId: TrimmedNonEmptyString,
+});
+export type AutomationKeepExampleInput = typeof AutomationKeepExampleInput.Type;
+
+export const AutomationSetHookKeyInput = Schema.Struct({
+  id: AutomationId,
+  /** Null takes it away, refused while the published version checks signatures. */
+  key: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(1_000))),
+});
+export type AutomationSetHookKeyInput = typeof AutomationSetHookKeyInput.Type;
+
+/** Starts that did not happen, or one row for a streak of them. */
+export const AutomationEvent = Schema.Struct({
+  /**
+   * `skipped`, `missed`, `queueFull`, `cancelled`, `failed`, `refused` (a call turned away) or
+   * `duplicate` (a call received again). Read as text: a newer server may add one.
+   */
+  kind: Schema.String,
+  reason: Schema.String,
+  firstAt: IsoDateTime,
+  lastAt: IsoDateTime,
+  count: NonNegativeInt,
+});
+export type AutomationEvent = typeof AutomationEvent.Type;
+
+export const AutomationEventsInput = Schema.Struct({ id: AutomationId });
+export type AutomationEventsInput = typeof AutomationEventsInput.Type;
+
+/** The latest first, and only the latest are kept. */
+export const AutomationEventsResult = Schema.Struct({ events: Schema.Array(AutomationEvent) });
+export type AutomationEventsResult = typeof AutomationEventsResult.Type;
+
 /** What a run gives its steps as the trigger's result. */
 export const AutomationRunInput = Schema.Struct({
   trigger: Schema.Record(Schema.String, Schema.Json),
@@ -1163,11 +1300,20 @@ const AutomationInboxBase = {
   doneAt: Schema.NullOr(IsoDateTime),
 };
 
+/** The issue or pull request that started the run, as people name it, with its address. */
+export const AutomationInboxAbout = Schema.Struct({
+  /** Such as "YB-498" or "acme/web#42". */
+  name: Schema.String,
+  url: Schema.String,
+});
+export type AutomationInboxAbout = typeof AutomationInboxAbout.Type;
+
 /** A step that tells the owner something. */
 export const AutomationInboxMessage = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("message"),
   text: Schema.String,
+  about: Schema.optionalKey(AutomationInboxAbout),
   /** The run waits for this linked machine, which is off; stopping the run ends the wait. */
   waitsFor: Schema.optionalKey(Schema.Struct({ machine: Schema.String })),
 });
@@ -1194,6 +1340,7 @@ export const AutomationInboxApproval = Schema.Struct({
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
   /** The pull requests an approval lets merge, each at the commit the owner sees. */
   merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
+  about: Schema.optionalKey(AutomationInboxAbout),
 });
 
 /**
@@ -1323,7 +1470,13 @@ export class AutomationPausedError extends Schema.TaggedError<AutomationPausedEr
 
 export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()(
   "AutomationRunError",
-  { problem: Schema.String },
+  {
+    problem: Schema.String,
+    /** Where a service could not be read: why, said in the person's language. */
+    trouble: Schema.optionalKey(Schema.Literals(["disconnected", "unavailable", "waiting"])),
+    /** That service, such as `github` or `linear`. */
+    service: Schema.optionalKey(Schema.String),
+  },
 ) {
   override get message(): string {
     return this.problem;

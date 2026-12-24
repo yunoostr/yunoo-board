@@ -1,6 +1,7 @@
 import {
   AutomationId,
   type AutomationInboxItem,
+  AutomationInboxAbout,
   AutomationMergePin,
   type AutomationInboxList,
   AutomationStorageError,
@@ -25,6 +26,7 @@ export type InboxEntry =
   | {
       readonly kind: "message";
       readonly text: string;
+      readonly about?: AutomationInboxAbout;
       /** Set while the run waits for this machine, which is off. */
       readonly waitsFor?: { readonly machine: string };
     }
@@ -36,6 +38,7 @@ export type InboxEntry =
       readonly refuseLabel: string;
       readonly deadline: string | null;
       readonly merges?: ReadonlyArray<AutomationMergePin>;
+      readonly about?: AutomationInboxAbout;
     };
 
 /** What an automation changes on an issue: a field and the value it sets. */
@@ -57,7 +60,10 @@ export interface FailureBody {
 export interface WatchMarker {
   /** The date of the last items read; empty while the project had none. */
   readonly at: string;
-  /** The addresses read at that date, so another of the same date still counts as new. */
+  /**
+   * The addresses read at that date, so another of the same date still counts as new. While a
+   * service is down, also what was looked at past that date, each with its own.
+   */
   readonly ids: ReadonlyArray<string>;
 }
 
@@ -282,6 +288,7 @@ const Entry = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("message"),
     text: Schema.String,
+    about: Schema.optionalKey(AutomationInboxAbout),
     waitsFor: Schema.optionalKey(Schema.Struct({ machine: Schema.String })),
   }),
   Schema.Struct({
@@ -300,6 +307,7 @@ const Entry = Schema.Union([
     refuseLabel: Schema.String,
     deadline: Schema.NullOr(Schema.String),
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
+    about: Schema.optionalKey(AutomationInboxAbout),
   }),
 ]);
 /** A run that waits for a machine that is off says so after this. */
@@ -339,6 +347,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
         ...base,
         kind: "message",
         text: row.body.text,
+        ...(row.body.about === undefined ? {} : { about: row.body.about }),
         ...(row.body.waitsFor === undefined ? {} : { waitsFor: row.body.waitsFor }),
       }
     : row.body.kind === "failure"
@@ -361,6 +370,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           deadline: row.body.deadline,
           outcome: row.outcome,
           ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
+          ...(row.body.about === undefined ? {} : { about: row.body.about }),
         };
 };
 

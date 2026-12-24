@@ -4,10 +4,12 @@ import {
   AUTOMATION_ISSUE_ACTIONS,
   AUTOMATION_PULL_REQUEST_ACTIONS,
   AUTOMATION_TRIGGER_ID,
+  isAutomationReferencePart,
   type Automation,
   AutomationConflictError,
   type AutomationGraph,
   AutomationGraphError,
+  AutomationPausedError,
   AutomationRunError,
   type AutomationProblem,
   automationProblems,
@@ -36,6 +38,7 @@ import { useEffect, useRef, useState } from "react";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
 import { cn, isMacPlatform } from "~/lib/utils";
+import { useConnectedEnvironmentIds } from "~/state/environments";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -68,13 +71,15 @@ import {
 } from "./automationCanvas.logic";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
-import { servicePresentation, useStepText, useTryText } from "./automationStepText";
+import { AutomationLastRun } from "./AutomationLastRun";
+import { servicePresentation, useStepAction, useStepText, useTryText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const isRunError = Schema.is(AutomationRunError);
+const isPaused = Schema.is(AutomationPausedError);
 const HISTORY_KEPT = 100;
 const ISSUE_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_ISSUE_ACTIONS);
 const PULL_REQUEST_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_PULL_REQUEST_ACTIONS);
@@ -83,6 +88,12 @@ const TYPING_MS = 1000;
 const onMac = isMacPlatform(navigator.platform);
 const draftKey = (environmentId: EnvironmentId, automationId: string) =>
   `${environmentId}/${automationId}`;
+
+/** Whether a step acts on the issue or pull request that started the run. */
+const onTrigger = (step: AutomationStep) =>
+  (step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : [])?.some(
+    (part) => isAutomationReferencePart(part) && part.ref.step === AUTOMATION_TRIGGER_ID,
+  ) === true;
 
 /** What started the run, to name the issue or the pull request a new step acts on. */
 const FROM_TRIGGER = [{ ref: { step: AUTOMATION_TRIGGER_ID, path: ["url"] } }];
@@ -304,9 +315,12 @@ function Editor(props: {
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const remove_ = useAtomCommand(automationEnvironment.delete, { reportFailure: false });
   const navigate = useNavigate();
-  const summary = useEnvironmentQuery(
-    automationEnvironment.list({ environmentId, input: {} }),
-  ).data?.automations.find((each) => each.id === automation.id);
+  const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
+  const summary = listed.data?.automations.find((each) => each.id === automation.id);
+  /** An error that comes of a service not connected: it offers to connect it. */
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const openConnections = () =>
+    void navigate({ to: "/settings/source-control", search: { machine: environmentId } });
   const [name, setName] = useState(automation.name);
   const [renaming, setRenaming] = useState(false);
   /** Steps added here and not set yet: what they lack is not held against them. */
@@ -321,6 +335,7 @@ function Editor(props: {
   const content = useRef<HTMLDivElement>(null);
   const text = useStepText(automation);
   const tryText = useTryText();
+  const stepAction = useStepAction();
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
@@ -487,16 +502,59 @@ function Editor(props: {
     });
     setTrying(false);
     if (result._tag === "Success") return setTrial(result.value);
+    tryFailed(result, item);
+  };
+  /** Why a try failed, in the person's words; a service not connected offers to connect it. */
+  const tryFailed = (result: Parameters<typeof squashAtomCommandFailure>[0], item?: string) => {
+    if (item !== undefined) {
+      return setError(gt`This address is not an issue or a pull request that starts it.`);
+    }
+    const failure = squashAtomCommandFailure(result);
+    const service = isRunError(failure)
+      ? servicePresentation(failure.service ?? "").providerName || gt`The tracker`
+      : "";
+    if (isRunError(failure) && failure.trouble === "disconnected") {
+      const said = gt`The try could not read ${{ service }}: it is not connected. Connect it, then try again.`;
+      setConnectError(said);
+      return setError(said);
+    }
     setError(
-      item === undefined
+      !isRunError(failure)
         ? gt`The try could not be made.`
-        : gt`This address is not an issue or a pull request that starts it.`,
+        : failure.trouble === "unavailable"
+          ? gt`The try could not read ${{ service }}: it is not answering for now. Try again in a moment.`
+          : failure.trouble === "waiting"
+            ? gt`The try could not read ${{ service }}: it asks to wait. Try again in a moment.`
+            : gt`The try could not be made: ${{ problem: failure.problem }}`,
     );
   };
   // For real is a second choice, on what the try showed: the same canvas, the same item, and a
   // confirmation that names the item and then each write.
-  const runForReal = async () => {
+  /** One run for real at a time: a second click while it asks or sends does nothing. */
+  const runningForReal = useRef(false);
+  /** The run started here for real, shown before the live list has it. */
+  const [started, setStarted] = useState<string | null>(null);
+  const [sendingForReal, setSendingForReal] = useState(false);
+  const runForReal = async (shown: AutomationTryResult | null = trial) => {
+    if (runningForReal.current) return;
+    runningForReal.current = true;
+    setSendingForReal(true);
+    await runForRealOnce(shown).finally(() => {
+      runningForReal.current = false;
+      setSendingForReal(false);
+    });
+  };
+  const runForRealOnce = async (trial: AutomationTryResult | null) => {
     if (trial === null) return;
+    if (!published.enabled) {
+      return setError(gt`It is paused: turn it on, then do it for real.`);
+    }
+    // An issue or pull request step with no action chosen yet is still to set up.
+    const unset = graph.steps.some(
+      (step) =>
+        (step.type === "issue" || step.type === "pullRequest") && (step.action ?? "") === "",
+    );
+    if (unset) return setError(gt`A step is still to set up: nothing was run.`);
     // A step this version cannot do could write anything: nothing runs.
     const unknown = graph.steps.some(
       (step) =>
@@ -509,11 +567,14 @@ function Editor(props: {
         gt`A step of this automation is one this version cannot do: nothing was run.`,
       );
     }
+    let version = published.version;
     if (differs) {
       const applyFirst = await (requestConfirmDialog(
         gt`The canvas shown does not run yet. Apply the changes, then do it for real?`,
       ) ?? Promise.resolve(false));
-      if (!applyFirst || !(await apply(false))) return;
+      if (!applyFirst) return;
+      version = await apply(false);
+      if (version === null) return;
     }
     const writes = trial.steps.flatMap((tried) => {
       const step = graph.steps.find((each) => each.id === tried.step);
@@ -523,33 +584,57 @@ function Editor(props: {
         return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
       }
       if (tried.outcome !== "held") return [];
-      const said = (tried.text ?? "").replace(/\s+/g, " ").trim();
-      const line = tryText(step, tried, trial.on) ?? "";
-      return [`• ${name}: ${line}${said === "" ? "" : ` (${said.slice(0, 120)})`}`];
+      // The action on its item, then what it writes: "Comments on YB-498: …".
+      const action = stepAction(step, onTrigger(step) ? trial.on : null) ?? name;
+      const said = (tried.text ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+      return [`• ${said === "" ? action : gt`${{ action }}: ${{ text: said }}`}`];
     });
     const confirmed = await (requestConfirmDialog(
       [
+        // The dialog takes the first line that ends in a question mark as its title: this one,
+        // never a question the automation would ask.
+        gt`Do it for real?`,
         writes.length === 0
           ? gt`It runs the automation as it is turned on. Nothing it does writes.`
           : trial.on === null
             ? gt`It will really write:`
             : gt`It will really write on ${{ item: trial.on }}:`,
         ...writes,
-        gt`Do it for real?`,
       ].join("\n"),
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
     const result = await runNow({
       environmentId,
-      input: { id, ...(trial.url === undefined ? {} : { item: trial.url }) },
+      input: {
+        id,
+        ...(version === null ? {} : { version }),
+        ...(trial.url === undefined ? {} : { item: trial.url }),
+      },
     });
-    if (result._tag === "Success") return setTrial(null);
+    if (result._tag === "Success") {
+      // What it does then shows at the top, as it happens.
+      setStarted(result.value.runId);
+      return setTrial(null);
+    }
     const failure = squashAtomCommandFailure(result);
     setError(
       isRunError(failure) && failure.problem.includes("no longer suits")
         ? gt`${{ item: trial.on ?? "" }} no longer suits what starts it: nothing was written.`
-        : gt`It could not be run.`,
+        : isConflict(failure)
+          ? gt`It was published again in another window: nothing was written. Reload it, then try again.`
+          : isPaused(failure)
+            ? gt`It is paused: turn it on, then do it for real.`
+            : gt`It could not be run.`,
     );
+  };
+  /** Started by hand and on: run it, after the same confirmation a try then "for real" gives. */
+  const launch = async () => {
+    if (trying || runningForReal.current) return;
+    setTrying(true);
+    const result = await tryGraph({ environmentId, input: { id, graph } });
+    setTrying(false);
+    if (result._tag !== "Success") return tryFailed(result);
+    await runForReal(result.value);
   };
   /** Asks first, saying which run it stops, then goes back to the list. */
   const removeAll = async () => {
@@ -644,13 +729,14 @@ function Editor(props: {
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
   /** Publishes what is on screen; true once what runs is exactly that. */
-  const apply = async (enable: boolean): Promise<boolean> => {
-    if (busy) return false;
+  /** Publishes what is on screen; the version it published, or null when it did not. */
+  const apply = async (enable: boolean): Promise<number | null> => {
+    if (busy) return null;
     setBusy(true);
     // After the save going on, and this graph's own: what is published is what is on screen.
     if ((await saver.save(graph)) !== "saved") {
       setBusy(false);
-      return false;
+      return null;
     }
     const done = await publish({
       environmentId,
@@ -659,7 +745,7 @@ function Editor(props: {
     if (done._tag !== "Success") {
       setBusy(false);
       failed(done);
-      return false;
+      return null;
     }
     let now = done.value;
     if (enable && !now.enabled) {
@@ -669,18 +755,21 @@ function Editor(props: {
     // What runs is what the server says it published, never what the editor supposes.
     setPublished(publishedOf(now));
     setBusy(false);
+    // Turned on, it may at once find it cannot see what it watches: said without waiting.
+    listed.refresh();
     if (!sameGraph(now.published, graph)) {
       saver.block();
       setConflict(true);
-      return false;
+      return null;
     }
     setError(null);
-    return true;
+    return now.publishedVersion;
   };
   const toggle = async () => {
     const result = await setEnabled({ environmentId, input: { id, enabled: !published.enabled } });
     if (result._tag !== "Success") return failed(result);
     setPublished(publishedOf(result.value));
+    listed.refresh();
   };
 
   const fit = () => {
@@ -826,7 +915,12 @@ function Editor(props: {
               {published.version === null ||
               !mayWrite ||
               (trial.items !== undefined && trial.url === undefined) ? null : (
-                <Button variant="outline" size="sm" onClick={() => void runForReal()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={sendingForReal}
+                  onClick={() => void runForReal()}
+                >
                   <T>Do it for real</T>
                 </Button>
               )}
@@ -835,15 +929,24 @@ function Editor(props: {
               </Button>
             </>
           ) : !mayWrite ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={trying || graph.trigger === null}
-              onClick={() => void startTry()}
-            >
-              {trying ? <Spinner /> : <PlayIcon />}
-              <T>Try</T>
-            </Button>
+            <>
+              {/* Started by hand and on: started from here, as it says. */}
+              {published.enabled && published.graph?.trigger?.type === "manual" ? (
+                <Button size="sm" disabled={trying || sendingForReal} onClick={() => void launch()}>
+                  {sendingForReal ? <Spinner /> : <PlayIcon />}
+                  {gt`Run it`}
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={trying || graph.trigger === null}
+                onClick={() => void startTry()}
+              >
+                {trying ? <Spinner /> : <PlayIcon />}
+                <T>Try</T>
+              </Button>
+            </>
           )}
           {leaving ? (
             <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -924,8 +1027,36 @@ function Editor(props: {
               <T>Try again</T>
             </Button>
           ) : null}
+          {error === connectError ? (
+            <Button size="xs" variant="outline" onClick={openConnections}>
+              {gt`Connect`}
+            </Button>
+          ) : null}
         </div>
       )}
+      {/* On, but blind to what it watches: said here as in the list, with the way to fix it. */}
+      {published.enabled &&
+      error === null &&
+      (summary?.problem === "disconnected" ||
+        summary?.problem === "unavailable" ||
+        summary?.problem === "waiting") ? (
+        <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-warning-foreground">
+            {summary.problem === "disconnected"
+              ? summary.triggerService === undefined
+                ? gt`Its account is not connected: it cannot see what it watches.`
+                : gt`${{ service: servicePresentation(summary.triggerService).providerName }} is not connected: it cannot see what it watches.`
+              : summary.problem === "waiting"
+                ? gt`It cannot see what it watches for now: the service asks to wait.`
+                : gt`It cannot see what it watches for now: the service is not answering.`}
+          </span>
+          {summary.problem === "disconnected" ? (
+            <Button size="xs" variant="outline" onClick={openConnections}>
+              {gt`Connect`}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {/* On, but stopping on an error: said at the top, with the run a click away. */}
       {published.enabled && summary?.lastRun?.status === "stopped" ? (
         <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
@@ -950,6 +1081,14 @@ function Editor(props: {
           )}
         </div>
       ) : null}
+      {published.version === null || published.graph === null ? null : (
+        <AutomationLastRun
+          environmentId={environmentId}
+          automationId={automation.id}
+          graph={published.graph}
+          started={started}
+        />
+      )}
       {readOnly ? (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
           {newer
@@ -1089,6 +1228,8 @@ function OpenedEditor(props: {
   } | null>(null);
   const [failed, setFailed] = useState(false);
   const key = draftKey(props.environmentId, props.automationId);
+  // Opened from its address, the page comes up before its server is connected: it reads then.
+  const connected = useConnectedEnvironmentIds().includes(props.environmentId);
   /** Read once what an earlier editor sent has its answer: never a draft the server replaced. */
   const fetchFresh = () => {
     void afterSaves(key)
@@ -1111,8 +1252,14 @@ function OpenedEditor(props: {
     setFailed(false);
     fetchFresh();
   };
+  /** Read once: a reconnection does not open it again under the person's hands. */
+  const asked = useRef(false);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- reads the automation from its server each time it opens
-  useEffect(fetchFresh, [key]);
+  useEffect(() => {
+    if (!connected || asked.current) return;
+    asked.current = true;
+    fetchFresh();
+  }, [connected, fetchFresh]);
   return (
     <SidebarInset
       {...workspaceAreaProps("automation", 1)}
@@ -1121,7 +1268,14 @@ function OpenedEditor(props: {
       {opened === null ? (
         <div className="flex flex-1 items-center justify-center">
           {failed ? (
-            <p className="text-sm text-muted-foreground">{gt`This automation could not be read.`}</p>
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-sm text-muted-foreground">
+                {gt`This automation could not be read.`}
+              </p>
+              <Button size="sm" variant="outline" onClick={reload}>
+                <T>Try again</T>
+              </Button>
+            </div>
           ) : (
             <Spinner size="lg" tone="muted" />
           )}

@@ -184,3 +184,35 @@ it("offers to edit an automation whose state is gone", async () => {
     .toBeVisible();
   await expect.element(screen.getByRole("link", { name: "Edit the automation" })).toBeVisible();
 });
+
+it("says which issue started a message, on its line and with a link once open", async () => {
+  const message = {
+    ...approval(),
+    kind: "message",
+    text: "Essai reçu",
+    about: { name: "YB-498", url: "https://linear.app/t/issue/YB-498" },
+  } as AutomationInboxItem;
+  await using row = await render(
+    <ul>
+      <AutomationInboxRow
+        entry={{ environmentId, item: message }}
+        done={false}
+        showEnvironment={false}
+        selected={false}
+        onOpen={() => {}}
+      />
+    </ul>,
+  );
+  await expect.element(row.getByText("Doublons d'issues · YB-498")).toBeVisible();
+  await using open = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: message }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(open.getByRole("link", { name: "Started by YB-498" }))
+    .toHaveAttribute("href", "https://linear.app/t/issue/YB-498");
+});

@@ -210,6 +210,7 @@ function ValueField(props: {
   readonly name?: string;
   readonly value: AutomationValue | undefined;
   readonly multiline?: boolean;
+  readonly placeholder?: string;
   readonly onChange: (value: AutomationValue) => void;
 }) {
   const groups = use(InfoGroups);
@@ -219,6 +220,7 @@ function ValueField(props: {
         label={props.label}
         value={props.value}
         {...(props.multiline === undefined ? {} : { multiline: props.multiline })}
+        {...(props.placeholder === undefined ? {} : { placeholder: props.placeholder })}
         groups={groups}
         onChange={props.onChange}
       />
@@ -483,7 +485,9 @@ function TriggerFields(props: {
     <div className="flex flex-col gap-4">
       <Choice
         label={gt`What starts it`}
-        value={trigger?.type === "unsupported" ? undefined : trigger?.type}
+        value={
+          trigger?.type === "unsupported" || trigger?.type === "webhook" ? undefined : trigger?.type
+        }
         options={kinds}
         onChange={(type) => props.onChange(fresh(type))}
       />
@@ -646,13 +650,19 @@ function StepFields(props: {
   switch (step.type) {
     case "notify":
       return (
-        <ValueField
-          label={gt`The message`}
-          name="message"
-          multiline
-          value={step.message}
-          onChange={(message) => props.onChange({ ...step, message })}
-        />
+        <>
+          <ValueField
+            label={gt`The message`}
+            name="message"
+            multiline
+            placeholder={gt`A new issue to look at`}
+            value={step.message}
+            onChange={(message) => props.onChange({ ...step, message })}
+          />
+          <p className="text-xs text-muted-foreground">
+            {gt`The message arrives in your inbox, in Yunoo. It is sent nowhere else.`}
+          </p>
+        </>
       );
     case "approval":
       return (
@@ -889,7 +899,9 @@ function StepFields(props: {
               label={gt`Which issue`}
               name="issue"
               fromTrigger={props.brings === "issue"}
-              startedLabel={gt`The one that started it`}
+              startedLabel={gt({
+                context: "the issue that started the automation",
+              })`The one that started it`}
               value={step.issue}
               onChange={(issue) => props.onChange({ ...step, issue })}
             />
@@ -999,7 +1011,9 @@ function StepFields(props: {
             label={gt`Which pull request`}
             name="pullRequest"
             fromTrigger={props.brings === "pullRequest"}
-            startedLabel={gt`The one that started it`}
+            startedLabel={gt({
+              context: "the pull request that started the automation",
+            })`The one that started it`}
             value={step.pullRequest}
             onChange={(pullRequest) => props.onChange({ ...step, pullRequest })}
           />

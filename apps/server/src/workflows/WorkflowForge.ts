@@ -10,6 +10,7 @@ import {
   type IssueListState,
   type IssuePriority,
   IssueRef,
+  IssueUnavailableError,
   type PullRequestAction,
   type PullRequestComment,
   type PullRequestDetail,
@@ -19,6 +20,7 @@ import {
   type PullRequestListState,
   type PullRequestMergeMethod,
   type PullRequestRef,
+  PullRequestUnavailableError,
   PositiveInt,
   ProjectId,
   TrimmedNonEmptyString,
@@ -172,6 +174,8 @@ export interface PullRequestQuery {
 export interface IssuePage {
   readonly entries: ReadonlyArray<Issue>;
   readonly cursors: IssueListCursors | undefined;
+  /** The project's services that are down, while others answered: their items are missing. */
+  readonly unanswered?: ReadonlyArray<string>;
 }
 
 /** One slice of a listing, and where the next one starts; no `cursors` when there is none. */
@@ -369,6 +373,11 @@ export class WorkflowForge extends Context.Service<
         WorkflowForgeError
       >;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
+      /** Whether the issue at an address is in the project's own team or repository. */
+      readonly owns: (issue: {
+        readonly project: string;
+        readonly url: string;
+      }) => Effect.Effect<boolean, WorkflowForgeError>;
       readonly comment: (
         issue: IssueAddress,
         body: string,
@@ -438,6 +447,32 @@ export class WorkflowForge extends Context.Service<
   }
 >()("yunoo/workflows/WorkflowForge") {}
 
+const isPullRequestUnavailable = Schema.is(PullRequestUnavailableError);
+const isIssueUnavailable = Schema.is(IssueUnavailableError);
+
+/**
+ * A call that failed. A host or tracker that is not signed in, or whose tool is missing, says so
+ * with its service, so the person is told in their language rather than in the server's words.
+ */
+const forgeFailure = (reason: string, cause: object) => {
+  const disconnected =
+    (isPullRequestUnavailable(cause) &&
+      (cause.reason === "cli-missing" || cause.reason === "cli-unauthenticated")) ||
+    (isIssueUnavailable(cause) &&
+      (cause.reason === "tool-missing" || cause.reason === "unauthenticated"));
+  const service = isPullRequestUnavailable(cause)
+    ? cause.provider
+    : isIssueUnavailable(cause)
+      ? cause.tracker
+      : undefined;
+  return new WorkflowForgeError({
+    reason,
+    cause,
+    ...(disconnected ? { trouble: "disconnected" as const } : {}),
+    ...(disconnected && service !== undefined ? { service } : {}),
+  });
+};
+
 const missing = (what: string) => () =>
   Effect.fail(
     new WorkflowForgeError({
@@ -455,6 +490,7 @@ export const unavailable = WorkflowForge.of({
     servicesOf: missing("Issues"),
     allServices: Effect.fail(new WorkflowForgeError({ reason: "No Issues here." })),
     read: missing("Issues"),
+    owns: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
     update: missing("Issues"),
@@ -488,11 +524,7 @@ export const layer = Layer.effect(
       if (!isProjectPath(project)) return ProjectId.make(project);
       const found = yield* projects
         .getByWorkspaceRoot(project)
-        .pipe(
-          Effect.mapError(
-            (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
-          ),
-        );
+        .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
       if (Option.isNone(found)) {
         return yield* new WorkflowForgeError({ reason: `No project is registered at ${project}.` });
       }
@@ -548,11 +580,7 @@ export const layer = Layer.effect(
       // An address comes from text: the project's credentials act only on its own repositories.
       const owned = yield* pullRequests
         .ownsRepository(projectId, key.host, key.repository)
-        .pipe(
-          Effect.mapError(
-            (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
-          ),
-        );
+        .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
       if (!owned) {
         return yield* new WorkflowForgeError({
           reason: `${pullRequest.url} is not in a repository of the project ${pullRequest.project}.`,
@@ -588,11 +616,7 @@ export const layer = Layer.effect(
           ...(query.cursors === undefined ? {} : { cursors: query.cursors }),
           ...(query.sort === undefined ? {} : { sort: query.sort }),
         })
-        .pipe(
-          Effect.mapError(
-            (cause) => new WorkflowForgeError({ reason: "Could not list pull requests", cause }),
-          ),
-        );
+        .pipe(Effect.mapError((cause) => forgeFailure("Could not list pull requests", cause)));
       const problem = result.errors[0];
       if (result.entries.length === 0 && problem !== undefined) {
         const provider =
@@ -633,14 +657,18 @@ export const layer = Layer.effect(
           ...(query.limit === undefined ? {} : { limit: query.limit }),
           ...(query.cursors === undefined ? {} : { cursors: query.cursors }),
         })
-        .pipe(
-          Effect.mapError(
-            (cause) => new WorkflowForgeError({ reason: "Could not list issues", cause }),
-          ),
-        );
-      // A listing answers with what it could read. One that read nothing is a failure.
+        .pipe(Effect.mapError((cause) => forgeFailure("Could not list issues", cause)));
+      // A listing answers with what it could read. It fails only when no tracker answered: a
+      // project's Linear team that has none yet is an answer, even while its repository's own
+      // GitHub issues cannot be read.
       const problem = result.errors[0];
-      if (result.entries.length === 0 && problem !== undefined) {
+      const answered = result.trackers.some(
+        (each) =>
+          !result.errors.some(
+            (error) => error.tracker === undefined || error.tracker === each.tracker,
+          ),
+      );
+      if (result.entries.length === 0 && problem !== undefined && !answered) {
         const service = problem.tracker ?? result.trackers[0]?.tracker;
         return yield* new WorkflowForgeError({
           reason: `Could not list issues: ${problem.message}`,
@@ -660,9 +688,23 @@ export const layer = Layer.effect(
           project: problem.projectTitle,
         });
       }
+      // Down, not merely never connected: an account missing holds nothing back.
+      const unanswered = [
+        ...new Set(
+          result.errors.flatMap((error) =>
+            error.tracker === undefined ||
+            error.reason === "unauthenticated" ||
+            error.reason === "missing-tool" ||
+            error.reason === "not-found"
+              ? []
+              : [error.tracker],
+          ),
+        ),
+      ];
       return {
         entries: result.entries,
         cursors: Object.keys(result.nextCursors).length === 0 ? undefined : result.nextCursors,
+        ...(unanswered.length === 0 ? {} : { unanswered }),
       };
     });
 
@@ -674,11 +716,7 @@ export const layer = Layer.effect(
       );
       const shell = yield* projects
         .getShell(projectId)
-        .pipe(
-          Effect.mapError(
-            (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
-          ),
-        );
+        .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
       const known = Option.getOrNull(shell);
       const pullRequestsOn =
         known?.repositoryIdentity?.provider ??
@@ -694,7 +732,7 @@ export const layer = Layer.effect(
         listPage: listIssuePage,
         stateNames: Effect.fn("WorkflowForge.issues.stateNames")(function* (project) {
           const failed = (cause: IssueError) =>
-            new WorkflowForgeError({ reason: "Could not read the tracker's states", cause });
+            forgeFailure("Could not read the tracker's states", cause);
           const scope = yield* issues
             .projectScope(yield* projectIdOf(project))
             .pipe(Effect.mapError(failed));
@@ -726,11 +764,7 @@ export const layer = Layer.effect(
         allServices: Effect.gen(function* () {
           const shells = yield* projects
             .listShells()
-            .pipe(
-              Effect.mapError(
-                (cause) => new WorkflowForgeError({ reason: "Could not read the projects", cause }),
-              ),
-            );
+            .pipe(Effect.mapError((cause) => forgeFailure("Could not read the projects", cause)));
           const found: Record<
             string,
             { readonly issues: string | null; readonly pullRequests: string | null }
@@ -755,7 +789,7 @@ export const layer = Layer.effect(
         }),
         labelNames: Effect.fn("WorkflowForge.issues.labelNames")(function* (project) {
           const failed = (cause: IssueError) =>
-            new WorkflowForgeError({ reason: "Could not read the tracker's labels", cause });
+            forgeFailure("Could not read the tracker's labels", cause);
           const scope = yield* issues
             .projectScope(yield* projectIdOf(project))
             .pipe(Effect.mapError(failed));
@@ -780,11 +814,7 @@ export const layer = Layer.effect(
               limit: 1,
               sort: "created",
             })
-            .pipe(
-              Effect.mapError(
-                (cause) => new WorkflowForgeError({ reason: "Could not read the tracker", cause }),
-              ),
-            );
+            .pipe(Effect.mapError((cause) => forgeFailure("Could not read the tracker", cause)));
           return (
             result.trackers.length > 0 &&
             result.trackers.every((tracker) => tracker.capabilities?.listsByCreation !== false)
@@ -794,23 +824,30 @@ export const layer = Layer.effect(
           const ref = yield* issueRef(issue);
           const detail = yield* issues
             .detail(ref)
-            .pipe(
-              Effect.mapError(
-                (cause) => new WorkflowForgeError({ reason: "Could not read the issue", cause }),
-              ),
-            );
+            .pipe(Effect.mapError((cause) => forgeFailure("Could not read the issue", cause)));
           yield* noteReference(issueReference(ref, detail));
           return detail;
+        }),
+        // Another team's issue resolves through a project that lends its account, read-only.
+        owns: Effect.fn("WorkflowForge.issues.owns")(function* (issue) {
+          const projectId = yield* projectIdOf(issue.project);
+          const resolved = yield* issues.resolveUrl(issue.url, projectId).pipe(
+            Effect.mapError(
+              (cause) =>
+                new WorkflowForgeError({
+                  reason: `Could not find the issue at ${issue.url}`,
+                  cause,
+                }),
+            ),
+          );
+          return resolved.projectId === projectId && resolved.writable;
         }),
         comment: Effect.fn("WorkflowForge.issues.comment")(function* (issue, body) {
           const ref = yield* issueRef(issue);
           yield* issues
             .comment({ ...ref, body })
             .pipe(
-              Effect.mapError(
-                (cause) =>
-                  new WorkflowForgeError({ reason: "Could not comment on the issue", cause }),
-              ),
+              Effect.mapError((cause) => forgeFailure("Could not comment on the issue", cause)),
             );
           yield* issueTouched(ref, issue);
         }),
@@ -819,10 +856,7 @@ export const layer = Layer.effect(
           yield* issues
             .setState({ ...ref, state })
             .pipe(
-              Effect.mapError(
-                (cause) =>
-                  new WorkflowForgeError({ reason: "Could not change the issue's state", cause }),
-              ),
+              Effect.mapError((cause) => forgeFailure("Could not change the issue's state", cause)),
             );
           yield* issueTouched(ref, issue);
         }),
@@ -835,11 +869,7 @@ export const layer = Layer.effect(
               ...(change.assignees === undefined ? {} : { assignees: change.assignees }),
               ...(change.priority === undefined ? {} : { priority: change.priority }),
             })
-            .pipe(
-              Effect.mapError(
-                (cause) => new WorkflowForgeError({ reason: "Could not change the issue", cause }),
-              ),
-            );
+            .pipe(Effect.mapError((cause) => forgeFailure("Could not change the issue", cause)));
           yield* issueTouched(ref, issue);
         }),
         create: Effect.fn("WorkflowForge.issues.create")(function* (input) {
@@ -863,11 +893,7 @@ export const layer = Layer.effect(
               labels: [...(input.labels ?? [])],
               assignees: [...(input.assignees ?? [])],
             })
-            .pipe(
-              Effect.mapError(
-                (cause) => new WorkflowForgeError({ reason: "Could not file the issue", cause }),
-              ),
-            );
+            .pipe(Effect.mapError((cause) => forgeFailure("Could not file the issue", cause)));
           yield* noteReference({
             ...issueReference({ ...scope, key: created.key }),
             title: input.title,
@@ -885,11 +911,7 @@ export const layer = Layer.effect(
           function* (project) {
             const result = yield* pullRequests
               .list({ projectId: yield* projectIdOf(project), state: "open", limit: 1 })
-              .pipe(
-                Effect.mapError(
-                  (cause) => new WorkflowForgeError({ reason: "Could not read the host", cause }),
-                ),
-              );
+              .pipe(Effect.mapError((cause) => forgeFailure("Could not read the host", cause)));
             return result.providers
               .filter((provider) => provider.listsByCreation !== true)
               .map((provider) => provider.host);
@@ -901,10 +923,7 @@ export const layer = Layer.effect(
           const detail = yield* pullRequests
             .detail({ ...ref, allowStale: false })
             .pipe(
-              Effect.mapError(
-                (cause) =>
-                  new WorkflowForgeError({ reason: "Could not read the pull request", cause }),
-              ),
+              Effect.mapError((cause) => forgeFailure("Could not read the pull request", cause)),
             );
           yield* pullRequestTouched(ref, detail);
           return detail;
@@ -925,7 +944,7 @@ export const layer = Layer.effect(
         comments: Effect.fn("WorkflowForge.pullRequests.comments")(function* (pullRequest) {
           const ref = yield* pullRequestRef(pullRequest);
           const failed = (cause: PullRequestService.PullRequestError) =>
-            new WorkflowForgeError({ reason: "Could not read the pull request", cause });
+            forgeFailure("Could not read the pull request", cause);
           const detail = yield* pullRequests
             .detail({ ...ref, allowStale: false })
             .pipe(Effect.mapError(failed));
@@ -937,10 +956,7 @@ export const layer = Layer.effect(
           yield* pullRequests
             .setLabels({ ...ref, labels, applied: true })
             .pipe(
-              Effect.mapError(
-                (cause) =>
-                  new WorkflowForgeError({ reason: "Could not label the pull request", cause }),
-              ),
+              Effect.mapError((cause) => forgeFailure("Could not label the pull request", cause)),
             );
           yield* pullRequestTouched(ref, seenOf(pullRequest));
         }),

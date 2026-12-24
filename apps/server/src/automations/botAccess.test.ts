@@ -35,6 +35,11 @@ const CHANGES = [
   WS_METHODS.automationsDelete,
   WS_METHODS.automationsRunNow,
   WS_METHODS.automationsAnswer,
+  WS_METHODS.automationsHook,
+  WS_METHODS.automationsRotateHook,
+  WS_METHODS.automationsSetHookKey,
+  WS_METHODS.automationsWaitForCall,
+  WS_METHODS.automationsKeepExample,
 ];
 
 const bearer = (token: string) =>

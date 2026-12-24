@@ -39,6 +39,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
   useAutomations: () => ({
     entries: [],
     environments: automations.on ? [EnvironmentId.make("mac")] : [],
+    services: new Map(),
     loaded: true,
     waiting: new Map(),
   }),

@@ -2,7 +2,9 @@ import {
   type Automation,
   AutomationConflictError,
   AutomationGraphError,
+  AutomationPausedError,
   type AutomationProblem,
+  AutomationRunError,
   type AutomationGraph,
   type AutomationListResult,
   type AutomationTryResult,
@@ -12,6 +14,7 @@ import {
   type AutomationSetEnabledInput,
   type AutomationUpdateDraftInput,
   type EnvironmentId,
+  type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
@@ -62,6 +65,11 @@ const server = vi.hoisted(() => ({
   /** The item each try and each run for real was asked on. */
   tried: [] as Array<string | undefined>,
   ran: [] as Array<string | undefined>,
+  tryFails: null as AutomationRunError | null,
+  /** The automation's newest run, as the live list and the run's own read give it. */
+  runDetail: null as WorkflowRunDetail | null,
+  /** Set, a run for real waits for it. */
+  runHeld: null as Promise<void> | null,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -81,6 +89,31 @@ const automation = (id = "a1"): Automation => ({
   services: { p: { issues: "github", pullRequests: "github" } },
 });
 
+/** Whether the server is connected yet, as the sidebar's connection says it. */
+const connection = vi.hoisted(() => ({
+  ids: ["mac" as EnvironmentId] as ReadonlyArray<EnvironmentId>,
+  listeners: new Set<() => void>(),
+  set(ids: ReadonlyArray<EnvironmentId>) {
+    this.ids = ids;
+    for (const listener of this.listeners) listener();
+  },
+}));
+
+vi.mock(import("~/state/environments"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    ...(await original()),
+    useConnectedEnvironmentIds: () =>
+      useSyncExternalStore(
+        (listener) => {
+          connection.listeners.add(listener);
+          return () => connection.listeners.delete(listener);
+        },
+        () => connection.ids,
+      ),
+  };
+});
+
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScopeDenied: () => !server.mayWrite,
@@ -91,10 +124,20 @@ vi.mock(import("~/state/query"), async (original) => {
   // The list of automations answers from `server.list`; every other query as it is.
   const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
     const view = real.useEnvironmentQuery(atom, resolve);
-    const listed = String(atom?.label?.[0] ?? "").includes("automations:list");
-    return listed && server.list !== null
-      ? { ...view, data: server.list as typeof view.data }
-      : view;
+    const label = String(atom?.label?.[0] ?? "");
+    if (label.includes("automations:list") && server.list !== null) {
+      return { ...view, data: server.list as typeof view.data };
+    }
+    if (label.includes("workflows:live") && server.runDetail !== null) {
+      return {
+        ...view,
+        data: { workflows: [], runs: [server.runDetail.run], questions: [] } as typeof view.data,
+      };
+    }
+    if (label.includes("workflows:run") && server.runDetail !== null) {
+      return { ...view, data: server.runDetail as typeof view.data };
+    }
+    return view;
   };
   return { ...real, useEnvironmentQuery };
 });
@@ -133,11 +176,21 @@ vi.mock("~/state/use-atom-command", () => ({
         return AsyncResult.success(automation());
       }
       if (command.label.endsWith(":run-now")) {
+        if (!server.enabled) {
+          return AsyncResult.failure(
+            Cause.fail(new AutomationPausedError({ id: AutomationId.make(call.input.id) })),
+          );
+        }
+        if (call.input.version !== server.version) {
+          return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "version" })));
+        }
         server.ran.push(call.input.item);
+        await server.runHeld;
         return AsyncResult.success({});
       }
       if (command.label.endsWith(":try")) {
         server.tried.push(call.input.item);
+        if (server.tryFails !== null) return AsyncResult.failure(Cause.fail(server.tryFails));
         return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
       if (command.label.endsWith(":delete")) {
@@ -200,7 +253,7 @@ const pathOf = (screen: Screen) => screen.router?.state.location.pathname;
 const addNotify = async () => {
   const adds = page.getByRole("button", { name: /^Add a step/ });
   await userEvent.click(adds.last());
-  await userEvent.click(page.getByRole("button", { name: "Notify me" }));
+  await userEvent.click(page.getByRole("button", { name: "Notify me in Yunoo" }));
 };
 
 const freshServer = () => {
@@ -225,6 +278,10 @@ const freshServer = () => {
   server.deletedIds = [];
   server.tried = [];
   server.ran = [];
+  server.runHeld = null;
+  server.runDetail = null;
+  server.tryFails = null;
+  connection.ids = ["mac" as EnvironmentId];
 };
 
 /** The app's confirm dialog, answered "stay" each time: what it was asked, in order. */
@@ -421,7 +478,7 @@ it("takes a step out with Delete only from the canvas, and says so with the focu
   freshServer();
   await using screen = await render(editor());
   await addNotify();
-  await expect.element(page.getByText("“Notify me” added")).toBeInTheDocument();
+  await expect.element(page.getByText("“Notify me in Yunoo” added")).toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toHaveFocus();
   // From the panel, the key is not the canvas's: the step stays.
   (screen.getByRole("button", { name: "Close" }).element() as HTMLElement).focus();
@@ -717,7 +774,9 @@ it("refused, keeps a step just added marked until it is set", async () => {
   await addNotify();
   await expect
     .element(
-      screen.getByRole("button", { name: /^Notify me In your inbox Something is missing/ }).first(),
+      screen
+        .getByRole("button", { name: /^Notify me Message in your inbox Something is missing/ })
+        .first(),
     )
     .toBeVisible();
 });
@@ -949,12 +1008,351 @@ it("does it for real on the issue tried, after naming it and each write", async 
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
   server.published = server.graph;
   server.version = 1;
+  server.enabled = true;
   server.trial = twoIssues;
   using host = confirmHost(true);
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
   await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
   await vi.waitFor(() => expect(server.ran).toEqual([twoIssues.url]));
-  expect(host.asked[0]?.split("\n")[0]).toBe("It will really write on VEL-52:");
+  expect(host.asked[0]?.split("\n").slice(0, 2)).toEqual([
+    "Do it for real?",
+    "It will really write on VEL-52:",
+  ]);
   expect(host.asked[0]).toContain("Hi, about Paid twice");
+});
+
+it("opened from its address before its server is connected, reads it once connected", async () => {
+  freshServer();
+  connection.ids = [];
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("This automation could not be read."))
+    .not.toBeInTheDocument();
+  expect(server.readCount).toBe(0);
+  connection.set(["mac" as EnvironmentId]);
+  await expect.element(screen.getByRole("button", { name: "Try", exact: true })).toBeVisible();
+  expect(server.readCount).toBe(1);
+});
+
+it("does it for real once on a double click, and stays off while it sends", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = twoIssues;
+  const slow = Promise.withResolvers<void>();
+  server.runHeld = slow.promise;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.dblClick(screen.getByRole("button", { name: "Do it for real" }));
+  await expect.element(screen.getByRole("button", { name: "Do it for real" })).toBeDisabled();
+  slow.resolve();
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked).toHaveLength(1);
+});
+
+it("does nothing for real while paused, and says so", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.trial = twoIssues;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await expect
+    .element(screen.getByText("It is paused: turn it on, then do it for real."))
+    .toBeVisible();
+  expect(host.asked).toEqual([]);
+  expect(server.ran).toEqual([]);
+});
+
+it("does nothing for real while a step is still to set up, and says so", async () => {
+  freshServer();
+  server.graph = onIssue([
+    { id: "file", title: "", type: "issue", project: "p" } as AutomationGraph["steps"][number],
+  ]);
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = twoIssues;
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await expect
+    .element(screen.getByText("A step is still to set up: nothing was run."))
+    .toBeVisible();
+  expect(server.ran).toEqual([]);
+});
+
+it("does nothing for real once another window published again, and says so", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = twoIssues;
+  using _host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  server.version = 2;
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await expect
+    .element(
+      screen.getByText(
+        "It was published again in another window: nothing was written. Reload it, then try again.",
+      ),
+    )
+    .toBeVisible();
+  expect(server.ran).toEqual([]);
+});
+
+const ranOn = (endedAt: string | null): WorkflowRunDetail => {
+  const subject = {
+    kind: "issue",
+    key: '["linear","linear.app","vel","VEL-52"]',
+    address: {},
+    title: "Paid twice",
+    url: "https://linear.app/t/issue/VEL-52",
+  };
+  const step = (name: string, status: "running" | "completed") => ({
+    name,
+    kind: "step" as const,
+    status,
+    attempts: 1,
+    detail: null,
+    threadId: null,
+    environmentId: null,
+    result: null,
+    said: null,
+    startedAt: "2026-12-24T11:57:00.000Z",
+    endedAt: status === "running" ? null : "2026-12-24T11:57:01.000Z",
+  });
+  return {
+    run: {
+      runId: "run-1",
+      workflow: "automation:a1",
+      version: 1,
+      title: "",
+      status: endedAt === null ? "running" : "completed",
+      detail: null,
+      result: null,
+      pauses: 0,
+      retired: false,
+      resumesAt: null,
+      parentRunId: null,
+      parentStep: null,
+      subject,
+      startedAt: "2026-12-24T11:57:00.000Z",
+      updatedAt: "2026-12-24T11:57:01.000Z",
+      endedAt,
+    },
+    steps: [
+      step("tell", "completed"),
+      step("say/comment", endedAt === null ? "running" : "completed"),
+    ],
+    references: [{ ...subject, state: null, steps: ["say/comment"], origin: "trigger" }],
+  };
+};
+
+const toldAndSaid = () =>
+  onIssue([
+    {
+      id: "tell",
+      title: "Linear qui commente le ticket",
+      type: "notify",
+      message: [{ text: "Hi" }],
+    },
+    {
+      id: "say",
+      title: "",
+      type: "issue",
+      action: "comment",
+      project: "p",
+      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      body: [{ text: "Seen" }],
+    },
+  ]);
+
+it("says at the top where its last run ran and what each step did, with links", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.runDetail = ranOn("2026-12-24T11:57:01.000Z");
+  // A moment after it ended, on a fixed clock.
+  vi.setSystemTime(new Date("2026-12-24T11:57:20.000Z"));
+  using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
+  await expect.element(screen.getByText("Comments on VEL-52")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open", exact: true }))
+    .toHaveAttribute("href", "https://linear.app/t/issue/VEL-52");
+  await expect.element(screen.getByRole("link", { name: "Open the inbox" })).toBeVisible();
+});
+
+it("says a run is going on while it does", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.runDetail = ranOn(null);
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Running on VEL-52…")).toBeVisible();
+});
+
+it("keeps under a step's chosen name what it really does and where", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByRole("button", { name: /^Linear qui commente le ticket Message in your inbox/ }),
+    )
+    .toBeVisible();
+});
+
+it("says in the confirmation what each step does, on which item", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = {
+    ...twoIssues,
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "tell", outcome: "held", text: "Hi" },
+      { step: "say", outcome: "held", text: "Seen" },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]).toContain("• Message in your inbox: Hi");
+  expect(host.asked[0]).toContain("• Comments on VEL-52: Seen");
+});
+
+it("shows an example of a message, and inserts an info from a button under the field", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [] }]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }).first());
+  await expect
+    .element(screen.getByRole("textbox", { name: "The message" }))
+    .toHaveAttribute("aria-placeholder", "A new issue to look at");
+  await expect.element(screen.getByText("A new issue to look at")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Insert an info" })).toBeVisible();
+  await expect
+    .element(
+      screen.getByText("The message arrives in your inbox, in Yunoo. It is sent nowhere else."),
+    )
+    .toBeVisible();
+});
+
+it("says Add a step under the last step", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Add a step", { exact: true })).toBeVisible();
+});
+
+it("says why a try could not be made: which service, and what to do", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.tryFails = new AutomationRunError({
+    problem: "Could not list issues: Linear authentication is unavailable.",
+    trouble: "disconnected",
+    service: "linear",
+  });
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect
+    .element(
+      screen.getByText(
+        "The try could not read Linear: it is not connected. Connect it, then try again.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect" })).toBeVisible();
+});
+
+it("says a run waits for the owner's answer while it does", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  const going = ranOn(null);
+  server.runDetail = { ...going, run: { ...going.run, status: "waiting" } };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Waiting for your answer about VEL-52")).toBeVisible();
+});
+
+it("names what started a run from its trigger's item when the run declares none", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  const { subject: _subject, ...run } = ran.run;
+  server.runDetail = { ...ran, run };
+  vi.setSystemTime(new Date("2026-12-24T11:57:20.000Z"));
+  using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
+});
+
+it("on but blind to what it watches, says which service is not connected and offers to connect it", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.list = {
+    automations: [
+      {
+        id: AutomationId.make("a1"),
+        name: "Rapport du lundi",
+        enabled: true,
+        publishedVersion: 1,
+        createdAt: "2026-12-20T09:00:00.000Z",
+        updatedAt: "2026-12-20T09:00:00.000Z",
+        problem: "disconnected",
+        triggerService: "github",
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("GitHub is not connected: it cannot see what it watches."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect" })).toBeVisible();
+});
+
+it("started by hand and on, runs from its own button after the same confirmation", async () => {
+  freshServer();
+  server.graph = {
+    trigger: { type: "manual" },
+    steps: [{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }],
+    links: [{ from: "trigger", to: "tell" }],
+  };
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = { on: null, steps: [{ step: "tell", outcome: "held", text: "Hi" }] };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await vi.waitFor(() => expect(server.ran).toEqual([undefined]));
+  expect(host.asked[0]).toContain("• Message in your inbox: Hi");
 });

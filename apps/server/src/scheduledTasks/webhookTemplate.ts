@@ -18,6 +18,8 @@ const CREDENTIAL_NAME =
   /^(authorization|proxy-authorization|cookie|set-cookie)$|token|secret|signature|key|password|auth|credential|hmac|jwt|assertion/i;
 const REDACTED = "[redacted]";
 
+export const isCredentialName = (name: string) => CREDENTIAL_NAME.test(name);
+
 export function redactHeaders(headers: Readonly<Record<string, string>>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(headers).map(([name, value]) => [
@@ -61,7 +63,12 @@ function paramsObject(params: URLSearchParams): Record<string, string> {
   return Object.fromEntries(first);
 }
 
-function parseBody(request: WebhookRequest): unknown {
+/** Its query, each name with its first value, those of credentials redacted. */
+export const webhookQuery = (query: string): Record<string, string> =>
+  paramsObject(parseParams(redactQuery(query)));
+
+/** The body as a form or JSON says it, undefined for any other. */
+export function parseWebhookBody(request: Pick<WebhookRequest, "headers" | "bodyText">): unknown {
   const mediaType = (request.headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase();
   if (mediaType === "application/x-www-form-urlencoded") {
     return paramsObject(parseParams(request.bodyText));
@@ -135,7 +142,7 @@ export function webhookExpressionResolver(
   request: WebhookRequest,
 ): (expression: string) => unknown {
   let body: { parsed: unknown } | undefined;
-  const parsedBody = () => (body ??= { parsed: parseBody(request) }).parsed;
+  const parsedBody = () => (body ??= { parsed: parseWebhookBody(request) }).parsed;
 
   return (expression) => {
     const [root, ...segments] = expression.split(".");
@@ -151,7 +158,7 @@ export function webhookExpressionResolver(
       }
       case "query": {
         if (segments.length === 0) {
-          return paramsObject(parseParams(redactQuery(request.query)));
+          return webhookQuery(request.query);
         }
         return parseParams(request.query).get(segments.join(".")) ?? undefined;
       }
