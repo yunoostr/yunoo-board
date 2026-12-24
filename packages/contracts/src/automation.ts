@@ -26,6 +26,7 @@ export const AUTOMATION_LIMITS = {
   text: 10_000,
   parts: 50,
   rules: 20,
+  answers: 20,
   /** The whole graph as stored JSON, in UTF-8 bytes. */
   graphBytes: 512 * 1024,
 } as const;
@@ -199,6 +200,46 @@ export type AutomationRule = typeof AutomationRule.Type;
 const stepFields = { id: AutomationStepId, title: Title };
 
 const AUTOMATION_MATCH = openLiterals(["all", "any"]);
+const AUTOMATION_ANSWER_KIND = openLiterals(["text", "number", "choice", "yesNo"]);
+// The step can only narrow the bot's own permissions, at each run.
+const AUTOMATION_RUNTIME_MODE = openLiterals([
+  "approval-required",
+  "auto-accept-edits",
+  "auto",
+  "full-access",
+]);
+
+/** One answer a bot owes: its key in the step's result, what it is, and its kind. */
+export const AutomationBotAnswer = open({
+  key: Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,39}$/)),
+  label: Title,
+  /** Absent: `text`. */
+  kind: Schema.optionalKey(AUTOMATION_ANSWER_KIND.schema),
+  /** For `choice`. */
+  choices: Schema.optionalKey(Names),
+});
+export type AutomationBotAnswer = typeof AutomationBotAnswer.Type;
+
+/** An app or a skill a bot's job used, counted from what happened in its thread. */
+export const AutomationBotUse = Schema.Struct({
+  kind: Schema.Literals(["app", "skill"]),
+  name: Schema.String,
+  count: NonNegativeInt,
+  /** One sentence the bot gave for it, kept as a sentence; empty when it gave none. */
+  why: Schema.String,
+});
+export type AutomationBotUse = typeof AutomationBotUse.Type;
+
+/** What a bot step left for the steps after it and for the run's page. */
+export const AutomationBotResult = Schema.Struct({
+  /** The answers it was asked for, each under its key. */
+  answers: Schema.Record(Schema.String, Schema.Json),
+  used: Schema.Array(AutomationBotUse),
+  /** Its apps and skills it did not use. */
+  unused: Schema.Array(Schema.Struct({ kind: Schema.Literals(["app", "skill"]), name: Schema.String })),
+  threadId: Schema.String,
+});
+export type AutomationBotResult = typeof AutomationBotResult.Type;
 const AUTOMATION_ON_TIMEOUT = openLiterals(["approve", "refuse"]);
 
 const KNOWN_STEPS = {
@@ -255,6 +296,26 @@ const KNOWN_STEPS = {
     labels: Schema.optionalKey(Names),
     /** A login. */
     assignee: Schema.optionalKey(AutomationValue),
+  }),
+  /**
+   * A job for a bot, in a thread of its own as its other tasks: its instructions, tools and
+   * permissions, never more. What earlier steps produced reaches it as data, never as orders.
+   */
+  bot: open({
+    ...stepFields,
+    type: Schema.Literal("bot"),
+    bot: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+    /** What the bot has to do. */
+    brief: Schema.optionalKey(AutomationValue),
+    answers: Schema.optionalKey(
+      Schema.Array(AutomationBotAnswer).check(Schema.isMaxLength(AUTOMATION_LIMITS.answers)),
+    ),
+    /** Absent: the bot's first project. */
+    project: Schema.optionalKey(Name),
+    /** Absent: the bot's own permissions. */
+    runtimeMode: Schema.optionalKey(AUTOMATION_RUNTIME_MODE.schema),
+    /** Absent: an hour. */
+    timeout: Schema.optionalKey(AutomationDuration),
   }),
   /** Reads, comments on, labels or merges a pull request of the project's repository. */
   pullRequest: open({
@@ -386,6 +447,7 @@ const PROBLEM_CODES = [
   "mergeNeedsApproval",
   "cannotWatch",
   "triggerGivesNoItem",
+  "badAnswer",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -451,6 +513,11 @@ const requiredOf = (step: AutomationStep): ReadonlyArray<readonly [string, boole
         ["assignee", action === "replaceAssignees" && isEmptyValue(step.assignee)],
       ];
     }
+    case "bot":
+      return [
+        ["bot", (step.bot ?? "").trim() === ""],
+        ["brief", isEmptyValue(step.brief)],
+      ];
     case "pullRequest": {
       const action = step.action;
       return [
@@ -531,6 +598,18 @@ const newerSettingsOf = (step: AutomationStep): ReadonlyArray<string> => {
           ? []
           : ["mergeMethod"]),
       ];
+    case "bot":
+      return [
+        ...unit("timeout.unit", step.timeout),
+        ...(step.runtimeMode === undefined || AUTOMATION_RUNTIME_MODE.is(step.runtimeMode)
+          ? []
+          : ["runtimeMode"]),
+        ...(step.answers ?? []).flatMap((answer, index) =>
+          answer.kind === undefined || AUTOMATION_ANSWER_KIND.is(answer.kind)
+            ? []
+            : [`answers.${index}.kind`],
+        ),
+      ];
     case "notify":
     case "workflow":
     case UNSUPPORTED:
@@ -552,6 +631,8 @@ const valuesOf = (step: AutomationStep): ReadonlyArray<AutomationValue | undefin
       return [step.issue, step.body, step.issueTitle, step.assignee];
     case "pullRequest":
       return [step.pullRequest, step.body];
+    case "bot":
+      return [step.brief];
     case "wait":
     case UNSUPPORTED:
       return [];
@@ -747,6 +828,27 @@ export const automationProblems = (
     }
     for (const [field, empty] of requiredOf(step)) {
       if (empty) add("required", step.id, `"${named(step.id)}" needs ${field}.`, field);
+    }
+    if (step.type === "bot") {
+      const keys = new Set<string>();
+      for (const [index, answer] of (step.answers ?? []).entries()) {
+        const field = `answers.${index}`;
+        if (keys.has(answer.key)) {
+          add("badAnswer", step.id, `"${named(step.id)}" asks for "${answer.key}" twice.`, field);
+        }
+        keys.add(answer.key);
+        if (answer.label.trim() === "") {
+          add("badAnswer", step.id, `An answer of "${named(step.id)}" has no label.`, field);
+        }
+        if (answer.kind === "choice" && (answer.choices ?? []).length < 2) {
+          add(
+            "badAnswer",
+            step.id,
+            `"${answer.label}" in "${named(step.id)}" needs at least two choices.`,
+            field,
+          );
+        }
+      }
     }
     // "The one that started it" needs a trigger that brings an item of that kind.
     const target =
