@@ -670,7 +670,18 @@ it.effect(
   "a request to approve withholds what it names, and what it approves uses the real text",
   () => {
     const tracker = tracked();
-    tracker.can.states = ["Triage", SECRET];
+    const { issues } = tracker.service;
+    const forge = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...issues,
+        read: (address) =>
+          Effect.map(issues.read(address), (detail) => ({
+            ...detail,
+            states: [...detail.states, { name: SECRET, category: "open" as const }],
+          })),
+      },
+    });
     return withAutomation(
       {
         trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
@@ -695,7 +706,7 @@ it.effect(
           { from: "next", to: "study" },
         ],
       },
-      tracker.service,
+      forge,
       Effect.fnUntraced(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
