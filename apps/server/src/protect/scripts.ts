@@ -241,7 +241,11 @@ const COUNT_COPY = `count_copy() {
   stashes=0
   as_bots git -C "$copy" rev-parse -q --verify refs/stash >/dev/null 2>&1
   case $? in
-    0) out=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null) || bad=1; stashes=$(lines "$out") ;;
+    0)
+      out=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null) || bad=1
+      stashes=$(lines "$out")
+      [ "$stashes" -gt 0 ] || stashes=1
+      ;;
     1) ;;
     *) bad=1 ;;
   esac

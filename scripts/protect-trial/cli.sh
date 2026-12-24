@@ -96,6 +96,14 @@ runuser -u yunoo-bots -- sh -c "git init -q /tmp/bot-up && git -C /tmp/bot-up co
 as_shell "mkdir /tmp/bot-up/owners"
 check "a folder of the owner's inside a repository the bots made is opened as the bots" "ran git '/tmp/bot-up/owners status --porcelain' || { echo \"  ran as: \$(cat /tmp/who/* 2>/dev/null | sort -u | tr '\n' ' ')\"; false; }"
 rm -rf /tmp/bot-up
+# Same with a bare repository the bots made, which git would take for a repository: Yunoo's own
+# git refuses a bare repository it only finds (safe.bareRepository), as either account.
+runuser -u yunoo-bots -- sh -c "git init -q --bare /tmp/bot-bare.git && git -C /tmp/bot-bare.git config core.fsmonitor /tmp/who-hook && chmod 1777 /tmp/bot-bare.git"
+as_shell "mkdir /tmp/bot-bare.git/owners"
+rm -f /tmp/who/*
+out=$(server git '/tmp/bot-bare.git/owners status')
+check "a bare repository the bots made around a folder of the owner's runs nothing as the owner" "printf '%s' \"\$out\" | grep -q 'cannot use bare repository' && ! cat /tmp/who/* 2>/dev/null | grep -qx trialowner"
+rm -rf /tmp/bot-bare.git
 # A bot's task end to end, as the server starts it: copy, worktree, then the agent as the bots,
 # in that worktree, with none of the owner's variables; its change shows in a diff Yunoo runs.
 repo2=/home/trialowner/repo2
@@ -124,4 +132,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 23 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 23 checks passed"; exit 1; fi
+if [ "$passed" -eq 24 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 24 checks passed"; exit 1; fi
