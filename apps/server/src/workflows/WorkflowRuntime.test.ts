@@ -596,7 +596,7 @@ it.effect("leaves no run behind that starts while its version is being replaced"
       const start = yield* workflows
         .start("beside", {}, { idempotencyKey: "during", version: 1 })
         .pipe(Effect.result, Effect.forkScoped);
-      yield* Effect.raceFirst(Fiber.await(start), Effect.sleep("1 minute"));
+      yield* Effect.timeoutOption(Fiber.await(start), "1 minute");
       reading.held = false;
       yield* Deferred.succeed(taken, undefined);
       // Turned down, it stored nothing, and who started it knows.
