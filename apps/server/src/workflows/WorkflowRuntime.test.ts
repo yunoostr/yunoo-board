@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
+import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -55,6 +56,7 @@ const setup = Effect.fn("setup")(function* (
   engine?: (definitions: ReadonlyArray<WorkflowDefinition>) => Layer.Layer<Workflows.Workflows>,
   agents?: WorkflowAgents["Service"],
   store?: typeof WorkflowStore.layer,
+  more?: WorkflowRuntime.MoreDefinitions,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -93,6 +95,7 @@ const setup = Effect.fn("setup")(function* (
     ),
     directory,
     Effect.succeed(true),
+    more,
   ).pipe(Effect.provideService(FileSystem.FileSystem, wrap(fileSystem, folder)));
   return { fileSystem, at, directory, made, runtime: Layer.effectContext(made) };
 });
@@ -451,6 +454,41 @@ it.effect("a change held back by a run goes in once that run ends, with no furth
         (yield* definitions.read).files.map((file) => file.workflows),
         [["greet@1"]],
       );
+    }).pipe(
+      Effect.provide(runtime),
+      Effect.scoped,
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a watcher follows on when definitions beside the files change", () =>
+  Effect.gen(function* () {
+    const changes = yield* Queue.unbounded<void>();
+    let turnedOn = false;
+    const { runtime } = yield* setup(undefined, undefined, undefined, undefined, {
+      files: true,
+      definitions: (files) =>
+        Effect.sync(() => (turnedOn ? files.map((file) => ({ ...file, name: "beside" })) : [])),
+      owns: (workflow) => workflow === "beside",
+      changes: Stream.fromQueue(changes),
+    });
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const started = yield* Deferred.make<void>();
+      const seen = yield* Workflows.wholeLists(workflows.watch).pipe(
+        Stream.tap(() => Deferred.succeed(started, undefined)),
+        Stream.filter((snapshot) => snapshot.runs.some((run) => run.workflow === "beside")),
+        Stream.runHead,
+        Effect.forkScoped,
+      );
+      yield* Deferred.await(started);
+      turnedOn = true;
+      yield* Queue.offer(changes, undefined);
+      yield* workflows
+        .start("beside", {}, { idempotencyKey: "b" })
+        .pipe(Effect.retry(Schedule.spaced("1 second")));
+      assert.isTrue(Option.isSome(yield* Fiber.join(seen)));
     }).pipe(
       Effect.provide(runtime),
       Effect.scoped,

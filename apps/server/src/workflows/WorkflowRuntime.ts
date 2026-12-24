@@ -682,6 +682,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
             yield* withMore(gathered(good).flatMap((file) => file.definitions)),
           );
           if (failed !== null) yield* Effect.logWarning(failed);
+          yield* report;
         }),
       ),
     ),
