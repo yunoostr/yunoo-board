@@ -618,7 +618,10 @@ export const layerWithOptions = (
           readonly threadId: ThreadId;
           readonly providerSessionId: ProviderSessionOpenError["providerSessionId"];
           readonly modelSelection: { readonly instanceId: ProviderSessionOpenError["instanceId"] };
-          readonly runtimePolicy: { readonly botThread?: true | undefined };
+          readonly runtimePolicy: {
+            readonly botThread?: true | undefined;
+            readonly cwd?: string | null;
+          };
         },
         driver: string,
       ) {
@@ -629,6 +632,7 @@ export const layerWithOptions = (
             providerSessionId: input.providerSessionId,
             botThread: input.runtimePolicy.botThread === true,
             driver,
+            cwd: input.runtimePolicy.cwd ?? null,
           })
           .pipe(
             Effect.mapError(

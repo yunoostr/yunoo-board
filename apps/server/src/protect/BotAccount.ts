@@ -17,6 +17,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
+import { opensBotsFolder } from "./botsCommand.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
   BOT_FILE_ARG,
@@ -92,6 +93,8 @@ export class BotAccount extends Context.Service<
       readonly providerSessionId: string;
       readonly botThread: boolean;
       readonly driver: string;
+      /** The thread's folder: under protection, a bot's must be one of the bots'. */
+      readonly cwd?: string | null;
     }) => Effect.Effect<void, BotAccountError>;
     /** Whether the thread's agent must start under the bots' account. */
     readonly bound: (threadId: string) => boolean;
@@ -214,6 +217,10 @@ export interface BotCopy {
   /** The push address lost a user name, password or parameters on its way to the copy. */
   readonly addressCleaned: boolean;
 }
+
+/** Why a protected bot's thread opened in a folder of the owner's doesn't start. */
+export const ownersFolderRefusal = (folder: string) =>
+  `With protection, a bot works only in its own copy of the project. This thread is open in your folder ${folder}: the bot didn't start.`;
 
 export const copyPath = (projectId: string) =>
   `${BOTS_WORK}/${projectId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 48)}-${NodeCrypto.createHash("sha256").update(projectId).digest("hex").slice(0, 12)}.git`;
@@ -545,6 +552,7 @@ export const make = Effect.gen(function* () {
       providerSessionId,
       botThread,
       driver,
+      cwd,
     }) {
       const state = !botThread || platform !== "linux" ? Option.none() : yield* readState;
       if (Option.isNone(state)) {
@@ -556,6 +564,16 @@ export const make = Effect.gen(function* () {
           reason:
             "Protection is on: bots run under their own account on Claude Code and Codex only, for now.",
         });
+      }
+      // The owner's folders are closed to the bots: a bot's thread opened in one can't work there.
+      if (
+        cwd != null &&
+        !(yield* opensBotsFolder({ command: "git", args: [], cwd }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+        ))
+      ) {
+        return yield* new BotAccountError({ reason: ownersFolderRefusal(cwd) });
       }
       const check = yield* runner
         .run({

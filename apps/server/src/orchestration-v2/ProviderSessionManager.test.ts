@@ -5749,7 +5749,8 @@ it.effect("keeps a thread's account when a session it left closes later, both wa
           threadId,
           asBots,
         });
-      const botPolicy = { ...runtimePolicy, botThread: true as const };
+      // No folder: whether a bot's folder is the bots' is BotAccount.test.ts's to check.
+      const botPolicy = { ...runtimePolicy, cwd: null, botThread: true as const };
       const open = (providerSessionId: ProviderSessionId) =>
         manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy: botPolicy });
 

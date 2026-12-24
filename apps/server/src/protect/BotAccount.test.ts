@@ -225,6 +225,50 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     assert.match(BotAccount.copyPath("p1"), /^\/var\/lib\/yunoo-bots\/work\/p1-[0-9a-f]{12}\.git$/);
   });
 
+  it.effect("starts a protected bot only in a folder of the bots', and says why otherwise", () =>
+    Effect.gen(function* () {
+      sudoWorks = true;
+      const account = yield* BotAccount.BotAccount;
+      const prepare = (threadId: string, cwd: string) =>
+        account
+          .prepare({
+            threadId,
+            providerSessionId: `session-${threadId}`,
+            botThread: true,
+            driver: "claudeAgent",
+            cwd,
+          })
+          .pipe(Effect.match({ onSuccess: () => "started", onFailure: (error) => error.reason }));
+      const owners = process.cwd();
+      // A bot's main thread, a worktree of the owner's it was given back, and a thread made
+      // before protection was on all open in a folder of the owner's.
+      for (const thread of ["main-thread", "reused-owners", "before-activation"]) {
+        assert.strictEqual(yield* prepare(thread, owners), BotAccount.ownersFolderRefusal(owners));
+        assert.isFalse(account.bound(thread));
+      }
+      // A worktree of the bots' copy given back keeps working.
+      assert.strictEqual(
+        yield* prepare("reused-bots", "/var/lib/yunoo-bots/work/p1-abc-tasks/t1"),
+        "started",
+      );
+      assert.isTrue(account.bound("reused-bots"));
+    }).pipe(Effect.provide(layer(true))),
+  );
+
+  it.effect("leaves a bot's thread where it is with protection off", () =>
+    Effect.gen(function* () {
+      const account = yield* BotAccount.BotAccount;
+      yield* account.prepare({
+        threadId: "off",
+        providerSessionId: "session-off",
+        botThread: true,
+        driver: "claudeAgent",
+        cwd: process.cwd(),
+      });
+      assert.isFalse(account.bound("off"));
+    }).pipe(Effect.provide(layer(false))),
+  );
+
   it.effect("knows each live session's account, and never drops a protected one early", () =>
     Effect.gen(function* () {
       const account = yield* BotAccount.BotAccount;
