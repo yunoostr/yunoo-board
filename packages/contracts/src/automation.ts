@@ -1370,6 +1370,36 @@ export const AutomationMergePin = Schema.Struct({
 });
 export type AutomationMergePin = typeof AutomationMergePin.Type;
 
+/** One thing an approval does to an issue once it is given. */
+export const AutomationInboxChange = Schema.Struct({
+  /** An issue step's action, such as `setState`. Read as text: a newer server may add one. */
+  action: Schema.String,
+  /** The state, priority, labels or account it sets; absent for a comment, or while unknown. */
+  value: Schema.optionalKey(Schema.String),
+  /** It goes by what a later step gives, and may come to nothing. */
+  unsure: Schema.optionalKey(Schema.Literal(true)),
+});
+export type AutomationInboxChange = typeof AutomationInboxChange.Type;
+
+/** An issue an approval changes, as it was when the owner was asked. */
+export const AutomationInboxIssue = Schema.Struct({
+  /** By kind: `linear`, `github`. */
+  tracker: Schema.String,
+  /** Such as "VEL-55". */
+  name: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  changes: Schema.Array(AutomationInboxChange),
+});
+export type AutomationInboxIssue = typeof AutomationInboxIssue.Type;
+
+/** The last bot that worked before an approval, and the linked machine it lives on. */
+export const AutomationInboxBot = Schema.Struct({
+  id: Schema.String,
+  environment: Schema.optionalKey(Schema.String),
+});
+export type AutomationInboxBot = typeof AutomationInboxBot.Type;
+
 export const AutomationInboxApproval = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("approval"),
@@ -1383,6 +1413,11 @@ export const AutomationInboxApproval = Schema.Struct({
   /** The pull requests an approval lets merge, each at the commit the owner sees. */
   merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
   about: Schema.optionalKey(AutomationInboxAbout),
+  bot: Schema.optionalKey(AutomationInboxBot),
+  /** The issues it changes, those known when the owner was asked. */
+  issues: Schema.optionalKey(Schema.Array(AutomationInboxIssue)),
+  /** Issues may change further, by what comes after it. */
+  mayChangeMore: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /**

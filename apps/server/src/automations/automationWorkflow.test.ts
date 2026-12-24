@@ -1266,6 +1266,174 @@ const botGraph: AutomationGraph = {
   ],
 };
 
+/** The approval a run of `graph` opens, with what the bot answered before it. */
+const askedBy = Effect.fnUntraced(function* (
+  graph: AutomationGraph,
+  tracker = fakeTracker(),
+  answers: Record<string, Schema.Json> = {},
+) {
+  const { boot, storage } = yield* harness(tracker.service, fakeBots([answers]).layer);
+  const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+  return yield* boot(
+    Effect.gen(function* () {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      yield* runs.runNow({ id }, "test");
+      const list = yield* inboxWhen((each) => each.items.some((item) => item.kind === "approval"));
+      const asked = list.items.find((item) => item.kind === "approval");
+      return asked?.kind === "approval" ? asked : assert.fail("No approval was asked.");
+    }),
+  );
+});
+
+const act = (
+  id: string,
+  issue: AutomationValue,
+  extra: Partial<Extract<AutomationGraph["steps"][number], { readonly type: "issue" }>>,
+) => ({ id, title: "", type: "issue" as const, project: "project-1", issue, ...extra });
+
+const duplicates = (steps: AutomationGraph["steps"], links: AutomationGraph["links"]) => ({
+  trigger: { type: "manual" as const },
+  steps: [
+    {
+      id: "study",
+      title: "",
+      type: "bot" as const,
+      bot: "hugo",
+      environment: "mac",
+      brief: text("Find its twin"),
+      answers: [
+        { key: "twin", label: "Its twin", kind: "text" as const },
+        { key: "say", label: "What to say", kind: "text" as const, mayBeEmpty: true },
+      ],
+    },
+    { id: "ok", title: "", type: "approval" as const, question: text("Close it?") },
+    ...steps,
+  ],
+  links: [{ from: "trigger", to: "study" }, { from: "study", to: "ok" }, ...links],
+});
+const twinOf = [{ ref: { step: "study", path: ["answers", "twin"] } }];
+
+it.effect("an approval names the bot before it and the issues it changes", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const [first, second] = ["41", "55"].map((key) =>
+      issueOf({ key, createdAt: "2026-12-20T09:00:00Z", title: `Title ${key}` }),
+    );
+    tracker.issues.push(first!, second!);
+    const graph = duplicates(
+      [
+        act("close", twinOf, { action: "setState", state: "Done" }),
+        act("tell", twinOf, { action: "comment", body: text("A twin") }),
+        act("quiet", twinOf, {
+          action: "comment",
+          body: [{ ref: { step: "study", path: ["answers", "say"] } }],
+        }),
+        act("sort", text(first!.url), { action: "replaceLabels", labels: ["Bug", "iOS"] }),
+        act("kept", text(first!.url), { action: "comment", body: text("Not this one") }),
+      ],
+      [
+        { from: "ok", to: "close", branch: "yes" },
+        { from: "close", to: "tell" },
+        { from: "tell", to: "quiet" },
+        { from: "quiet", to: "sort" },
+        { from: "ok", to: "kept", branch: "no" },
+      ],
+    );
+    const asked = yield* askedBy(graph, tracker, { twin: second!.url, say: null });
+    assert.deepStrictEqual(asked.bot, { id: "hugo", environment: "mac" });
+    assert.deepStrictEqual(asked.issues, [
+      {
+        tracker: "linear",
+        name: "VEL-55",
+        title: "Title 55",
+        url: second!.url,
+        changes: [{ action: "setState", value: "Done" }, { action: "comment" }],
+      },
+      {
+        tracker: "linear",
+        name: "VEL-41",
+        title: "Title 41",
+        url: first!.url,
+        changes: [{ action: "replaceLabels", value: "Bug, iOS" }],
+      },
+    ]);
+    assert.isUndefined(asked.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval holds for sure nothing that goes by what comes after it", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "55", createdAt: "2026-12-20T09:00:00Z", title: "Title 55" });
+    tracker.issues.push(shown);
+    const read = act("read", text(shown.url), { action: "read" });
+    const after = (path: string) => [{ ref: { step: "read", path: [path] } }];
+    const graph = (steps: AutomationGraph["steps"], links: AutomationGraph["links"]) => ({
+      trigger: { type: "manual" as const },
+      steps: [
+        { id: "ok", title: "", type: "approval" as const, question: text("Go on?") },
+        read,
+        ...steps,
+      ],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: "read", branch: "yes" as const },
+        ...links,
+      ],
+    });
+    const unsure = yield* askedBy(
+      graph(
+        [
+          act("tell", text(shown.url), { action: "comment", body: after("title") }),
+          act("other", after("url"), { action: "setState", state: "Done" }),
+        ],
+        [
+          { from: "read", to: "tell" },
+          { from: "tell", to: "other" },
+        ],
+      ),
+      tracker,
+    );
+    assert.isUndefined(unsure.bot);
+    assert.deepStrictEqual(
+      unsure.issues?.map((issue) => issue.changes),
+      [[{ action: "comment", unsure: true }]],
+    );
+    assert.isTrue(unsure.mayChangeMore);
+
+    const chosen = yield* askedBy(
+      graph(
+        [
+          {
+            id: "urgent",
+            title: "",
+            type: "condition",
+            rules: [{ left: after("title"), operator: "contains", right: text("Title") }],
+          },
+          act("close", text(shown.url), { action: "setState", state: "Done" }),
+        ],
+        [
+          { from: "read", to: "urgent" },
+          { from: "urgent", to: "close", branch: "yes" },
+        ],
+      ),
+      tracker,
+    );
+    assert.isUndefined(chosen.issues);
+    assert.isTrue(chosen.mayChangeMore);
+
+    const unread = yield* askedBy(
+      graph(
+        [act("close", text("https://linear.app/gone"), { action: "setState", state: "Done" })],
+        [{ from: "read", to: "close" }],
+      ),
+      tracker,
+    );
+    assert.isUndefined(unread.issues);
+    assert.isTrue(unread.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it("gives outside text to a bot as data, never as its instructions", () => {
   const brief = botBrief(
     [{ text: "Study this issue: " }, { ref: { step: "issue", path: ["text"] } }],

@@ -2,6 +2,8 @@ import {
   AutomationId,
   type AutomationInboxItem,
   AutomationInboxAbout,
+  AutomationInboxBot,
+  AutomationInboxIssue,
   AutomationMergePin,
   type AutomationInboxList,
   AutomationStorageError,
@@ -39,6 +41,9 @@ export type InboxEntry =
       readonly deadline: string | null;
       readonly merges?: ReadonlyArray<AutomationMergePin>;
       readonly about?: AutomationInboxAbout;
+      readonly bot?: AutomationInboxBot;
+      readonly issues?: ReadonlyArray<AutomationInboxIssue>;
+      readonly mayChangeMore?: true;
     };
 
 /** What an automation changes on an issue: a field and the value it sets. */
@@ -308,6 +313,9 @@ const Entry = Schema.Union([
     deadline: Schema.NullOr(Schema.String),
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
     about: Schema.optionalKey(AutomationInboxAbout),
+    bot: Schema.optionalKey(AutomationInboxBot),
+    issues: Schema.optionalKey(Schema.Array(AutomationInboxIssue)),
+    mayChangeMore: Schema.optionalKey(Schema.Literal(true)),
   }),
 ]);
 /** A run that waits for a machine that is off says so after this. */
@@ -371,6 +379,9 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           outcome: row.outcome,
           ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
           ...(row.body.about === undefined ? {} : { about: row.body.about }),
+          ...(row.body.bot === undefined ? {} : { bot: row.body.bot }),
+          ...(row.body.issues === undefined ? {} : { issues: row.body.issues }),
+          ...(row.body.mayChangeMore === undefined ? {} : { mayChangeMore: true }),
         };
 };
 
