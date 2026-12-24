@@ -44,6 +44,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
+import { isCursorOf } from "../issue/IssueService.ts";
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
 import {
   Issue,
@@ -683,9 +684,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /**
-   * What a project has from `oldest` on, newest created first, page after page; one page when
-   * nothing says where to stop, and almost always one page anyway. Past the last page it reads,
-   * what is older is not looked at, and `complete` says so.
+   * What a project has from `oldest` on, newest first, page after page; one page when nothing says
+   * where to stop, and almost always one page anyway. Each service has its own pages, so each is
+   * read until it reaches `oldest`: one that did says nothing of the others. Past the last page it
+   * reads, what is older is not looked at, and `complete` says so.
    */
   const readSince = Effect.fn("AutomationRuns.readSince")(function* (
     watched: Watched,
@@ -693,6 +695,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   ) {
     const items: Array<Issue | PullRequest> = [];
     const down = new Set<string>();
+    const dated = watched.kind === "changes" ? updatedAt : createdAt;
+    let complete = true;
     let cursors: Readonly<Record<string, string>> | undefined;
     for (let page = 0; page < PAGES_AT_MOST; page++) {
       const query = {
@@ -709,18 +713,35 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               sort: watched.kind === "changes" ? "updated" : "created",
             });
       items.push(...read.entries);
-      for (const service of ("unanswered" in read ? read.unanswered : undefined) ?? []) {
-        down.add(service);
+      const unanswered = ("unanswered" in read ? read.unanswered : undefined) ?? [];
+      for (const service of unanswered) down.add(service);
+      if (oldest === undefined) return { items, complete, down: [...down] };
+      const sources = new Map<string, Array<Issue | PullRequest>>();
+      for (const item of read.entries) {
+        const source = `${item.host} ${"key" in item ? item.scope : item.repository}`.toLowerCase();
+        sources.set(source, [...(sources.get(source) ?? []), item]);
       }
-      const dated = watched.kind === "changes" ? updatedAt : createdAt;
-      if (oldest === undefined || read.entries.some((item) => dated(item) < oldest)) {
-        return { items, complete: true, down: [...down] };
+      const left = new Map(Object.entries(read.cursors ?? {}));
+      for (const entries of sources.values()) {
+        const carriesOn = [...left.keys()].filter((key) =>
+          entries.some((item) => "key" in item && isCursorOf(key, item)),
+        );
+        if (entries.some((item) => dated(item) < oldest)) {
+          for (const key of carriesOn) left.delete(key);
+        } else if (carriesOn.length === 0 && entries.length >= PAGE_SIZE) {
+          // A host that gives one page by creation hands no cursor on: a full page of new items
+          // may have more behind it.
+          complete = false;
+        }
       }
-      // A host that gives one page by creation hands no cursor on: a full page of new items may
-      // have more behind it.
-      if (read.cursors === undefined)
-        return { items, complete: read.entries.length < PAGE_SIZE, down: [...down] };
-      cursors = read.cursors;
+      for (const [key, cursor] of left) {
+        // Handed back as it was sent: that service failed on it, and is asked again next time.
+        if (cursors?.[key] !== cursor) continue;
+        left.delete(key);
+        if (unanswered.length === 0) complete = false;
+      }
+      if (left.size === 0) return { items, complete, down: [...down] };
+      cursors = Object.fromEntries(left);
     }
     return { items, complete: false, down: [...down] };
   });

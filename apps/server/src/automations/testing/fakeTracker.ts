@@ -44,8 +44,9 @@ export const issueOf = (input: {
   projectId: ProjectId.make(input.project ?? "project-1"),
   projectTitle: "atelier",
   tracker: IssueTrackerKind.make(input.tracker ?? "linear"),
-  host: "linear.app",
-  scope: "VEL",
+  ...(input.tracker === "github"
+    ? { host: "github.com", scope: "acme/web" }
+    : { host: "linear.app", scope: "VEL" }),
   key: `VEL-${input.key}`,
   displayKey: `VEL-${input.key}`,
   title: input.title ?? `Issue ${input.key}`,
@@ -65,15 +66,16 @@ export const pullRequestOf = (input: {
   readonly createdAt: string;
   readonly project?: string;
   readonly headSha?: string;
+  readonly repository?: string;
 }): PullRequest & { headSha: string } => ({
   provider: SourceControlProviderKind.make("github"),
   host: "github.com",
   projectId: ProjectId.make(input.project ?? "project-1"),
   projectTitle: "atelier",
-  repository: "acme/web",
+  repository: input.repository ?? "acme/web",
   number: input.number,
   title: `Pull request ${input.number}`,
-  url: `https://github.com/acme/web/pull/${input.number}`,
+  url: `https://github.com/${input.repository ?? "acme/web"}/pull/${input.number}`,
   author: null,
   headBranch: "feature",
   baseBranch: "main",
@@ -194,20 +196,45 @@ export const fakeTracker = () => {
     reads: null as string | null,
     trouble: "disconnected" as "disconnected" | "unavailable" | "waiting",
   };
-  /** One page from `cursors` on, as a tracker gives them. */
-  const paged = <A>(
+  /** Services that answer their first page, then fail on the ones after it. */
+  const failsPastFirst = new Set<string>();
+  /**
+   * One page of each source from `cursors` on, merged newest first, as the real listings give
+   * them: a source not named when carrying on adds nothing, and one that fails keeps its cursor.
+   */
+  const paged = <A extends Issue | PullRequest>(
     all: ReadonlyArray<A>,
     query: {
       readonly limit?: number | undefined;
+      readonly sort?: "created" | "updated" | undefined;
       readonly cursors?: Readonly<Record<string, string>> | undefined;
     },
   ) => {
-    const from = Number(query.cursors?.["offset"] ?? 0);
     const size = query.limit ?? 30;
-    const next = from + size;
+    const cursors: Record<string, string> = {};
+    const entries: Array<A> = [];
+    const unanswered = new Set<string>();
+    const sourceOf = (item: A) =>
+      `${item.host} ${"key" in item ? item.scope : item.repository}`.toLowerCase();
+    for (const source of new Set(all.map(sourceOf))) {
+      const cursor = query.cursors?.[source];
+      if (query.cursors !== undefined && cursor === undefined) continue;
+      const held = all.filter((item) => sourceOf(item) === source);
+      const tracker = held.flatMap((item) => ("tracker" in item ? [item.tracker] : []))[0];
+      if (cursor !== undefined && tracker !== undefined && failsPastFirst.has(tracker)) {
+        cursors[source] = cursor;
+        unanswered.add(tracker);
+        continue;
+      }
+      const next = Number(cursor ?? 0) + size;
+      entries.push(...held.slice(Number(cursor ?? 0), next));
+      if (next < held.length) cursors[source] = String(next);
+    }
+    const by = query.sort === "created" ? "createdAt" : "updatedAt";
     return {
-      entries: all.slice(from, next),
-      cursors: next < all.length ? { offset: String(next) } : undefined,
+      entries: entries.toSorted((left, right) => right[by].localeCompare(left[by])),
+      cursors: Object.keys(cursors).length === 0 ? undefined : cursors,
+      unanswered: [...unanswered],
     };
   };
   /** Services that answer nothing, while the project's others do: their issues are not listed. */
@@ -278,9 +305,10 @@ export const fakeTracker = () => {
       list: (query) =>
         Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query).entries),
       listPage: (query) =>
-        Effect.as(listed(`issues:${query.project}`), {
-          ...paged(issuesFor(query), query),
-          ...(muted.size === 0 ? {} : { unanswered: [...muted] }),
+        Effect.map(listed(`issues:${query.project}`), () => {
+          const { unanswered, ...page } = paged(issuesFor(query), query);
+          const silent = [...muted, ...unanswered];
+          return { ...page, ...(silent.length === 0 ? {} : { unanswered: silent }) };
         }),
       listsByCreation: () => Effect.sync(() => can.issuesByCreation),
       stateNames: () => Effect.sync(() => can.states),
@@ -380,9 +408,9 @@ export const fakeTracker = () => {
         ),
       // By creation, as the hosts do: one page, nothing past it.
       listPage: (query) =>
-        Effect.as(listed(`pullRequests:${query.project}`), {
-          ...paged(pullRequestsFor(query), query),
-          ...(query.sort === "created" ? { cursors: undefined } : {}),
+        Effect.map(listed(`pullRequests:${query.project}`), () => {
+          const { entries, cursors } = paged(pullRequestsFor(query), query);
+          return { entries, cursors: query.sort === "created" ? undefined : cursors };
         }),
       notListingByCreation: () =>
         Effect.sync(() => (can.pullRequestsByCreation ? [] : ["git.example.com"])),
@@ -445,6 +473,7 @@ export const fakeTracker = () => {
     failing,
     muted,
     disconnected,
+    failsPastFirst,
     service,
   };
 };

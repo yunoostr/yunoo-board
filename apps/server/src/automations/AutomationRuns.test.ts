@@ -950,6 +950,126 @@ describe("new issues and pull requests", () => {
     }),
   );
 
+  /** So many GitHub issues, one a second from ten past nine, at the state asked for. */
+  const arrivedDuringOutage = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      issueOf({
+        key: `G${index}`,
+        createdAt: DateTime.formatIso(
+          DateTime.makeUnsafe(Date.parse("2026-12-23T09:10:00.000Z") + index * 1000),
+        ),
+        tracker: "github",
+      }),
+    );
+
+  describe.each([
+    { name: "a new issue", trigger: opened("project-1") },
+    {
+      name: "an issue that changes",
+      trigger: {
+        type: "issueChanged",
+        project: "project-1",
+        change: "state",
+        to: "Triage",
+      } satisfies AutomationGraph["trigger"],
+    },
+  ])("a service back with several pages, for $name", ({ trigger }) => {
+    // The newest one is where a change trigger starts from: the other is older than its marker.
+    const before = ["2026-12-21T08:00:00.000Z", "2026-12-22T08:00:00.000Z"].map(
+      (createdAt, index) => issueOf({ key: `L${index}`, createdAt }),
+    );
+    it.effect.each([
+      { name: "none", old: false, others: 0 },
+      { name: "some older than the marker", old: true, others: 0 },
+      { name: "one of its own to start too", old: true, others: 1 },
+    ])("starts all it held, the other service having $name", ({ old, others }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          yield* at("2026-12-23T09:00:00.000Z");
+          if (old) tracker.issues.push(...before);
+          yield* automationWith(trigger);
+          yield* runs.sweep;
+          tracker.muted.add("github");
+          tracker.issues.push(
+            ...arrivedDuringOutage(150),
+            ...(others > 0 ? [issueOf({ key: "L2", createdAt: "2026-12-23T09:11:00.000Z" })] : []),
+          );
+          yield* at("2026-12-23T09:20:00.000Z");
+          yield* runs.sweep;
+          tracker.muted.delete("github");
+          tracker.listings.length = 0;
+          for (const minute of ["30", "31", "32"]) {
+            yield* at(`2026-12-23T09:${minute}:00.000Z`);
+            yield* runs.sweep;
+          }
+          const fromGitHub = started.filter((run) => run.key.includes("VEL-G"));
+          assert.lengthOf(new Set(fromGitHub.map((run) => run.key)), 150);
+          assert.lengthOf(started, 150 + others);
+          // Two pages for the read that catches up, then at most two for each of the others.
+          assert.isAtMost(tracker.listings.length, 6);
+          assert.deepStrictEqual(
+            (yield* events).filter((event) => event.kind === "missed"),
+            [{ kind: "missed", count: 1 }],
+          );
+        }).pipe(Effect.provide(layer));
+      }),
+    );
+
+    it.effect("reads a thousand at most, and says the older ones start nothing", () =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const sql = yield* SqlClient.SqlClient;
+          yield* at("2026-12-23T09:00:00.000Z");
+          tracker.issues.push(...before);
+          yield* automationWith(trigger);
+          yield* runs.sweep;
+          tracker.issues.push(...arrivedDuringOutage(1100));
+          tracker.listings.length = 0;
+          yield* at("2026-12-23T09:30:00.000Z");
+          yield* runs.sweep;
+          assert.lengthOf(started, 1000);
+          assert.lengthOf(tracker.listings, 10);
+          const missed = yield* sql<{ readonly reason: string }>`
+            SELECT reason FROM automation_events WHERE kind = 'missed'
+          `;
+          assert.lengthOf(missed, 1);
+          assert.match(missed[0]?.reason ?? "", /^Only the (newest )?1002 issues/);
+        }).pipe(Effect.provide(layer));
+      }),
+    );
+
+    it.effect("cut between two pages, asks once, then starts the rest once it is back", () =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          yield* at("2026-12-23T09:00:00.000Z");
+          tracker.issues.push(...before);
+          yield* automationWith(trigger);
+          yield* runs.sweep;
+          tracker.issues.push(...arrivedDuringOutage(150));
+          tracker.failsPastFirst.add("github");
+          tracker.listings.length = 0;
+          yield* at("2026-12-23T09:30:00.000Z");
+          yield* runs.sweep;
+          assert.lengthOf(started, 100);
+          assert.lengthOf(tracker.listings, 2);
+          tracker.failsPastFirst.delete("github");
+          yield* at("2026-12-23T09:31:00.000Z");
+          yield* runs.sweep;
+          assert.lengthOf(started, 150);
+        }).pipe(Effect.provide(layer));
+      }),
+    );
+  });
+
   it.effect("read a busy project one page at a time, and start nothing old", () =>
     Effect.gen(function* () {
       const { started, tracker, layer } = yield* setup();
@@ -1136,40 +1256,54 @@ describe("new issues and pull requests", () => {
   );
 
   it.effect.each([
-    { count: 99, missed: [] },
-    { count: 150, missed: ["Only the newest 100 pull requests of project-1 were read"] },
-  ])("say when more new pull requests came in than one page holds ($count)", ({ count, missed }) =>
-    Effect.gen(function* () {
-      const { started, tracker, layer } = yield* setup();
-      yield* Effect.gen(function* () {
-        yield* runMigrations();
-        const runs = yield* AutomationRuns.AutomationRuns;
-        const sql = yield* SqlClient.SqlClient;
-        yield* at("2026-12-23T09:00:00.000Z");
-        yield* automationWith({ type: "pullRequestOpened", project: "project-1" });
-        yield* runs.sweep;
-        for (let number = 1; number <= count; number++) {
-          tracker.pullRequests.push(
-            pullRequestOf({
-              number,
-              createdAt: DateTime.formatIso(
-                DateTime.makeUnsafe(Date.parse("2026-12-23T09:00:10.000Z") + number * 100),
-              ),
-            }),
-          );
-        }
-        yield* at("2026-12-23T09:01:00.000Z");
-        yield* runs.sweep;
-        assert.lengthOf(started, Math.min(count, 100));
-        const noted = yield* sql<{ readonly reason: string }>`
+    { count: 99, others: 0, missed: [] },
+    { count: 99, others: 1, missed: [] },
+    { count: 150, others: 0, missed: ["Only the newest 100 pull requests of project-1 were read"] },
+    // Another repository's old one says nothing of what this one still holds.
+    { count: 150, others: 1, missed: ["Only the newest 101 pull requests of project-1 were read"] },
+  ])(
+    "say when more new pull requests came in than one page holds ($count, $others)",
+    ({ count, others, missed }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const sql = yield* SqlClient.SqlClient;
+          yield* at("2026-12-23T09:00:00.000Z");
+          yield* automationWith({ type: "pullRequestOpened", project: "project-1" });
+          yield* runs.sweep;
+          for (let number = 1; number <= others; number++) {
+            tracker.pullRequests.push(
+              pullRequestOf({
+                number,
+                createdAt: "2026-12-22T08:00:00.000Z",
+                repository: "acme/api",
+              }),
+            );
+          }
+          for (let number = 1; number <= count; number++) {
+            tracker.pullRequests.push(
+              pullRequestOf({
+                number,
+                createdAt: DateTime.formatIso(
+                  DateTime.makeUnsafe(Date.parse("2026-12-23T09:00:10.000Z") + number * 100),
+                ),
+              }),
+            );
+          }
+          yield* at("2026-12-23T09:01:00.000Z");
+          yield* runs.sweep;
+          assert.lengthOf(started, Math.min(count, 100));
+          const noted = yield* sql<{ readonly reason: string }>`
           SELECT reason FROM automation_events WHERE kind = 'missed'
         `;
-        assert.deepStrictEqual(
-          noted.map((row) => row.reason.slice(0, row.reason.indexOf(":"))),
-          missed,
-        );
-      }).pipe(Effect.provide(layer));
-    }),
+          assert.deepStrictEqual(
+            noted.map((row) => row.reason.slice(0, row.reason.indexOf(":"))),
+            missed,
+          );
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect(

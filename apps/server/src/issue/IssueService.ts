@@ -153,6 +153,23 @@ function listCursorKey(project: ProjectTrackerBinding): string {
     : `${project.host} ${project.accountId}/${scope}`;
 }
 
+/**
+ * Whether a cursor of `listCursorKey` carries on the scope an entry came from. An entry does not
+ * say its account; only the trackers whose scopes hold no slash have several.
+ */
+export const isCursorOf = (
+  cursorKey: string,
+  entry: Pick<IssueListEntry, "host" | "scope">,
+): boolean => {
+  const scope = entry.scope.toLowerCase();
+  return (
+    cursorKey === `${entry.host} ${scope}` ||
+    (!scope.includes("/") &&
+      cursorKey.startsWith(`${entry.host} `) &&
+      cursorKey.endsWith(`/${scope}`))
+  );
+};
+
 function viewerKey(project: ProjectTrackerBinding): string {
   return project.accountId === null ? project.host : `${project.host} ${project.accountId}`;
 }

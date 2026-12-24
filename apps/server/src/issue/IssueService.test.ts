@@ -618,6 +618,15 @@ describe("IssueService with a standalone tracker", () => {
         viewers: { "linear.app": "viewer-first", "linear.app second": "viewer-second" },
         nextCursors: { "linear.app eng": "first-next", "linear.app second/eng": "second-next" },
       });
+      // Each entry is found again under its cursor, whatever the account and the scope's case.
+      for (const cursorKey of Object.keys(listed.nextCursors)) {
+        expect(listed.entries.some((entry) => IssueService.isCursorOf(cursorKey, entry))).toBe(
+          true,
+        );
+      }
+      const nested = { host: "gitlab.com", scope: "Team/web" };
+      expect(IssueService.isCursorOf("gitlab.com team/web", nested)).toBe(true);
+      expect(IssueService.isCursorOf("gitlab.com acme/team/web", nested)).toBe(false);
       calls.length = 0;
       yield* service.list({ state: "open", cursors: { "linear.app second/eng": "second-next" } });
       expect(calls).toEqual(["second second-next"]);
