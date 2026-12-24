@@ -856,7 +856,15 @@ export const automationDefinition = (input: {
         return Effect.gen(function* () {
           const agents = yield* WorkflowAgents;
           const bot = each.bot ?? "";
-          const runtimeMode = each.runtimeMode;
+          // Started by an issue or a pull request, a stranger may have written what it reads:
+          // the bot asks before it acts unless the step gives it more, up to its own rights.
+          const runtimeMode =
+            each.runtimeMode ??
+            (trigger?.type === "issueOpened" ||
+            trigger?.type === "issueChanged" ||
+            trigger?.type === "pullRequestOpened"
+              ? "approval-required"
+              : undefined);
           const done = yield* agent(each.id, {
             brief: botBrief(each.brief, results),
             returns: answersOf(each.answers ?? []),
