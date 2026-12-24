@@ -174,6 +174,8 @@ export interface PullRequestQuery {
 export interface IssuePage {
   readonly entries: ReadonlyArray<Issue>;
   readonly cursors: IssueListCursors | undefined;
+  /** The project's services that did not answer, while others did: their items are missing. */
+  readonly unanswered?: ReadonlyArray<string>;
 }
 
 /** One slice of a listing, and where the next one starts; no `cursors` when there is none. */
@@ -686,9 +688,15 @@ export const layer = Layer.effect(
           project: problem.projectTitle,
         });
       }
+      const unanswered = [
+        ...new Set(
+          result.errors.flatMap((error) => (error.tracker === undefined ? [] : [error.tracker])),
+        ),
+      ];
       return {
         entries: result.entries,
         cursors: Object.keys(result.nextCursors).length === 0 ? undefined : result.nextCursors,
+        ...(unanswered.length === 0 ? {} : { unanswered }),
       };
     });
 

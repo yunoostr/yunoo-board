@@ -180,6 +180,7 @@ it.effect("lists none where one tracker answered none, though another could not 
     const { issues } = yield* WorkflowForge.WorkflowForge;
     const page = yield* issues.listPage({ project: "/home/me/app", labels: ["essai"] });
     assert.deepStrictEqual(page.entries, []);
+    assert.deepStrictEqual(page.unanswered, ["github"]);
   }).pipe(Effect.provide(listing(["github"]))),
 );
 

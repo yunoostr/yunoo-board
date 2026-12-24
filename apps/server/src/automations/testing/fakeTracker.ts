@@ -275,7 +275,10 @@ export const fakeTracker = () => {
       list: (query) =>
         Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query).entries),
       listPage: (query) =>
-        Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query)),
+        Effect.as(listed(`issues:${query.project}`), {
+          ...paged(issuesFor(query), query),
+          ...(muted.size === 0 ? {} : { unanswered: [...muted] }),
+        }),
       listsByCreation: () => Effect.sync(() => can.issuesByCreation),
       stateNames: () => Effect.sync(() => can.states),
       labelNames: () => Effect.sync(() => can.labels),
