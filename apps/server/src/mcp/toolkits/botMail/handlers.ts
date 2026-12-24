@@ -1,6 +1,8 @@
 import { OrchestratorMcpFailure } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
+import * as BotAccount from "../../../protect/BotAccount.ts";
 import * as BotMail from "../../../bots/BotMail.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -18,6 +20,18 @@ const handlers = {
         });
       }
       const mail = yield* BotMail.BotMail;
+      // A protected bot's reply never lands in a thread that runs as the owner.
+      const botAccount = Option.getOrUndefined(yield* Effect.serviceOption(BotAccount.BotAccount));
+      if (botAccount?.bound(thread.thread.threadId) === true && input.inReplyTo !== undefined) {
+        const replied = yield* mail.get(input.inReplyTo).pipe(Effect.orElseSucceed(() => null));
+        if (replied === null || botAccount.runsAsOwner(replied.fromThreadId)) {
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              "Protection is on: send_to_bot is refused, as the thread to reply to runs as the owner.",
+          });
+        }
+      }
       const { message, exchangeMessageCount } = yield* mail
         .send({ ...input, fromThreadId: thread.thread.threadId })
         .pipe(

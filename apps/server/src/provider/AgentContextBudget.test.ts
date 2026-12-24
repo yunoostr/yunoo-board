@@ -23,6 +23,7 @@ import { McpSignIn } from "../mcpApps/McpSignIn.ts";
 import { TaskFolders } from "../workspace/TaskFolders.ts";
 import { WorkspaceFolders } from "../workspace/WorkspaceFolders.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import { BOT_TOOLS, checkedArgs } from "../protect/botTools.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { PreviewAutomationBroker } from "../mcp/PreviewAutomationBroker.ts";
 import {
@@ -169,6 +170,42 @@ it.effect(
       ]);
     }).pipe(Effect.provide(layerAdvertisedTools)),
 );
+
+// Protection is closed by default: a tool added without a rule is refused to protected bots.
+it.effect("every advertised tool has a rule for bots under protection", () =>
+  Effect.gen(function* () {
+    const mcp = yield* McpServer.McpServer;
+    const registered = mcp.tools.map(({ tool }) => tool.name);
+    expect(registered.filter((name) => BOT_TOOLS[name] === undefined)).toEqual([]);
+    // tool_search and tool_call come with layerToolSearch, outside this set.
+    const stale = Object.keys(BOT_TOOLS).filter(
+      (name) => !registered.includes(name) && name !== "tool_search" && name !== "tool_call",
+    );
+    expect(stale).toEqual([]);
+    // Every argument that can name a thread, task, sub-agent or run, at any depth, is checked by
+    // the tool's rule; environmentId is checked for every tool.
+    const unchecked = mcp.tools.flatMap(({ tool }) => {
+      const rule = BOT_TOOLS[tool.name];
+      if (rule === undefined || (rule !== "allowed" && "refused" in rule)) return [];
+      return propertyNames(tool.inputSchema)
+        .filter((name) => TARGET_ARG.test(name) && name !== "environmentId")
+        .filter((name) => !checkedArgs(rule).includes(name))
+        .map((name) => `${tool.name}.${name}`);
+    });
+    expect([...new Set(unchecked)]).toEqual([]);
+  }).pipe(Effect.provide(layerAdvertisedTools)),
+);
+
+const TARGET_ARG = /(thread|task|subagent|run|environment)Ids?$/i;
+const propertyNames = (schema: unknown): ReadonlyArray<string> => {
+  if (Array.isArray(schema)) return schema.flatMap(propertyNames);
+  if (typeof schema !== "object" || schema === null) return [];
+  return Object.entries(schema).flatMap(([key, value]) =>
+    key === "properties" && typeof value === "object" && value !== null
+      ? [...Object.keys(value), ...propertyNames(value)]
+      : propertyNames(value),
+  );
+};
 
 // CI rejects a PR that raises any value above main's agentContextBudget.json, so growth
 // needs the agent-context-increase label. Lower the values when the text shrinks.
