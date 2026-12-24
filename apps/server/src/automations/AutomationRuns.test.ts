@@ -814,6 +814,36 @@ describe("new issues and pull requests", () => {
       }),
   );
 
+  it.effect("paused then turned on again while a service is silent, starts nothing it had", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.muted.add("github");
+        tracker.issues.push(
+          issueOf({ key: "G1", createdAt: "2026-12-23T08:30:00.000Z", tracker: "github" }),
+        );
+        const id = yield* automationWith(opened("project-1"));
+        yield* runs.sweep;
+        yield* at("2026-12-23T09:10:00.000Z");
+        yield* runs.setEnabled({ id, enabled: false });
+        // Came in while it was paused: starts nothing either.
+        tracker.issues.push(
+          issueOf({ key: "G3", createdAt: "2026-12-23T09:12:00.000Z", tracker: "github" }),
+        );
+        yield* at("2026-12-23T09:30:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.sweep;
+        tracker.muted.delete("github");
+        yield* at("2026-12-23T09:31:00.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 0);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("read a busy project one page at a time, and start nothing old", () =>
     Effect.gen(function* () {
       const { started, tracker, layer } = yield* setup();
@@ -1159,6 +1189,26 @@ describe("an issue that changes", () => {
           started.map((run) => run.key),
           [`changed:${id}:https://linear.app/atelier/issue/VEL-100:2026-12-23T09:03:30.000Z`],
         );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("starts nothing a silent service had in the state, once it answers again", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        // GitHub answers nothing when it is turned on; it already has an issue in triage.
+        tracker.muted.add("github");
+        tracker.issues.push(
+          issueOf({ key: "G1", createdAt: "2026-12-23T08:30:00.000Z", tracker: "github" }),
+        );
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.muted.delete("github");
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 2);
+        assert.lengthOf(started, 0);
       }).pipe(Effect.provide(layer));
     }),
   );

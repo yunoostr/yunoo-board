@@ -759,6 +759,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const createdAt: Dated = (item) => item.createdAt;
   const updatedAt: Dated = (item) => item.updatedAt;
 
+  /**
+   * The lowest a watch's start goes: the moment it is turned on.
+   * ponytail: five minutes below, for a tracker clock behind; a floor per service closes it.
+   */
+  const startFloor = DateTime.now.pipe(
+    Effect.map((now) => DateTime.formatIso(DateTime.subtractDuration(now, Duration.minutes(5)))),
+  );
+
   /** Where a first read leaves an automation: after everything there. */
   const markerOf = (
     items: ReadonlyArray<Issue | PullRequest>,
@@ -953,12 +961,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const trigger = version.graph.trigger;
       // The first read is where it starts from, never below the moment it is turned on: a service
       // silent then holds items from before too.
-      // ponytail: five minutes below, for a tracker clock behind; a floor per service closes it.
       if (marker === undefined) {
         const first = markerOf(items, createdAt);
-        const floor = DateTime.formatIso(
-          DateTime.subtractDuration(yield* DateTime.now, Duration.minutes(5)),
-        );
+        const floor = yield* startFloor;
         yield* inbox.setMarker(version.id, first.at >= floor ? first : { at: floor, ids: [] });
         continue;
       }
@@ -1013,6 +1018,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               : null;
     if (narrowed === null) return { urls: [], complete: false };
     const urls: Array<string> = [];
+    let silent = false;
     let cursors: Readonly<Record<string, string>> | undefined;
     for (let page = 0; page < PAGES_AT_MOST; page++) {
       const read = yield* forge.issues.listPage({
@@ -1029,7 +1035,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           .filter((issue) => matchesTarget(trigger, issue, names))
           .map((issue) => issue.url),
       );
-      if (read.cursors === undefined) return { urls, complete: true };
+      // A service silent now holds issues in the state too: what it has, once it answers, is
+      // older than the start and starts nothing.
+      silent ||= (read.unanswered ?? []).length > 0;
+      if (read.cursors === undefined) return { urls, complete: !silent };
       cursors = read.cursors;
     }
     return { urls, complete: false };
@@ -1148,7 +1157,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           );
         }
         const mark = markerOf(issues, updatedAt);
-        yield* inbox.setMatching(version.id, { ...start, at: mark.at });
+        // What a silent service holds is older than the start, however little the others gave.
+        const floor = yield* startFloor;
+        yield* inbox.setMatching(version.id, { ...start, at: mark.at >= floor ? mark.at : floor });
         yield* inbox.setMarker(version.id, mark);
         continue;
       }
