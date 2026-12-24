@@ -22772,5 +22772,78 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "513d48b2f902a622": [
+    "El skill está guardado. El hilo de ",
+    ["name"],
+    " no se detiene; guarda de nuevo para cerrarlo."
+  ],
+  "42620beb66c1cf57": [
+    "El borrador no se puede leer: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5cec35d52431796e": [
+    "Pedir a ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " que lo arregle"
+  ],
+  "eb98b40bb7961bc1": ["Solo para ", ["name"], "; en ", ["projects"], ", la del proyecto"],
+  "fb4e257613563a85": ["Conservar una sola versión de ", ["name"]],
+  "84e6f085381793bd": [
+    "La que conserves sustituye a las otras ",
+    ["count"],
+    ". Después, cada cambio se copia en todas."
+  ],
+  "15b5306273166ac3": "Versión que conservar",
+  "e5456cc9a78aebd9": "Cambiada fuera de Yunoo",
+  "8eefc9cc7ab6ce50": "Conservar este cambio",
+  "d5bab40c5eb6cda4": ["Conservar la de ", ["name"]],
+  "b61d14ff83cd34b6": ["¿Sustituir ", ["count"], " archivos?"],
+  "2a8fa5962e9bbc32": ["La versión de ", ["name"], " ocupa su lugar."],
+  "58a63a1cc9ae7752": ["La versión de ", ["name"]],
+  "e8e37c0e775657c5": ["Se deja como está: nunca se sigue un enlace de esta carpeta. ", ["path"]],
+  "059dd4542723e3cc": ["Se deja como está, Yunoo no escribe ahí: ", ["path"]],
+  "37108de612d588e9": "Su carpeta ya no existe: se queda como está.",
+  "227c4315c8f80910": "Como estaba antes de que Yunoo lo sustituyera.",
+  "1b2f92ca586cd4b1": ["Como estaba el ", ["date"], "."],
+  "82d34b2e34641af9": "No se pudo leer.",
+  "942994e76e3edbd4": ["No se pudo escribir: ", ["paths"]],
+  "556be7b7f8f4e997": ["Estás leyendo la versión de ", ["name"], ". «Editar» cambia esta."],
+  "12ee3d57e324f507": ["La de ", ["name"]],
+  "c9dfe500348556bb": [", copiada para ", ["names"]],
+  "7dfbf57ccae3b573": ["Volver a las ", ["count"], " versiones"],
+  "215435cfcc451fea": [
+    "La versión de ",
+    ["name"],
+    " se cambió fuera de Yunoo. Ya no es la que conservaste."
+  ],
+  "0030b6c9bede520d": [
+    "La versión de ",
+    ["name"],
+    " se cambió fuera de Yunoo el ",
+    ["date"],
+    ". Ya no es la que conservaste."
+  ],
+  "f19e9319e14f738a": "Cambiada",
+  "e2bb3b43072f2845": "Falta",
+  "6b1564fc1e25cc72": [["count"], " archivos sustituidos."],
+  "e12c5ff9f97bcfea": "Git sigue este archivo en su proyecto. Sustituirlo de todos modos.",
+  "420661670bfaff51": "Yunoo guarda una copia de los archivos anteriores. Puedes volver atrás desde la página del skill.",
+  "b7088cd1c566d9c9": "Sustituir",
+  "844b3f22f7bedfcc": "¿Volver a las versiones anteriores?",
+  "70180cdfc0c16a6f": "Cada carpeta recupera lo que tenía la primera vez que Yunoo la sustituyó. Lo que tiene ahora se guarda antes.",
+  "454bb336dd9f898e": "Volver",
+  "d8025542307fbca0": "Conservar una sola versión",
+  "4e8c2e4741dbb19b": "Una sola versión",
+  "f4c1469bffbf4509": "Al día en todas partes",
+  "20fd08879a3595e9": "Una versión ha cambiado",
+  "603e5e3a4eca5bf6": "Restaurar la versión conservada",
+  "a42c3f8ae084f3f5": "Comparar",
+  "f510356291976f4f": "Deshacer"
 }
