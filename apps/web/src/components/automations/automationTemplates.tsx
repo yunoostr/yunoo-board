@@ -16,34 +16,48 @@ import { CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
+import { AnyBot } from "./AutomationBotStep";
 import { servicePresentation } from "./automationStepText";
 
 type Need = "issues" | "pullRequests";
-type Link = Need | "clock" | "inbox" | "approval" | "condition";
+type Link = Need | "bot" | "clock" | "inbox" | "approval" | "condition";
+
+/** The logos a template has room for. */
+const CHAIN_LOGOS = 4;
 
 /** What a template goes through, in order, as logos: its trigger, then each step. */
-const chainOf = (graph: AutomationGraph): ReadonlyArray<readonly [string, Link]> => [
-  [
-    AUTOMATION_TRIGGER_ID,
-    graph.trigger?.type === "pullRequestOpened"
-      ? "pullRequests"
-      : graph.trigger?.type === "time" || graph.trigger?.type === "interval"
-        ? "clock"
-        : "issues",
-  ],
-  ...graph.steps.map((step): readonly [string, Link] => [
-    step.id,
-    step.type === "notify"
-      ? "inbox"
-      : step.type === "approval"
-        ? "approval"
-        : step.type === "condition"
-          ? "condition"
-          : step.type === "pullRequest"
-            ? "pullRequests"
-            : "issues",
-  ]),
-];
+const chainOf = (graph: AutomationGraph): ReadonlyArray<readonly [string, Link]> => {
+  const chain: ReadonlyArray<readonly [string, Link]> = [
+    [
+      AUTOMATION_TRIGGER_ID,
+      graph.trigger?.type === "pullRequestOpened"
+        ? "pullRequests"
+        : graph.trigger?.type === "time" || graph.trigger?.type === "interval"
+          ? "clock"
+          : "issues",
+    ],
+    ...graph.steps.map((step): readonly [string, Link] => [
+      step.id,
+      step.type === "notify"
+        ? "inbox"
+        : step.type === "approval"
+          ? "approval"
+          : step.type === "condition"
+            ? "condition"
+            : step.type === "bot"
+              ? "bot"
+              : step.type === "pullRequest"
+                ? "pullRequests"
+                : "issues",
+    ]),
+  ];
+  if (chain.length <= CHAIN_LOGOS) return chain;
+  // Longer than its place: the apps and the bot say what it is about, the paths do not.
+  return chain
+    .filter(([, link]) => link !== "condition")
+    .filter(([, link], index, kept) => link !== kept[index - 1]?.[1])
+    .slice(0, CHAIN_LOGOS);
+};
 
 /** A template: an automation that works once what it flags is filled, and nothing more. */
 interface AutomationTemplate {
@@ -58,12 +72,130 @@ interface AutomationTemplate {
 
 const trigger = (path: string) => ({ ref: { step: AUTOMATION_TRIGGER_ID, path: [path] } });
 const fromTrigger = [trigger("url")];
+const answer = (step: string, key: string) => ({ ref: { step, path: ["answers", key] } });
 
 /** Our own templates, each opening as a draft that is off and writes nothing before Turn on. */
-// ponytail: the two templates with a bot (triage, review) come first here with YB-454's bot step.
 function useTemplates(): ReadonlyArray<AutomationTemplate> {
   const gt = useGT();
   return [
+    {
+      key: "triage",
+      name: gt`Sort new issues`,
+      description: gt`A bot reads each new issue: it asks what is missing, or the issue moves to the state you choose.`,
+      needs: ["issues"],
+      graph: ({ issues }) => ({
+        trigger: { type: "issueOpened", project: issues },
+        steps: [
+          {
+            id: "study",
+            title: gt`Study the issue`,
+            type: "bot",
+            brief: [
+              { text: gt`Read this issue: ` },
+              trigger("title"),
+              { text: " " },
+              trigger("url"),
+              {
+                text: `\n${gt`Look at the code it is about. If something is missing to handle it, write the questions to ask. Otherwise, give it a priority from 1, the most urgent, to 4.`}`,
+              },
+            ],
+            answers: [
+              { key: "missing", label: gt`Something is missing`, kind: "yesNo" },
+              { key: "questions", label: gt`Questions to ask`, kind: "text", mayBeEmpty: true },
+              {
+                key: "priority",
+                label: gt`Priority`,
+                kind: "choice",
+                choices: ["1", "2", "3", "4"],
+                mayBeEmpty: true,
+              },
+            ],
+          },
+          {
+            id: "unclear",
+            title: gt`Is something missing?`,
+            type: "condition",
+            rules: [
+              { left: [answer("study", "missing")], operator: "equals", right: [{ text: "true" }] },
+            ],
+          },
+          {
+            id: "ask",
+            title: gt`Ask the questions`,
+            type: "issue",
+            action: "comment",
+            project: issues,
+            issue: fromTrigger,
+            body: [answer("study", "questions")],
+          },
+          {
+            id: "move",
+            title: gt`Move the issue`,
+            type: "issue",
+            action: "setState",
+            project: issues,
+            issue: fromTrigger,
+          },
+          {
+            id: "tell",
+            title: "",
+            type: "notify",
+            message: [
+              { text: gt`Issue sorted: ` },
+              trigger("title"),
+              { text: `\n${gt`Priority: `}` },
+              answer("study", "priority"),
+            ],
+          },
+        ],
+        links: [
+          { from: AUTOMATION_TRIGGER_ID, to: "study" },
+          { from: "study", to: "unclear" },
+          { from: "unclear", to: "ask", branch: "yes" },
+          { from: "unclear", to: "move", branch: "no" },
+          { from: "move", to: "tell" },
+        ],
+      }),
+    },
+    {
+      key: "review",
+      name: gt`Review each pull request`,
+      description: gt`A bot reads each new pull request, then its review is posted as a comment.`,
+      needs: ["pullRequests"],
+      graph: ({ pullRequests }) => ({
+        trigger: { type: "pullRequestOpened", project: pullRequests },
+        steps: [
+          {
+            id: "read",
+            title: gt`Review the pull request`,
+            type: "bot",
+            brief: [
+              { text: gt`Review this pull request: ` },
+              trigger("title"),
+              { text: " " },
+              trigger("url"),
+              {
+                text: `\n${gt`Look for what is wrong or risky, and say where. Change nothing and post nothing: your answer is posted for you.`}`,
+              },
+            ],
+            answers: [{ key: "review", label: gt`Your review`, kind: "text" }],
+          },
+          {
+            id: "post",
+            title: gt`Post the review`,
+            type: "pullRequest",
+            action: "comment",
+            project: pullRequests,
+            pullRequest: fromTrigger,
+            body: [answer("read", "review")],
+          },
+        ],
+        links: [
+          { from: AUTOMATION_TRIGGER_ID, to: "read" },
+          { from: "read", to: "post" },
+        ],
+      }),
+    },
     {
       key: "new-issue",
       name: gt`Notify me of each new issue`,
@@ -270,6 +402,7 @@ function useServices(environmentId: EnvironmentId, services: AutomationProjectSe
 }
 
 const LINKS: Record<Exclude<Link, Need>, ElementType<{ className?: string }>> = {
+  bot: AnyBot,
   clock: ClockIcon,
   inbox: InboxIcon,
   approval: UserCheckIcon,

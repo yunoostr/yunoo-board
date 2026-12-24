@@ -80,14 +80,33 @@ export function useSourceLabels(): Record<SkillSource, string> {
 }
 
 /** The agent a skill was written for, or the bot that owns it. */
+export function SkillMark(props: {
+  readonly skill: SkillLibraryEntry | undefined;
+  readonly environmentId: EnvironmentId | null;
+  readonly bots: ReadonlyMap<string, Bot>;
+  /** Edge in px of the bot's face; a logo takes the size its place gives. */
+  readonly size: number;
+}) {
+  const first = props.skill?.versions[0];
+  const owner = first?.botId === undefined ? undefined : props.bots.get(first.botId);
+  return owner ? (
+    <StillBotAvatar environmentId={props.environmentId} bot={owner} size={props.size} />
+  ) : first?.origin === "codex" ? (
+    <OpenAI aria-hidden />
+  ) : first?.origin === "claude" || first?.origin === "plugin" ? (
+    <ClaudeAI aria-hidden />
+  ) : (
+    <FolderIcon aria-hidden className="text-muted-foreground" />
+  );
+}
+
+/** That mark in its box, as a list of skills shows it. */
 export function SkillIcon(props: {
   readonly skill: SkillLibraryEntry;
   readonly environmentId: EnvironmentId | null;
   readonly bots: ReadonlyMap<string, Bot>;
   readonly large?: boolean;
 }) {
-  const first = props.skill.versions[0];
-  const owner = first?.botId === undefined ? undefined : props.bots.get(first.botId);
   return (
     <span
       className={cn(
@@ -97,19 +116,12 @@ export function SkillIcon(props: {
           : "size-[34px] rounded-xl [&>svg]:size-[17px]",
       )}
     >
-      {owner ? (
-        <StillBotAvatar
-          environmentId={props.environmentId}
-          bot={owner}
-          size={props.large ? 52 : 24}
-        />
-      ) : first?.origin === "codex" ? (
-        <OpenAI aria-hidden />
-      ) : first?.origin === "claude" || first?.origin === "plugin" ? (
-        <ClaudeAI aria-hidden />
-      ) : (
-        <FolderIcon aria-hidden className="text-muted-foreground" />
-      )}
+      <SkillMark
+        skill={props.skill}
+        environmentId={props.environmentId}
+        bots={props.bots}
+        size={props.large ? 52 : 24}
+      />
     </span>
   );
 }

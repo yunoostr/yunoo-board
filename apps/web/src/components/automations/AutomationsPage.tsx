@@ -23,6 +23,7 @@ import { useEnvironments } from "~/state/environments";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
+import { AnyBot } from "./AutomationBotStep";
 import { servicePresentation } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -76,8 +77,8 @@ function TriggerIcon(props: {
 }
 
 /**
- * What its steps use, once each: the logos of the services they act on, then code, an approval,
- * the inbox. Issues and pull requests show as such only where the server cannot tell the service.
+ * What its steps use, once each: the logos of the services they act on, then a bot, code, an
+ * approval, the inbox. Issues and pull requests show as such only where the server cannot tell the service.
  */
 function StepApps(props: {
   readonly steps: ReadonlyArray<string>;
@@ -96,6 +97,7 @@ function StepApps(props: {
           ["issue", gt`Issues`, <IssueGlyph.issue key="issue" />],
           ["pullRequest", gt`Pull requests`, <PullRequestGlyph.pullRequest key="pullRequest" />],
         ] as const)),
+    ["bot", gt`A bot`, <AnyBot key="bot" size={16} />],
     ["workflow", gt`Code`, <CodeIcon key="workflow" />],
     ["approval", gt`Your approval`, <UserCheckIcon key="approval" />],
     ["notify", gt`Inbox`, <InboxIcon key="notify" />],

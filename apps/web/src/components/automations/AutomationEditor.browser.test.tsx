@@ -13,9 +13,13 @@ import {
   type AutomationRunNowInput,
   type AutomationSetEnabledInput,
   type AutomationUpdateDraftInput,
+  type Bot,
+  BotId,
   type EnvironmentId,
+  ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
 import { AsyncResult } from "effect/reactivity";
@@ -68,6 +72,12 @@ const server = vi.hoisted(() => ({
   tryFails: null as AutomationRunError | null,
   /** The automation's newest run, as the live list and the run's own read give it. */
   runDetail: null as WorkflowRunDetail | null,
+  /** Whether the thread of the bot at work has a question open; null before it is known. */
+  threadAsks: null as boolean | null,
+  /** The bots of its machine. */
+  bots: [] as Array<Bot>,
+  /** What to do with the starts kept while paused, as each turning on asked. */
+  heldAsked: [] as Array<string | undefined>,
   /** Set, a run for real waits for it. */
   runHeld: null as Promise<void> | null,
 }));
@@ -113,6 +123,23 @@ vi.mock(import("~/state/environments"), async (original) => {
       ),
   };
 });
+
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  useBotsOf: (environmentId) => ({ environmentId, bots: server.bots, loaded: true }),
+  useBotLayouts: () => [],
+}));
+
+vi.mock(import("~/state/entities"), async (original) => ({
+  ...(await original()),
+  useThreadShell: () =>
+    server.threadAsks === null
+      ? null
+      : ({
+          hasPendingUserInput: server.threadAsks,
+          hasPendingApprovals: false,
+        } as EnvironmentThreadShell),
+}));
 
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -199,6 +226,7 @@ vi.mock("~/state/use-atom-command", () => ({
       }
       if (command.label.endsWith(":set-enabled")) {
         server.enabled = call.input.enabled ?? server.enabled;
+        server.heldAsked.push(call.input.held);
         return AsyncResult.success(automation());
       }
       if (!command.label.endsWith(":update-draft")) throw new Error(command.label);
@@ -281,6 +309,9 @@ const freshServer = () => {
   server.runHeld = null;
   server.runDetail = null;
   server.tryFails = null;
+  server.threadAsks = null;
+  server.bots = [];
+  server.heldAsked = [];
   connection.ids = ["mac" as EnvironmentId];
 };
 
@@ -894,9 +925,7 @@ it("flags at once an info whose step was taken out, with the button that fixes i
   await using screen = await render(editor());
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
-  await expect
-    .element(screen.getByText("An info it uses came from a step that was taken out."))
-    .toBeVisible();
+  await expect.element(screen.getByText("An info it uses is no longer there.")).toBeVisible();
   await expect.element(screen.getByText("(its step is gone)")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Take these infos out" }));
   await vi.waitFor(() =>
@@ -1356,3 +1385,335 @@ it("started by hand and on, runs from its own button after the same confirmation
   await vi.waitFor(() => expect(server.ran).toEqual([undefined]));
   expect(host.asked[0]).toContain("• Message in your inbox: Hi");
 });
+
+const bot = (id: string, name: string, extra: Partial<Bot> = {}): Bot => ({
+  id: BotId.make(id),
+  name,
+  role: "Team lead",
+  picture: { kind: "yunoo", color: "#e9e4da", accessory: "beret" },
+  projects: [ProjectId.make("p")],
+  model: null,
+  effort: null,
+  permissions: "full-access",
+  skills: ["triage", "research"],
+  mergesAlone: false,
+  createdAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: "2026-12-20T09:00:00.000Z",
+  ...extra,
+});
+
+const study = {
+  id: "study",
+  title: "Hugo studies the issue",
+  type: "bot",
+  bot: "hugo",
+  brief: [{ text: "Read the issue" }],
+  answers: [
+    { key: "missing", label: "Something is unclear", kind: "yesNo" },
+    { key: "questions", label: "Questions to ask", kind: "text" },
+    {
+      key: "priority",
+      label: "Priority",
+      kind: "choice",
+      choices: ["1", "2", "3"],
+      mayBeEmpty: true,
+    },
+  ],
+} satisfies AutomationGraph["steps"][number];
+
+const lastStep = () => server.graph.steps.at(-1);
+
+it("adds a bot from the menu, says what it answers, and splits the path on its yes or no", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo"), bot("juno", "Juno")];
+  server.graph = onIssue([]);
+  await using screen = await render(editor());
+  await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
+  await userEvent.click(page.getByRole("button", { name: "Hugo", exact: true }));
+  await expect.element(screen.getByText("What Hugo has to do")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Add an answer" }));
+  await userEvent.fill(screen.getByRole("textbox", { name: "What it answers" }), "Unclear");
+  await userEvent.click(screen.getByRole("combobox", { name: "Kind of answer" }));
+  await userEvent.click(page.getByRole("option", { name: "Yes or no" }));
+  await vi.waitFor(() =>
+    expect(lastStep()).toMatchObject({
+      type: "bot",
+      bot: "hugo",
+      answers: [{ key: "answer1", label: "Unclear", kind: "yesNo" }],
+    }),
+  );
+  await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
+  await userEvent.click(page.getByRole("button", { name: "Two paths, by a rule" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add a rule" }));
+  await userEvent.click(screen.getByRole("button", { name: "The info it looks at" }));
+  await userEvent.click(page.getByRole("button", { name: /^Unclear/ }));
+  await vi.waitFor(() =>
+    expect(lastStep()).toMatchObject({
+      rules: [
+        {
+          left: [{ ref: { step: "bot", path: ["answers", "answer1"] } }],
+          operator: "equals",
+          right: [{ text: "true" }],
+        },
+      ],
+    }),
+  );
+  await expect.element(screen.getByText("By the answer of Hugo")).toBeVisible();
+  await userEvent.click(screen.getByRole("combobox", { name: "To this" }));
+  await userEvent.click(page.getByRole("option", { name: "No", exact: true }));
+  await vi.waitFor(() =>
+    expect(lastStep()).toMatchObject({ rules: [{ right: [{ text: "false" }] }] }),
+  );
+});
+
+it("flags a step whose bot was deleted, and keeps its brief and answers for another one", async () => {
+  freshServer();
+  server.bots = [bot("juno", "Juno", { permissions: "approval-required" })];
+  server.graph = onIssue([{ ...study, runtimeMode: "full-access", project: "p" }]);
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("This bot was deleted", { exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Bot", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Juno", exact: true }));
+  // Juno may not do more than ask first: the step's wider permission goes.
+  await vi.waitFor(() => expect(lastStep()).toEqual({ ...study, bot: "juno", project: "p" }));
+  await expect
+    .element(screen.getByRole("img", { name: "Something is missing" }))
+    .not.toBeInTheDocument();
+});
+
+it("offers a bot's step no permission above the bot's own, and asks first by default", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo", { permissions: "auto-accept-edits" })];
+  server.graph = onIssue([study]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  const options = screen.getByRole("button", { name: /^Advanced options/ });
+  await expect.element(options).toHaveTextContent("Advanced optionsAsks before it acts");
+  await userEvent.click(options);
+  await userEvent.click(screen.getByRole("combobox", { name: "Permissions" }));
+  await expect.element(page.getByRole("option", { name: "Supervised" })).toBeVisible();
+  expect(page.getByRole("option").elements()).toHaveLength(2);
+});
+
+it("flags the info of an answer the bot is no longer asked for", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  server.graph = onIssue([
+    { ...study, answers: [] },
+    {
+      id: "tell",
+      title: "",
+      type: "notify",
+      message: [{ ref: { step: "study", path: ["answers", "questions"] } }],
+    },
+  ]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await expect.element(screen.getByText("An info it uses is no longer there.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Take these infos out" }));
+  await vi.waitFor(() => expect(lastStep()).toMatchObject({ message: [] }));
+});
+
+const botRan = (status: "running" | "completed"): WorkflowRunDetail => {
+  const ran = ranOn(status === "running" ? null : "2026-12-24T11:58:12.000Z");
+  const [first] = ran.steps;
+  return {
+    ...ran,
+    run: {
+      ...ran.run,
+      status: status === "running" ? "waiting" : "completed",
+      detail: status === "running" ? "asks study" : null,
+    },
+    steps: [
+      {
+        ...first!,
+        name: "study",
+        kind: "agent",
+        status,
+        threadId: "thread-hugo",
+        endedAt: status === "running" ? null : "2026-12-24T11:58:12.000Z",
+      },
+      ...(status === "running"
+        ? []
+        : [
+            {
+              ...first!,
+              name: "study/uses",
+              result: {
+                answers: { missing: true, questions: "Which card?", priority: null },
+                used: [{ kind: "skill", name: "triage", count: 2, why: "sorted it" }],
+                unused: [{ kind: "skill", name: "research" }],
+                threadId: "thread-hugo",
+              },
+            },
+          ]),
+    ],
+  };
+};
+
+const published = (graph: AutomationGraph) => {
+  server.graph = graph;
+  server.published = graph;
+  server.version = 1;
+  server.enabled = true;
+};
+
+it("shows what the bot answered and used the last time, with its thread", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([study]));
+  server.runDetail = botRan("completed");
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByRole("img", { name: "used 2 times the last time" }))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Last time" }));
+  await expect.element(screen.getByText("Finished in 1m 12s")).toBeVisible();
+  const answer = screen.getByRole("region", { name: "Its answer" });
+  await expect
+    .element(answer)
+    .toHaveTextContent("Its answerSomething is unclearYesQuestions to askWhich card?PriorityNone");
+  await expect.element(screen.getByText("sorted it")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open the thread of Hugo" }))
+    .toHaveAttribute("href", "/mac/thread-hugo");
+});
+
+it("says the bot waits for an answer, with its thread a click away", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([study]));
+  server.runDetail = botRan("running");
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByRole("link", { name: "Hugo is waiting for your answer" }))
+    .toHaveAttribute("href", "/mac/thread-hugo");
+  await expect
+    .element(screen.getByText("Hugo is waiting for your answer about VEL-52"))
+    .toBeVisible();
+});
+
+it.each([
+  ["is at work", false],
+  ["is waiting for your answer", true],
+] as const)("says the bot %s as its thread does, before the run says so", async (says, asks) => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([study]));
+  const ran = botRan("running");
+  server.runDetail = { ...ran, run: { ...ran.run, detail: `${asks ? "agent" : "asks"} study` } };
+  server.threadAsks = asks;
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(`Hugo ${says}`, { exact: true })).toBeVisible();
+  await expect
+    .element(
+      screen.getByText(
+        asks ? "Hugo is waiting for your answer about VEL-52" : "Running on VEL-52…",
+      ),
+    )
+    .toBeVisible();
+});
+
+it("tries a bot's step without launching it, and says when it needs an answer no run gave", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  server.graph = onIssue([
+    study,
+    {
+      id: "check",
+      title: "Unclear?",
+      type: "condition",
+      rules: [
+        {
+          left: [{ ref: { step: "study", path: ["answers", "missing"] } }],
+          operator: "equals",
+          right: [{ text: "true" }],
+        },
+      ],
+    },
+  ]);
+  server.trial = {
+    on: "VEL-52",
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "study", outcome: "skipped", text: "Read Paid twice" },
+      { step: "check", outcome: "skipped", needs: "study" },
+    ],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect.element(screen.getByText("Brief ready, bot not launched")).toBeVisible();
+  await expect.element(screen.getByText("Read Paid twice")).toBeVisible();
+  await expect
+    .element(screen.getByText("Goes by what “Hugo studies the issue” answers: no answer yet"))
+    .toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "The try stopped here" })).toBeVisible();
+});
+
+it("says a bot could not finish, on its card and above", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([study]));
+  const ran = botRan("running");
+  server.runDetail = {
+    ...ran,
+    run: { ...ran.run, status: "paused", detail: "study: no result" },
+    steps: ran.steps.map((step) => ({ ...step, status: "failed" as const })),
+  };
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("status").getByText("Hugo could not finish")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /Hugo could not finish/ })).toBeVisible();
+  await expect.element(screen.getByText(/^Running/)).not.toBeInTheDocument();
+});
+
+it("follows the pause its server made while it is open", async () => {
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [summary] };
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("button", { name: "Active" })).toBeVisible();
+  server.list = { automations: [{ ...summary, enabled: false, heldStarts: 1 }] };
+  await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+  await expect.element(screen.getByRole("button", { name: "Paused" })).toBeVisible();
+  await expect
+    .element(screen.getByText("It started too often and was paused. 1 start is waiting."))
+    .toBeVisible();
+});
+
+it("does not take a run cancelled before its turn for the last one", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([study]));
+  const ran = botRan("completed");
+  server.runDetail = { ...ran, run: { ...ran.run, status: "cancelled" } };
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByRole("button", { name: /^Hugo studies the issue/ }))
+    .toBeVisible();
+  await expect.element(screen.getByText(/^Ran /)).not.toBeInTheDocument();
+});
+
+it.each(["start", "drop"] as const)(
+  "paused for starting too often, asks whether to %s what waited",
+  async (held) => {
+    freshServer();
+    published(onIssue([]));
+    server.enabled = false;
+    const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+    server.list = { automations: [{ ...summary, heldStarts: 3 }] };
+    await using screen = await render(editor());
+    await expect
+      .element(screen.getByText("It started too often and was paused. 3 starts are waiting."))
+      .toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: held === "start" ? "Turn it on and start them" : "Turn it on without them",
+      }),
+    );
+    await vi.waitFor(() => expect(server.heldAsked).toEqual([held]));
+  },
+);

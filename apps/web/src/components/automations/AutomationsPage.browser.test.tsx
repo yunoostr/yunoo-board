@@ -248,7 +248,7 @@ const emptyWithApps = (connected: boolean) => {
   apps.created = [];
 };
 
-it("on an empty page, offers to build one or to start from six templates", async () => {
+it("on an empty page, offers to build one or to start from eight templates", async () => {
   emptyWithApps(true);
   await using screen = await render(<AutomationsPage search={{}} />);
   await expect.element(screen.getByText("Nothing runs yet")).toBeVisible();
@@ -261,6 +261,8 @@ it("on an empty page, offers to build one or to start from six templates", async
 });
 
 const TEMPLATES = [
+  "Sort new issues",
+  "Review each pull request",
   "Notify me of each new issue",
   "Post a checklist on each pull request",
   "Sort urgent issues",
@@ -275,7 +277,11 @@ const filled = (graph: AutomationGraph): AutomationGraph => ({
   trigger:
     graph.trigger?.type === "issueChanged" ? { ...graph.trigger, to: "à terminer" } : graph.trigger,
   steps: graph.steps.map((step) =>
-    step.type === "issue" && step.action === "setState" ? { ...step, state: "Done" } : step,
+    step.type === "issue" && step.action === "setState"
+      ? { ...step, state: "Done" }
+      : step.type === "bot"
+        ? { ...step, bot: "hugo" }
+        : step,
   ),
 });
 
