@@ -1185,11 +1185,15 @@ it.effect(
       [];
     const harness = makeHarness({
       botAccount: Layer.mock(BotAccount.BotAccount)({
+        bound: () => false,
+        runsAsOwner: () => false,
+        release: () => {},
+        launch: () => undefined,
         isOn: Effect.succeed(true),
         refreshCopy: ({ repository }) =>
           Effect.sync(() => {
             refreshed.push(repository);
-            return { path: copy };
+            return { path: copy, made: true, addressCleaned: true };
           }),
         addWorktree: (input) => Effect.sync(() => void added.push(input)),
       }),

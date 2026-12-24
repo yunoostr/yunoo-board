@@ -209,6 +209,10 @@ export interface BotCopy {
   readonly path: string;
   /** A copy that couldn't be brought up to date was made again; this one, set aside, keeps work. */
   readonly keptAside?: string;
+  /** Made by this send: Yunoo had sent it nothing before. */
+  readonly made: boolean;
+  /** The push address lost a user name, password or parameters on its way to the copy. */
+  readonly addressCleaned: boolean;
 }
 
 export const copyPath = (projectId: string) =>
@@ -527,7 +531,11 @@ export const make = Effect.gen(function* () {
         Effect.logWarning("Could not note what was sent to the bots' copy.", { sentFile, cause }),
       ),
     );
-    return keptAside === undefined ? { path: copy } : { path: copy, keptAside };
+    const made = sent.length === 0 || keptAside !== undefined;
+    const addressCleaned = pushToSafe !== pushTo && pushTo !== "";
+    return keptAside === undefined
+      ? { path: copy, made, addressCleaned }
+      : { path: copy, keptAside, made, addressCleaned };
   });
 
   return BotAccount.of({

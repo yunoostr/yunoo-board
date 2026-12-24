@@ -682,8 +682,15 @@ const make = Effect.gen(function* () {
       repository: input.project.workspaceRoot,
       projectId: input.project.id,
     });
+    // Said once, when the copy is made: what the bots work on, and what it lacks.
+    const madeNote = copy.made
+      ? [
+          "the bots' own copy: files git doesn't track aren't in it",
+          ...(copy.addressCleaned ? ["its push address came without user name or token"] : []),
+        ].join("; ")
+      : undefined;
     yield* copy.keptAside === undefined
-      ? setupTracker.stageStatus(input.threadId, "copy", "done")
+      ? setupTracker.stageStatus(input.threadId, "copy", "done", madeNote)
       : setupTracker.stageStatus(
           input.threadId,
           "copy",
