@@ -36,6 +36,7 @@ import { useEffect, useRef, useState } from "react";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
 import { cn, isMacPlatform } from "~/lib/utils";
+import { useConnectedEnvironmentIds } from "~/state/environments";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -1089,6 +1090,8 @@ function OpenedEditor(props: {
   } | null>(null);
   const [failed, setFailed] = useState(false);
   const key = draftKey(props.environmentId, props.automationId);
+  // Opened from its address, the page comes up before its server is connected: it reads then.
+  const connected = useConnectedEnvironmentIds().includes(props.environmentId);
   /** Read once what an earlier editor sent has its answer: never a draft the server replaced. */
   const fetchFresh = () => {
     void afterSaves(key)
@@ -1111,8 +1114,14 @@ function OpenedEditor(props: {
     setFailed(false);
     fetchFresh();
   };
+  /** Read once: a reconnection does not open it again under the person's hands. */
+  const asked = useRef(false);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- reads the automation from its server each time it opens
-  useEffect(fetchFresh, [key]);
+  useEffect(() => {
+    if (!connected || asked.current) return;
+    asked.current = true;
+    fetchFresh();
+  }, [connected, fetchFresh]);
   return (
     <SidebarInset
       {...workspaceAreaProps("automation", 1)}
@@ -1121,7 +1130,14 @@ function OpenedEditor(props: {
       {opened === null ? (
         <div className="flex flex-1 items-center justify-center">
           {failed ? (
-            <p className="text-sm text-muted-foreground">{gt`This automation could not be read.`}</p>
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-sm text-muted-foreground">
+                {gt`This automation could not be read.`}
+              </p>
+              <Button size="sm" variant="outline" onClick={reload}>
+                <T>Try again</T>
+              </Button>
+            </div>
           ) : (
             <Spinner size="lg" tone="muted" />
           )}

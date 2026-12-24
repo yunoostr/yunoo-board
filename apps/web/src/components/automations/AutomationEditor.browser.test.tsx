@@ -81,6 +81,31 @@ const automation = (id = "a1"): Automation => ({
   services: { p: { issues: "github", pullRequests: "github" } },
 });
 
+/** Whether the server is connected yet, as the sidebar's connection says it. */
+const connection = vi.hoisted(() => ({
+  ids: ["mac" as EnvironmentId] as ReadonlyArray<EnvironmentId>,
+  listeners: new Set<() => void>(),
+  set(ids: ReadonlyArray<EnvironmentId>) {
+    this.ids = ids;
+    for (const listener of this.listeners) listener();
+  },
+}));
+
+vi.mock(import("~/state/environments"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    ...(await original()),
+    useConnectedEnvironmentIds: () =>
+      useSyncExternalStore(
+        (listener) => {
+          connection.listeners.add(listener);
+          return () => connection.listeners.delete(listener);
+        },
+        () => connection.ids,
+      ),
+  };
+});
+
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScopeDenied: () => !server.mayWrite,
@@ -225,6 +250,7 @@ const freshServer = () => {
   server.deletedIds = [];
   server.tried = [];
   server.ran = [];
+  connection.ids = ["mac" as EnvironmentId];
 };
 
 /** The app's confirm dialog, answered "stay" each time: what it was asked, in order. */
@@ -957,4 +983,17 @@ it("does it for real on the issue tried, after naming it and each write", async 
   await vi.waitFor(() => expect(server.ran).toEqual([twoIssues.url]));
   expect(host.asked[0]?.split("\n")[0]).toBe("It will really write on VEL-52:");
   expect(host.asked[0]).toContain("Hi, about Paid twice");
+});
+
+it("opened from its address before its server is connected, reads it once connected", async () => {
+  freshServer();
+  connection.ids = [];
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("This automation could not be read."))
+    .not.toBeInTheDocument();
+  expect(server.readCount).toBe(0);
+  connection.set(["mac" as EnvironmentId]);
+  await expect.element(screen.getByRole("button", { name: "Try", exact: true })).toBeVisible();
+  expect(server.readCount).toBe(1);
 });
