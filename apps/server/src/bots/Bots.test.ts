@@ -1754,6 +1754,24 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         assert.isFalse(yield* fs.exists(path.join(folder, ".claude")));
         assert.isFalse(yield* fs.exists(path.join(folder, ".mcp.json")));
         assert.isTrue(yield* fs.exists(path.join(folder, "SKILL.md")));
+        // Too large to open: the biggest file is named, and taking it out opens it again.
+        yield* fs.writeFile(path.join(folder, "video.bin"), new Uint8Array(6 * 1024 * 1024));
+        const tooLarge = yield* bots.readSkillDraft(ref).pipe(Effect.flip);
+        assert.deepStrictEqual(
+          tooLarge._tag === "BotSkillRejectedError" ? tooLarge.largest?.[0] : undefined,
+          { path: "video.bin", size: 6 * 1024 * 1024 },
+        );
+        yield* bots.writeSkillDraft({
+          ...ref,
+          name: "",
+          description: "",
+          files: [],
+          token: null,
+          removed: ["video.bin"],
+        });
+        assert.isFalse(yield* fs.exists(path.join(folder, "video.bin")));
+        assert.isTrue(yield* fs.exists(path.join(folder, "SKILL.md")));
+        yield* bots.readSkillDraft(ref);
         yield* bots.removeSkillDraft(ref);
         assert.deepStrictEqual(yield* bots.skillDrafts, []);
       }).pipe(Effect.provide(layerBotsAt(home)));

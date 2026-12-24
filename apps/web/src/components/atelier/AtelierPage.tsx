@@ -527,7 +527,8 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
       {environmentId === null ? null : (
         <DraftsInProgress
           environmentId={environmentId}
-          drafts={drafts.data ?? []}
+          // A version a bot proposed for a skill is seen on that skill's page.
+          drafts={(drafts.data ?? []).filter((draft) => draft.merge === undefined)}
           bots={botsById}
           onResume={(botDraft) => setAdding({ botDraft })}
         />

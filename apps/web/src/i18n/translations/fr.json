@@ -8849,6 +8849,13 @@
   "cb235bb7261a1687": "Un dossier avec un fichier SKILL.md, et ce qu'il utilise.",
   "530f9dd366662989": "Déposez le dossier ici",
   "c647474ebb5e8958": "Choisir un dossier",
+  "5a989d70863c5349": ["La version de ", ["name"]],
+  "f6e6d3616c999b37": ["Les lignes marquées viennent des ", ["count"], " autres versions."],
+  "13561bafedc6b9e8": ["Pas repris : ", ["files"]],
+  "2be7113dc482b127": [["name"], " lit les versions."],
+  "e53837cc0a8b914d": "D’une autre version : ",
+  "191a831b02908e3c": "Demander une autre version",
+  "a33fd1cd3116533d": "Garder cette version",
   "c1fd0e57c22529a3": "L’envoi n’a pas abouti.",
   "2106c6c828226506": "Demander un changement",
   "0c74d1bfbb308dbd": "Répondre",
@@ -8883,6 +8890,11 @@
         "other": [["count"], " bots choisis"]
       }
     ]
+  ],
+  "513d48b2f902a622": [
+    "Le skill est enregistré. Le fil de ",
+    ["name"],
+    " refuse de s’arrêter ; enregistrez à nouveau pour le fermer."
   ],
   "d1f7fb86eb6d81b8": [
     "Le fil de ",
@@ -8931,6 +8943,23 @@
     },
     " écrit. Les champs se libèrent quand il a fini."
   ],
+  "7c161d6057e351d4": "Le brouillon est trop gros pour s’ouvrir. Ces fichiers prennent le plus de place :",
+  "d6021c265651f2c3": "Le retirer",
+  "42620beb66c1cf57": [
+    "Le brouillon ne se lit pas : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5cec35d52431796e": [
+    "Demander à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de le réparer"
+  ],
   "d4938db4bc24955d": [
     {
       "i": 1,
@@ -8964,14 +8993,6 @@
   "bad8bbecdafdfe0a": "Catégorie",
   "7c445a233928c822": "Partager avec tous les bots",
   "719232ec23e10ef5": "Impossible d’ouvrir.",
-  "5be3111eddd2394b": [["count"], " versions, chacune à sa place"],
-  "6128ccae7fbc6cc3": "Illisible",
-  "55a2350866b32d05": "Pour tous, dans ce projet",
-  "19e8c98a8baf2158": ["Pour ", ["name"], " seulement"],
-  "d8dc182543369c1c": "Pour vos bots sur Claude et Codex",
-  "07aab033cff73fcd": "Pour vos bots sur Claude",
-  "fe720d5ccc3e8538": "Pour vos bots sur Codex",
-  "75783a481f848a1d": "Vos bots ne s’en servent pas",
   "1c4699d8f907434d": [["name"], " seulement"],
   "6f13062e7824732c": "Tous vos bots",
   "c3d4dd9dec4a986d": "Ce SKILL.md ne se lit pas.",
@@ -9008,11 +9029,111 @@
     },
     " sur cet ordinateur."
   ],
+  "48822f0fe7142c88": [
+    "Yunoo ne peut pas lire sa liste de sauvegardes pour ce skill. Rien n’a été changé. Son dossier : ",
+    ["folder"]
+  ],
+  "d8bf792dddce9211": [
+    ["name"],
+    " a changé sa version depuis que vous l’avez lue. Relisez-la avant de la garder."
+  ],
+  "80abb9ada578e0b8": [["name"], " répond encore. Gardez sa version une fois qu’il a fini."],
+  "d687ff27487043d7": "Cette proposition n’est pas une version de ce skill.",
+  "82d34b2e34641af9": "Lecture impossible.",
+  "6128ccae7fbc6cc3": "Illisible",
+  "55a2350866b32d05": "Pour tous, dans ce projet",
+  "eb98b40bb7961bc1": ["Pour ", ["name"], " seul ; dans ", ["projects"], ", celle du projet"],
+  "19e8c98a8baf2158": ["Pour ", ["name"], " seulement"],
+  "d8dc182543369c1c": "Pour vos bots sur Claude et Codex",
+  "07aab033cff73fcd": "Pour vos bots sur Claude",
+  "fe720d5ccc3e8538": "Pour vos bots sur Codex",
+  "75783a481f848a1d": "Vos bots ne s’en servent pas",
+  "fb4e257613563a85": ["Garder une seule version de ", ["name"]],
+  "84e6f085381793bd": [
+    "Celle que vous gardez remplace les ",
+    ["count"],
+    " autres. Ensuite, une modification se recopie partout."
+  ],
+  "15b5306273166ac3": "Version à garder",
+  "e5456cc9a78aebd9": "Modifiée hors de Yunoo",
+  "8eefc9cc7ab6ce50": "Garder cette modification",
+  "d5bab40c5eb6cda4": ["Garder la version ", ["name"]],
+  "b61d14ff83cd34b6": ["Remplacer ", ["count"], " fichiers ?"],
+  "2a8fa5962e9bbc32": ["La version ", ["name"], " prend leur place."],
+  "c80f0fa7bbb305dc": ["La version de ", ["name"], " prend leur place."],
+  "58a63a1cc9ae7752": ["La version ", ["name"]],
+  "1d413f481734e2e7": ["Laissée telle quelle : un fichier de ce dossier ne se lit pas. ", ["path"]],
+  "e8e37c0e775657c5": [
+    "Laissée telle quelle : un lien dans ce dossier n’est jamais suivi. ",
+    ["path"]
+  ],
+  "059dd4542723e3cc": ["Laissée telle quelle, Yunoo n’y écrit pas : ", ["path"]],
+  "37108de612d588e9": "Son dossier n’existe plus : il reste tel quel.",
+  "6a21e1c41648cfe8": "Un dossier sur son chemin est devenu un lien, et Yunoo n’écrit à travers aucun : il reste tel quel.",
+  "20307c0068b35e81": "La sauvegarde de son original manque : il reste tel quel.",
+  "227c4315c8f80910": "Comme avant que Yunoo le remplace.",
+  "1b2f92ca586cd4b1": ["Comme le ", ["date"], "."],
+  "942994e76e3edbd4": ["Écriture impossible : ", ["paths"]],
+  "5be3111eddd2394b": [["count"], " versions, chacune à sa place"],
+  "556be7b7f8f4e997": ["Vous lisez la version ", ["name"], ". « Modifier » change celle-ci."],
+  "085e89242a4de61e": [["name"], " a proposé une version."],
+  "12ee3d57e324f507": ["La version ", ["name"]],
+  "c9dfe500348556bb": [", recopiée pour ", ["names"]],
+  "7dfbf57ccae3b573": ["Revenir aux ", ["count"], " versions"],
+  "215435cfcc451fea": [
+    "La version ",
+    ["name"],
+    " a été modifiée hors de Yunoo. Ce n’est plus celle que vous avez gardée."
+  ],
+  "0030b6c9bede520d": [
+    "La version ",
+    ["name"],
+    " a été modifiée hors de Yunoo le ",
+    ["date"],
+    ". Ce n’est plus celle que vous avez gardée."
+  ],
+  "f19e9319e14f738a": "Modifiée",
+  "e2bb3b43072f2845": "Absente",
+  "998a98e7de7eaee2": ["Les sauvegardes de ce skill prennent ", ["size"], "."],
+  "9bd0f12a5ed2ac69": ["Effacer les anciennes (", ["size"], ")"],
+  "99aee700a805bcc9": [
+    "Cela supprime les anciennes sauvegardes, ",
+    ["size"],
+    " en tout : les copies que Yunoo a faites de chaque dossier avant de le remplacer, avec toute modification faite à la main avant. Elles ne pourront pas être récupérées."
+  ],
+  "6b1564fc1e25cc72": [["count"], " fichiers remplacés."],
+  "e12c5ff9f97bcfea": "Git suit ce fichier dans son projet. Le remplacer quand même.",
+  "420661670bfaff51": "Yunoo garde une copie des anciens fichiers. Vous pouvez revenir en arrière depuis la page du skill.",
+  "2d6ec1dec77bd190": "La relire",
+  "b7088cd1c566d9c9": "Remplacer",
+  "844b3f22f7bedfcc": "Revenir aux anciennes versions ?",
+  "70180cdfc0c16a6f": "Chaque dossier retrouve ce qu’il contenait la première fois que Yunoo l’a remplacé. Ce qu’il contient maintenant est sauvegardé avant.",
+  "454bb336dd9f898e": "Revenir",
+  "8cb191991daf8698": "La voir",
+  "d8025542307fbca0": "Garder une seule version",
+  "e2bc0a65f3f82e6d": "Demander à un bot de les réunir",
+  "4e8c2e4741dbb19b": "Une seule version",
+  "f4c1469bffbf4509": "À jour partout",
+  "20fd08879a3595e9": "Une version a changé",
+  "603e5e3a4eca5bf6": "Remettre la version gardée",
+  "a42c3f8ae084f3f5": "Comparer",
+  "dba09ee212c1eefa": "Effacer les anciennes sauvegardes ?",
+  "783fa6e5b44bfed6": "L’original de chaque dossier reste, ainsi que la version que tous les dossiers ont : « Revenir » marche toujours.",
+  "432490a20a58de19": "Les effacer",
+  "f510356291976f4f": "Annuler",
+  "0045c5320c14fa86": "Il vous pose ses questions, l’écrit sous vos yeux, puis vous l’essayez.",
+  "e834ad5eec155946": [
+    "Il lit les ",
+    ["count"],
+    " versions et en propose une seule. Rien ne change avant que vous validiez."
+  ],
   "9e1ea18c875f3325": "Un skill qui écrit le changelog du vendredi à partir des PR fusionnées.",
+  "5ef4f5f60301f395": "Une seule relecture qui marche sur Claude et sur Codex, avec les points propres à chaque projet.",
+  "0659fea3c0f8ba89": ["Demander à ", ["name"]],
   "4732ed44293b5652": "Créer un skill avec un bot",
-  "ef2e1b194034e359": "Il vous pose ses questions, l’écrit sous vos yeux, puis vous l’essayez.",
   "373d014ea900208d": "Quel bot ?",
   "8c77616b0f4faf02": "Ce que vous voulez, en une phrase",
+  "400fc77309cac431": "Ce que vous attendez",
   "7a4e5e17bc86fd03": "Commencer",
   "3d864f68a1c3f9d2": "Code et serveurs",
   "2bc2627bee08eafa": "Tickets et projets",
@@ -22850,81 +22971,5 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "513d48b2f902a622": [
-    "Le skill est enregistré. Le fil de ",
-    ["name"],
-    " refuse de s’arrêter ; enregistrez à nouveau pour le fermer."
-  ],
-  "42620beb66c1cf57": [
-    "Le brouillon ne se lit pas : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "5cec35d52431796e": [
-    "Demander à ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " de le réparer"
-  ],
-  "eb98b40bb7961bc1": ["Pour ", ["name"], " seul ; dans ", ["projects"], ", celle du projet"],
-  "fb4e257613563a85": ["Garder une seule version de ", ["name"]],
-  "84e6f085381793bd": [
-    "Celle que vous gardez remplace les ",
-    ["count"],
-    " autres. Ensuite, une modification se recopie partout."
-  ],
-  "15b5306273166ac3": "Version à garder",
-  "e5456cc9a78aebd9": "Modifiée hors de Yunoo",
-  "8eefc9cc7ab6ce50": "Garder cette modification",
-  "d5bab40c5eb6cda4": ["Garder la version ", ["name"]],
-  "b61d14ff83cd34b6": ["Remplacer ", ["count"], " fichiers ?"],
-  "2a8fa5962e9bbc32": ["La version ", ["name"], " prend leur place."],
-  "58a63a1cc9ae7752": ["La version ", ["name"]],
-  "e8e37c0e775657c5": [
-    "Laissée telle quelle : un lien dans ce dossier n’est jamais suivi. ",
-    ["path"]
-  ],
-  "059dd4542723e3cc": ["Laissée telle quelle, Yunoo n’y écrit pas : ", ["path"]],
-  "37108de612d588e9": "Son dossier n’existe plus : il reste tel quel.",
-  "227c4315c8f80910": "Comme avant que Yunoo le remplace.",
-  "1b2f92ca586cd4b1": ["Comme le ", ["date"], "."],
-  "82d34b2e34641af9": "Lecture impossible.",
-  "942994e76e3edbd4": ["Écriture impossible : ", ["paths"]],
-  "556be7b7f8f4e997": ["Vous lisez la version ", ["name"], ". « Modifier » change celle-ci."],
-  "12ee3d57e324f507": ["La version ", ["name"]],
-  "c9dfe500348556bb": [", recopiée pour ", ["names"]],
-  "7dfbf57ccae3b573": ["Revenir aux ", ["count"], " versions"],
-  "215435cfcc451fea": [
-    "La version ",
-    ["name"],
-    " a été modifiée hors de Yunoo. Ce n’est plus celle que vous avez gardée."
-  ],
-  "0030b6c9bede520d": [
-    "La version ",
-    ["name"],
-    " a été modifiée hors de Yunoo le ",
-    ["date"],
-    ". Ce n’est plus celle que vous avez gardée."
-  ],
-  "f19e9319e14f738a": "Modifiée",
-  "e2bb3b43072f2845": "Absente",
-  "6b1564fc1e25cc72": [["count"], " fichiers remplacés."],
-  "e12c5ff9f97bcfea": "Git suit ce fichier dans son projet. Le remplacer quand même.",
-  "420661670bfaff51": "Yunoo garde une copie des anciens fichiers. Vous pouvez revenir en arrière depuis la page du skill.",
-  "b7088cd1c566d9c9": "Remplacer",
-  "844b3f22f7bedfcc": "Revenir aux anciennes versions ?",
-  "70180cdfc0c16a6f": "Chaque dossier retrouve ce qu’il contenait la première fois que Yunoo l’a remplacé. Ce qu’il contient maintenant est sauvegardé avant.",
-  "454bb336dd9f898e": "Revenir",
-  "d8025542307fbca0": "Garder une seule version",
-  "4e8c2e4741dbb19b": "Une seule version",
-  "f4c1469bffbf4509": "À jour partout",
-  "20fd08879a3595e9": "Une version a changé",
-  "603e5e3a4eca5bf6": "Remettre la version gardée",
-  "a42c3f8ae084f3f5": "Comparer",
-  "f510356291976f4f": "Annuler"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
 }

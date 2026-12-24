@@ -9736,6 +9736,13 @@
   "cb235bb7261a1687": "Folder z plikiem SKILL.md i tym, czego używa.",
   "530f9dd366662989": "Upuść folder tutaj",
   "c647474ebb5e8958": "Wybierz folder",
+  "5a989d70863c5349": ["Wersja od ", ["name"]],
+  "f6e6d3616c999b37": ["Zaznaczone wiersze pochodzą z pozostałych wersji (", ["count"], ")."],
+  "13561bafedc6b9e8": ["Nieprzejęte: ", ["files"]],
+  "2be7113dc482b127": [["name"], " czyta wersje."],
+  "e53837cc0a8b914d": "Z innej wersji: ",
+  "191a831b02908e3c": "Poproś o inną wersję",
+  "a33fd1cd3116533d": "Zachowaj tę wersję",
   "c1fd0e57c22529a3": "Nie udało się wysłać.",
   "2106c6c828226506": "Poproś o zmianę",
   "0c74d1bfbb308dbd": "Odpowiedz",
@@ -9772,6 +9779,11 @@
         "other": ["Wybrane boty: ", ["count"]]
       }
     ]
+  ],
+  "513d48b2f902a622": [
+    "Skill jest zapisany. Wątek ",
+    ["name"],
+    " nie chce się zatrzymać; zapisz ponownie, aby go zamknąć."
   ],
   "d1f7fb86eb6d81b8": [
     "Wątek ",
@@ -9820,6 +9832,23 @@
     },
     " pisze. Pola odblokują się, gdy skończy."
   ],
+  "7c161d6057e351d4": "Szkic jest za duży, by go otworzyć. Najwięcej miejsca zajmują:",
+  "d6021c265651f2c3": "Usuń",
+  "42620beb66c1cf57": [
+    "Szkicu nie da się odczytać: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5cec35d52431796e": [
+    "Poproś ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " o naprawę"
+  ],
   "d4938db4bc24955d": [
     {
       "i": 1,
@@ -9853,14 +9882,6 @@
   "bad8bbecdafdfe0a": "Kategoria",
   "7c445a233928c822": "Udostępnij wszystkim botom",
   "719232ec23e10ef5": "Nie udało się otworzyć.",
-  "5be3111eddd2394b": [["count"], " wersje, każda na swoim miejscu"],
-  "6128ccae7fbc6cc3": "Nie można odczytać",
-  "55a2350866b32d05": "Dla wszystkich botów, w tym projekcie",
-  "19e8c98a8baf2158": ["Tylko dla ", ["name"]],
-  "d8dc182543369c1c": "Dla Twoich botów na Claude i Codex",
-  "07aab033cff73fcd": "Dla Twoich botów na Claude",
-  "fe720d5ccc3e8538": "Dla Twoich botów na Codex",
-  "75783a481f848a1d": "Twoje boty jej nie używają",
   "1c4699d8f907434d": ["Tylko ", ["name"]],
   "6f13062e7824732c": "Wszystkie Twoje boty",
   "c3d4dd9dec4a986d": "Tego SKILL.md nie da się odczytać.",
@@ -9897,11 +9918,108 @@
     },
     "."
   ],
+  "48822f0fe7142c88": [
+    "Yunoo nie może odczytać listy kopii zapasowych tego skilla. Nic nie zmieniono. Jego folder: ",
+    ["folder"]
+  ],
+  "d8bf792dddce9211": [
+    ["name"],
+    " zmienił swoją wersję, odkąd ją przeczytano. Przeczytaj ją ponownie przed zachowaniem."
+  ],
+  "80abb9ada578e0b8": [["name"], " wciąż odpowiada. Zachowaj jego wersję, gdy skończy."],
+  "d687ff27487043d7": "Ta propozycja nie jest wersją tego skilla.",
+  "82d34b2e34641af9": "Nie udało się odczytać.",
+  "6128ccae7fbc6cc3": "Nie można odczytać",
+  "55a2350866b32d05": "Dla wszystkich botów, w tym projekcie",
+  "eb98b40bb7961bc1": ["Tylko dla ", ["name"], "; w ", ["projects"], " – wersja projektu"],
+  "19e8c98a8baf2158": ["Tylko dla ", ["name"]],
+  "d8dc182543369c1c": "Dla Twoich botów na Claude i Codex",
+  "07aab033cff73fcd": "Dla Twoich botów na Claude",
+  "fe720d5ccc3e8538": "Dla Twoich botów na Codex",
+  "75783a481f848a1d": "Twoje boty jej nie używają",
+  "fb4e257613563a85": ["Zachowaj jedną wersję ", ["name"]],
+  "84e6f085381793bd": [
+    "Zachowana zastąpi pozostałe (",
+    ["count"],
+    "). Potem każda zmiana trafi wszędzie."
+  ],
+  "15b5306273166ac3": "Wersja do zachowania",
+  "e5456cc9a78aebd9": "Zmieniona poza Yunoo",
+  "8eefc9cc7ab6ce50": "Zachowaj tę zmianę",
+  "d5bab40c5eb6cda4": ["Zachowaj wersję: ", ["name"]],
+  "b61d14ff83cd34b6": ["Zastąpić pliki (", ["count"], ")?"],
+  "2a8fa5962e9bbc32": ["Ich miejsce zajmie wersja: ", ["name"], "."],
+  "c80f0fa7bbb305dc": ["Wersja od ", ["name"], " zajmuje ich miejsce."],
+  "58a63a1cc9ae7752": ["Wersja: ", ["name"]],
+  "1d413f481734e2e7": ["Bez zmian: pliku w tym folderze nie da się odczytać. ", ["path"]],
+  "e8e37c0e775657c5": ["Bez zmian: link w tym folderze nigdy nie jest śledzony. ", ["path"]],
+  "059dd4542723e3cc": ["Bez zmian, Yunoo tam nie zapisuje: ", ["path"]],
+  "37108de612d588e9": "Jego folder już nie istnieje: zostaje bez zmian.",
+  "6a21e1c41648cfe8": "Folder po drodze jest teraz linkiem, a Yunoo nie zapisuje przez żaden: zostaje bez zmian.",
+  "20307c0068b35e81": "Brakuje kopii zapasowej jego oryginału: zostaje bez zmian.",
+  "227c4315c8f80910": "Jak przed zastąpieniem przez Yunoo.",
+  "1b2f92ca586cd4b1": ["Jak w dniu ", ["date"], "."],
+  "942994e76e3edbd4": ["Nie udało się zapisać: ", ["paths"]],
+  "5be3111eddd2394b": [["count"], " wersje, każda na swoim miejscu"],
+  "556be7b7f8f4e997": ["Czytasz wersję: ", ["name"], ". „Edytuj” zmienia tę wersję."],
+  "085e89242a4de61e": [["name"], " zaproponował(a) wersję."],
+  "12ee3d57e324f507": ["Wersja: ", ["name"]],
+  "c9dfe500348556bb": [", skopiowana dla: ", ["names"]],
+  "7dfbf57ccae3b573": ["Wróć do wersji (", ["count"], ")"],
+  "215435cfcc451fea": [
+    "Wersja ",
+    ["name"],
+    " została zmieniona poza Yunoo. To już nie ta, którą zachowano."
+  ],
+  "0030b6c9bede520d": [
+    "Wersja ",
+    ["name"],
+    " została zmieniona poza Yunoo (",
+    ["date"],
+    "). To już nie ta, którą zachowano."
+  ],
+  "f19e9319e14f738a": "Zmieniona",
+  "e2bb3b43072f2845": "Brak",
+  "998a98e7de7eaee2": ["Kopie zapasowe tego skilla zajmują ", ["size"], "."],
+  "9bd0f12a5ed2ac69": ["Usuń stare (", ["size"], ")"],
+  "99aee700a805bcc9": [
+    "To usuwa stare kopie zapasowe, łącznie ",
+    ["size"],
+    ": kopie, które Yunoo zrobił z każdego folderu przed jego zastąpieniem, wraz ze zmianami wprowadzonymi tam wcześniej ręcznie. Nie da się ich odzyskać."
+  ],
+  "6b1564fc1e25cc72": ["Zastąpione pliki: ", ["count"], "."],
+  "e12c5ff9f97bcfea": "Git śledzi ten plik w projekcie. Zastąp mimo to.",
+  "420661670bfaff51": "Yunoo zachowuje kopię starych plików. Możesz je przywrócić na stronie skilla.",
+  "2d6ec1dec77bd190": "Przeczytaj ponownie",
+  "b7088cd1c566d9c9": "Zastąp",
+  "844b3f22f7bedfcc": "Wrócić do starych wersji?",
+  "70180cdfc0c16a6f": "Każdy folder odzyskuje to, co miał, gdy Yunoo pierwszy raz go zastąpił. Obecna zawartość jest najpierw zapisywana.",
+  "454bb336dd9f898e": "Wróć",
+  "8cb191991daf8698": "Zobacz",
+  "d8025542307fbca0": "Zachowaj jedną wersję",
+  "e2bc0a65f3f82e6d": "Poproś bota o połączenie",
+  "4e8c2e4741dbb19b": "Jedna wersja",
+  "f4c1469bffbf4509": "Aktualna wszędzie",
+  "20fd08879a3595e9": "Wersja się zmieniła",
+  "603e5e3a4eca5bf6": "Przywróć zachowaną wersję",
+  "a42c3f8ae084f3f5": "Porównaj",
+  "dba09ee212c1eefa": "Usunąć stare kopie zapasowe?",
+  "783fa6e5b44bfed6": "Oryginał każdego folderu zostaje, podobnie jak wersja, którą mają wszystkie foldery: „Wróć” nadal działa.",
+  "432490a20a58de19": "Usuń je",
+  "f510356291976f4f": "Cofnij",
+  "0045c5320c14fa86": "Zadaje pytania, pisze go na Twoich oczach, a potem go wypróbowujesz.",
+  "e834ad5eec155946": [
+    "Czyta wersje (",
+    ["count"],
+    ") i proponuje jedną. Nic się nie zmieni przed Twoją zgodą."
+  ],
   "9e1ea18c875f3325": "Skill, który w piątek pisze changelog z połączonych pull requestów.",
+  "5ef4f5f60301f395": "Jedna recenzja działająca w Claude i Codex, z punktami każdego projektu.",
+  "0659fea3c0f8ba89": ["Poproś: ", ["name"]],
   "4732ed44293b5652": "Utwórz skill z botem",
-  "ef2e1b194034e359": "Zadaje pytania, pisze go na Twoich oczach, a potem go wypróbowujesz.",
   "373d014ea900208d": "Który bot?",
   "8c77616b0f4faf02": "Czego chcesz, w jednym zdaniu",
+  "400fc77309cac431": "Czego oczekujesz",
   "7a4e5e17bc86fd03": "Zacznij",
   "3d864f68a1c3f9d2": "Kod i serwery",
   "2bc2627bee08eafa": "Zgłoszenia i projekty",
@@ -24314,78 +24432,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "513d48b2f902a622": [
-    "Skill jest zapisany. Wątek ",
-    ["name"],
-    " nie chce się zatrzymać; zapisz ponownie, aby go zamknąć."
-  ],
-  "42620beb66c1cf57": [
-    "Szkicu nie da się odczytać: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "5cec35d52431796e": [
-    "Poproś ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " o naprawę"
-  ],
-  "eb98b40bb7961bc1": ["Tylko dla ", ["name"], "; w ", ["projects"], " – wersja projektu"],
-  "fb4e257613563a85": ["Zachowaj jedną wersję ", ["name"]],
-  "84e6f085381793bd": [
-    "Zachowana zastąpi pozostałe (",
-    ["count"],
-    "). Potem każda zmiana trafi wszędzie."
-  ],
-  "15b5306273166ac3": "Wersja do zachowania",
-  "e5456cc9a78aebd9": "Zmieniona poza Yunoo",
-  "8eefc9cc7ab6ce50": "Zachowaj tę zmianę",
-  "d5bab40c5eb6cda4": ["Zachowaj wersję: ", ["name"]],
-  "b61d14ff83cd34b6": ["Zastąpić pliki (", ["count"], ")?"],
-  "2a8fa5962e9bbc32": ["Ich miejsce zajmie wersja: ", ["name"], "."],
-  "58a63a1cc9ae7752": ["Wersja: ", ["name"]],
-  "e8e37c0e775657c5": ["Bez zmian: link w tym folderze nigdy nie jest śledzony. ", ["path"]],
-  "059dd4542723e3cc": ["Bez zmian, Yunoo tam nie zapisuje: ", ["path"]],
-  "37108de612d588e9": "Jego folder już nie istnieje: zostaje bez zmian.",
-  "227c4315c8f80910": "Jak przed zastąpieniem przez Yunoo.",
-  "1b2f92ca586cd4b1": ["Jak w dniu ", ["date"], "."],
-  "82d34b2e34641af9": "Nie udało się odczytać.",
-  "942994e76e3edbd4": ["Nie udało się zapisać: ", ["paths"]],
-  "556be7b7f8f4e997": ["Czytasz wersję: ", ["name"], ". „Edytuj” zmienia tę wersję."],
-  "12ee3d57e324f507": ["Wersja: ", ["name"]],
-  "c9dfe500348556bb": [", skopiowana dla: ", ["names"]],
-  "7dfbf57ccae3b573": ["Wróć do wersji (", ["count"], ")"],
-  "215435cfcc451fea": [
-    "Wersja ",
-    ["name"],
-    " została zmieniona poza Yunoo. To już nie ta, którą zachowano."
-  ],
-  "0030b6c9bede520d": [
-    "Wersja ",
-    ["name"],
-    " została zmieniona poza Yunoo (",
-    ["date"],
-    "). To już nie ta, którą zachowano."
-  ],
-  "f19e9319e14f738a": "Zmieniona",
-  "e2bb3b43072f2845": "Brak",
-  "6b1564fc1e25cc72": ["Zastąpione pliki: ", ["count"], "."],
-  "e12c5ff9f97bcfea": "Git śledzi ten plik w projekcie. Zastąp mimo to.",
-  "420661670bfaff51": "Yunoo zachowuje kopię starych plików. Możesz je przywrócić na stronie skilla.",
-  "b7088cd1c566d9c9": "Zastąp",
-  "844b3f22f7bedfcc": "Wrócić do starych wersji?",
-  "70180cdfc0c16a6f": "Każdy folder odzyskuje to, co miał, gdy Yunoo pierwszy raz go zastąpił. Obecna zawartość jest najpierw zapisywana.",
-  "454bb336dd9f898e": "Wróć",
-  "d8025542307fbca0": "Zachowaj jedną wersję",
-  "4e8c2e4741dbb19b": "Jedna wersja",
-  "f4c1469bffbf4509": "Aktualna wszędzie",
-  "20fd08879a3595e9": "Wersja się zmieniła",
-  "603e5e3a4eca5bf6": "Przywróć zachowaną wersję",
-  "a42c3f8ae084f3f5": "Porównaj",
-  "f510356291976f4f": "Cofnij"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }
