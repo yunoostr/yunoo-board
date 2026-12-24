@@ -80,7 +80,9 @@ import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as BotAccount from "../protect/BotAccount.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
@@ -424,6 +426,7 @@ const makeNativeChildFixture = Effect.fnUntraced(function* () {
   const parentThreadId = ThreadId.make("native-parent");
   const childThreadId = ThreadId.make("native-child");
   const providerSessionId = idAllocator.derive.providerSession({
+    asBots: false,
     providerInstanceId: modelSelection.instanceId,
   });
   const childThreadEvent = yield* makeThreadCreatedEvent({
@@ -1015,6 +1018,7 @@ function runBrowserAccessScenario(input: {
       const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const now = yield* DateTime.now;
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -1254,10 +1258,12 @@ it.effect("ProviderSessionManagerV2 opens independent sessions concurrently", ()
       const firstThreadId = ThreadId.make("thread-provider-session-manager-concurrent-a");
       const secondThreadId = ThreadId.make("thread-provider-session-manager-concurrent-b");
       const firstProviderSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: firstThreadId,
       });
       const secondProviderSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: secondThreadId,
       });
@@ -1321,10 +1327,12 @@ it.effect("ProviderSessionManagerV2 closes every live session for a provider ins
       const firstThreadId = ThreadId.make("thread-provider-session-manager-logout-a");
       const secondThreadId = ThreadId.make("thread-provider-session-manager-logout-b");
       const firstProviderSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: firstThreadId,
       });
       const secondProviderSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: secondThreadId,
       });
@@ -1382,6 +1390,7 @@ it.effect("ProviderSessionManagerV2 releases sessions when their provider instan
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-retired");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -1423,6 +1432,7 @@ it.effect("ProviderSessionManagerV2 opens a duplicate session only once", () =>
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-single-flight");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -1482,6 +1492,7 @@ it.effect("ProviderSessionManagerV2 cleans up an open interrupted mid-handshake"
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-interrupted-open");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -1557,6 +1568,7 @@ it.effect(
         const threadA = ThreadId.make("thread-provider-session-manager-stopped-ended-a");
         const threadB = ThreadId.make("thread-provider-session-manager-stopped-ended-b");
         const providerSessionId = idAllocator.derive.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
         });
         yield* eventSink.write({
@@ -1664,6 +1676,7 @@ it.effect("ProviderSessionManagerV2 gives up on a provider that never confirms a
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-unresponsive-stop");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -1705,6 +1718,7 @@ it.effect("ProviderSessionManagerV2 resumes a thread natively again after its st
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-failed-start-resume");
       const providerSessionId = idAllocator.derive.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
       });
       yield* eventSink.write({
@@ -1787,6 +1801,7 @@ it.effect(
         const stopping = ThreadId.make("thread-provider-session-manager-release-stopping");
         const sibling = ThreadId.make("thread-provider-session-manager-release-sibling");
         const providerSessionId = idAllocator.derive.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
         });
         yield* eventSink.write({
@@ -1919,6 +1934,7 @@ it.effect.each([
         const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const threadId = ThreadId.make("thread-default-idle-timeout");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -1956,6 +1972,7 @@ const idleReleaseAroundRun = (start: "compactThread" | "resumeTurn") =>
       const now = yield* DateTime.now;
       const threadId = ThreadId.make(`thread-${start}-outlasts-idle-timeout`);
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -2054,6 +2071,7 @@ it.effect.each(["session metadata", "session status changes", "provider work"] a
         const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
         const threadId = ThreadId.make("thread-session-metadata-idle");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -2167,6 +2185,7 @@ it.effect("ProviderSessionManagerV2 interrupts event subscriptions on server shu
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-shutdown-subscription");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -2211,6 +2230,7 @@ it.effect("ProviderSessionManagerV2 drains subscribers when the provider stops",
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-provider-stop");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -2281,6 +2301,7 @@ it.effect("ProviderSessionManagerV2 fails a turn whose provider retry never resu
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-retry-stall");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -2477,6 +2498,7 @@ it.effect(
         const now = yield* DateTime.now;
         const threadId = ThreadId.make("thread-provider-session-manager-mcp");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -2540,6 +2562,7 @@ it.effect.each([{ relationshipToParent: "subagent", subagent: true }] as const)(
         const now = yield* DateTime.now;
         const threadId = ThreadId.make("thread-provider-session-manager-mcp-lineage");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -2590,6 +2613,7 @@ it.effect(
         const now = yield* DateTime.now;
         const threadId = ThreadId.make("thread-provider-session-manager-no-browser");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -3045,6 +3069,7 @@ it.effect("ProviderSessionManagerV2 revokes MCP credentials when release persist
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-mcp-release-failure");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -3099,10 +3124,12 @@ it.effect("ProviderSessionManagerV2 duplicate detach preserves replacement MCP c
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-replacement-mcp");
       const oldSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
       const replacementSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -3186,6 +3213,7 @@ it.effect(
         const now = yield* DateTime.now;
         const threadId = ThreadId.make("thread-provider-session-manager-stable-mcp");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -3260,6 +3288,7 @@ it.effect(
         const now = yield* DateTime.now;
         const threadId = ThreadId.make("thread-provider-session-manager-reattach-fails");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -3323,6 +3352,7 @@ it.effect("ProviderSessionManagerV2 terminal detach revokes the thread's MCP cre
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-terminal-detach");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -3360,10 +3390,12 @@ const openSessionWithBackgroundCommand = (fixtureName: string) =>
       projectId: yield* idAllocator.allocate.project({ fixtureName }),
     });
     const providerSessionId = yield* idAllocator.allocate.providerSession({
+      asBots: false,
       providerInstanceId: modelSelection.instanceId,
       threadId,
     });
     const otherProviderSessionId = yield* idAllocator.allocate.providerSession({
+      asBots: false,
       providerInstanceId: modelSelection.instanceId,
       threadId,
     });
@@ -3846,6 +3878,7 @@ it.effect(
           projectId,
         });
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -3965,6 +3998,7 @@ it.effect("ProviderSessionManagerV2 releases sessions when provider event stream
         projectId,
       });
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -4027,6 +4061,7 @@ it.effect("ProviderSessionManagerV2 marks pending runtime requests non-live on r
         projectId,
       });
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -4118,6 +4153,7 @@ it.effect("ProviderSessionManagerV2 retries release records that failed to persi
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread-provider-session-manager-release-retry");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -4177,6 +4213,7 @@ it.effect(
         const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
         const threadId = ThreadId.make("thread-provider-session-manager-release-write-in-flight");
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -4233,6 +4270,7 @@ it.effect.each(["manual_shutdown", "server_shutdown"] as const)(
           projectId,
         });
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -4319,6 +4357,7 @@ it.effect(
           projectId,
         });
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -4532,6 +4571,7 @@ it.effect.each([
           projectId,
         });
         const providerSessionId = idAllocator.derive.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
         });
 
@@ -4813,6 +4853,7 @@ it.effect(
           projectId,
         });
         const providerSessionId = idAllocator.derive.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
         });
         const parentProviderThread = makeProviderThread({
@@ -4955,6 +4996,7 @@ it.effect(
           const providerSessionId =
             sharedSessionId ??
             (yield* idAllocator.allocate.providerSession({
+              asBots: false,
               providerInstanceId: modelSelection.instanceId,
               threadId,
             }));
@@ -5173,6 +5215,7 @@ it.effect.each([
         const parentThreadId = ThreadId.make("thread-provider-session-manager-archive-parent");
         const parentRunId = idAllocator.derive.run({ threadId: parentThreadId, ordinal: 1 });
         const providerSessionId = idAllocator.derive.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
         });
         yield* eventSink.write({
@@ -5331,6 +5374,7 @@ it.effect(
         const finishedThreadId = ThreadId.make("thread-provider-session-manager-idle-detach");
         const liveThreadId = ThreadId.make("thread-provider-session-manager-idle-detach-live");
         const providerSessionId = idAllocator.derive.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
         });
         yield* eventSink.write({
@@ -5456,6 +5500,7 @@ it.effect(
           projectId,
         });
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId: firstThreadId,
         });
@@ -5518,7 +5563,7 @@ it.effect("reopens a bot's idle session under the bots' account once protection 
       prepare: () => Effect.void,
       bound: () => protectionOn,
       runsAsOwner: () => false,
-      release: (threadId) => void released.push(threadId),
+      release: (session) => void released.push(session),
       isOn: Effect.sync(() => protectionOn),
       launch: () => undefined,
     });
@@ -5535,6 +5580,7 @@ it.effect("reopens a bot's idle session under the bots' account once protection 
         projectId,
       });
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -5558,10 +5604,181 @@ it.effect("reopens a bot's idle session under the bots' account once protection 
       // The session opened as the owner closed, its thread lost that account, and it reopened.
       assert.equal((yield* Ref.get(state)).closeCount, 1);
       assert.equal((yield* Ref.get(state)).openCount, 2);
-      assert.deepStrictEqual(released, [threadId]);
+      assert.deepStrictEqual(released, [providerSessionId]);
     });
     yield* effect.pipe(
-      Effect.provide(layerTest({ state, idleTimeoutMs: 1000 }).pipe(Layer.provide(botAccount))),
+      Effect.provide(
+        layerTest({ state, idleTimeoutMs: 1000, capabilities: ExclusiveCapabilities }).pipe(
+          Layer.provide(botAccount),
+        ),
+      ),
+    );
+  }),
+);
+
+it.effect(
+  "keeps a session shared with the owner's threads when a protected bot's thread comes",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      let protectionOn = false;
+      const botAccount = Layer.mock(BotAccount.BotAccount)({
+        prepare: () => Effect.void,
+        bound: (threadId) => protectionOn && threadId.includes("bot"),
+        runsAsOwner: () => false,
+        release: () => {},
+        isOn: Effect.sync(() => protectionOn),
+        launch: () => undefined,
+      });
+      const effect = Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const projectId = yield* idAllocator.allocate.project({
+          fixtureName: "provider-session-manager-shared-protection",
+        });
+        const ownerThreadId = yield* idAllocator.allocate.thread({
+          fixtureName: "provider-session-manager-shared-owner",
+          projectId,
+        });
+        const botThreadId = yield* idAllocator.allocate.thread({
+          fixtureName: "provider-session-manager-shared-bot",
+          projectId,
+        });
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
+          providerInstanceId: modelSelection.instanceId,
+          threadId: ownerThreadId,
+        });
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator, threadId: ownerThreadId, now }),
+            yield* makeThreadCreatedEvent({ idAllocator, threadId: botThreadId, now }),
+          ],
+        });
+        yield* manager.open({
+          threadId: ownerThreadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
+        protectionOn = true;
+        const refused = yield* manager
+          .open({
+            threadId: botThreadId,
+            providerSessionId,
+            modelSelection,
+            runtimePolicy: { ...runtimePolicy, botThread: true as const },
+          })
+          .pipe(Effect.flip);
+        assert.equal(refused._tag, "ProviderSessionOpenError");
+        // The owner's thread keeps its agent running.
+        assert.equal((yield* Ref.get(state)).closeCount, 0);
+        assert.equal((yield* Ref.get(state)).openCount, 1);
+      });
+      yield* effect.pipe(
+        Effect.provide(
+          layerTest({ state, idleTimeoutMs: 1000, capabilities: CodexCapabilities }).pipe(
+            Layer.provide(botAccount),
+          ),
+        ),
+      );
+    }),
+);
+
+it.effect("keeps a thread's account when a session it left closes later, both ways", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    // The real account tracker, with sudo answering yes and protection read from its file.
+    const sudo = Layer.succeed(
+      ProcessRunner.ProcessRunner,
+      ProcessRunner.ProcessRunner.of({
+        run: () =>
+          Effect.succeed({
+            stdout: "",
+            stderr: "",
+            code: ChildProcessSpawner.ExitCode(0),
+            timedOut: false,
+            stdoutTruncated: false,
+            stderrTruncated: false,
+            stdoutInvalidUtf8: false,
+            stderrInvalidUtf8: false,
+          }),
+      }),
+    );
+    const accounts = Layer.effect(BotAccount.BotAccount, BotAccount.make).pipe(
+      Layer.provide(sudo),
+      Layer.provideMerge(
+        Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-psm-protect-" })),
+      ),
+      Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+      Layer.provide(Layer.succeed(HostProcess.Environment, { PATH: "/usr/bin:/bin" })),
+      Layer.provideMerge(NodeServices.layer),
+    );
+    const effect = Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const account = yield* BotAccount.BotAccount;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const stateFile = path.join(stateDir, BotAccount.PROTECT_FILE);
+      const protect = fs.writeFileString(
+        stateFile,
+        BotAccount.protectStateJson({
+          account: "yunoo-bots",
+          owner: "anna",
+          systemd: false,
+          since: "2026-12-24T00:00:00.000Z",
+        }),
+      );
+      const now = yield* DateTime.now;
+      const projectId = yield* idAllocator.allocate.project({ fixtureName: "psm-protect" });
+      const threadId = yield* idAllocator.allocate.thread({
+        fixtureName: "psm-protect-bot",
+        projectId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      const session = (asBots: boolean) =>
+        idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+          asBots,
+        });
+      const botPolicy = { ...runtimePolicy, botThread: true as const };
+      const open = (providerSessionId: ProviderSessionId) =>
+        manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy: botPolicy });
+
+      // Opened before protection, then moved to the bots' account by the next message.
+      const before = yield* session(false);
+      yield* open(before);
+      assert.isTrue(account.runsAsOwner(threadId));
+      yield* protect;
+      const under = yield* session(true);
+      yield* open(under);
+      assert.isTrue(account.bound(threadId));
+      // The old session closing later leaves the thread protected.
+      yield* manager.release({ providerSessionId: before, reason: "idle_timeout" });
+      assert.isTrue(account.bound(threadId));
+
+      // And back: protection off, a new session as the owner, then the bots' one closes.
+      yield* fs.remove(stateFile);
+      const after = yield* session(false);
+      yield* open(after);
+      yield* manager.release({ providerSessionId: under, reason: "idle_timeout" });
+      assert.isTrue(account.runsAsOwner(threadId));
+      assert.isFalse(account.bound(threadId));
+    });
+    yield* effect.pipe(
+      Effect.provide(
+        layerTest({ state, idleTimeoutMs: 1000, capabilities: ExclusiveCapabilities }).pipe(
+          Layer.provideMerge(accounts),
+        ),
+      ),
     );
   }),
 );
@@ -5582,6 +5799,7 @@ it.effect.each(["missing", "file"] as const)(
         const idAllocator = yield* IdAllocator.IdAllocatorV2;
         const threadId = ThreadId.make(`thread-${workspaceState}-workspace`);
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -5694,6 +5912,7 @@ it.effect(
           }),
         });
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -5770,6 +5989,7 @@ it.effect(
           projectId,
         });
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -5861,6 +6081,7 @@ it.effect(
           projectId,
         });
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId: threadA,
         });

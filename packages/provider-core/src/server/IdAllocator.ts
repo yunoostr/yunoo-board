@@ -98,6 +98,8 @@ export interface IdAllocatorV2Allocate {
   readonly providerSession: (input: {
     readonly providerInstanceId: ProviderInstanceId;
     readonly threadId: ThreadId;
+    /** The session's agent runs under the bots' account (protection on); never left out. */
+    readonly asBots: boolean;
   }) => Effect.Effect<ProviderSessionId, IdAllocatorV2Error>;
   readonly runtimeRequest: (input: {
     readonly driver: ProviderDriverKind;
@@ -132,6 +134,8 @@ export interface IdAllocatorV2Allocate {
 export interface IdAllocatorV2Derive {
   readonly providerSession: (input: {
     readonly providerInstanceId: ProviderInstanceId;
+    /** A session shared by the threads that run under the bots' account (protection on). */
+    readonly asBots: boolean;
   }) => ProviderSessionId;
   readonly delegatedTaskNode: (input: { readonly commandId: CommandId }) => NodeId;
   readonly delegatedTaskThread: (input: { readonly commandId: CommandId }) => ThreadId;
@@ -283,10 +287,20 @@ const DELEGATED_TASK_THREAD_PREFIX = joinId("thread", "delegated-task", "");
 export const isDelegatedTaskThread = (threadId: ThreadId): boolean =>
   threadId.startsWith(DELEGATED_TASK_THREAD_PREFIX);
 
+const BOTS_SESSION_PARTS = ["account", "bots"] as const;
+/** Whether a provider session's agent runs under the bots' account: its id says so. */
+export const isBotsProviderSession = (id: ProviderSessionId) => id.includes(":account:bots");
+
 export const derive: IdAllocatorV2Derive = {
   providerSession: (input) =>
     ProviderSessionId.make(
-      joinId("provider-session", "provider-instance", input.providerInstanceId, "shared"),
+      joinId(
+        "provider-session",
+        "provider-instance",
+        input.providerInstanceId,
+        "shared",
+        ...(input.asBots === true ? BOTS_SESSION_PARTS : []),
+      ),
     ),
   delegatedTaskNode: (input) => NodeId.make(joinId("node", "delegated-task", input.commandId)),
   delegatedTaskThread: (input) =>
@@ -389,7 +403,13 @@ export const layer: Layer.Layer<IdAllocatorV2> = Layer.succeed(
         randomId<ProviderSessionId, typeof input>({
           kind: "provider_session",
           prefix: "provider-session",
-          parts: ["provider-instance", input.providerInstanceId, "thread", input.threadId],
+          parts: [
+            "provider-instance",
+            input.providerInstanceId,
+            "thread",
+            input.threadId,
+            ...(input.asBots === true ? BOTS_SESSION_PARTS : []),
+          ],
           make: ProviderSessionId.make,
         })(input),
       runtimeRequest: (input) =>

@@ -9,7 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag } from "effect/cli";
+import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 
 import * as ProcessRunner from "../processRunner.ts";
@@ -164,7 +164,7 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
 /** Runs the root script once: directly as root, else through one sudo password prompt. */
 const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   root: boolean,
-  action: "on" | "off",
+  action: "on" | "off" | "count",
   owner: string,
   erase = false,
 ) {
@@ -249,6 +249,10 @@ export const protectCommand = Command.make("protect", {
     Flag.withDescription("Run bots under your account again, and remove theirs."),
     Flag.withDefault(false),
   ),
+  yes: Flag.Boolean("yes").pipe(
+    Flag.withDescription("With --off --delete, erase work the bots haven't pushed without asking."),
+    Flag.withDefault(false),
+  ),
   delete: Flag.Boolean("delete").pipe(
     Flag.withDescription(`With --off, also erase the bots' files in ${BOTS_HOME}.`),
     Flag.withDefault(false),
@@ -273,6 +277,39 @@ export const protectCommand = Command.make("protect", {
       const stateFile = Option.map(target.stateDir, (dir) => path.join(dir, PROTECT_FILE));
       if (flags.delete && !flags.off) {
         return yield* userError("--delete goes with --off: yunoo protect --off --delete.");
+      }
+      if (flags.off && flags.delete) {
+        // Nothing is erased while work there isn't pushed, unless the person says so.
+        const counted = yield* runAsRoot(target.root, "count", target.owner);
+        const unpushed = [
+          ...counted.matchAll(/^unpushed=([^\t\n]*)\t(\d+)\t(\d+)\t(\d+)\t(\d+)$/gm),
+        ].map(
+          ([, name, commits, loose, changed, stashes]) =>
+            `- ${name}: ${[
+              commits !== "0" ? `${commits} commit(s) on no remote` : "",
+              loose !== "0" ? `${loose} commit(s) off any branch` : "",
+              changed !== "0" ? `${changed} changed file(s)` : "",
+              stashes !== "0" ? `${stashes} stash(es)` : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}`,
+        );
+        if (unpushed.length > 0 && !flags.yes) {
+          const report = [`The bots' copies hold work not pushed anywhere:`, ...unpushed];
+          if (!(process.stdin.isTTY && process.stdout.isTTY)) {
+            return yield* userError(
+              [
+                ...report,
+                "Nothing changed. Run this in a terminal to confirm, or add --yes to erase it anyway.",
+              ].join("\n"),
+            );
+          }
+          yield* Console.log(report.join("\n"));
+          const erase = yield* Prompt.run(
+            Prompt.Confirm({ message: "Erase it anyway?", initial: false }),
+          ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
+          if (!erase) return yield* Console.log("Nothing changed.");
+        }
       }
       if (flags.off) {
         // The server stops sending bots to the account before the account goes.
@@ -344,7 +381,10 @@ export const protectCommand = Command.make("protect", {
       };
       yield* files.write(stateFile.value, protectStateJson(state));
       yield* Console.log(
-        `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
+        [
+          `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
+          `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. To move it now, stop its thread in Yunoo, with what it started.`,
+        ].join("\n"),
       );
     }),
   ),

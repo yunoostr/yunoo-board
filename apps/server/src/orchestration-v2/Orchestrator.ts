@@ -104,6 +104,7 @@ import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import { combinePullRequestWatchWakes, type PullRequestWatchWake } from "./pullRequestWatch.ts";
 import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@yunoo/shared/paletteSearch";
@@ -1808,6 +1809,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const eventSink = yield* EventSinkV2;
   const commandReceipts = yield* CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+  /** Whether the thread's agent runs under the bots' account now: a bot's, with protection on. */
+  const runsAsBots = (thread: {
+    readonly botId?: unknown;
+    readonly originBot?: unknown;
+  }): Effect.Effect<boolean> =>
+    Option.isNone(botAccount) || (thread.botId === undefined && thread.originBot === undefined)
+      ? Effect.succeed(false)
+      : botAccount.value.isOn;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
   const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
@@ -1919,22 +1929,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     );
 
+  // The bots' threads and the owner's never share a session: its id names the account.
   const providerSessionIdFor = (input: {
     readonly adapter: ProviderAdapter.ProviderAdapterV2["Service"];
     readonly providerInstanceId: ProviderInstanceId;
     readonly threadId: ThreadId;
+    readonly thread: { readonly botId?: unknown; readonly originBot?: unknown };
   }) =>
-    input.adapter.getCapabilities().pipe(
-      Effect.flatMap((capabilities) =>
+    Effect.all([input.adapter.getCapabilities(), runsAsBots(input.thread)]).pipe(
+      Effect.flatMap(([capabilities, asBots]) =>
         capabilities.sessions.supportsMultipleProviderThreadsPerSession
           ? Effect.succeed(
               idAllocator.derive.providerSession({
                 providerInstanceId: input.providerInstanceId,
+                asBots,
               }),
             )
           : idAllocator.allocate.providerSession({
               providerInstanceId: input.providerInstanceId,
               threadId: input.threadId,
+              asBots,
             }),
       ),
     );
@@ -3290,6 +3304,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             createdAt: now,
           })
           .pipe(mapQueuedStartError));
+      // Protection changed while the message waited: its session was planned for the other
+      // account. Sent again, it starts from a summary under the right one.
+      if (
+        queuedProviderThread.providerSessionId !== null &&
+        IdAllocator.isBotsProviderSession(queuedProviderThread.providerSessionId) !==
+          (yield* runsAsBots(projection.thread))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId,
+          commandType: "message.dispatch",
+          cause: "Protection changed while this message waited, so it didn't start. Send it again.",
+        });
+      }
       const providerSessionId =
         (!canResumeAcrossInstances &&
         queuedProviderThread.providerSessionId !== null &&
@@ -3302,6 +3329,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               adapter,
               providerInstanceId: queuedRun.providerInstanceId,
               threadId,
+              thread: projection.thread,
             }),
           ),
           Effect.mapError(
@@ -7467,6 +7495,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             adapter: targetAdapter,
             providerInstanceId: input.modelSelection.instanceId,
             threadId: input.command.threadId,
+            thread: input.projection.thread,
           }),
         ));
       const targetProviderThreadBase: OrchestrationV2ProviderThread =
@@ -7558,10 +7587,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       restartSessionTransition = { type: "detach" };
     } else if (requiresProviderSessionRestart) {
       const nextProviderSessionId = yield* mapDispatchError(input.command)(
-        idAllocator.allocate.providerSession({
-          providerInstanceId: input.modelSelection.instanceId,
-          threadId: input.command.threadId,
-        }),
+        runsAsBots(input.projection.thread).pipe(
+          Effect.flatMap((asBots) =>
+            idAllocator.allocate.providerSession({
+              providerInstanceId: input.modelSelection.instanceId,
+              threadId: input.command.threadId,
+              asBots,
+            }),
+          ),
+        ),
       );
       restartProviderThread = {
         ...providerThread,
@@ -9204,8 +9238,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection.thread.historyOrigin === "v1_import" && contextBoundary === 0
         ? yield* readHandoffItems(command.threadId, [null])
         : [];
+    // A thread whose account changed since its session opened (protection turned on or off)
+    // can't resume a native history kept under the other account: it starts from a summary.
+    const accountHandoff =
+      activeProviderThread?.providerSessionId != null &&
+      IdAllocator.isBotsProviderSession(activeProviderThread.providerSessionId) !==
+        (yield* runsAsBots(projection.thread));
     // A new bot hands over like a new provider: a new session that starts from a summary.
-    const botHandoff = botSwitchPending && !freshContext && activeProviderThread !== undefined;
+    const botHandoff =
+      (botSwitchPending || accountHandoff) && !freshContext && activeProviderThread !== undefined;
     const isProviderSwitch =
       activeProviderThread !== undefined &&
       (botHandoff || activeProviderThread.providerInstanceId !== modelSelection.instanceId);
@@ -9243,6 +9284,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           session.status !== "error",
       ),
       ...(freshContext ? sessionsReleasedByFreshContext(projection, activeProviderThread) : []),
+      // A thread that changed account leaves its old session now, so its close later can't touch
+      // the account of the new one.
+      ...(accountHandoff
+        ? projection.providerSessions.filter(
+            (session) =>
+              session.id === activeProviderThread?.providerSessionId &&
+              session.status !== "stopped" &&
+              session.status !== "error",
+          )
+        : []),
     ]);
     const sessionsToDetach: Array<OrchestrationV2ProviderSession> = [];
     for (const detaching of releasableSessions) {
@@ -9287,6 +9338,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             adapter,
             providerInstanceId: modelSelection.instanceId,
             threadId: command.threadId,
+            thread: projection.thread,
           }),
         ));
       const providerThreadId =
@@ -9737,6 +9789,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           adapter,
           providerInstanceId: modelSelection.instanceId,
           threadId: command.threadId,
+          thread: projection.thread,
         }),
       ));
     const existingProviderSession = projection.providerSessions.find(
@@ -10391,11 +10444,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             title:
               portableForkHandoff !== null
                 ? "Fork context"
-                : providerSwitchHandoff !== null
-                  ? "Provider handoff"
-                  : mergeBackHandoff !== null
-                    ? "Merge-back context"
-                    : "Imported context",
+                : providerSwitchHandoff !== null && accountHandoff
+                  ? "This thread now runs under another account and continues from a summary of its messages"
+                  : providerSwitchHandoff !== null
+                    ? "Provider handoff"
+                    : mergeBackHandoff !== null
+                      ? "Merge-back context"
+                      : "Imported context",
             startedAt: now,
             completedAt: now,
             updatedAt: now,

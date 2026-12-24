@@ -76,7 +76,12 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     Effect.gen(function* () {
       sudoWorks = true;
       const account = yield* BotAccount.BotAccount;
-      yield* account.prepare({ threadId: "thread-1", botThread: true, driver: "claudeAgent" });
+      yield* account.prepare({
+        threadId: "thread-1",
+        providerSessionId: "session-thread-1",
+        botThread: true,
+        driver: "claudeAgent",
+      });
       assert.isTrue(account.bound("thread-1"));
       const launch = account.launch({
         threadId: "thread-1",
@@ -189,23 +194,65 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     );
   });
 
+  it("hands the bots no credential, and gives each project a copy of its own", () => {
+    assert.strictEqual(
+      BotAccount.withoutCredentials("https://ghp_FAKE123:x-oauth@github.com/anna/app.git"),
+      "https://github.com/anna/app.git",
+    );
+    assert.strictEqual(
+      BotAccount.withoutCredentials("https://anna@gitlab.example/app.git"),
+      "https://gitlab.example/app.git",
+    );
+    assert.strictEqual(
+      BotAccount.withoutCredentials("https://github.com/anna/app.git?access_token=FAKE#frag"),
+      "https://github.com/anna/app.git",
+    );
+    assert.strictEqual(
+      BotAccount.withoutCredentials("git@github.com:anna/app.git"),
+      "git@github.com:anna/app.git",
+    );
+    // An address that doesn't read removes the old one rather than pass along.
+    assert.strictEqual(BotAccount.withoutCredentials("https://[broken"), "");
+    // Folders named alike, or ids that clean up alike, still get copies of their own.
+    assert.notStrictEqual(
+      BotAccount.copyPath("project:my.app"),
+      BotAccount.copyPath("project:my-app"),
+    );
+    assert.match(BotAccount.copyPath("p1"), /^\/var\/lib\/yunoo-bots\/work\/p1-[0-9a-f]{12}\.git$/);
+  });
+
   it.effect("knows each live session's account, and never drops a protected one early", () =>
     Effect.gen(function* () {
       const account = yield* BotAccount.BotAccount;
       sudoWorks = true;
-      yield* account.prepare({ threadId: "bot", botThread: true, driver: "claudeAgent" });
+      yield* account.prepare({
+        threadId: "bot",
+        providerSessionId: "session-bot",
+        botThread: true,
+        driver: "claudeAgent",
+      });
       // A later check that fails leaves the live agent protected.
       sudoWorks = false;
       yield* account
-        .prepare({ threadId: "bot", botThread: true, driver: "claudeAgent" })
+        .prepare({
+          threadId: "bot",
+          providerSessionId: "session-bot",
+          botThread: true,
+          driver: "claudeAgent",
+        })
         .pipe(Effect.flip);
       assert.isTrue(account.bound("bot"));
       // A thread without a bot runs as the owner until its session ends.
-      yield* account.prepare({ threadId: "owner", botThread: false, driver: "codex" });
+      yield* account.prepare({
+        threadId: "owner",
+        providerSessionId: "session-owner",
+        botThread: false,
+        driver: "codex",
+      });
       assert.isTrue(account.runsAsOwner("owner"));
       assert.isFalse(account.runsAsOwner("bot"));
-      account.release("owner");
-      account.release("bot");
+      account.release("session-owner");
+      account.release("session-bot");
       assert.isFalse(account.runsAsOwner("owner"));
       assert.isFalse(account.bound("bot"));
       sudoWorks = true;
@@ -217,17 +264,32 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       const account = yield* BotAccount.BotAccount;
       sudoWorks = false;
       const refused = yield* account
-        .prepare({ threadId: "thread-1", botThread: true, driver: "codex" })
+        .prepare({
+          threadId: "thread-1",
+          providerSessionId: "session-thread-1",
+          botThread: true,
+          driver: "codex",
+        })
         .pipe(Effect.flip);
       assert.include(refused.message, "can't start as yunoo-bots");
       assert.isFalse(account.bound("thread-1"));
       sudoWorks = true;
       const other = yield* account
-        .prepare({ threadId: "thread-2", botThread: true, driver: "omp" })
+        .prepare({
+          threadId: "thread-2",
+          providerSessionId: "session-thread-2",
+          botThread: true,
+          driver: "omp",
+        })
         .pipe(Effect.flip);
       assert.include(other.message, "Claude Code and Codex only");
       // A thread without a bot runs as the owner.
-      yield* account.prepare({ threadId: "thread-3", botThread: false, driver: "codex" });
+      yield* account.prepare({
+        threadId: "thread-3",
+        providerSessionId: "session-thread-3",
+        botThread: false,
+        driver: "codex",
+      });
       assert.isFalse(account.bound("thread-3"));
     }).pipe(Effect.provide(layer(true))),
   );
@@ -236,7 +298,12 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     Effect.gen(function* () {
       sudoWorks = true;
       const account = yield* BotAccount.BotAccount;
-      yield* account.prepare({ threadId: "thread-1", botThread: true, driver: "claudeAgent" });
+      yield* account.prepare({
+        threadId: "thread-1",
+        providerSessionId: "session-thread-1",
+        botThread: true,
+        driver: "claudeAgent",
+      });
       assert.isFalse(account.bound("thread-1"));
       assert.isUndefined(
         account.launch({
