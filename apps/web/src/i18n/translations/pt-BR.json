@@ -9659,14 +9659,29 @@
   "f188695fee2dba31": "Abrir a thread",
   "fb087026edfdd841": "Abrir a caixa de entrada",
   "7b0aa21dde485b57": "Abrir",
+  "a454b3d98932b588": "O serviço",
+  "7b51f31cae89afa3": [
+    "Parar esta execução aqui? ",
+    ["lost"],
+    " Uma execução parada não pode ser retomada."
+  ],
+  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
+  "86092ddb4fb64662": "Conectar um app",
+  "5ebe53feccf06c05": "Retomar nesta etapa",
+  "c1baf750607109fa": "Parar aqui",
+  "ca7135a674434d6e": "Não foi possível retomar a execução. Tente de novo.",
+  "a72ff024fbe3da9f": "Não foi possível parar a execução. Tente de novo.",
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "a109a66fc8f40ba0": "Esta execução parou antes do fim.",
+  "1ebf9c09bfdb2e61": ["Ela tenta de novo sozinha ", ["when"], "."],
+  "423d85d939871060": ["Retomada em “", ["step"], "”."],
+  "1e7c0d96a2553ac1": ["Retomada em “", ["step"], "”. As etapas anteriores não foram refeitas."],
   "3646c113ffaa8f74": "Esta execução não está mais guardada.",
   "67a966484d97b659": "Não foi possível ler esta execução.",
   "b5d56ba601af5621": "A automação",
   "c769c9a30f8829e3": "A automação mudou desde esta execução. Estas são as etapas como eram na época.",
   "fc4bbe87a68a08d1": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
-  "3785a60dfb00e03a": "Esta execução parou antes do fim.",
   "c2f1a89bf7ee14a8": "interrompida aqui",
   "bc89262b027859b2": "em andamento…",
   "7a21a9d834c0c058": "aguarda sua resposta",
@@ -9693,7 +9708,34 @@
   "3201bbb50ecc01f8": ["Iniciou a execução ", ["when"]],
   "f3f829fca9b78db4": ["Feita ", ["when"]],
   "d01855eb7e6dd326": "O que a execução fez aqui",
+  "f636cd45757698e4": [["service"], " foi reconectado"],
   "16001dc86b606203": "O que aconteceu",
+  "444bc82ea8f86cec": "A conexão voltou a funcionar.",
+  "4f890789e0df8c15": "A execução continua aqui.",
+  "ff3c0387d94d682f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "A execução continua aqui: a etapa anterior não é refeita.",
+        "other": [
+          "A execução continua aqui: as ",
+          ["count"],
+          " etapas anteriores não são refeitas."
+        ]
+      }
+    ]
+  ],
+  "897d4ef3f6296766": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["bots"], " não é iniciado de novo."],
+        "other": [["bots"], " não são iniciados de novo."]
+      }
+    ]
+  ],
   "931f0d79c386331b": [
     [
       "count",
@@ -9704,7 +9746,10 @@
       }
     ]
   ],
-  "1ebf9c09bfdb2e61": ["Ela tenta de novo sozinha ", ["when"], "."],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " não informou se esta etapa foi concluída. Ao retomar, o Yunoo verifica primeiro, para não fazê-la duas vezes."
+  ],
   "cb923db587a27ee4": "O que a iniciou",
   "677f72d5b862fa12": "A execução seguiu pelo caminho “Sim”.",
   "76a1dd6e91d0a04e": "A execução seguiu pelo caminho “Não”.",
@@ -9714,9 +9759,16 @@
   "0330ff042643b4eb": "O que ela escreveu",
   "c4793c9fdf53d2cf": ["O que ela escreveu em ", ["item"]],
   "4649cb138f375959": ["Abrir ", ["item"]],
-  "23bc2fffc7b65740": "Responder na caixa de entrada",
+  "c2fc796ad44a3962": [
+    ["service"],
+    " talvez já tenha feito esta etapa, e o Yunoo não vai verificar."
+  ],
+  "422fd883fea61871": "O texto que ela ia escrever não será escrito.",
+  "5af19b64bf0eed53": ["O que ela ia escrever em ", ["item"], " não será escrito."],
+  "a5c79fa017421746": ["As etapas seguintes não usarão o que ", ["bots"], " respondeu."],
   "c1664f6687ef9819": "Responder na conversa dela",
   "a787e50859c39b4f": "Abrir a conversa dela",
+  "23bc2fffc7b65740": "Responder na caixa de entrada",
   "c10f2c8f6ac07e1c": "Retomar ou interromper em Workflows",
   "52b426c7d194dd00": "Um que eu nomeio",
   "699b36ab35fe13ff": "O endereço",
@@ -9853,7 +9905,6 @@
   "50ceba036b295a2a": ["Usa: ", ["apps"]],
   "9a726dafca1759f6": "Responder",
   "6debdd7680d1bcce": ["Responder (", ["count"], ")"],
-  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
   "c5980282a646a427": ["hoje de manhã às ", ["time"]],
   "fb2f1444dcfe5793": ["hoje à tarde às ", ["time"]],
   "7469ad6f8bd85920": ["hoje à noite às ", ["time"]],
@@ -13382,6 +13433,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
   "889dc706634b035f": "Não foi possível carregar a pasta.",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
+  "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
   "4ee96ab2ed21fbcf": ["Você escolheu “", ["choice"], "”. A automação continuou."],
@@ -13452,6 +13504,7 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "72e7c6715f434c10": "Ver a automação",
   "7265cc88f80607f7": "Editar a automação",
+  "b49fd118a0456f5d": "Ver a execução",
   "d27377e3d05dde53": "Arquivar",
   "3947010c65ccb2c6": ["“", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " está desconectado"],

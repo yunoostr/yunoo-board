@@ -10568,14 +10568,29 @@
   "f188695fee2dba31": "Otwórz wątek",
   "fb087026edfdd841": "Otwórz skrzynkę odbiorczą",
   "7b0aa21dde485b57": "Otwórz",
+  "a454b3d98932b588": "Usługa",
+  "7b51f31cae89afa3": [
+    "Zatrzymać to uruchomienie tutaj? ",
+    ["lost"],
+    " Zatrzymanego uruchomienia nie można wznowić."
+  ],
+  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
+  "86092ddb4fb64662": "Połącz aplikację",
+  "5ebe53feccf06c05": "Wznów od tego kroku",
+  "c1baf750607109fa": "Zatrzymaj tutaj",
+  "ca7135a674434d6e": "Nie udało się wznowić uruchomienia. Spróbuj ponownie.",
+  "a72ff024fbe3da9f": "Nie udało się zatrzymać uruchomienia. Spróbuj ponownie.",
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "a109a66fc8f40ba0": "To uruchomienie zatrzymało się przed końcem.",
+  "1ebf9c09bfdb2e61": ["Ponowi próbę samo ", ["when"], "."],
+  "423d85d939871060": ["Wznowiono od „", ["step"], "”."],
+  "1e7c0d96a2553ac1": ["Wznowiono od „", ["step"], "”. Wcześniejszych kroków nie powtórzono."],
   "3646c113ffaa8f74": "To uruchomienie nie jest już przechowywane.",
   "67a966484d97b659": "Nie udało się odczytać tego uruchomienia.",
   "b5d56ba601af5621": "Automatyzacja",
   "c769c9a30f8829e3": "Automatyzacja zmieniła się od tego uruchomienia. To jej kroki z tamtego czasu.",
   "fc4bbe87a68a08d1": "To uruchomienie zatrzymano przed końcem. Dalsze kroki nie zostały wykonane.",
-  "3785a60dfb00e03a": "To uruchomienie zatrzymało się przed końcem.",
   "c2f1a89bf7ee14a8": "zatrzymano tutaj",
   "bc89262b027859b2": "w toku…",
   "7a21a9d834c0c058": "czeka na Twoją odpowiedź",
@@ -10604,7 +10619,46 @@
   "3201bbb50ecc01f8": ["Rozpoczęło uruchomienie ", ["when"]],
   "f3f829fca9b78db4": ["Wykonano ", ["when"]],
   "d01855eb7e6dd326": "Co zrobiło tu uruchomienie",
+  "f636cd45757698e4": [["service"], ": połączono ponownie"],
   "16001dc86b606203": "Co się stało",
+  "444bc82ea8f86cec": "Połączenie znowu działa.",
+  "4f890789e0df8c15": "Uruchomienie jest wznawiane tutaj.",
+  "ff3c0387d94d682f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Uruchomienie jest wznawiane tutaj: poprzedni krok nie jest powtarzany.",
+        "few": [
+          "Uruchomienie jest wznawiane tutaj: ",
+          ["count"],
+          " poprzednie kroki nie są powtarzane."
+        ],
+        "many": [
+          "Uruchomienie jest wznawiane tutaj: ",
+          ["count"],
+          " poprzednich kroków nie jest powtarzanych."
+        ],
+        "other": [
+          "Uruchomienie jest wznawiane tutaj: ",
+          ["count"],
+          " poprzedniego kroku nie jest powtarzane."
+        ]
+      }
+    ]
+  ],
+  "897d4ef3f6296766": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["bots"], " nie uruchamia się ponownie."],
+        "few": [["bots"], " nie uruchamiają się ponownie."],
+        "many": [["bots"], " nie uruchamiają się ponownie."],
+        "other": [["bots"], " nie uruchamiają się ponownie."]
+      }
+    ]
+  ],
   "931f0d79c386331b": [
     [
       "count",
@@ -10617,7 +10671,10 @@
       }
     ]
   ],
-  "1ebf9c09bfdb2e61": ["Ponowi próbę samo ", ["when"], "."],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
+  ],
   "cb923db587a27ee4": "Co ją uruchomiło",
   "677f72d5b862fa12": "Uruchomienie poszło ścieżką „Tak”.",
   "76a1dd6e91d0a04e": "Uruchomienie poszło ścieżką „Nie”.",
@@ -10627,9 +10684,16 @@
   "0330ff042643b4eb": "Co napisał",
   "c4793c9fdf53d2cf": ["Co napisał w ", ["item"]],
   "4649cb138f375959": ["Otwórz ", ["item"]],
-  "23bc2fffc7b65740": "Odpowiedz w skrzynce odbiorczej",
+  "c2fc796ad44a3962": [
+    ["service"],
+    ": ten krok mógł już zostać wykonany, a Yunoo tego nie sprawdzi."
+  ],
+  "422fd883fea61871": "Tekst, który miało napisać, nie zostanie napisany.",
+  "5af19b64bf0eed53": ["To, co miało napisać w ", ["item"], ", nie zostanie napisane."],
+  "a5c79fa017421746": ["Kolejne kroki nie użyją odpowiedzi: ", ["bots"], "."],
   "c1664f6687ef9819": "Odpowiedz w jego wątku",
   "a787e50859c39b4f": "Otwórz jego wątek",
+  "23bc2fffc7b65740": "Odpowiedz w skrzynce odbiorczej",
   "c10f2c8f6ac07e1c": "Wznów lub zatrzymaj w Workflowach",
   "52b426c7d194dd00": "Taki, który podam",
   "699b36ab35fe13ff": "Jego adres",
@@ -10766,7 +10830,6 @@
   "50ceba036b295a2a": ["Używa: ", ["apps"]],
   "9a726dafca1759f6": "Odpowiedz",
   "6debdd7680d1bcce": ["Odpowiedz (", ["count"], ")"],
-  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
   "c5980282a646a427": ["dziś rano o ", ["time"]],
   "fb2f1444dcfe5793": ["dziś po południu o ", ["time"]],
   "7469ad6f8bd85920": ["dziś wieczorem o ", ["time"]],
@@ -14429,6 +14492,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' nie istnieje."],
   "889dc706634b035f": "Nie udało się wczytać folderu.",
   "5b1c5de444b1e917": "Nie udało się pobrać pliku",
+  "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
   "4ee96ab2ed21fbcf": ["Wybrano „", ["choice"], "”. Automatyzacja działała dalej."],
@@ -14497,6 +14561,7 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "72e7c6715f434c10": "Zobacz automatyzację",
   "7265cc88f80607f7": "Edytuj automatyzację",
+  "b49fd118a0456f5d": "Zobacz uruchomienie",
   "d27377e3d05dde53": "Odłóż",
   "3947010c65ccb2c6": ["„", ["name"], "”"],
   "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],

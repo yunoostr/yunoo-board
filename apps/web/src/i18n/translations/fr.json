@@ -9677,14 +9677,29 @@
   "f188695fee2dba31": "Ouvrir le fil",
   "fb087026edfdd841": "Ouvrir la boîte de réception",
   "7b0aa21dde485b57": "Ouvrir",
+  "a454b3d98932b588": "Le service",
+  "7b51f31cae89afa3": [
+    "Arrêter cette exécution ici ? ",
+    ["lost"],
+    " Une exécution arrêtée ne peut pas reprendre."
+  ],
+  "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
+  "86092ddb4fb64662": "Connecter une app",
+  "5ebe53feccf06c05": "Reprendre à cette étape",
+  "c1baf750607109fa": "Arrêter là",
+  "ca7135a674434d6e": "L'exécution n'a pas pu reprendre. Réessayez.",
+  "a72ff024fbe3da9f": "L'exécution n'a pas pu être arrêtée. Réessayez.",
   "1d940046a255ddc9": [["item"], " : ", ["result"]],
   "37663e39bca47f43": [["item"], " : ", ["title"]],
+  "a109a66fc8f40ba0": "Cette exécution s'est arrêtée avant la fin.",
+  "1ebf9c09bfdb2e61": ["Elle réessaie toute seule ", ["when"], "."],
+  "423d85d939871060": ["Repris à « ", ["step"], " »."],
+  "1e7c0d96a2553ac1": ["Repris à « ", ["step"], " ». Les étapes d'avant n'ont pas été refaites."],
   "3646c113ffaa8f74": "Cette exécution n'est plus gardée.",
   "67a966484d97b659": "Cette exécution n'a pas pu être lue.",
   "b5d56ba601af5621": "L'automatisation",
   "c769c9a30f8829e3": "L'automatisation a changé depuis cette exécution. Voici ses étapes telles qu'elles étaient.",
   "fc4bbe87a68a08d1": "Cette exécution a été arrêtée avant la fin. La suite n'a pas été faite.",
-  "3785a60dfb00e03a": "Cette exécution s'est arrêtée avant la fin.",
   "c2f1a89bf7ee14a8": "arrêtée ici",
   "bc89262b027859b2": "en cours…",
   "7a21a9d834c0c058": "attend votre réponse",
@@ -9711,7 +9726,34 @@
   "3201bbb50ecc01f8": ["A lancé l'exécution ", ["when"]],
   "f3f829fca9b78db4": ["Faite ", ["when"]],
   "d01855eb7e6dd326": "Ce que l'exécution a fait ici",
+  "f636cd45757698e4": [["service"], " est reconnecté"],
   "16001dc86b606203": "Ce qui s’est passé",
+  "444bc82ea8f86cec": "La connexion marche de nouveau.",
+  "4f890789e0df8c15": "L'exécution reprend ici.",
+  "ff3c0387d94d682f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "L'exécution reprend ici : l'étape d'avant n'est pas refaite.",
+        "other": [
+          "L'exécution reprend ici : les ",
+          ["count"],
+          " étapes d'avant ne sont pas refaites."
+        ]
+      }
+    ]
+  ],
+  "897d4ef3f6296766": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["bots"], " n'est pas relancé."],
+        "other": [["bots"], " ne sont pas relancés."]
+      }
+    ]
+  ],
   "931f0d79c386331b": [
     [
       "count",
@@ -9722,7 +9764,10 @@
       }
     ]
   ],
-  "1ebf9c09bfdb2e61": ["Elle réessaie toute seule ", ["when"], "."],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
+  ],
   "cb923db587a27ee4": "Ce qui l'a lancée",
   "677f72d5b862fa12": "L'exécution a continué par le chemin « Oui ».",
   "76a1dd6e91d0a04e": "L'exécution a continué par le chemin « Non ».",
@@ -9732,9 +9777,16 @@
   "0330ff042643b4eb": "Ce qu'elle a écrit",
   "c4793c9fdf53d2cf": ["Ce qu'elle a écrit sur ", ["item"]],
   "4649cb138f375959": ["Ouvrir ", ["item"]],
-  "23bc2fffc7b65740": "Répondre dans la boîte de réception",
+  "c2fc796ad44a3962": [
+    ["service"],
+    " a peut-être déjà fait cette étape, et Yunoo ne le vérifiera pas."
+  ],
+  "422fd883fea61871": "Le texte qu'elle allait écrire ne sera pas écrit.",
+  "5af19b64bf0eed53": ["Ce qu'elle allait écrire sur ", ["item"], " ne sera pas écrit."],
+  "a5c79fa017421746": ["Les étapes suivantes n'utilisent pas ce que ", ["bots"], " a répondu."],
   "c1664f6687ef9819": "Répondre dans son fil",
   "a787e50859c39b4f": "Ouvrir son fil",
+  "23bc2fffc7b65740": "Répondre dans la boîte de réception",
   "c10f2c8f6ac07e1c": "La reprendre ou l'arrêter dans Workflows",
   "52b426c7d194dd00": "Un que je nomme",
   "699b36ab35fe13ff": "Son adresse",
@@ -9871,7 +9923,6 @@
   "50ceba036b295a2a": ["Utilise : ", ["apps"]],
   "9a726dafca1759f6": "Répondre",
   "6debdd7680d1bcce": ["Répondre (", ["count"], ")"],
-  "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
   "c5980282a646a427": ["ce matin à ", ["time"]],
   "fb2f1444dcfe5793": ["cet après-midi à ", ["time"]],
   "7469ad6f8bd85920": ["ce soir à ", ["time"]],
@@ -13420,6 +13471,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' n’existe pas."],
   "889dc706634b035f": "Impossible de charger le dossier.",
   "5b1c5de444b1e917": "Impossible de télécharger le fichier",
+  "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
   "a831858152688f2d": "Vous avez rangé ce message.",
   "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
   "4ee96ab2ed21fbcf": ["Vous avez choisi « ", ["choice"], " ». L'automatisation a continué."],
@@ -13500,6 +13552,7 @@
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "72e7c6715f434c10": "Voir l'automatisation",
   "7265cc88f80607f7": "Modifier l'automatisation",
+  "b49fd118a0456f5d": "Voir l'exécution",
   "d27377e3d05dde53": "Ranger",
   "3947010c65ccb2c6": ["« ", ["name"], " »"],
   "2ec581c9a0c56c00": [["service"], " est déconnecté"],

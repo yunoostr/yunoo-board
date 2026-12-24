@@ -95,6 +95,8 @@ export const WorkflowStepFailure = Schema.Struct({
   name: Schema.optional(Schema.String),
   /** The text the step was going to write. */
   writes: Schema.optional(Schema.String),
+  /** The write was sent and no answer said whether it went through. */
+  unsure: Schema.optional(Schema.Boolean),
 });
 export type WorkflowStepFailure = typeof WorkflowStepFailure.Type;
 
@@ -394,11 +396,17 @@ export const WorkflowAnswerInput = Schema.Struct({
   reason: Schema.optional(Schema.String),
 });
 
-export const WorkflowRunResumeInput = Schema.Struct({ runId: Schema.String });
+export const WorkflowRunResumeInput = Schema.Struct({
+  runId: Schema.String,
+  /** The `updatedAt` of the pause to resume: once the run went on from it, nothing happens. */
+  pausedAt: Schema.optional(Schema.String),
+});
 
 export const WorkflowRunCancelInput = Schema.Struct({
   runId: Schema.String,
   reason: Schema.optional(Schema.String),
+  /** The `updatedAt` of the pause to stop it at: once the run went on from it, nothing happens. */
+  pausedAt: Schema.optional(Schema.String),
 });
 
 export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestError>()(

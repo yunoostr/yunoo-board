@@ -475,6 +475,7 @@ export const fakeTracker = () => {
             return yield* new WorkflowForgeError({ reason: "The head moved." });
           }
           merged.push({ url: pullRequest.url, headSha: options?.expectedHeadSha });
+          yield* written;
         }),
     },
   });

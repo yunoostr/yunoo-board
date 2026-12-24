@@ -79,6 +79,7 @@ import {
   WorkflowForge,
 } from "./WorkflowForge.ts";
 import {
+  type AtPause,
   hookId as hookIdOf,
   WorkflowHookBusyError,
   WorkflowInputError,
@@ -858,7 +859,15 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       yield* send(wait, WorkflowStore.jsonValue(wait.woke_json ?? "null") as typeof Woke.Type);
     }
   });
-  const resume: Workflows["Service"]["resume"] = (runId) => resumeRun(runId);
+  const isAtPause = (row: WorkflowStore.RunRow, at: AtPause) =>
+    row.status === "paused" && row.updated_at === at.pausedAt;
+  const resume: Workflows["Service"]["resume"] = Effect.fn("Workflows.resume")(
+    function* (runId, at) {
+      if (at?.pausedAt === undefined) return yield* resumeRun(runId);
+      const row = yield* requireRun(runId);
+      if (isAtPause(row, at)) yield* resumeRun(runId, row);
+    },
+  );
 
   /** A run the engine holds as failed while its row says it goes on: paused, after all. */
   const reconcile = Effect.fn("WorkflowEngine.reconcile")(function* (row: WorkflowStore.RunRow) {
@@ -1510,8 +1519,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     return true;
   });
   const cancel: Workflows["Service"]["cancel"] = Effect.fn("Workflows.cancel")(
-    function* (runId, reason) {
-      yield* cancelRun(yield* requireRun(runId), reason, true);
+    function* (runId, reason, at) {
+      const row = yield* requireRun(runId);
+      if (at?.pausedAt === undefined || isAtPause(row, at)) yield* cancelRun(row, reason, true);
     },
   );
   const cancelQueued: Workflows["Service"]["cancelQueued"] = Effect.fn("Workflows.cancelQueued")(

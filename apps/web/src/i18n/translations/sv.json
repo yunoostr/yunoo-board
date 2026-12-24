@@ -9563,14 +9563,29 @@
   "f188695fee2dba31": "Öppna tråden",
   "fb087026edfdd841": "Öppna inkorgen",
   "7b0aa21dde485b57": "Öppna",
+  "a454b3d98932b588": "Tjänsten",
+  "7b51f31cae89afa3": [
+    "Stoppa körningen här? ",
+    ["lost"],
+    " En stoppad körning kan inte återupptas."
+  ],
+  "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
+  "86092ddb4fb64662": "Anslut en app",
+  "5ebe53feccf06c05": "Återuppta vid det här steget",
+  "c1baf750607109fa": "Stoppa här",
+  "ca7135a674434d6e": "Körningen kunde inte återupptas. Försök igen.",
+  "a72ff024fbe3da9f": "Körningen kunde inte stoppas. Försök igen.",
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "a109a66fc8f40ba0": "Den här körningen har stannat före slutet.",
+  "1ebf9c09bfdb2e61": ["Den försöker igen av sig själv ", ["when"], "."],
+  "423d85d939871060": ["Återupptagen vid ”", ["step"], "”."],
+  "1e7c0d96a2553ac1": ["Återupptagen vid ”", ["step"], "”. Stegen före gjordes inte om."],
   "3646c113ffaa8f74": "Den här körningen sparas inte längre.",
   "67a966484d97b659": "Den här körningen kunde inte läsas.",
   "b5d56ba601af5621": "Automatiseringen",
   "c769c9a30f8829e3": "Automatiseringen har ändrats sedan den här körningen. Det här är stegen som de såg ut då.",
   "fc4bbe87a68a08d1": "Den här körningen stoppades före slutet. Det som kom efter gjordes inte.",
-  "3785a60dfb00e03a": "Den här körningen har stannat före slutet.",
   "c2f1a89bf7ee14a8": "stoppades här",
   "bc89262b027859b2": "körs…",
   "7a21a9d834c0c058": "väntar på ditt svar",
@@ -9597,7 +9612,30 @@
   "3201bbb50ecc01f8": ["Startade körningen ", ["when"]],
   "f3f829fca9b78db4": ["Klart ", ["when"]],
   "d01855eb7e6dd326": "Vad körningen gjorde här",
+  "f636cd45757698e4": [["service"], " är ansluten igen"],
   "16001dc86b606203": "Vad som hände",
+  "444bc82ea8f86cec": "Anslutningen fungerar igen.",
+  "4f890789e0df8c15": "Körningen fortsätter här.",
+  "ff3c0387d94d682f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Körningen fortsätter här: steget före görs inte om.",
+        "other": ["Körningen fortsätter här: de ", ["count"], " stegen före görs inte om."]
+      }
+    ]
+  ],
+  "897d4ef3f6296766": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["bots"], " startas inte igen."],
+        "other": [["bots"], " startas inte igen."]
+      }
+    ]
+  ],
   "931f0d79c386331b": [
     [
       "count",
@@ -9608,7 +9646,10 @@
       }
     ]
   ],
-  "1ebf9c09bfdb2e61": ["Den försöker igen av sig själv ", ["when"], "."],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
+  ],
   "cb923db587a27ee4": "Vad som startade den",
   "677f72d5b862fa12": "Körningen fortsatte på vägen ”Ja”.",
   "76a1dd6e91d0a04e": "Körningen fortsatte på vägen ”Nej”.",
@@ -9618,9 +9659,16 @@
   "0330ff042643b4eb": "Vad det skrev",
   "c4793c9fdf53d2cf": ["Vad det skrev på ", ["item"]],
   "4649cb138f375959": ["Öppna ", ["item"]],
-  "23bc2fffc7b65740": "Svara i inkorgen",
+  "c2fc796ad44a3962": [
+    ["service"],
+    " kan redan ha gjort det här steget, och Yunoo kommer inte att kontrollera det."
+  ],
+  "422fd883fea61871": "Texten den skulle skriva blir inte skriven.",
+  "5af19b64bf0eed53": ["Det den skulle skriva på ", ["item"], " blir inte skrivet."],
+  "a5c79fa017421746": ["Stegen efter använder inte det som ", ["bots"], " svarade."],
   "c1664f6687ef9819": "Svara i dess tråd",
   "a787e50859c39b4f": "Öppna dess tråd",
+  "23bc2fffc7b65740": "Svara i inkorgen",
   "c10f2c8f6ac07e1c": "Återuppta eller stoppa den i Arbetsflöden",
   "52b426c7d194dd00": "Ett som jag anger",
   "699b36ab35fe13ff": "Dess adress",
@@ -9757,7 +9805,6 @@
   "50ceba036b295a2a": ["Använder: ", ["apps"]],
   "9a726dafca1759f6": "Svara",
   "6debdd7680d1bcce": ["Svara (", ["count"], ")"],
-  "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
   "c5980282a646a427": ["i morse kl. ", ["time"]],
   "fb2f1444dcfe5793": ["i eftermiddag kl. ", ["time"]],
   "7469ad6f8bd85920": ["i kväll kl. ", ["time"]],
@@ -13282,6 +13329,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' finns inte."],
   "889dc706634b035f": "Det gick inte att läsa in mappen.",
   "5b1c5de444b1e917": "Det gick inte att ladda ned filen",
+  "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
   "a831858152688f2d": "Du lade undan det här meddelandet.",
   "dbd3bc67fdd781d0": "Du godkände. Automatiseringen fortsatte.",
   "4ee96ab2ed21fbcf": ["Du valde ”", ["choice"], "”. Automatiseringen fortsatte."],
@@ -13344,6 +13392,7 @@
   "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
   "72e7c6715f434c10": "Visa automatiseringen",
   "7265cc88f80607f7": "Redigera automatiseringen",
+  "b49fd118a0456f5d": "Visa körningen",
   "d27377e3d05dde53": "Lägg undan",
   "3947010c65ccb2c6": ["”", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " är frånkopplat"],

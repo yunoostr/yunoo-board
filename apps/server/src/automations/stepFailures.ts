@@ -102,17 +102,46 @@ const causeOf = (error: WorkflowForgeError): Cause => {
   return { ...at, code: "failed" };
 };
 
-type StepError = WorkflowForgeError | AutomationStorageError | StepFailure;
+export type StepError = WorkflowForgeError | AutomationStorageError | StepFailure;
+
+const failureOf = (error: StepError): Pick<StepFailure, "reason" | "failure"> =>
+  error._tag === "StepFailure"
+    ? error
+    : {
+        reason: wholeText(error),
+        failure: error._tag === "WorkflowForgeError" ? causeOf(error) : { code: "failed" },
+      };
+
+const REFUSED: ReadonlySet<string> = new Set<StepFailureCode>([
+  "disconnected",
+  "readOnly",
+  "notConnected",
+  "missingProject",
+]);
+const REFUSED_WHOLE: ReadonlySet<string> = new Set<StepFailureCode>([
+  "waiting",
+  "missingItem",
+  "newCommits",
+]);
+
+/**
+ * Whether a write that failed was turned down, so nothing of it was written. One that takes
+ * several calls to the service, such as filing an issue, may be turned down halfway: not `whole`.
+ */
+export const wasRefused = (error: StepError, options: { readonly whole: boolean }) => {
+  const { code } = failureOf(error).failure;
+  return REFUSED.has(code) || (options.whole && REFUSED_WHOLE.has(code));
+};
+
+/** The failure of a write that may have gone through all the same. */
+export const unsureWrite = (error: StepError) => {
+  const { reason, failure } = failureOf(error);
+  return new StepFailure({ reason, failure: { ...failure, unsure: true } });
+};
 
 /** `error` with what the step knows of itself: its project, and the text it was going to write. */
 const told = (error: StepError, step: AutomationStep, writes: string | undefined): StepFailure => {
-  const known: Pick<StepFailure, "reason" | "failure"> =
-    error._tag === "StepFailure"
-      ? error
-      : {
-          reason: wholeText(error),
-          failure: error._tag === "WorkflowForgeError" ? causeOf(error) : { code: "failed" },
-        };
+  const known = failureOf(error);
   const project = "project" in step && typeof step.project === "string" ? step.project : undefined;
   return new StepFailure({
     reason: known.reason,

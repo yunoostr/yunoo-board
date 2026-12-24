@@ -1,0 +1,101 @@
+import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
+import { issueTrackerBindings } from "@yunoo/client-runtime/state/issue-trackers";
+import {
+  type EnvironmentId,
+  type IssueTrackerConnectionList,
+  ProjectId,
+  type SourceControlDiscoveryResult,
+  type WorkflowStepFailure,
+} from "@yunoo/contracts";
+import { useState } from "react";
+
+import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "~/hooks/useLiveRefresh";
+import { issueTrackerEnvironment } from "~/state/issueTrackers";
+import { useEnvironmentQuery } from "~/state/query";
+import { sourceControlEnvironment } from "~/state/sourceControl";
+import {
+  issueTrackerSettingsId,
+  sourceControlHostSettingsSearchId,
+} from "../settings/settingsSearch";
+
+/** `unknown` when it could not be checked. */
+export type ServiceConnection = "checking" | "connected" | "disconnected" | "unknown";
+
+const isHost = (service: string) => sourceControlClients.find(service) !== undefined;
+
+/** The account the project reads the tracker through, or its first one. */
+const trackerConnection = (
+  list: IssueTrackerConnectionList,
+  service: string,
+  project: string | undefined,
+): ServiceConnection => {
+  const rows = [...list.trackers, ...(list.accounts ?? [])].filter(
+    (each) => each.tracker === service,
+  );
+  const binding =
+    project === undefined ? undefined : issueTrackerBindings(list)[ProjectId.make(project)];
+  const row =
+    rows.find((each) => binding?.tracker === service && each.accountId === binding.accountId) ??
+    rows[0];
+  if (row === undefined) return "unknown";
+  return row.connected && row.account !== null ? "connected" : "disconnected";
+};
+
+const hostConnection = (
+  result: SourceControlDiscoveryResult,
+  service: string,
+): ServiceConnection => {
+  const host = result.sourceControlProviders.find((each) => each.kind === service);
+  if (host === undefined || (host.status === "available" && host.auth.status === "unknown")) {
+    return "unknown";
+  }
+  return host.status === "available" && host.auth.status === "authenticated"
+    ? "connected"
+    : "disconnected";
+};
+
+/** Whether the account a step was turned down for works now; asked only for that failure. */
+export function useServiceConnection(
+  environmentId: EnvironmentId,
+  failure: WorkflowStepFailure | undefined,
+): ServiceConnection {
+  const service = failure?.code === "disconnected" ? failure.service : undefined;
+  const host = service !== undefined && isHost(service);
+  const target = { environmentId, input: {} };
+  const trackers = useEnvironmentQuery(
+    service === undefined || host ? null : issueTrackerEnvironment.connections(target),
+  );
+  const hosts = useEnvironmentQuery(host ? sourceControlEnvironment.discovery(target) : null);
+  const query = host ? hosts : trackers;
+  const [openedAt] = useState(() => Date.now());
+  // An account connected outside the app says nothing here: coming back to the window asks again.
+  useLiveRefresh(query.isPending ? null : query.refresh, {
+    enabled: service !== undefined,
+    key: `automation-service:${environmentId}:${service ?? ""}`,
+    intervalMs: null,
+    refreshOnShow: true,
+  });
+  if (service === undefined) return "unknown";
+  // What was read before may be from before the account was lost.
+  if (query.dataUpdatedAt < openedAt - LIVE_REFRESH_MIN_INTERVAL_MS) {
+    return query.error === null ? "checking" : "unknown";
+  }
+  return hosts.data !== null
+    ? hostConnection(hosts.data, service)
+    : trackers.data !== null
+      ? trackerConnection(trackers.data, service, failure?.project)
+      : "unknown";
+}
+
+/** Where the settings connect this service. */
+export const connectionSettings = (environmentId: EnvironmentId, service: string | undefined) =>
+  ({
+    to: "/settings/source-control",
+    search: { machine: environmentId },
+    hash:
+      service === undefined
+        ? "issue-trackers"
+        : isHost(service)
+          ? sourceControlHostSettingsSearchId(service)
+          : issueTrackerSettingsId(service),
+  }) as const;

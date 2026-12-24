@@ -211,7 +211,8 @@ export function useRunLine(environmentId: EnvironmentId) {
     if (did === undefined) return gt`finished, nothing to write`;
     const name = bots.find((bot) => bot.id === did.bot)?.name;
     return name === undefined
-      ? gt`${plural({ count: did.count }, { one: "a bot worked", other: "bots worked" })}`
+      ? // Several steps of one bot, deleted since, are still one bot's work.
+        gt`${plural({ count: did.bot === undefined ? did.count : 1 }, { one: "a bot worked", other: "bots worked" })}`
       : gt`${{ bot: name }} worked`;
   };
   return (run: AutomationHistoryRun): { readonly tone: LineTone; readonly text: string } => {
@@ -228,8 +229,10 @@ export function useRunLine(environmentId: EnvironmentId) {
                 ? { tone: "running", text: gt`waiting for its turn` }
                 : { tone: "running", text: gt`waiting before it goes on` };
         case "paused": {
-          if (run.failed === undefined) return { tone: "failed", text: gt`stopped before the end` };
-          const why = failure.short(run.failed.failure);
+          const why =
+            run.failed === undefined
+              ? gt`stopped before the end`
+              : failure.short(run.failed.failure);
           return {
             tone: "failed",
             text:

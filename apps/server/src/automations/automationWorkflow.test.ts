@@ -1255,6 +1255,40 @@ it.effect("a merge takes the commit the owner approved, and refuses once more ca
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a merge done without an answer is taken as done when the run resumes", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const pullRequest = pullRequestOf({ number: 7, createdAt: "2026-12-23T08:00:00Z" });
+    tracker.pullRequests.push(pullRequest);
+    yield* automationWith(mergeAfterApproval).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* startOn({ url: pullRequest.url }, "merge");
+        const { items } = yield* inboxWhen((each) =>
+          each.items.some((item) => item.kind === "approval"),
+        );
+        yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+        tracker.cut.afterNextWrite = true;
+        yield* (yield* AutomationRuns.AutomationRuns).answer(
+          { id: items[0]!.id, approve: true },
+          { label: "test", sessionId: "s" },
+        );
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        const { steps } = yield* workflows.get(runId);
+        assert.strictEqual(steps.find((step) => step.status === "failed")?.failure?.unsure, true);
+
+        tracker.pullRequests[0] = { ...pullRequest, state: "merged" };
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.lengthOf(tracker.merged, 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 /** Bots that answer `outputs` in turn, the last one again, and count what was started. */
 const fakeBots = (
   outputs: ReadonlyArray<Record<string, Schema.Json>>,
@@ -2078,6 +2112,70 @@ it.effect("a bot at work when the server stops is not launched again after it st
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         assert.lengthOf(bots.started, 1);
       }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run resumes at its failed step on the version it began with, its bot at rest", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const bots = fakeBots([{ missing: true, questions: "Quelle page ?" }]);
+    const { boot, storage } = yield* harness(tracker.service, bots.layer);
+    yield* at("2026-12-23T09:00:00Z");
+    tracker.issues.push(issueOf({ key: "80", createdAt: "2026-12-22T09:00:00Z" }));
+    const asking = (last: string): AutomationGraph => ({
+      ...botGraph,
+      steps: [
+        ...botGraph.steps.slice(0, 2),
+        {
+          id: "ask",
+          title: "",
+          type: "issue",
+          action: "comment",
+          project: "project-1",
+          issue: text(issueUrl("80")),
+          body: [{ ref: { step: "study", path: ["answers", "questions"] } }, { text: last }],
+        },
+      ],
+    });
+    const id = yield* automationWith(asking(" v1")).pipe(Effect.provide(storage));
+    tracker.can.comment = false;
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const { runId } = yield* (yield* AutomationRuns.AutomationRuns).runNow({ id }, "test");
+        yield* (yield* Workflows.Workflows).waitFor(runId, (run) => run.status === "paused");
+        return runId;
+      }),
+    );
+    // Published again and paused since, then the server starts again.
+    yield* Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const { draft } = yield* automations.updateDraft({
+        id,
+        graph: asking(" v2"),
+        revision: 0,
+      });
+      yield* automations.publish({ id, baseVersion: 1, revision: draft.revision });
+      yield* automations.setEnabled({ id, enabled: false });
+    }).pipe(Effect.provide(storage));
+    tracker.can.comment = true;
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        const { run, steps } = yield* workflows.get(runId);
+        assert.strictEqual(run.version, 1);
+        assert.deepStrictEqual(
+          steps.flatMap((step) => (["issue", "study"].includes(step.name) ? [step.attempts] : [])),
+          [1, 1],
+        );
+      }),
+    );
+    assert.lengthOf(bots.started, 1);
+    assert.deepStrictEqual(
+      (tracker.issueComments.get(issueUrl("80")) ?? []).map((comment) => comment.body),
+      ["Quelle page ? v1"],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

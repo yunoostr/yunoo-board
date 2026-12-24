@@ -389,7 +389,9 @@ it.effect(
         assert.deepInclude(message, { tries: 4, doneAt: null });
         assert.strictEqual(message?.failure.code, "unavailable");
 
-        // Resumed by hand while the service is still down: the same message is open again.
+        // Put away and resumed by hand while the service is still down: the same message is open again.
+        yield* (yield* AutomationInbox.AutomationInbox).done([message!.id]);
+        assert.isString((yield* told)[0]?.doneAt);
         yield* workflows.resume(runId);
         yield* workflows.waitFor(
           runId,
@@ -435,6 +437,127 @@ it.effect.each([
         assert.lengthOf([...tracker.issueComments.values()].flat(), stillDown ? 0 : 1);
         const step = (yield* workflows.get(runId)).steps.find((each) => each.name === "ask");
         assert.strictEqual(step?.attempts, 2);
+      }),
+    );
+  },
+);
+
+it.effect("a click on resume counts for the pause it was shown, and no later one", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const { updatedAt: pausedAt } = yield* paused(runId, 1);
+      yield* Effect.all(
+        [workflows.resume(runId, { pausedAt }), workflows.resume(runId, { pausedAt })],
+        { concurrency: "unbounded" },
+      );
+      const again = yield* paused(runId, 2);
+      assert.strictEqual(tracker.comments.tried, 2);
+
+      // A window left open on the first pause clicks now that the account works.
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId, { pausedAt });
+      yield* workflows.cancel(runId, undefined, { pausedAt });
+      yield* Effect.sleep("2 minutes");
+      assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+      assert.strictEqual(tracker.comments.tried, 2);
+
+      yield* workflows.resume(runId, { pausedAt: again.updatedAt });
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 3);
+      assert.lengthOf([...tracker.issueComments.values()].flat(), 1);
+    }),
+  );
+});
+
+it.effect("a step that may have written says so until it is known, and writes once", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const failure = Effect.fnUntraced(function* (runId: string) {
+        const [line] = (yield* pageOf(id)).entries;
+        const step = (yield* workflows.get(runId)).steps.find((each) => each.name === "ask");
+        const shown = line?.kind === "run" ? line.failed?.failure : undefined;
+        assert.deepStrictEqual(shown, step?.failure);
+        return shown;
+      });
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      assert.strictEqual((yield* failure(runId))?.unsure, true);
+
+      // The account is lost before the step could look: still not known.
+      tracker.reads.failure = down("disconnected");
+      yield* workflows.resume(runId);
+      yield* paused(runId, 2);
+      assert.deepInclude(yield* failure(runId), { code: "disconnected", unsure: true });
+      assert.deepInclude((yield* told)[0]?.failure, { code: "disconnected", unsure: true });
+
+      tracker.reads.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf([...tracker.issueComments.values()].flat(), 1);
+      assert.strictEqual(tracker.comments.tried, 1);
+    }),
+  );
+});
+
+it.effect("a step the service turned down does not say it may have written", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const failure = Effect.map(
+        workflows.get(runId),
+        ({ steps }) => steps.find((each) => each.name === "ask")?.failure,
+      );
+      yield* paused(runId, 1);
+      assert.notProperty(yield* failure, "unsure");
+      // Still disconnected, so its look for an earlier write fails too: there was none.
+      tracker.reads.failure = down("disconnected");
+      yield* workflows.resume(runId);
+      yield* paused(runId, 2);
+      assert.deepInclude(yield* failure, { code: "disconnected" });
+      assert.notProperty(yield* failure, "unsure");
+    }),
+  );
+});
+
+it.effect(
+  "a run stopped at its failure puts its message away, and the history says stopped",
+  () => {
+    const tracker = tracked();
+    tracker.comments.failure = down("disconnected");
+    return withAutomation(
+      commenting(),
+      tracker.service,
+      Effect.fnUntraced(function* (id) {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        const { updatedAt: pausedAt } = yield* paused(runId, 1);
+        assert.isNull((yield* told)[0]?.doneAt);
+        yield* workflows.cancel(runId, undefined, { pausedAt });
+        assert.isString((yield* told)[0]?.doneAt);
+        assert.deepInclude((yield* pageOf(id)).entries[0], { runId, status: "cancelled" });
+
+        tracker.comments.failure = null;
+        yield* workflows.resume(runId, { pausedAt });
+        yield* workflows.resume(runId);
+        yield* Effect.sleep("2 minutes");
+        assert.strictEqual(tracker.comments.tried, 1);
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
       }),
     );
   },

@@ -111,6 +111,7 @@ const decodeAttempts = Schema.decodeUnknownEffect(
       afterAt: Schema.NullOr(Schema.String),
       tries: Schema.Number,
       claimed: Schema.NullOr(Schema.String),
+      sentAt: Schema.NullOr(Schema.String),
     }),
   ),
 );
@@ -254,14 +255,28 @@ export class AutomationInbox extends Context.Service<
       readonly automationId: AutomationId;
       readonly intent: Intent;
     }) => Effect.Effect<void, AutomationStorageError>;
-    /** A try of the step: its intent, how many tries came before, and what it claimed. */
+    /**
+     * A try of the step: its intent, how many tries came before, what it claimed, and when it last
+     * sent a write that nothing said was refused.
+     */
     readonly attempt: (
       runId: string,
       step: string,
     ) => Effect.Effect<
-      { readonly intent: Intent; readonly tries: number; readonly claimed: string | null },
+      {
+        readonly intent: Intent;
+        readonly tries: number;
+        readonly claimed: string | null;
+        readonly sentAt: string | null;
+      },
       AutomationStorageError
     >;
+    /** The step sends its write now; or, with what `attempt` gave, the write was refused. */
+    readonly sent: (
+      runId: string,
+      step: string,
+      refused?: { readonly sentAt: string | null },
+    ) => Effect.Effect<void, AutomationStorageError>;
     /** Takes `item` for the step, unless a step has it already: false then. */
     readonly claim: (
       runId: string,
@@ -879,16 +894,24 @@ const make = Effect.gen(function* () {
     }),
     attempt: Effect.fn("AutomationInbox.attempt")(function* (runId, step) {
       const rows = yield* sql`
-        UPDATE automation_intents SET tries = tries + 1, attempted_at = ${yield* nowIso}
+        UPDATE automation_intents SET tries = tries + 1
         WHERE run_id = ${runId} AND step = ${step}
-        RETURNING kind, target, body, after, after_at AS "afterAt", tries - 1 AS "tries", claimed
+        RETURNING kind, target, body, after, after_at AS "afterAt", tries - 1 AS "tries", claimed,
+          attempted_at AS "sentAt"
       `.pipe(Effect.flatMap(decodeAttempts), Effect.mapError(failed("write")));
       const row = rows[0];
       if (row === undefined) {
         return yield* new AutomationStorageError({ operation: "read", cause: "no intent" });
       }
-      const { tries, claimed, ...intent } = row;
-      return { intent, tries, claimed };
+      const { tries, claimed, sentAt, ...intent } = row;
+      return { intent, tries, claimed, sentAt };
+    }),
+    sent: Effect.fn("AutomationInbox.sent")(function* (runId, step, refused) {
+      yield* sql`
+        UPDATE automation_intents
+        SET attempted_at = ${refused === undefined ? yield* nowIso : refused.sentAt}
+        WHERE run_id = ${runId} AND step = ${step}
+      `.pipe(Effect.mapError(failed("write")));
     }),
     claim: Effect.fn("AutomationInbox.claim")(function* (runId, step, item) {
       const rows = yield* sql`

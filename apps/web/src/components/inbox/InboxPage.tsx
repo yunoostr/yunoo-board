@@ -236,6 +236,7 @@ export function InboxPage() {
     inView &&
     shown?.source === "automation" &&
     shown.item.kind !== "approval" &&
+    shown.item.kind !== "runFailed" &&
     shown.item.doneAt === null
       ? shown
       : null;
@@ -245,7 +246,8 @@ export function InboxPage() {
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- puts a message away once the owner leaves it, the page included
   useEffect(() => {
     if (messageEnvironment === null || messageId === null) return;
-    // A message read is put away on leaving it, so it stops counting; an approval waits for its answer.
+    // A message read is put away on leaving it, so it stops counting; an approval waits for its
+    // answer, and a run that stopped for what the owner does about it.
     const key = environmentKey(messageEnvironment, messageId);
     readMessage.current = key;
     return () => {

@@ -75,6 +75,11 @@ export type WorkflowError =
   | WorkflowInputError
   | WorkflowHookBusyError;
 
+/** Holds an action to one pause of a run, by the `updatedAt` it had: past it, nothing is done. */
+export interface AtPause {
+  readonly pausedAt?: string | undefined;
+}
+
 export class Workflows extends Context.Service<
   Workflows,
   {
@@ -121,8 +126,12 @@ export class Workflows extends Context.Service<
       answeredBy?: { readonly label: string; readonly sessionId?: string | undefined },
     ) => Effect.Effect<void, WorkflowInputError>;
     /** Run a paused run's failed step again. */
-    readonly resume: (runId: string) => Effect.Effect<void, WorkflowError>;
-    readonly cancel: (runId: string, reason?: string) => Effect.Effect<void, WorkflowError>;
+    readonly resume: (runId: string, at?: AtPause) => Effect.Effect<void, WorkflowError>;
+    readonly cancel: (
+      runId: string,
+      reason?: string,
+      at?: AtPause,
+    ) => Effect.Effect<void, WorkflowError>;
     /**
      * Cancel a run only while it waits for its workflow's `concurrency` to let it in: true once it
      * is cancelled. One that was let in, or that waits for nobody, goes on and gives false.

@@ -10,8 +10,8 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import { HistoryIcon, WorkflowIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -33,7 +33,7 @@ import { CanvasView, NodeView, type RanCard } from "./AutomationCanvas";
 import { type CanvasNode, canvasTree } from "./automationCanvas.logic";
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
-import { failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
+import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
 import { AutomationRunStep, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments } from "./automationRunText";
 import { useStepText } from "./automationStepText";
@@ -68,10 +68,12 @@ function RunCanvas(
   );
   const text = useStepText(services === undefined ? {} : { services }, graph, bots);
   const ranLine = useRanLine();
+  const { moment } = useMoments();
   const answerText = useAnswerText();
   /** The step chosen; undefined before a choice, when the one that failed opens by itself. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
   const selected = chosen === undefined ? (failedStep(graph, detail)?.id ?? null) : chosen;
+  const [resumed, setResumed] = useState<Resumed | null>(null);
   const { root } = canvasTree(graph);
   const item = source.item;
 
@@ -131,7 +133,12 @@ function RunCanvas(
       ) : detail.run.status === "paused" && failedStep(graph, detail) === null ? (
         <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 border-b px-6 py-2 text-sm">
           <p>
-            <T>This run has stopped before the end.</T>
+            {[
+              gt`This run has stopped before the end.`,
+              ...(detail.run.resumesAt === null
+                ? []
+                : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),
+            ].join(" ")}
           </p>
           <WorkflowsLink environmentId={environmentId} runId={detail.run.runId} />
         </div>
@@ -154,8 +161,12 @@ function RunCanvas(
             onAdd={() => {}}
           />
         </CanvasView>
+        {resumed === null ? null : (
+          <ResumedNote key={resumed.at} resumed={resumed} onOver={() => setResumed(null)} />
+        )}
         {!shown || open === undefined ? null : (
           <AutomationRunStep
+            key={`${selected}@${detail.run.pauses}`}
             environmentId={environmentId}
             graph={graph}
             detail={detail}
@@ -164,6 +175,16 @@ function RunCanvas(
             bots={bots}
             step={open}
             text={open === null ? text.trigger(graph.trigger) : text.step(open)}
+            onResumed={() => {
+              if (open === null) return;
+              setResumed({
+                at: Date.now(),
+                step: text.step(open).name,
+                before: doneSteps(graph, detail).length,
+              });
+              // The panel closes, and opens by itself if the run fails again.
+              setChosen(undefined);
+            }}
             onClose={() => setChosen(null)}
           />
         )}
@@ -177,6 +198,39 @@ function RunCanvas(
         ) : null}
       </div>
     </>
+  );
+}
+
+interface Resumed {
+  readonly at: number;
+  readonly step: string;
+  /** How many steps the run had finished before it. */
+  readonly before: number;
+}
+
+const NOTE_SHOWN_MS = 6_000;
+
+function ResumedNote(props: { readonly resumed: Resumed; readonly onOver: () => void }) {
+  const gt = useGT();
+  const { before, step } = props.resumed;
+  const over = useEffectEvent(props.onOver);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer puts the note away
+  useEffect(() => {
+    const timer = setTimeout(over, NOTE_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p
+      role="status"
+      className="absolute inset-x-4 bottom-6 z-10 mx-auto flex w-fit items-center gap-2.5 rounded-lg border bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-lg"
+    >
+      <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
+      <span>
+        {before === 0
+          ? gt`Resumed at “${{ step }}”.`
+          : gt`Resumed at “${{ step }}”. The steps before it were not done again.`}
+      </span>
+    </p>
   );
 }
 
@@ -195,7 +249,7 @@ export function AutomationRunPage(props: RunPageProps) {
   const steps = useEnvironmentQuery(
     serverEnvironment.workflowRun({ environmentId, input: { runId } }),
   );
-  const unread = source.error !== null ? source : steps;
+  const unread = [source, steps].filter((query) => query.error !== null);
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const name = listed.data?.automations.find((each) => each.id === automationId)?.name;
 
@@ -206,7 +260,7 @@ export function AutomationRunPage(props: RunPageProps) {
     return (
       <div className="relative flex min-h-0 flex-1">
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          {unread.error === null ? (
+          {unread.length === 0 ? (
             <Spinner size="lg" tone="muted" />
           ) : (
             <>
@@ -216,7 +270,11 @@ export function AutomationRunPage(props: RunPageProps) {
                   : gt`This run could not be read.`}
               </p>
               {isGone(source.failure) ? null : (
-                <Button size="sm" variant="outline" onClick={unread.refresh}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => unread.forEach((query) => query.refresh())}
+                >
                   <T>Try again</T>
                 </Button>
               )}

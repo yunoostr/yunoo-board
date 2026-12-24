@@ -10,7 +10,7 @@ import {
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
-import { part, plural, useGT } from "gt-react";
+import { part, plural, useGT, useLocale } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -27,9 +27,11 @@ import {
 import { SIDE_PANEL } from "./AutomationHistory";
 import { itemName } from "./AutomationLastRun";
 import { branchTaken, doneSteps, ranStep } from "./automationRun.logic";
+import { RunActions, useServiceName } from "./AutomationRunActions";
 import { useDidText, useFailureText, useMoments } from "./automationRunText";
 import { exampleOf, infoPaths, useInfoNames } from "./automationInfos";
 import type { StepText } from "./automationStepText";
+import { useServiceConnection } from "./serviceConnection";
 
 type Results = Readonly<Record<string, Schema.Json>>;
 
@@ -164,12 +166,17 @@ export function AutomationRunStep(props: {
   /** The step, or null for what started the run. */
   readonly step: AutomationStep | null;
   readonly text: StepText;
+  /** The run went on from its failure. */
+  readonly onResumed: () => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
   const { moment } = useMoments();
   const failureText = useFailureText();
   const infoName = useInfoNames();
+  const locale = useLocale();
+  const names = (all: ReadonlyArray<string>) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(new Set(all));
   const { detail, graph, results, step, text } = props;
   const ran = step === null ? null : ranStep(detail, step);
   const state = ran?.state ?? "done";
@@ -229,11 +236,19 @@ export function AutomationRunStep(props: {
     }
   })();
 
-  const before = doneSteps(graph, detail);
+  const done = doneSteps(graph, detail);
+  const before = done.length;
   const failure = failed?.failure;
+  const connection = useServiceConnection(props.environmentId, failure);
+  const service = useServiceName(failure);
+  /** Its account works again: what is left is to resume it. */
+  const ready = state === "failed" && detail.run.status === "paused" && connection === "connected";
+  const restingBots = done.flatMap((each) =>
+    each.type === "bot" ? (botOf(props.bots, each)?.name ?? []) : [],
+  );
   // A cause this version has no words for still says what the app or the bot answered.
   const raw =
-    state === "failed" && (failure === undefined || failure.code === "failed")
+    !ready && state === "failed" && (failure === undefined || failure.code === "failed")
       ? (failed?.detail ?? "").trim()
       : "";
   const said =
@@ -244,6 +259,8 @@ export function AutomationRunStep(props: {
         : state === "waiting" && step?.type === "approval"
           ? wrote(step, results).trim()
           : "";
+  const resumable = state === "failed" && detail.run.status === "paused";
+  const thread = run?.thread ?? null;
   const facts =
     step === null
       ? infoPaths(graph.trigger).flatMap((path) => {
@@ -277,15 +294,15 @@ export function AutomationRunStep(props: {
           <p
             className={cn(
               "flex items-start gap-1.5 text-sm text-muted-foreground",
-              state === "failed" && "text-destructive-foreground",
+              state === "failed" && !ready && "text-destructive-foreground",
             )}
           >
-            {state === "failed" ? (
+            {state === "failed" && !ready ? (
               <XIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-            ) : state === "done" ? (
+            ) : state === "done" || ready ? (
               <CheckIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-success-foreground" />
             ) : null}
-            <span className="min-w-0">{status}</span>
+            <span className="min-w-0">{ready ? gt`${{ service }} is reconnected` : status}</span>
           </p>
         </div>
         <Button variant="ghost" size="icon-sm" aria-label={gt`Close`} onClick={props.onClose}>
@@ -296,24 +313,54 @@ export function AutomationRunStep(props: {
         {state !== "failed" ? null : (
           <Part title={gt`What happened`}>
             <p>
-              {[
-                failureText.long(failure),
-                ...(before === 0
-                  ? []
-                  : [
-                      gt`${plural(
-                        { count: before },
-                        {
-                          one: "The step before it worked.",
-                          other: part`The ${{ count: before }} steps before it worked.`,
-                        },
-                      )}`,
-                    ]),
-                ...(detail.run.resumesAt === null
-                  ? []
-                  : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),
-              ].join(" ")}
+              {(ready
+                ? [
+                    gt`The connection works again.`,
+                    before === 0
+                      ? gt`The run resumes here.`
+                      : gt`${plural(
+                          { count: before },
+                          {
+                            one: "The run resumes here: the step before it is not done again.",
+                            other: part`The run resumes here: the ${{ count: before }} steps before it are not done again.`,
+                          },
+                        )}`,
+                    ...(restingBots.length === 0
+                      ? []
+                      : [
+                          gt`${plural(
+                            { count: restingBots.length },
+                            {
+                              one: part`${{ bots: names(restingBots) }} is not started again.`,
+                              other: part`${{ bots: names(restingBots) }} are not started again.`,
+                            },
+                          )}`,
+                        ]),
+                  ]
+                : [
+                    failureText.long(failure),
+                    ...(before === 0
+                      ? []
+                      : [
+                          gt`${plural(
+                            { count: before },
+                            {
+                              one: "The step before it worked.",
+                              other: part`The ${{ count: before }} steps before it worked.`,
+                            },
+                          )}`,
+                        ]),
+                    ...(detail.run.resumesAt === null
+                      ? []
+                      : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),
+                  ]
+              ).join(" ")}
             </p>
+            {failure?.unsure === true && detail.run.status === "paused" ? (
+              <p>
+                {gt`${{ service }} did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice.`}
+              </p>
+            ) : null}
             {raw === "" ? null : <Words text={raw} />}
           </Part>
         )}
@@ -366,29 +413,42 @@ export function AutomationRunStep(props: {
           </a>
         )}
       </div>
-      {run?.thread === null || run === null ? (
-        detail.run.status === "paused" && state === "failed" ? (
-          <footer className="border-t px-5 py-4">
-            <WorkflowsLink environmentId={props.environmentId} runId={detail.run.runId} />
-          </footer>
-        ) : state === "waiting" && step?.type === "approval" ? (
-          <footer className="border-t px-5 py-4">
-            <Link to="/inbox" search={{ env: props.environmentId }} className={LINK}>
-              {gt`Answer in the inbox`}
-              <ArrowUpRightIcon aria-hidden className="size-3.5" />
-            </Link>
-          </footer>
-        ) : null
-      ) : (
-        <footer className="flex flex-wrap gap-x-5 gap-y-2 border-t px-5 py-4">
-          <BotThreadLink thread={run.thread} className="text-muted-foreground">
-            {run.status === "waiting" ? gt`Answer in its thread` : gt`Open its thread`}
-          </BotThreadLink>
-          {detail.run.status === "paused" && state === "failed" ? (
-            <WorkflowsLink environmentId={props.environmentId} runId={detail.run.runId} />
+      {resumable || thread !== null ? (
+        <footer className="flex flex-col gap-3 border-t px-5 py-4">
+          {resumable ? (
+            <RunActions
+              environmentId={props.environmentId}
+              run={detail.run}
+              failure={failure}
+              connection={connection}
+              lost={
+                failure?.unsure === true
+                  ? gt`${{ service }} may have done this step already, and Yunoo will not check.`
+                  : said !== ""
+                    ? on === null
+                      ? gt`The text it was going to write is not written.`
+                      : gt`What it was going to write on ${{ item: on }} is not written.`
+                    : restingBots.length > 0
+                      ? gt`The steps after it do not use what ${{ bots: names(restingBots) }} answered.`
+                      : null
+              }
+              onResumed={props.onResumed}
+            />
           ) : null}
+          {thread === null ? null : (
+            <BotThreadLink thread={thread} className="self-start text-muted-foreground">
+              {run?.status === "waiting" ? gt`Answer in its thread` : gt`Open its thread`}
+            </BotThreadLink>
+          )}
         </footer>
-      )}
+      ) : state === "waiting" && step?.type === "approval" ? (
+        <footer className="border-t px-5 py-4">
+          <Link to="/inbox" search={{ env: props.environmentId }} className={LINK}>
+            {gt`Answer in the inbox`}
+            <ArrowUpRightIcon aria-hidden className="size-3.5" />
+          </Link>
+        </footer>
+      ) : null}
     </aside>
   );
 }

@@ -51,9 +51,12 @@ export function ranStep(detail: WorkflowRunDetail, step: AutomationStep): RanSte
   );
   const main = own.find((each) => each.name === step.id);
   // Stopping a run marks what it was doing as failed: that step did not fail, it was cut short.
+  // Resumed, a run is on its failed step again a moment before the step says so.
   const failed = own.findLast(
     (each) =>
       each.status === "failed" &&
+      detail.run.status !== "running" &&
+      detail.run.status !== "waiting" &&
       !(detail.run.status === "cancelled" && each.detail === "cancelled"),
   );
   const wakes = own.find((each) => each.name === `${step.id}/until`)?.result;
@@ -122,9 +125,9 @@ export function ranPath(graph: AutomationGraph, detail: WorkflowRunDetail, place
 export const failedStep = (graph: AutomationGraph, detail: WorkflowRunDetail) =>
   graph.steps.find((step) => ranStep(detail, step).state === "failed") ?? null;
 
-/** How many steps the run finished. */
+/** The steps the run finished. */
 export const doneSteps = (graph: AutomationGraph, detail: WorkflowRunDetail) =>
-  graph.steps.filter((step) => ranStep(detail, step).state === "done").length;
+  graph.steps.filter((step) => ranStep(detail, step).state === "done");
 
 /** How many whole days before `now` a moment was, on this computer's calendar. */
 export function daysAgo(iso: string, now: number): number {

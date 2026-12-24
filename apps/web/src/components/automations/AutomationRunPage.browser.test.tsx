@@ -7,9 +7,13 @@ import {
   type AutomationRunSource,
   type Bot,
   type EnvironmentId,
+  type IssueTrackerConnectionList,
   type WorkflowRunDetail,
   type WorkflowStep,
+  type WorkflowStepFailure,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -22,13 +26,24 @@ const server = vi.hoisted(() => ({
   /** Set, the run is no longer there. */
   gone: false,
   detail: null as WorkflowRunDetail | null,
-  /** Set, its steps cannot be read until someone tries again. */
-  unread: false,
+  /** What cannot be read of the run until it is asked for again. */
+  unread: new Set<"source" | "steps">(),
   bots: [] as Array<{ readonly id: string; readonly name: string }>,
   /** Each page of the history by where it starts; the latest under "". */
   pages: {} as Record<string, AutomationHistoryResult>,
   listeners: new Set<() => void>(),
+  /** Whether the tracker's account works. */
+  connected: false,
+  /** What was asked of the server, and what it does then. */
+  asked: [] as Array<{ readonly what: string; readonly input: object }>,
+  onAsk: null as ((what: string) => void) | null,
+  refuse: false,
 }));
+
+const setConnected = (connected: boolean) => {
+  server.connected = connected;
+  for (const listener of server.listeners) listener();
+};
 
 /** The run as its server gives it now, to whoever looks at it. */
 const nowRan = (detail: WorkflowRunDetail) => {
@@ -46,6 +61,32 @@ vi.mock(import("~/state/bots"), async (original) => ({
   useBotLayouts: () => [],
 }));
 
+vi.mock(import("~/state/server"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const allowed = Atom.make(true);
+  const { resumeWorkflowRun, cancelWorkflowRun } = actual.serverEnvironment;
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      resumeWorkflowRun: { ...resumeWorkflowRun, permissionAtom: () => allowed },
+      cancelWorkflowRun: { ...cancelWorkflowRun, permissionAtom: () => allowed },
+    },
+  };
+});
+
+vi.mock("~/state/use-atom-command", () => ({
+  useAtomCommand:
+    (command: { readonly label: string }) => async (call: { readonly input: object }) => {
+      const what = command.label.split(":").at(-1) ?? "";
+      server.asked.push({ what, input: call.input });
+      if (server.refuse) return AsyncResult.failure(Cause.fail(new Error("refused")));
+      server.onAsk?.(what);
+      return AsyncResult.success(undefined);
+    },
+}));
+
 vi.mock(import("~/state/query"), async (original) => {
   const real = await original();
   const { useSyncExternalStore } = await import("react");
@@ -57,6 +98,13 @@ vi.mock(import("~/state/query"), async (original) => {
       },
       () => server.detail,
     );
+    const connected = useSyncExternalStore(
+      (listener) => {
+        server.listeners.add(listener);
+        return () => server.listeners.delete(listener);
+      },
+      () => server.connected,
+    );
     const view = real.useEnvironmentQuery(atom, resolve);
     const label = String(atom?.label?.[0] ?? "");
     const answer = (data: unknown) => ({ ...view, data: data as typeof view.data, error: null });
@@ -64,7 +112,18 @@ vi.mock(import("~/state/query"), async (original) => {
       const before = Object.keys(server.pages).find((key) => key !== "" && label.includes(key));
       return answer(server.pages[before ?? ""] ?? null);
     }
+    const unread = (what: "source" | "steps") => ({
+      ...view,
+      data: null,
+      error: "no answer",
+      failure: null,
+      refresh: () => {
+        server.unread.delete(what);
+        nowRan(ran("completed", approved));
+      },
+    });
     if (label.includes("automations:run")) {
+      if (server.unread.has("source")) return unread("source");
       return server.gone
         ? {
             ...view,
@@ -75,17 +134,25 @@ vi.mock(import("~/state/query"), async (original) => {
         : answer(server.source);
     }
     if (label.includes("workflows:run")) {
-      return server.unread
-        ? {
-            ...view,
-            data: null,
-            error: "no answer",
-            refresh: () => {
-              server.unread = false;
-              nowRan(ran("completed", approved));
+      return server.unread.has("steps") ? unread("steps") : answer(detail);
+    }
+    if (label.includes("issue-trackers:connections")) {
+      const linear = { tracker: "linear", displayName: "Linear" };
+      return {
+        ...answer({
+          trackers: [
+            { ...linear, connected: true, account: { login: "other" } },
+            {
+              ...linear,
+              accountId: "second",
+              connected: true,
+              account: connected ? { login: "hugo" } : null,
             },
-          }
-        : answer(detail);
+          ],
+          bindings: { p: { tracker: "linear", accountId: "second", scope: "VEL" } },
+        } as unknown as IssueTrackerConnectionList),
+        dataUpdatedAt: Number.MAX_SAFE_INTEGER,
+      };
     }
     if (label.includes("automations:list")) {
       return answer({
@@ -108,6 +175,7 @@ vi.mock(import("~/state/query"), async (original) => {
   return { ...real, useEnvironmentQuery };
 });
 
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { AutomationRunPage } from "./AutomationRunPage";
 
 const NOW = new Date(2026, 11, 24, 16, 0);
@@ -221,10 +289,14 @@ const seed = async () => {
   await page.viewport(1280, 800);
   server.source = source();
   server.gone = false;
-  server.unread = false;
+  server.unread.clear();
   server.bots = [];
   server.detail = null;
   server.pages = { "": { entries: [], next: null } };
+  server.connected = false;
+  server.asked = [];
+  server.onAsk = null;
+  server.refuse = false;
   vi.setSystemTime(NOW);
   return {
     [Symbol.asyncDispose]: async () => {
@@ -289,6 +361,7 @@ it("opens the step a run stopped on, with why, how many tries and what it was go
       failure: {
         code: "disconnected",
         service: "linear",
+        project: "p",
         writes: "Deux questions avant de la traiter.",
       },
     }),
@@ -313,6 +386,113 @@ it("opens the step a run stopped on, with why, how many tries and what it was go
   await expect.element(panel().getByText(/401/)).not.toBeInTheDocument();
   await userEvent.click(panel().getByRole("button", { name: "Close" }));
   await expect.element(panel()).not.toBeInTheDocument();
+});
+
+/** Stopped on its comment, with nothing else to say than why. */
+const stoppedOn = (failure: WorkflowStepFailure, more: Partial<WorkflowStep> = {}) =>
+  ran("paused", [...approved, step("say", { status: "failed", failure, ...more })], { pauses: 1 });
+const lostAccount = { code: "disconnected", service: "linear", project: "p", writes: "Bonjour" };
+
+it("offers to reconnect the account, then to resume, and closes once the run goes on", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn(lostAccount);
+  await using screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByRole("link", { name: "Reconnect Linear" }))
+    .toHaveAttribute("href", "/settings/source-control?machine=mac#issue-tracker-linear");
+  const resume = panel().getByRole("button", { name: "Resume at this step" });
+  await expect.element(resume).not.toBeInTheDocument();
+
+  // The project's own account, not the first one, which worked all along.
+  setConnected(true);
+  await expect.element(panel().getByText("Linear is reconnected")).toBeVisible();
+  await expect
+    .element(
+      panel().getByText(
+        "The connection works again. The run resumes here: the step before it is not done again.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(panel().getByText("Bonjour")).toBeVisible();
+  // It waits for the click.
+  expect(server.asked).toEqual([]);
+
+  server.onAsk = () =>
+    nowRan(ran("running", [...approved, step("say", { status: "failed", failure: lostAccount })]));
+  await userEvent.dblClick(resume);
+  await expect.element(panel()).not.toBeInTheDocument();
+  await expect
+    .element(
+      screen.getByText(
+        "Resumed at “Poser les questions”. The steps before it were not done again.",
+      ),
+    )
+    .toBeVisible();
+  expect(server.asked).toEqual([
+    { what: "resume", input: { runId: "run-1", pausedAt: at(23, 17, 18) } },
+  ]);
+  // On the step again, before the step says so.
+  await expect.element(card(screen, /Poser les questions.*running/)).toBeVisible();
+
+  nowRan(
+    ran("paused", [...approved, step("say", { status: "failed", failure: { code: "readOnly" } })], {
+      pauses: 2,
+    }),
+  );
+  await expect.element(panel().getByText(/can read there, not write/)).toBeVisible();
+});
+
+it("says a step may have written before it is resumed", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "unavailable", service: "linear", unsure: true });
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByText(/^Linear did not say whether this went through\..*not done twice/))
+    .toBeVisible();
+  await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
+});
+
+it("asks before a stop that loses a text, and not before one that loses nothing", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn(lostAccount);
+  await using screen = await render(
+    <>
+      <RoutedRun />
+      <ConfirmDialogHost />
+    </>,
+  );
+  const stop = panel().getByRole("button", { name: "Stop here" });
+  await userEvent.click(stop);
+  const question = screen.getByRole("alertdialog");
+  await expect
+    .element(question.getByText(/What it was going to write on VEL-50 is not written\./))
+    .toBeVisible();
+  await userEvent.click(question.getByRole("button", { name: "Cancel" }));
+  await expect.element(question).not.toBeInTheDocument();
+  expect(server.asked).toEqual([]);
+
+  nowRan(stoppedOn({ code: "missingItem" }));
+  server.onAsk = () => nowRan({ ...stoppedOn({ code: "missingItem" }), run: cancelled });
+  const cancelled = ran("cancelled", [], { endedAt: at(24, 16) }).run;
+  await userEvent.click(stop);
+  await expect.element(screen.getByText(/^This run was stopped before the end/)).toBeVisible();
+  expect(server.asked).toEqual([
+    { what: "cancel", input: { runId: "run-1", pausedAt: at(23, 17, 18) } },
+  ]);
+  await expect.element(stop).not.toBeInTheDocument();
+});
+
+it("says a run could not be resumed, and lets it be tried again", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "unavailable", service: "linear" });
+  server.refuse = true;
+  await using _screen = await render(<RoutedRun />);
+  const resume = panel().getByRole("button", { name: "Resume at this step" });
+  await userEvent.click(resume);
+  await expect
+    .element(panel().getByRole("alert"))
+    .toHaveTextContent("The run could not be resumed. Try again.");
+  await expect.element(resume).toBeEnabled();
 });
 
 it("gives the service's own words for a failure it has none for, and when it tries again", async () => {
@@ -404,16 +584,27 @@ it("says a run has stopped when none of its steps failed, and where to resume it
     .toHaveAttribute("href", "/workflows?env=mac&run=run-1");
   await expect.element(card(screen, /Poser les questions.*stopped here/)).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Going on now" })).not.toBeInTheDocument();
+
+  nowRan({ ...server.detail, run: { ...server.detail.run, resumesAt: at(24, 16, 5) } });
+  await expect
+    .element(screen.getByText(/before the end\. It tries again by itself today at 4:05/))
+    .toBeVisible();
 });
 
-it("says the steps of a run could not be read, and reads them again when asked", async () => {
-  await using _window = await seed();
-  server.unread = true;
-  await using screen = await render(<RoutedRun />);
-  await expect.element(screen.getByText("This run could not be read.")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await expect.element(card(screen, /Il manque des infos.*approved.*Done/)).toBeVisible();
-});
+it.each([
+  { name: "its steps", unread: ["steps"] },
+  { name: "both its version and its steps", unread: ["source", "steps"] },
+] as const)(
+  "says a run could not be read, and reads again $name when asked",
+  async ({ unread }) => {
+    await using _window = await seed();
+    for (const what of unread) server.unread.add(what);
+    await using screen = await render(<RoutedRun />);
+    await expect.element(screen.getByText("This run could not be read.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await expect.element(card(screen, /Il manque des infos.*approved.*Done/)).toBeVisible();
+  },
+);
 
 it("says a bot worked, and nothing good of a run it does not understand", async () => {
   await using _window = await seed();
@@ -424,16 +615,17 @@ it("says a bot worked, and nothing good of a run it does not understand", async 
     next: null,
     entries: [
       line("run-6", at(24, 14), { did: [{ ...bot, bot: "hugo" }] }),
-      line("run-5", at(24, 13), { did: [{ ...bot, bot: "gone" }] }),
+      line("run-5", at(24, 13), { did: [{ ...bot, bot: "gone", count: 2 }] }),
       line("run-4", at(24, 12), { did: [{ ...bot, count: 2 }] }),
       line("run-3", at(24, 11), { did: [{ step: "read", type: "issue", count: 1 }] }),
       line("run-2", at(24, 10), { status: "archived", did: [{ ...bot, bot: "hugo" }] }),
       line("run-1", at(24, 9), { status: "paused" }),
+      line("run-0", at(24, 8), { status: "paused", resumesAt: at(24, 16, 5) }),
     ],
   };
   await using screen = await render(<RoutedRun />);
   const history = await openHistory(screen);
-  await expect.element(history.getByRole("link")).toHaveLength(6);
+  await expect.element(history.getByRole("link")).toHaveLength(7);
   const said = history
     .getByRole("link")
     .elements()
@@ -448,6 +640,7 @@ it("says a bot worked, and nothing good of a run it does not understand", async 
     ["Finished", "finished, nothing to write"],
     ["", "in a state this version of Yunoo does not know"],
     ["Failed", "stopped before the end"],
+    ["Failed", expect.stringMatching(/^stopped before the end, tries again today at 4:05/)],
   ]);
 });
 

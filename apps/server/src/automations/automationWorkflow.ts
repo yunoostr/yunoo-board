@@ -48,7 +48,7 @@ import {
 } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 import { DATA_NOTE, RESULT_NOTE, escaped } from "./botBriefText.ts";
-import { explained, stepFailure } from "./stepFailures.ts";
+import { explained, type StepError, stepFailure, unsureWrite, wasRefused } from "./stepFailures.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
   duration.unit === "days"
@@ -460,31 +460,41 @@ const intentOf = Effect.fnUntraced(function* (
 /**
  * Writes once. A try after the first takes back what an earlier one wrote: the same text, by the
  * same account, after the item the intent noted, and claimed by no other step. So two runs that
- * write the same text each keep their own.
+ * write the same text each keep their own. A failure says so while what it sent may be there.
  */
-const writeOnce = Effect.fnUntraced(function* <E>(
+const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
   writing: Writing,
   step: string,
   ours: (intent: Intent) => Effect.Effect<ReadonlyArray<string>, E, WorkflowForge>,
   write: (intent: Intent) => Effect.Effect<string | null, E, WorkflowForge>,
 ) {
   const { inbox, runId } = writing;
-  const { intent, tries, claimed } = yield* inbox.attempt(runId, step);
+  const { intent, tries, claimed, sentAt } = yield* inbox.attempt(runId, step);
   if (claimed !== null) return claimed;
+  let unsure = sentAt !== null;
   const claimOne = Effect.fnUntraced(function* (items: ReadonlyArray<string>) {
     for (const item of items) {
       if (yield* inbox.claim(runId, step, item)) return item;
     }
     return null;
   });
-  if (tries > 0) {
-    const earlier = yield* claimOne(yield* ours(intent));
-    if (earlier !== null) return earlier;
-  }
-  const written = yield* write(intent);
-  if (written !== null && (yield* inbox.claim(runId, step, written))) return written;
-  // Written without its address: ours is the first of the same no step has yet.
-  return (yield* claimOne(yield* ours(intent))) ?? written;
+  return yield* Effect.gen(function* () {
+    if (tries > 0) {
+      const earlier = yield* claimOne(yield* ours(intent));
+      if (earlier !== null) return earlier;
+    }
+    yield* inbox.sent(runId, step);
+    const before = unsure;
+    unsure = true;
+    const written = yield* Effect.tapError(write(intent), (error) => {
+      if (!wasRefused(error, { whole: intent.kind !== "issueCreate" })) return Effect.void;
+      unsure = before;
+      return inbox.sent(runId, step, { sentAt });
+    });
+    if (written !== null && (yield* inbox.claim(runId, step, written))) return written;
+    // Written without its address: ours is the first of the same no step has yet.
+    return (yield* claimOne(yield* ours(intent))) ?? written;
+  }).pipe(Effect.mapError((error) => (unsure ? unsureWrite(error) : error)));
 });
 
 /** Whether infos left empty leave a step nothing to write: it then writes nothing. */
@@ -703,13 +713,21 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
           { code: "newCommits", name: expected.slice(0, 7) },
         );
       }
+      // An earlier try may have merged it without hearing so.
+      if (detail.state === "merged") return { merged: true, headSha: expected };
       const method = each.mergeMethod;
-      yield* forge.pullRequests.act(address, "merge", {
-        expectedHeadSha: expected,
-        ...(method === "merge" || method === "squash" || method === "rebase"
-          ? { mergeMethod: method }
-          : {}),
-      });
+      yield* forge.pullRequests
+        .act(address, "merge", {
+          expectedHeadSha: expected,
+          ...(method === "merge" || method === "squash" || method === "rebase"
+            ? { mergeMethod: method }
+            : {}),
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            wasRefused(error, { whole: true }) ? error : unsureWrite(error),
+          ),
+        );
       return { merged: true, headSha: expected };
     }
     default:
