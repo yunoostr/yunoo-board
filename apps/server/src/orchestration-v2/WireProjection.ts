@@ -28,6 +28,8 @@ import {
   toolOutputImages,
 } from "@yunoo/shared/toolOutput";
 
+import { briefAsWritten } from "../automations/botBriefText.ts";
+
 // A checkpoint over vendored or generated trees can list 15k+ files; the card needs a prefix.
 const MAX_WIRE_CHECKPOINT_FILES = 200;
 const MAX_DETAIL_STRING_BYTES = 32_768;
@@ -122,7 +124,7 @@ const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 /** A message as a thread row shows it: one line of plain text, cut near 140 characters. */
 export function messagePreviewText(markdown: string): string {
   const code: Array<string> = [];
-  const plain = assistantCitationsToPlainText(markdown)
+  const plain = assistantCitationsToPlainText(briefAsWritten(markdown))
     .split(/\r\n?|\n/)
     .filter((line) => !CODE_FENCE.test(line) && !TABLE_RULE.test(line))
     .map((line) => {

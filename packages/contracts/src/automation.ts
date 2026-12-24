@@ -240,6 +240,8 @@ export const AutomationBotAnswer = open({
   kind: Schema.optionalKey(AUTOMATION_ANSWER_KIND.schema),
   /** What a `choice` answer picks from; other kinds have none. */
   choices: Schema.optionalKey(Names),
+  /** The bot may give none. Absent: it has to give one. */
+  mayBeEmpty: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationBotAnswer = typeof AutomationBotAnswer.Type;
 
@@ -688,6 +690,28 @@ export const automationStepValues = (
   }
 };
 
+/** False for a reference to an answer its bot's step no longer asks for; true for any other. */
+export const isAutomationAnswerAsked = (graph: AutomationGraph, reference: AutomationReference) => {
+  if (reference.path[0] !== "answers") return true;
+  const step = graph.steps.find((each) => each.id === reference.step);
+  return (
+    step?.type !== "bot" || (step.answers ?? []).some((answer) => answer.key === reference.path[1])
+  );
+};
+
+/** Whether a rule compares a bot's answer to one it can no longer give, as a choice renamed. */
+const comparesToNoChoice = (graph: AutomationGraph, rule: AutomationRule) => {
+  if (rule.operator === "isEmpty" || rule.operator === "isNotEmpty") return false;
+  const reference = rule.left.find(isAutomationReferencePart)?.ref;
+  const step = graph.steps.find((each) => each.id === reference?.step);
+  if (step?.type !== "bot" || reference?.path[0] !== "answers") return false;
+  const answer = (step.answers ?? []).find((each) => each.key === reference.path[1]);
+  if (answer?.kind !== "yesNo" && answer?.kind !== "choice") return false;
+  const compared = rule.right.map((part) => (isAutomationTextPart(part) ? part.text : "")).join("");
+  const possible = answer.kind === "yesNo" ? ["true", "false"] : (answer.choices ?? []);
+  return !isEmptyValue(rule.right) && !possible.includes(compared);
+};
+
 /**
  * What is wrong with `graph`. A draft is refused only for what the canvas cannot draw: two steps
  * with one id, a link to a step that is not there, a link a step cannot have, a loop. Publishing
@@ -885,6 +909,13 @@ export const automationProblems = (
     for (const [field, empty] of requiredOf(step)) {
       if (empty) add("required", step.id, `"${named(step.id)}" needs ${field}.`, field);
     }
+    if (step.type === "condition") {
+      for (const [index, rule] of step.rules.entries()) {
+        if (!comparesToNoChoice(graph, rule)) continue;
+        const field = `rules.${index}.right`;
+        add("required", step.id, `"${named(step.id)}" compares to an answer that is gone.`, field);
+      }
+    }
     if (step.type === "bot") {
       const keys = new Set<string>();
       for (const [index, answer] of (step.answers ?? []).entries()) {
@@ -953,6 +984,13 @@ export const automationProblems = (
           "referenceNotBefore",
           step.id,
           `"${named(step.id)}" uses "${named(reference.step)}", which does not run before it on every path.`,
+          reference.step,
+        );
+      } else if (!isAutomationAnswerAsked(graph, reference)) {
+        add(
+          "missingReference",
+          step.id,
+          `"${named(step.id)}" uses an answer "${named(reference.step)}" is no longer asked for.`,
           reference.step,
         );
       }
@@ -1158,6 +1196,10 @@ export const AutomationTryStep = Schema.Struct({
   text: Schema.optionalKey(Schema.String),
   /** The infos it uses that are empty on this item, as `step:path.to.it`. */
   empty: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** On a bot's step: the steps after it use the answers it gave the last run. */
+  lastAnswers: Schema.optionalKey(Schema.Boolean),
+  /** The bot's step whose answers it needs and no run gave yet: the try stops here. */
+  needs: Schema.optionalKey(Schema.String),
 });
 export type AutomationTryStep = typeof AutomationTryStep.Type;
 

@@ -1,4 +1,4 @@
-import type { AutomationGraph } from "@yunoo/contracts";
+import type { AutomationGraph, EnvironmentId } from "@yunoo/contracts";
 import { InboxIcon } from "lucide-react";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
@@ -29,6 +29,14 @@ it("draws an approval's two paths, each ending with a place to add a step", asyn
       selected="ok"
       problems={new Set(["ok"])}
       choices={[notify]}
+      bots={{
+        environmentId: "mac" as EnvironmentId,
+        list: [],
+        layout: { ungrouped: [], groups: [] },
+        loaded: true,
+        skills: [],
+      }}
+      runOf={() => null}
       textOf={(node) => ({
         name: node.step === null ? "When I start it" : node.step.title,
         line: "",
