@@ -4,6 +4,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  BotId,
   type AutomationGraph,
   type AutomationInboxList,
   type AutomationValue,
@@ -35,12 +36,16 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { automationDefinition, botBrief } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, pullRequestOf, VIEWER } from "./testing/fakeTracker.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 
 const text = (value: string) => [{ text: value }];
 
 const harness = Effect.fnUntraced(function* (
   forge: WorkflowForge["Service"] = unavailable,
   agents: Layer.Layer<WorkflowAgents> = Layer.mock(WorkflowAgents)({}),
+  /** Threads as the server reads them, for what only a thread knows, as its bot. */
+  threads: Layer.Layer<never> = Layer.empty,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -73,6 +78,7 @@ const harness = Effect.fnUntraced(function* (
         automationDefinition({ ...version, inbox, workflowOf: () => undefined }),
       );
       const server = AutomationRuns.layerTest.pipe(
+        Layer.provide(threads),
         Layer.provide(Layer.succeed(WorkflowForge, forge)),
         Layer.provideMerge(
           WorkflowEngine.layer(definitions).pipe(
@@ -1260,6 +1266,33 @@ it.effect("runs of a bot step side by side open three threads at most, the rest 
           workflows.waitFor(runId, (run) => run.status === "completed"),
         );
         assert.lengthOf(bots.started, 4);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a bot deleted while it works stops its job, and says why", () =>
+  Effect.gen(function* () {
+    const hold = yield* Deferred.make<void>();
+    const bots = fakeBots([{ missing: false, questions: "Aucune" }], hold);
+    const threads = Layer.mock(ThreadManagementService.ThreadManagementService)({
+      getThreadShell: (threadId) =>
+        Effect.succeed({ ...liveThreadShell(threadId), botId: BotId.make("hugo") }),
+    });
+    const { boot, storage } = yield* harness(unavailable, bots.layer, threads);
+    const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        // Another bot's deletion leaves it at work.
+        yield* runs.stopForBot("ann", "Ann");
+        assert.isNull((yield* workflows.get(runId)).run.endedAt);
+        yield* runs.stopForBot("hugo", "Hugo");
+        const stopped = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        assert.include(stopped.detail ?? "", "Hugo was deleted, so its job stopped.");
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
