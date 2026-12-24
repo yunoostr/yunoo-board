@@ -9465,6 +9465,7 @@
   "aa64c127765f0573": "Den kör automatiseringen som den är påslagen. Inget den gör skriver.",
   "ee128422e7b0ef25": "Den kommer verkligen att skriva:",
   "70c07aa6b2be6b28": ["Den kommer verkligen att skriva på ", ["item"], ":"],
+  "56f3c35a172a6a33": ["Sedan fortsätter det beroende på vad ”", ["name"], "” ändrar"],
   "0e22c9b797212e4b": [["item"], " passar inte längre det som startar den: inget skrevs."],
   "590e6542eae411c3": "Den publicerades igen i ett annat fönster: inget skrevs. Läs in den igen och försök sedan igen.",
   "8b1c7dc8062e563d": "Den kunde inte köras.",

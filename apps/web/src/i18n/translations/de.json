@@ -9584,6 +9584,7 @@
   "aa64c127765f0573": "Die Automatisierung läuft so, wie sie eingeschaltet ist. Nichts davon schreibt.",
   "ee128422e7b0ef25": "Sie schreibt wirklich:",
   "70c07aa6b2be6b28": ["Sie schreibt wirklich in ", ["item"], ":"],
+  "56f3c35a172a6a33": ["Danach geht es weiter, je nachdem, was „", ["name"], "“ ändert"],
   "0e22c9b797212e4b": [
     ["item"],
     " passt nicht mehr zu dem, was sie startet: Es wurde nichts geschrieben."

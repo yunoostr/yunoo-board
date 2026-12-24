@@ -1372,12 +1372,14 @@ it.effect("an approval holds for sure nothing that goes by what comes after it",
       trigger: { type: "manual" as const },
       steps: [
         { id: "ok", title: "", type: "approval" as const, question: text("Go on?") },
+        { id: "study", title: "", type: "bot" as const, bot: "hugo", brief: text("Tidy it") },
         read,
         ...steps,
       ],
       links: [
         { from: "trigger", to: "ok" },
-        { from: "ok", to: "read", branch: "yes" as const },
+        { from: "ok", to: "study", branch: "yes" as const },
+        { from: "study", to: "read" },
         ...links,
       ],
     });

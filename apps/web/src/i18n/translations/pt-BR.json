@@ -9557,6 +9557,7 @@
   "aa64c127765f0573": "Executa a automação como está ativada. Nada do que ela faz escreve.",
   "ee128422e7b0ef25": "Vai escrever de verdade:",
   "70c07aa6b2be6b28": ["Vai escrever de verdade em ", ["item"], ":"],
+  "56f3c35a172a6a33": ["Depois o que vem a seguir, conforme o que “", ["name"], "” mudar"],
   "0e22c9b797212e4b": [["item"], " não combina mais com o que a inicia: nada foi escrito."],
   "590e6542eae411c3": "Ela foi publicada de novo em outra janela: nada foi escrito. Recarregue-a e tente novamente.",
   "8b1c7dc8062e563d": "Não foi possível executar.",

@@ -610,8 +610,8 @@ function Editor(props: {
       version = await apply(false);
       if (version === null) return;
     }
-    // The bot answers again for real: from the first step that uses its last answers, what the try
-    // showed is only what happened then.
+    // A bot or a workflow works for real this time: from the first step that goes by what it gives
+    // or reads after it, what the try showed is only what was there then.
     const guess = firstGuess(graph, trial);
     const goesBy = (stepId: string) =>
       `• ${gt`Then what comes next, by what “${{ name: stepName(stepId) }}” answers`}`;
@@ -643,7 +643,13 @@ function Editor(props: {
             ? gt`It will really write:`
             : gt`It will really write on ${{ item: trial.on }}:`,
         ...writes,
-        ...(guess === null ? [] : [goesBy(guess.bot)]),
+        ...(guess === null
+          ? []
+          : guess.by === "answers"
+            ? [goesBy(guess.step)]
+            : [
+                `• ${gt`Then what comes next, by what “${{ name: stepName(guess.step) }}” changes`}`,
+              ]),
       ].join("\n"),
     ) ?? Promise.resolve(false));
     if (!confirmed) return;

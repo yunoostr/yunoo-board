@@ -1639,6 +1639,62 @@ it("for real, promises nothing that goes by what the bot answered on another iss
   ]);
 });
 
+const reread: AutomationGraph["steps"][number] = {
+  id: "reread",
+  title: "",
+  type: "issue",
+  action: "read",
+  project: "p",
+  issue: [{ ref: { step: "trigger", path: ["url"] } }],
+};
+const close: AutomationGraph["steps"][number] = {
+  id: "close",
+  title: "",
+  type: "issue",
+  action: "setState",
+  project: "p",
+  issue: [{ ref: { step: "trigger", path: ["url"] } }],
+  state: "Done",
+};
+
+it.each([
+  {
+    after: "a bot",
+    works: study,
+    said: [
+      "• Hugo studies the issue: works for real, and can write with its tools",
+      "• Then what comes next, by what “Hugo studies the issue” changes",
+    ],
+  },
+  {
+    after: "a workflow",
+    works: { id: "study", title: "Tidy up", type: "workflow", workflow: "tidy" } as const,
+    said: [
+      "• Tidy up: a try does not start it, and it can write",
+      "• Then what comes next, by what “Tidy up” changes",
+    ],
+  },
+])("for real, promises nothing past an issue read again after $after", async ({ works, said }) => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([works, reread, close]));
+  server.trial = {
+    ...twoIssues,
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "study", outcome: "skipped" },
+      { step: "reread", outcome: "read", text: "Paid twice" },
+      { step: "close", outcome: "held", text: "Done" },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").slice(2)).toEqual(said);
+});
+
 const botRan = (status: "running" | "completed"): WorkflowRunDetail => {
   const ran = ranOn(status === "running" ? null : "2026-12-24T11:58:12.000Z");
   const [first] = ran.steps;

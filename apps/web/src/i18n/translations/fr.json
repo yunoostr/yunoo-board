@@ -9559,6 +9559,7 @@
   "aa64c127765f0573": "Elle lance l'automatisation telle qu'elle est activée. Rien de ce qu'elle fait n'écrit.",
   "ee128422e7b0ef25": "Elle écrira vraiment :",
   "70c07aa6b2be6b28": ["Elle écrira vraiment sur ", ["item"], " :"],
+  "56f3c35a172a6a33": ["Puis la suite, selon ce que « ", ["name"], " » change"],
   "0e22c9b797212e4b": [["item"], " ne convient plus à ce qui la lance : rien n'a été écrit."],
   "590e6542eae411c3": "Elle a été republiée dans une autre fenêtre : rien n'a été écrit. Rechargez-la, puis réessayez.",
   "8b1c7dc8062e563d": "Elle n'a pas pu être lancée.",
