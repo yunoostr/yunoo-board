@@ -42,13 +42,18 @@ import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
-import { Issue, type PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import {
+  Issue,
+  type PullRequest,
+  WorkflowForge,
+  WorkflowForgeError,
+} from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as Automations from "./Automations.ts";
-import { triedOn, tryGraph } from "./automationTry.ts";
+import { itemAt, kindOf, suits, tryGraph, tryItems } from "./automationTry.ts";
 import { filterMismatch } from "./automationWorkflow.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
@@ -264,9 +269,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const forge = yield* WorkflowForge;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
-  // Starts and deletions take turns: a run cannot start between a deletion's stops and its end.
-  // ponytail: one lock for every automation; one each if starts ever queue behind it.
-  const starts = yield* Semaphore.make(1);
+  // An automation's starts and its deletion take turns: a run cannot start between a deletion's
+  // stops and its end. One lock each, so a slow start holds up no other automation.
+  // ponytail: a lock per automation ever seen this process, never dropped; a few bytes each.
+  const locks = new Map<AutomationId, Semaphore.Semaphore>();
+  const lockOf = (id: AutomationId) => {
+    const known = locks.get(id);
+    if (known !== undefined) return known;
+    const made = Semaphore.makeUnsafe(1);
+    locks.set(id, made);
+    return made;
+  };
   /** Whether the automation is still there, read under that lock. */
   const exists = (id: AutomationId) =>
     sql`SELECT 1 FROM automations WHERE automation_id = ${id}`.pipe(
@@ -380,7 +393,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     version: Automations.RunnableVersion,
     trigger: AutomationRunInput["trigger"],
     key: string,
-  ) => starts.withPermits(1)(fireNow(version, trigger, key));
+  ) => lockOf(version.id).withPermits(1)(fireNow(version, trigger, key));
 
   const setNext = (id: AutomationId, trigger: string, next: DateTime.Utc) =>
     sql`
@@ -1197,10 +1210,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /** A run of the published version now, unless what goes on says otherwise. */
-  const runNow = Effect.fn("AutomationRuns.runNow")(function* (
-    input: AutomationRunNowInput,
-    by: string,
-  ) {
+  const runNowLocked = Effect.fnUntraced(function* (input: AutomationRunNowInput, by: string) {
     const automation = yield* automations.find(input);
     if (!automation.enabled || automation.publishedVersion === null) {
       return yield* new AutomationPausedError({ id: input.id });
@@ -1215,14 +1225,36 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             : `${QUEUED_AT_MOST} runs already wait their turn. Start it again once fewer do.`,
       });
     }
+    // On an issue or a pull request, the one a try showed, read again now: it runs only if it
+    // still suits what starts the automation, so what was shown is what is written.
+    const trigger = (automation.published ?? automation.draft.graph).trigger;
+    const payload =
+      kindOf(trigger) === null
+        ? { trigger: { startedBy: by, startedAt: yield* nowIso } }
+        : yield* Effect.gen(function* () {
+            if (input.item === undefined) {
+              return yield* new AutomationRunError({
+                problem: "Choose the issue or pull request to run it on.",
+              });
+            }
+            const fired = yield* itemAt(trigger, input.item).pipe(
+              Effect.provideService(WorkflowForge, forge),
+              Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+            );
+            if (fired === null) {
+              return yield* new AutomationRunError({
+                problem: "It no longer suits what starts the automation, so nothing was written.",
+              });
+            }
+            return fired;
+          });
     const key = `manual:${input.id}:${yield* random.uuidV4()}`;
     // Turned on or published a moment ago, the engine may still be taking the version in.
     return yield* workflows
-      .start(
-        Automations.workflowName(input.id),
-        { trigger: { startedBy: by, startedAt: yield* nowIso } },
-        { idempotencyKey: key, version: automation.publishedVersion },
-      )
+      .start(Automations.workflowName(input.id), payload, {
+        idempotencyKey: key,
+        version: automation.publishedVersion,
+      })
       .pipe(
         Effect.retry({
           times: 20,
@@ -1231,10 +1263,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }),
         Effect.mapError((error) => new AutomationRunError({ problem: error.message })),
       );
-  }, starts.withPermits(1));
+  });
+  const runNow = Effect.fn("AutomationRuns.runNow")(function* (
+    input: AutomationRunNowInput,
+    by: string,
+  ) {
+    return yield* lockOf(input.id).withPermits(1)(runNowLocked(input, by));
+  });
 
   /** Stops the runs that are not over, then deletes the automation. */
-  const remove = Effect.fn("AutomationRuns.delete")(function* (input: AutomationDeleteInput) {
+  const removeLocked = Effect.fnUntraced(function* (input: AutomationDeleteInput) {
     yield* automations.find(input);
     const running = yield* unfinished(input.id);
     for (const runId of running) {
@@ -1244,14 +1282,33 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     yield* automations.delete(input);
     return { stoppedRuns: running.length };
-  }, starts.withPermits(1));
+  });
+  const remove = Effect.fn("AutomationRuns.delete")(function* (input: AutomationDeleteInput) {
+    return yield* lockOf(input.id).withPermits(1)(removeLocked(input));
+  });
 
   return AutomationRuns.of({
     tryIt: Effect.fn("AutomationRuns.tryIt")(function* (input) {
       yield* requireOn;
       const last = yield* lastRun(input.id);
-      return yield* triedOn(input.graph.trigger, last?.fired ?? null).pipe(
-        Effect.flatMap((fired) => tryGraph(input.graph, fired)),
+      const trigger = input.graph.trigger;
+      return yield* Effect.gen(function* () {
+        const items = yield* tryItems(trigger, last?.fired ?? null);
+        // The one asked for, read now; else the newest that suits, the last run's first. A trigger
+        // with no item is tried on what last started it, its time or the person who did.
+        const chosen =
+          input.item !== undefined
+            ? yield* itemAt(trigger, input.item)
+            : kindOf(trigger) === null
+              ? (last?.fired ?? null)
+              : (items[0] ?? null);
+        if (input.item !== undefined && chosen === null) {
+          return yield* new WorkflowForgeError({
+            reason: "This issue or pull request does not suit what starts the automation.",
+          });
+        }
+        return yield* tryGraph(input.graph, chosen, items);
+      }).pipe(
         Effect.provideService(WorkflowForge, forge),
         Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
       );
@@ -1261,6 +1318,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* requireOn;
       const last = yield* lastRun(input.id);
       if (last === null) return { results: {} };
+      // An old run counts only if what started it still suits what starts the draft.
+      const trigger = (yield* automations.find(input)).draft.graph.trigger;
+      if (kindOf(trigger) !== null && (last.fired === null || !suits(trigger, last.fired))) {
+        return { results: {} };
+      }
       const rows = yield* sql`
         SELECT name, result_json AS "result" FROM workflow_steps
         WHERE run_id = ${last.runId} AND result_json IS NOT NULL

@@ -1303,6 +1303,24 @@ export function AutomationStepPanel(props: {
                       {tried.text}
                     </p>
                   ) : null}
+                  {(tried.empty ?? []).length === 0 ? null : (
+                    <span className="text-warning-foreground">
+                      {gt`Empty on this item: ${{
+                        infos: [
+                          ...new Set(
+                            (tried.empty ?? []).map((each) =>
+                              infoName(each.slice(each.indexOf(":") + 1).split(".")),
+                            ),
+                          ),
+                        ].join(", "),
+                      }}`}
+                    </span>
+                  )}
+                  {lost ? (
+                    <span className="text-warning-foreground">
+                      {gt`An info it uses comes from a step that is gone: it was left out.`}
+                    </span>
+                  ) : null}
                 </>
               )}
             </div>

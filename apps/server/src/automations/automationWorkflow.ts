@@ -48,7 +48,7 @@ const durationOf = (duration: AutomationDuration): Duration.Duration =>
       : Duration.minutes(duration.amount);
 
 /** What `path` names in `value`. Through a list, the list of what it names in each item. */
-const lookup = (
+export const lookup = (
   value: Schema.Json | undefined,
   path: ReadonlyArray<string>,
 ): Schema.Json | undefined => {
@@ -64,7 +64,7 @@ const lookup = (
   return lookup(Object.entries(value).find(([name]) => name === key)?.[1], rest);
 };
 
-const textOf = (value: Schema.Json | undefined): string =>
+export const textOf = (value: Schema.Json | undefined): string =>
   value === undefined || value === null
     ? ""
     : typeof value === "string"
@@ -99,18 +99,39 @@ const numberOf = (text: string, side: string) => {
       );
 };
 
+/**
+ * The items of a list an info gives, such as an issue's labels, when the value is that info alone;
+ * null for text.
+ */
+const listOf = (value: AutomationValue | undefined, results: ReadonlyMap<string, Schema.Json>) => {
+  const parts = (value ?? []).filter(
+    (part) => !(isAutomationTextPart(part) && part.text.trim() === ""),
+  );
+  const [only] = parts;
+  if (parts.length !== 1 || only === undefined || !isAutomationReferencePart(only)) return null;
+  const found = lookup(results.get(only.ref.step), only.ref.path);
+  return Array.isArray(found) ? found.map(textOf) : null;
+};
+
 const holds = Effect.fnUntraced(function* (
   left: string,
   rule: AutomationRule,
   right: string,
+  /** The items, when the left side is a list: "contains" then means one of them is it. */
+  items: ReadonlyArray<string> | null = null,
 ): Effect.fn.Return<boolean, string> {
+  const sameItem = (item: string) => item.trim().toLowerCase() === right.trim().toLowerCase();
+  // A list of one item is that item: "is" compares it, not its brackets.
+  const one = items !== null && items.length === 1 ? (items[0] ?? "") : null;
   switch (rule.operator) {
     case "equals":
-      return left.trim() === right.trim();
+      return (one ?? left).trim() === right.trim();
     case "notEquals":
-      return left.trim() !== right.trim();
+      return (one ?? left).trim() !== right.trim();
     case "contains":
-      return left.toLowerCase().includes(right.toLowerCase());
+      return items !== null
+        ? items.some(sameItem)
+        : left.toLowerCase().includes(right.toLowerCase());
     case "isEmpty":
       return left.trim() === "";
     case "isNotEmpty":
@@ -131,7 +152,14 @@ export const decide = Effect.fnUntraced(function* (
 ) {
   const held: Array<boolean> = [];
   for (const rule of condition.rules) {
-    held.push(yield* holds(resolve(rule.left, results), rule, resolve(rule.right, results)));
+    held.push(
+      yield* holds(
+        resolve(rule.left, results),
+        rule,
+        resolve(rule.right, results),
+        listOf(rule.left, results),
+      ),
+    );
   }
   const yes = condition.match === "any" ? held.some(Boolean) : held.every(Boolean);
   return yes ? ("yes" as const) : ("no" as const);

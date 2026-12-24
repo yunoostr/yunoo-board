@@ -2,6 +2,8 @@
 // written. It needs the tracker and the git host only, so it reaches neither the inbox nor the
 // workflow engine.
 import {
+  automationStepValues,
+  isAutomationReferencePart,
   type AutomationGraph,
   type AutomationIssueAction,
   type AutomationPullRequestAction,
@@ -11,10 +13,19 @@ import {
   type AutomationTryStep,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import { addressOf, decide, filterMismatch, jsonOfDetail, resolve } from "./automationWorkflow.ts";
+import { Issue, PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import {
+  addressOf,
+  decide,
+  filterMismatch,
+  jsonOfDetail,
+  lookup,
+  resolve,
+  textOf,
+} from "./automationWorkflow.ts";
 
 /** What each action does to its app: a try runs those that read and holds those that write. */
 export const ISSUE_ACTIONS = {
@@ -131,23 +142,78 @@ const tryStep = Effect.fnUntraced(function* (
   }
 });
 
+/** Whether a value names the same as `to`, as a tracker reads a label, a login or a state. */
+const sameName = (value: Schema.Json | undefined, to: string) =>
+  typeof value === "string" && value.trim().toLowerCase() === to.trim().toLowerCase();
+
 /**
- * What the trigger gives a try: what started the last run, or else the newest item its project has
- * that it would start on. Nothing for a trigger with no item.
+ * Whether the trigger would start on this item: a new one it would take, or an issue that already
+ * is what a change waits for, in its team. A trigger with no item suits none.
  */
-export const triedOn = Effect.fnUntraced(function* (
+export const suits = (trigger: AutomationTrigger | null, fired: typeof Fired.Type): boolean => {
+  if (trigger === null) return false;
+  switch (trigger.type) {
+    case "issueOpened":
+      return typeof fired["displayKey"] === "string" && filterMismatch(trigger, fired) === null;
+    case "pullRequestOpened":
+      return typeof fired["number"] === "number" && filterMismatch(trigger, fired) === null;
+    case "issueChanged": {
+      const to = trigger.to ?? "";
+      if (to === "" || typeof fired["displayKey"] !== "string") return false;
+      if (trigger.team !== undefined && !sameName(fired["scope"], trigger.team)) return false;
+      const carried =
+        trigger.change === "label"
+          ? lookup(fired, ["labels", "name"])
+          : trigger.change === "assignee"
+            ? lookup(fired, ["assignees", "login"])
+            : lookup(fired, ["state", "name"]);
+      return Array.isArray(carried)
+        ? carried.some((value) => sameName(value, to))
+        : sameName(carried, to);
+    }
+    default:
+      return false;
+  }
+};
+
+const asIssue = Schema.decodeUnknownOption(Issue);
+const asPullRequest = Schema.decodeUnknownOption(PullRequest);
+
+/** An item as a trigger gives it: the listing's fields, not a read's whole conversation. */
+const firedOf = (item: object, kind: "issue" | "pullRequest") => {
+  const fired =
+    kind === "issue"
+      ? Option.match(asIssue(item), { onNone: () => null, onSome: jsonOfDetail })
+      : Option.match(asPullRequest(item), { onNone: () => null, onSome: jsonOfDetail });
+  return isFired(fired) ? fired : null;
+};
+
+export const kindOf = (trigger: AutomationTrigger | null) =>
+  trigger?.type === "pullRequestOpened"
+    ? ("pullRequest" as const)
+    : trigger?.type === "issueOpened" || trigger?.type === "issueChanged"
+      ? ("issue" as const)
+      : null;
+
+/**
+ * What a try can run on, newest first: the item of the last run first when it still suits, then
+ * those the project has that suit. An issue change asks the tracker only for issues that already
+ * are what it waits for: never the newest of a tracker shared with other work.
+ */
+export const tryItems = Effect.fnUntraced(function* (
   trigger: AutomationTrigger | null,
   last: typeof Fired.Type | null,
 ) {
-  if (last !== null) return last;
+  const kind = kindOf(trigger);
+  if (trigger === null || kind === null) return [];
   const forge = yield* WorkflowForge;
-  // An issue that changes is tried only on one that already is what it waits for, in its team:
-  // never on the newest issue of a tracker shared with other work.
-  const to = trigger?.type === "issueChanged" ? (trigger.to ?? "") : "";
-  const items =
-    trigger?.type === "issueChanged"
-      ? (yield* forge.issues.list({
-          project: trigger.project ?? "",
+  const project =
+    "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
+  const to = trigger.type === "issueChanged" ? (trigger.to ?? "") : "";
+  const listed =
+    trigger.type === "issueChanged"
+      ? yield* forge.issues.list({
+          project,
           state: "all",
           sort: "updated",
           limit: 20,
@@ -156,31 +222,47 @@ export const triedOn = Effect.fnUntraced(function* (
             : trigger.change === "assignee"
               ? { assignee: to }
               : { stateName: to }),
-        })).filter(
-          (issue) =>
-            to !== "" &&
-            (trigger.team === undefined || issue.scope === trigger.team) &&
-            (trigger.change === "label"
-              ? issue.labels.some((label) => label.name.toLowerCase() === to.toLowerCase())
-              : trigger.change === "assignee"
-                ? issue.assignees.some((each) => each.login.toLowerCase() === to.toLowerCase())
-                : issue.state.name.toLowerCase() === to.toLowerCase()),
-        )
-      : trigger?.type === "issueOpened"
-        ? yield* forge.issues.list({ project: trigger.project ?? "", sort: "created", limit: 20 })
-        : trigger?.type === "pullRequestOpened"
-          ? yield* forge.pullRequests.list({
-              project: trigger.project ?? "",
-              sort: "created",
-              limit: 20,
-            })
-          : [];
-  for (const item of items) {
-    const fired = jsonOfDetail(item);
-    if (trigger !== null && isFired(fired) && filterMismatch(trigger, fired) === null) return fired;
-  }
-  return null;
+        })
+      : kind === "issue"
+        ? yield* forge.issues.list({ project, sort: "created", limit: 20 })
+        : yield* forge.pullRequests.list({ project, sort: "created", limit: 20 });
+  const found = [
+    ...(last !== null && suits(trigger, last) ? [last] : []),
+    ...listed.flatMap((item) => {
+      const fired = firedOf(item, kind);
+      return fired !== null && suits(trigger, fired) ? [fired] : [];
+    }),
+  ];
+  return found.filter(
+    (item, at) => found.findIndex((other) => other["url"] === item["url"]) === at,
+  );
 });
+
+/** The item at this address, read now, as the trigger would give it; null when it does not suit. */
+export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, url: string) {
+  const kind = kindOf(trigger);
+  if (trigger === null || kind === null) return null;
+  const forge = yield* WorkflowForge;
+  const project =
+    "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
+  const read =
+    kind === "issue"
+      ? yield* forge.issues.read({ project, url: url.trim() })
+      : yield* forge.pullRequests.read({ project, url: url.trim() });
+  const fired = firedOf(read, kind);
+  return fired !== null && suits(trigger, fired) ? fired : null;
+});
+
+/** The items a try shows to choose from, as people name them. */
+const listedItems = (items: ReadonlyArray<typeof Fired.Type>) =>
+  items.flatMap((item) => {
+    const name = nameOf(item);
+    const url = item["url"];
+    const title = item["title"];
+    return name === null || typeof url !== "string"
+      ? []
+      : [{ name, url, title: typeof title === "string" ? title : "" }];
+  });
 
 const nameOf = (item: typeof Fired.Type) => {
   const key = item["displayKey"];
@@ -196,6 +278,8 @@ const nameOf = (item: typeof Fired.Type) => {
 export const tryGraph = Effect.fnUntraced(function* (
   graph: AutomationGraph,
   fired: typeof Fired.Type | null,
+  /** What else it could be tried on, for the person to choose. */
+  items: ReadonlyArray<typeof Fired.Type> = [],
 ) {
   const steps = new Map(graph.steps.map((each) => [each.id, each] as const));
   const next = (from: string, branch?: "yes" | "no") =>
@@ -214,15 +298,35 @@ export const tryGraph = Effect.fnUntraced(function* (
     seen.add(at);
     const each = steps.get(at);
     if (each === undefined) break;
+    // An info that is empty here, or whose step is gone, is said: the step would go on without it.
+    const empty = [
+      ...new Set(
+        automationStepValues(each)
+          .flatMap((value) => value ?? [])
+          .flatMap((part) =>
+            isAutomationReferencePart(part) &&
+            textOf(lookup(results.get(part.ref.step), part.ref.path)).trim() === ""
+              ? [`${part.ref.step}:${part.ref.path.join(".")}`]
+              : [],
+          ),
+      ),
+    ];
+    const said = empty.length === 0 ? {} : { empty };
     const done = yield* tryStep(each, results).pipe(Effect.result);
     if (done._tag === "Failure") {
-      shown.push({ step: each.id, outcome: "failed", text: done.failure });
+      shown.push({ step: each.id, outcome: "failed", text: done.failure, ...said });
       break;
     }
-    shown.push(done.success.shown);
+    shown.push({ ...done.success.shown, ...said });
     results.set(each.id, done.success.result);
     const branch = done.success.shown.branch;
     at = next(each.id, branch === "yes" || branch === "no" ? branch : undefined);
   }
-  return { on: fired === null ? null : nameOf(fired), steps: shown } satisfies AutomationTryResult;
+  const url = fired === null ? undefined : fired["url"];
+  return {
+    on: fired === null ? null : nameOf(fired),
+    ...(typeof url === "string" ? { url } : {}),
+    ...(kindOf(graph.trigger) === null ? {} : { items: listedItems(items) }),
+    steps: shown,
+  } satisfies AutomationTryResult;
 });

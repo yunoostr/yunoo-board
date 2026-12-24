@@ -544,7 +544,10 @@ const newerSettingsOf = (step: AutomationStep): ReadonlyArray<string> => {
   }
 };
 
-const valuesOf = (step: AutomationStep): ReadonlyArray<AutomationValue | undefined> => {
+/** The values a step's settings hold, where infos of earlier steps can be. */
+export const automationStepValues = (
+  step: AutomationStep,
+): ReadonlyArray<AutomationValue | undefined> => {
   switch (step.type) {
     case "condition":
       return step.rules.flatMap((rule) => [rule.left, rule.right]);
@@ -779,7 +782,7 @@ export const automationProblems = (
         step.type,
       );
     }
-    for (const reference of valuesOf(step).flatMap(referencesOf)) {
+    for (const reference of automationStepValues(step).flatMap(referencesOf)) {
       if (!exists(reference.step)) {
         add(
           "missingReference",
@@ -949,14 +952,26 @@ export const AutomationNames = Schema.Struct({
 });
 export type AutomationNames = typeof AutomationNames.Type;
 
-export const AutomationRunNowInput = Schema.Struct({ id: AutomationId });
+export const AutomationRunNowInput = Schema.Struct({
+  id: AutomationId,
+  /**
+   * The issue or pull request to run on, by its address, as a try showed: read again at the start,
+   * and refused if it no longer suits what starts the automation. Absent for a trigger with none.
+   */
+  item: Schema.optionalKey(Schema.String),
+});
 export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;
 
 export const AutomationRunNowResult = Schema.Struct({ runId: Schema.String });
 export type AutomationRunNowResult = typeof AutomationRunNowResult.Type;
 
 /** A try of a graph: it reads what the steps read and writes nothing. */
-export const AutomationTryInput = Schema.Struct({ id: AutomationId, graph: AutomationGraph });
+export const AutomationTryInput = Schema.Struct({
+  id: AutomationId,
+  graph: AutomationGraph,
+  /** The issue or pull request to try on, by its address; absent, the one a try would choose. */
+  item: Schema.optionalKey(Schema.String),
+});
 export type AutomationTryInput = typeof AutomationTryInput.Type;
 
 /** What one step did in a try, in the order it came. */
@@ -971,12 +986,27 @@ export const AutomationTryStep = Schema.Struct({
   branch: Schema.optionalKey(AUTOMATION_BRANCH.schema),
   /** What it would write, the item it read, or why it failed. */
   text: Schema.optionalKey(Schema.String),
+  /** The infos it uses that are empty on this item, as `step:path.to.it`. */
+  empty: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type AutomationTryStep = typeof AutomationTryStep.Type;
+
+/** An issue or pull request a try can run on. */
+export const AutomationTryItem = Schema.Struct({
+  /** As its tracker names it, such as "VEL-52". */
+  name: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+});
+export type AutomationTryItem = typeof AutomationTryItem.Type;
 
 export const AutomationTryResult = Schema.Struct({
   /** The item it was tried on, as its tracker names it, such as "VEL-52"; null for none. */
   on: Schema.NullOr(Schema.String),
+  /** Its address, for a run for real on the same item. */
+  url: Schema.optionalKey(Schema.String),
+  /** The items it could be tried on instead, newest first; absent for a trigger with none. */
+  items: Schema.optionalKey(Schema.Array(AutomationTryItem)),
   steps: Schema.Array(AutomationTryStep),
 });
 export type AutomationTryResult = typeof AutomationTryResult.Type;

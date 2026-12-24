@@ -8,6 +8,7 @@ import {
   type AutomationTryResult,
   AutomationId,
   type AutomationPublishInput,
+  type AutomationRunNowInput,
   type AutomationSetEnabledInput,
   type AutomationUpdateDraftInput,
   type EnvironmentId,
@@ -58,6 +59,9 @@ const server = vi.hoisted(() => ({
   /** Set, a name change waits for it. */
   nameHeld: null as Promise<void> | null,
   deletedIds: [] as Array<string>,
+  /** The item each try and each run for real was asked on. */
+  tried: [] as Array<string | undefined>,
+  ran: [] as Array<string | undefined>,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -105,7 +109,7 @@ vi.mock("~/state/use-atom-command", () => ({
     (command: { readonly label: string }) =>
     async (call: {
       readonly input: AutomationUpdateDraftInput &
-        Partial<AutomationPublishInput & AutomationSetEnabledInput>;
+        Partial<AutomationPublishInput & AutomationSetEnabledInput & AutomationRunNowInput>;
     }) => {
       if (command.label.endsWith(":read")) {
         server.readCount += 1;
@@ -128,7 +132,12 @@ vi.mock("~/state/use-atom-command", () => ({
         server.version = (server.version ?? 0) + 1;
         return AsyncResult.success(automation());
       }
+      if (command.label.endsWith(":run-now")) {
+        server.ran.push(call.input.item);
+        return AsyncResult.success({});
+      }
       if (command.label.endsWith(":try")) {
+        server.tried.push(call.input.item);
         return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
       if (command.label.endsWith(":delete")) {
@@ -214,6 +223,8 @@ const freshServer = () => {
   server.readCount = 0;
   server.nameHeld = null;
   server.deletedIds = [];
+  server.tried = [];
+  server.ran = [];
 };
 
 /** The app's confirm dialog, answered "stay" each time: what it was asked, in order. */
@@ -883,4 +894,67 @@ it("tries the canvas on screen, shows what would be written, and says nothing wa
   await expect
     .element(screen.getByText("Try: nothing was written in your apps"))
     .not.toBeInTheDocument();
+});
+
+const twoIssues = {
+  on: "VEL-52",
+  url: "https://linear.app/t/issue/VEL-52",
+  items: [
+    { name: "VEL-52", title: "Paid twice", url: "https://linear.app/t/issue/VEL-52" },
+    { name: "VEL-60", title: "Refund", url: "https://linear.app/t/issue/VEL-60" },
+  ],
+  steps: [
+    { step: "trigger", outcome: "read" as const, text: "Paid twice" },
+    { step: "tell", outcome: "held" as const, text: "Hi, about Paid twice" },
+  ],
+};
+
+it("tries on another issue chosen in the list, or at an address", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.trial = twoIssues;
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect.element(screen.getByText("Try on VEL-52")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Try on another one" }));
+  await userEvent.click(screen.getByRole("button", { name: /VEL-60/ }));
+  await vi.waitFor(() => expect(server.tried).toEqual([undefined, twoIssues.items[1]!.url]));
+  await userEvent.click(screen.getByRole("button", { name: "Try on another one" }));
+  await userEvent.type(
+    screen.getByRole("textbox", { name: "Address of an issue or a pull request" }),
+    "https://linear.app/t/issue/VEL-70",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Try on it" }));
+  await vi.waitFor(() => expect(server.tried.at(-1)).toBe("https://linear.app/t/issue/VEL-70"));
+});
+
+it("says when no issue suits what starts it, and offers nothing to do for real", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.trial = { on: null, items: [], steps: [] };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect
+    .element(screen.getByText("No issue or pull request suits what starts it yet"))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Do it for real" }))
+    .not.toBeInTheDocument();
+});
+
+it("does it for real on the issue tried, after naming it and each write", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.trial = twoIssues;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toEqual([twoIssues.url]));
+  expect(host.asked[0]?.split("\n")[0]).toBe("It will really write on VEL-52:");
+  expect(host.asked[0]).toContain("Hi, about Paid twice");
 });

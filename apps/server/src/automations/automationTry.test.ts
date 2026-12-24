@@ -12,7 +12,7 @@ import {
 import * as Effect from "effect/Effect";
 
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import { ISSUE_ACTIONS, PULL_REQUEST_ACTIONS, triedOn, tryGraph } from "./automationTry.ts";
+import { ISSUE_ACTIONS, PULL_REQUEST_ACTIONS, tryGraph, tryItems } from "./automationTry.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 
 const READS = {
@@ -121,6 +121,10 @@ const setUp = () => {
   return { fake, forge, wrote };
 };
 
+/** The item a try takes by default: the first that suits. */
+const triedOn = (...args: Parameters<typeof tryItems>) =>
+  Effect.map(tryItems(...args), (items) => items[0] ?? null);
+
 const graphOf = (step: AutomationStep): AutomationGraph => ({
   trigger: { type: "issueOpened", project: "project-1" },
   steps: [step],
@@ -206,13 +210,12 @@ describe("a try", () => {
         Effect.flatMap((fired) => tryGraph(graph, fired)),
         Effect.provideService(WorkflowForge, forge),
       );
-      assert.deepStrictEqual(tried, {
-        on: "VEL-52",
-        steps: [
-          { step: "trigger", outcome: "read", text: "Paid twice" },
-          { step: "ask", outcome: "held", text: "About Paid twice: bug, payment" },
-        ],
-      });
+      assert.deepStrictEqual(tried.steps.length, 2);
+      assert.strictEqual(tried.on, "VEL-52");
+      assert.deepStrictEqual(tried.steps, [
+        { step: "trigger", outcome: "read", text: "Paid twice" },
+        { step: "ask", outcome: "held", text: "About Paid twice: bug, payment" },
+      ]);
     }),
   );
 
@@ -240,6 +243,65 @@ describe("a try", () => {
         Effect.provideService(WorkflowForge, forge),
       );
       assert.strictEqual(none, null);
+    }),
+  );
+
+  it.effect("compares whole items of a list, and the item of a list of one", () =>
+    Effect.gen(function* () {
+      const { forge } = setUp();
+      const ruled = (operator: "contains" | "equals", right: string): AutomationGraph => ({
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps: [
+          {
+            id: "check",
+            title: "",
+            type: "condition",
+            rules: [
+              {
+                left: [{ ref: { step: "trigger", path: ["labels", "name"] } }],
+                operator,
+                right: text(right),
+              },
+            ],
+          },
+        ],
+        links: [{ from: "trigger", to: "check" }],
+      });
+      const branchOf = (graph: AutomationGraph, labels: ReadonlyArray<string>) =>
+        tryGraph(graph, { title: "T", labels: labels.map((name) => ({ name })) }).pipe(
+          Effect.map((tried) => tried.steps.find((each) => each.step === "check")?.branch),
+          Effect.provideService(WorkflowForge, forge),
+        );
+      assert.strictEqual(yield* branchOf(ruled("contains", "pay"), ["bug", "payment"]), "no");
+      assert.strictEqual(yield* branchOf(ruled("contains", "Payment"), ["bug", "payment"]), "yes");
+      assert.strictEqual(yield* branchOf(ruled("equals", "bug"), ["bug"]), "yes");
+    }),
+  );
+
+  it.effect("says the infos that are empty on the item it is tried on", () =>
+    Effect.gen(function* () {
+      const { forge } = setUp();
+      const graph: AutomationGraph = {
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps: [
+          {
+            id: "tell",
+            title: "",
+            type: "notify",
+            message: [
+              { ref: { step: "trigger", path: ["title"] } },
+              { ref: { step: "trigger", path: ["author", "login"] } },
+            ],
+          },
+        ],
+        links: [{ from: "trigger", to: "tell" }],
+      };
+      const tried = yield* tryGraph(graph, { title: "T" }).pipe(
+        Effect.provideService(WorkflowForge, forge),
+      );
+      assert.deepStrictEqual(tried.steps.find((each) => each.step === "tell")?.empty, [
+        "trigger:author.login",
+      ]);
     }),
   );
 });

@@ -3,7 +3,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { type AutomationGraph, type AutomationInboxList } from "@yunoo/contracts";
+import {
+  type AutomationGraph,
+  type AutomationInboxList,
+  type AutomationValue,
+} from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -1122,6 +1126,134 @@ it.effect("a run that starts while its automation is deleted is stopped too", ()
         });
         const left = (yield* workflows.list()).filter((run) => run.endedAt === null);
         assert.deepStrictEqual(left, []);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** What a comment step on `target` says, with the title of what started the run in it. */
+const commentOn = (target: AutomationValue, project = "project-1") =>
+  ({
+    id: "say",
+    title: "",
+    type: "issue",
+    action: "comment",
+    project,
+    issue: target,
+    body: [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }],
+  }) as const;
+
+it.effect.each([
+  { name: "a new issue", trigger: { type: "issueOpened", project: "project-1" } },
+  {
+    name: "an issue that gets a label",
+    trigger: {
+      type: "issueChanged",
+      project: "project-1",
+      change: "label",
+      to: "essai-automatisation",
+    },
+  },
+  { name: "a new pull request", trigger: { type: "pullRequestOpened", project: "project-1" } },
+  { name: "a start by hand", trigger: { type: "manual" } },
+] as const)(
+  "for real on $name, writes exactly what its try showed, on the same item",
+  ({ trigger }) =>
+    Effect.gen(function* () {
+      const tracker = fakeTracker();
+      const { boot, storage } = yield* harness(tracker.service);
+      yield* at("2026-12-23T09:00:00Z");
+      const shown = issueOf({
+        key: "98",
+        createdAt: "2026-12-20T09:00:00Z",
+        title: "Le test",
+        labels: ["essai-automatisation"],
+      });
+      const other = issueOf({ key: "99", createdAt: "2026-12-21T09:00:00Z", title: "Un vrai" });
+      tracker.issues.push(shown, other);
+      const pullRequest = pullRequestOf({ number: 2, createdAt: "2026-12-20T09:00:00Z" });
+      tracker.pullRequests.push(pullRequest);
+      const onPullRequest = trigger.type === "pullRequestOpened";
+      const target: AutomationValue =
+        trigger.type === "manual" ? text(shown.url) : [{ ref: { step: "trigger", path: ["url"] } }];
+      const step = onPullRequest
+        ? ({
+            id: "say",
+            title: "",
+            type: "pullRequest",
+            action: "comment",
+            project: "project-1",
+            pullRequest: target,
+            body: [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }],
+          } as const)
+        : commentOn(target);
+      const graph: AutomationGraph = {
+        trigger,
+        steps: [step],
+        links: [{ from: "trigger", to: "say" }],
+      };
+      const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+      const item =
+        trigger.type === "manual" ? undefined : onPullRequest ? pullRequest.url : shown.url;
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const tried = yield* runs.tryIt({ id, graph, ...(item === undefined ? {} : { item }) });
+          const held = tried.steps.find((each) => each.step === "say");
+          assert.strictEqual(held?.outcome, "held");
+          assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
+          const { runId } = yield* runs.runNow(
+            { id, ...(item === undefined ? {} : { item }) },
+            "test",
+          );
+          const ended = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+          assert.strictEqual(ended.status, "completed");
+          const written = onPullRequest
+            ? (tracker.pullRequestComments.get(pullRequest.url) ?? [])
+            : (tracker.issueComments.get(shown.url) ?? []);
+          assert.deepStrictEqual(
+            written.map((comment) => comment.body),
+            [held?.text],
+          );
+          assert.lengthOf(tracker.issueComments.get(other.url) ?? [], 0);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("for real on an issue that no longer suits, says so and writes nothing", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({
+      key: "98",
+      createdAt: "2026-12-20T09:00:00Z",
+      title: "Le test",
+      labels: ["essai-automatisation"],
+    });
+    tracker.issues.push(shown);
+    const graph: AutomationGraph = {
+      trigger: {
+        type: "issueChanged",
+        project: "project-1",
+        change: "label",
+        to: "essai-automatisation",
+      },
+      steps: [commentOn([{ ref: { step: "trigger", path: ["url"] } }])],
+      links: [{ from: "trigger", to: "say" }],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* runs.tryIt({ id, graph, item: shown.url });
+        // The label is taken off between the try and the run for real.
+        tracker.issues[0] = { ...shown, labels: [] };
+        const refused = yield* Effect.flip(runs.runNow({ id, item: shown.url }, "test"));
+        assert.strictEqual(refused._tag, "AutomationRunError");
+        assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
