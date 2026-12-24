@@ -44,6 +44,8 @@ export type InboxEntry =
       readonly bot?: AutomationInboxBot;
       readonly issues?: ReadonlyArray<AutomationInboxIssue>;
       readonly mayChangeMore?: true;
+      readonly botsAfter?: ReadonlyArray<AutomationInboxBot>;
+      readonly workflowsAfter?: ReadonlyArray<string>;
     };
 
 /** What an automation changes on an issue: a field and the value it sets. */
@@ -316,6 +318,8 @@ const Entry = Schema.Union([
     bot: Schema.optionalKey(AutomationInboxBot),
     issues: Schema.optionalKey(Schema.Array(AutomationInboxIssue)),
     mayChangeMore: Schema.optionalKey(Schema.Literal(true)),
+    botsAfter: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
+    workflowsAfter: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
 ]);
 /** A run that waits for a machine that is off says so after this. */
@@ -382,6 +386,10 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           ...(row.body.bot === undefined ? {} : { bot: row.body.bot }),
           ...(row.body.issues === undefined ? {} : { issues: row.body.issues }),
           ...(row.body.mayChangeMore === undefined ? {} : { mayChangeMore: true }),
+          ...(row.body.botsAfter === undefined ? {} : { botsAfter: row.body.botsAfter }),
+          ...(row.body.workflowsAfter === undefined
+            ? {}
+            : { workflowsAfter: row.body.workflowsAfter }),
         };
 };
 

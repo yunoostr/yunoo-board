@@ -693,6 +693,12 @@ const pinMerges = Effect.fnUntraced(function* (
   return pins;
 });
 
+/** A bot step's bot, as the inbox finds it. */
+const botOf = (each: Extract<AutomationStep, { readonly type: "bot" }>) => ({
+  id: each.bot ?? "",
+  ...(each.environment === undefined ? {} : { environment: each.environment }),
+});
+
 /** Whether a step changes an issue that is already there. */
 const changesIssue = (each: AutomationStep): each is IssueStep =>
   each.type === "issue" && each.action !== "read" && each.action !== "create";
@@ -723,6 +729,9 @@ const changeOf = (
   }
 };
 
+/** How long the issues an approval changes may take to read: past it, the question is asked. */
+const ISSUES_WITHIN = "5 seconds";
+
 /**
  * The issues these steps change, with what each does to it. `unknown` when one of them names an
  * issue nothing gives yet, or one that cannot be read: a tracker that is down holds up no question.
@@ -732,14 +741,31 @@ const issuesChanged = Effect.fnUntraced(function* (
   results: ReadonlyMap<string, Schema.Json>,
 ) {
   const forge = yield* WorkflowForge;
+  const made = changing.flatMap((each) => {
+    const change = changeOf(each, results);
+    if (change === null) return [];
+    const address = isReady(each.issue, results) ? addressOf(each, results) : null;
+    return [{ change, address, key: JSON.stringify(address) }];
+  });
+  const addresses = new Map(
+    made.flatMap(({ address, key }) => (address === null ? [] : [[key, address] as const])),
+  );
+  const details = new Map(
+    yield* Effect.forEach(
+      addresses,
+      ([key, address]) =>
+        forge.issues.read(address).pipe(
+          Effect.timeoutOption(ISSUES_WITHIN),
+          Effect.orElseSucceed(() => Option.none()),
+          Effect.map((detail) => [key, detail] as const),
+        ),
+      { concurrency: "unbounded" },
+    ),
+  );
   const issues = new Map<string, AutomationInboxIssue>();
   let unknown = false;
-  for (const each of changing) {
-    const change = changeOf(each, results);
-    if (change === null) continue;
-    const detail = isReady(each.issue, results)
-      ? yield* forge.issues.read(addressOf(each, results)).pipe(Effect.option)
-      : Option.none();
+  for (const { change, key } of made) {
+    const detail = Option.flatten(Option.fromUndefinedOr(details.get(key)));
     if (Option.isNone(detail)) {
       unknown = true;
       continue;
@@ -814,18 +840,33 @@ export const automationDefinition = (input: {
     }
     return { sure, maybe: [] };
   };
+  /** The bots and the workflows any path from `approval` reaches once it is given. */
+  const workersAfter = (approval: string) => {
+    const first = next(approval, "yes");
+    if (first === undefined) return {};
+    const reached = [steps.get(first), ...reachedFrom(first)];
+    const bots = new Map(
+      reached.flatMap((each) => {
+        if (each?.type !== "bot") return [];
+        const bot = botOf(each);
+        return [[JSON.stringify(bot), bot] as const];
+      }),
+    );
+    const workflows = new Set(
+      reached.flatMap((each) => (each?.type === "workflow" ? [each.workflow ?? ""] : [])),
+    );
+    return {
+      ...(bots.size === 0 ? {} : { botsAfter: [...bots.values()] }),
+      ...(workflows.size === 0 ? {} : { workflowsAfter: [...workflows] }),
+    };
+  };
   /** The last bot that worked in this run. */
   const lastBot = (results: ReadonlyMap<string, Schema.Json>) => {
     const bot = [...results.keys()]
       .map((id) => steps.get(id))
       .findLast((each) => each?.type === "bot");
     if (bot?.type !== "bot" || bot.bot === undefined) return {};
-    return {
-      bot: {
-        id: bot.bot,
-        ...(bot.environment === undefined ? {} : { environment: bot.environment }),
-      },
-    };
+    return { bot: botOf(bot) };
   };
 
   const run = (
@@ -891,14 +932,14 @@ export const automationDefinition = (input: {
             `${each.id}/open`,
             { returns: Schema.Null },
             Effect.gen(function* () {
+              const after = issueStepsAfter(each.id);
+              const { issues, unknown } = yield* issuesChanged(after.sure, results);
               const deadline =
                 each.timeout === undefined
                   ? null
                   : DateTime.formatIso(
                       DateTime.addDuration(yield* DateTime.now, durationOf(each.timeout)),
                     );
-              const after = issueStepsAfter(each.id);
-              const { issues, unknown } = yield* issuesChanged(after.sure, results);
               yield* inbox.put({
                 automationId: input.id,
                 runId,
@@ -916,6 +957,7 @@ export const automationDefinition = (input: {
                   ...lastBot(results),
                   ...(issues.length === 0 ? {} : { issues }),
                   ...(unknown || after.maybe.length > 0 ? { mayChangeMore: true } : {}),
+                  ...workersAfter(each.id),
                 },
               });
               return null;

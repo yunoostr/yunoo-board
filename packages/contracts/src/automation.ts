@@ -1393,7 +1393,7 @@ export const AutomationInboxIssue = Schema.Struct({
 });
 export type AutomationInboxIssue = typeof AutomationInboxIssue.Type;
 
-/** The last bot that worked before an approval, and the linked machine it lives on. */
+/** A bot that works before or after an approval, and the linked machine it lives on. */
 export const AutomationInboxBot = Schema.Struct({
   id: Schema.String,
   environment: Schema.optionalKey(Schema.String),
@@ -1418,6 +1418,9 @@ export const AutomationInboxApproval = Schema.Struct({
   issues: Schema.optionalKey(Schema.Array(AutomationInboxIssue)),
   /** Issues may change further, by what comes after it. */
   mayChangeMore: Schema.optionalKey(Schema.Literal(true)),
+  /** The bots and the workflows that may run once it is given: what they change is not known. */
+  botsAfter: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
+  workflowsAfter: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 /**

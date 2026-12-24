@@ -13194,6 +13194,17 @@
   "8c64acb67c8d85ce": "à modifier",
   "a856af2f0fc30fe4": "Tickets que cet accord modifie",
   "b463cedc21b0b33a": "D'autres changements sont possibles sur des tickets, selon la suite.",
+  "669ccbbef8db71b5": "Ensuite, un bot peut se mettre au travail et changer d'autres choses.",
+  "7bfda3d6ce3a9e76": [
+    "Ensuite, ",
+    ["name"],
+    " peut se mettre au travail et changer d'autres choses."
+  ],
+  "d7511c4634917897": [
+    "Ensuite, le workflow ",
+    ["name"],
+    " peut démarrer et changer d'autres choses."
+  ],
   "9b3a47f376d19968": "L'automatisation attend votre accord pour continuer.",
   "f1542f9c3b9e65a7": [["name"], " attend votre accord pour continuer."],
   "f9069de91ef70184": "La réponse n'a pas été envoyée",

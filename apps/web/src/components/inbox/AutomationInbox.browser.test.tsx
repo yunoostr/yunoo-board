@@ -145,6 +145,38 @@ it("lists the issues an approval changes, and holds nothing unknown for sure", a
   await expect.element(rows).not.toBeInTheDocument();
 });
 
+it("says which bot or workflow may run after an approval, with no issue to list", async () => {
+  await using screen = await render(
+    <Detail
+      item={approval({
+        botsAfter: [{ id: "hugo", environment: "mac" }, { id: "gone" }],
+        workflowsAfter: ["deploy"],
+      })}
+    />,
+  );
+  const hugo = screen.getByText("After that, Hugo may get to work and change other things.");
+  await expect.element(hugo).toBeVisible();
+  await expect
+    .element(screen.getByText("After that, a bot may get to work and change other things."))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("After that, the workflow deploy may run and change other things."))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("list", { name: "Issues this changes" }))
+    .not.toBeInTheDocument();
+  await screen.rerender(
+    <Detail
+      item={approval({
+        botsAfter: [{ id: "hugo", environment: "mac" }],
+        outcome: "refused",
+        doneAt: "2026-12-23T11:00:00.000Z",
+      })}
+    />,
+  );
+  await expect.element(hugo).not.toBeInTheDocument();
+});
+
 it("offers the approval's own two choices, or plain ones when it names none", async () => {
   await using named = await render(
     <AutomationInboxDetail

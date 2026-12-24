@@ -13156,6 +13156,17 @@
   "8c64acb67c8d85ce": "muda",
   "a856af2f0fc30fe4": "Issues que isso altera",
   "b463cedc21b0b33a": "Outras mudanças em issues podem vir, dependendo do que acontecer depois.",
+  "669ccbbef8db71b5": "Depois disso, um bot pode começar a trabalhar e alterar outras coisas.",
+  "7bfda3d6ce3a9e76": [
+    "Depois disso, ",
+    ["name"],
+    " pode começar a trabalhar e alterar outras coisas."
+  ],
+  "d7511c4634917897": [
+    "Depois disso, o workflow ",
+    ["name"],
+    " pode ser executado e alterar outras coisas."
+  ],
   "9b3a47f376d19968": "A automação aguarda sua aprovação para continuar.",
   "f1542f9c3b9e65a7": [["name"], " aguarda sua aprovação para continuar."],
   "f9069de91ef70184": "A resposta não foi enviada",

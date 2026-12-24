@@ -5,6 +5,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
+  type AutomationInboxBot,
   type AutomationInboxChange,
   type AutomationInboxIssue,
   type AutomationInboxItem,
@@ -67,14 +68,18 @@ function useOutcomeText(item: AutomationInboxItem) {
   }
 }
 
-/** The bot that worked before a request, with its machine; null once it is deleted or out of reach. */
-function useRequestBot({ environmentId, item }: EnvironmentAutomationItem) {
-  const named = item.kind === "approval" ? item.bot : undefined;
+/** A bot an approval names, with its machine; null once it is deleted or out of reach. */
+function useNamedBot(environmentId: EnvironmentId, named: AutomationInboxBot | undefined) {
   const home =
     named?.environment === undefined ? environmentId : EnvironmentId.make(named.environment);
   const { bots } = useBotsOf(named === undefined ? null : home);
   const bot = bots.find((each) => each.id === named?.id);
   return bot === undefined ? null : { environmentId: home, bot };
+}
+
+/** The bot that worked before a request. */
+function useRequestBot({ environmentId, item }: EnvironmentAutomationItem) {
+  return useNamedBot(environmentId, item.kind === "approval" ? item.bot : undefined);
 }
 
 /** A question's first line is its title; what follows explains it. */
@@ -265,6 +270,48 @@ function ChangedIssues(props: {
   );
 }
 
+/** Says a bot may work after an approval: what it changes is its own choice. */
+function BotAfter(props: {
+  readonly environmentId: EnvironmentId;
+  readonly named: AutomationInboxBot;
+}) {
+  const gt = useGT();
+  const found = useNamedBot(props.environmentId, props.named);
+  return (
+    <p>
+      {found === null
+        ? gt`After that, a bot may get to work and change other things.`
+        : gt`After that, ${{ name: found.bot.name }} may get to work and change other things.`}
+    </p>
+  );
+}
+
+/** The bots and the workflows that may run once an approval is given. */
+function WorkersAfter(props: {
+  readonly environmentId: EnvironmentId;
+  readonly bots: ReadonlyArray<AutomationInboxBot>;
+  readonly workflows: ReadonlyArray<string>;
+}) {
+  const gt = useGT();
+  if (props.bots.length === 0 && props.workflows.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 text-sm text-muted-foreground wrap-anywhere">
+      {props.bots.map((named) => (
+        <BotAfter
+          key={`${named.environment ?? ""} ${named.id}`}
+          environmentId={props.environmentId}
+          named={named}
+        />
+      ))}
+      {props.workflows.map((name) => (
+        <p key={name}>
+          {gt`After that, the workflow ${{ name }} may run and change other things.`}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export function AutomationInboxRow(props: {
   readonly entry: EnvironmentAutomationItem;
   readonly done: boolean;
@@ -437,6 +484,13 @@ export function AutomationInboxDetail(props: {
           <ChangedIssues
             issues={item.issues ?? []}
             more={item.outcome === null && item.mayChangeMore === true}
+          />
+        ) : null}
+        {item.kind === "approval" && item.outcome === null ? (
+          <WorkersAfter
+            environmentId={environmentId}
+            bots={item.botsAfter ?? []}
+            workflows={item.workflowsAfter ?? []}
           />
         ) : null}
         {item.kind === "approval" && item.outcome === null && !props.closed ? (

@@ -1436,6 +1436,136 @@ it.effect("an approval holds for sure nothing that goes by what comes after it",
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+const hugoWorks = {
+  id: "work",
+  title: "",
+  type: "bot" as const,
+  bot: "hugo",
+  environment: "mac",
+  brief: text("Tidy it"),
+};
+const deploys = {
+  id: "deploy",
+  title: "",
+  type: "workflow" as const,
+  workflow: "deploy",
+  payload: text("{}"),
+};
+const asks = { id: "ok", title: "", type: "approval" as const, question: text("Go on?") };
+const HUGO = { id: "hugo", environment: "mac" };
+
+it.effect.each([
+  { name: "a bot alone", work: hugoWorks, said: { bots: [HUGO], workflows: undefined } },
+  { name: "a workflow alone", work: deploys, said: { bots: undefined, workflows: ["deploy"] } },
+])("an approval says $name may run after it", ({ work, said }) =>
+  Effect.gen(function* () {
+    const asked = yield* askedBy({
+      trigger: { type: "manual" },
+      steps: [asks, work],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: work.id, branch: "yes" },
+      ],
+    });
+    assert.deepStrictEqual(asked.botsAfter, said.bots);
+    assert.deepStrictEqual(asked.workflowsAfter, said.workflows);
+    assert.isUndefined(asked.issues);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  { name: "a bot", work: hugoWorks, said: { bots: [HUGO], workflows: undefined } },
+  { name: "a workflow", work: deploys, said: { bots: undefined, workflows: ["deploy"] } },
+])("an approval says $name may run further on, behind a condition", ({ work, said }) =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "55", createdAt: "2026-12-20T09:00:00Z", title: "Title 55" });
+    tracker.issues.push(shown);
+    const graph = (yes: "yes" | "no"): AutomationGraph => ({
+      trigger: { type: "manual" },
+      steps: [
+        asks,
+        act("tell", text(shown.url), { action: "comment", body: text("Done") }),
+        {
+          id: "urgent",
+          title: "",
+          type: "condition",
+          rules: [{ left: text("a"), operator: "equals", right: text("b") }],
+        },
+        work,
+        { ...work, id: "again" },
+      ],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: "tell", branch: yes },
+        { from: "tell", to: "urgent" },
+        { from: "urgent", to: work.id, branch: "yes" },
+        { from: work.id, to: "again" },
+      ],
+    });
+    const asked = yield* askedBy(graph("yes"), tracker);
+    assert.deepStrictEqual(asked.botsAfter, said.bots);
+    assert.deepStrictEqual(asked.workflowsAfter, said.workflows);
+    assert.lengthOf(asked.issues ?? [], 1);
+    // On the way of a refusal, the approval lets none of it happen.
+    const refusing = yield* askedBy(graph("no"), tracker);
+    assert.isUndefined(refusing.botsAfter);
+    assert.isUndefined(refusing.workflowsAfter);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval is asked in seconds when a tracker takes minutes to answer", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "55", createdAt: "2026-12-20T09:00:00Z", title: "Title 55" });
+    tracker.issues.push(shown);
+    const late = issueOf({ key: "1", createdAt: "2026-12-20T09:00:00Z", title: "Title 1" });
+    tracker.issues.push(late);
+    const silent = late.url;
+    const reads: Array<string> = [];
+    const slow = {
+      ...tracker,
+      service: WorkflowForge.of({
+        ...tracker.service,
+        issues: {
+          ...tracker.service.issues,
+          read: (address) => {
+            const url = "url" in address ? address.url : address.key;
+            reads.push(url);
+            const read = tracker.service.issues.read(address);
+            return url === silent ? Effect.delay(read, "1 minute") : read;
+          },
+        },
+      }),
+    };
+    yield* at("2026-12-23T09:00:00Z");
+    const changes = [silent, silent, silent, shown.url, shown.url, shown.url].map((url, index) =>
+      act(`s${index}`, text(url), { action: "setState", state: `State ${index}` }),
+    );
+    const asked = yield* askedBy(
+      {
+        trigger: { type: "manual" },
+        steps: [{ ...asks, timeout: { amount: 1, unit: "hours" } }, ...changes],
+        links: [
+          { from: "trigger", to: "ok" },
+          { from: "ok", to: "s0", branch: "yes" },
+          ...[1, 2, 3, 4, 5].map((index) => ({ from: `s${index - 1}`, to: `s${index}` })),
+        ],
+      },
+      slow,
+    );
+    const askedAt = Date.parse(asked.createdAt);
+    assert.isBelow(askedAt - Date.parse("2026-12-23T09:00:00Z"), 30_000);
+    assert.approximately(Date.parse(asked.deadline ?? "") - askedAt, 3_600_000, 1_000);
+    assert.deepStrictEqual(reads.toSorted(), [silent, shown.url]);
+    assert.deepStrictEqual(
+      asked.issues?.map((issue) => [issue.name, issue.changes.map((change) => change.value)]),
+      [["VEL-55", ["State 3", "State 4", "State 5"]]],
+    );
+    assert.isTrue(asked.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it("gives outside text to a bot as data, never as its instructions", () => {
   const brief = botBrief(
     [{ text: "Study this issue: " }, { ref: { step: "issue", path: ["text"] } }],
