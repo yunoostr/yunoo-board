@@ -918,6 +918,10 @@ const launchBot = Effect.fn("test.launchBot")(function* (
     readonly runtimeMode?: RuntimeMode;
   } = {},
 ) {
+  const repo = yield* FileSystem.FileSystem.pipe(
+    Effect.flatMap((files) => files.makeTempDirectoryScoped({ prefix: "yunoo-bot-job-" })),
+    Effect.provide(NodeServices.layer),
+  );
   const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
   const interrupted: Array<string> = [];
   const { dependencies } = clientLaunchHarness({
@@ -927,11 +931,18 @@ const launchBot = Effect.fn("test.launchBot")(function* (
     launched,
     interrupted,
     providers: [claude],
-    // A repository with a commit, which a bot's worktree starts from.
-    workspaceRoot: process.cwd(),
+    workspaceRoot: repo,
     bots: () =>
       options.deleted === true && launched.length > 0 ? [] : [{ ...arthur, ...options.bot }],
   });
+  // A bot's worktree starts from the branch its project is on.
+  const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
+  for (const args of [
+    ["init", "-b", "main"],
+    ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
+  ]) {
+    yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
+  }
   const toolkit = yield* ProjectToolkit.pipe(
     Effect.provide(
       McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
@@ -964,7 +975,7 @@ it.effect("a linked machine's step gives a bot its job, in the bot's project and
       projectId: "project:client-target",
       modelSelection: { model: "claude-haiku" },
       runtimeMode: "auto",
-      workspaceStrategy: { type: "worktree" },
+      workspaceStrategy: { type: "worktree", baseRef: "main" },
       linkOrigin: { sessionId: "session-1" },
       workflowRun: { environmentId: "elsewhere", runId: "run-1" },
       initialMessage: { text: "Sort it." },
