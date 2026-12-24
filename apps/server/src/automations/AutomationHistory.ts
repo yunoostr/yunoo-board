@@ -183,6 +183,8 @@ const make = Effect.gen(function* () {
                   ? step.priority
                   : undefined;
           const to = set === undefined ? undefined : mask.text(set);
+          const bot =
+            step.type === "bot" && step.bot !== undefined ? mask.text(step.bot) : undefined;
           const on = touched.find((row) => row.runId === run.runId && row.steps.includes(name));
           const touchedOne = on === undefined ? null : touchedItem(on);
           const item = touchedOne === null ? null : KnownSecrets.maskedItem(mask, touchedOne);
@@ -196,15 +198,17 @@ const make = Effect.gen(function* () {
               count: 1,
               ...(item === null ? {} : { item }),
               ...(to === undefined ? {} : { to }),
+              ...(bot === undefined ? {} : { bot }),
             });
             continue;
           }
-          const { item: first, to: firstTo, ...rest } = before;
+          const { item: first, to: firstTo, bot: firstBot, ...rest } = before;
           did[at] = {
             ...rest,
             count: before.count + 1,
             ...(first !== undefined && first.url === item?.url ? { item: first } : {}),
             ...(firstTo !== undefined && firstTo === to ? { to: firstTo } : {}),
+            ...(firstBot !== undefined && firstBot === bot ? { bot: firstBot } : {}),
           };
         }
         const failed =

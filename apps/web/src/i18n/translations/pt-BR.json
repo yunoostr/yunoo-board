@@ -9666,6 +9666,7 @@
   "b5d56ba601af5621": "A automação",
   "c769c9a30f8829e3": "A automação mudou desde esta execução. Estas são as etapas como eram na época.",
   "fc4bbe87a68a08d1": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
+  "3785a60dfb00e03a": "Esta execução parou antes do fim.",
   "c2f1a89bf7ee14a8": "interrompida aqui",
   "bc89262b027859b2": "em andamento…",
   "7a21a9d834c0c058": "aguarda sua resposta",
@@ -10006,12 +10007,24 @@
   "90496d8a34284b13": "rótulos alterados",
   "3cb6a17902e56c0d": "responsável definido",
   "7694774f30bd06d2": "mesclado",
+  "3f978d4b156da42c": "concluída, nada a escrever",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "um bot trabalhou",
+        "other": "vários bots trabalharam"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " trabalhou"],
   "c4e29c2e9cb5becc": "um bot está trabalhando",
   "e5edc6e20534ba24": "aguarda sua vez",
-  "5b48d414b9fa23be": [["problem"], ", tenta de novo ", ["when"]],
   "4ec6ceda1d2dd6f9": "interrompida antes do fim",
+  "5b48d414b9fa23be": [["problem"], ", tenta de novo ", ["when"]],
   "0c0f7d6ebb1ecbaf": "ignorado, não corresponde mais ao que a inicia",
-  "3f978d4b156da42c": "concluída, nada a escrever",
+  "41859eab166b6f39": "em um estado que esta versão do Yunoo não conhece",
   "347b078ab81da55d": "o projeto",
   "b13c5303c7477c5b": "ignorado, uma execução ainda estava em andamento",
   "64292ad79bfaa6d5": ["ignorado, ", ["count"], " execuções já estavam aguardando"],

@@ -1359,6 +1359,8 @@ export const AutomationRunDid = Schema.Struct({
   item: Schema.optionalKey(AutomationTryItem),
   /** The state or the priority they set, when it is one. */
   to: Schema.optionalKey(Schema.String),
+  /** The id of the bot that did them, when it is one. */
+  bot: Schema.optionalKey(Schema.String),
 });
 export type AutomationRunDid = typeof AutomationRunDid.Type;
 

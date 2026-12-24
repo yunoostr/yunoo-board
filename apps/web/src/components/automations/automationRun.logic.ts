@@ -10,7 +10,7 @@ import type * as Schema from "effect/Schema";
 
 import type { Place } from "./automationCanvas.logic";
 
-/** Where a run stands on one step of its graph; `cut` when the run ended on it. */
+/** Where a run stands on one step of its graph; `cut` when the run ended or was paused on it. */
 export type RanState = "none" | "running" | "waiting" | "done" | "failed" | "cut";
 
 /** What a run did with one step of its graph. */
@@ -65,7 +65,7 @@ export function ranStep(detail: WorkflowRunDetail, step: AutomationStep): RanSte
     if (failed !== undefined) return "failed";
     const over = closing?.status === "completed" || detail.run.status === "completed";
     if (main?.status === "completed" && over) return "done";
-    if (ENDED.has(detail.run.status)) return "cut";
+    if (detail.run.status === "paused" || ENDED.has(detail.run.status)) return "cut";
     return step.type === "wait" ||
       (step.type === "approval" && main?.status === "running") ||
       detail.run.detail === `asks ${step.id}`

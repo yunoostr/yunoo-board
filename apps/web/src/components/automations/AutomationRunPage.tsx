@@ -17,6 +17,7 @@ import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
@@ -33,7 +34,7 @@ import { type CanvasNode, canvasTree } from "./automationCanvas.logic";
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
 import { failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
-import { AutomationRunStep, useRanLine } from "./AutomationRunStep";
+import { AutomationRunStep, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments } from "./automationRunText";
 import { useStepText } from "./automationStepText";
 
@@ -127,6 +128,13 @@ function RunCanvas(
         <p role="status" className="border-b px-6 py-2 text-sm">
           <T>This run was stopped before the end. What came next was not done.</T>
         </p>
+      ) : detail.run.status === "paused" && failedStep(graph, detail) === null ? (
+        <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 border-b px-6 py-2 text-sm">
+          <p>
+            <T>This run has stopped before the end.</T>
+          </p>
+          <WorkflowsLink environmentId={environmentId} runId={detail.run.runId} />
+        </div>
       ) : null}
       <div className="relative flex min-h-0 flex-1">
         <CanvasView tools={null}>
@@ -184,6 +192,10 @@ export function AutomationRunPage(props: RunPageProps) {
     automationEnvironment.run({ environmentId, input: { id, runId } }),
   );
   const detail = useRunDetail(environmentId, runId);
+  const steps = useEnvironmentQuery(
+    serverEnvironment.workflowRun({ environmentId, input: { runId } }),
+  );
+  const unread = source.error !== null ? source : steps;
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const name = listed.data?.automations.find((each) => each.id === automationId)?.name;
 
@@ -194,7 +206,7 @@ export function AutomationRunPage(props: RunPageProps) {
     return (
       <div className="relative flex min-h-0 flex-1">
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          {source.error === null ? (
+          {unread.error === null ? (
             <Spinner size="lg" tone="muted" />
           ) : (
             <>
@@ -204,7 +216,7 @@ export function AutomationRunPage(props: RunPageProps) {
                   : gt`This run could not be read.`}
               </p>
               {isGone(source.failure) ? null : (
-                <Button size="sm" variant="outline" onClick={source.refresh}>
+                <Button size="sm" variant="outline" onClick={unread.refresh}>
                   <T>Try again</T>
                 </Button>
               )}

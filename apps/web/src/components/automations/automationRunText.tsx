@@ -2,12 +2,14 @@ import type {
   AutomationEvent,
   AutomationHistoryRun,
   AutomationRunDid,
+  EnvironmentId,
   WorkflowStepFailure,
 } from "@yunoo/contracts";
 import { part, plural, useGT, useLocale } from "gt-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useBotsOf } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import { formatShortTimestamp } from "~/timestampFormat";
 import { daysAgo, waitsForPerson } from "./automationRun.logic";
@@ -197,12 +199,21 @@ export function useDidText() {
 export type LineTone = "done" | "failed" | "waiting" | "running" | "nothing";
 
 /** What came of a run, in a line: "VEL-52: 2 comments posted". */
-export function useRunLine() {
+export function useRunLine(environmentId: EnvironmentId) {
   const gt = useGT();
   const locale = useLocale();
   const did = useDidText();
   const failure = useFailureText();
   const { moment } = useMoments();
+  const { bots } = useBotsOf(environmentId);
+  /** Bots alone at work: what they wrote is not known here. */
+  const botsWorked = (did: AutomationRunDid | undefined) => {
+    if (did === undefined) return gt`finished, nothing to write`;
+    const name = bots.find((bot) => bot.id === did.bot)?.name;
+    return name === undefined
+      ? gt`${plural({ count: did.count }, { one: "a bot worked", other: "bots worked" })}`
+      : gt`${{ bot: name }} worked`;
+  };
   return (run: AutomationHistoryRun): { readonly tone: LineTone; readonly text: string } => {
     const said = ((): { readonly tone: LineTone; readonly text: string } => {
       switch (run.status) {
@@ -217,7 +228,8 @@ export function useRunLine() {
                 ? { tone: "running", text: gt`waiting for its turn` }
                 : { tone: "running", text: gt`waiting before it goes on` };
         case "paused": {
-          const why = failure.short(run.failed?.failure);
+          if (run.failed === undefined) return { tone: "failed", text: gt`stopped before the end` };
+          const why = failure.short(run.failed.failure);
           return {
             tone: "failed",
             text:
@@ -232,16 +244,18 @@ export function useRunLine() {
           return { tone: "nothing", text: gt`stopped before the end` };
         case "skipped":
           return { tone: "nothing", text: gt`ignored, it no longer suits what starts it` };
-        default: {
+        case "completed": {
           const all = run.did.flatMap((each) => did(each) ?? []);
           return {
             tone: "done",
             text:
               all.length === 0
-                ? gt`finished, nothing to write`
+                ? botsWorked(run.did.find((each) => each.type === "bot"))
                 : new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(all),
           };
         }
+        default:
+          return { tone: "nothing", text: gt`in a state this version of Yunoo does not know` };
       }
     })();
     const { item } = run;

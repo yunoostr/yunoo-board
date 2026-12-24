@@ -5,6 +5,7 @@ import {
   type AutomationListResult,
   AutomationRunError,
   type AutomationRunSource,
+  type Bot,
   type EnvironmentId,
   type WorkflowRunDetail,
   type WorkflowStep,
@@ -21,6 +22,9 @@ const server = vi.hoisted(() => ({
   /** Set, the run is no longer there. */
   gone: false,
   detail: null as WorkflowRunDetail | null,
+  /** Set, its steps cannot be read until someone tries again. */
+  unread: false,
+  bots: [] as Array<{ readonly id: string; readonly name: string }>,
   /** Each page of the history by where it starts; the latest under "". */
   pages: {} as Record<string, AutomationHistoryResult>,
   listeners: new Set<() => void>(),
@@ -34,7 +38,11 @@ const nowRan = (detail: WorkflowRunDetail) => {
 
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
-  useBotsOf: (environmentId) => ({ environmentId, bots: [], loaded: true }),
+  useBotsOf: (environmentId) => ({
+    environmentId,
+    bots: server.bots as unknown as ReadonlyArray<Bot>,
+    loaded: true,
+  }),
   useBotLayouts: () => [],
 }));
 
@@ -66,7 +74,19 @@ vi.mock(import("~/state/query"), async (original) => {
           }
         : answer(server.source);
     }
-    if (label.includes("workflows:run")) return answer(detail);
+    if (label.includes("workflows:run")) {
+      return server.unread
+        ? {
+            ...view,
+            data: null,
+            error: "no answer",
+            refresh: () => {
+              server.unread = false;
+              nowRan(ran("completed", approved));
+            },
+          }
+        : answer(detail);
+    }
     if (label.includes("automations:list")) {
       return answer({
         automations: [
@@ -116,6 +136,7 @@ const source = (publishedVersion = 1): AutomationRunSource => ({
         type: "issue",
         action: "comment",
         project: "p",
+        issue: [{ ref: { step: "trigger", path: ["url"] } }],
         body: [{ text: "Bonjour, " }, { ref: { step: "trigger", path: ["title"] } }],
       },
       {
@@ -125,6 +146,7 @@ const source = (publishedVersion = 1): AutomationRunSource => ({
         action: "setState",
         state: "Todo",
         project: "p",
+        issue: [{ ref: { step: "trigger", path: ["url"] } }],
       },
     ],
     links: [
@@ -199,6 +221,8 @@ const seed = async () => {
   await page.viewport(1280, 800);
   server.source = source();
   server.gone = false;
+  server.unread = false;
+  server.bots = [];
   server.detail = null;
   server.pages = { "": { entries: [], next: null } };
   vi.setSystemTime(NOW);
@@ -337,6 +361,94 @@ it("says a run went by an older version, or that it is no longer kept", async ()
   server.detail = null;
   await using screen = await render(<RoutedRun />);
   await expect.element(screen.getByText("This run is no longer kept.")).toBeVisible();
+});
+
+it.each([
+  {
+    name: "comments on another issue",
+    step: { action: "comment", issue: [{ text: "https://linear.app/v/issue/VEL-77" }] },
+  },
+  {
+    name: "files a new one",
+    // It once commented on that issue: the setting it no longer reads is still there.
+    step: {
+      action: "create",
+      issueTitle: [{ text: "Suivi" }],
+      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+    },
+  },
+] as const)("does not name the issue that started the run for a step that $name", async (each) => {
+  await using _window = await seed();
+  const { graph, ...rest } = source();
+  const say = { id: "say", title: "", type: "issue", project: "p", ...each.step } as const;
+  server.source = {
+    ...rest,
+    graph: { ...graph, steps: graph.steps.map((old) => (old.id === "say" ? say : old)) },
+  };
+  const failure = { code: "disconnected", service: "linear", writes: "Deux questions." };
+  server.detail = ran("paused", [...approved, step("say", { status: "failed", failure })]);
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByText("What the step was going to write", { exact: true }))
+    .toBeVisible();
+  await expect.element(panel().getByText(/VEL-50/)).not.toBeInTheDocument();
+});
+
+it("says a run has stopped when none of its steps failed, and where to resume it", async () => {
+  await using _window = await seed();
+  server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })]);
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText("This run has stopped before the end.")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Resume or stop it in Workflows" }))
+    .toHaveAttribute("href", "/workflows?env=mac&run=run-1");
+  await expect.element(card(screen, /Poser les questions.*stopped here/)).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Going on now" })).not.toBeInTheDocument();
+});
+
+it("says the steps of a run could not be read, and reads them again when asked", async () => {
+  await using _window = await seed();
+  server.unread = true;
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText("This run could not be read.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await expect.element(card(screen, /Il manque des infos.*approved.*Done/)).toBeVisible();
+});
+
+it("says a bot worked, and nothing good of a run it does not understand", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  server.bots = [{ id: "hugo", name: "Hugo" }];
+  const bot = { step: "study", type: "bot", count: 1 };
+  server.pages[""] = {
+    next: null,
+    entries: [
+      line("run-6", at(24, 14), { did: [{ ...bot, bot: "hugo" }] }),
+      line("run-5", at(24, 13), { did: [{ ...bot, bot: "gone" }] }),
+      line("run-4", at(24, 12), { did: [{ ...bot, count: 2 }] }),
+      line("run-3", at(24, 11), { did: [{ step: "read", type: "issue", count: 1 }] }),
+      line("run-2", at(24, 10), { status: "archived", did: [{ ...bot, bot: "hugo" }] }),
+      line("run-1", at(24, 9), { status: "paused" }),
+    ],
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByRole("link")).toHaveLength(6);
+  const said = history
+    .getByRole("link")
+    .elements()
+    .map((link) => [
+      link.querySelector("[role=img]")?.getAttribute("aria-label") ?? "",
+      link.querySelector("span")?.textContent,
+    ]);
+  expect(said).toEqual([
+    ["Finished", "Hugo worked"],
+    ["Finished", "a bot worked"],
+    ["Finished", "bots worked"],
+    ["Finished", "finished, nothing to write"],
+    ["", "in a state this version of Yunoo does not know"],
+    ["Failed", "stopped before the end"],
+  ]);
 });
 
 it("says that nothing has started yet", async () => {

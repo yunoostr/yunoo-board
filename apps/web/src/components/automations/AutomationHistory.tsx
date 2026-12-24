@@ -78,10 +78,10 @@ function HistoryPage(
   props: HistoryProps & { readonly before?: string; readonly after?: string },
 ): ReactNode {
   const gt = useGT();
-  const runLine = useRunLine();
   const eventLine = useEventLine();
   const { day, time } = useMoments();
   const { environmentId, automationId, before } = props;
+  const runLine = useRunLine(environmentId);
   const query = useEnvironmentQuery(
     automationEnvironment.history({
       environmentId,

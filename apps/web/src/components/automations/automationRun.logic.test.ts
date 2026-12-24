@@ -131,6 +131,9 @@ it("tells a step cut short by a stop from one that failed", () => {
   expect(ranStep(cut, ok).state).toBe("cut");
   const failed = ran("cancelled", [step("ok", "failed", { detail: "no answer" })]);
   expect(ranStep(failed, ok).state).toBe("failed");
+  const paused = ran("paused", [step("other", "running")]);
+  expect(ranStep(paused, other).state).toBe("cut");
+  expect(failedStep(graph, paused)).toBeNull();
 });
 
 it("waits for a person only when it is one", () => {

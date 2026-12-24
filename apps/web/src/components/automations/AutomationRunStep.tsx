@@ -104,6 +104,14 @@ const written = (value: AutomationValue | undefined, results: Results) =>
     .map((each) => (isAutomationTextPart(each) ? each.text : (exampleOf(results, each.ref) ?? "")))
     .join("");
 
+/** The address of what a step acts on, as the run read it. */
+const addressOf = (step: AutomationStep, results: Results): string | undefined =>
+  step.type === "issue"
+    ? written(step.issue, results).trim()
+    : step.type === "pullRequest"
+      ? written(step.pullRequest, results).trim()
+      : undefined;
+
 /** The text a step wrote; empty for one that writes none. */
 const wrote = (step: AutomationStep, results: Results): string => {
   switch (step.type) {
@@ -178,7 +186,14 @@ export function AutomationRunStep(props: {
             each.kind !== "thread" &&
             each.steps.some((name) => name === step.id || name.startsWith(`${step.id}/`)),
         );
-  const on = touched === undefined ? (props.item?.name ?? null) : itemName(touched);
+  const name = touched === undefined ? (props.item?.name ?? null) : itemName(touched);
+  // A failed step noted nothing: it was on what started the run only if its address says so.
+  const isOn =
+    step !== null &&
+    !(step.type === "issue" && step.action === "create") &&
+    (touched !== undefined || addressOf(step, results) === props.item?.url);
+  /** What the step wrote on; null when it is not known, and for a new issue. */
+  const on = isOn ? name : null;
   const link =
     step === null
       ? props.item?.url
@@ -331,12 +346,12 @@ export function AutomationRunStep(props: {
           <Part
             title={
               state === "failed"
-                ? on === null || step?.type === "notify" || step?.type === "approval"
+                ? on === null
                   ? gt`What the step was going to write`
                   : gt`What the step was going to write on ${{ item: on }}`
                 : step?.type === "approval"
                   ? gt`Its question`
-                  : on === null || step?.type === "notify"
+                  : on === null
                     ? gt`What it wrote`
                     : gt`What it wrote on ${{ item: on }}`
             }
@@ -346,7 +361,7 @@ export function AutomationRunStep(props: {
         )}
         {link === undefined ? null : (
           <a href={link} target="_blank" rel="noreferrer" className={LINK}>
-            {on === null ? gt`Open` : gt`Open ${{ item: on }}`}
+            {name === null ? gt`Open` : gt`Open ${{ item: name }}`}
             <ArrowUpRightIcon aria-hidden className="size-3.5" />
           </a>
         )}
@@ -379,7 +394,10 @@ export function AutomationRunStep(props: {
 }
 
 /** Where a run that stopped on a step is resumed or stopped for good. */
-function WorkflowsLink(props: { readonly environmentId: EnvironmentId; readonly runId: string }) {
+export function WorkflowsLink(props: {
+  readonly environmentId: EnvironmentId;
+  readonly runId: string;
+}) {
   const gt = useGT();
   return (
     <Link to="/workflows" search={{ env: props.environmentId, run: props.runId }} className={LINK}>

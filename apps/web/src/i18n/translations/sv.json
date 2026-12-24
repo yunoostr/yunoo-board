@@ -9570,6 +9570,7 @@
   "b5d56ba601af5621": "Automatiseringen",
   "c769c9a30f8829e3": "Automatiseringen har ändrats sedan den här körningen. Det här är stegen som de såg ut då.",
   "fc4bbe87a68a08d1": "Den här körningen stoppades före slutet. Det som kom efter gjordes inte.",
+  "3785a60dfb00e03a": "Den här körningen har stannat före slutet.",
   "c2f1a89bf7ee14a8": "stoppades här",
   "bc89262b027859b2": "körs…",
   "7a21a9d834c0c058": "väntar på ditt svar",
@@ -9910,12 +9911,24 @@
   "90496d8a34284b13": "etiketter ändrade",
   "3cb6a17902e56c0d": "tilldelat",
   "7694774f30bd06d2": "sammanfogad",
+  "3f978d4b156da42c": "klar, inget att skriva",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "en bot har arbetat",
+        "other": "flera botar har arbetat"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " har arbetat"],
   "c4e29c2e9cb5becc": "en bot arbetar",
   "e5edc6e20534ba24": "väntar på sin tur",
-  "5b48d414b9fa23be": [["problem"], ", försöker igen ", ["when"]],
   "4ec6ceda1d2dd6f9": "stoppades före slutet",
+  "5b48d414b9fa23be": [["problem"], ", försöker igen ", ["when"]],
   "0c0f7d6ebb1ecbaf": "ignorerades, passar inte längre det som startar den",
-  "3f978d4b156da42c": "klar, inget att skriva",
+  "41859eab166b6f39": "i ett läge som den här versionen av Yunoo inte känner till",
   "347b078ab81da55d": "projektet",
   "b13c5303c7477c5b": "ignorerades, en körning pågick fortfarande",
   "64292ad79bfaa6d5": ["ignorerades, ", ["count"], " körningar väntade redan"],

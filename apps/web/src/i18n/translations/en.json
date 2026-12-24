@@ -9507,6 +9507,7 @@
   "b5d56ba601af5621": "The automation",
   "c769c9a30f8829e3": "The automation has changed since this run. These are its steps as they were then.",
   "fc4bbe87a68a08d1": "This run was stopped before the end. What came next was not done.",
+  "3785a60dfb00e03a": "This run has stopped before the end.",
   "c2f1a89bf7ee14a8": "stopped here",
   "bc89262b027859b2": "running…",
   "7a21a9d834c0c058": "waiting for your answer",
@@ -9847,12 +9848,24 @@
   "90496d8a34284b13": "labels changed",
   "3cb6a17902e56c0d": "assigned",
   "7694774f30bd06d2": "merged",
+  "3f978d4b156da42c": "finished, nothing to write",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "a bot worked",
+        "other": "bots worked"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " worked"],
   "c4e29c2e9cb5becc": "a bot is at work",
   "e5edc6e20534ba24": "waiting for its turn",
-  "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
   "4ec6ceda1d2dd6f9": "stopped before the end",
+  "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
   "0c0f7d6ebb1ecbaf": "ignored, it no longer suits what starts it",
-  "3f978d4b156da42c": "finished, nothing to write",
+  "41859eab166b6f39": "in a state this version of Yunoo does not know",
   "347b078ab81da55d": "the project",
   "b13c5303c7477c5b": "ignored, a run was still going on",
   "64292ad79bfaa6d5": ["ignored, ", ["count"], " runs were already waiting"],

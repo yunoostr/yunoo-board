@@ -9696,6 +9696,7 @@
   "b5d56ba601af5621": "Die Automatisierung",
   "c769c9a30f8829e3": "Die Automatisierung wurde seit diesem Durchlauf geändert. Das sind ihre Schritte von damals.",
   "fc4bbe87a68a08d1": "Dieser Durchlauf wurde vor dem Ende angehalten. Was danach kam, wurde nicht ausgeführt.",
+  "3785a60dfb00e03a": "Dieser Durchlauf ist vor dem Ende stehen geblieben.",
   "c2f1a89bf7ee14a8": "hier angehalten",
   "bc89262b027859b2": "läuft…",
   "7a21a9d834c0c058": "wartet auf Ihre Antwort",
@@ -10045,12 +10046,24 @@
   "90496d8a34284b13": "Labels geändert",
   "3cb6a17902e56c0d": "zugewiesen",
   "7694774f30bd06d2": "gemergt",
+  "3f978d4b156da42c": "abgeschlossen, nichts zu schreiben",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "ein Bot hat gearbeitet",
+        "other": "Bots haben gearbeitet"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " hat gearbeitet"],
   "c4e29c2e9cb5becc": "ein Bot arbeitet",
   "e5edc6e20534ba24": "wartet, bis sie an der Reihe ist",
-  "5b48d414b9fa23be": [["problem"], ", neuer Versuch ", ["when"]],
   "4ec6ceda1d2dd6f9": "vor dem Ende angehalten",
+  "5b48d414b9fa23be": [["problem"], ", neuer Versuch ", ["when"]],
   "0c0f7d6ebb1ecbaf": "ignoriert, passt nicht mehr zu dem, was sie startet",
-  "3f978d4b156da42c": "abgeschlossen, nichts zu schreiben",
+  "41859eab166b6f39": "in einem Zustand, den diese Version von Yunoo nicht kennt",
   "347b078ab81da55d": "das Projekt",
   "b13c5303c7477c5b": "ignoriert, ein Durchlauf lief noch",
   "64292ad79bfaa6d5": ["ignoriert, ", ["count"], " Durchläufe warteten schon"],

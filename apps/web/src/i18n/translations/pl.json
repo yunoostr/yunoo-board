@@ -10575,6 +10575,7 @@
   "b5d56ba601af5621": "Automatyzacja",
   "c769c9a30f8829e3": "Automatyzacja zmieniła się od tego uruchomienia. To jej kroki z tamtego czasu.",
   "fc4bbe87a68a08d1": "To uruchomienie zatrzymano przed końcem. Dalsze kroki nie zostały wykonane.",
+  "3785a60dfb00e03a": "To uruchomienie zatrzymało się przed końcem.",
   "c2f1a89bf7ee14a8": "zatrzymano tutaj",
   "bc89262b027859b2": "w toku…",
   "7a21a9d834c0c058": "czeka na Twoją odpowiedź",
@@ -10927,12 +10928,26 @@
   "90496d8a34284b13": "zmieniono etykiety",
   "3cb6a17902e56c0d": "przypisano",
   "7694774f30bd06d2": "scalono",
+  "3f978d4b156da42c": "zakończone, nic do zapisania",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "bot wykonał pracę",
+        "few": "boty wykonały pracę",
+        "many": "boty wykonały pracę",
+        "other": "boty wykonały pracę"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": ["praca wykonana przez: ", ["bot"]],
   "c4e29c2e9cb5becc": "bot pracuje",
   "e5edc6e20534ba24": "czeka na swoją kolej",
-  "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],
   "4ec6ceda1d2dd6f9": "zatrzymano przed końcem",
+  "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],
   "0c0f7d6ebb1ecbaf": "zignorowano, nie pasuje już do tego, co ją uruchamia",
-  "3f978d4b156da42c": "zakończone, nic do zapisania",
+  "41859eab166b6f39": "w stanie nieznanym tej wersji Yunoo",
   "347b078ab81da55d": "projekt",
   "b13c5303c7477c5b": "zignorowano, poprzednie uruchomienie jeszcze trwało",
   "64292ad79bfaa6d5": ["zignorowano, liczba uruchomień już oczekujących: ", ["count"]],
