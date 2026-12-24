@@ -51,6 +51,7 @@ import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
+import { tryGraph } from "./automationTry.ts";
 import { automationDefinition, botBrief } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, pullRequestOf, VIEWER } from "./testing/fakeTracker.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -1431,6 +1432,26 @@ it.effect("an answer the bot has to give is refused when it is blank", () =>
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a try stops before a comment made of an answer no run gave", () =>
+  Effect.gen(function* () {
+    const graph = answeredGraph("https://linear.app/acme/issue/98");
+    const { steps } = yield* tryGraph(
+      {
+        ...graph,
+        links: [
+          { from: "trigger", to: "study" },
+          { from: "study", to: "say" },
+        ],
+      },
+      null,
+    ).pipe(Effect.provideService(WorkflowForge, unavailable));
+    assert.deepStrictEqual(steps.slice(1), [
+      { step: "study", outcome: "skipped", text: "Study it" },
+      { step: "say", outcome: "skipped", needs: "study" },
+    ]);
+  }),
 );
 
 it.effect("a try goes by what the bot answered the last run, and stops there without it", () =>

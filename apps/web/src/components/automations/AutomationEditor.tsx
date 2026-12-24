@@ -62,6 +62,7 @@ import { NodeView, type StepChoice, useBotChoices, useFlowChoices } from "./Auto
 import {
   type CanvasNode,
   canvasTree,
+  firstGuess,
   freshStepId,
   insertStep,
   type Place,
@@ -598,20 +599,21 @@ function Editor(props: {
       version = await apply(false);
       if (version === null) return;
     }
-    const writes = trial.steps.flatMap((tried) => {
+    // The bot answers again for real: from the first step that uses its last answers, what the try
+    // showed is only what happened then.
+    const guess = firstGuess(graph, trial);
+    const goesBy = (stepId: string) =>
+      `• ${gt`Then what comes next, by what “${{ name: stepName(stepId) }}” answers`}`;
+    const writes = trial.steps.slice(0, guess?.at).flatMap((tried) => {
       const step = graph.steps.find((each) => each.id === tried.step);
       if (step === undefined) return [];
       const name = text.step(step).name;
+      if (tried.needs !== undefined) return [goesBy(tried.needs)];
       if (tried.outcome === "skipped" && step.type === "workflow") {
         return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
       }
       if (tried.outcome === "skipped" && step.type === "bot") {
         return [`• ${name}: ${gt`works for real, and can write with its tools`}`];
-      }
-      if (tried.needs !== undefined) {
-        return [
-          `• ${gt`Then what comes next, by what “${{ name: stepName(tried.needs) }}” answers`}`,
-        ];
       }
       if (tried.outcome !== "held") return [];
       // The action on its item, then what it writes: "Comments on YB-498: …".
@@ -630,6 +632,7 @@ function Editor(props: {
             ? gt`It will really write:`
             : gt`It will really write on ${{ item: trial.on }}:`,
         ...writes,
+        ...(guess === null ? [] : [goesBy(guess.bot)]),
       ].join("\n"),
     ) ?? Promise.resolve(false));
     if (!confirmed) return;

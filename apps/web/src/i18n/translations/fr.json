@@ -9551,9 +9551,9 @@
   "05a5688d34b5f6e1": "Une étape est encore à régler : rien n'a été lancé.",
   "9637b13b94830827": "Une étape de cette automatisation est inconnue de cette version : rien n'a été lancé.",
   "549ba4351917f15e": "Le canevas affiché ne tourne pas encore. Appliquer les changements, puis le faire pour de vrai ?",
+  "54ff636b4ed94347": ["Puis la suite, selon ce que « ", ["name"], " » répond"],
   "23e1af7069cb6b6d": "un essai ne la lance pas, et elle peut écrire",
   "026f914651f28fc0": "travaille pour de vrai, et peut écrire avec ses outils",
-  "54ff636b4ed94347": ["Puis la suite, selon ce que « ", ["name"], " » répond"],
   "8f3cd8ddd230282b": [["action"], " : ", ["text"]],
   "4a22f0d1ddcf24d9": "Le faire pour de vrai ?",
   "aa64c127765f0573": "Elle lance l'automatisation telle qu'elle est activée. Rien de ce qu'elle fait n'écrit.",
@@ -9784,11 +9784,7 @@
   "ad68c25dac616b51": "Retirer cette étape",
   "43bf8936159fc7ae": "Ce que fait une automatisation n'en lance aucune autre.",
   "ee0d365eb4330a5f": "Cet essai n'est pas passé par cette étape.",
-  "57b7b820203642b8": [
-    "Les étapes suivantes reprennent ce que ",
-    ["name"],
-    " a répondu la dernière fois."
-  ],
+  "0c18dc820b81c77d": "Les étapes suivantes reprennent les réponses de la dernière exécution.",
   "d356535efd6915eb": ["Vide sur cet élément : ", ["infos"]],
   "083fe4ba9f4a1fe1": "Une info qu'elle utilise vient d'une étape disparue : elle a été laissée de côté.",
   "b20ecb0c50fbe86d": "Essayer l'étape",

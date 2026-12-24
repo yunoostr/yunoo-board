@@ -1354,7 +1354,7 @@ export function AutomationStepPanel(props: {
                   <span className="font-medium">{tryText(step, tried, props.trial.on) ?? ""}</span>
                   {tried.lastAnswers === true ? (
                     <span className="text-muted-foreground">
-                      {gt`The steps after it go by what ${{ name: botName }} answered the last time.`}
+                      {gt`The steps after it go by the answers of the last run.`}
                     </span>
                   ) : null}
                   {(tried.outcome === "held" || step.type === "bot") &&

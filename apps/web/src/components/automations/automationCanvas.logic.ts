@@ -4,7 +4,10 @@ import {
   type AutomationBranch,
   type AutomationGraph,
   type AutomationStep,
+  automationStepValues,
+  type AutomationTryResult,
   type AutomationValue,
+  isAutomationReferencePart,
 } from "@yunoo/contracts";
 
 /** Where a path goes on: after a step, and on a branching step's `yes` or `no`. */
@@ -240,4 +243,22 @@ export function mapValues(
     default:
       return step;
   }
+}
+
+/**
+ * The first step of a try that uses what a bot answered in the last run, by its place, and that
+ * bot's step; null when none does.
+ */
+export function firstGuess(graph: AutomationGraph, trial: AutomationTryResult) {
+  const reused = new Set(
+    trial.steps.filter((tried) => tried.lastAnswers === true).map((tried) => tried.step),
+  );
+  for (const [at, tried] of trial.steps.entries()) {
+    const step = graph.steps.find((each) => each.id === tried.step);
+    const bot = (step === undefined ? [] : automationStepValues(step))
+      .flatMap((value) => value ?? [])
+      .find((part) => isAutomationReferencePart(part) && reused.has(part.ref.step));
+    if (bot !== undefined && isAutomationReferencePart(bot)) return { at, bot: bot.ref.step };
+  }
+  return null;
 }

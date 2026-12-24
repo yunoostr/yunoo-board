@@ -1439,7 +1439,7 @@ it("adds a bot from the menu, says what it answers, and splits the path on its y
     expect(lastStep()).toMatchObject({
       type: "bot",
       bot: "hugo",
-      answers: [{ key: "answer1", label: "Unclear", kind: "yesNo" }],
+      answers: [{ key: expect.any(String), label: "Unclear", kind: "yesNo" }],
     }),
   );
   await userEvent.click(page.getByRole("button", { name: /^Add a step/ }).last());
@@ -1451,7 +1451,7 @@ it("adds a bot from the menu, says what it answers, and splits the path on its y
     expect(lastStep()).toMatchObject({
       rules: [
         {
-          left: [{ ref: { step: "bot", path: ["answers", "answer1"] } }],
+          left: [{ ref: { step: "bot", path: ["answers", expect.any(String)] } }],
           operator: "equals",
           right: [{ text: "true" }],
         },
@@ -1514,6 +1514,103 @@ it("flags the info of an answer the bot is no longer asked for", async () => {
   await expect.element(screen.getByText("An info it uses is no longer there.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Take these infos out" }));
   await vi.waitFor(() => expect(lastStep()).toMatchObject({ message: [] }));
+});
+
+it("keeps flagging the info of an answer taken out once another is added", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  server.graph = onIssue([
+    { ...study, answers: [{ key: "answer1", label: "Questions to ask", kind: "text" }] },
+    {
+      id: "tell",
+      title: "",
+      type: "notify",
+      message: [{ ref: { step: "study", path: ["answers", "answer1"] } }],
+    },
+  ]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Questions to ask/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Take this answer out" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add an answer" }));
+  await userEvent.fill(screen.getByRole("textbox", { name: "What it answers" }), "Private notes");
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({ answers: [{ label: "Private notes" }] }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await expect.element(screen.getByText("An info it uses is no longer there.")).toBeVisible();
+});
+
+it("flags a rule that compares to a choice the bot no longer has", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  server.graph = onIssue([
+    study,
+    {
+      id: "urgent",
+      title: "Urgent?",
+      type: "condition",
+      rules: [
+        {
+          left: [{ ref: { step: "study", path: ["answers", "priority"] } }],
+          operator: "equals",
+          right: [{ text: "Now" }],
+        },
+      ],
+    },
+  ]);
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /^Urgent\?/ }));
+  await expect.element(screen.getByText("Still to fill in.")).toBeVisible();
+  await userEvent.click(screen.getByRole("combobox", { name: "To this" }));
+  await userEvent.click(page.getByRole("option", { name: "1", exact: true }));
+  await expect
+    .element(screen.getByRole("img", { name: "Something is missing" }))
+    .not.toBeInTheDocument();
+});
+
+it("for real, promises nothing that goes by what the bot answered on another issue", async () => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo"), bot("juno", "Juno")];
+  published(
+    onIssue([
+      study,
+      { id: "tell", title: "", type: "notify", message: [{ text: "Studied" }] },
+      {
+        id: "ask",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "p",
+        issue: [{ ref: { step: "trigger", path: ["url"] } }],
+        body: [{ ref: { step: "study", path: ["answers", "questions"] } }],
+      },
+    ]),
+  );
+  server.trial = {
+    ...twoIssues,
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "study", outcome: "skipped", text: "Read Paid twice", lastAnswers: true },
+      { step: "tell", outcome: "held", text: "Studied" },
+      { step: "ask", outcome: "held", text: "Which card?" },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await expect
+    .element(screen.getByText("The steps after it go by the answers of the last run."))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").slice(2)).toEqual([
+    "• Hugo studies the issue: works for real, and can write with its tools",
+    "• Message in your inbox: Studied",
+    "• Then what comes next, by what “Hugo studies the issue” answers",
+  ]);
 });
 
 const botRan = (status: "running" | "completed"): WorkflowRunDetail => {

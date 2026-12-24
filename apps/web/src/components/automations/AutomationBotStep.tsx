@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { type ElementType, type ReactNode, use, useState } from "react";
 
-import { cn } from "~/lib/utils";
+import { cn, randomUUID } from "~/lib/utils";
 import { useBotLayouts, useBotsOf, useSkillLibrary } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import { SkillMark } from "../atelier/skillPresentation";
@@ -378,12 +378,8 @@ function ChoicesField(props: {
   );
 }
 
-const freshKey = (answers: ReadonlyArray<AutomationBotAnswer>) => {
-  const taken = new Set(answers.map((answer) => answer.key));
-  let n = answers.length + 1;
-  while (taken.has(`answer${n}`)) n++;
-  return `answer${n}`;
-};
+// Never one the step had before: a later step, or the last run, can still name an answer taken out.
+const freshKey = () => `answer_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
 /** What the bot has to answer: a line each, opened to change it. */
 function BotAnswers(props: {
@@ -485,7 +481,7 @@ function BotAnswers(props: {
           size="sm"
           className="self-start"
           onClick={() => {
-            const key = freshKey(answers);
+            const key = freshKey();
             props.onChange([...answers, { key, label: "", kind: "text" }]);
             setOpen(key);
           }}

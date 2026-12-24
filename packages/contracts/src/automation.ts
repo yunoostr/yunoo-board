@@ -699,6 +699,19 @@ export const isAutomationAnswerAsked = (graph: AutomationGraph, reference: Autom
   );
 };
 
+/** Whether a rule compares a bot's answer to one it can no longer give, as a choice renamed. */
+const comparesToNoChoice = (graph: AutomationGraph, rule: AutomationRule) => {
+  if (rule.operator === "isEmpty" || rule.operator === "isNotEmpty") return false;
+  const reference = rule.left.find(isAutomationReferencePart)?.ref;
+  const step = graph.steps.find((each) => each.id === reference?.step);
+  if (step?.type !== "bot" || reference?.path[0] !== "answers") return false;
+  const answer = (step.answers ?? []).find((each) => each.key === reference.path[1]);
+  if (answer?.kind !== "yesNo" && answer?.kind !== "choice") return false;
+  const compared = rule.right.map((part) => (isAutomationTextPart(part) ? part.text : "")).join("");
+  const possible = answer.kind === "yesNo" ? ["true", "false"] : (answer.choices ?? []);
+  return !isEmptyValue(rule.right) && !possible.includes(compared);
+};
+
 /**
  * What is wrong with `graph`. A draft is refused only for what the canvas cannot draw: two steps
  * with one id, a link to a step that is not there, a link a step cannot have, a loop. Publishing
@@ -895,6 +908,13 @@ export const automationProblems = (
     }
     for (const [field, empty] of requiredOf(step)) {
       if (empty) add("required", step.id, `"${named(step.id)}" needs ${field}.`, field);
+    }
+    if (step.type === "condition") {
+      for (const [index, rule] of step.rules.entries()) {
+        if (!comparesToNoChoice(graph, rule)) continue;
+        const field = `rules.${index}.right`;
+        add("required", step.id, `"${named(step.id)}" compares to an answer that is gone.`, field);
+      }
     }
     if (step.type === "bot") {
       const keys = new Set<string>();

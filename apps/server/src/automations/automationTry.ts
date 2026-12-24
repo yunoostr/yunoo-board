@@ -155,16 +155,12 @@ const tryStep = Effect.fnUntraced(function* (
   }
 });
 
-/** The bot's step whose answer this one goes by, when none was given yet. */
+/** The bot's step whose answer this one uses, when none was given yet. */
 const botAwaited = (
   each: AutomationStep,
   steps: ReadonlyMap<string, AutomationStep>,
   results: ReadonlyMap<string, Schema.Json>,
 ) => {
-  const goesBy =
-    each.type === "condition" ||
-    ((each.type === "issue" || each.type === "pullRequest") && actionOf(each) === "reads");
-  if (!goesBy) return undefined;
   return automationStepValues(each)
     .flatMap((value) => value ?? [])
     .flatMap((part) =>

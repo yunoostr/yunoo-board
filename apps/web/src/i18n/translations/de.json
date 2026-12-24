@@ -9576,9 +9576,9 @@
   "05a5688d34b5f6e1": "Ein Schritt ist noch einzurichten: Es wurde nichts ausgeführt.",
   "9637b13b94830827": "Ein Schritt dieser Automatisierung ist dieser Version unbekannt: Es wurde nichts ausgeführt.",
   "549ba4351917f15e": "Die angezeigte Arbeitsfläche läuft noch nicht. Änderungen übernehmen und dann wirklich ausführen?",
+  "54ff636b4ed94347": ["Danach geht es weiter, je nachdem, was „", ["name"], "“ antwortet"],
   "23e1af7069cb6b6d": "ein Test startet ihn nicht, und er kann schreiben",
   "026f914651f28fc0": "arbeitet wirklich und kann mit seinen Werkzeugen schreiben",
-  "54ff636b4ed94347": ["Danach geht es weiter, je nachdem, was „", ["name"], "“ antwortet"],
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
   "4a22f0d1ddcf24d9": "Wirklich ausführen?",
   "aa64c127765f0573": "Die Automatisierung läuft so, wie sie eingeschaltet ist. Nichts davon schreibt.",
@@ -9796,11 +9796,7 @@
   "ad68c25dac616b51": "Diesen Schritt entfernen",
   "43bf8936159fc7ae": "Was eine Automatisierung tut, startet keine andere.",
   "ee0d365eb4330a5f": "Dieser Test lief nicht durch diesen Schritt.",
-  "57b7b820203642b8": [
-    "Die folgenden Schritte richten sich nach der letzten Antwort von ",
-    ["name"],
-    "."
-  ],
+  "0c18dc820b81c77d": "Die folgenden Schritte richten sich nach den Antworten der letzten Ausführung.",
   "d356535efd6915eb": ["Leer bei diesem Element: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Eine Info, die sie nutzt, stammt aus einem entfernten Schritt: Sie wurde weggelassen.",
   "b20ecb0c50fbe86d": "Schritt testen",
