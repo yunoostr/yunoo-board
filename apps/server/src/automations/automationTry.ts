@@ -141,16 +141,40 @@ export const triedOn = Effect.fnUntraced(function* (
 ) {
   if (last !== null) return last;
   const forge = yield* WorkflowForge;
+  // An issue that changes is tried only on one that already is what it waits for, in its team:
+  // never on the newest issue of a tracker shared with other work.
+  const to = trigger?.type === "issueChanged" ? (trigger.to ?? "") : "";
   const items =
-    trigger?.type === "issueOpened" || trigger?.type === "issueChanged"
-      ? yield* forge.issues.list({ project: trigger.project ?? "", sort: "created", limit: 20 })
-      : trigger?.type === "pullRequestOpened"
-        ? yield* forge.pullRequests.list({
-            project: trigger.project ?? "",
-            sort: "created",
-            limit: 20,
-          })
-        : [];
+    trigger?.type === "issueChanged"
+      ? (yield* forge.issues.list({
+          project: trigger.project ?? "",
+          state: "all",
+          sort: "updated",
+          limit: 20,
+          ...(trigger.change === "label"
+            ? { labels: [to] }
+            : trigger.change === "assignee"
+              ? { assignee: to }
+              : { stateName: to }),
+        })).filter(
+          (issue) =>
+            to !== "" &&
+            (trigger.team === undefined || issue.scope === trigger.team) &&
+            (trigger.change === "label"
+              ? issue.labels.some((label) => label.name.toLowerCase() === to.toLowerCase())
+              : trigger.change === "assignee"
+                ? issue.assignees.some((each) => each.login.toLowerCase() === to.toLowerCase())
+                : issue.state.name.toLowerCase() === to.toLowerCase()),
+        )
+      : trigger?.type === "issueOpened"
+        ? yield* forge.issues.list({ project: trigger.project ?? "", sort: "created", limit: 20 })
+        : trigger?.type === "pullRequestOpened"
+          ? yield* forge.pullRequests.list({
+              project: trigger.project ?? "",
+              sort: "created",
+              limit: 20,
+            })
+          : [];
   for (const item of items) {
     const fired = jsonOfDetail(item);
     if (trigger !== null && isFired(fired) && filterMismatch(trigger, fired) === null) return fired;

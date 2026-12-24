@@ -215,4 +215,31 @@ describe("a try", () => {
       });
     }),
   );
+
+  it.effect("tries an issue change only on an issue that already carries what it waits for", () =>
+    Effect.gen(function* () {
+      const { fake, forge } = setUp();
+      fake.issues.push(
+        issueOf({ key: "60", createdAt: "2026-12-02T09:00:00.000Z", title: "A real one" }),
+        issueOf({
+          key: "40",
+          createdAt: "2026-11-01T09:00:00.000Z",
+          title: "The test one",
+          labels: ["essai-automatisation"],
+        }),
+      );
+      const trigger = {
+        type: "issueChanged",
+        project: "project-1",
+        change: "label",
+        to: "essai-automatisation",
+      } as const;
+      const fired = yield* triedOn(trigger, null).pipe(Effect.provideService(WorkflowForge, forge));
+      assert.strictEqual(fired?.["title"], "The test one");
+      const none = yield* triedOn({ ...trigger, to: "nobody-has-it" }, null).pipe(
+        Effect.provideService(WorkflowForge, forge),
+      );
+      assert.strictEqual(none, null);
+    }),
+  );
 });
