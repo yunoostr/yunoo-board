@@ -229,3 +229,17 @@ it.effect("stops a bot's thread when the bot is deleted while it starts", () =>
     );
   }),
 );
+
+it("counts a skill Codex reads through its shell wrapper", () => {
+  const used = WorkflowAgentThreads.skillsUsed(
+    [
+      { command: `/bin/zsh -lc "cat /bots/hugo/skills/research/SKILL.md"` },
+      { command: `/bin/zsh -lc 'head -n 80 /bots/hugo/skills/research/SKILL.md'` },
+      { command: `/bin/zsh -lc "sed -n '1,200p' /bots/hugo/skills/release/SKILL.md"` },
+      // Named in a search, not read.
+      { command: `/bin/zsh -lc "rg -n todo /bots/hugo/skills/release/SKILL.md"` },
+    ],
+    ["research", "release"],
+  );
+  assert.deepStrictEqual(Object.fromEntries(used), { research: 2, release: 1 });
+});

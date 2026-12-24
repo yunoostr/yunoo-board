@@ -54,6 +54,7 @@ import {
   WorkflowForge,
 } from "./WorkflowForge.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
+import { shellScript } from "../orchestration-v2/PullRequestSyncReactor.ts";
 
 // A turn can run for hours. Each look is bounded so a wait that lost its event is asked again.
 const WAIT_SLICE = Duration.minutes(10);
@@ -74,8 +75,10 @@ const refusalOf = (cause: unknown): string | undefined =>
 const decodeJson = Schema.decodeUnknownOption(Schema.Json);
 // A skill's file, which reading opens the skill.
 const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md$/;
-// A command that only reads one file, as Codex reads a skill.
-const READ_COMMAND = /^\s*(?:cat|head|tail|less|more|bat|sed\s+-n\s+\S+)\s+(['"]?)(\S+)\1\s*$/;
+// A command that only reads one file, as Codex reads a skill: its options, then the file. An
+// option that edits in place (`sed -i`) is not reading.
+const READ_COMMAND =
+  /^\s*(?:cat|head|tail|less|more|bat|nl|sed)(?:\s+(?:-(?!i)\S+|\d+|'[^']*'|"[^"]*"))*\s+(['"]?)([^\s'"]+)\1\s*$/;
 /** The skill Claude's Skill tool was called with. */
 const skillNamed = (input: Schema.Json | undefined) => {
   if (typeof input !== "object" || input === null) return undefined;
@@ -99,7 +102,7 @@ export const skillsUsed = (uses: ReadonlyArray<ToolUse>, mine: ReadonlyArray<str
   for (const use of uses) {
     const path =
       "command" in use
-        ? READ_COMMAND.exec(use.command)?.[2]
+        ? READ_COMMAND.exec(shellScript(use.command))?.[2]
         : use.tool === "Read" &&
             typeof use.input === "object" &&
             use.input !== null &&

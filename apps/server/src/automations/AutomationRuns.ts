@@ -140,6 +140,17 @@ const PAGES_AT_MOST = 10;
 const BOT_STARTS_PER_HOUR = 20;
 /** The same for every automation with a bot step on this machine together. */
 const BOT_STARTS_PER_HOUR_HERE = 60;
+/** Starts kept for one paused automation at most; past them, what comes is said missed. */
+const HELD_AT_MOST = 200;
+
+/**
+ * What a trigger watches, its type and project, kept with a start that waits: a version
+ * published since that watches something else does not start it.
+ */
+const watchedOf = (trigger: AutomationGraph["trigger"]) =>
+  trigger === null || trigger === undefined
+    ? ""
+    : `${trigger.type}:${"project" in trigger ? (trigger.project ?? "") : ""}`;
 /** How long a start that fails is tried again before it is given up: a short outage loses none. */
 const RETRIES_FOR_MS = 60 * 60_000;
 /**
@@ -420,13 +431,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const kept = yield* sql<{
       readonly key: string;
       readonly trigger: string;
-      readonly heldAt: string;
+      readonly watched: string;
     }>`
-      DELETE FROM automation_held_starts WHERE automation_id = ${id}
-      RETURNING start_key AS "key", trigger_json AS "trigger", held_at AS "heldAt"
+      SELECT start_key AS "key", trigger_json AS "trigger", watched
+      FROM automation_held_starts WHERE automation_id = ${id} ORDER BY held_at, start_key
     `.pipe(Effect.mapError(storageFailed));
     if (kept.length === 0) return;
+    const forget = (key: string) =>
+      sql`
+        DELETE FROM automation_held_starts WHERE automation_id = ${id} AND start_key = ${key}
+      `.pipe(Effect.mapError(storageFailed));
     if (held === "drop") {
+      yield* sql`DELETE FROM automation_held_starts WHERE automation_id = ${id}`.pipe(
+        Effect.mapError(storageFailed),
+      );
       return yield* noted(
         id,
         "skipped",
@@ -435,29 +453,29 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     const version = (yield* automations.runnable).find((each) => each.id === id);
     if (version === undefined) return;
+    // Each row goes once its start is made: a release cut short leaves the rest, and its start
+    // key keeps the next one from starting any twice.
     for (const start of kept) {
       const trigger = Option.getOrElse(triggerOf(start.trigger), () => ({}));
-      // One a version published since no longer starts on is said, as a retry says it. One that
-      // cannot be checked now matched when it came.
-      if (!(yield* stillStarts(version, trigger).pipe(Effect.orElseSucceed(() => true)))) {
+      // One a version published since no longer starts on, or that watches something else, is
+      // dropped and said. One that cannot be checked now matched when it came.
+      const matches =
+        start.watched === watchedOf(version.graph.trigger) &&
+        (yield* stillStarts(version, trigger).pipe(Effect.orElseSucceed(() => true)));
+      if (!matches) {
+        yield* forget(start.key);
         yield* noted(id, "skipped", "A start kept while it was paused no longer matches it.").pipe(
           Effect.mapError(storageFailed),
         );
         continue;
       }
-      // One that fails is kept again for the next time it is turned on, never lost.
-      yield* fire(version, trigger, start.key).pipe(
+      const outcome = yield* fire(version, trigger, start.key).pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("A kept start did not start", cause).pipe(
-            Effect.andThen(sql`
-              INSERT INTO automation_held_starts (automation_id, start_key, trigger_json, held_at)
-              VALUES (${id}, ${start.key}, ${start.trigger}, ${start.heldAt})
-              ON CONFLICT DO NOTHING
-            `),
-            Effect.ignoreCause,
-          ),
+          Effect.as(Effect.logWarning("A kept start did not start", cause), "failed" as const),
         ),
       );
+      // Held again, it waits with its first time; failed, it is tried at the next release.
+      if (outcome !== "held" && outcome !== "failed") yield* forget(start.key);
     }
   });
 
@@ -540,13 +558,29 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         (row.count >= BOT_STARTS_PER_HOUR || row.machine >= BOT_STARTS_PER_HOUR_HERE);
       if (row !== undefined && (tooMany || row.enabled === 0)) {
         // Kept, never lost: turned back on, it starts what came meanwhile, or the person drops it.
-        const fired = yield* encodeFired(trigger).pipe(Effect.mapError(storageFailed));
-        yield* sql`
-          INSERT INTO automation_held_starts (automation_id, start_key, trigger_json, held_at)
-          VALUES (${version.id}, ${key}, ${fired}, ${now})
-          ON CONFLICT DO NOTHING
+        // Past a bound, what comes is said missed rather than kept without end.
+        const kept = yield* sql<{ readonly count: number }>`
+          SELECT COUNT(*) AS count FROM automation_held_starts WHERE automation_id = ${version.id}
         `.pipe(Effect.mapError(storageFailed));
-        if (row.enabled === 0) return;
+        if ((kept[0]?.count ?? 0) >= HELD_AT_MOST) {
+          yield* noted(
+            version.id,
+            "missed",
+            `More than ${HELD_AT_MOST} starts came while it was paused: the ones after are not kept.`,
+          );
+        } else {
+          const fired = yield* encodeFired(trigger).pipe(Effect.mapError(storageFailed));
+          // A row kept already keeps its time: it starts in the order it first came.
+          yield* sql`
+            INSERT INTO automation_held_starts (
+              automation_id, start_key, trigger_json, watched, held_at
+            ) VALUES (
+              ${version.id}, ${key}, ${fired}, ${watchedOf(version.graph.trigger)}, ${now}
+            )
+            ON CONFLICT DO NOTHING
+          `.pipe(Effect.mapError(storageFailed));
+        }
+        if (row.enabled === 0) return "held" as const;
         yield* setEnabled({ id: version.id, enabled: false }).pipe(Effect.ignore);
         yield* noted(
           version.id,
@@ -555,7 +589,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`
             : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`,
         );
-        return;
+        return "held" as const;
       }
     }
     const refused = yield* turnedDown(version.id, version.graph);
@@ -783,8 +817,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
     ).pipe(Effect.mapError(storageFailed));
     yield* sql`
-      INSERT INTO automation_retries (automation_id, start_key, url, trigger_json, failed_since)
-      VALUES (${version.id}, ${key}, ${item.url}, ${trigger}, ${yield* nowIso})
+      INSERT INTO automation_retries (
+        automation_id, start_key, url, trigger_json, failed_since, watched
+      ) VALUES (
+        ${version.id}, ${key}, ${item.url}, ${trigger}, ${yield* nowIso},
+        ${watchedOf(version.graph.trigger)}
+      )
       ON CONFLICT DO NOTHING
     `.pipe(Effect.mapError(storageFailed));
   });
@@ -798,8 +836,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       readonly url: string;
       readonly trigger: string;
       readonly since: string;
+      readonly watched: string | null;
     }>`
-      SELECT start_key AS "key", url, trigger_json AS "trigger", failed_since AS "since"
+      SELECT start_key AS "key", url, trigger_json AS "trigger", failed_since AS "since", watched
       FROM automation_retries WHERE automation_id = ${version.id}
     `.pipe(Effect.mapError(storageFailed));
     const now = DateTime.toEpochMillis(yield* DateTime.now);
@@ -813,8 +852,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     let lastCause: Cause.Cause<unknown> | undefined;
     for (const retry of kept) {
       const trigger = Option.getOrElse(triggerOf(retry.trigger), () => ({ url: retry.url }));
-      // A version published since may no longer start on it.
-      if (!(yield* stillStarts(version, trigger))) {
+      // A version published since may no longer start on it, or watch something else.
+      const watches = retry.watched === null || retry.watched === watchedOf(version.graph.trigger);
+      if (!watches || !(yield* stillStarts(version, trigger))) {
         yield* forget(retry.key);
         yield* noted(
           version.id,
