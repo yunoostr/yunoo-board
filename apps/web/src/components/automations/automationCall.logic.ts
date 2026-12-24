@@ -1,0 +1,52 @@
+import { AutomationCall } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
+
+/** What a graph takes as the path of an info: a longer one would refuse the whole draft. */
+const KEY_AT_MOST = 100;
+const DEEP_AT_MOST = 10;
+/** A service can send hundreds of fields; past this, the list helps no one. */
+const PATHS_AT_MOST = 200;
+
+const isCall = Schema.is(AutomationCall);
+const isObject = Schema.is(Schema.Record(Schema.String, Schema.Json));
+
+/** Where each value of a call is, through its lists as a run reads them; none before a call. */
+export const callPaths = (given: Schema.Json | undefined): ReadonlyArray<ReadonlyArray<string>> => {
+  if (!isCall(given)) return [];
+  const paths = new Map<string, ReadonlyArray<string>>();
+  const visit = (value: Schema.Json, path: ReadonlyArray<string>) => {
+    if (paths.size >= PATHS_AT_MOST) return;
+    if (Array.isArray(value) && value.some((item) => typeof item === "object" && item !== null)) {
+      for (const item of value) if (typeof item === "object" && item !== null) visit(item, path);
+    } else if (isObject(value)) {
+      if (path.length >= DEEP_AT_MOST) return;
+      for (const [key, each] of Object.entries(value)) {
+        if (key !== "" && key.length <= KEY_AT_MOST) visit(each, [...path, key]);
+      }
+    } else if (value !== "" || path.length > 1) paths.set(JSON.stringify(path), path);
+  };
+  visit(given.body, ["body"]);
+  visit(given.query, ["query"]);
+  return [...paths.values()];
+};
+
+/** A field as its service calls it, made readable: `customer.first_name` is "Customer › First name". */
+export const callInfoName = (path: ReadonlyArray<string>) =>
+  path
+    .map((key) => {
+      const words = key
+        .replace(/([\p{Ll}\d])(\p{Lu})/gu, "$1 $2")
+        .replace(/[_-]+/g, " ")
+        .trim();
+      return words === "" ? key : words.charAt(0).toLocaleUpperCase() + words.slice(1);
+    })
+    .join(" › ");
+
+/**
+ * The address as the screen shows it: enough to tell it from another, never the whole secret. It
+ * is not in the page either, where a tool that reads the page would find it.
+ */
+export const shownAddress = (address: string) => {
+  const { origin } = new URL(address);
+  return `${origin}/…${address.slice(-4)}`;
+};

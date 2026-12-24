@@ -16,6 +16,7 @@ import { BracesIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
 import { createContext, type ElementType, type ReactNode, use, useEffect, useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { callInfoName, callPaths } from "./automationCall.logic";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SelectButton } from "../ui/select";
@@ -44,6 +45,9 @@ export function useInfoNames() {
       const asked = of?.type === "bot" ? of.answers : undefined;
       return asked?.find((answer) => answer.key === path[1])?.label || gt`An answer`;
     }
+    if (of?.type === "webhook") {
+      return path.length > 1 ? callInfoName(path.slice(1)) : gt`What it sent`;
+    }
     return names.get(path.join(".")) ?? path.at(-1) ?? "";
   };
 }
@@ -54,7 +58,10 @@ const PULL_REQUEST = ["title", "url", "author.login", "labels.name", "headBranch
 /** What a trigger or a step gives the steps after it, as paths into what it produced. */
 export const infoPaths = (
   of: AutomationTrigger | AutomationStep | null,
+  /** What it gave the last time, or its example: a call gives what its service puts in it. */
+  given?: Schema.Json,
 ): ReadonlyArray<ReadonlyArray<string>> => {
+  if (of?.type === "webhook") return callPaths(given);
   const paths = (() => {
     switch (of?.type) {
       case "issueOpened":
@@ -264,7 +271,10 @@ const toValue = (document: JSONContent): AutomationValue => {
 const sameValue = (left: AutomationValue, right: AutomationValue) =>
   JSON.stringify(toValue(toDocument(left))) === JSON.stringify(toValue(toDocument(right)));
 
-/** An earlier step and what it gives, each with what it was on the last run. */
+/**
+ * An earlier step and what it gives, each with what it was on the last run. A call that starts the
+ * automation gives nothing known before one is kept as the example.
+ */
 export interface InfoGroup {
   readonly step: string;
   readonly name: string;
@@ -289,6 +299,7 @@ export function InfoPicker(props: {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const callToCome = props.groups.some((group) => group.infos.length === 0);
   const words = query.trim().toLocaleLowerCase();
   const groups = props.groups
     .map((group) => ({
@@ -356,14 +367,19 @@ export function InfoPicker(props: {
               ))}
             </div>
           ))}
-          {groups.length === 0 ? (
+          {groups.length > 0 || (callToCome && words === "") ? null : (
             <p className="px-2 py-2 text-sm text-muted-foreground">
               {props.groups.length === 0
                 ? gt`No step before this one gives an info.`
                 : gt`No info matches.`}
             </p>
-          ) : null}
+          )}
         </div>
+        {callToCome ? (
+          <p className="px-2 py-2 text-sm text-muted-foreground">
+            {gt`Keep a call as the example, in the settings of what starts it: what it brings shows here.`}
+          </p>
+        ) : null}
         {examples ? (
           <p className="border-t px-2 pt-2 text-xs text-muted-foreground">
             {gt`Examples taken from the last time.`}

@@ -93,6 +93,7 @@ export function createAutomationEnvironmentAtoms<R, E>(
     events: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:events",
       tag: WS_METHODS.automationsEvents,
+      refreshIntervalMs: 5_000,
     }),
   };
 }

@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_TRIGGER_ID,
   type Automation,
   type AutomationGraph,
   isAutomationReferencePart,
@@ -18,6 +19,7 @@ import {
   RepeatIcon,
   SplitIcon,
   UserCheckIcon,
+  WebhookIcon,
   WorkflowIcon,
 } from "lucide-react";
 import type { ElementType } from "react";
@@ -61,7 +63,9 @@ function useValueText(graph: AutomationGraph | undefined) {
           ? part.text
           : infoName(
               part.ref.path,
-              graph?.steps.find((step) => step.id === part.ref.step),
+              part.ref.step === AUTOMATION_TRIGGER_ID
+                ? graph?.trigger
+                : graph?.steps.find((step) => step.id === part.ref.step),
             ),
       )
       .join("")
@@ -186,6 +190,12 @@ export function useStepText(
           name: gt`A new pull request`,
           line: where(value.project, "pullRequests"),
           ...logoOf(value.project, "pullRequests", PullRequestGlyph.pullRequest),
+        };
+      case "webhook":
+        return {
+          name: gt`When a service calls it`,
+          line: gt`An address to call`,
+          ...plain(WebhookIcon),
         };
       default:
         return {

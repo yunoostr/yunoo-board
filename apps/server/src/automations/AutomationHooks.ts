@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_CALL_REASONS,
   AutomationCall,
   type AutomationCallWait,
   type AutomationGraph,
@@ -363,12 +364,8 @@ const make = Effect.gen(function* () {
     const now = yield* DateTime.now;
     const place = { at: DateTime.toEpochMillis(now) };
     const slot = take(arrivals, id, place);
-    const tooMany = runs.noteCall(id, "refused", "More than 60 calls came in a minute.");
-    const badlySigned = runs.noteCall(
-      id,
-      "refused",
-      "The signature of the call is missing or wrong.",
-    );
+    const tooMany = runs.noteCall(id, "refused", AUTOMATION_CALL_REASONS.tooMany);
+    const badlySigned = runs.noteCall(id, "refused", AUTOMATION_CALL_REASONS.badlySigned);
     if (slot !== "allowed") {
       if (slot === "first_rejected") yield* tooMany;
       return "rate_limited" as const;
@@ -401,7 +398,7 @@ const make = Effect.gen(function* () {
     });
     if (version === undefined || published?.type !== "webhook") {
       if (screens === undefined) {
-        yield* runs.noteCall(id, "refused", "A call came while the automation was off.");
+        yield* runs.noteCall(id, "refused", AUTOMATION_CALL_REASONS.off);
         return "disabled" as const;
       }
       if (yield* signedFor(onScreen, key, request, place.at)) {
@@ -452,9 +449,7 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("A call did not start its automation", cause).pipe(
-            Effect.andThen(
-              runs.noteCall(id, "refused", "It could not start. The service may call again."),
-            ),
+            Effect.andThen(runs.noteCall(id, "refused", AUTOMATION_CALL_REASONS.notStarted)),
             Effect.as("failed" as const),
           ),
         ),
@@ -466,16 +461,12 @@ const make = Effect.gen(function* () {
       case "skipped":
         return "accepted" as const;
       case "duplicate":
-        yield* runs.noteCall(id, "duplicate", "The same call came again.");
+        yield* runs.noteCall(id, "duplicate", AUTOMATION_CALL_REASONS.duplicate);
         return "duplicate" as const;
       case "queueFull":
         return "queue_full" as const;
       case "heldFull":
-        yield* runs.noteCall(
-          id,
-          "refused",
-          "Too many calls already wait for the automation to be turned back on.",
-        );
+        yield* runs.noteCall(id, "refused", AUTOMATION_CALL_REASONS.heldFull);
         return "queue_full" as const;
       case "unsigned":
         yield* badlySigned;

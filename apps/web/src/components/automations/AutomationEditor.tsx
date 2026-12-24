@@ -1262,6 +1262,22 @@ function Editor(props: {
         {open === null ? null : (
           <AutomationStepPanel
             environmentId={environmentId}
+            called={{
+              id,
+              onCall:
+                published.graph?.trigger?.type !== "webhook"
+                  ? "shows"
+                  : published.enabled
+                    ? "starts"
+                    : heldStarts > 0
+                      ? "waits"
+                      : "shows",
+              mayWrite,
+              onKeySaved: () => {
+                setRefused(refused.filter((problem) => problem.code !== "missingKey"));
+                if (refused.some((problem) => problem.code === "missingKey")) setError(null);
+              },
+            }}
             bots={bots}
             run={runOf(open)}
             services={automation.services}

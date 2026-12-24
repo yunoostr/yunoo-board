@@ -1304,6 +1304,16 @@ export const AutomationSetHookKeyInput = Schema.Struct({
 });
 export type AutomationSetHookKeyInput = typeof AutomationSetHookKeyInput.Type;
 
+/** Why a call started nothing, as its event's `reason`: clients say each in their own language. */
+export const AUTOMATION_CALL_REASONS = {
+  tooMany: "More than 60 calls came in a minute.",
+  badlySigned: "The signature of the call is missing or wrong.",
+  off: "A call came while the automation was off.",
+  notStarted: "It could not start. The service may call again.",
+  duplicate: "The same call came again.",
+  heldFull: "Too many calls already wait for the automation to be turned back on.",
+} as const;
+
 /** Starts that did not happen, or one row for a streak of them. */
 export const AutomationEvent = Schema.Struct({
   /**
