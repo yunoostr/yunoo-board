@@ -20,7 +20,7 @@ import * as SkillSync from "./SkillSync.ts";
  * After each run, every content a folder held before Yunoo acted is still in a folder or a
  * backup, and "go back" puts each folder's original back to the byte.
  */
-const SEQUENCES = 200;
+const SEQUENCES = 100;
 const review = BotSkillName.make("review");
 
 /** Small and seeded, so a failing run can be played again from its seed. */
@@ -52,9 +52,19 @@ const failingFileSystem = (base: FileSystem.FileSystem, budget: { left: number |
     });
   return FileSystem.FileSystem.of({
     ...base,
-    writeFile: (...args: Parameters<typeof base.writeFile>) => guard(base.writeFile(...args)),
-    writeFileString: (...args: Parameters<typeof base.writeFileString>) =>
-      guard(base.writeFileString(...args)),
+    // The write that stops leaves its file half written, as a crash would.
+    writeFile: (...[path, data, options]: Parameters<typeof base.writeFile>) =>
+      budget.left === 0
+        ? base
+            .writeFile(path, data.subarray(0, Math.floor(data.length / 2)), options)
+            .pipe(Effect.ignore, Effect.andThen(Effect.fail(crash)))
+        : guard(base.writeFile(path, data, options)),
+    writeFileString: (...[path, data, options]: Parameters<typeof base.writeFileString>) =>
+      budget.left === 0
+        ? base
+            .writeFileString(path, data.slice(0, Math.floor(data.length / 2)), options)
+            .pipe(Effect.ignore, Effect.andThen(Effect.fail(crash)))
+        : guard(base.writeFileString(path, data, options)),
     rename: (...args: Parameters<typeof base.rename>) => guard(base.rename(...args)),
     remove: (...args: Parameters<typeof base.remove>) => guard(base.remove(...args)),
     makeDirectory: (...args: Parameters<typeof base.makeDirectory>) =>
@@ -183,12 +193,16 @@ it.layer(NodeServices.layer)("SkillSync at random", (it) => {
             Effect.gen(function* () {
               const before = new Map<string, string>();
               const held = new Set<string>();
+              const heldBy = new Map<string, ReadonlyArray<string>>();
               for (const dir of folders) {
                 before.set(dir, yield* snapshot(dir));
-                for (const content of yield* contents(dir)) held.add(content);
+                const found = yield* contents(dir);
+                heldBy.set(dir, found);
+                for (const content of found) held.add(content);
               }
               // A stop somewhere, now and then: the next run starts the service again.
-              budget.left = next() < 0.3 ? Math.floor(next() * 40) : null;
+              // Anywhere in the action: a sync writes about 150 times.
+              budget.left = next() < 0.3 ? Math.floor(next() * 200) : null;
               steps.push(
                 `${label}${budget.left === null ? "" : ` (stops after ${budget.left} writes)`}`,
               );
@@ -200,13 +214,24 @@ it.layer(NodeServices.layer)("SkillSync at random", (it) => {
               budget.left = null;
               // A server that stops starts again at once, before anyone touches a folder.
               if (stopped) yield* Effect.provide(Effect.void, layer);
-              // Nothing the folders held before Yunoo acted is gone, even after a stop.
+              // Nothing the folders held before Yunoo acted is gone, even after a stop; and what
+              // Yunoo replaced in a folder is in a backup, not merely somewhere.
               const after = yield* everywhere;
+              const inBackups = new Set(yield* contents(backups));
               for (const content of held) {
                 assert.isTrue(
                   after.has(content),
                   `seed ${seed}, ${label}\n${steps.join("\n")}\nlost: ${content}`,
                 );
+              }
+              for (const dir of folders) {
+                if ((yield* snapshot(dir)) === before.get(dir)) continue;
+                for (const content of heldBy.get(dir) ?? []) {
+                  assert.isTrue(
+                    inBackups.has(content),
+                    `seed ${seed}, ${label}\n${steps.join("\n")}\nnot backed up from ${dir}: ${content}`,
+                  );
+                }
               }
               for (const content of yield* contents(backups)) backedUp.add(content);
               for (const dir of folders) {

@@ -3178,6 +3178,10 @@ export const layerWsRpc = (
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
         [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
+        [WS_METHODS.botsMergeSkill]: (input) =>
+          Effect.flatMap(allProjectRoots, (projectRoots) =>
+            skillDrafts.merge({ ...input, projectRoots }),
+          ),
         [WS_METHODS.botsReadSkillDraft]: (input) => bots.readSkillDraft(input),
         [WS_METHODS.botsWriteSkillDraft]: (input) => bots.writeSkillDraft(input),
         [WS_METHODS.botsDiscardSkillDraft]: (input) => skillDrafts.discard(input),
@@ -3200,14 +3204,31 @@ export const layerWsRpc = (
           Effect.flatMap(allProjectRoots, (projectRoots) =>
             skillSync.plan({ ...input, projectRoots }),
           ),
-        [WS_METHODS.botsSkillSyncApply]: (input) =>
-          Effect.flatMap(allProjectRoots, (projectRoots) =>
-            skillSync.apply({ ...input, projectRoots }),
-          ),
+        [WS_METHODS.botsSkillSyncApply]: Effect.fn("ws.bots.skillSyncApply")(function* (input) {
+          const from = input.from;
+          if (from !== undefined) yield* skillDrafts.whenIdle(from);
+          const result = yield* skillSync.apply({
+            ...input,
+            projectRoots: yield* allProjectRoots,
+          });
+          // Every folder wanted got the bot's version: its draft and thread go.
+          if (from !== undefined && result.failed.length === 0) {
+            yield* skillDrafts
+              .discard(from)
+              .pipe(
+                Effect.catch((cause) =>
+                  Effect.logWarning("a kept skill draft could not be discarded", { cause }),
+                ),
+              );
+          }
+          return result;
+        }),
         [WS_METHODS.botsSkillSyncState]: (input) => skillSync.state(input),
         [WS_METHODS.botsSkillSyncRestore]: (input) => skillSync.restore(input),
         [WS_METHODS.botsSkillSyncRevert]: (input) => skillSync.revert(input),
         [WS_METHODS.botsSkillSyncRevertPlan]: (input) => skillSync.revertPlan(input),
+        [WS_METHODS.botsSkillSyncBackups]: (input) => skillSync.backups(input),
+        [WS_METHODS.botsSkillSyncPrune]: (input) => skillSync.prune(input),
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),

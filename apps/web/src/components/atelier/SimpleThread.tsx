@@ -50,6 +50,8 @@ export function SimpleThread(props: {
   readonly reply: boolean;
   /** Runs before a message goes, as the bot's turn starts with it; false keeps the message. */
   readonly beforeSend?: () => Promise<boolean>;
+  /** The first message is Yunoo's, written for the bot (the versions it brings together). */
+  readonly hideFirstRequest?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -73,8 +75,13 @@ export function SimpleThread(props: {
   const end = useRef<HTMLDivElement>(null);
   const { threadId } = props.threadRef;
   const turnItems = items.map((entry) => entry.item);
+  const firstRequest = turnItems.find((item) => item.type === "user_message");
   const messages = turnItems.filter(
-    (item) => item.type === "assistant_message" || (props.reply && item.type === "user_message"),
+    (item) =>
+      item.type === "assistant_message" ||
+      (props.reply &&
+        item.type === "user_message" &&
+        !(props.hideFirstRequest === true && item === firstRequest)),
   );
   const carried = new Set(
     turnItems.flatMap((item) => (item.type === "user_message" ? [item.messageId] : [])),

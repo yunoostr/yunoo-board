@@ -361,6 +361,15 @@ export type SkillDraftId = typeof SkillDraftId.Type;
  * A skill a bot writes in a chat: a folder in the bot's own, which no agent loads, until it is
  * saved. Its writing thread runs in that folder; a trial runs it in a project, supervised.
  */
+/** A draft that brings a skill's versions together: each version's files, the bot reads them all. */
+export const SkillDraftMerge = Schema.Struct({
+  name: BotSkillName,
+  versions: Schema.optional(
+    Schema.Array(Schema.Struct({ path: Schema.String, files: Schema.Array(Schema.String) })),
+  ),
+});
+export type SkillDraftMerge = typeof SkillDraftMerge.Type;
+
 export const SkillDraft = Schema.Struct({
   botId: BotId,
   id: SkillDraftId,
@@ -370,6 +379,8 @@ export const SkillDraft = Schema.Struct({
   /** As its `SKILL.md` names it; empty until the bot writes one. */
   name: Schema.String,
   trial: Schema.optional(Schema.Struct({ threadId: ThreadId, projectId: ProjectId })),
+  /** A draft that brings a skill's versions together into one, kept through a sync. */
+  merge: Schema.optional(SkillDraftMerge),
   updatedAt: Schema.String,
 });
 export type SkillDraft = typeof SkillDraft.Type;
@@ -379,6 +390,14 @@ export const SkillDraftStartInput = Schema.Struct({
   request: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
 });
 export type SkillDraftStartInput = typeof SkillDraftStartInput.Type;
+
+/** A bot reads every version of `name` and proposes one; `request` is what the user expects. */
+export const SkillMergeStartInput = Schema.Struct({
+  botId: BotId,
+  name: BotSkillName,
+  request: Schema.String.check(Schema.isMaxLength(4000)),
+});
+export type SkillMergeStartInput = typeof SkillMergeStartInput.Type;
 
 export const SkillDraftRef = Schema.Struct({ botId: BotId, id: SkillDraftId });
 export type SkillDraftRef = typeof SkillDraftRef.Type;
@@ -411,7 +430,14 @@ export const SkillDraftTryInput = Schema.Struct({
 export type SkillDraftTryInput = typeof SkillDraftTryInput.Type;
 
 /** Keeping one version of a skill everywhere: which version, and what it replaces. */
-export const SkillSyncPlanInput = Schema.Struct({ name: BotSkillName, keep: Schema.String });
+export const SkillSyncPlanInput = Schema.Struct({
+  name: BotSkillName,
+  keep: Schema.String,
+  /** A bot's draft that becomes the kept version, which is then replaced too. */
+  from: Schema.optional(SkillDraftRef),
+  /** The draft's token when it was read: a draft written since is refused. */
+  draftToken: Schema.optional(Schema.String),
+});
 export type SkillSyncPlanInput = typeof SkillSyncPlanInput.Type;
 
 export const SkillSyncPlan = Schema.Struct({
@@ -422,6 +448,8 @@ export const SkillSyncPlan = Schema.Struct({
   ),
   /** Versions never written, as a plugin's. */
   leftAside: Schema.Array(Schema.Struct({ path: Schema.String, reason: Schema.String })),
+  /** From a draft: every byte of it as read, which the apply asks for again. */
+  draftPrint: Schema.optional(Schema.String),
 });
 export type SkillSyncPlan = typeof SkillSyncPlan.Type;
 
@@ -430,6 +458,9 @@ export const SkillSyncApplyInput = Schema.Struct({
   keep: Schema.String,
   /** Copies left as they are, as a project file the user keeps out. */
   skip: Schema.Array(Schema.String),
+  from: Schema.optional(SkillDraftRef),
+  /** The plan's `draftPrint`: a draft that differs from it is not written. */
+  draftPrint: Schema.optional(Schema.String),
 });
 export type SkillSyncApplyInput = typeof SkillSyncApplyInput.Type;
 
@@ -443,6 +474,17 @@ export type SkillSyncResult = typeof SkillSyncResult.Type;
 export const SkillSyncStateInput = Schema.Struct({ name: BotSkillName });
 export type SkillSyncStateInput = typeof SkillSyncStateInput.Type;
 
+/** How much room a skill's backups take: all of them, and the old ones that can go. */
+export const SkillSyncBackups = Schema.Struct({
+  bytes: Schema.Number,
+  count: Schema.Number,
+  /** The old ones, which clearing removes. */
+  oldCount: Schema.Number,
+  /** What clearing the old ones frees: never an original, nor the version every folder gets. */
+  oldBytes: Schema.Number,
+});
+export type SkillSyncBackups = typeof SkillSyncBackups.Type;
+
 /** What "go back" puts back: each folder's own original, from the first time Yunoo replaced it. */
 export const SkillSyncRevertPlan = Schema.Struct({
   folders: Schema.Array(
@@ -450,8 +492,11 @@ export const SkillSyncRevertPlan = Schema.Struct({
       path: Schema.String,
       /** When the original was taken. */
       originalAt: Schema.String,
-      /** False when the folder is gone and so is the folder that held it. */
-      restorable: Schema.Boolean,
+      /**
+       * Why it cannot be put back: the folder that held it is gone, a folder on the way is now a
+       * link, or the original's backup is missing. Null when it can.
+       */
+      problem: Schema.NullOr(Schema.Literals(["missing-parent", "link", "no-backup"])),
     }),
   ),
 });
@@ -471,6 +516,8 @@ export const SkillSyncState = Schema.Struct({
     }),
   ),
   syncedAt: Schema.String,
+  /** The bot whose proposal was kept. */
+  by: Schema.optional(BotId),
 });
 export type SkillSyncState = typeof SkillSyncState.Type;
 
@@ -640,9 +687,16 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       "not-text",
       "partly-saved",
       "header-unsafe",
+      "draft-changed",
+      "draft-mismatch",
+      "draft-busy",
     ]),
     /** The header key a `header-unsafe` refusal is about. */
     key: Schema.optional(Schema.String),
+    /** For `too-large`: the files that take the most room, biggest first. */
+    largest: Schema.optional(
+      Schema.Array(Schema.Struct({ path: Schema.String, size: Schema.Number })),
+    ),
   },
 ) {
   override get message(): string {
@@ -673,6 +727,12 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
           : `The key "${this.key}" of this SKILL.md's header stands in the way: it is repeated, uses an anchor, or would change. Nothing was written.`;
       case "not-text":
         return "This SKILL.md is not UTF-8 text, so it cannot be edited here.";
+      case "draft-changed":
+        return "The bot changed its version since it was read. Read it again.";
+      case "draft-mismatch":
+        return "This draft is not a version of this skill.";
+      case "draft-busy":
+        return "The bot is still answering. Keep its version once it is done.";
     }
   }
 }
@@ -702,6 +762,16 @@ export class BotMainThreadError extends Schema.TaggedError<BotMainThreadError>()
 export const BotOpenMainThreadResult = Schema.Struct({ threadId: ThreadId });
 export type BotOpenMainThreadResult = typeof BotOpenMainThreadResult.Type;
 
+/** A skill's list of originals, or its sync state, is there but does not read: nothing moves. */
+export class SkillSyncRecordsError extends Schema.TaggedError<SkillSyncRecordsError>()(
+  "SkillSyncRecordsError",
+  { folder: Schema.String },
+) {
+  override get message(): string {
+    return `Yunoo cannot read its list of backups for this skill. Nothing was changed. Its folder: ${this.folder}`;
+  }
+}
+
 export const BotError = Schema.Union([
   SkillDraftThreadError,
   BotNotFoundError,
@@ -710,6 +780,7 @@ export const BotError = Schema.Union([
   BotPictureRejectedError,
   BotSkillRejectedError,
   BotStorageError,
+  SkillSyncRecordsError,
 ]);
 export type BotError = typeof BotError.Type;
 

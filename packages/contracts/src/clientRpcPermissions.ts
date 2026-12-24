@@ -106,6 +106,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.botsReadSkillFiles]: AuthSettingsWriteScope,
   // A draft is a skill folder a bot writes, and its threads run with the bot's rights.
   [WS_METHODS.botsStartSkillDraft]: AuthSettingsWriteScope,
+  [WS_METHODS.botsMergeSkill]: AuthSettingsWriteScope,
   [WS_METHODS.botsReadSkillDraft]: AuthSettingsWriteScope,
   [WS_METHODS.botsWriteSkillDraft]: AuthSettingsWriteScope,
   [WS_METHODS.botsDiscardSkillDraft]: AuthSettingsWriteScope,
@@ -117,6 +118,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.botsSkillSyncRestore]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncRevert]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncRevertPlan]: AuthSettingsWriteScope,
+  [WS_METHODS.botsSkillSyncPrune]: AuthSettingsWriteScope,
   // Read and done are the owner's triage of decisions on threads, as visiting a thread is.
   [WS_METHODS.inboxMarkRead]: AuthOrchestrationOperateScope,
   [WS_METHODS.inboxMarkDone]: AuthOrchestrationOperateScope,
