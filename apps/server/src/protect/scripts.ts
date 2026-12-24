@@ -302,6 +302,19 @@ fi
 exit 0
 `;
 
+/**
+ * As the bots' account: the file `$2` of their folder `$1`, which must stay inside it, as its
+ * size on a line then at most `$3` bytes. Exits 3 when it is missing, 4 when it leads out of the
+ * folder, 5 when it isn't a regular file.
+ */
+export const BOT_READ_SCRIPT = `root=$(realpath -e -- "$1") || exit 3
+target=$(cd "$root" && realpath -e -- "$2") || exit 3
+case "$target" in "$root" | "$root"/*) ;; *) exit 4 ;; esac
+[ -f "$target" ] || exit 5
+stat -c %s -- "$target" || exit 1
+exec head -c "$3" -- "$target"
+`;
+
 /** As the bots' account: `<KiB>\t<path>` for each copy set aside. */
 export const BOT_ASIDES_SCRIPT = `for aside in "${BOTS_WORK}"/*-aside-*.git; do
   [ -d "$aside" ] && printf '%s\\t%s\\n' "$(du -sk "$aside" | cut -f1)" "$aside"
