@@ -223,6 +223,13 @@ for damage in "chmod 000 $copy/config" "rm $copy/HEAD" "chmod 000 $copy/objects"
   check "a copy set aside that git can't read is kept ($damage)" "bring && grep -q '^kept=/var/lib/yunoo-bots/work/demo-aside-' /tmp/aside.out && grep -qx 'unreadable=demo-aside-.*' /tmp/aside.out"
   su yunoo-bots -s /bin/sh -c "chmod -R u+rwX /var/lib/yunoo-bots/work/demo-aside-* && rm -rf /var/lib/yunoo-bots/work/demo-aside-*"
 done
+# Work on any ref of the bots' own counts: a tag, a ref of its own, a pull request's, and a
+# remote the bots added and never pushed to.
+for ref in refs/tags/bots-only refs/work/x refs/pull/1/head refs/remotes/mine/feat; do
+  su yunoo-bots -s /bin/sh -c "c=\$(git -C $copy -c user.name=b -c user.email=b@example.invalid commit-tree -p refs/remotes/owner/main -m only 'refs/remotes/owner/main^{tree}') && git -C $copy update-ref $ref \$c && chmod 555 $copy/objects/pack"
+  check "a copy set aside with a commit only on $ref is kept" "bring && grep -q '^kept=/var/lib/yunoo-bots/work/demo-aside-' /tmp/aside.out && grep -qE '^unpushed=demo-aside-[0-9TZ-]+[.]git' /tmp/aside.out"
+  su yunoo-bots -s /bin/sh -c "chmod -R u+rwX /var/lib/yunoo-bots/work/demo-aside-* && rm -rf /var/lib/yunoo-bots/work/demo-aside-*"
+done
 # Three copies waiting: a fourth stops the update, and the copy stays as it is.
 su yunoo-bots -s /bin/sh -c "for n in 1 2 3; do mkdir /var/lib/yunoo-bots/work/demo-aside-waiting\$n.git; done && chmod 555 $copy/objects/pack"
 check "with three copies set aside, a fourth waits for the owner to clear them" "! bring && [ -d $copy ] && [ \"\$(ls -d /var/lib/yunoo-bots/work/demo-aside-* | wc -l)\" -eq 3 ]"
@@ -287,5 +294,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 81 || echo 70)
+expected=$([ "$mode" = plain ] && echo 85 || echo 74)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

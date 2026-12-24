@@ -216,10 +216,10 @@ const SIGN_INS = [
 ];
 
 /**
- * `count_copy <copy>`: prints `unpushed=<name>\t<commits>\t<loose>\t<changed>\t<stashes>` when
- * the copy holds work on no remote (commits, work off any branch, changed files, stashes), or
- * `unreadable=<name>` and fails when any git command of the count didn't answer: only a full
- * count proves a copy empty. Git runs through `as_bots`; it changes nothing.
+ * `count_copy <copy>` prints `unpushed=<name>\t<commits>\t<loose>\t<changed>\t<stashes>` for
+ * work found nowhere else, or `unreadable=<name>` and fails when any git command didn't answer:
+ * only a full count proves a copy empty. `loose` (off any branch) is part of `commits` too. Git
+ * runs through `as_bots`; it changes nothing.
  */
 const COUNT_COPY = `count_copy() {
   copy="$1"
@@ -228,8 +228,11 @@ const COUNT_COPY = `count_copy() {
   bad=""
   lines() { printf '%s' "$1" | grep -c .; }
   as_bots git -C "$copy" rev-parse --git-dir >/dev/null 2>&1 || bad=1
-  out=$(as_bots git -C "$copy" log --branches --not --remotes --oneline 2>/dev/null) || bad=1
-  commits=$(lines "$out")
+  # Every ref and each worktree's HEAD, but the stash (counted below): only what the owner's
+  # branches and tags, or the push address the copy tracks, hold is elsewhere already.
+  commits=$(as_bots git -C "$copy" rev-list --count --exclude=refs/stash --all --not \\
+    '--glob=refs/remotes/owner/*' '--glob=refs/owner-tags/*' '--glob=refs/remotes/origin/*' 2>/dev/null) || bad=1
+  case "$commits" in '' | *[!0-9]*) bad=1; commits=0 ;; esac
   stashes=0
   as_bots git -C "$copy" rev-parse -q --verify refs/stash >/dev/null 2>&1
   case $? in

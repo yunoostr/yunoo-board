@@ -50,6 +50,14 @@ it.layer(NodeServices.layer)("botsCommand", (it) => {
       assert.isTrue(yield* theirs(["--work-tree", `${copy}-tasks/t1`, "status"]));
       assert.isTrue(yield* theirs(["status"], { GIT_DIR: copy }));
       assert.isTrue(yield* theirs(["status"], { GIT_WORK_TREE: `${copy}-tasks/t1` }));
+      // Git by its file's name, wherever it is installed.
+      for (const command of ["/usr/bin/git", "C:\\Program Files\\Git\\cmd\\git.exe"]) {
+        assert.isTrue(
+          yield* botsCommand({ command, args: ["-C", copy, "status"], cwd: owners }).pipe(
+            Effect.map(Option.isSome),
+          ),
+        );
+      }
       // A checkout whose `.git` file names a folder of theirs, found from a folder below it.
       yield* fs.makeDirectory(path.join(owners, "src"));
       yield* fs.writeFileString(path.join(owners, ".git"), `gitdir: ${copy}/worktrees/t1\n`);
