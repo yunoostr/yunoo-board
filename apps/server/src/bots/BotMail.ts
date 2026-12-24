@@ -15,8 +15,10 @@ import {
   type InboxBetweenBotsItem,
   InboxItemId,
   type InboxOutcome,
+  linkOriginIsFenced,
   MessageId,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ThreadShell,
   ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
@@ -81,6 +83,12 @@ interface Chain {
   readonly id: string;
   readonly depth: number;
 }
+
+/** The link that limits a thread's work here, if any: one paired below full access. */
+const limitingLink = (thread: Pick<OrchestrationV2ThreadShell, "linkOrigin">) =>
+  thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)
+    ? thread.linkOrigin
+    : undefined;
 
 const sameName = (a: string, b: string) =>
   a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
@@ -384,6 +392,8 @@ const make = Effect.gen(function* () {
         },
         createdBy: "agent",
         creationSource: "server",
+        // A task opened by mail keeps the limits of the link its sender works for.
+        ...(sender.linkOrigin === undefined ? {} : { linkOrigin: sender.linkOrigin }),
       })
       .pipe(Effect.mapError(failed));
     // The sender is noted on the task, or the delivery fails: a task whose sender is unknown would
@@ -404,7 +414,7 @@ const make = Effect.gen(function* () {
         ),
       )
       .pipe(Effect.mapError(storageError));
-    if (!Bots.worksIn(recipient, projectId)) {
+    if (!Bots.worksIn(recipient, projectId) && limitingLink(sender) === undefined) {
       yield* bots
         .update({ id: recipient.id, addProjects: [projectId] })
         .pipe(Effect.ignoreCause({ log: true }));
@@ -732,6 +742,24 @@ const make = Effect.gen(function* () {
       return yield* refuse(
         "A reply needs inReplyTo: the id of a message you received from that bot.",
       );
+    }
+    const link = limitingLink(shell);
+    if (link !== undefined) {
+      if (replied !== null) {
+        const asked = yield* threads
+          .getThreadShell(replied.fromThreadId)
+          .pipe(Effect.mapError(storageError));
+        if (asked?.linkOrigin?.sessionId !== link.sessionId) {
+          return yield* refuse(
+            `This work was started from ${link.label} through a linked environment, so it may answer only messages from that link's own work.`,
+          );
+        }
+      }
+      if (input.type !== "reply" && !Bots.worksIn(to, input.links?.projectId ?? shell.projectId)) {
+        return yield* refuse(
+          `${to.name} does not work in this project, and work started from ${link.label} through a linked environment cannot add it. The user can, in ${to.name}'s settings.`,
+        );
+      }
     }
     const id = BotMessageId.make(yield* random.uuidV4());
     return yield* post({

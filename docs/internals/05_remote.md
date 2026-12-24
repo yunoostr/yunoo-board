@@ -28,7 +28,8 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   `yunoo-mode-limit`, which the receiving `/mcp` can only intersect downward with the link's approved
   access.
 - **Non-full-access links are fenced by `linkOrigin`.** Threads launched by a peer link (and their
-  derived forks, subagents, and spawned threads) carry an immutable `linkOrigin` stamp enforced in
+  derived forks, subagents, spawned threads and tasks opened by bot mail) carry an immutable
+  `linkOrigin` stamp enforced in
   shared access rules ([`mcp/linkOrigin.ts`](../../apps/server/src/mcp/linkOrigin.ts)). Below full
   access, linked work can mutate only threads with the same origin, cannot touch projects, settings,
   scheduled tasks, or further links, and skips project setup scripts and worktree layout commands
@@ -38,6 +39,11 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   layout command still runs only with a person's approval of its text, and for an agent only from
   a thread in Full access, both checked in
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
+- **A thread opened by a message keeps the link's limits.**
+  [`BotMail`](../../apps/server/src/bots/BotMail.ts) gives the recipient's thread its sender's
+  `linkOrigin`, read at each delivery, so also for a held message the owner lets go. Below full
+  access, a bot answers only messages from its own link's work, adds no project to another bot, only
+  reads this environment's issues, and leaves the merge of its pull request to the owner.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
 - **A workflow step can go to a bot of the target.** `yunoo_thread_launch` takes `botId` only from a

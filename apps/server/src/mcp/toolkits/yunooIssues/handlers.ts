@@ -5,6 +5,7 @@ import * as YunooIssues from "../../../issues/YunooIssues.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { assertNotLinked } from "../../linkOrigin.ts";
 import { unavailable } from "../../threadAccess.ts";
 import { YunooIssuesToolkit } from "./tools.ts";
 
@@ -25,6 +26,9 @@ const handlers = {
           code: "capability_denied",
           message: "Only a bot's task works on yunoo issues.",
         });
+      }
+      if (input.action !== "list" && input.action !== "get") {
+        yield* assertNotLinked({ scope, caller: shell }, "change this environment's issues");
       }
       const actor = { type: "bot", botId: shell.botId } as const;
       const issues = yield* YunooIssues.YunooIssues;

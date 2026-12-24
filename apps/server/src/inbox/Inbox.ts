@@ -20,6 +20,7 @@ import {
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
   isDelegatedAppThread,
+  linkOriginIsFenced,
   MessageId,
   type PreviewEvent,
   ProviderRequestKind,
@@ -130,6 +131,10 @@ interface Decision {
 /** A thread an agent opened, with `create_threads` or `delegate_task`: it answers to that agent. */
 const isLaunchedThread = (thread: OrchestrationV2AppThread) =>
   thread.spawnedBy !== undefined || isDelegatedAppThread(thread);
+
+/** A thread from a link paired below full access, which may not merge itself either. */
+const isLimitedByLink = (thread: OrchestrationV2AppThread) =>
+  thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin);
 
 function buildThreadInboxItems(
   thread: OrchestrationV2AppThread,
@@ -595,7 +600,7 @@ const make = Effect.gen(function* () {
     const thread = yield* projections.findThread(threadId);
     if (thread === null || thread.botId === undefined || thread.archivedAt !== null) return false;
     // The merge is left to the bot's own thread or to the one that launched this one.
-    if (isLaunchedThread(thread)) return false;
+    if (isLaunchedThread(thread) || isLimitedByLink(thread)) return false;
     const issue = ticketIssue(thread);
     if (issue === undefined) return false;
     const pullRequests = (thread.pullRequests ?? [])
@@ -682,6 +687,7 @@ const make = Effect.gen(function* () {
         return "This thread did not open the pull request.";
       }
       if (isLaunchedThread(thread)) return "A launched thread never merges alone.";
+      if (isLimitedByLink(thread)) return "Work from a link below full access never merges alone.";
       if (!(yield* bots.get(thread.botId)).mergesAlone) return "The bot may no longer merge alone.";
       const issue = ticketIssue(thread);
       if (issue === undefined) return "The ticket has no issue with a risk label.";
