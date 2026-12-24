@@ -9811,7 +9811,6 @@
   "516c04de2fe94dae": "Antes do merge:\n- [ ] Os testes passam\n- [ ] Uma captura mostra a mudança\n- [ ] As notas de versão dizem o que muda",
   "1632837b76272d4d": "Organizar as issues urgentes",
   "01567bbb1fd5bfc0": "Uma nova issue marcada como urgente vai para o estado que você escolher, e você é avisado.",
-  "5b248a4b64126fdd": "urgente",
   "782265b464537ba3": "Issue urgente: ",
   "f1d573dd8c7c79ef": "Pedir minha aprovação antes de concluir uma issue",
   "ec8e476a48166e01": "Quando uma issue recebe o rótulo que você escolher, você aprova na caixa de entrada e depois ela vai para o estado escolhido.",

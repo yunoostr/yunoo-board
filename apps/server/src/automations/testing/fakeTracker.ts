@@ -38,10 +38,12 @@ export const issueOf = (input: {
   readonly labels?: ReadonlyArray<string>;
   readonly title?: string;
   readonly author?: string;
+  /** The service it is on; Linear by default. */
+  readonly tracker?: string;
 }): Issue => ({
   projectId: ProjectId.make(input.project ?? "project-1"),
   projectTitle: "atelier",
-  tracker: IssueTrackerKind.make("linear"),
+  tracker: IssueTrackerKind.make(input.tracker ?? "linear"),
   host: "linear.app",
   scope: "VEL",
   key: `VEL-${input.key}`,
@@ -208,12 +210,15 @@ export const fakeTracker = () => {
       cursors: next < all.length ? { offset: String(next) } : undefined,
     };
   };
+  /** Services that answer nothing, while the project's others do: their issues are not listed. */
+  const muted = new Set<string>();
   const issuesFor = (query: IssueQuery) => {
     const by = query.sort === "created" ? "createdAt" : "updatedAt";
     return issues
       .filter(
         (issue) =>
           issue.projectId === query.project &&
+          !muted.has(issue.tracker) &&
           (query.state === "all" ||
             (query.state === "closed"
               ? issue.state.category !== "open"
@@ -432,6 +437,7 @@ export const fakeTracker = () => {
     clock,
     cut,
     failing,
+    muted,
     service,
   };
 };

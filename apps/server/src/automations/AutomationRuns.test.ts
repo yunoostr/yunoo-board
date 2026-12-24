@@ -776,6 +776,44 @@ describe("new issues and pull requests", () => {
       }),
   );
 
+  it.effect.each([
+    { name: "none", others: [] as ReadonlyArray<string> },
+    { name: "some", others: ["2026-12-23T08:00:00.000Z"] },
+  ])(
+    "a service silent when turned on starts nothing it had, then starts what came since (others answered $name)",
+    ({ others }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          yield* at("2026-12-23T09:00:00.000Z");
+          others.forEach((createdAt, index) =>
+            tracker.issues.push(issueOf({ key: `L${index}`, createdAt, state: "Triage" })),
+          );
+          // GitHub answers nothing; it already holds an issue from before.
+          tracker.muted.add("github");
+          tracker.issues.push(
+            issueOf({ key: "G1", createdAt: "2026-12-23T08:30:00.000Z", tracker: "github" }),
+          );
+          const id = yield* automationWith(opened("project-1"));
+          yield* runs.sweep;
+          // While it is silent, one comes in after the automation was turned on.
+          yield* at("2026-12-23T09:05:00.000Z");
+          tracker.issues.push(
+            issueOf({ key: "G2", createdAt: "2026-12-23T09:03:00.000Z", tracker: "github" }),
+          );
+          tracker.muted.delete("github");
+          yield* at("2026-12-23T09:06:00.000Z");
+          yield* runs.sweep;
+          assert.deepStrictEqual(
+            started.map((run) => run.key),
+            [`opened:${id}:https://linear.app/atelier/issue/VEL-G2`],
+          );
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
   it.effect("read a busy project one page at a time, and start nothing old", () =>
     Effect.gen(function* () {
       const { started, tracker, layer } = yield* setup();

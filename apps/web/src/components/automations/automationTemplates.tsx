@@ -126,7 +126,9 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
               {
                 left: [{ ref: { step: AUTOMATION_TRIGGER_ID, path: ["labels", "name"] } }],
                 operator: "contains",
-                right: [{ text: gt`urgent` }],
+                // The label as trackers name it, not a translated word: a translation would match
+                // no label in the tracker.
+                right: [{ text: "urgent" }],
               },
             ],
           },

@@ -9655,7 +9655,6 @@
   "516c04de2fe94dae": "Before merging:\n- [ ] The tests pass\n- [ ] The change is shown with a screenshot\n- [ ] The release notes say what changes",
   "1632837b76272d4d": "Sort urgent issues",
   "01567bbb1fd5bfc0": "A new issue labelled urgent moves to the state you choose, and you are told.",
-  "5b248a4b64126fdd": "urgent",
   "782265b464537ba3": "Urgent issue: ",
   "f1d573dd8c7c79ef": "Ask for my approval before finishing an issue",
   "ec8e476a48166e01": "When an issue gets the label you choose, you approve in your inbox, then it moves to the state you choose.",

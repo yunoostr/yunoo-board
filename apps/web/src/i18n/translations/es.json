@@ -9775,7 +9775,6 @@
   "516c04de2fe94dae": "Antes de fusionar:\n- [ ] Las pruebas pasan\n- [ ] Una captura muestra el cambio\n- [ ] Las notas de versión dicen qué cambia",
   "1632837b76272d4d": "Ordenar las incidencias urgentes",
   "01567bbb1fd5bfc0": "Una nueva incidencia marcada como urgente pasa al estado que elijas, y se te avisa.",
-  "5b248a4b64126fdd": "urgente",
   "782265b464537ba3": "Incidencia urgente: ",
   "f1d573dd8c7c79ef": "Pedir mi aprobación antes de terminar una incidencia",
   "ec8e476a48166e01": "Cuando una incidencia recibe la etiqueta que elijas, das tu aprobación en la bandeja de entrada y luego pasa al estado que elijas.",

@@ -951,9 +951,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     for (const version of watched.versions) {
       const marker = markers.get(version.id);
       const trigger = version.graph.trigger;
-      // The first read is where it starts from: what is there already starts nothing.
+      // The first read is where it starts from, never below the moment it is turned on: a service
+      // silent then holds items from before too.
+      // ponytail: five minutes below, for a tracker clock behind; a floor per service closes it.
       if (marker === undefined) {
-        yield* inbox.setMarker(version.id, markerOf(items, createdAt));
+        const first = markerOf(items, createdAt);
+        const floor = DateTime.formatIso(
+          DateTime.subtractDuration(yield* DateTime.now, Duration.minutes(5)),
+        );
+        yield* inbox.setMarker(version.id, first.at >= floor ? first : { at: floor, ids: [] });
         continue;
       }
       if (!complete) yield* notedIncomplete(version.id, watched, items.length);
