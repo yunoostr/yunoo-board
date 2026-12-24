@@ -11,7 +11,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { StepFailure, text } from "../workflows/workflow.ts";
+import { StepFailure, wholeText } from "../workflows/workflow.ts";
 import { WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 
 /** The failures an automation's steps give; an engine's own are read as `failed`. */
@@ -110,7 +110,7 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
     error._tag === "StepFailure"
       ? error
       : {
-          reason: text(error),
+          reason: wholeText(error),
           failure: error._tag === "WorkflowForgeError" ? causeOf(error) : { code: "failed" },
         };
   const project = "project" in step && typeof step.project === "string" ? step.project : undefined;

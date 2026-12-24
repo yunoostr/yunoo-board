@@ -26,6 +26,7 @@ import * as Schema from "effect/Schema";
 import {
   invoke,
   type InRun,
+  RunContext,
   skip,
   step,
   type StepFailure,
@@ -996,6 +997,7 @@ export const automationDefinition = (input: {
       case "bot":
         return Effect.gen(function* () {
           const agents = yield* WorkflowAgents;
+          const { secrets } = yield* RunContext;
           const bot = each.bot ?? "";
           // Started by an issue, a pull request or a call, a stranger may have written what it reads:
           // the bot asks before it acts unless the step gives it more, up to its own rights.
@@ -1031,7 +1033,8 @@ export const automationDefinition = (input: {
               ? agents.uses(done.thread, bot)
               : Effect.succeed(done.usage)
             ).pipe(
-              Effect.map((usage) => ({
+              Effect.zip(secrets),
+              Effect.map(([usage, mask]) => ({
                 answers: Object.fromEntries(
                   Object.entries(answers).map(([key, value]) => [
                     key,
@@ -1040,10 +1043,11 @@ export const automationDefinition = (input: {
                 ),
                 used: usage.used.map((use) => ({
                   ...use,
-                  why: (
-                    said?.find((entry) => entry.name.toLowerCase() === use.name.toLowerCase())
-                      ?.why ?? ""
-                  )
+                  why: mask
+                    .text(
+                      said?.find((entry) => entry.name.toLowerCase() === use.name.toLowerCase())
+                        ?.why ?? "",
+                    )
                     .replaceAll(/\s+/g, " ")
                     .trim()
                     .slice(0, WHY_MAX),

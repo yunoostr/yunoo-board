@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -33,7 +34,8 @@ import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { issueReference, noteReference } from "../workflows/runReferences.ts";
 import { webhook, WebhookRequest } from "../workflows/triggers.ts";
-import { workflow } from "../workflows/workflow.ts";
+import { wait, workflow } from "../workflows/workflow.ts";
+import { ask } from "../workflows/workflowAgent.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationHistory from "./AutomationHistory.ts";
@@ -44,6 +46,7 @@ import { automationDefinition } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf } from "./testing/fakeTracker.ts";
 
 const SECRET = "planted-9f27c1d4e8b05a63";
+const OTHER_SECRET = "planted-41d7a90be2c6385f";
 
 const text = (value: string) => [{ text: value }];
 const fromTrigger = (field: string) => [{ ref: { step: "trigger", path: [field] } }];
@@ -95,6 +98,7 @@ type Services =
   | Automations.Automations
   | AutomationInbox.AutomationInbox
   | MilestoneHub.MilestoneHub
+  | SecureRandom.SecureRandom
   | SqlClient.SqlClient
   | Scope.Scope;
 
@@ -115,7 +119,40 @@ const refusing = workflow(
   () => Effect.succeed(""),
 );
 
-/** A server that holds SECRET, with the automation `graph` on, until `use` is done. */
+const KEEP = `Keep ${SECRET}`;
+const DROP = `Drop ${SECRET}`;
+const REPLACE = `Replace ${SECRET}`;
+const REPLACE_OTHER = `Replace ${OTHER_SECRET}`;
+
+/** Asks once it is let through, and keeps the answer it received. */
+const asking = workflow(
+  "asking",
+  { version: 1, payload: Schema.Struct({}) },
+  Effect.fnUntraced(function* () {
+    yield* wait("go", { returns: Schema.Null });
+    const answer = yield* ask("pick", {
+      title: "Which one?",
+      choices: [KEEP, { value: DROP, requireReason: true }, REPLACE, REPLACE_OTHER],
+    });
+    received.push(answer._tag === "Some" ? answer.value.choice : "none");
+    return "";
+  }),
+);
+const received: Array<string> = [];
+
+/** Waits for a text it never takes, and says so at a length that is cut in the middle of SECRET. */
+const unreadable = workflow(
+  "unreadable",
+  { version: 1, payload: Schema.Struct({}) },
+  Effect.fnUntraced(function* () {
+    yield* wait("go", {
+      returns: Schema.String.check(Schema.makeFilter(() => `${"-".repeat(1_920)}${SECRET}`)),
+    });
+    return "";
+  }),
+);
+
+/** A server that holds SECRET and OTHER_SECRET, with the automation `graph` on, until `use` is done. */
 const withAutomation = <A, E>(
   graph: AutomationGraph,
   forge: WorkflowForge["Service"],
@@ -128,6 +165,7 @@ const withAutomation = <A, E>(
     const path = yield* Path.Path;
     const directory = yield* files.makeTempDirectoryScoped({ prefix: "yunoo-history-" });
     yield* files.writeFileString(path.join(directory, "tracker-token.bin"), SECRET);
+    yield* files.writeFileString(path.join(directory, "other-token.bin"), OTHER_SECRET);
     const storage = Layer.mergeAll(Automations.layer, AutomationInbox.layer).pipe(
       Layer.provideMerge(Layer.merge(KnownSecrets.layer, MilestoneHub.layer)),
       Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
@@ -152,7 +190,7 @@ const withAutomation = <A, E>(
         Layer.provide(ManagedPolicy.layerTest()),
         Layer.provide(forged),
         Layer.provideMerge(
-          WorkflowEngine.layer([...definitions, refusing]).pipe(
+          WorkflowEngine.layer([...definitions, refusing, asking, unreadable]).pipe(
             Layer.provide(Layer.mock(WorkflowAgents)({})),
             Layer.provide(forged),
             Layer.provide(NodeCrypto.layer),
@@ -750,6 +788,140 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
         Object.entries(told).flatMap(([exit, said]) => (said.includes(WITHHELD) ? [] : [exit])),
         [],
       );
+    }),
+  );
+});
+
+/** Starts `asking` and lets it through to its question. */
+const asked = Effect.gen(function* () {
+  const workflows = yield* Workflows.Workflows;
+  const random = yield* SecureRandom.SecureRandom;
+  const { runId } = yield* workflows.start(
+    "asking",
+    {},
+    { idempotencyKey: yield* random.uuidV4() },
+  );
+  yield* workflows.signal({ runId, wait: "go" }, null, { id: `go:${runId}` });
+  yield* workflows.waitFor(runId, (run) => run.status === "waiting" && run.detail === "pick");
+  return runId;
+});
+
+it.effect(
+  "a choice told with its secret withheld is answered as told, and the run gets its text",
+  () =>
+    withAutomation(
+      commenting(),
+      tracked().service,
+      Effect.fnUntraced(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const done = (runId: string) =>
+          workflows.waitFor(runId, (run) => run.status === "completed");
+        received.length = 0;
+
+        const byButton = yield* asked;
+        const [question] = yield* workflows.questions;
+        const { choices } = question!.request as { readonly choices: ReadonlyArray<string> };
+        assert.notInclude(JSON.stringify(question), "planted");
+        yield* workflows.answer(byButton, "pick", { choice: choices[0]! });
+        yield* done(byButton);
+
+        const bySignal = yield* asked;
+        const address = { runId: bySignal, wait: "pick" };
+        const refusals = [
+          yield* Effect.flip(workflows.answer(bySignal, "pick", { choice: choices[1]! })),
+          yield* Effect.flip(workflows.signal(address, { choice: choices[1]! }, { id: "a" })),
+          yield* Effect.flip(workflows.answer(bySignal, "pick", { choice: "Something else" })),
+          yield* Effect.flip(workflows.signal(address, { choice: "Something else" }, { id: "b" })),
+        ];
+        assert.include(refusals[0]!.message, `"Drop ${WITHHELD}" needs a reason`);
+        assert.include(refusals[2]!.message, "does not fit");
+        assert.notInclude(refusals.map((refusal) => refusal.message).join(), "planted");
+        yield* workflows.signal(address, { choice: choices[1]!, reason: "Old" }, { id: "c" });
+        yield* done(bySignal);
+
+        // Two choices read the same: neither is picked, and the full text still says which.
+        const unclear = yield* asked;
+        assert.strictEqual(choices[2], choices[3]);
+        const refused = yield* Effect.flip(
+          workflows.answer(unclear, "pick", { choice: choices[2]! }),
+        );
+        assert.include(refused.message, "read the same");
+        assert.strictEqual((yield* workflows.get(unclear)).run.status, "waiting");
+        yield* workflows.answer(unclear, "pick", { choice: REPLACE_OTHER });
+        yield* done(unclear);
+
+        // Sent before the question is asked, it is kept and read as told too.
+        const { runId: early } = yield* workflows.start("asking", {}, { idempotencyKey: "early" });
+        yield* workflows.waitFor(early, (run) => run.detail === "go");
+        const kept = yield* workflows.signal(
+          { runId: early, wait: "pick" },
+          { choice: choices[0]! },
+          { id: "early" },
+        );
+        assert.strictEqual(kept, "buffered");
+        yield* workflows.signal({ runId: early, wait: "go" }, null, { id: "early-go" });
+        yield* done(early);
+
+        assert.deepStrictEqual(received, [KEEP, DROP, REPLACE_OTHER, KEEP]);
+      }),
+    ),
+);
+
+it.effect("a stored value sent back with its secret withheld is refused, and stays as it was", () =>
+  withAutomation(
+    commenting(),
+    tracked().service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const rows = sql<{ readonly value_json: string }>`SELECT value_json FROM workflow_store`;
+      yield* workflows.storeSet("tracker", { key: SECRET, every: 5 });
+      const before = yield* rows;
+      const [read] = yield* workflows.stored("tracker");
+      const changed = { ...(read!.value as { readonly key: string }), every: 10 };
+      const refused = yield* Effect.flip(workflows.storeSet("tracker", changed));
+      assert.include(refused.message, "Nothing was saved");
+      const named = yield* Effect.flip(workflows.storeSet("tracker", { [changed.key]: 1 }));
+      assert.include(named.message, "Nothing was saved");
+      assert.deepStrictEqual(yield* rows, before);
+      yield* workflows.storeSet("tracker", { key: SECRET, every: 10 });
+      assert.notDeepEqual(yield* rows, before);
+    }),
+  ),
+);
+
+it.effect("a long reason is cut once its secrets are withheld, so no part of one is left", () => {
+  const tracker = tracked();
+  tracker.comments.failure = new WorkflowForgeError({
+    reason: `${"-".repeat(1_990)}${SECRET}`,
+    trouble: "disconnected",
+    service: "linear",
+  });
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      const failed = JSON.stringify(yield* workflows.get(runId));
+      assert.include(failed, "-".repeat(1_900));
+      assert.notInclude(failed, "plant");
+
+      const { runId: waiting } = yield* workflows.start(
+        "unreadable",
+        {},
+        { idempotencyKey: "unreadable" },
+      );
+      yield* workflows.signal({ runId: waiting, wait: "go" }, "no", { id: "unreadable" });
+      const reopened = yield* workflows.watch.pipe(
+        Stream.mapEffect(() => workflows.get(waiting)),
+        Stream.filter((run) => JSON.stringify(run).includes("waits again")),
+        Stream.take(1),
+        Stream.runCollect,
+      );
+      assert.include(JSON.stringify(reopened), "-".repeat(1_900));
+      assert.notInclude(JSON.stringify(reopened), "plant");
     }),
   );
 });

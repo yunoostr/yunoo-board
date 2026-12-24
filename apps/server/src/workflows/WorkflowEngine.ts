@@ -46,10 +46,12 @@ import {
   isMissedFixedTimeRun,
   nextScheduledRunAt,
 } from "../scheduledTasks/Schedule.ts";
+import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import { currentScheduleId } from "./triggers.ts";
 import { constantTimeEquals } from "../scheduledTasks/webhookVerification.ts";
 import {
   answerStamped,
+  choiceMeant,
   END_STEP,
   type EngineWorkflow,
   engineTag,
@@ -733,51 +735,51 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     }),
   );
   const hookStarts = new Map<string, ReadonlyArray<number>>();
-  const deliver: Workflows["Service"]["deliver"] = Effect.fn("Workflows.deliver")(
-    function* (delivery) {
-      const hook = hooks.find((candidate) => candidate.hookId === delivery.hookId);
-      // A wrong token reads the same as an unknown hook, so the URL does not say which exist.
-      const known =
-        hook !== undefined &&
-        (yield* constantTimeEquals(delivery.token, hook.token).pipe(
-          Effect.provideService(Digest.Digest, digest),
-          Effect.orElseSucceed(() => false),
-        ));
-      if (!known) return Option.none();
-      const authored = yield* Effect.try({
-        try: () => hook.trigger.key?.(delivery.request),
-        catch: (error) =>
-          new WorkflowInputError({
-            problem: `The key of hook ${hook.name} could not be read from the request: ${text(error)}`,
-          }),
-      });
-      // A sender's own delivery id is kept on its retry, so the retry is the same run.
-      const sent = DELIVERY_HEADERS.find((header) => delivery.request.headers[header]);
-      const key =
-        authored ??
-        (sent === undefined ? undefined : `${sent}:${delivery.request.headers[sent]}`) ??
-        delivery.deliveryId ??
-        (yield* random.uuidV4());
-      const idempotencyKey = `hook:${hook.hookId}:${key}`;
-      // A retry of a run that exists starts nothing, so it takes none of the minute.
-      if (!(yield* store.runSeen(hook.workflow, idempotencyKey))) {
-        const now = DateTime.toEpochMillis(yield* DateTime.now);
-        const recent = (hookStarts.get(hook.hookId) ?? []).filter((at) => now - at < 60_000);
-        if (recent.length >= HOOK_RUNS_PER_MINUTE) {
-          return yield* new WorkflowHookBusyError({ hook: hook.name });
-        }
-        hookStarts.set(hook.hookId, [...recent, now]);
+  /** Whoever called reads why it was refused, in words that can quote the run or its workflow. */
+  const refusalMasked = Effect.catchTags({
+    WorkflowInputError: ({ problem }: WorkflowInputError) =>
+      Effect.flatMap(secrets, (mask) =>
+        Effect.fail(new WorkflowInputError({ problem: mask.text(problem) })),
+      ),
+  });
+  const deliver: Workflows["Service"]["deliver"] = Effect.fn("Workflows.deliver")(function* (
+    delivery,
+  ) {
+    const hook = hooks.find((candidate) => candidate.hookId === delivery.hookId);
+    // A wrong token reads the same as an unknown hook, so the URL does not say which exist.
+    const known =
+      hook !== undefined &&
+      (yield* constantTimeEquals(delivery.token, hook.token).pipe(
+        Effect.provideService(Digest.Digest, digest),
+        Effect.orElseSucceed(() => false),
+      ));
+    if (!known) return Option.none();
+    const authored = yield* Effect.try({
+      try: () => hook.trigger.key?.(delivery.request),
+      catch: (error) =>
+        new WorkflowInputError({
+          problem: `The key of hook ${hook.name} could not be read from the request: ${text(error)}`,
+        }),
+    });
+    // A sender's own delivery id is kept on its retry, so the retry is the same run.
+    const sent = DELIVERY_HEADERS.find((header) => delivery.request.headers[header]);
+    const key =
+      authored ??
+      (sent === undefined ? undefined : `${sent}:${delivery.request.headers[sent]}`) ??
+      delivery.deliveryId ??
+      (yield* random.uuidV4());
+    const idempotencyKey = `hook:${hook.hookId}:${key}`;
+    // A retry of a run that exists starts nothing, so it takes none of the minute.
+    if (!(yield* store.runSeen(hook.workflow, idempotencyKey))) {
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const recent = (hookStarts.get(hook.hookId) ?? []).filter((at) => now - at < 60_000);
+      if (recent.length >= HOOK_RUNS_PER_MINUTE) {
+        return yield* new WorkflowHookBusyError({ hook: hook.name });
       }
-      return Option.some(yield* start(hook.workflow, delivery.request, { idempotencyKey }));
-    },
-    // The workflow's own code words it, and whoever called reads it.
-    Effect.catchTags({
-      WorkflowInputError: ({ problem }) =>
-        Effect.flatMap(secrets, (mask) =>
-          Effect.fail(new WorkflowInputError({ problem: mask.text(problem) })),
-        ),
-    }),
-  );
+      hookStarts.set(hook.hookId, [...recent, now]);
+    }
+    return Option.some(yield* start(hook.workflow, delivery.request, { idempotencyKey }));
+  }, refusalMasked);
 
   // A place given to a queued step wakes its wait. A place given back to a resumed run, once it
   // has all it gave up, resumes it, apart from whatever handed the place out.
@@ -1231,6 +1233,18 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     );
     return answer === undefined ? undefined : { expired: false, value: answer };
   };
+  /** `value` as `wait` offered it, or the refusal of a choice it cannot tell from another. */
+  const meantFor = Effect.fnUntraced(function* (
+    wait: { readonly name: string; readonly request_json: string | null },
+    value: Schema.Json,
+  ) {
+    if (wait.request_json === null) return value;
+    const meant = choiceMeant(yield* secrets, WorkflowStore.jsonValue(wait.request_json), value);
+    if (meant !== undefined) return meant;
+    return yield* new WorkflowInputError({
+      problem: `Several choices of ${wait.name} read the same, because a secret is withheld in them. Answer with the full text of the choice, or withdraw the question.`,
+    });
+  });
   const notForQueue = (name: string) =>
     new WorkflowInputError({
       problem: `${name} waits for a place in a pool, and only the pool lets it in.`,
@@ -1244,8 +1258,6 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   ): Effect.fn.Return<"delivered" | "buffered" | "already_delivered", WorkflowInputError> {
     // A sender's retry of a signal that already woke a wait is not a second signal.
     if (yield* store.signalSeen(options.id)) return "already_delivered" as const;
-    const valueJson = WorkflowStore.jsonText(value);
-    const woke = { expired: false, value };
     // Who sent it and when it came, said once here and by no one else, however it is delivered.
     // A retry of a signal that is still kept is that signal: its first arrival says both.
     const arrived: WorkflowStore.SignalSender = {
@@ -1263,19 +1275,17 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       if (!grant && (yield* store.queuesForPlace(wait.run_id, wait.name))) {
         return yield* notForQueue(wait.name);
       }
-      const answered = yield* answerOf(wait, value, sender);
+      const meant = yield* meantFor(wait, value);
+      const woke = (yield* answerOf(wait, meant, sender)) ?? { expired: false, value: meant };
       const schema = WorkflowStore.jsonValue(wait.schema_json) as Record<string, Schema.Json>;
-      const checked = yield* checkOutput(
-        schema,
-        answered === undefined ? valueJson : WorkflowStore.jsonText(answered.value),
-      );
+      const checked = yield* checkOutput(schema, WorkflowStore.jsonText(woke.value));
       if (Result.isFailure(checked)) {
         return yield* new WorkflowInputError({
           problem: `The value does not fit what ${wait.name} waits for. ${rejectionText(checked.failure)}`,
         });
       }
-      if (yield* store.waitSignalled(wait.run_id, wait.name, answered ?? woke, options.id)) {
-        yield* wake(wait, answered ?? woke);
+      if (yield* store.waitSignalled(wait.run_id, wait.name, woke, options.id)) {
+        yield* wake(wait, woke);
         return "delivered" as const;
       }
       // Refused for its id: the same signal, sent again at once, woke a wait.
@@ -1290,7 +1300,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         ? DateTime.formatIso(now)
         : "9999-12-31T23:59:59.999Z";
     if (yield* store.signalSeen(options.id)) return "already_delivered" as const;
-    yield* store.mailPut({ signalId: options.id, address, valueJson, expiresAt, sender });
+    yield* store.mailPut({
+      signalId: options.id,
+      address,
+      valueJson: WorkflowStore.jsonText(value),
+      expiresAt,
+      sender,
+    });
     // A copy the same signal kept first, while this one looked for a wait, is the one that stays.
     sender = (yield* store.mailSender(options.id)) ?? sender;
     // The wait may have opened and looked for mail between the look above and this write.
@@ -1304,7 +1320,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       }
       const schema = WorkflowStore.jsonValue(late.schema_json) as Record<string, Schema.Json>;
       // Kept for a wait it fits; this one, the oldest on the channel, is not it.
-      const answered = stamped(late, value, sender) ?? woke;
+      const meant = yield* meantFor(late, value).pipe(
+        Effect.tapError(() => store.mailDelete(options.id)),
+      );
+      const answered = stamped(late, meant, sender) ?? { expired: false, value: meant };
       if (Result.isFailure(yield* checkOutput(schema, WorkflowStore.jsonText(answered.value)))) {
         return "buffered" as const;
       }
@@ -1319,16 +1338,18 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       return yield* new WorkflowInputError({ problem: "Buffered signal expired or was removed." });
     }
   });
-  const signal: Workflows["Service"]["signal"] = Effect.fn("Workflows.signal")(
-    function* (address, value, options) {
-      // A step queued for a place goes in when the pool gives it one, never on a signal. Refused
-      // here too, so a signal to a queue step that is done is not kept for nothing.
-      if ("wait" in address && (yield* store.queuesForPlace(address.runId, address.wait))) {
-        return yield* notForQueue(address.wait);
-      }
-      return yield* signalWait(address, value, options);
-    },
-  );
+  const signal: Workflows["Service"]["signal"] = Effect.fn("Workflows.signal")(function* (
+    address,
+    value,
+    options,
+  ) {
+    // A step queued for a place goes in when the pool gives it one, never on a signal. Refused
+    // here too, so a signal to a queue step that is done is not kept for nothing.
+    if ("wait" in address && (yield* store.queuesForPlace(address.runId, address.wait))) {
+      return yield* notForQueue(address.wait);
+    }
+    return yield* signalWait(address, value, options);
+  }, refusalMasked);
   const answer: Workflows["Service"]["answer"] = Effect.fn("Workflows.answer")(
     function* (runId, name, value, answeredBy) {
       const wait = yield* store.waitAt({ runId, wait: name });
@@ -1685,6 +1706,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       }));
     }),
     storeSet: Effect.fn("Workflows.storeSet")(function* (key, value) {
+      // Read with its secrets withheld, a value sent back would replace them with the mark.
+      if (WorkflowStore.jsonText(value).includes(WITHHELD)) {
+        return yield* new WorkflowInputError({
+          problem: `The value has ${WITHHELD} in it, which stands for a secret this server does not show. Nothing was saved. Put the real text there, then set the value again.`,
+        });
+      }
       yield* keyValues.set(key, WorkflowStore.jsonText(value));
     }),
     storeDelete: Effect.fn("Workflows.storeDelete")(function* (key) {

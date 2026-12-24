@@ -38,6 +38,7 @@ import {
   unavailable,
   WorkflowForge,
 } from "./WorkflowForge.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { subjectSet } from "./runReferences.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
@@ -87,6 +88,8 @@ export class RunContext extends Context.Service<
     readonly names: Set<string>;
     /** What the code of the step `name` may use. */
     readonly forStep: (name: string) => Context.Context<InStep>;
+    /** Withholds the secrets the server holds now, before a text of the run is cut. */
+    readonly secrets: Effect.Effect<KnownSecrets.Mask>;
     /** The steps running now, which a cancelled run's cleanup waits for. */
     readonly inFlight: InFlight;
     /** Have the engine see the agent turn behind the open wait `wait` through, and wake it. */
@@ -146,7 +149,8 @@ export const claim = (name: string, internal = false) =>
 /** An error as one line for a person, with what caused it when the error only wraps something. */
 export const text = (error: unknown): string => WorkflowStore.detailCut(wholeText(error));
 
-const wholeText = (error: unknown): string => {
+/** `text` in full, for whoever withholds the secrets in it before cutting it. */
+export const wholeText = (error: unknown): string => {
   if (typeof error === "string") return error;
   if (typeof error !== "object" || error === null) return String(error);
   // Also an error that came back from the journal, which is its fields and no longer an Error.
@@ -563,6 +567,31 @@ export const answerStamped = (
   };
 };
 
+/**
+ * `value` with its choice as `request` offers it. A client is told a choice with its secrets
+ * withheld, and answers with that. Undefined when several choices read the same once told: which one
+ * was meant is not for the server to pick.
+ */
+export const choiceMeant = (
+  mask: KnownSecrets.Mask,
+  request: Schema.Json,
+  value: Schema.Json,
+): Schema.Json | undefined => {
+  if (!Predicate.isObject(request) || !Predicate.isObject(value)) return value;
+  const { choices } = request;
+  const { choice } = value;
+  if (typeof choice !== "string" || !Array.isArray(choices)) return value;
+  const meant = new Set(
+    choices.filter(
+      (each): each is string =>
+        typeof each === "string" && (each === choice || mask.text(each) === choice),
+    ),
+  );
+  const [only] = meant;
+  if (meant.size > 1) return undefined;
+  return only === undefined ? value : { ...value, choice: only };
+};
+
 const sameAddress = (left: WorkflowStore.SignalAddress, right: WorkflowStore.SignalAddress) =>
   "runId" in left
     ? "runId" in right && left.runId === right.runId && left.wait === right.wait
@@ -597,16 +626,22 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
     while (true) {
       const early = yield* run.store.mailNext(addresses, passed);
       if (early === undefined) return;
-      const sent = WorkflowStore.jsonValue(early.valueJson);
+      const sent = choiceMeant(
+        yield* run.secrets,
+        options.request ?? null,
+        WorkflowStore.jsonValue(early.valueJson),
+      );
       // An answer is its sender's as the server recorded on receiving it. One kept before signals
       // kept that has no name, and its time is this one.
       const value =
-        answerStamped(
-          question,
-          sent,
-          early.sender ?? { answeredAt: DateTime.formatIso(yield* DateTime.now) },
-        ) ?? sent;
-      if (Result.isFailure(yield* fits(value))) {
+        sent === undefined
+          ? undefined
+          : (answerStamped(
+              question,
+              sent,
+              early.sender ?? { answeredAt: DateTime.formatIso(yield* DateTime.now) },
+            ) ?? sent);
+      if (value === undefined || Result.isFailure(yield* fits(value))) {
         // Kept when it went to a channel: another run, or another version, may read it.
         if (sameAddress(early.address, here)) yield* run.store.mailDelete(early.signalId);
         passed.add(early.signalId);
@@ -665,7 +700,7 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
     const woke = yield* DurableDeferred.await(wake);
     const value = woke.expired ? undefined : yield* fits(woke.value);
     if (value !== undefined && Result.isFailure(value)) {
-      const problem = `It was signalled with a value it cannot read, and waits again: ${text(value.failure)}`;
+      const problem = `It was signalled with a value it cannot read, and waits again: ${wholeText(value.failure)}`;
       wake = wakeOf(`${name}/again/${again}`);
       const token = yield* DurableDeferred.token(wake);
       const next = wake;
@@ -673,7 +708,7 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
         name: `wait/${name}/again/${again}`,
         execute: Effect.gen(function* () {
           yield* run.store.waitReopened(run.runId, name, token);
-          yield* run.store.stepDetail(run.runId, name, WorkflowStore.detailCut(problem));
+          yield* run.store.stepDetail(run.runId, name, problem);
           yield* deliverEarly(next, token);
         }),
       });
@@ -1151,6 +1186,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
       const keyValues = yield* KeyValues;
       const link = yield* EngineLink;
       const forge = Option.getOrElse(yield* Effect.serviceOption(WorkflowForge), () => unavailable);
+      const secrets = yield* KnownSecrets.mask;
       yield* Activity.make({
         name: "run/begin",
         execute: store.runStarted({
@@ -1225,6 +1261,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
             store,
             names: new Set(),
             forStep: (name) => forStep(store, keyValues, link, forge, runId, name),
+            secrets,
             inFlight: link.inFlight,
             watchTurn: Effect.fn("RunContext.watchTurn")(function* (wait: string) {
               if (link.current !== undefined) yield* link.current.watchTurn(runId, wait);

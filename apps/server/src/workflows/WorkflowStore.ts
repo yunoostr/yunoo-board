@@ -1747,9 +1747,10 @@ export const make = Effect.gen(function* () {
       `.pipe(Effect.orDie);
     }),
     stepDetail: Effect.fn("WorkflowStore.stepDetail")(function* (runId, name, detail) {
+      const shown = detailCut((yield* secrets).text(detail));
       yield* write(
         runId,
-        sql`UPDATE workflow_steps SET detail = ${detail} WHERE run_id = ${runId} AND name = ${name}`,
+        sql`UPDATE workflow_steps SET detail = ${shown} WHERE run_id = ${runId} AND name = ${name}`,
       );
     }),
     requests: sql<WaitRow>`
