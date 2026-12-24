@@ -850,6 +850,15 @@ export const automationProblems = (
           add("badAnswer", step.id, `"${named(step.id)}" asks for "${answer.key}" twice.`, field);
         }
         keys.add(answer.key);
+        // The step's result keeps `uses` for what the bot used.
+        if (answer.key === "uses") {
+          add(
+            "badAnswer",
+            step.id,
+            `"uses" is kept for what the bot used: name the answer otherwise.`,
+            field,
+          );
+        }
         if (answer.label.trim() === "") {
           add("badAnswer", step.id, `An answer of "${named(step.id)}" has no label.`, field);
         }
