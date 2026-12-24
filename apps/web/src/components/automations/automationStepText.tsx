@@ -113,8 +113,8 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
   const trigger = (value: AutomationTrigger | null): StepText => {
     if (value === null) {
       return {
-        name: gt`Choose what starts it`,
-        line: gt`Nothing starts it yet`,
+        name: gt`Start`,
+        line: gt`Not chosen yet`,
         ...plain(PlayIcon),
       };
     }

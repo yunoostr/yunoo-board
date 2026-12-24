@@ -8,7 +8,18 @@ export type SaveOutcome =
   | { readonly kind: "failed" };
 
 /** How long a save may go unanswered before it counts as failed. */
-const ANSWER_WITHIN_MS = 15_000;
+export const ANSWER_WITHIN_MS: number = 15_000;
+
+/** What `answer` gives, or `late` once `ms` went by without it: a page never waits for good. */
+export const answeredWithin = <A>(answer: Promise<A>, ms: number, late: A): Promise<A> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    answer,
+    new Promise<A>((resolve) => {
+      timer = setTimeout(() => resolve(late), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+};
 
 /** The saves of each draft, by machine and automation: they outlast the editor that made them. */
 const queues = new Map<string, Promise<void>>();
@@ -44,17 +55,12 @@ export function draftSaver(
   /** What was sent without an answer in time: the server may have taken it after all. */
   let unanswered: AutomationGraph | null = null;
   /** A send that waits no longer than `answerWithinMs`, and counts as failed past it. */
-  const sendInTime = async (graph: AutomationGraph) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const outcome = await Promise.race([
+  const sendInTime = (graph: AutomationGraph) =>
+    answeredWithin<SaveOutcome>(
       send(graph, revision).catch((): SaveOutcome => ({ kind: "failed" })),
-      new Promise<SaveOutcome>((resolve) => {
-        timer = setTimeout(() => resolve({ kind: "failed" }), answerWithinMs);
-      }),
-    ]);
-    clearTimeout(timer);
-    return outcome;
-  };
+      answerWithinMs,
+      { kind: "failed" },
+    );
   return {
     /** Resolves once this graph is saved, or once it is known it could not be. */
     save: (graph: AutomationGraph): Promise<"saved" | "conflict" | "failed"> => {

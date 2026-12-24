@@ -490,4 +490,35 @@ describe("Linear and GitHub", () => {
     assert.deepStrictEqual(fromJson(toJson(newer)), newer);
     assert.deepStrictEqual(codes(newer, true), ["unsupported:trigger:change"]);
   });
+
+  it("refuses a step on the item that started the run when the trigger brings none of its kind", () => {
+    const step = {
+      id: "ask",
+      title: "",
+      type: "issue",
+      action: "comment",
+      project: "atelier",
+      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      body: [{ text: "?" }],
+    } as const;
+    const graphOf = (trigger: AutomationGraph["trigger"]): AutomationGraph => ({
+      trigger,
+      steps: [step],
+      links: [{ from: "trigger", to: "ask" }],
+    });
+    const onIssue = graphOf({ type: "issueOpened", project: "atelier" });
+    assert.deepStrictEqual(automationProblems(onIssue, { publishing: true }), []);
+    for (const trigger of [
+      { type: "manual" },
+      { type: "time", time: "09:00", timeZone: "Europe/Paris" },
+      { type: "pullRequestOpened", project: "atelier" },
+    ] as const) {
+      assert.deepStrictEqual(
+        automationProblems(graphOf(trigger), { publishing: true }).map(
+          (problem) => `${problem.code}:${problem.step}:${problem.detail ?? ""}`,
+        ),
+        ["triggerGivesNoItem:ask:issue"],
+      );
+    }
+  });
 });
