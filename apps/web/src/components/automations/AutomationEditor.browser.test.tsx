@@ -2,6 +2,7 @@ import {
   type Automation,
   AutomationConflictError,
   AutomationGraphError,
+  AutomationPausedError,
   type AutomationProblem,
   type AutomationGraph,
   type AutomationListResult,
@@ -160,6 +161,14 @@ vi.mock("~/state/use-atom-command", () => ({
         return AsyncResult.success(automation());
       }
       if (command.label.endsWith(":run-now")) {
+        if (!server.enabled) {
+          return AsyncResult.failure(
+            Cause.fail(new AutomationPausedError({ id: AutomationId.make(call.input.id) })),
+          );
+        }
+        if (call.input.version !== server.version) {
+          return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "version" })));
+        }
         server.ran.push(call.input.item);
         await server.runHeld;
         return AsyncResult.success({});
@@ -979,6 +988,7 @@ it("does it for real on the issue tried, after naming it and each write", async 
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
   server.published = server.graph;
   server.version = 1;
+  server.enabled = true;
   server.trial = twoIssues;
   using host = confirmHost(true);
   await using screen = await render(editor());
@@ -1007,6 +1017,7 @@ it("does it for real once on a double click, and stays off while it sends", asyn
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
   server.published = server.graph;
   server.version = 1;
+  server.enabled = true;
   server.trial = twoIssues;
   const slow = Promise.withResolvers<void>();
   server.runHeld = slow.promise;
@@ -1018,4 +1029,61 @@ it("does it for real once on a double click, and stays off while it sends", asyn
   slow.resolve();
   await vi.waitFor(() => expect(server.ran).toHaveLength(1));
   expect(host.asked).toHaveLength(1);
+});
+
+it("does nothing for real while paused, and says so", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.trial = twoIssues;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await expect
+    .element(screen.getByText("It is paused: turn it on, then do it for real."))
+    .toBeVisible();
+  expect(host.asked).toEqual([]);
+  expect(server.ran).toEqual([]);
+});
+
+it("does nothing for real while a step is still to set up, and says so", async () => {
+  freshServer();
+  server.graph = onIssue([
+    { id: "file", title: "", type: "issue", project: "p" } as AutomationGraph["steps"][number],
+  ]);
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = twoIssues;
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await expect
+    .element(screen.getByText("A step is still to set up: nothing was run."))
+    .toBeVisible();
+  expect(server.ran).toEqual([]);
+});
+
+it("does nothing for real once another window published again, and says so", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = twoIssues;
+  using _host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  server.version = 2;
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await expect
+    .element(
+      screen.getByText(
+        "It was published again in another window: nothing was written. Reload it, then try again.",
+      ),
+    )
+    .toBeVisible();
+  expect(server.ran).toEqual([]);
 });

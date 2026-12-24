@@ -11,7 +11,10 @@ import {
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -1283,6 +1286,71 @@ it.effect("refuses an issue of another team than the project's, for a try and fo
         const refused = yield* Effect.flip(runs.runNow({ id, item: foreign.url }, "test"));
         assert.strictEqual(refused._tag, "AutomationRunError");
         assert.lengthOf(tracker.issueComments.get(foreign.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("for real after another window published again, is a conflict and writes nothing", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ ref: { step: "trigger", path: ["url"] } }])],
+      links: [{ from: "trigger", to: "say" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        // The person saw version 1; another window publishes version 2.
+        const automations = yield* Automations.Automations;
+        const draft = yield* automations.find({ id });
+        yield* automations.publish({ id, baseVersion: 1, revision: draft.draft.revision });
+        const refused = yield* Effect.flip(
+          runs.runNow({ id, item: shown.url, version: 1 }, "test"),
+        );
+        assert.strictEqual(refused._tag, "AutomationConflictError");
+        assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("for real, a slow read of the item holds up no deletion of the automation", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const gate = yield* Deferred.make<void>();
+    const slow = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...tracker.service.issues,
+        read: (address) =>
+          Effect.andThen(Deferred.await(gate), tracker.service.issues.read(address)),
+      },
+    });
+    const { boot, storage } = yield* harness(slow);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ ref: { step: "trigger", path: ["url"] } }])],
+      links: [{ from: "trigger", to: "say" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const running = yield* Effect.forkChild(runs.runNow({ id, item: shown.url }, "test"));
+        // The read waits on the tracker; the deletion does not wait on the read.
+        yield* runs.delete({ id });
+        yield* Deferred.succeed(gate, undefined);
+        const ended = yield* Fiber.await(running);
+        assert.isTrue(Exit.isFailure(ended));
+        assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

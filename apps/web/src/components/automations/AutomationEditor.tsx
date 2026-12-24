@@ -8,6 +8,7 @@ import {
   AutomationConflictError,
   type AutomationGraph,
   AutomationGraphError,
+  AutomationPausedError,
   AutomationRunError,
   type AutomationProblem,
   automationProblems,
@@ -76,6 +77,7 @@ const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const isRunError = Schema.is(AutomationRunError);
+const isPaused = Schema.is(AutomationPausedError);
 const HISTORY_KEPT = 100;
 const ISSUE_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_ISSUE_ACTIONS);
 const PULL_REQUEST_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_PULL_REQUEST_ACTIONS);
@@ -510,6 +512,15 @@ function Editor(props: {
   };
   const runForRealOnce = async () => {
     if (trial === null) return;
+    if (!published.enabled) {
+      return setError(gt`It is paused: turn it on, then do it for real.`);
+    }
+    // An issue or pull request step with no action chosen yet is still to set up.
+    const unset = graph.steps.some(
+      (step) =>
+        (step.type === "issue" || step.type === "pullRequest") && (step.action ?? "") === "",
+    );
+    if (unset) return setError(gt`A step is still to set up: nothing was run.`);
     // A step this version cannot do could write anything: nothing runs.
     const unknown = graph.steps.some(
       (step) =>
@@ -522,11 +533,14 @@ function Editor(props: {
         gt`A step of this automation is one this version cannot do: nothing was run.`,
       );
     }
+    let version = published.version;
     if (differs) {
       const applyFirst = await (requestConfirmDialog(
         gt`The canvas shown does not run yet. Apply the changes, then do it for real?`,
       ) ?? Promise.resolve(false));
-      if (!applyFirst || !(await apply(false))) return;
+      if (!applyFirst) return;
+      version = await apply(false);
+      if (version === null) return;
     }
     const writes = trial.steps.flatMap((tried) => {
       const step = graph.steps.find((each) => each.id === tried.step);
@@ -554,14 +568,22 @@ function Editor(props: {
     if (!confirmed) return;
     const result = await runNow({
       environmentId,
-      input: { id, ...(trial.url === undefined ? {} : { item: trial.url }) },
+      input: {
+        id,
+        ...(version === null ? {} : { version }),
+        ...(trial.url === undefined ? {} : { item: trial.url }),
+      },
     });
     if (result._tag === "Success") return setTrial(null);
     const failure = squashAtomCommandFailure(result);
     setError(
       isRunError(failure) && failure.problem.includes("no longer suits")
         ? gt`${{ item: trial.on ?? "" }} no longer suits what starts it: nothing was written.`
-        : gt`It could not be run.`,
+        : isConflict(failure)
+          ? gt`It was published again in another window: nothing was written. Reload it, then try again.`
+          : isPaused(failure)
+            ? gt`It is paused: turn it on, then do it for real.`
+            : gt`It could not be run.`,
     );
   };
   /** Asks first, saying which run it stops, then goes back to the list. */
@@ -657,13 +679,14 @@ function Editor(props: {
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
   /** Publishes what is on screen; true once what runs is exactly that. */
-  const apply = async (enable: boolean): Promise<boolean> => {
-    if (busy) return false;
+  /** Publishes what is on screen; the version it published, or null when it did not. */
+  const apply = async (enable: boolean): Promise<number | null> => {
+    if (busy) return null;
     setBusy(true);
     // After the save going on, and this graph's own: what is published is what is on screen.
     if ((await saver.save(graph)) !== "saved") {
       setBusy(false);
-      return false;
+      return null;
     }
     const done = await publish({
       environmentId,
@@ -672,7 +695,7 @@ function Editor(props: {
     if (done._tag !== "Success") {
       setBusy(false);
       failed(done);
-      return false;
+      return null;
     }
     let now = done.value;
     if (enable && !now.enabled) {
@@ -685,10 +708,10 @@ function Editor(props: {
     if (!sameGraph(now.published, graph)) {
       saver.block();
       setConflict(true);
-      return false;
+      return null;
     }
     setError(null);
-    return true;
+    return now.publishedVersion;
   };
   const toggle = async () => {
     const result = await setEnabled({ environmentId, input: { id, enabled: !published.enabled } });

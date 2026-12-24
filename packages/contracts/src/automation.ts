@@ -959,6 +959,8 @@ export const AutomationRunNowInput = Schema.Struct({
    * and refused if it no longer suits what starts the automation. Absent for a trigger with none.
    */
   item: Schema.optionalKey(Schema.String),
+  /** The published version the person saw: another one published meanwhile is a conflict. */
+  version: Schema.optionalKey(Schema.Number),
 });
 export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;
 

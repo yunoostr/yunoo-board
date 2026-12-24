@@ -2,6 +2,7 @@ import {
   type Automation,
   type AutomationAnswerInput,
   AutomationAnswerClosedError,
+  AutomationConflictError,
   type AutomationDeleteInput,
   type AutomationDeleteResult,
   AutomationGraphError,
@@ -1210,11 +1211,38 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /** A run of the published version now, unless what goes on says otherwise. */
-  const runNowLocked = Effect.fnUntraced(function* (input: AutomationRunNowInput, by: string) {
+  /** On, and still the version the person saw: published again meanwhile, it is a conflict. */
+  const runnable = Effect.fnUntraced(function* (input: AutomationRunNowInput) {
     const automation = yield* automations.find(input);
     if (!automation.enabled || automation.publishedVersion === null) {
       return yield* new AutomationPausedError({ id: input.id });
     }
+    if (input.version !== undefined && input.version !== automation.publishedVersion) {
+      return yield* new AutomationConflictError({ what: "version" });
+    }
+    return { automation, version: automation.publishedVersion };
+  });
+
+  /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
+  const itemToRun = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, item?: string) {
+    if (kindOf(trigger) === null) return null;
+    if (item === undefined) {
+      return yield* new AutomationRunError({
+        problem: "Choose the issue or pull request to run it on.",
+      });
+    }
+    return yield* itemAt(trigger, item).pipe(
+      Effect.provideService(WorkflowForge, forge),
+      Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+    );
+  });
+
+  const runNowLocked = Effect.fnUntraced(function* (
+    input: AutomationRunNowInput,
+    by: string,
+    fired: { readonly [key: string]: Schema.Json } | null,
+  ) {
+    const { automation, version } = yield* runnable(input);
     // By hand as by any trigger: a run going on can turn it down, and says why.
     const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
     if (refused !== null) {
@@ -1228,32 +1256,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // On an issue or a pull request, the one a try showed, read again now: it runs only if it
     // still suits what starts the automation, so what was shown is what is written.
     const trigger = (automation.published ?? automation.draft.graph).trigger;
-    const payload =
-      kindOf(trigger) === null
-        ? { trigger: { startedBy: by, startedAt: yield* nowIso } }
-        : yield* Effect.gen(function* () {
-            if (input.item === undefined) {
-              return yield* new AutomationRunError({
-                problem: "Choose the issue or pull request to run it on.",
-              });
-            }
-            const fired = yield* itemAt(trigger, input.item).pipe(
-              Effect.provideService(WorkflowForge, forge),
-              Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
-            );
-            if (fired === null) {
-              return yield* new AutomationRunError({
-                problem: "It no longer suits what starts the automation, so nothing was written.",
-              });
-            }
-            return fired;
-          });
+    if (kindOf(trigger) !== null && (fired === null || !suits(trigger, fired))) {
+      return yield* new AutomationRunError({
+        problem: "It no longer suits what starts the automation, so nothing was written.",
+      });
+    }
+    const payload = fired ?? { trigger: { startedBy: by, startedAt: yield* nowIso } };
     const key = `manual:${input.id}:${yield* random.uuidV4()}`;
     // Turned on or published a moment ago, the engine may still be taking the version in.
     return yield* workflows
       .start(Automations.workflowName(input.id), payload, {
         idempotencyKey: key,
-        version: automation.publishedVersion,
+        version,
       })
       .pipe(
         Effect.retry({
@@ -1268,7 +1282,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     input: AutomationRunNowInput,
     by: string,
   ) {
-    return yield* lockOf(input.id).withPermits(1)(runNowLocked(input, by));
+    const { automation } = yield* runnable(input);
+    const fired = yield* itemToRun(
+      (automation.published ?? automation.draft.graph).trigger,
+      input.item,
+    );
+    return yield* lockOf(input.id).withPermits(1)(runNowLocked(input, by, fired));
   });
 
   /** Stops the runs that are not over, then deletes the automation. */
