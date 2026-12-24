@@ -30,6 +30,7 @@ import {
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
   BOTS_WORK,
+  inBotsHome,
 } from "./scripts.ts";
 
 /** In the server's state folder: present while protection is on. */
@@ -218,12 +219,20 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 export const botInput = (
   env: Readonly<Record<string, string>>,
   files: ReadonlyArray<string> = [],
+  cwd?: string,
 ) =>
   [
     ...Object.entries(env).map(([name, value]) => `yunoo_env_${name}=${shellQuote(value)}`),
     ...files.map((value, index) => `yunoo_file_${index + 1}=${shellQuote(value)}`),
+    ...(cwd === undefined ? [] : [`yunoo_cwd=${shellQuote(cwd)}`]),
     "",
   ].join("\n");
+/**
+ * Where a bot's agent starts from: the owner can't enter a folder of the bots', so the spawn
+ * starts at `/` and the launch goes there as them (`cwd` for botInput).
+ */
+export const botSpawnCwd = (cwd: string | undefined) =>
+  cwd !== undefined && inBotsHome(cwd) ? { spawn: "/", cwd } : { spawn: cwd, cwd: undefined };
 const PASSED_AS_IS = new Set(["LANG", "LANGUAGE", "TERM", "COLORTERM", "TZ", "NO_COLOR"]);
 
 /** Whether the machine has the bots' account, whichever server it was made for. */

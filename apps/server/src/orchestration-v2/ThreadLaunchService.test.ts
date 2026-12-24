@@ -13,6 +13,7 @@ import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import { assert, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
+  BotId,
   ChatAttachmentId,
   ComposerContextId,
   type ChatAttachment,
@@ -51,6 +52,7 @@ import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
@@ -160,6 +162,8 @@ interface HarnessOptions {
     dispatch: ThreadManagement.ThreadManagementService["Service"]["dispatch"],
   ) => ReturnType<ThreadManagement.ThreadManagementService["Service"]["dispatch"]>;
   readonly isGitRepository?: CheckpointStore.CheckpointStore["Service"]["isGitRepository"];
+  /** Protection's account, when the test turns it on. */
+  readonly botAccount?: Layer.Layer<BotAccount.BotAccount>;
 }
 
 function makeHarness(options: HarnessOptions = {}) {
@@ -295,6 +299,7 @@ function makeHarness(options: HarnessOptions = {}) {
         ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer), Layer.provide(layerDatabase)),
         NodeServices.layer,
         IdAllocator.layer,
+        options.botAccount ?? Layer.empty,
         options.getLaunchSettings === undefined
           ? Layer.empty
           : Layer.mock(ServerSettings.ServerSettingsService)({
@@ -1170,6 +1175,48 @@ it.effect("renames a temporary branch with a configured prefix when generation s
     );
   }).pipe(Effect.provide(harness.layer));
 });
+
+it.effect(
+  "starts a protected bot's task in a worktree of the bots' copy, never the owner's",
+  () => {
+    const copy = "/var/lib/yunoo-bots/work/project-launch-test-abc.git";
+    const refreshed: Array<string> = [];
+    const added: Array<{ readonly copy: string; readonly path: string; readonly base: string }> =
+      [];
+    const harness = makeHarness({
+      botAccount: Layer.mock(BotAccount.BotAccount)({
+        isOn: Effect.succeed(true),
+        refreshCopy: ({ repository }) =>
+          Effect.sync(() => {
+            refreshed.push(repository);
+            return { path: copy };
+          }),
+        addWorktree: (input) => Effect.sync(() => void added.push(input)),
+      }),
+    });
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const launched = yield* launches.launch({
+        ...launchInput({
+          command: "bot-launch",
+          thread: "bot-thread",
+          message: "Fix the parser",
+          workspace: { type: "worktree", baseRef: "refs/heads/main", startFromOrigin: true },
+        }),
+        botId: BotId.make("bot-1"),
+      });
+      const projection = yield* preparationSettled(launched.threadId);
+      const tasks = "/var/lib/yunoo-bots/work/project-launch-test-abc-tasks/bot-thread";
+      assert.deepStrictEqual(refreshed, [project.workspaceRoot]);
+      assert.deepStrictEqual(
+        added.map(({ copy, path, base }) => ({ copy, path, base })),
+        [{ copy, path: tasks, base: "main" }],
+      );
+      assert.equal(harness.createWorktree.mock.calls.length, 0);
+      assert.equal(projection.thread.worktreePath, tasks);
+    }).pipe(Effect.provide(harness.layer));
+  },
+);
 
 function scheduledTaskInput(id: string, targetProjectId: ProjectId) {
   return {

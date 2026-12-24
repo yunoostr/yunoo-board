@@ -27,8 +27,9 @@ export const BOT_INPUT_FD = 5;
 
 /**
  * As the bots' account, from sudo: `$1` the run, `$2` systemd or plain, `$3` the PATH, `$4` the
- * variables the agent gets, valued on BOT_INPUT_FD; no terminal, no other variable. A systemd run
- * is a scope a stop empties; a plain one marks each process with the run's name.
+ * variables the agent gets, valued on BOT_INPUT_FD, as is `yunoo_cwd`, a folder of theirs the
+ * owner can't enter; no terminal, no other variable. A systemd run is a scope a stop empties; a
+ * plain one marks each process with the run's name.
  */
 export const BOT_LAUNCH_SCRIPT = `umask 002
 run="$1"
@@ -36,6 +37,7 @@ mode="$2"
 PATH="$3"
 names="$4"
 shift 4
+yunoo_cwd=""
 if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
   eval "$(cat <&${BOT_INPUT_FD})"
   exec ${BOT_INPUT_FD}<&-
@@ -43,6 +45,9 @@ fi
 if ( : </dev/tty ) 2>/dev/null; then
   echo "A bot's agent can't start with a terminal." >&2
   exit 1
+fi
+if [ -n "$yunoo_cwd" ]; then
+  cd "$yunoo_cwd" || exit 1
 fi
 files="$HOME/${RUNS_DIR}/$run"
 mark="${BOT_FILE_ARG}$run:"
