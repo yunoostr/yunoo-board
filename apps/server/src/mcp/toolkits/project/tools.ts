@@ -175,7 +175,7 @@ const ThreadLaunchTool = Tool.make("yunoo_thread_launch", {
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
     /** Set by a linked environment for a step it gives to a bot of this one; ignored otherwise. */
-    botId: Schema.optional(BotId),
+    botId: Schema.optional(BotId).annotateKey({ unadvertised: true }),
   }),
   success: Schema.Struct({
     threadId: ThreadId,

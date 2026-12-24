@@ -665,7 +665,9 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
    * Set by a linked environment that lost the reply to its launch: the thread is the one that
    * launch's `clientRequestId` made, whatever `threadId` says; ignored otherwise.
    */
-  launchRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+  launchRequestId: Schema.optional(OrchestratorMcpClientRequestId).annotateKey({
+    unadvertised: true,
+  }),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadInterruptInput.Type;

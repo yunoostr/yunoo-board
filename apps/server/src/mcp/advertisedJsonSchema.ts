@@ -7,6 +7,8 @@ declare module "effect/Schema" {
     interface Annotations {
       /** On an optional tool parameter: `null` means something other than omitting it, so advertise it. */
       readonly advertiseNull?: boolean | undefined;
+      /** On an optional tool parameter only yunoo itself sends: agents are not shown it. */
+      readonly unadvertised?: boolean | undefined;
     }
   }
 }
@@ -149,14 +151,23 @@ const compact = (
  */
 export const advertisedJsonSchema = (tool: Tool.Any) => {
   const parameters = tool.parametersSchema.ast;
-  const keepsNull = new Set(
-    SchemaAST.isObjects(parameters)
-      ? parameters.propertySignatures
-          .filter((property) => property.type.context?.annotations?.advertiseNull === true)
-          .map((property) => String(property.name))
-      : [],
-  );
-  return compact(Tool.getJsonSchema(tool), false, keepsNull) as ReturnType<
+  const annotated = (name: "advertiseNull" | "unadvertised") =>
+    new Set(
+      SchemaAST.isObjects(parameters)
+        ? parameters.propertySignatures
+            .filter((property) => property.type.context?.annotations?.[name] === true)
+            .map((property) => String(property.name))
+        : [],
+    );
+  const schema = compact(Tool.getJsonSchema(tool), false, annotated("advertiseNull")) as ReturnType<
     typeof Tool.getJsonSchema
   >;
+  const unadvertised = annotated("unadvertised");
+  if (unadvertised.size === 0 || schema.properties === undefined) return schema;
+  return {
+    ...schema,
+    properties: Object.fromEntries(
+      Object.entries(schema.properties).filter(([name]) => !unadvertised.has(name)),
+    ),
+  };
 };
