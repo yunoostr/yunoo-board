@@ -666,7 +666,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       WHERE pool = ${Automations.workflowName(id)} AND state = 'queued'
     `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
 
-  /** The runs that did nothing yet: queued, or stored before the engine took them. */
+  /** The runs that did nothing yet. One of them can begin any time: only `stopRuns` ends it safely. */
   const runsNotBegun = (id: AutomationId) =>
     sql`
       SELECT r.run_id AS "runId" FROM workflow_runs r
@@ -679,7 +679,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         )
     `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
 
-  /** Paused, it starts nothing more: these runs are stopped, and say so. */
+  /** Paused, it starts nothing more: those of these runs still queued are stopped, and say so. */
   const stopRuns = Effect.fn("AutomationRuns.stopRuns")(function* (
     id: AutomationId,
     waiting: ReadonlyArray<typeof RunRow.Type>,
@@ -690,13 +690,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     yield* Effect.forEach(
       waiting,
       ({ runId }) =>
-        workflows.cancel(runId, "The automation was paused before this run started.").pipe(
+        workflows.cancelQueued(runId, "The automation was paused before this run started.").pipe(
           // Publishing stops the engine, which can cut a cancel short: the next one takes it.
           Effect.sandbox,
           Effect.retry({ times: 32, schedule: Schedule.spaced("250 millis") }),
-          Effect.andThen(noted(id, "cancelled", "Paused before it started.")),
+          Effect.matchCauseEffect({
+            // One that began since it was listed goes to its end, as any other.
+            onSuccess: (stopped) =>
+              stopped ? noted(id, "cancelled", "Paused before it started.") : Effect.void,
+            onFailure: (cause) =>
+              Effect.andThen(
+                Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+                noted(
+                  id,
+                  "failed",
+                  "A run that was waiting could not be stopped, so it may still run.",
+                ),
+              ),
+          }),
           Effect.catchCause((cause) =>
-            Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+            Effect.logWarning("What a pause did to a waiting run was not noted", cause),
           ),
         ),
       // Together, so none takes the place of the one before it.

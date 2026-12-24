@@ -770,6 +770,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     cancel: Effect.fn("Workflows.cancel")(function* (...input) {
       return yield* (yield* current).cancel(...input);
     }),
+    cancelQueued: Effect.fn("Workflows.cancelQueued")(function* (...input) {
+      return yield* (yield* current).cancelQueued(...input);
+    }),
     withdraw: Effect.fn("Workflows.withdraw")(function* (...input) {
       return yield* (yield* current).withdraw(...input);
     }),
@@ -1044,6 +1047,9 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     }),
     cancel: Effect.fn("Workflows.cancel")(function* (...input) {
       return yield* (yield* current).cancel(...input);
+    }),
+    cancelQueued: Effect.fn("Workflows.cancelQueued")(function* (...input) {
+      return yield* (yield* current).cancelQueued(...input);
     }),
     withdraw: Effect.fn("Workflows.withdraw")(function* (...input) {
       return yield* (yield* current).withdraw(...input);

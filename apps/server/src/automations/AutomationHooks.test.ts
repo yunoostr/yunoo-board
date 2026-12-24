@@ -106,11 +106,11 @@ const setup = Effect.fnUntraced(function* () {
               }
               return { runId: start.idempotencyKey };
             }),
-          cancel: (runId) =>
+          cancelQueued: (runId) =>
             Effect.suspend(() => {
               if (engine.cancelsCutShort-- > 0) return Effect.die(new Error("The engine stopped."));
               cancelled.push(runId);
-              return Effect.asVoid(endRuns).pipe(Effect.orDie);
+              return Effect.as(endRuns, true).pipe(Effect.orDie);
             }),
         }),
       ),
@@ -809,6 +809,24 @@ describe("AutomationHooks", () => {
         assert.lengthOf(cancelled, 0);
         yield* runs.setEnabled({ id, enabled: false });
         assert.lengthOf(cancelled, 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("says when a pause could not stop a run that was waiting", () =>
+    Effect.gen(function* () {
+      const { cancelled, engine, server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live();
+        engine.runsGoOn = true;
+        yield* send(id);
+        engine.cancelsCutShort = Infinity;
+        const pausing = yield* Effect.forkChild(runs.setEnabled({ id, enabled: false }));
+        yield* TestClock.adjust("30 seconds");
+        assert.isFalse((yield* Fiber.join(pausing)).enabled);
+        assert.lengthOf(cancelled, 0);
+        assert.deepStrictEqual(yield* history(id), [{ kind: "failed", count: 1 }]);
       }).pipe(Effect.provide(server()));
     }),
   );

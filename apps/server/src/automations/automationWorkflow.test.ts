@@ -502,6 +502,44 @@ it.effect("paused, an automation stops the runs its engine has not queued yet", 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("paused, an automation that waits for no run cuts none of those under way", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith({
+      trigger: { type: "manual" },
+      steps: [
+        { id: "tell", title: "", type: "notify", message: text("Parti") },
+        { id: "ok", title: "", type: "approval", question: text("On y va ?") },
+      ],
+      links: [
+        { from: "trigger", to: "tell" },
+        { from: "tell", to: "ok" },
+      ],
+      whileRunning: "parallel",
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const under = yield* Effect.forEach(Array.from({ length: 8 }), () =>
+          runs.runNow({ id }, "test"),
+        );
+        yield* runs.setEnabled({ id, enabled: false });
+        for (const { runId } of under) {
+          const run = yield* workflows.waitFor(
+            runId,
+            (now) => now.detail === "ok" || now.endedAt !== null,
+          );
+          assert.strictEqual(run.status, "waiting");
+        }
+        assert.lengthOf(messages(yield* inboxWhen(() => true)), 8);
+        const sql = yield* SqlClient.SqlClient;
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_events`, 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a start by hand follows what a run going on says, and says why it is turned down", () =>
   Effect.gen(function* () {
     const { boot, storage } = yield* harness();
