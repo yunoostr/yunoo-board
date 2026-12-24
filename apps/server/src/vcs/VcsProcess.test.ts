@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, describe, expect, it } from "@effect/vitest";
+import { assert, expect, it } from "@effect/vitest";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -39,6 +39,8 @@ const baseInput = {
   args: ["status", "--short"],
   cwd: "/workspace",
 } satisfies VcsProcess.VcsProcessInput;
+// No real disk: deciding a folder's account then takes no time a test clock could race.
+const instantFolders = Effect.provide(Layer.merge(FileSystem.layerNoop({}), Path.layer));
 
 const captureProcessResult = (
   result: Effect.Effect<ProcessRunner.ProcessRunOutput, ProcessRunner.ProcessRunError>,
@@ -52,7 +54,7 @@ const captureProcessResult = (
     Effect.flip,
   );
 
-describe("VcsProcess.run", () => {
+it.layer(NodeServices.layer)("VcsProcess.run", (it) => {
   it.effect("explains a locked Git index and allows restore after the lock is released", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -154,6 +156,7 @@ describe("VcsProcess.run", () => {
     Effect.gen(function* () {
       let attempts = 0;
       const service = yield* VcsProcess.make.pipe(
+        instantFolders,
         Effect.provideService(
           ProcessRunner.ProcessRunner,
           ProcessRunner.ProcessRunner.of({
@@ -371,6 +374,7 @@ describe("VcsProcess.run", () => {
     Effect.gen(function* () {
       const gate = yield* Deferred.make<void>();
       const service = yield* VcsProcess.make.pipe(
+        instantFolders,
         Effect.provideService(
           ProcessRunner.ProcessRunner,
           ProcessRunner.ProcessRunner.of({

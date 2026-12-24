@@ -164,9 +164,16 @@ it.effect("runs background Git in its own lane so user commands never queue behi
         });
       }),
     );
+    // No real disk: deciding which account opens the folder then takes no time the clock races.
     const driver = yield* makeGitVcsDriverCore().pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      Effect.provide(layerServerConfig),
+      Effect.provide(
+        Layer.mergeAll(
+          layerServerConfig.pipe(Layer.provide(NodeServices.layer)),
+          FileSystem.layerNoop({}),
+          Path.layer,
+        ),
+      ),
     );
     const run = (args: ReadonlyArray<string>) =>
       driver.execute({ operation: "test.gitLane", cwd: "/repo", args: [...args] });

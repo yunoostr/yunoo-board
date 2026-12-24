@@ -168,9 +168,10 @@ const layerProjects = (projects: ReadonlyArray<Project>) =>
   );
 
 /** What each test runs on: a test HTTP server, git, and Node. */
-const layerTestHost = Layer.mergeAll(NodeHttpServer.layerTest, VcsProcess.layer).pipe(
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
+const layerTestHost = Layer.mergeAll(
+  NodeHttpServer.layerTest,
+  VcsProcess.layer.pipe(Layer.provide(NodeServices.layer)),
+).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 /** A real orchestrator on an in-memory database, with a capturing provider. */
 const layerOrchestration = (

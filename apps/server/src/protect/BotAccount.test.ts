@@ -211,6 +211,10 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       BotAccount.withoutCredentials("git@github.com:anna/app.git"),
       "git@github.com:anna/app.git",
     );
+    assert.strictEqual(
+      BotAccount.withoutCredentials("ssh://git:FAKE@github.com/anna/app.git"),
+      "ssh://git@github.com/anna/app.git",
+    );
     // An address that doesn't read removes the old one rather than pass along.
     assert.strictEqual(BotAccount.withoutCredentials("https://[broken"), "");
     // Folders named alike, or ids that clean up alike, still get copies of their own.

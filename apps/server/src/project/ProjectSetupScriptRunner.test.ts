@@ -50,6 +50,7 @@ const makeHarness = Effect.fn(function* (options: {
   readonly previousSession?: TerminalSessionSnapshot;
   readonly shell?: string | null;
   readonly trigger?: "setup" | "settle";
+  readonly worktreePath?: string;
 }) {
   const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
   const opens: TerminalOpenInput[] = [];
@@ -113,12 +114,13 @@ const makeHarness = Effect.fn(function* (options: {
         }),
         ServerSettings.layerTest(),
         NodeCrypto.layer,
+        NodeServices.layer,
       ),
     ),
   );
   const start = runner.runForThread({
     threadId,
-    worktreePath: "/repo/.yunoo/worktrees/feature",
+    worktreePath: options.worktreePath ?? "/repo/.yunoo/worktrees/feature",
     ...(options.canWriteCommand ? { canWriteCommand: options.canWriteCommand } : {}),
     ...(options.trigger ? { trigger: options.trigger } : {}),
     observeCompletion: { onOutputLine: (line) => Queue.offer(outputLines, line) },
@@ -199,6 +201,16 @@ describe("ProjectSetupScriptRunner", () => {
       expect(sentinel).toBeDefined();
       yield* emit({ ...event, type: "output", data: `${sentinel}0\r\n% ` });
       expect(yield* completion).toMatchObject({ exitCode: 0 });
+    }),
+  );
+
+  it.effect("runs nothing in the protected bots' folders", () =>
+    Effect.gen(function* () {
+      const { start, opens } = yield* makeHarness({
+        worktreePath: "/var/lib/yunoo-bots/work/project-1/feature",
+      });
+      expect(yield* start).toEqual({ status: "skipped" });
+      expect(opens).toEqual([]);
     }),
   );
 
