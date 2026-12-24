@@ -5,6 +5,9 @@ export type SaveOutcome =
   | { readonly kind: "conflict" }
   | { readonly kind: "failed" };
 
+/** How long a save may go unanswered before it counts as failed. */
+const ANSWER_WITHIN_MS = 15_000;
+
 /** The saves of each draft, by machine and automation: they outlast the editor that made them. */
 const queues = new Map<string, Promise<void>>();
 
@@ -24,8 +27,11 @@ export function draftSaver(
     readonly conflict: () => void;
     readonly failed: () => void;
   },
+  options: { readonly answerWithinMs?: number } = {},
 ) {
-  let saved = start.graph;
+  const answerWithinMs = options.answerWithinMs ?? ANSWER_WITHIN_MS;
+  /** What the server has from this window; null once another window's version replaced it. */
+  let saved: AutomationGraph | null = start.graph;
   let revision = start.revision;
   let conflicted = false;
   return {
@@ -34,7 +40,15 @@ export function draftSaver(
       const done = afterSaves(key).then(async () => {
         if (conflicted) return "conflict" as const;
         if (graph === saved) return "saved" as const;
-        const outcome = await send(graph, revision).catch((): SaveOutcome => ({ kind: "failed" }));
+        // A send with no answer is a failed one: the page never waits on it for good.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const outcome = await Promise.race([
+          send(graph, revision).catch((): SaveOutcome => ({ kind: "failed" })),
+          new Promise<SaveOutcome>((resolve) => {
+            timer = setTimeout(() => resolve({ kind: "failed" }), answerWithinMs);
+          }),
+        ]);
+        clearTimeout(timer);
         if (outcome.kind === "saved") {
           saved = graph;
           revision = outcome.revision;
@@ -51,9 +65,17 @@ export function draftSaver(
       );
       return done;
     },
-    /** The next save replaces what the other window saved, on the revision it is at now. */
+    /** Another window changed it, as a refused Apply finds: nothing is sent until one is chosen. */
+    block: () => {
+      conflicted = true;
+    },
+    /**
+     * The next save replaces what the other window saved, on the revision it is at now, even a
+     * graph this window had saved before.
+     */
     keepMine: (current: number) => {
       revision = current;
+      saved = null;
       conflicted = false;
     },
     revision: () => revision,

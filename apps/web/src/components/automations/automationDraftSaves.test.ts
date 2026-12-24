@@ -113,4 +113,52 @@ describe("the saves of a draft", () => {
     await mine.save(graph("mine, again"));
     expect(at.state.graph).toEqual(graph("mine, again"));
   });
+
+  it("kept after a conflict from Apply, sends this window's version even if it had saved it", async () => {
+    const at = server({ graph: graph("a"), revision: 1 });
+    const mine = draftSaver("kept", { graph: graph("a"), revision: 1 }, at.send, noted().on);
+    await mine.save(graph("mine"));
+    // The other window saves after it; this one's Apply then finds a conflict.
+    const theirs = draftSaver("kept-other", { ...at.state }, at.send, noted().on);
+    await theirs.save(graph("theirs"));
+    mine.block();
+    expect(await mine.save(graph("mine"))).toBe("conflict");
+    mine.keepMine(at.state.revision);
+    expect(await mine.save(graph("mine"))).toBe("saved");
+    expect(at.state.graph).toEqual(graph("mine"));
+  });
+
+  it("in two windows that each keep their own, the last kept is what the server has", async () => {
+    const at = server({ graph: graph("a"), revision: 1 });
+    const one = draftSaver("one", { graph: graph("a"), revision: 1 }, at.send, noted().on);
+    const two = draftSaver("two-windows", { graph: graph("a"), revision: 1 }, at.send, noted().on);
+    await one.save(graph("one"));
+    expect(await two.save(graph("two"))).toBe("conflict");
+    two.keepMine(at.state.revision);
+    await two.save(graph("two"));
+    expect(await one.save(graph("one, more"))).toBe("conflict");
+    one.keepMine(at.state.revision);
+    await one.save(graph("one, more"));
+    expect(at.state.graph).toEqual(graph("one, more"));
+  });
+
+  it("whose send never answers, says it failed after a while and saves the next", async () => {
+    const { events, on } = noted();
+    let calls = 0;
+    const saver = draftSaver(
+      "silent",
+      { graph: graph("a"), revision: 1 },
+      (_graph, revision) => {
+        calls += 1;
+        return calls === 1
+          ? new Promise<SaveOutcome>(() => {})
+          : Promise.resolve({ kind: "saved", revision: revision + 1 });
+      },
+      on,
+      { answerWithinMs: 20 },
+    );
+    expect(await saver.save(graph("b"))).toBe("failed");
+    expect(events).toEqual(["failed"]);
+    expect(await saver.save(graph("b"))).toBe("saved");
+  });
 });
