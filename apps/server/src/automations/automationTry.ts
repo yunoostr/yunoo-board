@@ -11,11 +11,13 @@ import {
   type AutomationTrigger,
   type AutomationTryResult,
   type AutomationTryStep,
+  type PullRequestDetail,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { Issue, PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import {
   addressOf,
@@ -207,7 +209,13 @@ export const suits = (trigger: AutomationTrigger | null, fired: typeof Fired.Typ
 };
 
 const asIssue = Schema.decodeUnknownOption(Issue);
-const asPullRequest = Schema.decodeUnknownOption(PullRequest);
+// Only a listing says whether the viewer's review is asked for: a read has no such field.
+const asPullRequest = Schema.decodeUnknownOption(
+  Schema.Struct({
+    ...PullRequest.fields,
+    viewerReviewRequested: Schema.optional(PullRequest.fields.viewerReviewRequested),
+  }),
+);
 
 /** An item as a trigger gives it: the listing's fields, not a read's whole conversation. */
 const firedOf = (item: object, kind: "issue" | "pullRequest") => {
@@ -268,6 +276,12 @@ export const tryItems = Effect.fnUntraced(function* (
   );
 });
 
+/** A pull request read at `url` as the listing gives it: open, with the host its address names. */
+const listedAs = (read: PullRequestDetail, url: string) => {
+  const host = sourceControlDefinitions.parseChangeRequestUrl(url)?.link.host;
+  return read.state === "open" && host !== undefined ? { ...read, host } : null;
+};
+
 /** The item at this address, read now, as the trigger would give it; null when it does not suit. */
 export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, url: string) {
   const kind = kindOf(trigger);
@@ -275,13 +289,14 @@ export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | 
   const forge = yield* WorkflowForge;
   const project =
     "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
+  const address = { project, url: url.trim() };
   // Another team's issue is refused here; another repository's pull request, by its read.
-  if (kind === "issue" && !(yield* forge.issues.owns({ project, url: url.trim() }))) return null;
+  if (kind === "issue" && !(yield* forge.issues.owns(address))) return null;
   const read =
     kind === "issue"
-      ? yield* forge.issues.read({ project, url: url.trim() })
-      : yield* forge.pullRequests.read({ project, url: url.trim() });
-  const fired = firedOf(read, kind);
+      ? yield* forge.issues.read(address)
+      : listedAs(yield* forge.pullRequests.read(address), address.url);
+  const fired = read === null ? null : firedOf(read, kind);
   return fired !== null && suits(trigger, fired) ? fired : null;
 });
 

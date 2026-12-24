@@ -2532,6 +2532,43 @@ it.effect("for real on an issue that no longer suits, says so and writes nothing
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("for real on a pull request closed since its try, says so and writes nothing", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = pullRequestOf({ number: 2, createdAt: "2026-12-20T09:00:00Z" });
+    tracker.pullRequests.push(shown);
+    const graph: AutomationGraph = {
+      trigger: { type: "pullRequestOpened", project: "project-1" },
+      steps: [
+        {
+          id: "say",
+          title: "",
+          type: "pullRequest",
+          action: "comment",
+          project: "project-1",
+          pullRequest: [{ ref: { step: "trigger", path: ["url"] } }],
+          body: [{ text: "Bonjour" }],
+        },
+      ],
+      links: [{ from: "trigger", to: "say" }],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const tried = yield* runs.tryIt({ id, graph, item: shown.url });
+        assert.strictEqual(tried.on, "acme/web#2");
+        tracker.pullRequests[0] = { ...shown, state: "closed" };
+        const refused = yield* Effect.flip(runs.runNow({ id, item: shown.url }, "test"));
+        assert.include(refused.message, "no longer suits");
+        assert.lengthOf(tracker.pullRequestComments.get(shown.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("refuses an issue of another team than the project's, for a try and for real", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();
