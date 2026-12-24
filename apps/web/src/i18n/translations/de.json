@@ -9045,6 +9045,7 @@
   "79f4218516c508df": "Ungewöhnlicher Header",
   "01126715964efa0e": "Enthält versteckte Zeichen",
   "c4b25ec9f319c32d": "Buchstaben, die sich als andere ausgeben",
+  "8bfb4556ea4eb317": "Ungewöhnliche Buchstaben im Code",
   "ec723f1442301b2b": "Ein Skript, das der Bot ausführen kann",
   "16031bdd52403fdd": "Befehle, die der Bot ausführen soll",
   "0225c4d790ac3bb0": ["Nennt ", ["hosts"]],

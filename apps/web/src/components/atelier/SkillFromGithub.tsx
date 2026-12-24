@@ -158,6 +158,8 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
           return [gt`Contains hidden characters`];
         case "lookalike":
           return [gt`Letters that pass for others`];
+        case "code-letters":
+          return [gt`Unusual letters in code`];
         case "script":
           return [gt`A script the bot could run`];
         case "commands":

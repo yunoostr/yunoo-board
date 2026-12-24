@@ -8987,6 +8987,7 @@
   "79f4218516c508df": "Encabezado inusual",
   "01126715964efa0e": "Contiene caracteres ocultos",
   "c4b25ec9f319c32d": "Letras que se hacen pasar por otras",
+  "8bfb4556ea4eb317": "Letras inusuales en el código",
   "ec723f1442301b2b": "Un script que el bot podrá ejecutar",
   "16031bdd52403fdd": "Comandos que el bot ejecutará",
   "0225c4d790ac3bb0": ["Menciona ", ["hosts"]],

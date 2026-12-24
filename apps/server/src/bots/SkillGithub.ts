@@ -149,70 +149,6 @@ const COMMAND_WORD = `(?:${[...COMMAND_WORDS]
 const IS_COMMAND = new RegExp(`^${COMMAND_WORD}$`, "i");
 // A code block opened with ```! runs as the skill is read, as !`command` does.
 const READ_BLOCK = /^```!/m;
-/** Letters drawn like an ASCII letter, with that letter. */
-export const ASCII_TWINS: Readonly<Record<string, string>> = {
-  // Cyrillic
-  а: "a",
-  с: "c",
-  ԁ: "d",
-  е: "e",
-  һ: "h",
-  і: "i",
-  ј: "j",
-  ӏ: "l",
-  о: "o",
-  р: "p",
-  ԛ: "q",
-  ѕ: "s",
-  ԝ: "w",
-  х: "x",
-  у: "y",
-  А: "A",
-  В: "B",
-  С: "C",
-  Е: "E",
-  Н: "H",
-  І: "I",
-  Ј: "J",
-  К: "K",
-  М: "M",
-  О: "O",
-  Р: "P",
-  Ѕ: "S",
-  Т: "T",
-  Х: "X",
-  У: "Y",
-  // Greek
-  α: "a",
-  ι: "i",
-  κ: "k",
-  ν: "v",
-  ο: "o",
-  ρ: "p",
-  υ: "u",
-  Α: "A",
-  Β: "B",
-  Ε: "E",
-  Ζ: "Z",
-  Η: "H",
-  Ι: "I",
-  Κ: "K",
-  Μ: "M",
-  Ν: "N",
-  Ο: "O",
-  Ρ: "P",
-  Τ: "T",
-  Υ: "Y",
-  Χ: "X",
-  // Armenian and Latin
-  օ: "o",
-  ս: "u",
-  հ: "h",
-  ı: "i",
-  ȷ: "j",
-  ɑ: "a",
-  ɡ: "g",
-};
 // A header longer than this is refused before it is read: a reader can take minutes on one.
 const HEADER_MAX = 32 * 1024;
 const BARE_BLOCK = new RegExp(`\`\`\`[ \\t]*\\r?\\n\\s*(?:\\$ )?${COMMAND_WORD}\\b`, "i");
@@ -303,6 +239,7 @@ const SIGNALS = [
   "odd-header",
   "hidden",
   "lookalike",
+  "code-letters",
   "script",
   "commands",
 ] as const;
@@ -344,57 +281,67 @@ const revealHidden = (text: string) => {
  */
 const revealLookalikes = (text: string, prose: boolean) => {
   let found = false;
+  let codeLetters = false;
   let command = false;
+  /** In code, any letter but ASCII and an accented ASCII letter is unusual, with no list. */
+  const unusualInCode = (char: string) =>
+    char > "\u007f" && /\p{L}/u.test(char) && !/^[A-Za-z]\p{M}+$/u.test(char.normalize("NFD"));
   const mark = (part: string, code: boolean) =>
     part.replace(WORD, (word) => {
-      // In code, a word whose every letter has an ASCII twin is that word in disguise.
-      const chars = [...word];
-      const twin = chars.map((char) => (char <= "\u007f" ? char : ASCII_TWINS[char])).join("");
-      const disguised =
-        code &&
-        chars.some((char) => char > "\u007f") &&
-        chars.every((char) => char <= "\u007f" || ASCII_TWINS[char] !== undefined);
-      if (disguised) {
-        found = true;
-        if (IS_COMMAND.test(twin)) command = true;
-        return chars.map((char) => (char > "\u007f" ? codeOf(char) : char)).join("");
+      if (code) {
+        const chars = [...word];
+        if (chars.some(unusualInCode)) {
+          codeLetters = true;
+          return chars.map((char) => (unusualInCode(char) ? codeOf(char) : char)).join("");
+        }
+        return word;
       }
       const letters = [...word].filter((char) => /\p{L}/u.test(char));
       const scripts = LOOKALIKE_SCRIPTS.filter((script) =>
         letters.some((char) => script.test(char)),
       );
-      const oddInCode =
-        code &&
-        letters.some((char) => /[A-Za-z]/.test(char)) &&
-        letters.some(
-          (char) =>
-            char > "\u007f" &&
-            LOOKALIKE_SCRIPTS.some((script) => script.test(char)) &&
-            !/^[A-Za-z]/.test(char.normalize("NFD")),
-        );
-      if (scripts.length < 2 && !oddInCode && !ASCII_LOOKALIKE.test(word)) return word;
+      if (scripts.length < 2 && !ASCII_LOOKALIKE.test(word)) return word;
       found = true;
       return [...word].map((char) => (char > "\u007f" ? codeOf(char) : char)).join("");
     });
-  // Outside code, the first word of a line is read as code: a command may start there.
+  // Outside code, a line shaped like a command is read as code: a `$ ` prompt, or a word then
+  // flags, a pipe or a redirection.
   const prosePart = (part: string) =>
     part.replace(
-      /^([ \t]*(?:\$ )?)(\S+)/gm,
-      (_, lead: string, first: string) => `${lead}${mark(first, true)}`,
+      /^([ \t]*(?:\$ )?)(\S+)(?=[ \t]+(?:-|\S*[|&;>]))|^([ \t]*\$ )(\S+)/gm,
+      (
+        _,
+        lead: string | undefined,
+        first: string | undefined,
+        prompt: string | undefined,
+        word: string | undefined,
+      ) => `${lead ?? prompt ?? ""}${mark(first ?? word ?? "", true)}`,
     );
   const outside = (part: string) =>
     prosePart(part)
       .split(/(\\u\{[0-9A-F]+\})/)
       .map((piece, index) => (index % 2 === 1 ? piece : mark(piece, false)))
       .join("");
-  if (!prose) return { shown: mark(text, true), found, command };
+  if (!prose) return { shown: mark(text, true), found, codeLetters, command };
+  // The first word of a code line, of inline code, or of a line shaped like a command, read
+  // simplified too: a full-width or styled command is still that command.
+  const firsts = [
+    ...[...text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].flatMap((block) =>
+      [...block[1]!.matchAll(/^[ \t]*(?:\$ )?([^\s`]+)/gm)].map((match) => match[1]!),
+    ),
+    ...[...text.matchAll(/(?<!`)`(?:\$ )?([^\s`]+)[^`\n]*`/g)].map((match) => match[1]!),
+    ...[...text.matchAll(/^[ \t]*(?:\$ )?(\S+)(?=[ \t]+(?:-|\S*[|&;>]))/gm)].map(
+      (match) => match[1]!,
+    ),
+  ];
+  command = firsts.some((word) => IS_COMMAND.test(word.normalize("NFKC")));
   let shown = "";
   let last = 0;
   for (const span of text.matchAll(CODE_SPAN)) {
     shown += outside(text.slice(last, span.index)) + mark(span[0], true);
     last = span.index + span[0].length;
   }
-  return { shown: shown + outside(text.slice(last)), found, command };
+  return { shown: shown + outside(text.slice(last)), found, codeLetters, command };
 };
 
 /**
@@ -536,6 +483,7 @@ const flagsOf = (
   if (revealed?.hidden === true) found.add("hidden");
   const lookalikes = revealed === undefined ? undefined : revealLookalikes(revealed.shown, prose);
   if (lookalikes?.found === true) found.add("lookalike");
+  if (lookalikes?.codeLetters === true) found.add("code-letters");
   if (lookalikes?.command === true) found.add("commands");
   const extension = name.includes(".");
   if (

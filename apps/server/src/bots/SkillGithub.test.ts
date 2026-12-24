@@ -389,8 +389,10 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
         // A word mixing two alphabets, or an odd letter in code, is shown by its code.
         assert.deepStrictEqual(file("trick.md").signals, ["lookalike"]);
         assert.include(file("trick.md").text ?? "", "\\u{440}");
-        assert.include(file("tool.py").signals, "lookalike");
-        assert.include(file("tool.py").text ?? "", "# Привет, PRを作る, café");
+        // In code, any letter but ASCII or accented ASCII is unusual, comment or not.
+        assert.include(file("tool.py").signals, "code-letters");
+        assert.include(file("tool.py").text ?? "", "café");
+        assert.notInclude(file("tool.py").text ?? "", "Привет");
         assert.include(file("tool.py").text ?? "", "p\\u{430}y");
         assert.deepStrictEqual(file("setup.toml").signals, ["commands"]);
         assert.deepStrictEqual(file("LICENSE").signals, []);
@@ -547,19 +549,36 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-github-" });
-      // Every known command, each letter that has a twin written as its twin.
-      const twinOf = new Map(
-        Object.entries(SkillGithub.ASCII_TWINS)
-          .filter(([char]) => char === char.toLowerCase())
-          .map(([char, ascii]) => [ascii, char] as const),
-      );
+      // Every letter of Unicode but ASCII and accented ASCII, each in a word of a code block.
+      const unusual: Array<string> = [];
+      for (let code = 0x80; code <= 0x10ffff; code++) {
+        if (code >= 0xd800 && code <= 0xdfff) continue;
+        const char = String.fromCodePoint(code);
+        if (/\p{L}/u.test(char) && !/^[A-Za-z]\p{M}+$/u.test(char.normalize("NFD"))) {
+          unusual.push(char);
+        }
+      }
+      assert.isAbove(unusual.length, 100_000);
+      // Known commands written in look-alike letters, and one in full-width letters.
+      const twins: Record<string, string> = {
+        a: "а",
+        c: "с",
+        e: "е",
+        o: "о",
+        p: "р",
+        x: "х",
+        y: "у",
+      };
       const disguised = SkillGithub.COMMAND_WORDS.map((word) =>
-        [...word].map((char) => twinOf.get(char) ?? char).join(""),
+        [...word].map((char) => twins[char] ?? char).join(""),
       ).filter((word, index) => word !== SkillGithub.COMMAND_WORDS[index]);
-      assert.isAbove(disguised.length, 30);
       const files: Record<string, Entry> = {
         "SKILL.md": { content: "---\nname: twins\ndescription: D.\n---\n" },
-        "comment.md": { content: "```\n# привет мир\n```\n" },
+        "letters.md": {
+          content: `\`\`\`\n${unusual.map((char) => `x${char}`).join(" ")}\n\`\`\`\n`,
+        },
+        "comment.md": { content: "```\n# привет мир\n```\nПривет мир, café.\n" },
+        "wide.md": { content: "```\nｃｕｒｌ --help\n```\n" },
         "read.md": { content: "```!\ngit status\n```\n" },
         "format.md": { content: "Number \u0600 and keycap 1\ufe0f.\n" },
       };
@@ -598,12 +617,24 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
         for (const index of disguised.keys()) {
           for (const kind of ["block", "inline", "line"]) {
             const signals = file(`${kind}-${index}.md`).signals;
-            assert.include(signals, "lookalike", `${kind} ${disguised[index]}`);
-            assert.include(signals, "commands", `${kind} ${disguised[index]}`);
+            assert.include(signals, "code-letters", `${kind} ${disguised[index]}`);
           }
         }
         assert.notInclude(file("block-0.md").text ?? "", disguised[0]!);
-        assert.deepStrictEqual(file("comment.md").signals, []);
+        // Not one of them is left as it is.
+        const letters = file("letters.md");
+        assert.include(letters.signals, "code-letters");
+        const left = [...(letters.text ?? "")].filter(
+          (char) =>
+            char > "\u007f" &&
+            /\p{L}/u.test(char) &&
+            !/^[A-Za-z]\p{M}+$/u.test(char.normalize("NFD")),
+        );
+        assert.deepStrictEqual(left, []);
+        // A Russian comment in code is said; Russian prose is not.
+        assert.deepStrictEqual(file("comment.md").signals, ["code-letters"]);
+        assert.include(file("comment.md").text ?? "", "Привет мир, café.");
+        assert.deepStrictEqual(file("wide.md").signals, ["code-letters", "commands"]);
         assert.include(file("read.md").signals, "runs-alone");
         assert.include(file("format.md").signals, "hidden");
         assert.include(file("format.md").text ?? "", "\\u{600}");

@@ -9029,6 +9029,7 @@
   "79f4218516c508df": "En-tête inhabituel",
   "01126715964efa0e": "Contient des caractères cachés",
   "c4b25ec9f319c32d": "Des lettres qui se font passer pour d’autres",
+  "8bfb4556ea4eb317": "Lettres inhabituelles dans du code",
   "ec723f1442301b2b": "Un script que le bot pourra lancer",
   "16031bdd52403fdd": "Des commandes que le bot lancera",
   "0225c4d790ac3bb0": ["Mentionne ", ["hosts"]],

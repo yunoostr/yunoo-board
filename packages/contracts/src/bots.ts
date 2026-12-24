@@ -423,6 +423,7 @@ export const SkillGithubFile = Schema.Struct({
       "odd-header",
       "hidden",
       "lookalike",
+      "code-letters",
       "script",
       "commands",
     ]),

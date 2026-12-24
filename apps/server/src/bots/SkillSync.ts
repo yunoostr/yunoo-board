@@ -300,21 +300,9 @@ const make = Effect.gen(function* () {
   const beside = (dir: string, role: "new" | "old") =>
     path.join(path.dirname(dir), `.yunoo-${path.basename(dir)}.${role}`);
   /**
-   * Puts an exact copy of `from` in place of `dir`: written beside it first, then the folders
-   * swapped, so a stop never leaves `dir` empty or half written.
+   * A swap a stop or a failure cut short: the folder left aside comes back when its place is
+   * empty; otherwise what is beside is a leftover, and goes.
    */
-  const swapIn = Effect.fn("SkillSync.swapIn")(function* (from: string, dir: string) {
-    const fresh = beside(dir, "new");
-    const old = beside(dir, "old");
-    yield* fs.remove(fresh, { recursive: true, force: true });
-    yield* fs.remove(old, { recursive: true, force: true });
-    yield* copyExact(from, fresh);
-    const there = Option.isSome(yield* lstat(dir));
-    if (there) yield* fs.rename(dir, old);
-    yield* fs.rename(fresh, dir);
-    if (there) yield* fs.remove(old, { recursive: true });
-  });
-  /** A swap a stop cut short: the folder as it was is put back, and what was beside goes. */
   const settleSwap = Effect.fn("SkillSync.settleSwap")(function* (dir: string) {
     const fresh = beside(dir, "new");
     const old = beside(dir, "old");
@@ -322,7 +310,25 @@ const make = Effect.gen(function* () {
       yield* fs.rename(old, dir);
     }
     yield* fs.remove(fresh, { recursive: true, force: true });
-    yield* fs.remove(old, { recursive: true, force: true });
+    if (Option.isSome(yield* lstat(dir))) yield* fs.remove(old, { recursive: true, force: true });
+  });
+  /**
+   * Puts an exact copy of `from` in place of `dir`: written beside it first, then the folders
+   * swapped, so a stop never leaves `dir` empty or half written. A second rename that fails
+   * puts the folder back at once.
+   */
+  const swapIn = Effect.fn("SkillSync.swapIn")(function* (from: string, dir: string) {
+    yield* settleSwap(dir);
+    const fresh = beside(dir, "new");
+    const old = beside(dir, "old");
+    yield* copyExact(from, fresh);
+    const there = Option.isSome(yield* lstat(dir));
+    if (there) yield* fs.rename(dir, old);
+    yield* fs
+      .rename(fresh, dir)
+      .pipe(Effect.tapError(() => (there ? fs.rename(old, dir).pipe(Effect.ignore) : Effect.void)));
+    // The swap is done: a leftover that will not go is settled by the next one, or at start.
+    if (there) yield* fs.remove(old, { recursive: true }).pipe(Effect.ignore);
   });
 
   const readMeta = (name: string, id: string) =>

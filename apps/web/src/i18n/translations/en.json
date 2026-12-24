@@ -8869,6 +8869,7 @@
   "79f4218516c508df": "Unusual header",
   "01126715964efa0e": "Contains hidden characters",
   "c4b25ec9f319c32d": "Letters that pass for others",
+  "8bfb4556ea4eb317": "Unusual letters in code",
   "ec723f1442301b2b": "A script the bot could run",
   "16031bdd52403fdd": "Commands for the bot to run",
   "0225c4d790ac3bb0": ["Names ", ["hosts"]],
