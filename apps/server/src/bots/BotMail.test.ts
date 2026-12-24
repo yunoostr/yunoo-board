@@ -8,6 +8,7 @@ import {
   InboxItemId,
   type InboxBetweenBotsItem,
   type InboxOutcome,
+  type OrchestrationV2LinkOrigin,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -90,6 +91,9 @@ const harness = (
   /** A steer that restarts a run gives the thread a newer run id. */
   const latestRunId = new Map<ThreadId, string>();
   const threadMode = new Map<ThreadId, RuntimeMode>();
+  /** The link each thread's work was started from. */
+  const linkOf = new Map<ThreadId, OrchestrationV2LinkOrigin>();
+  const added: Array<ReadonlyArray<string>> = [];
   /** The message that started each thread's current turn: a reply delivered there wakes it. */
   const turnMessage = new Map<ThreadId, string>();
   const gone = new Set<ThreadId>();
@@ -129,7 +133,8 @@ const harness = (
       list: Effect.succeed({ bots: [team.arthur, team.camille, lucas], broken: [] }),
       get: (id) =>
         Effect.succeed(id === arthur.id ? team.arthur : id === lucas.id ? lucas : team.camille),
-      update: () => Effect.succeed(team.camille),
+      update: ({ addProjects }) =>
+        Effect.sync(() => void added.push(addProjects ?? [])).pipe(Effect.as(team.camille)),
     }),
     Layer.mock(ThreadManagementService.ThreadManagementService)({
       getThreadShell: (id) =>
@@ -144,6 +149,7 @@ const harness = (
                 projectId: project,
                 branch: "feature",
                 ...(botOf.has(id) ? { botId: botOf.get(id) } : {}),
+                ...(linkOf.has(id) ? { linkOrigin: linkOf.get(id) } : {}),
               },
         ),
       sendToThread: (input) =>
@@ -171,6 +177,7 @@ const harness = (
           launches.push(input);
           const threadId = ThreadId.make(`task:${launches.length}`);
           if (input.botId !== undefined) botOf.set(threadId, input.botId);
+          if (input.linkOrigin !== undefined) linkOf.set(threadId, input.linkOrigin);
           return { threadId, projection: {} as never, resumed: false };
         }),
     }),
@@ -194,6 +201,8 @@ const harness = (
     latestRun,
     latestRunId,
     threadMode,
+    linkOf,
+    added,
     gone,
     boot,
     layer,
@@ -1023,5 +1032,122 @@ it.effect("marks a held item unread when a message joins it", () => {
     assert.lengthOf(items, 1);
     assert.equal(items[0]?.id, item?.id);
     assert.isNull(items[0]?.readAt);
+  }).pipe(Effect.provide(test.layer));
+});
+
+const laptop = { sessionId: "laptop", label: "yunoo · laptop", access: "auto" } as const;
+const otherProject = ProjectId.make("project:site");
+
+it.effect("opens a task by mail with the link its sender works for, as it stands then", () =>
+  Effect.gen(function* () {
+    for (const link of [
+      laptop,
+      { sessionId: "old", label: "yunoo · old" },
+      { ...laptop, access: "full-access" },
+      { ...laptop, adopted: true },
+    ] as const) {
+      const test = harness();
+      test.linkOf.set(arthurThread, link);
+      yield* Effect.gen(function* () {
+        yield* (yield* test.boot).send(handoff);
+        assert.deepStrictEqual(test.launches[0]?.linkOrigin, link);
+      }).pipe(Effect.provide(test.layer));
+    }
+  }),
+);
+
+it.effect("keeps the sender's link on a held message the owner lets go, and on a retry", () => {
+  const test = harness();
+  test.linkOf.set(arthurThread, laptop);
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { first, last } = yield* exchangeOf(mail, 4);
+    const held = yield* mail.send({
+      ...handoff,
+      type: "question",
+      subject: "One more",
+      inReplyTo: last.message.id,
+    });
+    assert.equal(held.message.status, "held");
+    assert.lengthOf(test.launches, 1);
+    yield* mail.decide({ exchangeId: first.id, decision: "continue" });
+    assert.lengthOf(test.launches, 2);
+    assert.deepStrictEqual(test.launches[1]?.linkOrigin, laptop);
+
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE bot_messages SET status = 'sent' WHERE message_id = ${held.message.id}`;
+    yield* (yield* test.boot).catchUp;
+    assert.lengthOf(test.launches, 3);
+    assert.equal(test.launches[2]?.commandId, test.launches[1]?.commandId);
+    assert.deepStrictEqual(test.launches[2]?.linkOrigin, laptop);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("leaves a message between bots of this environment as it was", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send({ ...handoff, links: { projectId: otherProject } });
+    assert.isUndefined(test.launches[0]?.linkOrigin);
+    assert.equal(test.launches[0]?.projectId, otherProject);
+    assert.deepStrictEqual(test.added, [[otherProject]]);
+    const replied = yield* mail.send({
+      fromThreadId: message.toThreadId ?? ThreadId.make("missing"),
+      to: "Arthur",
+      type: "reply",
+      subject: "Re: Review PR #12",
+      body: "Approved.",
+      inReplyTo: message.id,
+    });
+    assert.equal(replied.message.status, "delivered");
+    assert.equal(test.sends[0]?.threadId, arthurThread);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("adds no project to a bot for a link below full access", () => {
+  const test = harness();
+  const outside = { ...handoff, links: { projectId: otherProject } };
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    test.linkOf.set(arthurThread, laptop);
+    const refused = yield* Effect.flip(mail.send(outside));
+    assert.include(refused.message, "Camille does not work in this project");
+    assert.isEmpty(test.launches);
+    test.linkOf.set(arthurThread, { ...laptop, access: "full-access" });
+    yield* mail.send(outside);
+    assert.deepStrictEqual(test.added, [[otherProject]]);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("lets work of a link below full access answer only that link's own messages", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const local = yield* mail.send(handoff);
+    const linkedCamille = ThreadId.make("thread:linked-camille");
+    test.botOf.set(linkedCamille, camille.id);
+    test.linkOf.set(linkedCamille, laptop);
+    const answer = (type: "reply" | "question", inReplyTo: BotMessageId) =>
+      mail.send({
+        fromThreadId: linkedCamille,
+        to: "Arthur",
+        type,
+        subject: "Re",
+        body: "…",
+        inReplyTo,
+      });
+    for (const type of ["reply", "question"] as const) {
+      const refused = yield* Effect.flip(answer(type, local.message.id));
+      assert.include(refused.message, "only messages from that link's own work");
+    }
+    assert.isEmpty(test.sends);
+    assert.lengthOf(test.launches, 1);
+
+    const linkedArthur = ThreadId.make("thread:linked-arthur");
+    test.botOf.set(linkedArthur, arthur.id);
+    test.linkOf.set(linkedArthur, laptop);
+    const asked = yield* mail.send({ ...handoff, fromThreadId: linkedArthur });
+    assert.equal((yield* answer("reply", asked.message.id)).message.status, "delivered");
+    assert.equal(test.sends[0]?.threadId, linkedArthur);
   }).pipe(Effect.provide(test.layer));
 });

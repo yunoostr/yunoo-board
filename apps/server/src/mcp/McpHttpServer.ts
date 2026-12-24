@@ -47,7 +47,7 @@ import { botToolRefusal, isBotThreadNow } from "../protect/botTools.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
-import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { advertisedJsonSchema, unadvertisedArguments } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -311,6 +311,16 @@ const withSenderBot = (
     : { ...invocation, client: { ...invocation.client, senderBotId: decoded.value } };
 };
 
+/** Records that a linked environment's workflow engine makes the request, not one of its callers. */
+const withWorkflowEngine = (
+  invocation: McpInvocationContext.McpInvocationScope,
+  request: HttpServerRequest.HttpServerRequest,
+): McpInvocationContext.McpInvocationScope =>
+  invocation.client?.linked === true &&
+  request.headers[McpInvocationContext.WORKFLOW_ENGINE_HEADER] === "true"
+    ? { ...invocation, client: { ...invocation.client, workflowEngine: true } }
+    : invocation;
+
 /** Same bound as a client name at registration (`McpOAuth`). */
 const LINK_LABEL_MAX_LENGTH = 100;
 
@@ -432,7 +442,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       });
     }
     const asked = withModeLimit(
-      withSenderBot(withLinkLabel(withSenderThread(invocation, request), request), request),
+      withWorkflowEngine(
+        withSenderBot(withLinkLabel(withSenderThread(invocation, request), request), request),
+        request,
+      ),
       request,
     );
     if (asked === undefined) return invalidModeLimit;
@@ -682,16 +695,19 @@ const MAX_NAMED_ARGUMENTS = 5;
 const MAX_ARGUMENT_NAME_CHARS = 64;
 
 /**
- * Rejects top-level arguments the advertised schema does not list, naming them. Nested objects stay lenient:
+ * Rejects top-level arguments a tool does not take, naming them. Nested objects stay lenient:
  * the advertised schema merges tagged unions, so strict decoding would reject keys agents were shown.
  */
 const advertisedArgumentsOnly = (tool: Tool.Any) => {
   const { properties } = advertisedJsonSchema(tool);
   const accepted = new Set(Predicate.isObject(properties) ? Object.keys(properties) : []);
   const acceptedText = [...accepted].join(", ") || "none";
+  const unadvertised = unadvertisedArguments(tool.parametersSchema);
   return Schema.Record(Schema.String, Schema.Unknown).check(
     Schema.makeFilter((input) => {
-      const unknown = Object.keys(input).filter((key) => !accepted.has(key));
+      const unknown = Object.keys(input).filter(
+        (key) => !accepted.has(key) && !unadvertised.has(key),
+      );
       if (unknown.length === 0) return undefined;
       const named = unknown
         .slice(0, MAX_NAMED_ARGUMENTS)

@@ -1,19 +1,27 @@
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as BotMail from "../bots/BotMail.ts";
+import * as Bots from "../bots/Bots.ts";
+import * as Inbox from "../inbox/Inbox.ts";
+import * as YunooIssues from "../issues/YunooIssues.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  type BotDetails,
+  BotId,
+  BotNotFoundError,
   CommandId,
   ContextTransferId,
   EnvironmentId,
   MessageId,
   NodeId,
   type OrchestrationV2Run,
+  type OrchestrationV2ThreadShell,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
+  type ServerProvider,
   ThreadId,
   type ThreadGroup,
 } from "@yunoo/contracts";
@@ -57,6 +65,10 @@ import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
 import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as BotMailHandlers from "./toolkits/botMail/handlers.ts";
+import { BotMailToolkit } from "./toolkits/botMail/tools.ts";
+import * as YunooIssuesHandlers from "./toolkits/yunooIssues/handlers.ts";
+import { YunooIssuesToolkit } from "./toolkits/yunooIssues/tools.ts";
 
 // A linked environment's session drives this one's real orchestrator through
 // its real yunoo tools. What the link starts carries its origin, and the link
@@ -71,6 +83,43 @@ const adapter = {
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for these commands"),
 } as ProviderAdapter.ProviderAdapterV2["Service"];
+const bot = (id: string, name: string): BotDetails => ({
+  id: BotId.make(id),
+  name,
+  role: "",
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+  projects: [projectId],
+  model: { instanceId, model: "gpt-5" },
+  effort: null,
+  permissions: "full-access",
+  skills: [],
+  mergesAlone: false,
+  createdAt: "2026-12-24T00:00:00.000Z",
+  updatedAt: "2026-12-24T00:00:00.000Z",
+  instructions: "",
+  folder: `/bots/${id}`,
+});
+const team = [bot("nina", "Nina"), bot("arthur", "Arthur")];
+const provider: ServerProvider = {
+  instanceId,
+  driver: ProviderDriverKind.make("codex"),
+  status: "ready",
+  enabled: true,
+  installed: true,
+  auth: { status: "authenticated" },
+  checkedAt: "2026-12-24T00:00:00.000Z",
+  version: "1.0.0",
+  slashCommands: [],
+  skills: [],
+  models: [{ slug: "gpt-5", name: "GPT-5", isCustom: false, capabilities: null }],
+};
+const layerBots = Layer.mock(Bots.Bots)({
+  list: Effect.succeed({ bots: team, broken: [] }),
+  get: (id) => {
+    const found = team.find((candidate) => candidate.id === id);
+    return found === undefined ? Effect.fail(new BotNotFoundError({ id })) : Effect.succeed(found);
+  },
+});
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerOrchestrator = Layer.mergeAll(
   layerDatabase,
@@ -81,7 +130,29 @@ const layerOrchestrator = Layer.mergeAll(
     { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
   ),
 );
-const layerOrchestration = ThreadManagement.layer.pipe(
+/** No provider runs here: a bot's thread reads as being in its turn, as when its agent calls. */
+const layerBotsInTurn = Layer.effect(
+  ThreadManagement.ThreadManagementService,
+  Effect.map(ThreadManagement.ThreadManagementService, (threads) =>
+    ThreadManagement.ThreadManagementService.of({
+      ...threads,
+      getThreadShell: (threadId) =>
+        threads.getThreadShell(threadId).pipe(
+          Effect.map((shell) =>
+            shell?.botId === undefined
+              ? shell
+              : {
+                  ...shell,
+                  activeRunId: RunId.make(`run:${threadId}`),
+                  status: "running" as const,
+                },
+          ),
+        ),
+    }),
+  ),
+);
+const layerOrchestration = layerBotsInTurn.pipe(
+  Layer.provideMerge(ThreadManagement.layer),
   Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
   Layer.provideMerge(Layer.merge(layerOrchestrator, ServerSettings.layerTest())),
 );
@@ -92,12 +163,17 @@ const layerLaunches = Layer.effect(
   Effect.gen(function* () {
     const threads = yield* ThreadManagement.ThreadManagementService;
     return ThreadLaunch.ThreadLaunchService.of({
-      launch: (input: ThreadLaunch.ThreadLaunchInput) =>
-        threads
+      resolveClientWorkspaceStrategy: (
+        input: Pick<ThreadLaunch.ThreadLaunchInput, "workspaceStrategy">,
+      ) => Effect.succeed(input.workspaceStrategy),
+      checkWorktreeBase: () => Effect.void,
+      launch: (input: ThreadLaunch.ThreadLaunchInput) => {
+        const threadId = input.threadId ?? ThreadId.make(input.commandId);
+        return threads
           .dispatch({
             type: "thread.create",
             commandId: input.commandId,
-            threadId: input.threadId!,
+            threadId,
             projectId: input.projectId,
             title: input.title,
             modelSelection: input.modelSelection,
@@ -105,20 +181,19 @@ const layerLaunches = Layer.effect(
             interactionMode: input.interactionMode,
             branch: null,
             worktreePath: null,
+            ...(input.botId === undefined ? {} : { botId: input.botId }),
             ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
             ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
+            ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
             createdBy: input.createdBy,
             creationSource: input.creationSource,
           })
           .pipe(
-            Effect.flatMap(() => threads.getThreadProjection(input.threadId!)),
-            Effect.map((projection) => ({
-              threadId: input.threadId!,
-              projection,
-              resumed: false,
-            })),
+            Effect.flatMap(() => threads.getThreadProjection(threadId)),
+            Effect.map((projection) => ({ threadId, projection, resumed: false })),
             Effect.orDie,
-          ),
+          );
+      },
     } as unknown as ThreadLaunch.ThreadLaunchService["Service"]);
   }),
 );
@@ -127,25 +202,28 @@ const layerTools = Layer.mergeAll(
   McpHttpServer.layerOrchestratorToolkit,
   McpHttpServer.layerThreadToolkit,
   McpHttpServer.layerProjectRegistration,
+  McpHttpServer.toolkitRegistration(BotMailToolkit, BotMailHandlers.layer),
+  McpHttpServer.toolkitRegistration(YunooIssuesToolkit, YunooIssuesHandlers.layer),
 ).pipe(
   Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-  Layer.provide(layerLaunches),
+  Layer.provide(
+    Layer.merge(
+      BotMail.layer.pipe(Layer.provide(Layer.mock(Inbox.Inbox)({}))),
+      Layer.mock(YunooIssues.YunooIssues)({ list: () => Effect.succeed([]) }),
+    ),
+  ),
+  Layer.provide(Layer.merge(layerLaunches, layerBots)),
   Layer.provide(NodeCrypto.layer),
   Layer.provide(
-    Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+    Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([provider]) }),
   ),
   Layer.provide(
     Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
       list: () => Effect.succeed([]),
     }),
   ),
-  Layer.provide(
-    Layer.merge(
-      Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
-      Layer.mock(BotMail.BotMail)({}),
-    ),
-  ),
+  Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
   Layer.provide(
     Layer.mock(ProjectService.ProjectService)({
       getById: (id) =>
@@ -199,8 +277,9 @@ const layerTools = Layer.mergeAll(
       ),
     ),
   ),
-  Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
-  Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
+  Layer.provide(
+    Layer.merge(Layer.mock(PeerLinks.PeerLinks)({}), Layer.mock(ThreadSearch.ThreadSearch)({})),
+  ),
   Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
   Layer.provide(
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
@@ -251,6 +330,26 @@ const clientScope = (
 });
 const laptop = clientScope("laptop", true, "auto");
 const desk = clientScope("desk", true, "auto");
+/** `scope`, as its environment's workflow engine calls. */
+const engineOf = (
+  scope: McpInvocationContext.McpInvocationScope,
+): McpInvocationContext.McpInvocationScope => ({
+  ...scope,
+  client: { ...scope.client!, workflowEngine: true },
+});
+/** The agent of a bot's thread here, with the tools a bot's task has. */
+const botScope = (thread: OrchestrationV2ThreadShell): McpInvocationContext.McpInvocationScope => ({
+  environmentId: EnvironmentId.make("environment:box"),
+  requestNamespace: `thread:${thread.id}`,
+  thread: {
+    threadId: thread.id,
+    providerSessionId: `session:${thread.id}`,
+    providerInstanceId: instanceId,
+  },
+  client: undefined,
+  capabilities: new Set(["orchestration", "bot-memory"]),
+  issuedAt: 0,
+});
 const trusted = clientScope("trusted", true, "full-access");
 const claudeCode = clientScope("claude-code", false, "full-access");
 
@@ -419,6 +518,171 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       // Reads are not fenced.
       const read = yield* call(laptop, "yunoo_thread_read", { threadId: users });
       assert.equal(read.isError, false);
+    }),
+  );
+
+  it.effect("stops the thread of a launch whose reply was lost, by that launch's own request", () =>
+    Effect.gen(function* () {
+      yield* launch(laptop, "A step's thread", { clientRequestId: "workflow:lost" });
+      const stop = (scope: McpInvocationContext.McpInvocationScope, launchRequestId: string) =>
+        call(scope, "yunoo_thread_interrupt", {
+          threadId: launchRequestId,
+          launchRequestId,
+          stop: true,
+        });
+      assert.equal((yield* stop(engineOf(laptop), "workflow:lost")).isError, false);
+      // Never arrived there: nothing to stop.
+      assert.equal(
+        failureCode(yield* stop(engineOf(laptop), "workflow:unsent")),
+        "thread_not_found",
+      );
+      // The request is the link's own: no other machine or client reaches the thread with it, nor
+      // what the link forwards for someone else.
+      for (const scope of [laptop, engineOf(desk), engineOf(trusted), claudeCode]) {
+        assert.equal(failureCode(yield* stop(scope, "workflow:lost")), "thread_not_found");
+      }
+    }),
+  );
+
+  it.effect("takes the bot a job is for from a linked machine's workflow engine only", () =>
+    Effect.gen(function* () {
+      const job = { projectId, title: "Its job", message: "Sort it.", botId: "nobody" };
+      const read = yield* call(engineOf(laptop), "yunoo_thread_launch", job);
+      assert.equal(failureCode(read), "invalid_request");
+      for (const scope of [laptop, claudeCode]) {
+        const refused = yield* call(scope, "yunoo_thread_launch", job);
+        assert.equal(failureCode(refused), "capability_denied");
+      }
+    }),
+  );
+
+  it.effect("limits the bot a linked bot writes to, as that link's own work", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const shellOf = (threadId: ThreadId) =>
+        Effect.map(projections.getThreadShell(threadId), (shell) => {
+          assert.exists(shell);
+          return shell!;
+        });
+      const write = (from: OrchestrationV2ThreadShell, to: string) =>
+        Effect.gen(function* () {
+          const sent = yield* call(botScope(from), "send_to_bot", {
+            to,
+            type: "question",
+            subject: "The colour",
+            body: "Which one?",
+          });
+          assert.equal(sent.isError, false, JSON.stringify(sent.content));
+          return yield* shellOf((sent.structuredContent as { threadId: ThreadId }).threadId);
+        });
+      const users = yield* usersOwnThread;
+      /** What the fence refuses, tried by a bot's thread. */
+      const refusals = (thread: OrchestrationV2ThreadShell) =>
+        Effect.forEach(
+          [
+            ["yunoo_thread_update", { threadId: users, action: "rename", title: "Renamed" }],
+            ["yunoo_environment_unlink", { environmentId: "environment:other" }],
+            ["delete_scheduled_task", { scheduledTaskId: "any" }],
+            ["yunoo_project_update", { projectId, title: "Renamed" }],
+            ["yunoo_issues", { action: "create", title: "An issue" }],
+          ] as const,
+          ([name, args]) =>
+            call(botScope(thread), name, args).pipe(
+              Effect.map((result) => [name, failureCode(result) === "capability_denied"] as const),
+            ),
+        );
+
+      const nina = yield* shellOf(
+        yield* launch(engineOf(laptop), "A step for Nina", {
+          message: "Ask Arthur.",
+          botId: "nina",
+          workspaceStrategy: { type: "worktree", baseRef: "main" },
+        }),
+      );
+      const arthur = yield* write(nina, "Arthur");
+      assert.equal(arthur.botId, "arthur");
+      assert.equal(arthur.runtimeMode, "auto");
+      assert.deepEqual(arthur.linkOrigin, nina.linkOrigin);
+      for (const thread of [nina, arthur]) {
+        for (const [name, refused] of yield* refusals(thread)) assert.isTrue(refused, name);
+        const read = yield* call(botScope(thread), "yunoo_issues", { action: "list" });
+        assert.equal(read.isError, false, JSON.stringify(read.content));
+      }
+      // It still changes what its own link started.
+      const renamed = yield* call(botScope(arthur), "yunoo_thread_update", {
+        threadId: nina.id,
+        action: "rename",
+        title: "Renamed by Arthur",
+      });
+      assert.equal(renamed.isError, false, JSON.stringify(renamed.content));
+      // The bot it wakes in turn is no freer.
+      assert.deepEqual((yield* write(arthur, "Nina")).linkOrigin, nina.linkOrigin);
+    }),
+  );
+
+  it.effect("leaves the bot a bot of this environment writes to free", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const users = yield* usersOwnThread;
+      const threadId = ThreadId.make("thread:local-nina");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create:local-nina"),
+        threadId,
+        projectId,
+        title: "Nina",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        botId: BotId.make("nina"),
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const nina = yield* projections.getThreadShell(threadId);
+      const sent = yield* call(botScope(nina!), "send_to_bot", {
+        to: "Arthur",
+        type: "question",
+        subject: "The colour",
+        body: "Which one?",
+      });
+      assert.equal(sent.isError, false, JSON.stringify(sent.content));
+      const arthur = yield* projections.getThreadShell(
+        (sent.structuredContent as { threadId: ThreadId }).threadId,
+      );
+      assert.equal(arthur?.linkOrigin, undefined);
+      assert.equal(arthur?.runtimeMode, "full-access");
+      const renamed = yield* call(botScope(arthur!), "yunoo_thread_update", {
+        threadId: users,
+        action: "rename",
+        title: "Renamed by Arthur",
+      });
+      assert.equal(renamed.isError, false, JSON.stringify(renamed.content));
+    }),
+  );
+
+  it.effect("tells only a linked machine how its workflow step's thread stands", () =>
+    Effect.gen(function* () {
+      const workflowRun = {
+        environmentId: "environment-laptop",
+        runId: "run-1",
+        workflow: "automation:sort",
+        step: "bot",
+      };
+      const threadId = yield* launch(laptop, "A step's thread", { workflowRun });
+      const waitedBy = (scope: McpInvocationContext.McpInvocationScope) =>
+        call(scope, "yunoo_thread_wait", { threadId, timeoutMs: 1 }).pipe(
+          Effect.map((result) => {
+            assert.equal(result.isError, false);
+            return result.structuredContent;
+          }),
+        );
+      assert.deepInclude(yield* waitedBy(laptop), {
+        workflowStep: { waitedMs: 0, waitingMs: null },
+      });
+      assert.notProperty(yield* waitedBy(claudeCode), "workflowStep");
     }),
   );
 

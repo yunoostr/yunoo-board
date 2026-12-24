@@ -898,6 +898,7 @@ export const automationDefinition = (input: {
             title: each.title.trim() === "" ? input.name : each.title,
             timeout: durationOf(each.timeout ?? { amount: 1, unit: "hours" }),
             ...(each.project === undefined ? {} : { project: each.project }),
+            ...(each.environment === undefined ? {} : { environment: each.environment }),
             ...(runtimeMode === "approval-required" ||
             runtimeMode === "auto-accept-edits" ||
             runtimeMode === "auto" ||
@@ -910,7 +911,10 @@ export const automationDefinition = (input: {
           const result = yield* step(
             `${each.id}/uses`,
             { returns: AutomationBotResult },
-            agents.uses(done.thread, bot).pipe(
+            (done.usage === undefined
+              ? agents.uses(done.thread, bot)
+              : Effect.succeed(done.usage)
+            ).pipe(
               Effect.map((usage) => ({
                 answers: Object.fromEntries(
                   Object.entries(answers).map(([key, value]) => [
@@ -930,6 +934,9 @@ export const automationDefinition = (input: {
                 })),
                 unused: usage.unused,
                 threadId: done.thread.threadId,
+                ...(done.thread.environment === undefined
+                  ? {}
+                  : { environmentId: done.thread.environment }),
               })),
             ),
           );
