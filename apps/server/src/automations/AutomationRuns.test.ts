@@ -870,7 +870,7 @@ describe("new issues and pull requests", () => {
         // which the engine runs once.
         assert.deepStrictEqual(
           [...new Set(started.map((run) => run.key.slice(run.key.lastIndexOf("-") + 1)))],
-          starts,
+          [...starts],
         );
       }).pipe(Effect.provide(layer));
     }),
