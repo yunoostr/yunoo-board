@@ -69,8 +69,10 @@ export class Automations extends Context.Service<
     ) => Effect.Effect<Automation, AutomationError>;
     /** The draft becomes the next version, unless one was published since `baseVersion`. */
     readonly publish: (input: AutomationPublishInput) => Effect.Effect<Automation, AutomationError>;
+    /** `pausedBy` says it is no person who pauses it: it started too often. */
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
+      pausedBy?: "starts",
     ) => Effect.Effect<Automation, AutomationError>;
     /** Takes the automation away with its versions. Its runs are the caller's to stop first. */
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
@@ -80,6 +82,10 @@ export class Automations extends Context.Service<
     readonly startingOn: (
       triggers: ReadonlyArray<string>,
     ) => Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
+    /** The newest version of one automation, on or not; undefined when it has none. */
+    readonly newest: (
+      id: AutomationId,
+    ) => Effect.Effect<NewestVersion | undefined, AutomationStorageError>;
     /** Says that what `runnable` gives may have changed. */
     readonly changes: Stream.Stream<void>;
   }
@@ -94,6 +100,11 @@ export interface RunnableVersion {
   readonly latest: boolean;
   /** The automation starts runs by itself. */
   readonly enabled: boolean;
+}
+
+export interface NewestVersion extends RunnableVersion {
+  /** Paused for starting too often: what comes meanwhile waits. */
+  readonly pausedByStarts: boolean;
 }
 
 export const AUTOMATION_PREFIX = "automation:";
@@ -256,6 +267,46 @@ const make = Effect.gen(function* () {
     sql
       .withTransaction(change)
       .pipe(Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }));
+
+  const newestWhere = Effect.fnUntraced(function* (where: Statement.Fragment) {
+    const rows = yield* sql<{
+      readonly id: AutomationId;
+      readonly name: string;
+      readonly version: number;
+      readonly graph: string;
+      readonly enabled: number;
+      readonly pausedBy: string | null;
+    }>`
+      SELECT
+        a.automation_id AS "id",
+        a.name,
+        v.version,
+        v.graph_json AS "graph",
+        a.enabled,
+        a.paused_by AS "pausedBy"
+      FROM automations a
+      JOIN automation_versions v
+        ON v.automation_id = a.automation_id AND v.version = a.published_version
+      WHERE ${where}
+    `;
+    // A version never changes: one read once is read for good.
+    const versions: Array<NewestVersion> = [];
+    for (const row of rows) {
+      const key = `${row.id}@${row.version}`;
+      const graph = decodedVersions.get(key) ?? (yield* decodeGraph(row.graph));
+      decodedVersions.set(key, graph);
+      versions.push({
+        id: row.id,
+        name: row.name,
+        version: row.version,
+        graph,
+        latest: true,
+        enabled: row.enabled === 1,
+        pausedByStarts: row.enabled === 0 && row.pausedBy === "starts",
+      });
+    }
+    return versions;
+  }, Effect.mapError(readFailed));
 
   return Automations.of({
     list: Effect.gen(function* () {
@@ -541,7 +592,7 @@ const make = Effect.gen(function* () {
       return yield* read(input.id);
     }),
 
-    setEnabled: Effect.fn("Automations.setEnabled")(function* (input) {
+    setEnabled: Effect.fn("Automations.setEnabled")(function* (input, pausedBy) {
       yield* enabled;
       const row = yield* rowOf(input.id);
       if (input.enabled && row.publishedVersion === null) {
@@ -556,6 +607,7 @@ const make = Effect.gen(function* () {
               enabled = ${input.enabled ? 1 : 0},
               updated_at = ${now},
               paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`},
+              paused_by = ${input.enabled ? null : (pausedBy ?? null)},
               starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`}
             WHERE automation_id = ${input.id}
           `,
@@ -607,37 +659,15 @@ const make = Effect.gen(function* () {
       Effect.withSpan("Automations.runnable"),
     ),
 
-    startingOn: Effect.fn("Automations.startingOn")(function* (triggers: ReadonlyArray<string>) {
-      const rows = yield* sql<{
-        readonly id: AutomationId;
-        readonly name: string;
-        readonly version: number;
-        readonly graph: string;
-      }>`
-        SELECT a.automation_id AS "id", a.name, v.version, v.graph_json AS "graph"
-        FROM automations a
-        JOIN automation_versions v
-          ON v.automation_id = a.automation_id AND v.version = a.published_version
-        WHERE a.enabled = 1
-          AND json_extract(v.graph_json, '$.trigger.type') IN ${sql.in(triggers)}
-      `;
-      // A version never changes: one read once is read for good.
-      const versions: Array<RunnableVersion> = [];
-      for (const row of rows) {
-        const key = `${row.id}@${row.version}`;
-        const graph = decodedVersions.get(key) ?? (yield* decodeGraph(row.graph));
-        decodedVersions.set(key, graph);
-        versions.push({
-          id: row.id,
-          name: row.name,
-          version: row.version,
-          graph,
-          latest: true,
-          enabled: true,
-        });
-      }
-      return versions;
-    }, Effect.mapError(readFailed)),
+    startingOn: Effect.fn("Automations.startingOn")((triggers: ReadonlyArray<string>) =>
+      newestWhere(
+        sql`a.enabled = 1 AND json_extract(v.graph_json, '$.trigger.type') IN ${sql.in(triggers)}`,
+      ),
+    ),
+
+    newest: Effect.fn("Automations.newest")((id: AutomationId) =>
+      Effect.map(newestWhere(sql`a.automation_id = ${id}`), ([version]) => version),
+    ),
 
     changes: Stream.fromPubSub(changed),
   });
