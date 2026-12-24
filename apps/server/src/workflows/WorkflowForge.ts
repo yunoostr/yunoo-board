@@ -369,6 +369,11 @@ export class WorkflowForge extends Context.Service<
         WorkflowForgeError
       >;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
+      /** Whether the issue at an address is in the project's own team or repository. */
+      readonly owns: (issue: {
+        readonly project: string;
+        readonly url: string;
+      }) => Effect.Effect<boolean, WorkflowForgeError>;
       readonly comment: (
         issue: IssueAddress,
         body: string,
@@ -455,6 +460,7 @@ export const unavailable = WorkflowForge.of({
     servicesOf: missing("Issues"),
     allServices: Effect.fail(new WorkflowForgeError({ reason: "No Issues here." })),
     read: missing("Issues"),
+    owns: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
     update: missing("Issues"),
@@ -801,6 +807,20 @@ export const layer = Layer.effect(
             );
           yield* noteReference(issueReference(ref, detail));
           return detail;
+        }),
+        // Another team's issue resolves through a project that lends its account, read-only.
+        owns: Effect.fn("WorkflowForge.issues.owns")(function* (issue) {
+          const projectId = yield* projectIdOf(issue.project);
+          const resolved = yield* issues.resolveUrl(issue.url, projectId).pipe(
+            Effect.mapError(
+              (cause) =>
+                new WorkflowForgeError({
+                  reason: `Could not find the issue at ${issue.url}`,
+                  cause,
+                }),
+            ),
+          );
+          return resolved.projectId === projectId && resolved.writable;
         }),
         comment: Effect.fn("WorkflowForge.issues.comment")(function* (issue, body) {
           const ref = yield* issueRef(issue);

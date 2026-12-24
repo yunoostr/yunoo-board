@@ -245,6 +245,8 @@ export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | 
   const forge = yield* WorkflowForge;
   const project =
     "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
+  // Another team's issue is refused here; another repository's pull request, by its read.
+  if (kind === "issue" && !(yield* forge.issues.owns({ project, url: url.trim() }))) return null;
   const read =
     kind === "issue"
       ? yield* forge.issues.read({ project, url: url.trim() })

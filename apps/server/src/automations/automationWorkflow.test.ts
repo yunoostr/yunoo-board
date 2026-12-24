@@ -1258,3 +1258,32 @@ it.effect("for real on an issue that no longer suits, says so and writes nothing
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("refuses an issue of another team than the project's, for a try and for real", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const foreign = {
+      ...issueOf({ key: "7", createdAt: "2026-12-20T09:00:00Z", title: "Ailleurs" }),
+      url: "https://linear.app/other/issue/OPS-7",
+    };
+    tracker.issues.push(foreign);
+    const graph: AutomationGraph = {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ text: "Bonjour" }])],
+      links: [{ from: "trigger", to: "say" }],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const tried = yield* Effect.flip(runs.tryIt({ id, graph, item: foreign.url }));
+        assert.strictEqual(tried._tag, "AutomationRunError");
+        const refused = yield* Effect.flip(runs.runNow({ id, item: foreign.url }, "test"));
+        assert.strictEqual(refused._tag, "AutomationRunError");
+        assert.lengthOf(tracker.issueComments.get(foreign.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

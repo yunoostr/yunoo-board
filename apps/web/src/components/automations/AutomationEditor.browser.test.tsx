@@ -62,6 +62,8 @@ const server = vi.hoisted(() => ({
   /** The item each try and each run for real was asked on. */
   tried: [] as Array<string | undefined>,
   ran: [] as Array<string | undefined>,
+  /** Set, a run for real waits for it. */
+  runHeld: null as Promise<void> | null,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -159,6 +161,7 @@ vi.mock("~/state/use-atom-command", () => ({
       }
       if (command.label.endsWith(":run-now")) {
         server.ran.push(call.input.item);
+        await server.runHeld;
         return AsyncResult.success({});
       }
       if (command.label.endsWith(":try")) {
@@ -250,6 +253,7 @@ const freshServer = () => {
   server.deletedIds = [];
   server.tried = [];
   server.ran = [];
+  server.runHeld = null;
   connection.ids = ["mac" as EnvironmentId];
 };
 
@@ -996,4 +1000,22 @@ it("opened from its address before its server is connected, reads it once connec
   connection.set(["mac" as EnvironmentId]);
   await expect.element(screen.getByRole("button", { name: "Try", exact: true })).toBeVisible();
   expect(server.readCount).toBe(1);
+});
+
+it("does it for real once on a double click, and stays off while it sends", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.published = server.graph;
+  server.version = 1;
+  server.trial = twoIssues;
+  const slow = Promise.withResolvers<void>();
+  server.runHeld = slow.promise;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.dblClick(screen.getByRole("button", { name: "Do it for real" }));
+  await expect.element(screen.getByRole("button", { name: "Do it for real" })).toBeDisabled();
+  slow.resolve();
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked).toHaveLength(1);
 });

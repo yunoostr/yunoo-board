@@ -276,6 +276,7 @@ export const fakeTracker = () => {
       labelNames: () => Effect.sync(() => can.labels),
       servicesOf: () => Effect.succeed({ issues: "linear", pullRequests: "github" }),
       allServices: Effect.succeed({ "project-1": { issues: "linear", pullRequests: "github" } }),
+      owns: (address) => Effect.succeed(address.url.startsWith("https://linear.app/atelier/")),
       read: (address) =>
         Effect.suspend(() => {
           const issue = issueAt(address);

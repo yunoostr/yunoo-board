@@ -496,7 +496,19 @@ function Editor(props: {
   };
   // For real is a second choice, on what the try showed: the same canvas, the same item, and a
   // confirmation that names the item and then each write.
+  /** One run for real at a time: a second click while it asks or sends does nothing. */
+  const runningForReal = useRef(false);
+  const [sendingForReal, setSendingForReal] = useState(false);
   const runForReal = async () => {
+    if (runningForReal.current) return;
+    runningForReal.current = true;
+    setSendingForReal(true);
+    await runForRealOnce().finally(() => {
+      runningForReal.current = false;
+      setSendingForReal(false);
+    });
+  };
+  const runForRealOnce = async () => {
     if (trial === null) return;
     // A step this version cannot do could write anything: nothing runs.
     const unknown = graph.steps.some(
@@ -827,7 +839,12 @@ function Editor(props: {
               {published.version === null ||
               !mayWrite ||
               (trial.items !== undefined && trial.url === undefined) ? null : (
-                <Button variant="outline" size="sm" onClick={() => void runForReal()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={sendingForReal}
+                  onClick={() => void runForReal()}
+                >
                   <T>Do it for real</T>
                 </Button>
               )}
