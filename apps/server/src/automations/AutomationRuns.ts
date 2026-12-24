@@ -376,6 +376,55 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return null;
   });
 
+  /** The starts kept while it was paused: started now, oldest first, or dropped and said. */
+  const releaseHeld = Effect.fn("AutomationRuns.releaseHeld")(function* (
+    id: AutomationId,
+    held: "start" | "drop",
+  ): Effect.fn.Return<void, AutomationStorageError> {
+    const kept = yield* sql<{
+      readonly key: string;
+      readonly trigger: string;
+      readonly heldAt: string;
+    }>`
+      DELETE FROM automation_held_starts WHERE automation_id = ${id}
+      RETURNING start_key AS "key", trigger_json AS "trigger", held_at AS "heldAt"
+    `.pipe(Effect.mapError(storageFailed));
+    if (kept.length === 0) return;
+    if (held === "drop") {
+      return yield* noted(
+        id,
+        "skipped",
+        `${kept.length} starts that came while it was paused were dropped.`,
+      ).pipe(Effect.mapError(storageFailed));
+    }
+    const version = (yield* automations.runnable).find((each) => each.id === id);
+    if (version === undefined) return;
+    for (const start of kept) {
+      const trigger = Option.getOrElse(triggerOf(start.trigger), () => ({}));
+      // One a version published since no longer starts on is said, as a retry says it. One that
+      // cannot be checked now matched when it came.
+      if (!(yield* stillStarts(version, trigger).pipe(Effect.orElseSucceed(() => true)))) {
+        yield* noted(id, "skipped", "A start kept while it was paused no longer matches it.").pipe(
+          Effect.mapError(storageFailed),
+        );
+        continue;
+      }
+      // One that fails is kept again for the next time it is turned on, never lost.
+      yield* fire(version, trigger, start.key).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("A kept start did not start", cause).pipe(
+            Effect.andThen(sql`
+              INSERT INTO automation_held_starts (automation_id, start_key, trigger_json, held_at)
+              VALUES (${id}, ${start.key}, ${start.trigger}, ${start.heldAt})
+              ON CONFLICT DO NOTHING
+            `),
+            Effect.ignoreCause,
+          ),
+        ),
+      );
+    }
+  });
+
   const setEnabled: AutomationRuns["Service"]["setEnabled"] = Effect.fn(
     "AutomationRuns.setEnabled",
   )(function* (input: AutomationSetEnabledInput) {
@@ -383,6 +432,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (input.enabled) {
       // Read at once, so what comes in from now on starts it.
       yield* startWatching(input.id).pipe(Effect.ignore);
+      yield* releaseHeld(input.id, input.held ?? "start");
       return automation;
     }
     // Turned on again, it reads its project anew: what came in while paused starts nothing.
@@ -422,17 +472,32 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // A bot can make what starts its own automation again, by tools Yunoo does not see: past
     // this many starts in an hour, the automation pauses and says so, whatever made them.
     if (version.graph.steps.some((each) => each.type === "bot")) {
-      const since = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { hours: 1 }));
-      const lastHour = yield* sql<{ readonly count: number }>`
-        SELECT COUNT(*) AS count FROM workflow_runs
-        WHERE workflow = ${Automations.workflowName(version.id)} AND started_at >= ${since}
+      const now = yield* nowIso;
+      const hourAgo = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { hours: 1 }));
+      // Turned back on, it counts afresh: what started before it was checked does not pause it.
+      const lastHour = yield* sql<{ readonly count: number; readonly enabled: number }>`
+        SELECT a.enabled AS enabled, (
+          SELECT COUNT(*) FROM workflow_runs
+          WHERE workflow = ${Automations.workflowName(version.id)}
+            AND started_at >= MAX(${hourAgo}, COALESCE(a.starts_counted_from, ''))
+        ) AS count
+        FROM automations a WHERE a.automation_id = ${version.id}
       `.pipe(Effect.mapError(storageFailed));
-      if ((lastHour[0]?.count ?? 0) >= BOT_STARTS_PER_HOUR) {
+      const row = lastHour[0];
+      if (row !== undefined && (row.count >= BOT_STARTS_PER_HOUR || row.enabled === 0)) {
+        // Kept, never lost: turned back on, it starts what came meanwhile, or the person drops it.
+        const fired = yield* encodeFired(trigger).pipe(Effect.mapError(storageFailed));
+        yield* sql`
+          INSERT INTO automation_held_starts (automation_id, start_key, trigger_json, held_at)
+          VALUES (${version.id}, ${key}, ${fired}, ${now})
+          ON CONFLICT DO NOTHING
+        `.pipe(Effect.mapError(storageFailed));
+        if (row.enabled === 0) return;
         yield* setEnabled({ id: version.id, enabled: false }).pipe(Effect.ignore);
         yield* noted(
           version.id,
           "cancelled",
-          `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. Turn it back on once you have checked.`,
+          `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`,
         );
         return;
       }

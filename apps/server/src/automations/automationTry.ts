@@ -105,8 +105,12 @@ const tryStep = Effect.fnUntraced(function* (
       // Its code can write anywhere: a try does not start it.
       return { shown: { step, outcome: "skipped" }, result: null };
     case "bot":
-      // It writes wherever its apps reach: a try never launches it, and says it does not start it.
-      return { shown: { step, outcome: "skipped" }, result: null };
+      // It writes wherever its apps reach: a try never launches it, and shows the brief it would
+      // get, its infos in place.
+      return {
+        shown: { step, outcome: "skipped", text: resolve(each.brief, results) },
+        result: null,
+      };
     case "notify": {
       const text = resolve(each.message, results);
       return { shown: { step, outcome: "held", text }, result: { text } };

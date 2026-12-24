@@ -207,6 +207,82 @@ describe("AutomationRuns", () => {
     }),
   );
 
+  it.effect(
+    "keeps what comes while a bot step's automation is paused, and starts or drops it",
+    () =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const automations = yield* Automations.Automations;
+          const sql = yield* SqlClient.SqlClient;
+          yield* at("2026-12-23T09:00:00.000Z");
+          const created = yield* automations.create({
+            name: "Tri",
+            graph: {
+              trigger: opened("project-1"),
+              steps: [
+                { id: "sort", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Trie" }] },
+              ],
+              links: [{ from: "trigger", to: "sort" }],
+            },
+          });
+          yield* automations.publish({ id: created.id, baseVersion: null, revision: 0 });
+          yield* runs.setEnabled({ id: created.id, enabled: true });
+          yield* runs.sweep;
+          // Twenty starts since it was turned on, as a bot opening issues would leave.
+          const startsAt = (at: string, count: number) =>
+            Effect.forEach(
+              Array.from({ length: count }, (_, index) => `${at}-${index}`),
+              (key) =>
+                sql`
+              INSERT INTO workflow_runs (
+                run_id, workflow, version, engine_tag, idempotency_key, title, status,
+                started_at, updated_at, ended_at
+              ) VALUES (
+                ${key}, ${Automations.workflowName(created.id)}, 1, 'tag', ${key}, 'loop',
+                'succeeded', ${at}, ${at}, ${at}
+              )
+            `,
+            );
+          yield* startsAt("2026-12-23T09:00:30.000Z", 20);
+          // Forty issues at once: none starts, none is lost.
+          const issuesAt = (at: string, from: number, count: number) => {
+            for (let index = from; index < from + count; index++) {
+              tracker.issues.push(issueOf({ key: String(index), createdAt: at, updatedAt: at }));
+            }
+          };
+          issuesAt("2026-12-23T09:01:00.000Z", 0, 40);
+          yield* at("2026-12-23T09:02:00.000Z");
+          yield* runs.sweep;
+          assert.lengthOf(started, 0);
+          const listed = Effect.map(automations.list, (list) =>
+            list.automations.find((each) => each.id === created.id),
+          );
+          const paused = yield* listed;
+          assert.deepStrictEqual([paused?.enabled, paused?.heldStarts], [false, 40]);
+          // Turned back on, it counts afresh and starts all forty.
+          yield* at("2026-12-23T09:05:00.000Z");
+          yield* runs.setEnabled({ id: created.id, enabled: true });
+          assert.lengthOf(started, 40);
+          assert.strictEqual((yield* listed)?.heldStarts, 0);
+          // Paused again with three waiting, it drops them when told, and says so.
+          yield* startsAt("2026-12-23T09:05:30.000Z", 20);
+          issuesAt("2026-12-23T09:06:00.000Z", 40, 3);
+          yield* at("2026-12-23T09:07:00.000Z");
+          yield* runs.sweep;
+          assert.strictEqual((yield* listed)?.heldStarts, 3);
+          yield* runs.setEnabled({ id: created.id, enabled: true, held: "drop" });
+          assert.lengthOf(started, 40);
+          assert.include(
+            (yield* events).map((event) => event.kind),
+            "skipped",
+          );
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
   it.effect("skips a missed time when told, and never runs what was missed while off", () =>
     Effect.gen(function* () {
       const { started, layer } = yield* setup();

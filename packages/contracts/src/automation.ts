@@ -962,6 +962,8 @@ export const AutomationSummary = Schema.Struct({
   nextRunAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
   /** When it was paused, while it is. */
   pausedAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
+  /** Starts kept while it was paused for starting too often, waiting for it to be on again. */
+  heldStarts: Schema.optionalKey(NonNegativeInt),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 
@@ -1033,6 +1035,8 @@ export type AutomationPublishInput = typeof AutomationPublishInput.Type;
 export const AutomationSetEnabledInput = Schema.Struct({
   id: AutomationId,
   enabled: Schema.Boolean,
+  /** Turned back on, what to do with the starts it kept while paused. Absent: `start`. */
+  held: Schema.optionalKey(Schema.Literals(["start", "drop"])),
 });
 export type AutomationSetEnabledInput = typeof AutomationSetEnabledInput.Type;
 

@@ -181,7 +181,9 @@ describe("a try", () => {
             ));
         if (writes) assert.strictEqual(shown?.outcome, "held");
         // A bot is never launched by a try.
-        if (step.type === "bot") assert.strictEqual(shown?.outcome, "skipped");
+        if (step.type === "bot") {
+          assert.deepStrictEqual([shown?.outcome, shown?.text], ["skipped", "Study it"]);
+        }
       }
     }),
   );

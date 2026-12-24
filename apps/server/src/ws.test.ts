@@ -5069,7 +5069,7 @@ it.effect.each([
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(Bots.Bots)({
         skillDraftThread: () => Effect.succeed(null),
-        get: (id) =>
+        get: (id): Effect.Effect<Bot, BotNotFoundError> =>
           id === "arthur"
             ? decodeBot(deletedBotJson).pipe(Effect.orDie)
             : Effect.fail(new BotNotFoundError({ id })),
