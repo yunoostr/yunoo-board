@@ -73,6 +73,11 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterV2RuntimeWorkspace),
+  /**
+   * The thread belongs to a bot, even one that can't be read: with protection on, it runs under
+   * the bots' account, never the owner's.
+   */
+  botThread: Schema.optional(Schema.Literal(true)),
   /** The bot doing the thread's task: who it is, and the files of its folder it may read. */
   bot: Schema.optional(
     Schema.Struct({
