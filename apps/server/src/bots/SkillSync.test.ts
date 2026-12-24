@@ -553,7 +553,7 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
           const text = yield* fs.readFileString(path.join(records, file));
           yield* fs.writeFileString(path.join(records, file), "{ not json");
           const refused = yield* sync.prune({ name: review }).pipe(Effect.flip);
-          assert.strictEqual(refused._tag, "BotStorageError");
+          assert.strictEqual(refused._tag, "SkillSyncRecordsError");
           yield* fs.writeFileString(path.join(records, file), text);
           assert.strictEqual((yield* sync.backups({ name: review })).count, before.count);
         }
@@ -579,6 +579,105 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("stops at a list of originals that does not read, and rewrites none of it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const baseDir = path.join(home, "yunoo");
+      const kept = path.join(home, ".claude", "skills", "review");
+      const codex = path.join(home, ".codex", "skills", "review");
+      const shared = path.join(home, ".agents", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [codex, "Codex"],
+        [shared, "Shared"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      const records = path.join(baseDir, "skill-sync", "review");
+      const list = path.join(records, "originals.json");
+      const keep = path.join(kept, "SKILL.md");
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+        const whole = yield* fs.readFileString(list);
+        assert.strictEqual(Object.keys(JSON.parse(whole) as object).length, 2);
+        // Cut short: every action stops before writing, and the list stays as it is.
+        const cut = whole.slice(0, Math.floor(whole.length / 2));
+        yield* fs.writeFileString(list, cut);
+        yield* fs.writeFileString(
+          path.join(codex, "SKILL.md"),
+          "---\nname: review\n---\nBy hand\n",
+        );
+        const count = (yield* fs.readDirectory(path.join(records, "backups"))).length;
+        for (const action of [
+          sync.apply({ name: review, keep, skip: [], projectRoots: [] }).pipe(Effect.asVoid),
+          sync.restore({ name: review }).pipe(Effect.asVoid),
+          sync.prune({ name: review }).pipe(Effect.asVoid),
+          sync.revert({ name: review }).pipe(Effect.asVoid),
+          sync.revertPlan({ name: review }).pipe(Effect.asVoid),
+        ]) {
+          const refused = yield* Effect.flip(action);
+          assert.strictEqual(refused._tag, "SkillSyncRecordsError");
+          assert.include(refused.message, records);
+        }
+        assert.strictEqual(yield* fs.readFileString(list), cut);
+        assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "By hand");
+        assert.strictEqual((yield* fs.readDirectory(path.join(records, "backups"))).length, count);
+        assert.isTrue(yield* fs.exists(path.join(records, "state.json")));
+        // Read again, "go back" brings both originals back.
+        yield* fs.writeFileString(list, whole);
+        const reverted = yield* sync.revert({ name: review });
+        assert.deepStrictEqual(reverted.failed, []);
+        assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Shared");
+        assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "Codex");
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("starts with a skill whose list does not read, and the others work", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const baseDir = path.join(home, "yunoo");
+      const other = BotSkillName.make("deploy");
+      for (const name of ["review", "deploy"]) {
+        for (const [root, text] of [
+          [".claude", "Kept"],
+          [".agents", "Shared"],
+        ] as const) {
+          const dir = path.join(home, root, "skills", name);
+          yield* fs.makeDirectory(dir, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(dir, "SKILL.md"),
+            `---\nname: ${name}\n---\n${text}\n`,
+          );
+        }
+      }
+      const keepOf = (name: string) => path.join(home, ".claude", "skills", name, "SKILL.md");
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        yield* sync.apply({ name: review, keep: keepOf("review"), skip: [], projectRoots: [] });
+        yield* sync.apply({ name: other, keep: keepOf("deploy"), skip: [], projectRoots: [] });
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+      const list = path.join(baseDir, "skill-sync", "review", "originals.json");
+      yield* fs.writeFileString(list, "{");
+      // Started again: the broken list is left as it is, and the other skill goes back.
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        assert.strictEqual(yield* fs.readFileString(list), "{");
+        const reverted = yield* sync.revert({ name: other });
+        assert.deepStrictEqual(reverted.failed, []);
+        assert.include(
+          yield* fs.readFileString(path.join(home, ".agents", "skills", "deploy", "SKILL.md")),
+          "Shared",
+        );
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
+  );
   it.effect("brings back Oh My Pi's skills folder, never a deleted bot's", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

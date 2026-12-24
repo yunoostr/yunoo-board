@@ -18,6 +18,7 @@ export function isSidebarUtilityPage(pathname: string) {
     pathname === "/inbox" ||
     pathname === "/workflows" ||
     pathname === "/automations" ||
+    pathname.startsWith("/automations/") ||
     pathname === "/atelier" ||
     pathname.startsWith("/atelier/")
   );

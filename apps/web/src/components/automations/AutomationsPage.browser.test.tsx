@@ -4,6 +4,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
+import type { WaitingApproval } from "~/state/automations";
 import { render } from "../../../test/render";
 
 const mac = "mac" as EnvironmentId;
@@ -31,7 +32,7 @@ const automation = (
 const store = vi.hoisted(() => ({
   entries: [] as Array<EnvironmentAutomation>,
   environments: [] as Array<EnvironmentId>,
-  waiting: new Map<string, { readonly itemId: string; readonly question: string }>(),
+  waiting: new Map<string, WaitingApproval>(),
 }));
 
 vi.mock(import("~/state/automations"), async (original) => ({
@@ -78,7 +79,17 @@ const seed = () => {
       automation: automation("a3", "Doublons d'issues", { trigger: "issueOpened" }),
     },
   ];
-  store.waiting = new Map([["vps/a3", { itemId: "run-3:ok", question: "Fermer VEL-55 ?" }]]);
+  store.waiting = new Map([
+    [
+      "vps/a3",
+      {
+        itemId: "run-3:ok",
+        question: "Fermer VEL-55 ?",
+        createdAt: "2026-12-20T09:00:00.000Z",
+        count: 2,
+      },
+    ],
+  ]);
 };
 
 it("lists the automations of every machine in one list, each state in words", async () => {
@@ -93,7 +104,8 @@ it("lists the automations of every machine in one list, each state in words", as
   await expect.element(list.getByText("Active", { exact: true })).toBeVisible();
   await expect.element(list.getByText("Paused", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("Waits for your approval: Fermer VEL-55 ?")).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Reply" })).toBeVisible();
+  // Two approvals wait: it says so, and opens the oldest.
+  await expect.element(screen.getByRole("button", { name: "Reply (2)" })).toBeVisible();
 });
 
 it("shows the active or the paused ones, those of one machine, or those a search finds", async () => {

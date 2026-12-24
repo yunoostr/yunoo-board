@@ -58,6 +58,7 @@ import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as Bots from "../bots/Bots.ts";
 import { botDisabledSkills } from "../bots/botTask.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -608,6 +609,36 @@ export const layerWithOptions = (
       const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
       const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const agentScope = yield* AgentScope;
+      const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+      /** Puts a bot's thread under the bots' account while protection is on; true when it did. */
+      const prepareAccount = Effect.fn("ProviderSessionManagerV2.prepareAccount")(function* (
+        input: {
+          readonly threadId: ThreadId;
+          readonly providerSessionId: ProviderSessionOpenError["providerSessionId"];
+          readonly modelSelection: { readonly instanceId: ProviderSessionOpenError["instanceId"] };
+          readonly runtimePolicy: { readonly botThread?: true | undefined };
+        },
+        driver: string,
+      ) {
+        if (Option.isNone(botAccount)) return false;
+        yield* botAccount.value
+          .prepare({
+            threadId: input.threadId,
+            botThread: input.runtimePolicy.botThread === true,
+            driver,
+          })
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new ProviderSessionOpenError({
+                  instanceId: input.modelSelection.instanceId,
+                  providerSessionId: input.providerSessionId,
+                  cause: error.message,
+                }),
+            ),
+          );
+        return botAccount.value.bound(input.threadId);
+      });
       const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
       const hasListeningAgentServerFor = (threadIds: ReadonlySet<ThreadId>) =>
         Option.isNone(portDiscovery) || threadIds.size === 0
@@ -3826,6 +3857,15 @@ export const layerWithOptions = (
                   });
                 }
                 if (!attached) yield* agentScope.clear(input.threadId);
+                // A bot's thread under protection runs only in a process of its own account.
+                if (!attached && (yield* prepareAccount(input, existing.runtime.driver))) {
+                  return yield* new ProviderSessionOpenError({
+                    instanceId: input.modelSelection.instanceId,
+                    providerSessionId: input.providerSessionId,
+                    cause:
+                      "A bot's thread under protection can't join a session that runs as the owner.",
+                  });
+                }
                 yield* ensureThreadAttached({
                   providerSessionId: input.providerSessionId,
                   threadId: input.threadId,
@@ -3866,6 +3906,7 @@ export const layerWithOptions = (
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
               yield* agentScope.clear(input.threadId);
+              yield* prepareAccount(input, adapter.driver);
               const runtime = yield* installationGate
                 .execute(
                   input.modelSelection.instanceId,

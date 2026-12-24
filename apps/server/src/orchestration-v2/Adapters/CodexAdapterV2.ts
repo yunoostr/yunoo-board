@@ -161,6 +161,8 @@ import {
   MCP_APP_RESOURCE_SCHEME,
 } from "@yunoo/shared/mcpApp";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
+import * as BotAccount from "../../protect/BotAccount.ts";
+import { BOT_INPUT_FD } from "../../protect/scripts.ts";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriverCreateInput,
@@ -1952,13 +1954,23 @@ export const makeCodexAppServerSpawnCommand = Effect.fn(
     ...(input.extendEnv === undefined ? {} : { extendEnv: input.extendEnv }),
   });
   const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
+    ...(launch.bot === undefined
+      ? {}
+      : {
+          additionalFds: {
+            [`fd${BOT_INPUT_FD}` as const]: {
+              type: "input" as const,
+              stream: Stream.make(new TextEncoder().encode(BotAccount.botInput(launch.bot.env))),
+            },
+          },
+        }),
     ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
     ...(input.env === undefined ? {} : { env: input.env }),
     ...(input.extendEnv === undefined ? {} : { extendEnv: input.extendEnv }),
     shell: spawnCommand.shell,
     forceKillAfter: CODEX_APP_SERVER_FORCE_KILL_AFTER,
   });
-  return { command, unit: launch.unit };
+  return { command, unit: launch.unit, bot: launch.bot !== undefined };
 });
 
 function readCodexProtocolPath(value: unknown, ...path: ReadonlyArray<string>): unknown {
@@ -2134,6 +2146,7 @@ export const layerAppServerClientFactory: Layer.Layer<
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
+    const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
     const portDiscovery = yield* PortScanner.PortDiscovery;
 
     return CodexAppServerClientFactory.of({
@@ -2150,12 +2163,20 @@ export const layerAppServerClientFactory: Layer.Layer<
           cwd: yield* HostProcess.WorkingDirectory,
           environment,
         }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
-        const { command, unit } = yield* makeCodexAppServerSpawnCommand({
+        const { command, unit, bot } = yield* makeCodexAppServerSpawnCommand({
           command: binaryPath,
           args,
           env: environment,
           threadId: input.threadId,
         }).pipe(Effect.provideService(AgentScope, agentScope));
+        // A bot under protection never runs Codex as the owner.
+        if (!bot && Option.isSome(botAccount) && botAccount.value.bound(input.threadId)) {
+          return yield* new ProviderAdapter.ProviderAdapterOpenSessionError({
+            driver: CODEX_PROVIDER,
+            providerSessionId: input.providerSessionId,
+            cause: new Error("Protection is on, but this bot's Codex would start as the owner."),
+          });
+        }
         // Finalizers run in reverse order: reap detached work after terminating the app-server.
         if (unit !== undefined) yield* Scope.addFinalizer(scope, agentScope.stop(unit));
         const handle = yield* spawner.spawn(command).pipe(

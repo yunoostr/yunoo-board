@@ -90,6 +90,8 @@ import {
   mcpAppToolResourceUri,
 } from "@yunoo/shared/mcpApp";
 import { AgentScope } from "@yunoo/shared/AgentScope";
+import * as BotAccount from "../../protect/BotAccount.ts";
+import { BOT_INPUT_FD } from "../../protect/scripts.ts";
 import * as LaunchedChild from "../../process/launchedChild.ts";
 import * as ProviderProcesses from "../../process/providerProcesses.ts";
 import * as SpawnWorker from "../../process/SpawnWorker.ts";
@@ -460,6 +462,8 @@ export function spawnClaudeProcessGroup(
   onStderrClose: () => void = () => {},
   register?: (pid: number) => () => void,
   spawn: LaunchedChild.Spawn = LaunchedChild.spawnNative,
+  /** For a bot under protection: what its launch reads on BOT_INPUT_FD. */
+  botInput?: string,
 ): ClaudeSpawnedProcess & Pick<NodeChildProcess.ChildProcess, "pid" | "once"> {
   // Relative to the server's cwd, as a native cwd is; the `./` keeps CDPATH out of it.
   const cwd = options.cwd ?? ".";
@@ -476,10 +480,23 @@ export function spawnClaudeProcessGroup(
     {
       env: options.env,
       signal: options.signal,
-      stdio: ["pipe", "pipe", "pipe", "pipe", "pipe"],
+      stdio: [
+        "pipe",
+        "pipe",
+        "pipe",
+        "pipe",
+        "pipe",
+        ...(botInput === undefined ? [] : ["pipe" as const]),
+      ],
       detached: true,
     },
   );
+  const input = botInput === undefined ? undefined : child.stdio[BOT_INPUT_FD];
+  if (input !== null && input !== undefined && "end" in input) {
+    // A launch that fails first closes it early; the exit says why.
+    input.on("error", () => {});
+    input.end(botInput);
+  }
   let forget: (() => void) | undefined;
   // Always drained, so a chatty CLI never blocks on a full stderr pipe.
   child.stderr?.setEncoding("utf8").on("data", onStderr).once("close", onStderrClose);
@@ -1728,6 +1745,7 @@ export const layerQueryRunner: Layer.Layer<
     const path = yield* Path.Path;
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
+    const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
     const providerProcesses = yield* ProviderProcesses.ProviderProcesses;
     const platform = yield* HostProcess.Platform;
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
@@ -1921,6 +1939,19 @@ export const layerQueryRunner: Layer.Layer<
               threadId: input.threadId,
               env: queryOptions.env,
             });
+      // The SDK runs a script or its own copy as the owner: a bot under protection never does.
+      if (
+        launch?.bot === undefined &&
+        Option.isSome(botAccount) &&
+        botAccount.value.bound(input.threadId)
+      ) {
+        return yield* queryRunnerError(
+          new Error(
+            "Protection is on: a bot's Claude Code runs as a program under the bots' account. Set Claude Code's path in Providers.",
+          ),
+          "open",
+        );
+      }
       const options =
         launch === undefined || launch.args.length === 0
           ? queryOptions
@@ -1951,15 +1982,29 @@ export const layerQueryRunner: Layer.Layer<
             let stderrDone = () => {};
             stderrClosed = new Promise((resolve) => (stderrDone = resolve));
             const cliId = NodeCrypto.randomUUID();
+            const moved =
+              launch?.bot === undefined || unit === undefined
+                ? undefined
+                : BotAccount.valuesAsFiles(spawnOptions.args, unit);
+            if (launch?.bot !== undefined && moved === undefined) {
+              throw new Error(
+                "Protection is on: this bot's Claude Code has more settings than its launch can pass safely.",
+              );
+            }
             const child = spawnClaudeProcessGroup(
               unit === undefined
                 ? { ...spawnOptions, env: { ...spawnOptions.env, [CLAUDE_CLI_MARKER_ENV]: cliId } }
-                : spawnOptions,
+                : moved === undefined
+                  ? spawnOptions
+                  : { ...spawnOptions, args: moved.args },
               stopScope,
               appendStderr,
               stderrDone,
               providerProcesses.register,
               launchChild,
+              launch?.bot === undefined || moved === undefined
+                ? undefined
+                : BotAccount.botInput(launch.bot.env, moved.files),
             );
             if (unit === undefined) {
               const track = (pid: number) => {

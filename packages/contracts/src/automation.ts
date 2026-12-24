@@ -32,6 +32,7 @@ export const AUTOMATION_LIMITS = {
 
 /** The trigger is the graph's root, and links and references name it by this id. */
 const TRIGGER_ID = "trigger";
+export const AUTOMATION_TRIGGER_ID = TRIGGER_ID;
 
 /**
  * A choice among values this version knows, read as text so a value a newer version added comes
@@ -400,6 +401,8 @@ export const AutomationProblem = Schema.Struct({
 export type AutomationProblem = typeof AutomationProblem.Type;
 
 const BRANCHING: ReadonlySet<string> = new Set(["condition", "approval"]);
+/** The step types whose links out are a `yes` path and a `no` path. */
+export const AUTOMATION_BRANCHING_STEPS = BRANCHING;
 
 const isEmptyValue = (value: AutomationValue | undefined) =>
   value === undefined ||
@@ -838,6 +841,19 @@ export const Automation = Schema.Struct({
   draft: AutomationDraft,
   /** The graph of `publishedVersion`, which is what runs. */
   published: Schema.NullOr(AutomationGraph),
+  /**
+   * The services of the projects its draft names, by kind (`linear`, `github`), for their logos;
+   * a project the server cannot tell is left out.
+   */
+  services: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        issues: Schema.NullOr(Schema.String),
+        pullRequests: Schema.NullOr(Schema.String),
+      }),
+    ),
+  ),
 });
 export type Automation = typeof Automation.Type;
 

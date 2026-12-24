@@ -4,6 +4,7 @@ import {
   type Bot,
   type BotSkillName,
   BotSkillRejectedError,
+  SkillSyncRecordsError,
   type EnvironmentId,
   type SkillDraft,
   type SkillDraftRef,
@@ -54,11 +55,22 @@ type VersionRow = {
 };
 
 const isRejected = Schema.is(BotSkillRejectedError);
+const isRecordsError = Schema.is(SkillSyncRecordsError);
+
+/** A sync failure in the user's language; null when it has no message. */
+function useSyncMessage() {
+  const gt = useGT();
+  const m = useMessages();
+  return (failure: unknown) =>
+    isRecordsError(failure)
+      ? gt`Yunoo cannot read its list of backups for this skill. Nothing was changed. Its folder: ${{ folder: failure.folder }}`
+      : thrownErrorMessage(failure, m);
+}
 
 /** What went wrong keeping a bot's version, said in the user's language. */
 function useKeepProblem() {
   const gt = useGT();
-  const m = useMessages();
+  const syncMessage = useSyncMessage();
   return (failure: unknown, bot: string) => {
     if (isRejected(failure) && failure.reason === "draft-changed") {
       return gt`${{ name: bot }} changed its version since you read it. Read it again before keeping it.`;
@@ -69,7 +81,7 @@ function useKeepProblem() {
     if (isRejected(failure) && failure.reason === "draft-mismatch") {
       return gt`This proposal is not a version of this skill.`;
     }
-    return thrownErrorMessage(failure, m) ?? gt`Could not read.`;
+    return syncMessage(failure) ?? gt`Could not read.`;
   };
 }
 
@@ -500,7 +512,7 @@ export function SkillVersions(props: {
   readonly onShow: (path: string) => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
+  const syncMessage = useSyncMessage();
   const locale = useLocale();
   const rows = useVersionRows(props.versions, props.environmentId, props.bots);
   const shownRow = rowFor(rows, props.shown);
@@ -539,7 +551,7 @@ export function SkillVersions(props: {
       input: { name: props.name },
     });
     if (result._tag === "Success") setReverting(result.value);
-    else setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`);
+    else setError(syncMessage(squashAtomCommandFailure(result)) ?? gt`Could not read.`);
   };
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that takes the notice away after a while
   useEffect(() => {
@@ -556,7 +568,7 @@ export function SkillVersions(props: {
       input: { name: props.name },
     });
     if (result._tag !== "Success") {
-      setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
+      setError(syncMessage(squashAtomCommandFailure(result)) ?? gt`Could not save.`);
     } else if (result.value.failed.length > 0) {
       setError(
         gt`Could not write: ${{ paths: result.value.failed.map((copy) => copy.path).join(", ") }}`,
@@ -759,10 +771,7 @@ export function SkillVersions(props: {
                     input: { name: props.name },
                   });
                   if (result._tag !== "Success") {
-                    setError(
-                      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-                        gt`Could not save.`,
-                    );
+                    setError(syncMessage(squashAtomCommandFailure(result)) ?? gt`Could not save.`);
                   }
                   backups.refresh();
                 }}
@@ -815,7 +824,7 @@ export function SkillVersions(props: {
               input: { name: props.name, keep: row.version.path },
             });
             if (result._tag !== "Success") {
-              return thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`;
+              return syncMessage(squashAtomCommandFailure(result)) ?? gt`Could not read.`;
             }
             setComparing(null);
             setKeeping({ row, plan: result.value });

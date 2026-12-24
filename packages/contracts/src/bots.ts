@@ -866,6 +866,16 @@ export class BotMainThreadError extends Schema.TaggedError<BotMainThreadError>()
 export const BotOpenMainThreadResult = Schema.Struct({ threadId: ThreadId });
 export type BotOpenMainThreadResult = typeof BotOpenMainThreadResult.Type;
 
+/** A skill's list of originals, or its sync state, is there but does not read: nothing moves. */
+export class SkillSyncRecordsError extends Schema.TaggedError<SkillSyncRecordsError>()(
+  "SkillSyncRecordsError",
+  { folder: Schema.String },
+) {
+  override get message(): string {
+    return `Yunoo cannot read its list of backups for this skill. Nothing was changed. Its folder: ${this.folder}`;
+  }
+}
+
 export const BotError = Schema.Union([
   SkillDraftThreadError,
   SkillGithubError,
@@ -875,6 +885,7 @@ export const BotError = Schema.Union([
   BotPictureRejectedError,
   BotSkillRejectedError,
   BotStorageError,
+  SkillSyncRecordsError,
 ]);
 export type BotError = typeof BotError.Type;
 
