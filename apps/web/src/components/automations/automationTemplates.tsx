@@ -301,7 +301,7 @@ export function AutomationTemplates(props: {
             .map((need) => ({ need, ...serviceFor(need) }))
             .find((each) => !each.connected);
           const chain = (
-            <span aria-hidden className="flex shrink-0 items-center">
+            <span aria-hidden className="flex w-44 shrink-0 items-center">
               {chainOf(template.graph({ issues: "", pullRequests: "" })).map(([id, link]) => {
                 const { Icon, logo } = iconOf(link);
                 return (
@@ -323,7 +323,7 @@ export function AutomationTemplates(props: {
           );
           const text = (
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate text-sm font-medium">{template.name}</span>
+              <span className="text-sm font-medium">{template.name}</span>
               <span className="text-sm text-muted-foreground">{template.description}</span>
             </span>
           );
