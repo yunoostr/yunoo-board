@@ -1732,12 +1732,20 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         // The trial is known from the draft, and so is a thread opened under it; an id alone is not.
         const roleOf = (id: string, root = id) =>
           bots
-            .skillDraftThread({ id: ThreadId.make(id), rootThreadId: ThreadId.make(root) })
+            .skillDraftThread({
+              id: ThreadId.make(id),
+              rootThreadId: ThreadId.make(root),
+              botId: bot.id,
+            })
             .pipe(Effect.map((found) => found?.role ?? null));
         assert.strictEqual(yield* roleOf(trialId), "trial");
         assert.strictEqual(yield* roleOf("child", trialId), "trial");
         assert.strictEqual(yield* roleOf("skill-trial:hugo:2"), null);
         assert.strictEqual(yield* roleOf(threadId), "draft");
+        // A thread of no bot writes no draft.
+        assert.isNull(
+          yield* bots.skillDraftThread({ id: trialId, rootThreadId: trialId, botId: undefined }),
+        );
         // Settings the bot left in its working folder go before its next run; the skill stays.
         yield* fs.makeDirectory(path.join(folder, ".claude"), { recursive: true });
         yield* fs.writeFileString(path.join(folder, ".claude", "settings.json"), "{}");

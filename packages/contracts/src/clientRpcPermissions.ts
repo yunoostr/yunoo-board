@@ -111,6 +111,12 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.botsDiscardSkillDraft]: AuthSettingsWriteScope,
   [WS_METHODS.botsTrySkillDraft]: AuthSettingsWriteScope,
   [WS_METHODS.botsEndSkillTrial]: AuthSettingsWriteScope,
+  // Keeping one version replaces files in other tools' and projects' folders.
+  [WS_METHODS.botsSkillSyncPlan]: AuthSettingsWriteScope,
+  [WS_METHODS.botsSkillSyncApply]: AuthSettingsWriteScope,
+  [WS_METHODS.botsSkillSyncRestore]: AuthSettingsWriteScope,
+  [WS_METHODS.botsSkillSyncRevert]: AuthSettingsWriteScope,
+  [WS_METHODS.botsSkillSyncRevertPlan]: AuthSettingsWriteScope,
   // Read and done are the owner's triage of decisions on threads, as visiting a thread is.
   [WS_METHODS.inboxMarkRead]: AuthOrchestrationOperateScope,
   [WS_METHODS.inboxMarkDone]: AuthOrchestrationOperateScope,

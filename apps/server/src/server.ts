@@ -43,6 +43,7 @@ import { pointServicePathAtRuntime, resolveLauncherPath } from "./cloud/pinnedRu
 import { fixPath } from "./os-jank.ts";
 import * as Ws from "./ws.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
+import * as BotAccount from "./protect/BotAccount.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as AsarSafeFileSystem from "./AsarSafeFileSystem.ts";
 import * as ProcessLauncher from "./process/ProcessLauncher.ts";
@@ -145,6 +146,7 @@ import * as PushNotifier from "./push/PushNotifier.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
+import * as SkillSync from "./bots/SkillSync.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -716,6 +718,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(IssueWork.layer),
     Layer.provideMerge(BotMainThread.layer),
     Layer.provideMerge(SkillDrafts.layer),
+    Layer.provideMerge(SkillSync.layer.pipe(Layer.provide(GitVcsDriver.layer))),
     Layer.provideMerge(YunooIssues.layer),
     Layer.provideMerge(
       Layer.effectDiscard(BotMail.start).pipe(
@@ -1113,6 +1116,7 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(FetchHttpClient.layer),
       Layer.provide(VcsProcess.layer),
       Layer.provideMerge(AgentScopeLive.layer),
+      Layer.provideMerge(BotAccount.layer),
       Layer.provideMerge(layerPlatformServices),
       Layer.provideMerge(FeatureFlags.layer),
       Layer.provide(Layer.succeed(HostProcess.InvokedAs, invokedAs)),

@@ -8892,6 +8892,11 @@
       }
     ]
   ],
+  "513d48b2f902a622": [
+    "The skill is saved. The thread of ",
+    ["name"],
+    " would not stop; save again to close it."
+  ],
   "d1f7fb86eb6d81b8": [
     "Der Thread von ",
     ["name"],
@@ -8941,6 +8946,21 @@
     },
     " schreibt. Die Felder werden frei, sobald er fertig ist."
   ],
+  "42620beb66c1cf57": [
+    "The draft does not read: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5cec35d52431796e": [
+    "Ask ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to fix it"
+  ],
   "d4938db4bc24955d": [
     {
       "i": 1,
@@ -8974,14 +8994,6 @@
   "bad8bbecdafdfe0a": "Kategorie",
   "7c445a233928c822": "Mit allen Bots teilen",
   "719232ec23e10ef5": "Konnte nicht geöffnet werden.",
-  "5be3111eddd2394b": [["count"], " Versionen, jede an ihrem Platz"],
-  "6128ccae7fbc6cc3": "Nicht lesbar",
-  "55a2350866b32d05": "Für alle Bots, in diesem Projekt",
-  "19e8c98a8baf2158": ["Nur für ", ["name"]],
-  "d8dc182543369c1c": "Für Ihre Bots auf Claude und Codex",
-  "07aab033cff73fcd": "Für Ihre Bots auf Claude",
-  "fe720d5ccc3e8538": "Für Ihre Bots auf Codex",
-  "75783a481f848a1d": "Von Ihren Bots nicht genutzt",
   "1c4699d8f907434d": ["Nur ", ["name"]],
   "6f13062e7824732c": "Alle Ihre Bots",
   "c3d4dd9dec4a986d": "Diese SKILL.md ist nicht lesbar.",
@@ -9018,6 +9030,71 @@
     },
     " auf diesem Computer."
   ],
+  "6128ccae7fbc6cc3": "Nicht lesbar",
+  "55a2350866b32d05": "Für alle Bots, in diesem Projekt",
+  "eb98b40bb7961bc1": ["For ", ["name"], " only; in ", ["projects"], ", the project's"],
+  "19e8c98a8baf2158": ["Nur für ", ["name"]],
+  "d8dc182543369c1c": "Für Ihre Bots auf Claude und Codex",
+  "07aab033cff73fcd": "Für Ihre Bots auf Claude",
+  "fe720d5ccc3e8538": "Für Ihre Bots auf Codex",
+  "75783a481f848a1d": "Von Ihren Bots nicht genutzt",
+  "fb4e257613563a85": ["Keep one version of ", ["name"]],
+  "84e6f085381793bd": [
+    "The one you keep replaces the ",
+    ["count"],
+    " others. Then a change is copied everywhere."
+  ],
+  "15b5306273166ac3": "Version to keep",
+  "e5456cc9a78aebd9": "Changed outside Yunoo",
+  "8eefc9cc7ab6ce50": "Keep this change",
+  "d5bab40c5eb6cda4": ["Keep the one from ", ["name"]],
+  "b61d14ff83cd34b6": ["Replace ", ["count"], " files?"],
+  "2a8fa5962e9bbc32": ["The version from ", ["name"], " takes their place."],
+  "58a63a1cc9ae7752": ["The version from ", ["name"]],
+  "e8e37c0e775657c5": ["Left as it is: a link in this folder is never followed. ", ["path"]],
+  "059dd4542723e3cc": ["Left as it is, Yunoo does not write there: ", ["path"]],
+  "37108de612d588e9": "Its folder no longer exists: it stays as it is.",
+  "227c4315c8f80910": "As it was before Yunoo replaced it.",
+  "1b2f92ca586cd4b1": ["As it was on ", ["date"], "."],
+  "82d34b2e34641af9": "Could not read.",
+  "942994e76e3edbd4": ["Could not write: ", ["paths"]],
+  "5be3111eddd2394b": [["count"], " Versionen, jede an ihrem Platz"],
+  "556be7b7f8f4e997": [
+    "You are reading the version from ",
+    ["name"],
+    ". \"Modify\" changes this one."
+  ],
+  "12ee3d57e324f507": ["The one from ", ["name"]],
+  "c9dfe500348556bb": [", copied for ", ["names"]],
+  "7dfbf57ccae3b573": ["Go back to the ", ["count"], " versions"],
+  "215435cfcc451fea": [
+    "The version from ",
+    ["name"],
+    " changed outside Yunoo. It is no longer the one you kept."
+  ],
+  "0030b6c9bede520d": [
+    "The version from ",
+    ["name"],
+    " changed outside Yunoo on ",
+    ["date"],
+    ". It is no longer the one you kept."
+  ],
+  "f19e9319e14f738a": "Changed",
+  "e2bb3b43072f2845": "Missing",
+  "6b1564fc1e25cc72": [["count"], " files replaced."],
+  "e12c5ff9f97bcfea": "Git tracks this file in its project. Replace it anyway.",
+  "420661670bfaff51": "Yunoo keeps a copy of the old files. You can go back from the skill's page.",
+  "b7088cd1c566d9c9": "Replace",
+  "844b3f22f7bedfcc": "Go back to the old versions?",
+  "70180cdfc0c16a6f": "Each folder gets back what it held the first time Yunoo replaced it. What it holds now is backed up first.",
+  "454bb336dd9f898e": "Go back",
+  "d8025542307fbca0": "Keep one version",
+  "4e8c2e4741dbb19b": "One version",
+  "f4c1469bffbf4509": "Up to date everywhere",
+  "20fd08879a3595e9": "A version changed",
+  "603e5e3a4eca5bf6": "Put the kept version back",
+  "a42c3f8ae084f3f5": "Compare",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "Ein Skill, der freitags das Changelog aus den gemergten Pull Requests schreibt.",
   "4732ed44293b5652": "Skill mit einem Bot erstellen",
   "ef2e1b194034e359": "Er stellt seine Fragen, schreibt ihn vor Ihren Augen, dann probieren Sie ihn aus.",
@@ -9199,10 +9276,9 @@
   "8d237c21512045de": "Nein",
   "dcd97a85fbe92bb6": "PRs, Issues",
   "b16cb59232fdf8b9": "Issues, Kommentare",
-  "8d594f307158ae7c": "So kann sie noch nicht laufen: Die markierten Schritte brauchen noch Einstellungen.",
   "4271d2c01bc159a8": "Die Änderung wurde nicht gespeichert. Versuchen Sie es erneut.",
-  "5ead6d2200aa5fdc": "Wirklich ausprobieren?",
-  "5d1ba82ca81319c2": "Ein Test tut, was die Automatisierung tut. Er schreibt wirklich:",
+  "8d594f307158ae7c": "So kann sie noch nicht laufen: Die markierten Schritte brauchen noch Einstellungen.",
+  "76583ee1ce18bcda": "Trotzdem verlassen? Ihre letzte Änderung konnte nicht gespeichert werden.",
   "ee7c5973a5af3a62": "Brotkrumen der Automatisierung",
   "18e59ad8bd829de9": "Die Schritte der Automatisierung",
   "d14a69aabac45068": "Verkleinern",
@@ -9210,7 +9286,6 @@
   "355f94a2de0a445f": "Alles einpassen",
   "9dc22774232e58d9": "Diese Automatisierung konnte nicht gelesen werden.",
   "a3bf9c945c7318bb": "Automatisierungen",
-  "16919c4ea289b112": "Ausprobieren",
   "f77d000c0710f066": "Aktivieren",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
   "3c23ca6d10f67270": "Änderungen übernehmen",
@@ -9218,6 +9293,9 @@
   "6e1cf7870eb5af9c": "Pausiert",
   "ff1e09846f8611e6": "Pausieren",
   "b98d05ca9e395d88": "Wieder einschalten",
+  "08d1795a916cb673": "Diese Automatisierung wurde in einem anderen Fenster geändert.",
+  "22039ec2757b28f9": "Meine Version behalten",
+  "6e32f8f1015a0a7a": "Die andere übernehmen",
   "a45c6be041fc9a8d": "Noch führt nichts zu diesen Schritten",
   "52b426c7d194dd00": "Eines, das ich nenne",
   "699b36ab35fe13ff": "Seine Adresse",

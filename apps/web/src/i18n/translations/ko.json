@@ -8290,6 +8290,11 @@
       }
     ]
   ],
+  "513d48b2f902a622": [
+    "The skill is saved. The thread of ",
+    ["name"],
+    " would not stop; save again to close it."
+  ],
   "d1f7fb86eb6d81b8": [
     ["name"],
     "의 스레드가 멈추지 않습니다. 초안은 그대로 있습니다. 잠시 후 다시 시도하세요."
@@ -8335,6 +8340,21 @@
     },
     "이(가) 작성 중입니다. 끝나면 입력란을 쓸 수 있습니다."
   ],
+  "42620beb66c1cf57": [
+    "The draft does not read: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5cec35d52431796e": [
+    "Ask ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to fix it"
+  ],
   "d4938db4bc24955d": [
     "편집하는 동안 ",
     {
@@ -8369,14 +8389,6 @@
   "bad8bbecdafdfe0a": "카테고리",
   "7c445a233928c822": "모든 봇과 공유",
   "719232ec23e10ef5": "열 수 없습니다.",
-  "5be3111eddd2394b": [["count"], "개 버전, 각자 제자리에"],
-  "6128ccae7fbc6cc3": "읽을 수 없음",
-  "55a2350866b32d05": "이 프로젝트에서 모든 봇에게",
-  "19e8c98a8baf2158": [["name"], " 전용"],
-  "d8dc182543369c1c": "Claude와 Codex의 봇에게",
-  "07aab033cff73fcd": "Claude의 봇에게",
-  "fe720d5ccc3e8538": "Codex의 봇에게",
-  "75783a481f848a1d": "봇이 사용하지 않음",
   "1c4699d8f907434d": [["name"], " 전용"],
   "6f13062e7824732c": "모든 봇",
   "c3d4dd9dec4a986d": "이 SKILL.md를 읽을 수 없습니다.",
@@ -8413,6 +8425,71 @@
     },
     "(이)라는 스킬이 없습니다."
   ],
+  "6128ccae7fbc6cc3": "읽을 수 없음",
+  "55a2350866b32d05": "이 프로젝트에서 모든 봇에게",
+  "eb98b40bb7961bc1": ["For ", ["name"], " only; in ", ["projects"], ", the project's"],
+  "19e8c98a8baf2158": [["name"], " 전용"],
+  "d8dc182543369c1c": "Claude와 Codex의 봇에게",
+  "07aab033cff73fcd": "Claude의 봇에게",
+  "fe720d5ccc3e8538": "Codex의 봇에게",
+  "75783a481f848a1d": "봇이 사용하지 않음",
+  "fb4e257613563a85": ["Keep one version of ", ["name"]],
+  "84e6f085381793bd": [
+    "The one you keep replaces the ",
+    ["count"],
+    " others. Then a change is copied everywhere."
+  ],
+  "15b5306273166ac3": "Version to keep",
+  "e5456cc9a78aebd9": "Changed outside Yunoo",
+  "8eefc9cc7ab6ce50": "Keep this change",
+  "d5bab40c5eb6cda4": ["Keep the one from ", ["name"]],
+  "b61d14ff83cd34b6": ["Replace ", ["count"], " files?"],
+  "2a8fa5962e9bbc32": ["The version from ", ["name"], " takes their place."],
+  "58a63a1cc9ae7752": ["The version from ", ["name"]],
+  "e8e37c0e775657c5": ["Left as it is: a link in this folder is never followed. ", ["path"]],
+  "059dd4542723e3cc": ["Left as it is, Yunoo does not write there: ", ["path"]],
+  "37108de612d588e9": "Its folder no longer exists: it stays as it is.",
+  "227c4315c8f80910": "As it was before Yunoo replaced it.",
+  "1b2f92ca586cd4b1": ["As it was on ", ["date"], "."],
+  "82d34b2e34641af9": "Could not read.",
+  "942994e76e3edbd4": ["Could not write: ", ["paths"]],
+  "5be3111eddd2394b": [["count"], "개 버전, 각자 제자리에"],
+  "556be7b7f8f4e997": [
+    "You are reading the version from ",
+    ["name"],
+    ". \"Modify\" changes this one."
+  ],
+  "12ee3d57e324f507": ["The one from ", ["name"]],
+  "c9dfe500348556bb": [", copied for ", ["names"]],
+  "7dfbf57ccae3b573": ["Go back to the ", ["count"], " versions"],
+  "215435cfcc451fea": [
+    "The version from ",
+    ["name"],
+    " changed outside Yunoo. It is no longer the one you kept."
+  ],
+  "0030b6c9bede520d": [
+    "The version from ",
+    ["name"],
+    " changed outside Yunoo on ",
+    ["date"],
+    ". It is no longer the one you kept."
+  ],
+  "f19e9319e14f738a": "Changed",
+  "e2bb3b43072f2845": "Missing",
+  "6b1564fc1e25cc72": [["count"], " files replaced."],
+  "e12c5ff9f97bcfea": "Git tracks this file in its project. Replace it anyway.",
+  "420661670bfaff51": "Yunoo keeps a copy of the old files. You can go back from the skill's page.",
+  "b7088cd1c566d9c9": "Replace",
+  "844b3f22f7bedfcc": "Go back to the old versions?",
+  "70180cdfc0c16a6f": "Each folder gets back what it held the first time Yunoo replaced it. What it holds now is backed up first.",
+  "454bb336dd9f898e": "Go back",
+  "d8025542307fbca0": "Keep one version",
+  "4e8c2e4741dbb19b": "One version",
+  "f4c1469bffbf4509": "Up to date everywhere",
+  "20fd08879a3595e9": "A version changed",
+  "603e5e3a4eca5bf6": "Put the kept version back",
+  "a42c3f8ae084f3f5": "Compare",
+  "f510356291976f4f": "Undo",
   "9e1ea18c875f3325": "병합된 풀 리퀘스트로 금요일 변경 기록을 쓰는 스킬.",
   "4732ed44293b5652": "봇과 스킬 만들기",
   "ef2e1b194034e359": "질문을 하고, 눈앞에서 작성한 뒤 시험해 볼 수 있습니다.",
@@ -8594,10 +8671,9 @@
   "8d237c21512045de": "아니요",
   "dcd97a85fbe92bb6": "PR, 이슈",
   "b16cb59232fdf8b9": "이슈, 댓글",
-  "8d594f307158ae7c": "아직 이대로는 실행할 수 없습니다. 경고 표시가 있는 단계에 설정이 필요합니다.",
   "4271d2c01bc159a8": "변경 사항이 저장되지 않았습니다. 다시 시도하세요.",
-  "5ead6d2200aa5fdc": "실제로 시험할까요?",
-  "5d1ba82ca81319c2": "시험은 자동화와 똑같이 동작합니다. 실제로 기록됩니다:",
+  "8d594f307158ae7c": "아직 이대로는 실행할 수 없습니다. 경고 표시가 있는 단계에 설정이 필요합니다.",
+  "76583ee1ce18bcda": "그래도 나갈까요? 마지막 변경 사항을 저장하지 못했습니다.",
   "ee7c5973a5af3a62": "자동화 경로",
   "18e59ad8bd829de9": "자동화 단계",
   "d14a69aabac45068": "축소",
@@ -8605,7 +8681,6 @@
   "355f94a2de0a445f": "전체 맞추기",
   "9dc22774232e58d9": "이 자동화를 읽을 수 없습니다.",
   "a3bf9c945c7318bb": "자동화",
-  "16919c4ea289b112": "시험하기",
   "f77d000c0710f066": "켜기",
   "e20c131d6ea42c01": "변경 사항이 아직 실행되지 않습니다",
   "3c23ca6d10f67270": "변경 사항 적용",
@@ -8613,6 +8688,9 @@
   "6e1cf7870eb5af9c": "일시 중지",
   "ff1e09846f8611e6": "일시 중지",
   "b98d05ca9e395d88": "다시 켜기",
+  "08d1795a916cb673": "이 자동화는 다른 창에서 변경되었습니다.",
+  "22039ec2757b28f9": "내 버전 유지",
+  "6e32f8f1015a0a7a": "다른 버전 사용",
   "a45c6be041fc9a8d": "아직 이 단계들로 이어지는 것이 없습니다",
   "52b426c7d194dd00": "내가 지정하는 것",
   "699b36ab35fe13ff": "주소",
