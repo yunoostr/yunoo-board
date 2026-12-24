@@ -8,8 +8,11 @@ const BOTS_GROUP = "yunoo-work";
 export const BOTS_HOME = "/var/lib/yunoo-bots";
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
 const RUNS_DIR = ".yunoo-runs";
-/** An argument the launch script replaces with a file of the bots' account holding a value it got. */
-export const BOT_FILE_ARG = "@yunoo-bot-file-";
+/**
+ * Ends an argument the launch script turns into a file of the bots' account, as
+ * `<BOT_FILE_ARG><run>:<slot>`: the run's random name keeps a user's own argument from matching.
+ */
+export const BOT_FILE_ARG = "@yunoo-bot-file:";
 export const BOT_FILE_SLOTS = 3;
 /**
  * The descriptor the server writes the agent's variables and file values to, as `yunoo_env_NAME=`
@@ -38,15 +41,16 @@ if ( : </dev/tty ) 2>/dev/null; then
   exit 1
 fi
 files="$HOME/${RUNS_DIR}/$run"
+mark="${BOT_FILE_ARG}$run:"
 count=$#
 for arg do
   shift
   case "$arg" in
-    ${BOT_FILE_ARG}[1-${BOT_FILE_SLOTS}])
-      slot=\${arg#${BOT_FILE_ARG}}
+    *"$mark"[1-${BOT_FILE_SLOTS}])
+      slot=\${arg##*"$mark"}
       eval "value=\\\${yunoo_file_$slot-}"
       (umask 077 && mkdir -p "$files" && printf '%s' "$value" >"$files/$slot") || exit 1
-      arg="$files/$slot"
+      arg="\${arg%"$mark$slot"}$files/$slot"
       ;;
   esac
   set -- "$@" "$arg"
@@ -73,10 +77,9 @@ exec env -i "$@"
 `;
 
 /**
- * Runs as the bots' account: kills every process of the runs whose name starts with `$1`, in
- * their systemd scopes and, by the name each process carries, outside them, then deletes their
- * files. A process that cleared its environment outside a scope escapes this; turning protection
- * off kills it.
+ * As the bots' account: kills the runs whose name starts with `$1` (scopes, then marked
+ * processes) and deletes their files, and those of any run older than a minute with no process
+ * left, whichever server started it.
  */
 export const BOT_STOP_SCRIPT = `run="$1"
 case "$run" in '' | */* | .*) exit 2 ;; esac
@@ -91,15 +94,33 @@ for dir in /proc/[0-9]*; do
   fi
 done
 rm -rf "$HOME/${RUNS_DIR}/$run"*
+live() {
+  for dir in /proc/[0-9]*; do
+    { tr "\\000" "\\n" <"$dir/environ"; } 2>/dev/null | grep -qx "YUNOO_BOT_RUN=$1" && return 0
+  done
+  return 1
+}
+find "$HOME/${RUNS_DIR}" -mindepth 1 -maxdepth 1 -type d -mmin +1 2>/dev/null | while read -r left; do
+  live "\${left##*/}" || rm -rf "$left"
+done
 exit 0
 `;
 
 const SUDO_RULE = "/etc/sudoers.d/yunoo-protect";
+/** Whose bots' files the kept home holds; outside the home, which the bots' account controls. */
+const HOME_OWNER = `${BOTS_HOME}.owner`;
+/** Sign-ins the bots' account may hold, removed when protection goes off. */
+const SIGN_INS = [
+  ".claude/.credentials.json",
+  ".codex/auth.json",
+  ".config/gh/hosts.yml",
+  ".git-credentials",
+];
 
 /**
  * As root, `$1` on or off, `$2` the owner, `$3` `delete` to erase the bots' files on off. A failure
- * undoes only this run's steps; on prints `systemd=yes|no`. Off signs the account out of Claude
- * Code, Codex and GitHub, then removes it. Never touches the owner's files.
+ * undoes only this run's steps; on prints `systemd=yes|no`. Off prints `kept=<file>` for each
+ * sign-in it could not remove. Never touches the owner's files.
  */
 export const ROOT_SCRIPT = `set -u
 action="$1"
@@ -108,14 +129,18 @@ erase="\${3-}"
 account=${BOTS_ACCOUNT}
 group=${BOTS_GROUP}
 home=${BOTS_HOME}
+homeowner=${HOME_OWNER}
 rule=${SUDO_RULE}
 done=""
 kept=""
+tmp=""
+trap 'rm -f "$tmp"' EXIT
 undo() {
   for step in $done; do
     case "$step" in
       linger) loginctl disable-linger "$account" 2>/dev/null ;;
       rule) if [ -n "$kept" ]; then mv -f "$kept" "$rule"; else rm -f "$rule"; fi ;;
+      marker) rm -f "$homeowner" ;;
       user) userdel "$account" 2>/dev/null ;;
       home) rm -rf "$home" ;;
       group) groupdel "$group" 2>/dev/null ;;
@@ -128,16 +153,19 @@ fail() {
   exit 1
 }
 [ "$(id -u)" = 0 ] || fail "This needs administrator rights."
-id -u "$owner" >/dev/null 2>&1 || fail "There is no account named $owner."
-if command -v flock >/dev/null 2>&1; then
-  exec 9>/run/yunoo-protect.lock && flock -n 9 || fail "Protection is changing from another command: try again when it ends."
+if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
+  fail "There is no account named $owner. Name the account Yunoo runs under, as id -un prints it there."
 fi
+command -v flock >/dev/null 2>&1 || fail "This needs flock (from util-linux): install it, then try again."
+( : 9>/run/yunoo-protect.lock ) 2>/dev/null || fail "Could not open /run/yunoo-protect.lock to change protection."
+exec 9>/run/yunoo-protect.lock
+flock -n 9 || fail "Protection is changing from another command: try again when it ends."
 wanted=$(printf '%s\\n' "Defaults>$account !requiretty, !use_pty, closefrom_override" "$owner ALL=($account) NOPASSWD: ALL")
 same=no
 if [ -e "$rule" ]; then
   other=$(sed -n 's/^\\([^ ]*\\) ALL=.*/\\1/p' "$rule" | head -n 1)
   if [ "$other" != "$owner" ]; then
-    fail "Protection is on for \${other:-another account} on this machine. Turn it off from that account first."
+    fail "Protection is on for \${other:-another account} on this machine. Turn it off first: as that account, or with sudo yunoo protect --off --user \${other:-<account>}."
   fi
   [ "$(cat "$rule")" = "$wanted" ] && same=yes
 fi
@@ -145,18 +173,28 @@ if [ "$action" = off ]; then
   if id -u "$account" >/dev/null 2>&1; then
     pkill -KILL -u "$account" 2>/dev/null
     # As the account, so a link it made can't point a deletion elsewhere.
-    runuser -u "$account" -- rm -rf -- "$home/.claude/.credentials.json" "$home/.codex/auth.json" \\
-      "$home/.config/gh/hosts.yml" "$home/.git-credentials" "$home/.yunoo-runs" 2>/dev/null
+    for file in ${SIGN_INS.join(" ")}; do
+      runuser -u "$account" -- rm -f -- "$home/$file" 2>/dev/null
+      runuser -u "$account" -- test -e "$home/$file" 2>/dev/null && echo "kept=$home/$file"
+    done
+    runuser -u "$account" -- rm -rf -- "$home/.yunoo-runs" 2>/dev/null
     if command -v loginctl >/dev/null 2>&1; then
       loginctl disable-linger "$account" 2>/dev/null
       loginctl terminate-user "$account" 2>/dev/null
     fi
-    userdel "$account" || { echo "Could not remove the account $account." >&2; exit 1; }
+    userdel "$account" || fail "Could not remove the account $account."
   fi
   rm -f "$rule"
   if getent group "$group" >/dev/null 2>&1; then groupdel "$group" 2>/dev/null; fi
-  if [ "$erase" = delete ]; then rm -rf "$home"; fi
+  if [ "$erase" = delete ]; then rm -rf "$home" "$homeowner"; fi
   exit 0
+fi
+# The files kept from one owner's bots never go to another owner's.
+if [ -e "$home" ] && ! id -u "$account" >/dev/null 2>&1; then
+  previous=$(cat "$homeowner" 2>/dev/null || true)
+  if [ "$previous" != "$owner" ]; then
+    fail "$home holds the files kept from \${previous:-another account}'s bots. Erase them with sudo yunoo protect --off --delete --user \${previous:-<account>}, or move them away, then try again."
+  fi
 fi
 if ! getent group "$group" >/dev/null 2>&1; then
   groupadd --system "$group" || fail "Could not create the group $group."
@@ -174,6 +212,10 @@ if ! id -u "$account" >/dev/null 2>&1; then
   # A home kept from an earlier activation goes to the new account.
   chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
 fi
+if [ ! -e "$homeowner" ]; then
+  printf '%s\\n' "$owner" >"$homeowner" || fail "Could not note whose bots $home serves."
+  done="marker $done"
+fi
 if [ "$same" = no ]; then
   # A rule from an earlier Yunoo comes back if this one can't go in.
   if [ -e "$rule" ]; then
@@ -181,15 +223,8 @@ if [ "$same" = no ]; then
   fi
   tmp=$(mktemp) || fail "Could not write the sudo rule."
   printf '%s\\n' "$wanted" >"$tmp"
-  if ! visudo -cf "$tmp" >/dev/null; then
-    rm -f "$tmp"
-    fail "The sudo rule did not pass visudo."
-  fi
-  if ! install -m 0440 -o root -g root "$tmp" "$rule"; then
-    rm -f "$tmp"
-    fail "Could not install the sudo rule."
-  fi
-  rm -f "$tmp"
+  visudo -cf "$tmp" >/dev/null || fail "The sudo rule did not pass visudo."
+  install -m 0440 -o root -g root "$tmp" "$rule" || fail "Could not install the sudo rule."
   done="rule $done"
 fi
 systemd=no

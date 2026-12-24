@@ -44,6 +44,7 @@ const binaryPaths = (value: Schema.Json): ReadonlyArray<string> => {
 const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
   readonly user: Option.Option<string>;
   readonly baseDir: Option.Option<string>;
+  readonly off: boolean;
 }) {
   const path = yield* Path.Path;
   const runner = yield* ProcessRunner.make();
@@ -56,7 +57,7 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
     }
     const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
     const env = yield* HostProcess.Environment;
-    return { owner: me.username, stateDir: config.stateDir, env, root: false };
+    return { owner: me.username, stateDir: Option.some(config.stateDir), env, root: false };
   }
   // An administrator acts for the account Yunoo runs under, such as `yunoo` on a server.
   if (Option.isNone(flags.user)) {
@@ -69,7 +70,15 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
     .run({ command: "getent", args: ["passwd", owner], timeout: "10 seconds" })
     .pipe(Effect.option);
   const fields = Option.isSome(entry) ? entry.value.stdout.trim().split(":") : [];
-  if (fields.length < 6) return yield* userError(`There is no account named ${owner}.`);
+  if (fields.length < 6) {
+    // An account removed since: turning off still removes what protection made for it.
+    if (flags.off) {
+      return { owner, stateDir: Option.none<string>(), env: { PATH: "" }, root: true };
+    }
+    return yield* userError(
+      `There is no account named ${owner}. Name the account Yunoo runs under, as \`id -un\` prints it there.`,
+    );
+  }
   const shellPath = yield* runner
     .run({
       command: "runuser",
@@ -84,7 +93,7 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
   const baseDir = Option.getOrElse(flags.baseDir, () => path.join(fields[5]!, ".yunoo"));
   return {
     owner,
-    stateDir: path.join(baseDir, "userdata"),
+    stateDir: Option.some(path.join(baseDir, "userdata")),
     env: { PATH },
     root: true,
   };
@@ -119,6 +128,18 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
   const asSelf = <A, E extends { readonly message: string }>(effect: Effect.Effect<A, E>) =>
     effect.pipe(Effect.mapError((error) => userError(error.message)));
   return {
+    /** The start of a regular file, for its `#!` line; never more. */
+    head: (file: string) =>
+      target.root
+        ? asOwner('head -c 256 -- "$1"', [file]).pipe(Effect.orElseSucceed(() => ""))
+        : Effect.scoped(
+            fs.open(file).pipe(
+              Effect.flatMap((handle) => handle.readAlloc(256)),
+              Effect.map((bytes) =>
+                Option.isSome(bytes) ? new TextDecoder().decode(bytes.value) : "",
+              ),
+            ),
+          ).pipe(Effect.orElseSucceed(() => "")),
     read: (file: string) =>
       target.root
         ? asOwner('cat -- "$1"', [file]).pipe(Effect.option)
@@ -172,6 +193,11 @@ const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
       `This account can't use sudo, so nothing changed. Ask an administrator to run: sudo ${process.argv[1] ?? "yunoo"} protect --user ${owner}`,
     );
   }
+  if (!root && /terminal is required|password is required/i.test(stderr)) {
+    return yield* userError(
+      "sudo needs your password, so nothing changed. Run this from a terminal.",
+    );
+  }
   return yield* userError(stderr === "" ? "The change did not go through." : stderr);
 });
 
@@ -196,7 +222,8 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
       const check = yield* runner
         .run({
           command: "sudo",
-          args: ["-n", "-u", state.value.account, "--", "/bin/true"],
+          // As a launch does: a rule from an earlier Yunoo may not let it keep its descriptor.
+          args: ["-n", "-C", "6", "-u", state.value.account, "--", "/bin/true"],
           timeout: "10 seconds",
         })
         .pipe(Effect.option);
@@ -243,27 +270,37 @@ export const protectCommand = Command.make("protect", {
       }
       const target = yield* resolveTarget(flags);
       const files = yield* ownerFiles(target);
-      const stateFile = path.join(target.stateDir, PROTECT_FILE);
+      const stateFile = Option.map(target.stateDir, (dir) => path.join(dir, PROTECT_FILE));
       if (flags.delete && !flags.off) {
         return yield* userError("--delete goes with --off: yunoo protect --off --delete.");
       }
       if (flags.off) {
         // The server stops sending bots to the account before the account goes.
-        yield* files.remove(stateFile);
-        yield* runAsRoot(target.root, "off", target.owner, flags.delete);
+        if (Option.isSome(stateFile)) yield* files.remove(stateFile.value);
+        const out = yield* runAsRoot(target.root, "off", target.owner, flags.delete);
+        const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
         return yield* Console.log(
           [
             `Protection is off: bots run under ${target.owner} again.`,
-            flags.delete
-              ? `Their account and its files in ${BOTS_HOME} are gone.`
-              : `Their account is signed out of Claude Code, Codex and GitHub. Its other files stay in ${BOTS_HOME}; \`yunoo protect --off --delete\` erases them.`,
+            ...(flags.delete
+              ? [`Their account and its files in ${BOTS_HOME} are gone.`]
+              : [
+                  kept.length === 0
+                    ? "Their account is signed out of Claude Code, Codex and GitHub."
+                    : `These sign-ins of their account could not be removed: ${kept.join(", ")}.`,
+                  `Until \`yunoo protect --off --delete\`, ${BOTS_HOME} keeps their conversations, their agents' settings and the rest of their files.`,
+                ]),
           ].join("\n"),
         );
       }
 
+      // Only --off goes on without the owner's account.
+      if (Option.isNone(stateFile) || Option.isNone(target.stateDir)) {
+        return yield* userError(`There is no account named ${target.owner}.`);
+      }
       // Nothing changes unless the bots' account can start the agents.
       const settings = yield* files
-        .read(path.join(target.stateDir, "settings.json"))
+        .read(path.join(target.stateDir.value, "settings.json"))
         .pipe(
           Effect.flatMap((text) =>
             Option.isSome(text) ? decodeJson(text.value).pipe(Effect.option) : Effect.succeedNone,
@@ -280,7 +317,7 @@ export const protectCommand = Command.make("protect", {
       }
       const blocked: Array<string> = [];
       for (const agent of agents) {
-        const at = yield* blockedFor(agent.path, target.env).pipe(
+        const at = yield* blockedFor(agent.path, target.env, files.head).pipe(
           Effect.orElseSucceed(() => Option.some(agent.path)),
         );
         if (Option.isSome(at)) {
@@ -305,7 +342,7 @@ export const protectCommand = Command.make("protect", {
         systemd: /systemd=yes/.test(out),
         since: DateTime.formatIso(yield* DateTime.now),
       };
-      yield* files.write(stateFile, protectStateJson(state));
+      yield* files.write(stateFile.value, protectStateJson(state));
       yield* Console.log(
         `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
       );
