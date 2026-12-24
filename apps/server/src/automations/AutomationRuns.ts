@@ -90,7 +90,7 @@ export type CallOutcome =
   | "gone";
 
 /** A call as one version of the automation reads it. */
-export interface ReadCall {
+interface ReadCall {
   readonly call: AutomationCall;
   /** Null for one that is always new. */
   readonly callKey: string | null;
@@ -205,9 +205,9 @@ const BOT_STARTS_PER_HOUR = 20;
 /** The same for every automation with a bot step on this machine together. */
 const BOT_STARTS_PER_HOUR_HERE = 60;
 /** Starts kept for one paused automation at most; past them, a call is refused, the rest missed. */
-export const HELD_AT_MOST = 200;
+const HELD_AT_MOST = 200;
 /** What they may take in the database together: one call can be a megabyte. */
-export const HELD_BYTES_AT_MOST = 20 * 1024 * 1024;
+const HELD_BYTES_AT_MOST = 20 * 1024 * 1024;
 
 /**
  * What a trigger watches, its type and project, kept with a start that waits: a version
