@@ -38,6 +38,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           sparse-checkout: |
             package.json
             apps/server/src/protect/scripts.ts
@@ -60,6 +61,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Vite+
         uses: ./.github/actions/setup-ci-deps
@@ -70,4 +73,5 @@ jobs:
 
       # As root on the runner, which is thrown away after the job.
       - name: Run the CLI trial
-        run: sudo sh scripts/protect-trial/cli.sh "$PWD" "$(command -v node)"
+        # Node's own binary: the one on the PATH may be a launcher only this account can follow.
+        run: sudo sh scripts/protect-trial/cli.sh "$PWD" "$(node -p process.execPath)"

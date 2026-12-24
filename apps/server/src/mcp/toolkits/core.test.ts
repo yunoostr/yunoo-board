@@ -327,6 +327,8 @@ it.effect("reads a protected bot's page as the bots' account, and no local image
           Layer.mock(BotAccount.BotAccount)({
             bound: (id) => id === fullAccessThreadId,
             launch: () => undefined,
+            runsAsOwner: () => false,
+            release: () => {},
             read: (_threadId, file) =>
               Effect.fail(
                 new BotAccount.BotAccountError({ reason: `${file} can't be read as yunoo-bots.` }),

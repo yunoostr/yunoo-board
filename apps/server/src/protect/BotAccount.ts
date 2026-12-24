@@ -82,6 +82,12 @@ export class BotAccount extends Context.Service<
     }) => Effect.Effect<void, BotAccountError>;
     /** Whether the thread's agent must start under the bots' account. */
     readonly bound: (threadId: string) => boolean;
+    /** Whether the thread's live session runs under the owner's account. */
+    readonly runsAsOwner: (threadId: string) => boolean;
+    /** After the thread's session has closed: it has no account until its next session. */
+    readonly release: (threadId: string) => void;
+    /** Whether protection is on for this server now. */
+    readonly isOn: Effect.Effect<boolean>;
     /** The agent's launch under the bots' account, or undefined when it runs as the owner. */
     readonly launch: (input: {
       readonly threadId: string | undefined;
@@ -228,7 +234,12 @@ export const make = Effect.gen(function* () {
     }
   }
 
-  const accountByThread = new Map<string, ProtectState>();
+  // Each thread with a live session: the bots' account it runs under, or the owner's.
+  const accountByThread = new Map<string, ProtectState | "owner">();
+  const botsState = (threadId: string) => {
+    const account = accountByThread.get(threadId);
+    return account === undefined || account === "owner" ? undefined : account;
+  };
   const runs = new Map<string, ProtectState>();
   const runByThread = new Map<string, string>();
 
@@ -247,11 +258,13 @@ export const make = Effect.gen(function* () {
   });
 
   return BotAccount.of({
+    // The thread keeps its account until the new one is known, never unprotected in between.
     prepare: Effect.fn("BotAccount.prepare")(function* ({ threadId, botThread, driver }) {
-      accountByThread.delete(threadId);
-      if (!botThread || platform !== "linux") return;
-      const state = yield* readState;
-      if (Option.isNone(state)) return;
+      const state = !botThread || platform !== "linux" ? Option.none() : yield* readState;
+      if (Option.isNone(state)) {
+        accountByThread.set(threadId, "owner");
+        return;
+      }
       if (!BOT_DRIVERS.has(driver)) {
         return yield* new BotAccountError({
           reason:
@@ -281,9 +294,15 @@ export const make = Effect.gen(function* () {
       }
       accountByThread.set(threadId, state.value);
     }),
-    bound: (threadId) => accountByThread.has(threadId),
+    bound: (threadId) => botsState(threadId) !== undefined,
+    runsAsOwner: (threadId) => accountByThread.get(threadId) === "owner",
+    release: (threadId) => void accountByThread.delete(threadId),
+    isOn: readState.pipe(
+      Effect.map(Option.isSome),
+      Effect.orElseSucceed(() => true),
+    ),
     launch: ({ threadId, name, command, args, env }) => {
-      const state = threadId === undefined ? undefined : accountByThread.get(threadId);
+      const state = threadId === undefined ? undefined : botsState(threadId);
       if (state === undefined || threadId === undefined || !BOT_AGENTS.has(name)) return undefined;
       const unit = `${prefix}${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
       runs.set(unit, state);
@@ -329,26 +348,43 @@ export const make = Effect.gen(function* () {
     },
     stop,
     read: Effect.fn("BotAccount.read")(function* (threadId, file, maxBytes) {
-      const state = accountByThread.get(threadId);
+      const state = botsState(threadId);
       if (state === undefined) {
         return yield* new BotAccountError({
           reason: "This thread doesn't run as the bots' account.",
         });
       }
+      // A regular file only, read no further than one byte past the limit.
       const result = yield* runner
         .run({
           command: "sudo",
-          args: ["-n", "-u", state.account, "--", "head", "-c", String(maxBytes + 1), "--", file],
+          args: [
+            "-n",
+            "-u",
+            state.account,
+            "--",
+            "/bin/sh",
+            "-c",
+            'test -f "$1" && exec head -c "$2" -- "$1"',
+            "yunoo-read",
+            file,
+            String(maxBytes + 1),
+          ],
           timeout: "30 seconds",
           maxOutputBytes: maxBytes + 1,
           outputMode: "truncate",
         })
         .pipe(Effect.option);
       if (Option.isNone(result) || result.value.code !== 0) {
-        return yield* new BotAccountError({ reason: `${file} can't be read as ${state.account}.` });
+        return yield* new BotAccountError({
+          reason: `${file} isn't a file ${state.account} can read.`,
+        });
       }
-      if (result.value.stdoutTruncated || result.value.stdout.length > maxBytes) {
+      if (result.value.stdoutTruncated || Buffer.byteLength(result.value.stdout) > maxBytes) {
         return yield* new BotAccountError({ reason: `${file} is larger than ${maxBytes} bytes.` });
+      }
+      if (result.value.stdoutInvalidUtf8) {
+        return yield* new BotAccountError({ reason: `${file} isn't UTF-8 text.` });
       }
       return result.value.stdout;
     }),

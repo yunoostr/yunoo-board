@@ -43,7 +43,7 @@ import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
-import { botToolRefusal } from "../protect/botTools.ts";
+import { botToolRefusal, isBotThreadNow } from "../protect/botTools.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
@@ -1673,9 +1673,10 @@ export const layerBotToolGuard = McpServer.middleware<{ provides: BotAccount.Bot
     // Required: a server built without it must fail, not run its bots unchecked.
     const botAccount = yield* BotAccount.BotAccount;
     const threads = yield* ThreadManagementService.ThreadManagementService;
+    // A bot's thread whose live session runs as the owner (opened before protection) is not one.
     const isBotThread = (threadId: string) =>
       threads.getThreadShell(ThreadId.make(threadId)).pipe(
-        Effect.map((shell) => shell?.botId !== undefined || shell?.originBot !== undefined),
+        Effect.map((shell) => isBotThreadNow(shell, botAccount.runsAsOwner(threadId))),
         Effect.orElseSucceed(() => false),
       );
     return (

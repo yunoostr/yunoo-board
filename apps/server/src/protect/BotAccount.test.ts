@@ -135,17 +135,14 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       // A file the bot names is read as the bots' account, and no further than asked.
       runs.length = 0;
       assert.strictEqual(yield* account.read("thread-1", "/srv/page.html", 10), "");
-      assert.deepStrictEqual(runs[0]?.args, [
+      assert.deepStrictEqual(runs[0]?.args.slice(0, 5), [
         "-n",
         "-u",
         "yunoo-bots",
         "--",
-        "head",
-        "-c",
-        "11",
-        "--",
-        "/srv/page.html",
+        "/bin/sh",
       ]);
+      assert.deepStrictEqual(runs[0]?.args.slice(-2), ["/srv/page.html", "11"]);
     }).pipe(Effect.provide(layer(true))),
   );
 
@@ -191,6 +188,29 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       `yunoo_env_NOTE='it'\\''s'\nyunoo_file_1='{"env":{"API_KEY":"secret-value"}}'\nyunoo_file_2='{"mcpServers":{}}'\nyunoo_file_3='{"mcpServers":{"b":{}}}'\n`,
     );
   });
+
+  it.effect("knows each live session's account, and never drops a protected one early", () =>
+    Effect.gen(function* () {
+      const account = yield* BotAccount.BotAccount;
+      sudoWorks = true;
+      yield* account.prepare({ threadId: "bot", botThread: true, driver: "claudeAgent" });
+      // A later check that fails leaves the live agent protected.
+      sudoWorks = false;
+      yield* account
+        .prepare({ threadId: "bot", botThread: true, driver: "claudeAgent" })
+        .pipe(Effect.flip);
+      assert.isTrue(account.bound("bot"));
+      // A thread without a bot runs as the owner until its session ends.
+      yield* account.prepare({ threadId: "owner", botThread: false, driver: "codex" });
+      assert.isTrue(account.runsAsOwner("owner"));
+      assert.isFalse(account.runsAsOwner("bot"));
+      account.release("owner");
+      account.release("bot");
+      assert.isFalse(account.runsAsOwner("owner"));
+      assert.isFalse(account.bound("bot"));
+      sudoWorks = true;
+    }).pipe(Effect.provide(layer(true))),
+  );
 
   it.effect("fails a bot's task rather than run it as the owner", () =>
     Effect.gen(function* () {

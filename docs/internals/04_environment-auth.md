@@ -218,6 +218,11 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   only when Yunoo sets them for the agent. MCP configuration already goes over stdin (Claude) or JSON-RPC
   (Codex). Other providers, and terminals or the browser of a bot's thread, are not moved: a
   bot's thread on another provider fails while protection is on.
+- **Yunoo's tools** ([`botTools.ts`](../../apps/server/src/protect/botTools.ts)): a protected bot
+  calls only the MCP tools a written list allows, checked by the gateway at each call. It reads
+  and writes to bots' threads only (not one whose live session still runs as the owner), stays in
+  this environment, and can't have Yunoo run git where bots write, use the browser or devices, or
+  change settings. A test fails when a tool has no rule.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its

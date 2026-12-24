@@ -451,6 +451,8 @@ const layerProtected = (bound: boolean) =>
       Layer.mock(BotAccount.BotAccount)({
         bound: (id) => bound && id === threadId,
         launch: () => undefined,
+        runsAsOwner: () => false,
+        release: () => {},
       }),
     ),
   );

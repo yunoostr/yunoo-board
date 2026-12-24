@@ -1922,6 +1922,11 @@ export const layerWithOptions = (
                     providerSessionId: input.providerSessionId,
                     reason: input.reason,
                   });
+                  // Only once its agent has stopped does a thread lose the account it ran under.
+                  if (Option.isSome(botAccount)) {
+                    for (const threadId of entry.attachedThreadIds)
+                      botAccount.value.release(threadId);
+                  }
                   const records = {
                     entry,
                     reason: input.reason,
@@ -3842,6 +3847,21 @@ export const layerWithOptions = (
               const key = sessionKey(input.providerSessionId);
               const live = (yield* Ref.get(sessions)).get(key);
               if (live !== undefined) yield* releaseForLinkedEnvironments(live);
+              // A bot's session opened as the owner before protection: replaced once idle.
+              if (
+                live !== undefined &&
+                !live.asBots &&
+                live.busyTurns.size === 0 &&
+                input.runtimePolicy.botThread === true &&
+                Option.isSome(botAccount) &&
+                (yield* botAccount.value.isOn)
+              ) {
+                yield* releaseEntry({
+                  providerSessionId: live.runtime.providerSessionId,
+                  reason: "idle_timeout",
+                  detail: "Protection is on: reopening this bot's session under the bots' account.",
+                }).pipe(logReleaseFailure(live.runtime.providerSessionId));
+              }
               const existing = (yield* Ref.get(sessions)).get(key);
               const target = {
                 providerSessionId: input.providerSessionId,

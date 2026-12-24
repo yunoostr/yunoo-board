@@ -6,7 +6,7 @@ src="$1"
 node="$2"
 passed=0
 pass() { echo "PASS $1"; passed=$((passed + 1)); }
-fail() { echo "FAIL $1"; }
+fail() { echo "FAIL $1"; printf '%s\n' "${out-}" | tail -n 3 | sed 's/^/  /'; }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 
 # Every account must reach the command and node, as the owner and the bots do on a server.
