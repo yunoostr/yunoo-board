@@ -43,7 +43,7 @@ import {
 } from "../ui/dialog";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { MergeProposal } from "./MergeProposal";
-import { fileVersions, useSourceLabels } from "./skillPresentation";
+import { fileVersions, formatBytes, useSourceLabels } from "./skillPresentation";
 import { SkillWithBot } from "./SkillWithBot";
 
 /** One version as the page names it: whose it is, who gets it, its picture. */
@@ -488,11 +488,6 @@ function ConfirmRevert(props: {
 
 /** Past this, the page says how much room the backups take. */
 const BACKUPS_LARGE = 10 * 1024 * 1024;
-const formatBytes = (bytes: number) =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-
 const changedPaths = (sync: SkillSyncState) => [
   ...(sync.keptStatus === "synced" ? [] : [sync.kept]),
   ...sync.copies.filter((copy) => copy.status !== "synced").map((copy) => copy.path),
@@ -528,6 +523,8 @@ export function SkillVersions(props: {
   // Bumped to read the bot's proposal again from the start.
   const [reading, setReading] = useState(0);
   const [pruning, setPruning] = useState(false);
+  // Why a bot's proposal is still open after keeping it.
+  const [stays, setStays] = useState<string | null>(null);
   // A version a bot proposed and that is not kept yet.
   const proposed = (useSkillDrafts(props.environmentId).data ?? []).find(
     (draft) => draft.merge?.name === props.name,
@@ -725,6 +722,12 @@ export function SkillVersions(props: {
   return (
     <section>
       {body}
+      {/* Said by itself: no keep, "Go back" or edit reaches the copies until the list reads. */}
+      {(backups.data?.unreadable ?? null) === null ? null : (
+        <p role="status" className="mt-3 text-sm text-warning-foreground">
+          {gt`Yunoo cannot read its list of backups for this skill: it changes nothing here, and an edit is not copied to the other folders. Its folder: ${{ folder: backups.data?.unreadable ?? "" }}`}
+        </p>
+      )}
       {error === null ? null : (
         <p role="alert" className="mt-3 text-sm text-destructive-foreground">
           {error}
@@ -733,9 +736,9 @@ export function SkillVersions(props: {
       {/* Said once they take real room; clearing keeps every original. */}
       {(backups.data?.bytes ?? 0) < BACKUPS_LARGE || (backups.data?.oldBytes ?? 0) === 0 ? null : (
         <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-          {gt`The backups of this skill take ${{ size: formatBytes(backups.data?.bytes ?? 0) }}.`}
+          {gt`The backups of this skill take ${{ size: formatBytes(backups.data?.bytes ?? 0, locale) }}.`}
           <Button size="sm" variant="ghost" onClick={() => setPruning(true)}>
-            {gt`Clear the old ones (${{ size: formatBytes(backups.data?.oldBytes ?? 0) }})`}
+            {gt`Clear the old ones (${{ size: formatBytes(backups.data?.oldBytes ?? 0, locale) }})`}
           </Button>
         </p>
       )}
@@ -747,7 +750,7 @@ export function SkillVersions(props: {
                 <T>Clear the old backups?</T>
               </DialogTitle>
               <DialogDescription>
-                {gt`This removes the old backups, ${{ size: formatBytes(backups.data.oldBytes) }} in all: the copies Yunoo made of each folder before replacing it, with any change made by hand there before. They cannot be brought back.`}
+                {gt`This removes the old backups, ${{ size: formatBytes(backups.data.oldBytes, locale) }} in all: the copies Yunoo made of each folder before replacing it, with any change made by hand there before. They cannot be brought back.`}
               </DialogDescription>
             </DialogHeader>
             <DialogPanel>
@@ -844,13 +847,17 @@ export function SkillVersions(props: {
       ) : merging === null ? null : (
         <MergeProposal
           key={reading}
+          notice={stays}
           environmentId={props.environmentId}
           draft={merging}
           bot={props.bots.get(merging.botId)}
           base={shownText}
           others={rows.length - 1}
           versionNames={new Map(rows.map((row) => [row.version.path, row.name]))}
-          onClose={() => setMerging(null)}
+          onClose={() => {
+            setMerging(null);
+            setStays(null);
+          }}
           onKeep={async (draftToken) => {
             if (shownRow === undefined) return null;
             const result = await planOf({
@@ -900,14 +907,20 @@ export function SkillVersions(props: {
             setReading((count) => count + 1);
           }}
           onDone={(result) => {
-            // Every folder written, the server lets the proposal and its thread go.
-            if (keeping.from !== undefined) setMerging(null);
             setKeeping(null);
             setReplaced(result.replaced.length);
-            if (result.failed.length > 0) {
-              setError(
-                gt`Could not write: ${{ paths: result.failed.map((copy) => copy.path).join(", ") }}`,
-              );
+            const paths = result.failed.map((copy) => copy.path).join(", ");
+            // Every folder written, the server lets the proposal and its thread go; otherwise it
+            // stays open, saying why.
+            if (keeping.from !== undefined) {
+              if (result.failed.length === 0) setMerging(null);
+              else {
+                setStays(
+                  gt`The proposal stays until every folder has it. Could not write: ${{ paths }}`,
+                );
+              }
+            } else if (result.failed.length > 0) {
+              setError(gt`Could not write: ${{ paths }}`);
             }
           }}
         />

@@ -16,6 +16,7 @@ import {
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -81,6 +82,22 @@ export class SkillSync extends Context.Service<
     readonly prune: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncBackups, SyncError>;
     /** After an edit in the Atelier of one folder of a sync: the others get it, backed up first. */
     readonly afterEdit: (file: string) => Effect.Effect<void, SyncError>;
+    /**
+     * Before Yunoo writes a skill's folder for another reason (an update from GitHub): its backup
+     * and its original, as a keep takes them, so "go back" brings it back. Refused through a link.
+     */
+    readonly beforeWrite: (name: string, file: string) => Effect.Effect<string | null, SyncError>;
+    /** Once that folder is written, its original stands. */
+    readonly afterWrite: (name: string, file: string) => Effect.Effect<void, SyncError>;
+    /**
+     * Puts one backup back over a skill's folder, to the byte, after backing up what is there.
+     * False when that backup is gone. Refused through a link.
+     */
+    readonly restoreBackup: (
+      name: string,
+      id: string,
+      file: string,
+    ) => Effect.Effect<boolean, SyncError>;
   }
 >()("yunoo/bots/SkillSync") {}
 
@@ -129,6 +146,8 @@ const BackupMeta = Schema.Struct({
 type BackupMeta = typeof BackupMeta.Type;
 const decodeBackupMeta = Schema.decodeUnknownOption(Schema.fromJsonString(BackupMeta));
 const encodeBackupMeta = Schema.encodeEffect(Schema.fromJsonString(BackupMeta));
+const isRejected = Schema.is(BotSkillRejectedError);
+const isRecordsError = Schema.is(SkillSyncRecordsError);
 const encodeOriginals = Schema.encodeEffect(Schema.fromJsonString(Originals));
 
 const make = Effect.gen(function* () {
@@ -277,11 +296,39 @@ const make = Effect.gen(function* () {
     }
   });
 
-  /** Removes what a folder holds, links unlinked and never followed; the folder stays. */
-  const emptyFolder = Effect.fn("SkillSync.emptyFolder")(function* (dir: string) {
-    for (const name of yield* fs.readDirectory(dir)) {
-      yield* fs.remove(path.join(dir, name), { recursive: true });
+  // Beside a folder while another takes its place: hidden, so no skill list reads them.
+  const beside = (dir: string, role: "new" | "old") =>
+    path.join(path.dirname(dir), `.yunoo-${path.basename(dir)}.${role}`);
+  /**
+   * A swap a stop or a failure cut short: the folder left aside comes back when its place is
+   * empty; otherwise what is beside is a leftover, and goes.
+   */
+  const settleSwap = Effect.fn("SkillSync.settleSwap")(function* (dir: string) {
+    const fresh = beside(dir, "new");
+    const old = beside(dir, "old");
+    if (Option.isNone(yield* lstat(dir)) && Option.isSome(yield* lstat(old))) {
+      yield* fs.rename(old, dir);
     }
+    yield* fs.remove(fresh, { recursive: true, force: true });
+    if (Option.isSome(yield* lstat(dir))) yield* fs.remove(old, { recursive: true, force: true });
+  });
+  /**
+   * Puts an exact copy of `from` in place of `dir`: written beside it first, then the folders
+   * swapped, so a stop never leaves `dir` empty or half written. A second rename that fails
+   * puts the folder back at once.
+   */
+  const swapIn = Effect.fn("SkillSync.swapIn")(function* (from: string, dir: string) {
+    yield* settleSwap(dir);
+    const fresh = beside(dir, "new");
+    const old = beside(dir, "old");
+    yield* copyExact(from, fresh);
+    const there = Option.isSome(yield* lstat(dir));
+    if (there) yield* fs.rename(dir, old);
+    yield* fs
+      .rename(fresh, dir)
+      .pipe(Effect.tapError(() => (there ? fs.rename(old, dir).pipe(Effect.ignore) : Effect.void)));
+    // The swap is done: a leftover that will not go is settled by the next one, or at start.
+    if (there) yield* fs.remove(old, { recursive: true }).pipe(Effect.ignore);
   });
 
   const readMeta = (name: string, id: string) =>
@@ -534,12 +581,22 @@ const make = Effect.gen(function* () {
         // Already the source: nothing is replaced, so no original is taken.
         if (!(yield* wouldChange(backupFiles(name, state.source), dir))) return false;
         yield* beforeReplace(name, dir);
+        // Checked again right before writing: a folder on the way may have become a link.
+        if (yield* leadsElsewhere(dir)) {
+          return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+        }
         yield* mirror(backupFiles(name, state.source), dir);
         yield* confirmOriginal(name, dir);
         return true;
       }).pipe(Effect.exit);
       if (outcome._tag === "Failure") {
-        failed.push({ path: folder.path, reason: "cannot-write" });
+        // The list read again right before the folder no longer reads: everything stops here.
+        const records = Cause.findErrorOption(outcome.cause).pipe(Option.filter(isRecordsError));
+        if (Option.isSome(records)) return yield* records.value;
+        const throughLink = Cause.findErrorOption(outcome.cause).pipe(
+          Option.exists((error) => isRejected(error) && error.reason === "unsafe-link"),
+        );
+        failed.push({ path: folder.path, reason: throughLink ? "link" : "cannot-write" });
         // Written to before it failed, its original stands for good; untouched, it is none: the
         // folder may change by hand before the next try, and that change is what goes back.
         // A list that no longer reads is left as it is.
@@ -761,6 +818,19 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /**
+   * What must still be there for a gone skill folder to come back: the project or home folder of
+   * `<root>/.claude/skills/<name>` and of Oh My Pi's `~/.omp/agent/skills/<name>`, and the bot's
+   * own folder for `<bots>/<id>/skills/<name>`, so a deleted bot is never made again.
+   */
+  const holderOf = (dir: string) => {
+    const above = path.dirname(path.dirname(dir));
+    if (path.basename(above) === "agent" && path.basename(path.dirname(above)) === ".omp") {
+      return path.dirname(path.dirname(above));
+    }
+    return path.basename(above).startsWith(".") ? path.dirname(above) : above;
+  };
+
   /** Why a folder's original cannot go back, or null: the plan and "go back" ask the same. */
   const revertProblem = Effect.fn("SkillSync.revertProblem")(function* (
     name: string,
@@ -773,9 +843,7 @@ const make = Effect.gen(function* () {
     );
     if (Option.isNone(meta) || backup !== meta.value.print) return "no-backup" as const;
     if (yield* leadsElsewhere(dir)) return "link" as const;
-    // `<project>/.claude/skills/<name>`: the skills folders come back while the project, or the
-    // home folder, is still there.
-    const holder = path.dirname(path.dirname(path.dirname(dir)));
+    const holder = holderOf(dir);
     if (Option.isNone(yield* lstat(dir)) && Option.isNone(yield* lstat(holder))) {
       return "missing-parent" as const;
     }
@@ -833,15 +901,14 @@ const make = Effect.gen(function* () {
                 return "same" as const;
               // What is there now is kept as well, before the original goes back.
               yield* backupOf(name, dir);
+              if (yield* leadsElsewhere(dir)) return "link" as const;
               const there = yield* lstat(dir);
               if (Option.isNone(there)) {
                 yield* fs.makeDirectory(path.dirname(dir), { recursive: true });
               } else if (there.value.type !== "Directory") {
                 return "cannot-write" as const;
-              } else {
-                yield* emptyFolder(dir);
               }
-              yield* copyExact(original, dir);
+              yield* swapIn(original, dir);
               return "done" as const;
             }).pipe(Effect.exit);
             if (
@@ -922,6 +989,9 @@ const make = Effect.gen(function* () {
   // is not one either: both go at start.
   const tidy = Effect.fn("SkillSync.tidy")(function* (name: string) {
     const originals = yield* readOriginals(name);
+    for (const dir of Object.keys(originals)) {
+      yield* settleSwap(dir).pipe(Effect.ignore);
+    }
     const kept: Record<string, Originals[string]> = {};
     let changed = false;
     for (const [dir, entry] of Object.entries(originals)) {
@@ -990,13 +1060,18 @@ const make = Effect.gen(function* () {
       .filter((entry) => !entry.stays)
       .reduce((total, entry) => total + entry.bytes, 0),
     oldCount: sizes.filter((entry) => !entry.stays).length,
+    unreadable: null,
   });
   const backups: SkillSync["Service"]["backups"] = Effect.fn("SkillSync.backups")(function* ({
     name,
   }) {
-    // Records that do not read: every backup counts as one to keep.
-    const kept = yield* stayingBackups(name).pipe(Effect.orElseSucceed(() => null));
-    return summary(yield* backupSizes(name, kept));
+    // Records that do not read: every backup counts as one to keep, and the page says so.
+    const read = yield* Effect.exit(stayingBackups(name));
+    const broken = read._tag === "Failure" ? Cause.findErrorOption(read.cause) : Option.none();
+    return {
+      ...summary(yield* backupSizes(name, read._tag === "Success" ? read.value : null)),
+      unreadable: Option.isSome(broken) ? broken.value.folder : null,
+    };
   });
   const prune: SkillSync["Service"]["prune"] = Effect.fn("SkillSync.prune")(function* ({ name }) {
     return yield* lock.withPermits(1)(
@@ -1014,7 +1089,57 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const beforeWrite: SkillSync["Service"]["beforeWrite"] = Effect.fn("SkillSync.beforeWrite")(
+    function* (name, file) {
+      return yield* lock.withPermits(1)(
+        writing(
+          Effect.gen(function* () {
+            const dir = yield* real(path.dirname(file));
+            if ((yield* leadsElsewhere(dir)) || (yield* hasLink(dir))) {
+              return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+            }
+            yield* beforeReplace(name, dir);
+            return yield* backupOf(name, dir);
+          }),
+        ),
+      );
+    },
+  );
+  const restoreBackup: SkillSync["Service"]["restoreBackup"] = Effect.fn("SkillSync.restoreBackup")(
+    function* (name, id, file) {
+      return yield* lock.withPermits(1)(
+        writing(
+          Effect.gen(function* () {
+            const meta = yield* readMeta(name, id);
+            const backup = yield* exactPrint(backupFiles(name, id)).pipe(
+              Effect.orElseSucceed(() => "missing"),
+            );
+            if (Option.isNone(meta) || backup !== meta.value.print) return false;
+            const dir = yield* real(path.dirname(file));
+            if ((yield* leadsElsewhere(dir)) || (yield* hasLink(dir))) {
+              return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+            }
+            yield* backupOf(name, dir);
+            yield* swapIn(backupFiles(name, id), dir);
+            yield* bots.notifyLibraryChanged;
+            return true;
+          }),
+        ),
+      );
+    },
+  );
+  const afterWrite: SkillSync["Service"]["afterWrite"] = Effect.fn("SkillSync.afterWrite")(
+    function* (name, file) {
+      return yield* lock.withPermits(1)(
+        writing(Effect.flatMap(real(path.dirname(file)), (dir) => confirmOriginal(name, dir))),
+      );
+    },
+  );
+
   return SkillSync.of({
+    beforeWrite,
+    afterWrite,
+    restoreBackup,
     plan,
     apply,
     state,

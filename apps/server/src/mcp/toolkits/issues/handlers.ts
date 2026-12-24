@@ -27,6 +27,7 @@ import {
   IssueThreadRequiredError,
   type ListThreadIssuesResult,
 } from "./tools.ts";
+import { madeBy, WorkflowCreations } from "../../../workflows/WorkflowForge.ts";
 
 /** A resolved reference, with the host the link stores and whether it may be written. */
 interface ResolvedTarget extends IssueRef {
@@ -60,6 +61,7 @@ const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const issues = yield* IssueService.IssueService;
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
+  const creations = yield* Effect.serviceOption(WorkflowCreations);
 
   /** The caller's own thread, read when a tool defaults to it. */
   const callerThread = Effect.fn("IssuesToolkit.callerThread")(function* () {
@@ -243,6 +245,10 @@ const make = Effect.gen(function* () {
           labels: input.labels ?? [],
           assignees: input.assignees ?? [],
         });
+        // Opened by a workflow's agent, it starts no automation, as one the workflow opens.
+        if ((yield* callerThread())?.workflowRun !== undefined) {
+          yield* madeBy(creations, created.url);
+        }
         return {
           ...scope,
           key: created.key,

@@ -130,6 +130,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       watching: Schema.NullOr(Schema.Number),
       problem: Schema.NullOr(Schema.String),
       pausedAt: Schema.NullOr(Schema.String),
+      heldStarts: Schema.Number,
       trigger: Schema.NullOr(Schema.String),
       steps: Schema.fromJsonString(Schema.Array(Schema.String)),
       nextRunAt: Schema.NullOr(Schema.String),
@@ -275,6 +276,9 @@ const make = Effect.gen(function* () {
           g.created_at AS "createdAt",
           g.updated_at AS "updatedAt",
           g.paused_at AS "pausedAt",
+          (
+            SELECT COUNT(*) FROM automation_held_starts h WHERE h.automation_id = g.automation_id
+          ) AS "heldStarts",
           json_extract(g.graph, '$.trigger.type') AS "trigger",
           (
             SELECT json_group_array(kind) FROM (
@@ -551,7 +555,8 @@ const make = Effect.gen(function* () {
             UPDATE automations SET
               enabled = ${input.enabled ? 1 : 0},
               updated_at = ${now},
-              paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`}
+              paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`},
+              starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`}
             WHERE automation_id = ${input.id}
           `,
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,

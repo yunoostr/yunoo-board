@@ -19,22 +19,25 @@ const WINDOWS_RESERVED = /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\
 const FORBIDDEN = /[<>:"\\|?*\u0000-\u001f]/;
 
 /**
- * The `/`-separated parts of a path inside a skill folder, or none when a part is empty, starts
- * with a dot (`..`, `.git`), holds a character or a name Windows refuses, or ends in a dot or a
- * space.
+ * What keeps a path inside a skill folder from being written: an empty part or one that leaves
+ * the folder, a hidden part (`.git`), or a character or a name Windows refuses, or a part that
+ * ends in a dot or a space. Null when it can be written.
  */
-export const skillFileParts = (file: string): Option.Option<ReadonlyArray<string>> => {
+export const skillPathProblem = (file: string): "outside" | "hidden" | "windows-name" | null => {
   const parts = file.split("/");
-  const valid = parts.every(
-    (part) =>
-      part !== "" &&
-      !part.startsWith(".") &&
-      !FORBIDDEN.test(part) &&
-      !WINDOWS_RESERVED.test(part) &&
-      !/[. ]$/.test(part),
-  );
-  return valid ? Option.some(parts) : Option.none();
+  if (parts.some((part) => part === "" || part === "." || part === "..")) return "outside";
+  if (parts.some((part) => part.startsWith("."))) return "hidden";
+  if (
+    parts.some((part) => FORBIDDEN.test(part) || WINDOWS_RESERVED.test(part) || /[. ]$/.test(part))
+  ) {
+    return "windows-name";
+  }
+  return null;
 };
+
+/** The `/`-separated parts of a path inside a skill folder, or none when it cannot be written. */
+export const skillFileParts = (file: string): Option.Option<ReadonlyArray<string>> =>
+  skillPathProblem(file) === null ? Option.some(file.split("/")) : Option.none();
 
 /**
  * A SKILL.md with `name` and `description` in its header. The other keys of `previousHeader`

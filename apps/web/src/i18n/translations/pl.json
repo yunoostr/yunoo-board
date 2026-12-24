@@ -471,6 +471,7 @@
   "794853f6ca41f68e": "Krok nie powiódł się",
   "fad02ca165bc267f": "Wykonuje własne kroki",
   "a341e665c0919cf8": [["step"], " pracuje"],
+  "88682efee81ef2eb": [["step"], " czeka na Twoją odpowiedź"],
   "fa8574804caba656": ["Uśpione przy kroku ", ["step"]],
   "2f83677044ff3a39": ["W kolejce dla ", ["pool"]],
   "9857884318f5d36c": ["Uruchomienia: ", ["run"]],
@@ -9703,6 +9704,7 @@
   "d7715e5da50c6184": "Napisz skill ręcznie",
   "17cbe8c6de5fa470": ["Napisz skill dla ", ["name"]],
   "db43b1ebcfe2909e": "Importuj folder",
+  "3479247b65fbf3ec": "Z GitHub",
   "98d0201859e56ec5": "Skille w toku",
   "85dce58cc95211df": "Pokaż",
   "c317fa79a76d4963": "Źródło",
@@ -9878,6 +9880,130 @@
   "6c23ca1cc3f54a4d": "Otwórz ustawienia",
   "a78369edda900217": "Zapisz mimo to",
   "657414164445a742": "Otwórz skill ponownie",
+  "e3f95c57e1a72eaa": "Wklej adres repozytorium GitHub, np. owner/repo lub jego link.",
+  "3ba4549ad3f80eb9": "To repozytorium jest prywatne lub nie istnieje. Yunoo czyta tylko publiczne repozytoria.",
+  "fd1b15438e8a7918": "GitHub ogranicza czytanie bez konta. Spróbuj ponownie za godzinę.",
+  "8260adf78a900e97": ["GitHub ogranicza czytanie bez konta. Spróbuj ponownie po ", ["time"], "."],
+  "1007118fc367d046": "To repozytorium lub skill jest za duże, by je tu przeczytać.",
+  "ef8ff697ff1e5ecd": "W tym repozytorium lub folderze nie ma pliku SKILL.md.",
+  "29305f9e28bf125a": [
+    ["file"],
+    " to link, za którym Yunoo nigdy nie podąża. Nic nie zainstalowano."
+  ],
+  "62f7df0be9ae0c04": [
+    ["file"],
+    " to plik ukryty, którego skill nie może zawierać. Nic nie zainstalowano."
+  ],
+  "304aad28c4df772d": [["file"], " ma nazwę, której Windows nie przyjmuje. Nic nie zainstalowano."],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " ma tę samą nazwę co inny plik, gdy litery zapisze się tak samo. Nic nie zainstalowano."
+  ],
+  "1269bfc6fa0b5260": [
+    ["file"],
+    " różni się od innego pliku tylko wielkością liter, co w macOS i Windows jest jednym plikiem. Nic nie zainstalowano."
+  ],
+  "eae7b0587937f8ea": ["Nazwa ", ["file"], " nie jest czytelnym tekstem. Nic nie zainstalowano."],
+  "3340a7b707d57e5b": [["file"], " wychodzi poza folder skilla. Nic nie zainstalowano."],
+  "89fa86f9dca6cbd4": "Nie można połączyć się z GitHubem. Sprawdź połączenie i spróbuj ponownie.",
+  "b940766eb8a010a6": "Ten odczyt jest za stary. Przeczytaj repozytorium ponownie.",
+  "88cb0a602c35ad8e": "Skill o tej nazwie jest już w bibliotece.",
+  "a4ce80147269e9a7": "Ten skill zmienił się tutaj od przeczytania aktualizacji. Niczego nie zastąpiono.",
+  "484c97aef6b3e592": "Nowa wersja ma inną nazwę. Niczego nie zastąpiono.",
+  "d2f2efabecd9449e": "Kopii poprzedniej wersji już nie ma. Nic nie zmieniono.",
+  "ff0900ab16c5305d": "Nagłówek tego SKILL.md jest za długi, by go przeczytać. Nic nie zainstalowano.",
+  "c4de09a187612623": "Usunięty",
+  "b4691d49952dfc7d": ["Yunoo nie może pokazać tego pliku: ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Ustawienia, których Yunoo nie zna: ", ["names"]],
+  "79f4218516c508df": "Nietypowy nagłówek",
+  "01126715964efa0e": "Zawiera ukryte znaki",
+  "c4b25ec9f319c32d": "Litery udające inne",
+  "8bfb4556ea4eb317": "Nietypowe litery w kodzie",
+  "ec723f1442301b2b": "Skrypt, który bot może uruchomić",
+  "16031bdd52403fdd": "Polecenia do uruchomienia przez bota",
+  "0225c4d790ac3bb0": ["Wspomina ", ["hosts"]],
+  "fe7da957cff212be": "Instrukcje",
+  "e56837afd39a7255": "Plik, który bot przeczyta",
+  "0475363ab0dea4b0": "Nowy",
+  "f19e9319e14f738a": "Zmieniona",
+  "6b54d26f85a8c1dc": ["Nieskopiowane ukryte pliki, których skill może potrzebować: ", ["files"]],
+  "009824aceee4f0e2": [
+    "Nieskopiowane ukryte pliki, których skill może potrzebować: ",
+    ["files"],
+    " i ",
+    ["count"],
+    " innych"
+  ],
+  "159f5c5e20239875": ["Nowa wersja: ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "Ta wersja nazywa się ",
+    ["name"],
+    ", nie ",
+    ["old"],
+    ": Yunoo nie wstawia jej w miejsce ",
+    ["old2"],
+    "."
+  ],
+  "039c54578d852088": [
+    "Czytaj dalej (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " z ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ")"
+  ],
+  "43183d639174802a": "Daje botowi uprawnienia",
+  "e6d35cfef85fd311": "Sam uruchamia polecenia",
+  "3413b68f5f79db92": "Przeczytaj każdy plik: Yunoo nie potrafi ocenić, czy skill jest bezpieczny.",
+  "7ce35dfd07546e03": [
+    "Skopiowane bez zmian z commita ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Aktualizacja repozytorium niczego tu nie zmieni bez Ciebie."
+  ],
+  "b654a7be32632e88": "Zainstaluj skill z GitHub",
+  "ec0aa7bb3ba9dd25": "Publiczne repozytorium. Czytasz wszystko, co zawiera, zanim cokolwiek zostanie zainstalowane.",
+  "5f3ec4550364feb5": "Adres repozytorium",
+  "dad3b4d20843c8da": "Ten adres może oznaczać kilka gałęzi lub tagów. Który?",
+  "f332647ef8d906aa": "To repozytorium zawiera kilka skilli. Który?",
+  "c5c9da63fcdf713e": "Czytanie…",
+  "93dde8e216816d66": "Przeczytaj",
+  "9ccfca4f69f3f715": [
+    "Repozytorium ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " zmieniło właściciela lub zostało zastąpione: Yunoo nie proponuje już z niego aktualizacji."
+  ],
+  "5688fda3acbd5546": [
+    "Zaktualizowano z commita ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c2cf76caa2360339": "Wróć do poprzedniej wersji",
+  "2d68585b276cfd4d": [
+    "Nowa wersja jest na GitHub, w commicie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3646be4f7d2d0d99": "Zobacz zmiany",
+  "00faf0f23984a18d": "Yunoo zachowuje kopię starych plików przed ich zastąpieniem.",
+  "21d0ab2cb7685f9c": "Nie teraz",
+  "6b1da89bf7daab6e": "Aktualizuj",
   "cbc8c349c33c0b8b": "Więcej",
   "bad8bbecdafdfe0a": "Kategoria",
   "7c445a233928c822": "Udostępnij wszystkim botom",
@@ -9978,8 +10104,11 @@
     ["date"],
     "). To już nie ta, którą zachowano."
   ],
-  "f19e9319e14f738a": "Zmieniona",
   "e2bb3b43072f2845": "Brak",
+  "198834377654b9f7": [
+    "Yunoo nie może odczytać listy kopii zapasowych tego skilla: niczego tu nie zmienia, a zmiana nie jest kopiowana do innych folderów. Jego folder: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Kopie zapasowe tego skilla zajmują ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Usuń stare (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -9988,6 +10117,10 @@
     ": kopie, które Yunoo zrobił z każdego folderu przed jego zastąpieniem, wraz ze zmianami wprowadzonymi tam wcześniej ręcznie. Nie da się ich odzyskać."
   ],
   "6b1564fc1e25cc72": ["Zastąpione pliki: ", ["count"], "."],
+  "970b49221c3336da": [
+    "Propozycja zostaje, dopóki nie trafi do wszystkich folderów. Nie udało się zapisać: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "Git śledzi ten plik w projekcie. Zastąp mimo to.",
   "420661670bfaff51": "Yunoo zachowuje kopię starych plików. Możesz je przywrócić na stronie skilla.",
   "2d6ec1dec77bd190": "Przeczytaj ponownie",
@@ -11286,7 +11419,6 @@
   "f857fb59247dda45": "Przenieść ten wątek na inny komputer?",
   "1ad453f8658db1fe": "Przenosi się z rozmową i kodem, łącznie z niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
   "6b2743e5e1d65c18": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może go przenieść lub odmówić.",
-  "21d0ab2cb7685f9c": "Nie teraz",
   "599ad83173ef7607": "Przenieś",
   "8d565e4ae2a09706": "Powiąż i przenieś",
   "7a8be2a02eeeb420": ["Rozwinięty podgląd: ", ["title"]],

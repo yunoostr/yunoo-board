@@ -159,8 +159,15 @@ export interface WorkflowRunGroups {
   readonly workflows: ReadonlyArray<WorkflowSection>;
 }
 
+// An agent of the run that waits for an answer in its thread.
+const asksInThread = (run: WorkflowRunNode["run"]) =>
+  run.status === "waiting" && (run.detail?.startsWith("asks ") ?? false);
+
 const needsPerson = (node: WorkflowRunNode): boolean =>
-  node.questions.length > 0 || node.run.status === "paused" || node.children.some(needsPerson);
+  node.questions.length > 0 ||
+  node.run.status === "paused" ||
+  asksInThread(node.run) ||
+  node.children.some(needsPerson);
 
 /**
  * The list a person reads: what waits on them first, then each workflow with its runs. A run
@@ -478,6 +485,7 @@ export function workflowRunState(
       if (node.children.some(needsPerson)) return input;
       if (run.status === "running") return working;
       const detail = run.detail ?? "";
+      if (detail.startsWith("asks ")) return input;
       if (detail.startsWith("agent ")) return working;
       if (detail.startsWith("sleep ")) {
         return {
@@ -536,6 +544,9 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
       if (run.status === "running") return resolve(msg("Running its own steps"));
       if (detail.startsWith("agent ")) {
         return resolve(msg`${{ step: detail.slice(6) }} is working`);
+      }
+      if (detail.startsWith("asks ")) {
+        return resolve(msg`${{ step: detail.slice(5) }} waits for your answer`);
       }
       if (detail.startsWith("sleep ")) {
         return resolve(msg`Sleeping at ${{ step: detail.slice(6) }}`);
