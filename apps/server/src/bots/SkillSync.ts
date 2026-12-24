@@ -82,6 +82,13 @@ export class SkillSync extends Context.Service<
     readonly prune: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncBackups, SyncError>;
     /** After an edit in the Atelier of one folder of a sync: the others get it, backed up first. */
     readonly afterEdit: (file: string) => Effect.Effect<void, SyncError>;
+    /**
+     * Before Yunoo writes a skill's folder for another reason (an update from GitHub): its backup
+     * and its original, as a keep takes them, so "go back" brings it back. Refused through a link.
+     */
+    readonly beforeWrite: (name: string, file: string) => Effect.Effect<void, SyncError>;
+    /** Once that folder is written, its original stands. */
+    readonly afterWrite: (name: string, file: string) => Effect.Effect<void, SyncError>;
   }
 >()("yunoo/bots/SkillSync") {}
 
@@ -1044,7 +1051,32 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const beforeWrite: SkillSync["Service"]["beforeWrite"] = Effect.fn("SkillSync.beforeWrite")(
+    function* (name, file) {
+      return yield* lock.withPermits(1)(
+        writing(
+          Effect.gen(function* () {
+            const dir = yield* real(path.dirname(file));
+            if ((yield* leadsElsewhere(dir)) || (yield* hasLink(dir))) {
+              return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+            }
+            yield* beforeReplace(name, dir);
+          }),
+        ),
+      );
+    },
+  );
+  const afterWrite: SkillSync["Service"]["afterWrite"] = Effect.fn("SkillSync.afterWrite")(
+    function* (name, file) {
+      return yield* lock.withPermits(1)(
+        writing(Effect.flatMap(real(path.dirname(file)), (dir) => confirmOriginal(name, dir))),
+      );
+    },
+  );
+
   return SkillSync.of({
+    beforeWrite,
+    afterWrite,
     plan,
     apply,
     state,

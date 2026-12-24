@@ -8996,15 +8996,31 @@
   "8260adf78a900e97": ["GitHub limite la lecture sans compte. Réessayez après ", ["time"], "."],
   "1007118fc367d046": "Ce dépôt ou ce skill est trop gros pour être lu ici.",
   "ef8ff697ff1e5ecd": "Il n’y a pas de SKILL.md dans ce dépôt ou ce dossier.",
-  "55614d946b7067fb": [
-    "Un fichier sort du dossier du skill ou est un lien : ",
+  "29305f9e28bf125a": [["file"], " est un lien, que Yunoo ne suit jamais. Rien n’a été installé."],
+  "62f7df0be9ae0c04": [
     ["file"],
-    ". Rien n’a été installé."
+    " est un fichier caché, qu’un skill ne peut pas contenir. Rien n’a été installé."
   ],
+  "304aad28c4df772d": [["file"], " a un nom que Windows refuse. Rien n’a été installé."],
+  "1269bfc6fa0b5260": [
+    ["file"],
+    " ne diffère d’un autre fichier que par ses majuscules, ce qui fait un seul fichier sous macOS et Windows. Rien n’a été installé."
+  ],
+  "eae7b0587937f8ea": [
+    "Le nom de ",
+    ["file"],
+    " n’est pas un texte lisible. Rien n’a été installé."
+  ],
+  "3340a7b707d57e5b": [["file"], " sort du dossier du skill. Rien n’a été installé."],
   "89fa86f9dca6cbd4": "GitHub est injoignable. Vérifiez la connexion et réessayez.",
   "b940766eb8a010a6": "Cette lecture est trop ancienne. Relisez le dépôt.",
   "88cb0a602c35ad8e": "Un skill de ce nom est déjà dans la bibliothèque.",
+  "a4ce80147269e9a7": "Ce skill a changé ici depuis que vous avez lu la mise à jour. Rien n’a été remplacé.",
   "c4de09a187612623": "Retiré",
+  "b4691d49952dfc7d": ["Yunoo ne peut pas montrer ce fichier : ", ["type"], ", ", ["size"]],
+  "70f17299a3b6ebe5": "Donne des droits au bot",
+  "3132d8e2ae40885e": "Lance des commandes tout seul",
+  "01126715964efa0e": "Contient des caractères cachés",
   "ec723f1442301b2b": "Un script que le bot pourra lancer",
   "16031bdd52403fdd": "Des commandes que le bot lancera",
   "0225c4d790ac3bb0": ["Mentionne ", ["hosts"]],
@@ -9013,7 +9029,22 @@
   "0475363ab0dea4b0": "Nouveau",
   "f19e9319e14f738a": "Modifiée",
   "159f5c5e20239875": ["La nouvelle version de ", ["name"]],
-  "6f6a1dcc3dac78ab": "Yunoo n’a rien repéré de particulier. Lisez-le quand même avant de le donner à un bot.",
+  "039c54578d852088": [
+    "Lire la suite (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " sur ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ")"
+  ],
+  "43183d639174802a": "Donne des droits au bot",
+  "e6d35cfef85fd311": "Lance des commandes tout seul",
+  "3413b68f5f79db92": "Lisez chaque fichier : Yunoo ne peut pas dire si un skill est sûr.",
   "7ce35dfd07546e03": [
     "Copié tel quel depuis le commit ",
     {
@@ -9025,9 +9056,27 @@
   "b654a7be32632e88": "Installer un skill depuis GitHub",
   "ec0aa7bb3ba9dd25": "Un dépôt public. Vous lisez tout ce qu’il contient avant que rien ne soit installé.",
   "5f3ec4550364feb5": "L’adresse du dépôt",
+  "dad3b4d20843c8da": "Cette adresse peut désigner plusieurs branches ou tags. Lequel ?",
   "f332647ef8d906aa": "Ce dépôt contient plusieurs skills. Lequel ?",
   "c5c9da63fcdf713e": "Lecture…",
   "93dde8e216816d66": "Le lire",
+  "9ccfca4f69f3f715": [
+    "Le dépôt ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a changé de propriétaire ou a été remplacé : Yunoo n’en propose plus de mise à jour."
+  ],
+  "5688fda3acbd5546": [
+    "Mis à jour depuis le commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c2cf76caa2360339": "Revenir à la version d’avant",
   "2d68585b276cfd4d": [
     "Une nouvelle version est sur GitHub, au commit ",
     {

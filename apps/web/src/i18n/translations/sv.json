@@ -8909,15 +8909,27 @@
   "8260adf78a900e97": ["GitHub begränsar läsning utan konto. Försök igen efter ", ["time"], "."],
   "1007118fc367d046": "Det här repot eller skillen är för stort för att läsas här.",
   "ef8ff697ff1e5ecd": "Det finns ingen SKILL.md i det här repot eller den här mappen.",
-  "55614d946b7067fb": [
-    "En fil lämnar skillens mapp eller är en länk: ",
+  "29305f9e28bf125a": [["file"], " är en länk, som Yunoo aldrig följer. Inget installerades."],
+  "62f7df0be9ae0c04": [
     ["file"],
-    ". Inget installerades."
+    " är en dold fil, som en skill inte kan innehålla. Inget installerades."
   ],
+  "304aad28c4df772d": [["file"], " har ett namn som Windows inte godtar. Inget installerades."],
+  "1269bfc6fa0b5260": [
+    ["file"],
+    " skiljer sig från en annan fil bara i versaler, vilket är en och samma fil på macOS och Windows. Inget installerades."
+  ],
+  "eae7b0587937f8ea": ["Namnet på ", ["file"], " är inte läsbar text. Inget installerades."],
+  "3340a7b707d57e5b": [["file"], " lämnar skillens mapp. Inget installerades."],
   "89fa86f9dca6cbd4": "GitHub gick inte att nå. Kontrollera anslutningen och försök igen.",
   "b940766eb8a010a6": "Den här läsningen är för gammal. Läs repot igen.",
   "88cb0a602c35ad8e": "En skill med det här namnet finns redan i biblioteket.",
+  "a4ce80147269e9a7": "Den här skillen ändrades här sedan du läste uppdateringen. Inget ersattes.",
   "c4de09a187612623": "Borttagen",
+  "b4691d49952dfc7d": ["Yunoo kan inte visa den här filen: ", ["type"], ", ", ["size"]],
+  "70f17299a3b6ebe5": "Ger boten rättigheter",
+  "3132d8e2ae40885e": "Kör kommandon av sig själv",
+  "01126715964efa0e": "Innehåller dolda tecken",
   "ec723f1442301b2b": "Ett skript som boten kan köra",
   "16031bdd52403fdd": "Kommandon som boten ska köra",
   "0225c4d790ac3bb0": ["Nämner ", ["hosts"]],
@@ -8926,7 +8938,22 @@
   "0475363ab0dea4b0": "Ny",
   "f19e9319e14f738a": "Ändrad",
   "159f5c5e20239875": ["Den nya versionen av ", ["name"]],
-  "6f6a1dcc3dac78ab": "Yunoo hittade inget särskilt. Läs den ändå innan du ger den till en bot.",
+  "039c54578d852088": [
+    "Läs vidare (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " av ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ")"
+  ],
+  "43183d639174802a": "Ger boten rättigheter",
+  "e6d35cfef85fd311": "Kör kommandon av sig själv",
+  "3413b68f5f79db92": "Läs varje fil: Yunoo kan inte avgöra om en skill är säker.",
   "7ce35dfd07546e03": [
     "Kopierad som den är från commit ",
     {
@@ -8938,9 +8965,27 @@
   "b654a7be32632e88": "Installera en skill från GitHub",
   "ec0aa7bb3ba9dd25": "Ett publikt repo. Du läser allt det innehåller innan något installeras.",
   "5f3ec4550364feb5": "Repots adress",
+  "dad3b4d20843c8da": "Den här adressen kan peka på flera grenar eller taggar. Vilken?",
   "f332647ef8d906aa": "Det här repot innehåller flera skills. Vilken?",
   "c5c9da63fcdf713e": "Läser…",
   "93dde8e216816d66": "Läs",
+  "9ccfca4f69f3f715": [
+    "Repot ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har bytt ägare eller ersatts: Yunoo erbjuder inga fler uppdateringar därifrån."
+  ],
+  "5688fda3acbd5546": [
+    "Uppdaterad från commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c2cf76caa2360339": "Gå tillbaka till versionen innan",
   "2d68585b276cfd4d": [
     "En ny version finns på GitHub, i commit ",
     {

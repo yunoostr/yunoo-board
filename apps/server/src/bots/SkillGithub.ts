@@ -1,3 +1,4 @@
+import * as NodeUtil from "node:util";
 import * as NodeZlib from "node:zlib";
 
 import {
@@ -17,6 +18,8 @@ import {
   type SkillSaveResult,
   type SkillSyncRecordsError,
 } from "@yunoo/contracts";
+import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -28,6 +31,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
@@ -35,7 +39,7 @@ import * as ServerConfig from "../config.ts";
 import * as Bots from "./Bots.ts";
 import { readSkillFrontmatter } from "./botSkills.ts";
 import { readTar } from "./githubTar.ts";
-import { skillFileParts } from "./skillFolder.ts";
+import { skillPathProblem } from "./skillFolder.ts";
 import * as SkillSync from "./SkillSync.ts";
 
 type GithubError =
@@ -56,7 +60,11 @@ type GithubError =
 export class SkillGithub extends Context.Service<
   SkillGithub,
   {
-    readonly preview: (address: string) => Effect.Effect<SkillGithubPreview, GithubError>;
+    /** `ref` names the branch or tag of an address that reads more than one way. */
+    readonly preview: (
+      address: string,
+      ref?: string,
+    ) => Effect.Effect<SkillGithubPreview, GithubError>;
     readonly install: (
       input: SkillGithubInstallInput & { readonly projectRoots: ReadonlyArray<string> },
     ) => Effect.Effect<SkillSaveResult, GithubError>;
@@ -69,7 +77,6 @@ export class SkillGithub extends Context.Service<
 
 const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
-const MAX_TEXT_BYTES = 256 * 1024;
 const PREVIEW_LIFETIME = Duration.minutes(30);
 const CHECK_EVERY = Duration.days(1);
 const API = "https://api.github.com";
@@ -77,7 +84,7 @@ const CODELOAD = "https://codeload.github.com";
 const SKILL_FILE = "SKILL.md";
 // GitHub's own rules for owner and repository names.
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
-const REPO = /^[A-Za-z0-9._-]{1,100}$/;
+const REPO = /^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/;
 const SHA = /^[0-9a-f]{40}$/;
 
 const SCRIPT_EXTENSION =
@@ -85,7 +92,59 @@ const SCRIPT_EXTENSION =
 const SHELL_BLOCK =
   /```[ \t]*(?:bash|sh|shell|zsh|fish|console|shellsession|powershell|pwsh|ps1|cmd|bat)\b/i;
 const PROMPT_LINE = /^[ \t]*\$ \S/m;
+// The first word of a line or of inline code that reads as a command.
+const COMMAND_WORD =
+  "(?:sudo|curl|wget|bash|sh|zsh|python3?|node|npx|npm|pnpm|yarn|bun|deno|pip3?|uv|uvx|git|rm|chmod|chown|mv|cp|brew|apt(?:-get)?|docker|make|cargo|go|ruby|perl|php|powershell|pwsh|iex|iwr|eval|exec|ssh|scp|kill)";
+const BARE_BLOCK = new RegExp(`\`\`\`[ \\t]*\\r?\\n\\s*(?:\\$ )?${COMMAND_WORD}\\b`, "i");
+const INLINE_COMMAND = new RegExp(`(?<!\`)\`(?:\\$ )?${COMMAND_WORD} [^\`\\n]+\``, "i");
+// Claude Code runs !`command` in a SKILL.md as the skill is read.
+const READ_COMMAND = /!`[^`\n]+`/;
 const URL = /\b(?:https?|wss?|ftp):\/\/([^\s/?#"'<>)\]`]+)/gi;
+// Header keys that give a bot rights, or run commands by themselves, in the agents Yunoo runs.
+const GRANT_KEYS = new Set([
+  "allowedtools",
+  "tools",
+  "permissions",
+  "permissionmode",
+  "mcpservers",
+  "sandbox",
+  "approvalpolicy",
+]);
+const RUN_KEYS = new Set(["hooks", "command", "commands"]);
+/**
+ * Characters a reader cannot see: controls (tab and line ends aside), format characters (zero
+ * width, writing direction, tags), private use, and every space but the plain one.
+ */
+const HIDDEN = /(?![\t\n\r ])[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\p{Zs}]/gu;
+const PICTURE_BEFORE =
+  /\p{Extended_Pictographic}(?:\u{FE0F}|\u{1F3FB}|\u{1F3FC}|\u{1F3FD}|\u{1F3FE}|\u{1F3FF})?$/u;
+const PICTURE_AFTER = /^\p{Extended_Pictographic}/u;
+const SIGNALS = ["grants", "runs-alone", "hidden", "script", "commands"] as const;
+
+/** Each hidden character written as its code; a joiner inside an emoji stays, as it shows. */
+const revealHidden = (text: string) => {
+  let hidden = false;
+  const shown = text.replace(HIDDEN, (char, offset: number) => {
+    if (
+      char === "\u200D" &&
+      PICTURE_BEFORE.test(text.slice(Math.max(0, offset - 3), offset)) &&
+      PICTURE_AFTER.test(text.slice(offset + 1, offset + 3))
+    ) {
+      return char;
+    }
+    hidden = true;
+    return `\\u{${char.codePointAt(0)!.toString(16).toUpperCase()}}`;
+  });
+  return { shown, hidden };
+};
+
+/** The top-level keys of a SKILL.md header, lower case, without dashes or underscores. */
+const headerKeys = (text: string) => {
+  const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+  return [...header.matchAll(/^([A-Za-z_][\w.-]*)[ \t]*:/gm)].map((match) =>
+    match[1]!.toLowerCase().replace(/[-_]/g, ""),
+  );
+};
 
 const isSkillName = Schema.is(BotSkillName);
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
@@ -97,8 +156,19 @@ const utf8 = (bytes: Uint8Array) => {
   }
 };
 
-/** `owner/repo`, its URL, `.git` or not, or a folder of it: `/tree/<ref>/<path>`. */
-export const parseGithubAddress = (address: string) => {
+/**
+ * `owner/repo`, its URL, `.git` or not, or a folder of it: `/tree/<ref>/<path>`. `tree` keeps
+ * every part after `tree/`: a branch name may hold a `/`, which GitHub then tells apart.
+ */
+export const parseGithubAddress = (
+  address: string,
+): Option.Option<{
+  readonly owner: string;
+  readonly repo: string;
+  readonly ref: string;
+  readonly path: string;
+  readonly tree: ReadonlyArray<string> | null;
+}> => {
   const trimmed = address
     .trim()
     .replace(/^git@github\.com:/i, "")
@@ -109,10 +179,14 @@ export const parseGithubAddress = (address: string) => {
   if (owner === undefined || repo === undefined || !OWNER.test(owner) || !REPO.test(repo)) {
     return Option.none();
   }
-  if (kind === undefined) return Option.some({ owner, repo, ref: "HEAD", path: "" });
+  if (kind === undefined) return Option.some({ owner, repo, ref: "HEAD", path: "", tree: null });
   if ((kind !== "tree" && kind !== "blob") || ref === undefined || ref === "") return Option.none();
   const path = rest.join("/").replace(/\/?SKILL\.md$/i, "");
-  return Option.some({ owner, repo, ref, path });
+  const tree = [ref, ...rest]
+    .join("/")
+    .replace(/\/?SKILL\.md$/i, "")
+    .split("/");
+  return Option.some({ owner, repo, ref, path, tree });
 };
 
 /** Each character outside printable ASCII shown by its code: a look-alike name cannot pass. */
@@ -124,7 +198,7 @@ export const visibleAscii = (text: string) =>
     })
     .join("");
 
-/** What a bot could do with a file, said plainly. */
+/** What a bot could do with a file, said plainly; the text whole, nothing hidden in it. */
 const flagsOf = (path: string, mode: number, bytes: Uint8Array) => {
   const body = utf8(bytes);
   const hosts = new Set<string>();
@@ -135,14 +209,34 @@ const flagsOf = (path: string, mode: number, bytes: Uint8Array) => {
       .replace(/^[^@]*@/, "");
     if (host !== undefined && host !== "") hosts.add(visibleAscii(host));
   }
+  const revealed = body === undefined ? undefined : revealHidden(body);
+  const name = path.split("/").at(-1) ?? path;
+  const keys = path === SKILL_FILE && body !== undefined ? headerKeys(body) : [];
+  const prose = body !== undefined && /\.(?:md|markdown|txt)$/i.test(path);
+  const found = new Set<(typeof SIGNALS)[number]>();
+  if (keys.some((key) => GRANT_KEYS.has(key))) found.add("grants");
+  if (keys.some((key) => RUN_KEYS.has(key)) || (prose && READ_COMMAND.test(body))) {
+    found.add("runs-alone");
+  }
+  if (revealed?.hidden === true) found.add("hidden");
+  if (
+    (mode & 0o111) !== 0 ||
+    SCRIPT_EXTENSION.test(name) ||
+    !name.includes(".") ||
+    (body?.startsWith("#!") ?? false)
+  ) {
+    found.add("script");
+  }
+  if (
+    prose &&
+    [SHELL_BLOCK, PROMPT_LINE, BARE_BLOCK, INLINE_COMMAND].some((pattern) => pattern.test(body))
+  ) {
+    found.add("commands");
+  }
   return {
-    text: body !== undefined && bytes.length <= MAX_TEXT_BYTES ? body : null,
-    script:
-      (mode & 0o111) !== 0 || SCRIPT_EXTENSION.test(path) || (body?.startsWith("#!") ?? false),
-    commands:
-      body !== undefined && /\.(?:md|markdown|txt)$/i.test(path)
-        ? SHELL_BLOCK.test(body) || PROMPT_LINE.test(body)
-        : false,
+    text: revealed?.shown ?? null,
+    type: body === undefined ? (/\.([A-Za-z0-9]{1,8})$/.exec(name)?.[1]?.toUpperCase() ?? "") : "",
+    signals: SIGNALS.filter((signal) => found.has(signal)),
     addresses: [...hosts].toSorted().slice(0, 20),
   };
 };
@@ -151,14 +245,21 @@ const flagsOf = (path: string, mode: number, bytes: Uint8Array) => {
 const Installed = Schema.Struct({
   owner: Schema.String,
   repo: Schema.String,
+  /** The repository's id at GitHub: another one at the same address is not the same source. */
+  repoId: Schema.Number,
   path: Schema.String,
   commit: Schema.String,
+  /** The branch it follows; null when installed from a tag or a commit. */
+  follows: Schema.NullOr(Schema.String),
   /** The installed SKILL.md. */
   file: Schema.String,
   /** The installed files' content, to tell a skill edited here from one left as installed. */
   print: Schema.String,
   checkedAt: Schema.NullOr(Schema.String),
   newer: Schema.NullOr(Schema.String),
+  replaced: Schema.Boolean,
+  /** The commit before the last update. */
+  updatedFrom: Schema.NullOr(Schema.String),
 });
 type Installed = typeof Installed.Type;
 const decodeInstalled = Schema.decodeUnknownOption(Schema.fromJsonString(Installed));
@@ -166,12 +267,27 @@ const encodeInstalled = Schema.encodeEffect(Schema.fromJsonString(Installed));
 const CommitAnswer = Schema.Struct({ sha: Schema.String });
 const decodeCommit = Schema.decodeUnknownOption(Schema.fromJsonString(CommitAnswer));
 const decodeCommits = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(CommitAnswer)));
+const RepoAnswer = Schema.Struct({ id: Schema.Number, default_branch: Schema.String });
+const decodeRepo = Schema.decodeUnknownOption(Schema.fromJsonString(RepoAnswer));
+const decodeRefs = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(Schema.Struct({ ref: Schema.String }))),
+);
+const gunzip = NodeUtil.promisify(NodeZlib.gunzip);
+
+interface Source {
+  readonly owner: string;
+  readonly repo: string;
+  readonly repoId: number;
+  readonly commit: string;
+  readonly follows: string | null;
+}
 
 interface Reading {
   readonly preview: SkillGithubPreview;
+  readonly source: Source;
   readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>;
   readonly expiresAt: number;
-  /** For an update: the installed skill it replaces. */
+  /** For an update: the installed skill it replaces, as it was when reviewed. */
   readonly update?: {
     readonly name: string;
     readonly file: string;
@@ -185,6 +301,7 @@ const make = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
   const config = yield* ServerConfig.ServerConfig;
   const digest = yield* Digest.Digest;
   const random = yield* SecureRandom.SecureRandom;
@@ -192,9 +309,11 @@ const make = Effect.gen(function* () {
   const recordFile = (name: string) => path.join(root, `${name}.json`);
   // ponytail: readings live in memory for half an hour; a restart reads the repository again.
   const readings = new Map<string, Reading>();
+  // One reading at a time: each holds a whole archive in memory.
+  const reading = yield* Semaphore.make(1);
   const fail = (
     reason: SkillGithubError["reason"],
-    extra: { retryAt?: string; file?: string } = {},
+    extra: { retryAt?: string; file?: string; why?: SkillGithubError["why"] } = {},
   ) => new SkillGithubError({ reason, ...extra });
 
   /** One GitHub request, its limits said plainly. */
@@ -229,17 +348,78 @@ const make = Effect.gen(function* () {
     if (response.status < 200 || response.status >= 300) return yield* fail("network");
     return response;
   });
+  const getText = (url: string) =>
+    Effect.flatMap(get(url, "application/vnd.github+json"), (response) =>
+      response.text.pipe(Effect.mapError(() => fail("network"))),
+    );
+
+  const repoOf = Effect.fn("SkillGithub.repoOf")(function* (owner: string, repo: string) {
+    const found = decodeRepo(yield* getText(`${API}/repos/${owner}/${repo}`));
+    if (Option.isNone(found)) return yield* fail("not-found");
+    return found.value;
+  });
+
+  /** The branches or tags whose name starts with `first`. */
+  const refsStarting = Effect.fn("SkillGithub.refsStarting")(function* (
+    owner: string,
+    repo: string,
+    kind: "heads" | "tags",
+    first: string,
+  ) {
+    const text = yield* getText(
+      `${API}/repos/${owner}/${repo}/git/matching-refs/${kind}/${encodeURIComponent(first)}`,
+    );
+    return Option.getOrElse(decodeRefs(text), () => []).map((entry) =>
+      entry.ref.replace(`refs/${kind}/`, ""),
+    );
+  });
+
+  /**
+   * What an address names: the ref and the folder, and the branch to follow. A branch or a tag
+   * whose name holds a `/` is told apart by GitHub; when more than one fits, they are all said.
+   */
+  const resolve = Effect.fn("SkillGithub.resolve")(function* (
+    owner: string,
+    repo: string,
+    tree: ReadonlyArray<string> | null,
+    chosen: string | undefined,
+  ) {
+    const info = yield* repoOf(owner, repo);
+    if (tree === null) {
+      return {
+        repoId: info.id,
+        ref: info.default_branch,
+        follows: info.default_branch,
+        folder: "",
+        refs: [],
+      };
+    }
+    const joined = tree.join("/");
+    const fits = (name: string) => joined === name || joined.startsWith(`${name}/`);
+    const branches = (yield* refsStarting(owner, repo, "heads", tree[0]!)).filter(fits);
+    const tags = (yield* refsStarting(owner, repo, "tags", tree[0]!)).filter(fits);
+    const named = [...new Set([...branches, ...tags])].toSorted();
+    if (chosen !== undefined && !fits(chosen)) return yield* fail("invalid-address");
+    if (chosen === undefined && named.length > 1) {
+      return { repoId: info.id, ref: "", follows: null, folder: "", refs: named };
+    }
+    // None fits: the address names a commit.
+    const ref = chosen ?? named[0] ?? tree[0]!;
+    return {
+      repoId: info.id,
+      ref,
+      follows: branches.includes(ref) ? ref : null,
+      folder: joined.slice(ref.length).replace(/^\//, ""),
+      refs: [],
+    };
+  });
 
   const commitOf = Effect.fn("SkillGithub.commitOf")(function* (
     owner: string,
     repo: string,
     ref: string,
   ) {
-    const response = yield* get(
-      `${API}/repos/${owner}/${repo}/commits/${encodeURIComponent(ref)}`,
-      "application/vnd.github+json",
-    );
-    const text = yield* response.text.pipe(Effect.mapError(() => fail("network")));
+    const text = yield* getText(`${API}/repos/${owner}/${repo}/commits/${encodeURIComponent(ref)}`);
     const sha = Option.map(decodeCommit(text), (found) => found.sha);
     if (Option.isNone(sha) || !SHA.test(sha.value)) return yield* fail("not-found");
     return sha.value;
@@ -270,9 +450,9 @@ const make = Effect.gen(function* () {
       Effect.timeout(Duration.minutes(2)),
       Effect.mapError((cause) => (cause._tag === "SkillGithubError" ? cause : fail("network"))),
     );
-    const unpacked = yield* Effect.try({
-      try: () =>
-        NodeZlib.gunzipSync(Buffer.concat(chunks), { maxOutputLength: MAX_UNPACKED_BYTES }),
+    // Unpacked off the server's thread, capped.
+    const unpacked = yield* Effect.tryPromise({
+      try: () => gunzip(Buffer.concat(chunks), { maxOutputLength: MAX_UNPACKED_BYTES }),
       catch: () => fail("too-large"),
     });
     // Every path sits under one `<repo>-<commit>/` folder: taken off.
@@ -282,9 +462,9 @@ const make = Effect.gen(function* () {
     }));
   });
 
-  /** A reading of `folder` in the archive: its files, refused whole if one leaves the folder. */
+  /** A reading of `folder` in the archive: its files, refused whole if one cannot be written. */
   const readingOf = Effect.fn("SkillGithub.readingOf")(function* (
-    source: { readonly owner: string; readonly repo: string; readonly commit: string },
+    source: Source,
     entries: ReadonlyArray<{
       readonly path: string;
       readonly kind: string;
@@ -302,14 +482,21 @@ const make = Effect.gen(function* () {
       readonly bytes: Uint8Array;
       readonly mode: number;
     }> = [];
+    const seen = new Set<string>();
     let total = 0;
     for (const entry of inside) {
       const relative = entry.path.slice(prefix.length).replace(/\/$/, "");
       if (relative === "" || entry.kind === "directory") continue;
-      // A link, an odd entry, or a path that leaves the folder is refused, never followed.
-      if (entry.kind !== "file" || Option.isNone(skillFileParts(relative))) {
-        return yield* fail("unsafe-path", { file: visibleAscii(entry.path) });
-      }
+      const refuse = (why: NonNullable<SkillGithubError["why"]>) =>
+        fail("unsafe-path", { file: visibleAscii(entry.path), why });
+      // A link or an odd entry is refused, never followed; so is any path a folder cannot hold.
+      if (entry.kind !== "file") return yield* refuse("link");
+      if (relative.includes("\uFFFD")) return yield* refuse("encoding");
+      const problem = skillPathProblem(relative);
+      if (problem !== null) return yield* refuse(problem);
+      // Two names that differ by case are one file on macOS and Windows.
+      if (seen.has(relative.toLowerCase())) return yield* refuse("case");
+      seen.add(relative.toLowerCase());
       total += entry.data.length;
       files.push({ path: relative, bytes: entry.data, mode: entry.mode });
     }
@@ -329,7 +516,7 @@ const make = Effect.gen(function* () {
       commit: source.commit,
       path: visibleAscii(folder),
       name: visibleAscii(name),
-      description: header.description?.trim() ?? "",
+      description: revealHidden(header.description?.trim() ?? "").shown,
       files: files
         .toSorted((left, right) =>
           left.path === SKILL_FILE
@@ -344,51 +531,69 @@ const make = Effect.gen(function* () {
           ...flagsOf(file.path, file.mode, file.bytes),
         })),
       candidates: [],
+      refs: [],
+      follows: source.follows,
     };
     // A name no skill can have is said as such.
     if (!isSkillName(name)) return yield* new BotSkillRejectedError({ reason: "invalid-name" });
     return { preview, files: files.map(({ path: file, bytes }) => ({ path: file, bytes })) };
   });
 
-  const remember = Effect.fn("SkillGithub.remember")(function* (reading: Reading) {
+  const remember = Effect.fn("SkillGithub.remember")(function* (kept: Omit<Reading, "expiresAt">) {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     for (const [id, old] of readings) if (old.expiresAt < now) readings.delete(id);
-    readings.set(reading.preview.id, reading);
+    readings.set(kept.preview.id, {
+      ...kept,
+      expiresAt: now + Duration.toMillis(PREVIEW_LIFETIME),
+    });
   });
 
-  const preview: SkillGithub["Service"]["preview"] = Effect.fn("SkillGithub.preview")(
-    function* (address) {
-      const parsed = parseGithubAddress(address);
-      if (Option.isNone(parsed)) return yield* fail("invalid-address");
-      const { owner, repo, ref, path: folder } = parsed.value;
-      const commit = yield* commitOf(owner, repo, ref);
-      const entries = yield* archiveOf(owner, repo, commit);
-      const skills = entries
-        .filter((entry) => entry.kind === "file" && entry.path.split("/").at(-1) === SKILL_FILE)
-        .map((entry) => entry.path.split("/").slice(0, -1).join("/"));
-      const chosen = folder !== "" ? folder : skills.length === 1 ? skills[0]! : undefined;
-      if (chosen === undefined) {
-        if (skills.length === 0) return yield* fail("no-skill");
-        // Several skills: their folders, to pick one; nothing is kept.
-        return {
-          id: "",
-          owner,
-          repo,
-          commit,
-          path: "",
-          name: "",
-          description: "",
-          files: [],
-          candidates: skills.toSorted().map(visibleAscii),
-        };
-      }
-      const reading = yield* readingOf({ owner, repo, commit }, entries, chosen);
-      const expiresAt =
-        DateTime.toEpochMillis(yield* DateTime.now) + Duration.toMillis(PREVIEW_LIFETIME);
-      yield* remember({ ...reading, expiresAt });
-      return reading.preview;
-    },
-  );
+  const empty = (owner: string, repo: string, commit: string) => ({
+    id: "",
+    owner,
+    repo,
+    commit,
+    path: "",
+    name: "",
+    description: "",
+    files: [],
+    candidates: [],
+    refs: [],
+    follows: null,
+  });
+
+  const preview: SkillGithub["Service"]["preview"] = (address, ref) =>
+    reading
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const parsed = parseGithubAddress(address);
+          if (Option.isNone(parsed)) return yield* fail("invalid-address");
+          const { owner, repo, tree } = parsed.value;
+          const named = yield* resolve(owner, repo, tree, ref);
+          // More than one branch or tag fits: their names, to pick one; nothing is kept.
+          if (named.refs.length > 0) return { ...empty(owner, repo, ""), refs: named.refs };
+          const commit = yield* commitOf(owner, repo, named.ref);
+          const entries = yield* archiveOf(owner, repo, commit);
+          const skills = entries
+            .filter((entry) => entry.kind === "file" && entry.path.split("/").at(-1) === SKILL_FILE)
+            .map((entry) => entry.path.split("/").slice(0, -1).join("/"));
+          const folder =
+            named.folder !== "" ? named.folder : skills.length === 1 ? skills[0]! : undefined;
+          if (folder === undefined) {
+            if (skills.length === 0) return yield* fail("no-skill");
+            // Several skills: their folders, to pick one; nothing is kept.
+            return {
+              ...empty(owner, repo, commit),
+              candidates: skills.toSorted().map(visibleAscii),
+            };
+          }
+          const source = { owner, repo, repoId: named.repoId, commit, follows: named.follows };
+          const read = yield* readingOf(source, entries, folder);
+          yield* remember({ ...read, source });
+          return read.preview;
+        }),
+      )
+      .pipe(Effect.withSpan("SkillGithub.preview"));
 
   const printOf = Effect.fn("SkillGithub.printOf")(function* (
     files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>,
@@ -418,12 +623,17 @@ const make = Effect.gen(function* () {
       Effect.map(decodeInstalled),
       Effect.orElseSucceed(() => Option.none<Installed>()),
     );
+  /** Written whole, through a temporary file: a stop never leaves half a record. */
   const writeRecord = Effect.fn("SkillGithub.writeRecord")(
     function* (name: string, record: Installed) {
       yield* fs.makeDirectory(root, { recursive: true });
-      yield* fs.writeFileString(
-        recordFile(name),
-        yield* encodeInstalled(record).pipe(Effect.orDie),
+      yield* writeFileStringAtomically({
+        filePath: recordFile(name),
+        contents: yield* encodeInstalled(record).pipe(Effect.orDie),
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path),
+        Effect.provideService(HostProcess.Platform, platform),
       );
     },
     Effect.mapError((cause) => new BotStorageError({ operation: "write", cause })),
@@ -434,12 +644,22 @@ const make = Effect.gen(function* () {
     botIds,
     projectRoots,
   }) {
-    const reading = readings.get(id);
+    const kept = readings.get(id);
     const now = DateTime.toEpochMillis(yield* DateTime.now);
-    if (reading === undefined || reading.expiresAt < now) return yield* fail("expired");
-    const { preview: read, files } = reading;
+    if (kept === undefined || kept.expiresAt < now) return yield* fail("expired");
+    const { preview: read, files, source } = kept;
     const name = read.name;
     if (!isSkillName(name)) return yield* fail("no-skill");
+    const before = kept.update === undefined ? Option.none() : yield* readRecord(name);
+    if (kept.update !== undefined) {
+      // Changed here since the update was reviewed: nothing is replaced.
+      const current = yield* installedFiles(kept.update.file).pipe(Effect.orElseSucceed(() => []));
+      if (Option.isNone(before) || (yield* printOf(current)) !== before.value.print) {
+        return yield* fail("changed-here");
+      }
+      // Backed up as a keep is, so "go back" brings it back.
+      yield* sync.beforeWrite(name, kept.update.file);
+    }
     // What was reviewed, to the byte, through the one way skills are written.
     const asFiles = files.map((file) => ({
       path: file.path,
@@ -451,29 +671,36 @@ const make = Effect.gen(function* () {
       description: read.description.slice(0, 1024),
       files: asFiles,
       target:
-        reading.update === undefined
+        kept.update === undefined
           ? { kind: "new", botIds }
           : {
               kind: "edit",
-              path: reading.update.file,
+              path: kept.update.file,
               token: null,
-              removed: reading.update.removed,
+              removed: kept.update.removed,
             },
       projectRoots,
       verbatim: true,
     });
     readings.delete(id);
-    // A skill kept in one version (YB-470) gets the update everywhere, each copy backed up first.
-    if (reading.update !== undefined) yield* sync.afterEdit(saved.path);
+    if (kept.update !== undefined) {
+      yield* sync.afterWrite(name, saved.path);
+      // A skill kept in one version (YB-470) gets the update everywhere, each copy backed up.
+      yield* sync.afterEdit(saved.path);
+    }
     yield* writeRecord(name, {
-      owner: read.owner,
-      repo: read.repo,
+      owner: source.owner,
+      repo: source.repo,
+      repoId: source.repoId,
       path: read.path,
-      commit: read.commit,
+      commit: source.commit,
+      follows: source.follows,
       file: saved.path,
       print: yield* printOf(files),
       checkedAt: DateTime.formatIso(yield* DateTime.now),
       newer: null,
+      replaced: false,
+      updatedFrom: Option.match(before, { onNone: () => null, onSome: (found) => found.commit }),
     });
     return saved;
   });
@@ -483,16 +710,22 @@ const make = Effect.gen(function* () {
       const found = yield* readRecord(name);
       if (Option.isNone(found)) return null;
       const record = found.value;
-      const answer = (newer: string | null) => ({
+      const answer = (newer: string | null, replaced = record.replaced) => ({
         owner: record.owner,
         repo: record.repo,
         path: record.path,
         commit: record.commit,
         newer,
+        follows: record.follows,
+        replaced,
+        updatedFrom: record.updatedFrom,
       });
+      // From a tag or a commit, or a repository that is no longer the same: nothing to follow.
+      if (record.follows === null || record.replaced) return answer(null);
       // Edited here: GitHub's version would replace the edit, so no update is offered.
       const now = yield* installedFiles(record.file).pipe(Effect.orElseSucceed(() => []));
-      if ((yield* printOf(now)) !== record.print) return answer(null);
+      // Gone back or edited since: neither an update nor a way back from it is offered.
+      if ((yield* printOf(now)) !== record.print) return { ...answer(null), updatedFrom: null };
       const checkedAt =
         record.checkedAt === null
           ? 0
@@ -502,81 +735,90 @@ const make = Effect.gen(function* () {
             });
       const current = DateTime.toEpochMillis(yield* DateTime.now);
       if (current - checkedAt < Duration.toMillis(CHECK_EVERY)) return answer(record.newer);
-      const query = record.path === "" ? "" : `&path=${encodeURIComponent(record.path)}`;
-      const response = yield* get(
-        `${API}/repos/${record.owner}/${record.repo}/commits?per_page=1${query}`,
-        "application/vnd.github+json",
-      ).pipe(Effect.option);
       // GitHub unreachable or limited: asked again tomorrow, quietly.
-      const latest = Option.isNone(response)
-        ? Option.none()
-        : Option.flatMap(
-            decodeCommits(yield* response.value.text.pipe(Effect.orElseSucceed(() => ""))),
-            (list) => Option.fromUndefinedOr(list[0]?.sha),
-          );
-      const newer = Option.isSome(latest) && latest.value !== record.commit ? latest.value : null;
+      const info = yield* repoOf(record.owner, record.repo).pipe(Effect.option);
+      const replaced = Option.isSome(info) && info.value.id !== record.repoId;
+      const query = record.path === "" ? "" : `&path=${encodeURIComponent(record.path)}`;
+      const listed =
+        Option.isNone(info) || replaced
+          ? Option.none()
+          : yield* getText(
+              `${API}/repos/${record.owner}/${record.repo}/commits?per_page=1&sha=${encodeURIComponent(record.follows)}${query}`,
+            ).pipe(Effect.option);
+      const latest = Option.flatMap(Option.flatMap(listed, decodeCommits), (list) =>
+        Option.fromUndefinedOr(list[0]?.sha),
+      );
+      const newer =
+        !replaced && Option.isSome(latest) && latest.value !== record.commit ? latest.value : null;
       yield* writeRecord(name, {
         ...record,
         checkedAt: DateTime.formatIso(yield* DateTime.now),
         newer,
+        replaced,
       }).pipe(Effect.ignore);
-      return answer(newer);
+      return answer(newer, replaced);
     },
   );
 
-  const updatePreview: SkillGithub["Service"]["updatePreview"] = Effect.fn(
-    "SkillGithub.updatePreview",
-  )(function* (name) {
-    const found = yield* readRecord(name);
-    if (Option.isNone(found)) return yield* fail("no-skill");
-    const record = found.value;
-    const state = yield* update(name);
-    if (state?.newer === null || state === null) return yield* fail("expired");
-    const entries = yield* archiveOf(record.owner, record.repo, state.newer);
-    const reading = yield* readingOf(
-      { owner: record.owner, repo: record.repo, commit: state.newer },
-      entries,
-      record.path,
-    );
-    const installed = yield* installedFiles(record.file).pipe(Effect.orElseSucceed(() => []));
-    const byPath = new Map(installed.map((file) => [file.path, file.bytes]));
-    const kept = new Set(reading.files.map((file) => file.path));
-    const removed = installed.filter((file) => !kept.has(file.path));
-    const preview: SkillGithubPreview = {
-      ...reading.preview,
-      files: [
-        ...reading.preview.files.map((file) => {
-          const before = byPath.get(file.path);
-          const now = reading.files.find((entry) => visibleAscii(entry.path) === file.path)?.bytes;
-          const change: SkillGithubFile["change"] =
-            before === undefined
-              ? "added"
-              : now !== undefined && Buffer.from(before).equals(Buffer.from(now))
-                ? "same"
-                : "changed";
-          return { ...file, change };
+  const updatePreview: SkillGithub["Service"]["updatePreview"] = (name) =>
+    reading
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const found = yield* readRecord(name);
+          if (Option.isNone(found)) return yield* fail("no-skill");
+          const record = found.value;
+          const state = yield* update(name);
+          if (state?.newer === null || state === null) return yield* fail("expired");
+          const source = {
+            owner: record.owner,
+            repo: record.repo,
+            repoId: record.repoId,
+            commit: state.newer,
+            follows: record.follows,
+          };
+          const entries = yield* archiveOf(record.owner, record.repo, state.newer);
+          const read = yield* readingOf(source, entries, record.path);
+          const installed = yield* installedFiles(record.file).pipe(Effect.orElseSucceed(() => []));
+          const byPath = new Map(installed.map((file) => [file.path, file.bytes]));
+          const kept = new Set(read.files.map((file) => file.path));
+          const removed = installed.filter((file) => !kept.has(file.path));
+          const preview: SkillGithubPreview = {
+            ...read.preview,
+            files: [
+              ...read.preview.files.map((file) => {
+                const before = byPath.get(file.path);
+                const now = read.files.find(
+                  (entry) => visibleAscii(entry.path) === file.path,
+                )?.bytes;
+                const change: SkillGithubFile["change"] =
+                  before === undefined
+                    ? "added"
+                    : now !== undefined && Buffer.from(before).equals(Buffer.from(now))
+                      ? "same"
+                      : "changed";
+                return { ...file, change };
+              }),
+              ...removed.map((file) => ({
+                path: visibleAscii(file.path),
+                size: file.bytes.length,
+                text: null,
+                type: "",
+                signals: [],
+                addresses: [],
+                change: "removed" as const,
+              })),
+            ],
+          };
+          yield* remember({
+            preview,
+            source,
+            files: read.files,
+            update: { name, file: record.file, removed: removed.map((file) => file.path) },
+          });
+          return preview;
         }),
-        ...removed.map((file) => ({
-          path: visibleAscii(file.path),
-          size: file.bytes.length,
-          text: null,
-          script: false,
-          commands: false,
-          addresses: [],
-          change: "removed" as const,
-        })),
-      ],
-    };
-    const expiresAt =
-      DateTime.toEpochMillis(yield* DateTime.now) + Duration.toMillis(PREVIEW_LIFETIME);
-    yield* remember({
-      preview,
-      files: reading.files,
-      expiresAt,
-      update: { name, file: record.file, removed: removed.map((file) => file.path) },
-    });
-    return preview;
-  });
+      )
+      .pipe(Effect.withSpan("SkillGithub.updatePreview"));
 
   return SkillGithub.of({ preview, install, update, updatePreview });
 });

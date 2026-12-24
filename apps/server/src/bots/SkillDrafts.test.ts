@@ -380,8 +380,16 @@ it.effect("removes at start the copies a stop left without their draft", () =>
     yield* fs.makeDirectory(orphan, { recursive: true });
     yield* fs.writeFileString(path.join(orphan, "SKILL.md"), "Left behind");
     if ((yield* HostProcess.Platform) !== "win32") yield* fs.chmod(orphan, 0o555);
-    const test = setup("claude", false, baseDir);
-    yield* SkillDrafts.SkillDrafts.pipe(Effect.provide(test.layer));
+    const { botsDir } = yield* ServerConfig.ServerConfig.pipe(
+      Effect.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
+    );
+    // The bots' folder does not read: nothing is removed in doubt.
+    yield* fs.writeFileString(botsDir, "not a folder");
+    yield* SkillDrafts.SkillDrafts.pipe(Effect.provide(setup("claude", false, baseDir).layer));
+    assert.isTrue(yield* fs.exists(path.join(attachmentsDir, "skill-merge", "gone")));
+    yield* fs.remove(botsDir);
+    yield* fs.makeDirectory(path.join(botsDir, "hugo", "skill-drafts"), { recursive: true });
+    yield* SkillDrafts.SkillDrafts.pipe(Effect.provide(setup("claude", false, baseDir).layer));
     assert.isFalse(yield* fs.exists(path.join(attachmentsDir, "skill-merge", "gone")));
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

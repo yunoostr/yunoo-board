@@ -3180,7 +3180,7 @@ export const layerWsRpc = (
         [WS_METHODS.botsShareSkill]: (input) => bots.shareSkill(input),
         [WS_METHODS.botsSkillDrafts]: () => bots.skillDrafts,
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
-        [WS_METHODS.botsGithubPreview]: (input) => skillGithub.preview(input.address),
+        [WS_METHODS.botsGithubPreview]: (input) => skillGithub.preview(input.address, input.ref),
         [WS_METHODS.botsGithubInstall]: (input) =>
           Effect.flatMap(allProjectRoots, (projectRoots) =>
             skillGithub.install({ ...input, projectRoots }),

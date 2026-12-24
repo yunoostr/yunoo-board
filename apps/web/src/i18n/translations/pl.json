@@ -9885,15 +9885,30 @@
   "8260adf78a900e97": ["GitHub ogranicza czytanie bez konta. Spróbuj ponownie po ", ["time"], "."],
   "1007118fc367d046": "To repozytorium lub skill jest za duże, by je tu przeczytać.",
   "ef8ff697ff1e5ecd": "W tym repozytorium lub folderze nie ma pliku SKILL.md.",
-  "55614d946b7067fb": [
-    "Plik wychodzi poza folder skilla lub jest linkiem: ",
+  "29305f9e28bf125a": [
     ["file"],
-    ". Nic nie zainstalowano."
+    " to link, za którym Yunoo nigdy nie podąża. Nic nie zainstalowano."
   ],
+  "62f7df0be9ae0c04": [
+    ["file"],
+    " to plik ukryty, którego skill nie może zawierać. Nic nie zainstalowano."
+  ],
+  "304aad28c4df772d": [["file"], " ma nazwę, której Windows nie przyjmuje. Nic nie zainstalowano."],
+  "1269bfc6fa0b5260": [
+    ["file"],
+    " różni się od innego pliku tylko wielkością liter, co w macOS i Windows jest jednym plikiem. Nic nie zainstalowano."
+  ],
+  "eae7b0587937f8ea": ["Nazwa ", ["file"], " nie jest czytelnym tekstem. Nic nie zainstalowano."],
+  "3340a7b707d57e5b": [["file"], " wychodzi poza folder skilla. Nic nie zainstalowano."],
   "89fa86f9dca6cbd4": "Nie można połączyć się z GitHubem. Sprawdź połączenie i spróbuj ponownie.",
   "b940766eb8a010a6": "Ten odczyt jest za stary. Przeczytaj repozytorium ponownie.",
   "88cb0a602c35ad8e": "Skill o tej nazwie jest już w bibliotece.",
+  "a4ce80147269e9a7": "Ten skill zmienił się tutaj od przeczytania aktualizacji. Niczego nie zastąpiono.",
   "c4de09a187612623": "Usunięty",
+  "b4691d49952dfc7d": ["Yunoo nie może pokazać tego pliku: ", ["type"], ", ", ["size"]],
+  "70f17299a3b6ebe5": "Daje botowi uprawnienia",
+  "3132d8e2ae40885e": "Sam uruchamia polecenia",
+  "01126715964efa0e": "Zawiera ukryte znaki",
   "ec723f1442301b2b": "Skrypt, który bot może uruchomić",
   "16031bdd52403fdd": "Polecenia do uruchomienia przez bota",
   "0225c4d790ac3bb0": ["Wspomina ", ["hosts"]],
@@ -9902,7 +9917,22 @@
   "0475363ab0dea4b0": "Nowy",
   "f19e9319e14f738a": "Zmieniona",
   "159f5c5e20239875": ["Nowa wersja: ", ["name"]],
-  "6f6a1dcc3dac78ab": "Yunoo nie zauważył nic szczególnego. Przeczytaj go mimo to, zanim dasz go botowi.",
+  "039c54578d852088": [
+    "Czytaj dalej (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " z ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ")"
+  ],
+  "43183d639174802a": "Daje botowi uprawnienia",
+  "e6d35cfef85fd311": "Sam uruchamia polecenia",
+  "3413b68f5f79db92": "Przeczytaj każdy plik: Yunoo nie potrafi ocenić, czy skill jest bezpieczny.",
   "7ce35dfd07546e03": [
     "Skopiowane bez zmian z commita ",
     {
@@ -9914,9 +9944,27 @@
   "b654a7be32632e88": "Zainstaluj skill z GitHub",
   "ec0aa7bb3ba9dd25": "Publiczne repozytorium. Czytasz wszystko, co zawiera, zanim cokolwiek zostanie zainstalowane.",
   "5f3ec4550364feb5": "Adres repozytorium",
+  "dad3b4d20843c8da": "Ten adres może oznaczać kilka gałęzi lub tagów. Który?",
   "f332647ef8d906aa": "To repozytorium zawiera kilka skilli. Który?",
   "c5c9da63fcdf713e": "Czytanie…",
   "93dde8e216816d66": "Przeczytaj",
+  "9ccfca4f69f3f715": [
+    "Repozytorium ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " zmieniło właściciela lub zostało zastąpione: Yunoo nie proponuje już z niego aktualizacji."
+  ],
+  "5688fda3acbd5546": [
+    "Zaktualizowano z commita ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c2cf76caa2360339": "Wróć do poprzedniej wersji",
   "2d68585b276cfd4d": [
     "Nowa wersja jest na GitHub, w commicie ",
     {

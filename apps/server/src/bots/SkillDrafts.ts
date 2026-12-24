@@ -171,11 +171,20 @@ const make = Effect.gen(function* () {
       Effect.andThen(fs.remove(mergeCopies(id), { recursive: true })),
       Effect.ignore,
     );
-  // Copies a stop left without their draft go at start.
+  // Copies a stop left without their draft go at start; none goes if a bot's drafts do not read.
   yield* Effect.gen(function* () {
-    const ids = new Set((yield* bots.skillDrafts).map((draft) => draft.id));
-    for (const id of yield* fs.readDirectory(mergeRoot)) {
-      if (!ids.has(id)) yield* removeMergeCopies(id);
+    const copies = yield* fs.readDirectory(mergeRoot);
+    if (copies.length === 0) return;
+    const owners = yield* fs.readDirectory(config.botsDir);
+    for (const id of copies) {
+      let kept = false;
+      for (const owner of owners) {
+        const drafts = path.join(config.botsDir, owner, "skill-drafts");
+        if ((yield* fs.stat(path.join(config.botsDir, owner))).type !== "Directory") continue;
+        if (!(yield* fs.exists(drafts))) continue;
+        if (yield* fs.exists(path.join(drafts, `${id}.json`))) kept = true;
+      }
+      if (!kept) yield* removeMergeCopies(id);
     }
   }).pipe(Effect.ignoreCause);
 

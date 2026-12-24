@@ -8958,15 +8958,27 @@
   ],
   "1007118fc367d046": "Este repositorio o skill es demasiado grande para leerlo aquí.",
   "ef8ff697ff1e5ecd": "No hay ningún SKILL.md en este repositorio o carpeta.",
-  "55614d946b7067fb": [
-    "Un archivo sale de la carpeta del skill o es un enlace: ",
+  "29305f9e28bf125a": [["file"], " es un enlace, que Yunoo nunca sigue. No se instaló nada."],
+  "62f7df0be9ae0c04": [
     ["file"],
-    ". No se instaló nada."
+    " es un archivo oculto, que un skill no puede contener. No se instaló nada."
   ],
+  "304aad28c4df772d": [["file"], " tiene un nombre que Windows rechaza. No se instaló nada."],
+  "1269bfc6fa0b5260": [
+    ["file"],
+    " solo se diferencia de otro archivo en las mayúsculas, lo que en macOS y Windows es un mismo archivo. No se instaló nada."
+  ],
+  "eae7b0587937f8ea": ["El nombre de ", ["file"], " no es texto legible. No se instaló nada."],
+  "3340a7b707d57e5b": [["file"], " sale de la carpeta del skill. No se instaló nada."],
   "89fa86f9dca6cbd4": "No se pudo conectar con GitHub. Revise la conexión y vuelva a intentarlo.",
   "b940766eb8a010a6": "Esta lectura es demasiado antigua. Vuelva a leer el repositorio.",
   "88cb0a602c35ad8e": "Ya hay un skill con este nombre en la biblioteca.",
+  "a4ce80147269e9a7": "Este skill cambió aquí desde que leyó la actualización. No se reemplazó nada.",
   "c4de09a187612623": "Quitado",
+  "b4691d49952dfc7d": ["Yunoo no puede mostrar este archivo: ", ["type"], ", ", ["size"]],
+  "70f17299a3b6ebe5": "Da permisos al bot",
+  "3132d8e2ae40885e": "Ejecuta comandos por sí solo",
+  "01126715964efa0e": "Contiene caracteres ocultos",
   "ec723f1442301b2b": "Un script que el bot podrá ejecutar",
   "16031bdd52403fdd": "Comandos que el bot ejecutará",
   "0225c4d790ac3bb0": ["Menciona ", ["hosts"]],
@@ -8975,7 +8987,22 @@
   "0475363ab0dea4b0": "Nuevo",
   "f19e9319e14f738a": "Cambiada",
   "159f5c5e20239875": ["La nueva versión de ", ["name"]],
-  "6f6a1dcc3dac78ab": "Yunoo no ha detectado nada en particular. Léelo de todos modos antes de dárselo a un bot.",
+  "039c54578d852088": [
+    "Seguir leyendo (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ")"
+  ],
+  "43183d639174802a": "Da permisos al bot",
+  "e6d35cfef85fd311": "Ejecuta comandos por sí solo",
+  "3413b68f5f79db92": "Lea cada archivo: Yunoo no puede decir si un skill es seguro.",
   "7ce35dfd07546e03": [
     "Copiado tal cual del commit ",
     {
@@ -8987,9 +9014,27 @@
   "b654a7be32632e88": "Instalar un skill desde GitHub",
   "ec0aa7bb3ba9dd25": "Un repositorio público. Lees todo lo que contiene antes de instalar nada.",
   "5f3ec4550364feb5": "La dirección del repositorio",
+  "dad3b4d20843c8da": "Esta dirección puede designar varias ramas o etiquetas. ¿Cuál?",
   "f332647ef8d906aa": "Este repositorio contiene varios skills. ¿Cuál?",
   "c5c9da63fcdf713e": "Leyendo…",
   "93dde8e216816d66": "Leerlo",
+  "9ccfca4f69f3f715": [
+    "El repositorio ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " cambió de propietario o fue reemplazado: Yunoo ya no ofrece actualizaciones de él."
+  ],
+  "5688fda3acbd5546": [
+    "Actualizado desde el commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c2cf76caa2360339": "Volver a la versión anterior",
   "2d68585b276cfd4d": [
     "Hay una nueva versión en GitHub, en el commit ",
     {

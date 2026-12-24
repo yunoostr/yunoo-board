@@ -430,7 +430,7 @@ function ConfirmReplace(props: {
 }
 
 /** Says, before anything moves, which original each folder gets back, and from when. */
-function ConfirmRevert(props: {
+export function ConfirmRevert(props: {
   readonly plan: SkillSyncRevertPlan;
   readonly onBack: () => void;
   readonly onRevert: () => void;
@@ -488,7 +488,7 @@ function ConfirmRevert(props: {
 
 /** Past this, the page says how much room the backups take. */
 const BACKUPS_LARGE = 10 * 1024 * 1024;
-const formatBytes = (bytes: number) =>
+export const formatBytes = (bytes: number) =>
   bytes >= 1024 * 1024
     ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;

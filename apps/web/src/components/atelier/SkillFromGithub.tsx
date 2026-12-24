@@ -7,6 +7,7 @@ import {
   type EnvironmentId,
   SkillGithubError,
   type SkillGithubPreview,
+  type SkillSyncRevertPlan,
 } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -27,8 +28,13 @@ import {
 } from "../ui/dialog";
 import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { BotsStep } from "./SkillEditor";
+import { ConfirmRevert, formatBytes } from "./SkillVersions";
 
 const isGithubError = Schema.is(SkillGithubError);
+const isChangedHere = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+  const failure = squashAtomCommandFailure(result);
+  return isGithubError(failure) && failure.reason === "changed-here";
+};
 
 /** What went wrong with GitHub, in the user's language, a retry time in local time. */
 function useGithubProblem() {
@@ -53,41 +59,103 @@ function useGithubProblem() {
         return gt`This repository or skill is too large to read here.`;
       case "no-skill":
         return gt`There is no SKILL.md in this repository or folder.`;
-      case "unsafe-path":
-        return gt`A file tries to leave the skill folder or is a link: ${{ file: failure.file ?? "" }}. Nothing was installed.`;
+      case "unsafe-path": {
+        const file = failure.file ?? "";
+        switch (failure.why) {
+          case "link":
+            return gt`${{ file }} is a link, which Yunoo never follows. Nothing was installed.`;
+          case "hidden":
+            return gt`${{ file }} is a hidden file, which a skill cannot hold. Nothing was installed.`;
+          case "windows-name":
+            return gt`${{ file }} has a name Windows refuses. Nothing was installed.`;
+          case "case":
+            return gt`${{ file }} differs from another file only by its capitals, which is one file on macOS and Windows. Nothing was installed.`;
+          case "encoding":
+            return gt`The name of ${{ file }} is not readable text. Nothing was installed.`;
+          default:
+            return gt`${{ file }} leaves the skill folder. Nothing was installed.`;
+        }
+      }
       case "network":
         return gt`GitHub could not be reached. Check the connection and try again.`;
       case "expired":
         return gt`This reading is too old. Read the repository again.`;
       case "exists":
         return gt`A skill with this name is already in the library.`;
+      case "changed-here":
+        return gt`This skill changed here since you read the update. Nothing was replaced.`;
     }
   };
 }
 
+/** A long text is read a part at a time, every part reachable. */
+const PART = 20_000;
+
+/** One file's text, a part at a time. */
+function FileText(props: { readonly text: string }) {
+  const [parts, setParts] = useState(1);
+  const total = Math.max(1, Math.ceil(props.text.length / PART));
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      <pre className="max-h-80 overflow-auto rounded-xl border bg-background p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+        {props.text.slice(0, parts * PART)}
+      </pre>
+      {parts >= total ? null : (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="self-start"
+          onClick={() => setParts((shown) => shown + 1)}
+        >
+          <T>
+            Read on (<Var>{parts + 1}</Var> of <Var>{total}</Var>)
+          </T>
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /**
- * A skill's files as read from GitHub: each one readable, and what a bot could do with it said in
- * plain words. Nothing here says a skill is safe.
+ * A skill's files as read from GitHub: each one readable, or said that it cannot be, and what a
+ * bot could do with it said in plain words. Nothing here says a skill is safe.
  */
 function GithubReview(props: { readonly preview: SkillGithubPreview }) {
   const gt = useGT();
   const [open, setOpen] = useState<string | null>(null);
   const { preview } = props;
-  const flagged = preview.files.some(
-    (file) => file.script || file.commands || file.addresses.length > 0,
-  );
-  const labelOf = (file: SkillGithubPreview["files"][number]) =>
-    file.change === "removed"
-      ? { warn: false, text: gt`Taken out` }
-      : file.script
-        ? { warn: true, text: gt`A script the bot could run` }
-        : file.commands
-          ? { warn: true, text: gt`Commands for the bot to run` }
-          : file.addresses.length > 0
-            ? { warn: true, text: gt`Names ${{ hosts: file.addresses.join(", ") }}` }
-            : file.path === "SKILL.md"
-              ? { warn: false, text: gt`The instructions` }
-              : { warn: false, text: gt`A file the bot reads` };
+  const withSignal = (signal: SkillGithubPreview["files"][number]["signals"][number]) =>
+    preview.files.filter((file) => file.signals.includes(signal)).map((file) => file.path);
+  const grants = withSignal("grants");
+  const runsAlone = withSignal("runs-alone");
+  const labelOf = (file: SkillGithubPreview["files"][number]) => {
+    const [first] = file.signals;
+    if (file.change === "removed") return { warn: false, text: gt`Taken out` };
+    if (file.text === null) {
+      return {
+        warn: true,
+        text: gt`Yunoo cannot show this file: ${{ type: file.type === "" ? "?" : file.type }}, ${{ size: formatBytes(file.size) }}`,
+      };
+    }
+    switch (first) {
+      case "grants":
+        return { warn: true, text: gt`Gives the bot rights` };
+      case "runs-alone":
+        return { warn: true, text: gt`Runs commands by itself` };
+      case "hidden":
+        return { warn: true, text: gt`Contains hidden characters` };
+      case "script":
+        return { warn: true, text: gt`A script the bot could run` };
+      case "commands":
+        return { warn: true, text: gt`Commands for the bot to run` };
+      default:
+        return file.addresses.length > 0
+          ? { warn: false, text: gt`Names ${{ hosts: file.addresses.join(", ") }}` }
+          : file.path === "SKILL.md"
+            ? { warn: false, text: gt`The instructions` }
+            : { warn: false, text: gt`A file the bot reads` };
+    }
+  };
   return (
     <div className="flex flex-col gap-4">
       {/* The source, exact: owner, repository, folder and commit. */}
@@ -95,6 +163,29 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
         {/* oxlint-disable-next-line yunoo/no-untranslated-copy -- an address and a commit, not words */}
         {`github.com/${preview.owner}/${preview.repo}${preview.path === "" ? "" : `/${preview.path}`} @ ${preview.commit}`}
       </p>
+      {grants.length === 0 && runsAlone.length === 0 ? null : (
+        <div
+          role="alert"
+          className="flex flex-col gap-1 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+        >
+          {grants.length === 0 ? null : (
+            <p>
+              <span className="font-medium text-warning-foreground">
+                <T>Gives the bot rights</T>
+              </span>{" "}
+              <span className="font-mono text-xs">{grants.join(", ")}</span>
+            </p>
+          )}
+          {runsAlone.length === 0 ? null : (
+            <p>
+              <span className="font-medium text-warning-foreground">
+                <T>Runs commands by itself</T>
+              </span>{" "}
+              <span className="font-mono text-xs">{runsAlone.join(", ")}</span>
+            </p>
+          )}
+        </div>
+      )}
       <ul>
         {preview.files.map((file) => {
           const label = labelOf(file);
@@ -103,7 +194,7 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
             <li key={file.path} className="border-b last:border-b-0">
               <button
                 type="button"
-                aria-expanded={shown}
+                aria-expanded={file.text === null ? undefined : shown}
                 disabled={file.text === null}
                 onClick={() => setOpen(shown ? null : file.path)}
                 className="flex w-full items-center gap-3 rounded-lg py-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default"
@@ -139,20 +230,14 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
                   />
                 )}
               </button>
-              {shown && file.text !== null ? (
-                <pre className="mb-3 max-h-80 overflow-auto rounded-xl border bg-background p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-                  {file.text}
-                </pre>
-              ) : null}
+              {shown && file.text !== null ? <FileText text={file.text} /> : null}
             </li>
           );
         })}
       </ul>
-      {flagged ? null : (
-        <p className="text-sm text-muted-foreground">
-          <T>Yunoo spotted nothing in particular. Read it anyway before you give it to a bot.</T>
-        </p>
-      )}
+      <p className="text-sm text-muted-foreground">
+        <T>Read each file: Yunoo cannot tell whether a skill is safe.</T>
+      </p>
     </div>
   );
 }
@@ -180,18 +265,18 @@ export function SkillFromGithub(props: {
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     setProblem(problemOf(result));
 
-  const readAddress = async (value: string) => {
+  const readAddress = async (value: string, ref?: string) => {
     if (value.trim() === "" || pending) return;
     setPending(true);
     setProblem(null);
     const result = await read({
       environmentId: props.environmentId,
-      input: { address: value.trim() },
+      input: { address: value.trim(), ...(ref === undefined ? {} : { ref }) },
     });
     setPending(false);
     if (result._tag !== "Success") return failed(result);
     setPreview(result.value);
-    if (result.value.candidates.length === 0) setStep("review");
+    if (result.value.candidates.length === 0 && result.value.refs.length === 0) setStep("review");
   };
   const installIt = async () => {
     if (preview === null) return;
@@ -278,6 +363,26 @@ export function SkillFromGithub(props: {
                   />
                 </InputGroup>
               </form>
+              {preview === null || preview.refs.length === 0 ? null : (
+                <div className="mt-4 flex flex-col gap-2">
+                  <p className="text-sm">
+                    <T>This address can name more than one branch or tag. Which one?</T>
+                  </p>
+                  <ul>
+                    {preview.refs.map((ref) => (
+                      <li key={ref}>
+                        <Button
+                          variant="ghost"
+                          className="w-full justify-start"
+                          onClick={() => void readAddress(address, ref)}
+                        >
+                          <span className="font-mono">{ref}</span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {preview === null || preview.candidates.length === 0 ? null : (
                 <div className="mt-4 flex flex-col gap-2">
                   <p className="text-sm">
@@ -340,43 +445,108 @@ export function SkillGithubUpdates(props: {
   readonly name: BotSkillName;
 }) {
   const gt = useGT();
-  const update = useSkillGithubUpdate(props.environmentId, props.name).data;
+  const query = useSkillGithubUpdate(props.environmentId, props.name);
+  const update = query.data;
   const readUpdate = useAtomCommand(botEnvironment.githubUpdatePreview, { reportFailure: false });
   const install = useAtomCommand(botEnvironment.githubInstall, { reportFailure: false });
+  const revertPlanOf = useAtomCommand(botEnvironment.skillSyncRevertPlan, { reportFailure: false });
+  const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
   const [preview, setPreview] = useState<SkillGithubPreview | null>(null);
+  const [reverting, setReverting] = useState<SkillSyncRevertPlan | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const problemOf = useGithubProblem();
-  if (update === null || update === undefined || update.newer === null) return null;
+  if (update === null || update === undefined) return null;
+  // A refusal stays said, even once no update is offered any more.
+  if (
+    update.newer === null &&
+    !update.replaced &&
+    update.updatedFrom === null &&
+    problem === null
+  ) {
+    return null;
+  }
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     setProblem(problemOf(result));
   return (
     <section className="flex flex-col gap-2 rounded-xl border px-4 py-3">
-      <p className="text-sm">
-        <T>
-          A new version is on GitHub, at commit <Var>{update.newer.slice(0, 7)}</Var>.
-        </T>
-      </p>
-      <div>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={async () => {
-            setPending(true);
-            setProblem(null);
-            const result = await readUpdate({
+      {update.replaced ? (
+        <p className="text-sm text-warning-foreground">
+          <T>
+            The repository <Var>{`${update.owner}/${update.repo}`}</Var> changed owner or was
+            replaced: Yunoo offers no more updates from it.
+          </T>
+        </p>
+      ) : null}
+      {update.updatedFrom === null ? null : (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span>
+            <T>
+              Updated from commit <Var>{update.updatedFrom.slice(0, 7)}</Var>.
+            </T>
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            onClick={async () => {
+              setProblem(null);
+              const result = await revertPlanOf({
+                environmentId: props.environmentId,
+                input: { name: props.name },
+              });
+              if (result._tag === "Success") setReverting(result.value);
+              else failed(result);
+            }}
+          >
+            <T>Go back to the version before</T>
+          </Button>
+        </div>
+      )}
+      {update.newer === null ? null : (
+        <p className="text-sm">
+          <T>
+            A new version is on GitHub, at commit <Var>{update.newer.slice(0, 7)}</Var>.
+          </T>
+        </p>
+      )}
+      {update.newer === null ? null : (
+        <div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={async () => {
+              setPending(true);
+              setProblem(null);
+              const result = await readUpdate({
+                environmentId: props.environmentId,
+                input: { name: props.name },
+              });
+              setPending(false);
+              if (result._tag === "Success") setPreview(result.value);
+              else failed(result);
+            }}
+          >
+            <T>See the changes</T>
+          </Button>
+        </div>
+      )}
+      {reverting === null ? null : (
+        <ConfirmRevert
+          plan={reverting}
+          onBack={() => setReverting(null)}
+          onRevert={async () => {
+            setReverting(null);
+            const result = await revert({
               environmentId: props.environmentId,
               input: { name: props.name },
             });
-            setPending(false);
-            if (result._tag === "Success") setPreview(result.value);
-            else failed(result);
+            if (result._tag !== "Success") failed(result);
+            query.refresh();
           }}
-        >
-          <T>See the changes</T>
-        </Button>
-      </div>
+        />
+      )}
       {problem === null ? null : (
         <p role="alert" className="text-sm text-destructive-foreground">
           {problem}
@@ -410,8 +580,10 @@ export function SkillGithubUpdates(props: {
                     input: { id: preview.id, botIds: [] },
                   });
                   setPending(false);
-                  if (result._tag === "Success") setPreview(null);
-                  else failed(result);
+                  // Changed here meanwhile: nothing replaced, the window closes on what is said.
+                  if (result._tag === "Success" || isChangedHere(result)) setPreview(null);
+                  if (result._tag !== "Success") failed(result);
+                  query.refresh();
                 }}
               >
                 <T>Update</T>

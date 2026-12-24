@@ -394,6 +394,8 @@ export type SkillDraftStartInput = typeof SkillDraftStartInput.Type;
 /** A public GitHub address: `owner/repo`, its URL, or a folder of it (`/tree/<ref>/<path>`). */
 export const SkillGithubPreviewInput = Schema.Struct({
   address: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+  /** The branch or tag the address names, when its name holds a `/` and could be read two ways. */
+  ref: Schema.optional(Schema.String.check(Schema.isMaxLength(255))),
 });
 export type SkillGithubPreviewInput = typeof SkillGithubPreviewInput.Type;
 
@@ -401,13 +403,20 @@ export type SkillGithubPreviewInput = typeof SkillGithubPreviewInput.Type;
 export const SkillGithubFile = Schema.Struct({
   path: Schema.String,
   size: Schema.Number,
-  /** The text, when it is UTF-8 and short enough to read here; null for anything else. */
+  /**
+   * The whole text when it is UTF-8, each hidden character (control, format, writing direction,
+   * tag, private use, odd space) written as its code; null for a file that is not text.
+   */
   text: Schema.NullOr(Schema.String),
-  /** A script a bot could run: an executable file, a script extension or a `#!` line. */
-  script: Schema.Boolean,
-  /** Shell commands in Markdown code blocks. */
-  commands: Schema.Boolean,
-  /** The hosts the file names, which a bot could contact. */
+  /** For a file that is not text: its extension, upper case, or empty. */
+  type: Schema.String,
+  /**
+   * What a bot could do with it: `grants` gives it rights from the header, `runs-alone` runs
+   * commands by itself (hooks, commands run as the file is read), `hidden` holds hidden
+   * characters, `script` could be run, `commands` shows commands to run.
+   */
+  signals: Schema.Array(Schema.Literals(["grants", "runs-alone", "hidden", "script", "commands"])),
+  /** The hosts the file names: said, not an alert. */
   addresses: Schema.Array(Schema.String),
   /** For an update: how the file differs from the installed one. */
   change: Schema.optional(Schema.Literals(["added", "changed", "removed", "same"])),
@@ -430,6 +439,10 @@ export const SkillGithubPreview = Schema.Struct({
   files: Schema.Array(SkillGithubFile),
   /** Several skills in the repository and none named: their folders, to pick one. */
   candidates: Schema.Array(Schema.String),
+  /** The address can be read with more than one branch or tag: their names, to pick one. */
+  refs: Schema.Array(Schema.String),
+  /** The branch updates follow; null when read at a tag or a commit, which never update. */
+  follows: Schema.NullOr(Schema.String),
 });
 export type SkillGithubPreview = typeof SkillGithubPreview.Type;
 
@@ -448,6 +461,12 @@ export const SkillGithubUpdate = Schema.Struct({
   commit: Schema.String,
   /** A newer commit changed the folder; null when none, or when the skill was edited here. */
   newer: Schema.NullOr(Schema.String),
+  /** The branch it follows; null when installed from a tag or a commit. */
+  follows: Schema.NullOr(Schema.String),
+  /** The repository now belongs to someone else or was replaced: no update is offered. */
+  replaced: Schema.Boolean,
+  /** The commit it was at before its last update, which "go back" brings back. */
+  updatedFrom: Schema.NullOr(Schema.String),
 });
 export type SkillGithubUpdate = typeof SkillGithubUpdate.Type;
 
@@ -463,11 +482,16 @@ export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("Sk
     "network",
     "expired",
     "exists",
+    "changed-here",
   ]),
   /** For `rate-limited`: when GitHub takes questions again. */
   retryAt: Schema.optional(Schema.String),
   /** For `unsafe-path`: the file refused. */
   file: Schema.optional(Schema.String),
+  /** For `unsafe-path`: why. */
+  why: Schema.optional(
+    Schema.Literals(["link", "outside", "hidden", "windows-name", "case", "encoding"]),
+  ),
 }) {
   override get message(): string {
     switch (this.reason) {
@@ -484,13 +508,15 @@ export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("Sk
       case "no-skill":
         return "There is no SKILL.md in this repository or folder.";
       case "unsafe-path":
-        return `A file tries to leave the skill folder or is a link: ${this.file ?? ""}. Nothing was installed.`;
+        return `This file cannot be installed: ${this.file ?? ""} (${this.why ?? "outside"}). Nothing was installed.`;
       case "network":
         return "GitHub could not be reached. Check the connection and try again.";
       case "expired":
         return "This reading is too old. Read the repository again.";
       case "exists":
         return "A skill with this name is already in the library.";
+      case "changed-here":
+        return "This skill changed here since it was installed. Nothing was replaced.";
     }
   }
 }

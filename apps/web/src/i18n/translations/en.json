@@ -8840,15 +8840,27 @@
   "8260adf78a900e97": ["GitHub limits reading without an account. Try again after ", ["time"], "."],
   "1007118fc367d046": "This repository or skill is too large to read here.",
   "ef8ff697ff1e5ecd": "There is no SKILL.md in this repository or folder.",
-  "55614d946b7067fb": [
-    "A file tries to leave the skill folder or is a link: ",
+  "29305f9e28bf125a": [["file"], " is a link, which Yunoo never follows. Nothing was installed."],
+  "62f7df0be9ae0c04": [
     ["file"],
-    ". Nothing was installed."
+    " is a hidden file, which a skill cannot hold. Nothing was installed."
   ],
+  "304aad28c4df772d": [["file"], " has a name Windows refuses. Nothing was installed."],
+  "1269bfc6fa0b5260": [
+    ["file"],
+    " differs from another file only by its capitals, which is one file on macOS and Windows. Nothing was installed."
+  ],
+  "eae7b0587937f8ea": ["The name of ", ["file"], " is not readable text. Nothing was installed."],
+  "3340a7b707d57e5b": [["file"], " leaves the skill folder. Nothing was installed."],
   "89fa86f9dca6cbd4": "GitHub could not be reached. Check the connection and try again.",
   "b940766eb8a010a6": "This reading is too old. Read the repository again.",
   "88cb0a602c35ad8e": "A skill with this name is already in the library.",
+  "a4ce80147269e9a7": "This skill changed here since you read the update. Nothing was replaced.",
   "c4de09a187612623": "Taken out",
+  "b4691d49952dfc7d": ["Yunoo cannot show this file: ", ["type"], ", ", ["size"]],
+  "70f17299a3b6ebe5": "Gives the bot rights",
+  "3132d8e2ae40885e": "Runs commands by itself",
+  "01126715964efa0e": "Contains hidden characters",
   "ec723f1442301b2b": "A script the bot could run",
   "16031bdd52403fdd": "Commands for the bot to run",
   "0225c4d790ac3bb0": ["Names ", ["hosts"]],
@@ -8857,7 +8869,22 @@
   "0475363ab0dea4b0": "New",
   "f19e9319e14f738a": "Changed",
   "159f5c5e20239875": ["The new version of ", ["name"]],
-  "6f6a1dcc3dac78ab": "Yunoo spotted nothing in particular. Read it anyway before you give it to a bot.",
+  "039c54578d852088": [
+    "Read on (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ")"
+  ],
+  "43183d639174802a": "Gives the bot rights",
+  "e6d35cfef85fd311": "Runs commands by itself",
+  "3413b68f5f79db92": "Read each file: Yunoo cannot tell whether a skill is safe.",
   "7ce35dfd07546e03": [
     "Copied as it is from commit ",
     {
@@ -8869,9 +8896,27 @@
   "b654a7be32632e88": "Install a skill from GitHub",
   "ec0aa7bb3ba9dd25": "A public repository. You read everything it holds before anything is installed.",
   "5f3ec4550364feb5": "The repository's address",
+  "dad3b4d20843c8da": "This address can name more than one branch or tag. Which one?",
   "f332647ef8d906aa": "This repository holds several skills. Which one?",
   "c5c9da63fcdf713e": "Reading…",
   "93dde8e216816d66": "Read it",
+  "9ccfca4f69f3f715": [
+    "The repository ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " changed owner or was replaced: Yunoo offers no more updates from it."
+  ],
+  "5688fda3acbd5546": [
+    "Updated from commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c2cf76caa2360339": "Go back to the version before",
   "2d68585b276cfd4d": [
     "A new version is on GitHub, at commit ",
     {
