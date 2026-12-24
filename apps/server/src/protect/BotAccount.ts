@@ -102,20 +102,24 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FILE_FLAGS = new Set(["--settings", "--mcp-config"]);
 
 /**
- * A bot's agent arguments with the inline values of FILE_FLAGS taken out, for files only the
- * bots' account reads: a command line shows to every account and goes to sudo's log.
+ * A bot's agent arguments with the inline values of FILE_FLAGS (`--flag {…}` or `--flag={…}`)
+ * taken out, for files only the bots' account reads: a command line shows to every account and
+ * goes to sudo's log. Undefined when they outnumber the launch's slots: it must not start.
  */
-export const valuesAsFiles = (args: ReadonlyArray<string>) => {
+export const valuesAsFiles = (args: ReadonlyArray<string>, unit: string) => {
   const files: Array<string> = [];
+  const mark = () => `${BOT_FILE_ARG}${unit}:${files.length}`;
   const out = args.map((arg, index) => {
-    const flag = args[index - 1];
-    const inline = arg.trimStart().startsWith("{");
-    if (flag === undefined || !FILE_FLAGS.has(flag) || !inline) return arg;
-    if (files.length >= BOT_FILE_SLOTS) return arg;
-    files.push(arg);
-    return `${BOT_FILE_ARG}${files.length}`;
+    const joined = /^(--[a-z-]+)=(.*)$/s.exec(arg);
+    const [flag, value, head] =
+      joined === null ? [args[index - 1], arg, ""] : [joined[1], joined[2]!, `${joined[1]}=`];
+    if (flag === undefined || !FILE_FLAGS.has(flag) || !value.trimStart().startsWith("{")) {
+      return arg;
+    }
+    files.push(value);
+    return `${head}${mark()}`;
   });
-  return { args: out, files };
+  return files.length > BOT_FILE_SLOTS ? undefined : { args: out, files };
 };
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
@@ -236,14 +240,22 @@ export const make = Effect.gen(function* () {
       const check = yield* runner
         .run({
           command: "sudo",
-          args: ["-n", "-u", state.value.account, "--", "/bin/true"],
+          // As a launch does: a rule from an earlier Yunoo may not let it keep its descriptor.
+          args: [
+            "-n",
+            "-C",
+            String(BOT_INPUT_FD + 1),
+            "-u",
+            state.value.account,
+            "--",
+            "/bin/true",
+          ],
           timeout: "10 seconds",
         })
         .pipe(Effect.option);
       if (Option.isNone(check) || check.value.code !== 0) {
-        const reason = Option.isSome(check) ? check.value.stderr.trim() : "";
         return yield* new BotAccountError({
-          reason: `Protection is on, but this bot's task can't start as ${state.value.account}${reason === "" ? "" : `: ${reason}`}. Run \`yunoo protect status\`.`,
+          reason: `Protection is on, but this bot's task can't start as ${state.value.account}. Run \`yunoo protect status\`.`,
         });
       }
       accountByThread.set(threadId, state.value);

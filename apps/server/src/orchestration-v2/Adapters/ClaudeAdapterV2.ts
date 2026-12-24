@@ -1983,7 +1983,14 @@ export const layerQueryRunner: Layer.Layer<
             stderrClosed = new Promise((resolve) => (stderrDone = resolve));
             const cliId = NodeCrypto.randomUUID();
             const moved =
-              launch?.bot === undefined ? undefined : BotAccount.valuesAsFiles(spawnOptions.args);
+              launch?.bot === undefined || unit === undefined
+                ? undefined
+                : BotAccount.valuesAsFiles(spawnOptions.args, unit);
+            if (launch?.bot !== undefined && moved === undefined) {
+              throw new Error(
+                "Protection is on: this bot's Claude Code has more settings than its launch can pass safely.",
+              );
+            }
             const child = spawnClaudeProcessGroup(
               unit === undefined
                 ? { ...spawnOptions, env: { ...spawnOptions.env, [CLAUDE_CLI_MARKER_ENV]: cliId } }

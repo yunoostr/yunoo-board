@@ -10,7 +10,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { blockedFor } from "./agentAccess.ts";
+import { blockedFor as blockedForAgent } from "./agentAccess.ts";
 import * as BotAccount from "./BotAccount.ts";
 
 const runs: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> = [];
@@ -136,27 +136,42 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
   );
 
   it("moves settings and MCP configuration off a bot's command line", () => {
-    const moved = BotAccount.valuesAsFiles([
-      "--settings",
-      '{"env":{"API_KEY":"secret-value"}}',
-      "--mcp-config",
-      "/home/anna/mcp.json",
-      "--resume",
-      "id",
-    ]);
+    const unit = "yunoo-bot-abc-claude-1.scope";
+    const moved = BotAccount.valuesAsFiles(
+      [
+        "--settings",
+        '{"env":{"API_KEY":"secret-value"}}',
+        '--mcp-config={"mcpServers":{}}',
+        "--mcp-config",
+        "/home/anna/mcp.json",
+        // A user's own argument that looks like a mark stays as it is.
+        "@yunoo-bot-file:1",
+      ],
+      unit,
+    )!;
     assert.deepStrictEqual(moved.args, [
       "--settings",
-      "@yunoo-bot-file-1",
+      `@yunoo-bot-file:${unit}:1`,
+      `--mcp-config=@yunoo-bot-file:${unit}:2`,
       "--mcp-config",
       "/home/anna/mcp.json",
-      "--resume",
-      "id",
+      "@yunoo-bot-file:1",
     ]);
-    assert.deepStrictEqual(moved.files, ['{"env":{"API_KEY":"secret-value"}}']);
+    assert.deepStrictEqual(moved.files, [
+      '{"env":{"API_KEY":"secret-value"}}',
+      '{"mcpServers":{}}',
+    ]);
+    // More values than the launch has slots for: it must not start.
+    assert.isUndefined(
+      BotAccount.valuesAsFiles(
+        ["1", "2", "3", "4"].flatMap((n) => ["--settings", `{"n":${n}}`]),
+        unit,
+      ),
+    );
     // Quoted for the launch script, which reads it from its input descriptor.
     assert.strictEqual(
       BotAccount.botInput({ NOTE: "it's" }, moved.files),
-      `yunoo_env_NOTE='it'\\''s'\nyunoo_file_1='{"env":{"API_KEY":"secret-value"}}'\n`,
+      `yunoo_env_NOTE='it'\\''s'\nyunoo_file_1='{"env":{"API_KEY":"secret-value"}}'\nyunoo_file_2='{"mcpServers":{}}'\n`,
     );
   });
 
@@ -218,8 +233,19 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       yield* fs.chmod(agent, 0o755);
       yield* fs.writeFileString(path.join(home, "node"), "");
       yield* fs.chmod(path.join(home, "node"), 0o755);
+      const read: Array<string> = [];
+      const head = (file: string) =>
+        fs.readFileString(file).pipe(
+          Effect.map((text) => (read.push(file), text.slice(0, 256))),
+          Effect.orElseSucceed(() => ""),
+        );
+      const blockedFor = (file: string, env: NodeJS.ProcessEnv) => blockedForAgent(file, env, head);
       // Readable itself, but its interpreter lives in a home others can't enter.
       assert.deepStrictEqual(yield* blockedFor(agent, {}), Option.some(yield* fs.realPath(home)));
+      // Only a regular file is read.
+      read.length = 0;
+      assert.deepStrictEqual(yield* blockedFor(open, {}), Option.some(yield* fs.realPath(open)));
+      assert.deepStrictEqual(read, []);
       yield* fs.writeFileString(agent, "binary");
       assert.deepStrictEqual(yield* blockedFor(agent, {}), Option.none());
       yield* fs.chmod(agent, 0o750);
