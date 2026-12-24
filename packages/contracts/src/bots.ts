@@ -361,6 +361,15 @@ export type SkillDraftId = typeof SkillDraftId.Type;
  * A skill a bot writes in a chat: a folder in the bot's own, which no agent loads, until it is
  * saved. Its writing thread runs in that folder; a trial runs it in a project, supervised.
  */
+/** A draft that brings a skill's versions together: each version's files, the bot reads them all. */
+export const SkillDraftMerge = Schema.Struct({
+  name: BotSkillName,
+  versions: Schema.optional(
+    Schema.Array(Schema.Struct({ path: Schema.String, files: Schema.Array(Schema.String) })),
+  ),
+});
+export type SkillDraftMerge = typeof SkillDraftMerge.Type;
+
 export const SkillDraft = Schema.Struct({
   botId: BotId,
   id: SkillDraftId,
@@ -371,7 +380,7 @@ export const SkillDraft = Schema.Struct({
   name: Schema.String,
   trial: Schema.optional(Schema.Struct({ threadId: ThreadId, projectId: ProjectId })),
   /** A draft that brings a skill's versions together into one, kept through a sync. */
-  merge: Schema.optional(Schema.Struct({ name: BotSkillName })),
+  merge: Schema.optional(SkillDraftMerge),
   updatedAt: Schema.String,
 });
 export type SkillDraft = typeof SkillDraft.Type;
@@ -530,6 +539,8 @@ export const SkillSyncPlanInput = Schema.Struct({
   keep: Schema.String,
   /** A bot's draft that becomes the kept version, which is then replaced too. */
   from: Schema.optional(SkillDraftRef),
+  /** The draft's token when it was read: a draft written since is refused. */
+  draftToken: Schema.optional(Schema.String),
 });
 export type SkillSyncPlanInput = typeof SkillSyncPlanInput.Type;
 
@@ -541,6 +552,8 @@ export const SkillSyncPlan = Schema.Struct({
   ),
   /** Versions never written, as a plugin's. */
   leftAside: Schema.Array(Schema.Struct({ path: Schema.String, reason: Schema.String })),
+  /** From a draft: every byte of it as read, which the apply asks for again. */
+  draftPrint: Schema.optional(Schema.String),
 });
 export type SkillSyncPlan = typeof SkillSyncPlan.Type;
 
@@ -550,6 +563,8 @@ export const SkillSyncApplyInput = Schema.Struct({
   /** Copies left as they are, as a project file the user keeps out. */
   skip: Schema.Array(Schema.String),
   from: Schema.optional(SkillDraftRef),
+  /** The plan's `draftPrint`: a draft that differs from it is not written. */
+  draftPrint: Schema.optional(Schema.String),
 });
 export type SkillSyncApplyInput = typeof SkillSyncApplyInput.Type;
 
@@ -567,6 +582,8 @@ export type SkillSyncStateInput = typeof SkillSyncStateInput.Type;
 export const SkillSyncBackups = Schema.Struct({
   bytes: Schema.Number,
   count: Schema.Number,
+  /** The old ones, which clearing removes. */
+  oldCount: Schema.Number,
   /** What clearing the old ones frees: never an original, nor the version every folder gets. */
   oldBytes: Schema.Number,
 });
@@ -579,8 +596,11 @@ export const SkillSyncRevertPlan = Schema.Struct({
       path: Schema.String,
       /** When the original was taken. */
       originalAt: Schema.String,
-      /** False when the folder is gone and so is the folder that held it. */
-      restorable: Schema.Boolean,
+      /**
+       * Why it cannot be put back: the folder that held it is gone, a folder on the way is now a
+       * link, or the original's backup is missing. Null when it can.
+       */
+      problem: Schema.NullOr(Schema.Literals(["missing-parent", "link", "no-backup"])),
     }),
   ),
 });
@@ -600,6 +620,8 @@ export const SkillSyncState = Schema.Struct({
     }),
   ),
   syncedAt: Schema.String,
+  /** The bot whose proposal was kept. */
+  by: Schema.optional(BotId),
 });
 export type SkillSyncState = typeof SkillSyncState.Type;
 
@@ -769,6 +791,9 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       "not-text",
       "partly-saved",
       "header-unsafe",
+      "draft-changed",
+      "draft-mismatch",
+      "draft-busy",
     ]),
     /** The header key a `header-unsafe` refusal is about. */
     key: Schema.optional(Schema.String),
@@ -806,6 +831,12 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
           : `The key "${this.key}" of this SKILL.md's header stands in the way: it is repeated, uses an anchor, or would change. Nothing was written.`;
       case "not-text":
         return "This SKILL.md is not UTF-8 text, so it cannot be edited here.";
+      case "draft-changed":
+        return "The bot changed its version since it was read. Read it again.";
+      case "draft-mismatch":
+        return "This draft is not a version of this skill.";
+      case "draft-busy":
+        return "The bot is still answering. Keep its version once it is done.";
     }
   }
 }

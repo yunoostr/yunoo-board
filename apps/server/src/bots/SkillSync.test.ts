@@ -147,7 +147,7 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
         // Revert says what it puts back: each copy's own original.
         const revertPlan = yield* sync.revertPlan({ name: review });
         assert.deepStrictEqual(
-          revertPlan.folders.map((folder) => [folder.path, folder.restorable]).toSorted(),
+          revertPlan.folders.map((folder) => [folder.path, folder.problem === null]).toSorted(),
           [
             [path.join(codex, "SKILL.md"), true],
             [path.join(project, "SKILL.md"), true],
@@ -258,6 +258,7 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
           keep,
           skip: [],
           from: ref,
+          ...(plan.draftPrint === undefined ? {} : { draftPrint: plan.draftPrint }),
           projectRoots: [],
         });
         assert.deepStrictEqual(result.failed, []);
@@ -332,5 +333,249 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
           assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "Codex");
         }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
       }).pipe(Effect.scoped),
+  );
+
+  it.effect("writes only the proposal that was read, from a draft of this skill", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const posix = (yield* HostProcess.Platform) !== "win32";
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-merge-" });
+      const kept = path.join(home, ".claude", "skills", "review");
+      const codex = path.join(home, ".codex", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [codex, "Codex"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      const read = (dir: string) => fs.readFileString(path.join(dir, "SKILL.md"));
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const sync = yield* SkillSync.SkillSync;
+        const bot = yield* bots.create({ name: "Juno" });
+        const draftOf = Effect.fnUntraced(function* (id: string, merge: string | null) {
+          const ref = { botId: bot.id, id };
+          const { folder } = yield* bots.createSkillDraft({
+            ...ref,
+            request: "",
+            threadId: ThreadId.make(`merge-${id}`),
+            ...(merge === null ? {} : { merge: { name: BotSkillName.make(merge) } }),
+          });
+          yield* fs.writeFileString(
+            path.join(folder, "SKILL.md"),
+            "---\nname: review\n---\nBoth\n",
+          );
+          return { ref, folder };
+        });
+        const { ref, folder } = yield* draftOf("6f0d2c1a-7d8f-4e3b-9a6c-1f2d3e4c5b6a", "review");
+        const keep = path.join(kept, "SKILL.md");
+        const reason = <A, E extends { readonly _tag: string }, R>(
+          effect: Effect.Effect<A, E, R>,
+        ) =>
+          effect.pipe(
+            Effect.flip,
+            Effect.map((error) => ("reason" in error ? String(error.reason) : error._tag)),
+          );
+        const planned = (draftToken: string) =>
+          sync.plan({ name: review, keep, from: ref, draftToken, projectRoots: [] });
+        const applied = (draftPrint: string | undefined) =>
+          sync.apply({
+            name: review,
+            keep,
+            skip: [],
+            from: ref,
+            ...(draftPrint === undefined ? {} : { draftPrint }),
+            projectRoots: [],
+          });
+        const token = (yield* bots.readSkillDraft(ref)).token;
+        const plan = yield* planned(token);
+        assert.isString(plan.draftPrint);
+        // The bot writes again after the proposal was read: nothing is written.
+        yield* fs.writeFileString(path.join(folder, "SKILL.md"), "---\nname: review\n---\nMore\n");
+        assert.strictEqual(yield* reason(planned(token)), "draft-changed");
+        assert.strictEqual(yield* reason(applied(plan.draftPrint)), "draft-changed");
+        assert.strictEqual(yield* reason(applied(undefined)), "draft-changed");
+        assert.include(yield* read(kept), "Kept");
+        // A header naming another skill, or a draft that is not this skill's merge.
+        yield* fs.writeFileString(path.join(folder, "SKILL.md"), "---\nname: other\n---\nBoth\n");
+        const renamed = yield* planned((yield* bots.readSkillDraft(ref)).token).pipe(
+          Effect.map((found) => found.draftPrint),
+          Effect.orElseSucceed(() => undefined),
+        );
+        assert.strictEqual(yield* reason(applied(renamed)), "draft-mismatch");
+        const plain = yield* draftOf("7a1e3d2b-8e9f-4f4c-8b7d-2e3f4a5b6c7d", null);
+        assert.strictEqual(
+          yield* reason(
+            sync.apply({ name: review, keep, skip: [], from: plain.ref, projectRoots: [] }),
+          ),
+          "draft-mismatch",
+        );
+        yield* fs.writeFileString(path.join(folder, "SKILL.md"), "---\nname: review\n---\nBoth\n");
+        if (posix) {
+          // A link in the draft: refused, even pointing inside it.
+          yield* fs.symlink("SKILL.md", path.join(folder, "notes.md"));
+          const linked = (yield* planned((yield* bots.readSkillDraft(ref)).token).pipe(
+            Effect.option,
+          )).pipe((found) => (found._tag === "Some" ? found.value.draftPrint : undefined));
+          assert.strictEqual(yield* reason(applied(linked)), "unsafe-link");
+          yield* fs.remove(path.join(folder, "notes.md"));
+        }
+        assert.include(yield* read(kept), "Kept");
+        const fresh = yield* planned((yield* bots.readSkillDraft(ref)).token);
+        const result = yield* applied(fresh.draftPrint);
+        assert.deepStrictEqual(result.failed, []);
+        assert.include(yield* read(codex), "Both");
+      }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("takes no original from a folder a failed write never touched", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      if ((yield* HostProcess.Platform) === "win32" || (yield* HostProcess.Username) === "root") {
+        return;
+      }
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const kept = path.join(home, ".claude", "skills", "review");
+      const codex = path.join(home, ".codex", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [codex, "Codex"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        const keep = path.join(kept, "SKILL.md");
+        yield* fs.chmod(codex, 0o555);
+        const first = yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+        assert.deepStrictEqual(
+          first.failed.map((copy) => copy.path),
+          [path.join(codex, "SKILL.md")],
+        );
+        yield* fs.chmod(codex, 0o755);
+        // Changed by hand, then kept again: "go back" brings the hand change back.
+        yield* fs.writeFileString(
+          path.join(codex, "SKILL.md"),
+          "---\nname: review\n---\nBy hand\n",
+        );
+        const second = yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+        assert.deepStrictEqual(second.failed, []);
+        assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "Kept");
+        const reverted = yield* sync.revert({ name: review });
+        assert.deepStrictEqual(reverted.failed, []);
+        assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "By hand");
+      }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("writes through no link, at any level, and says so before", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      // Links need rights on Windows; the check is the same there.
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const kept = path.join(home, ".claude", "skills", "review");
+      const shared = path.join(home, ".agents", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [shared, "Shared"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        const keep = path.join(kept, "SKILL.md");
+        yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+        // `.agents` becomes a link to another folder: the noted path now leads elsewhere.
+        const elsewhere = path.join(home, "elsewhere");
+        yield* fs.rename(path.join(home, ".agents"), elsewhere);
+        yield* fs.symlink(elsewhere, path.join(home, ".agents"));
+        const through = path.join(elsewhere, "skills", "review", "SKILL.md");
+        yield* fs.writeFileString(through, "---\nname: review\n---\nElsewhere\n");
+        const restored = yield* sync.restore({ name: review });
+        assert.deepStrictEqual(
+          restored.failed.map((copy) => copy.reason),
+          ["link"],
+        );
+        assert.include(yield* fs.readFileString(through), "Elsewhere");
+        const plan = yield* sync.revertPlan({ name: review });
+        assert.deepStrictEqual(
+          plan.folders.filter((folder) => folder.problem !== null).map((folder) => folder.problem),
+          ["link"],
+        );
+        // Gone under the link: nothing is made there either.
+        yield* fs.remove(path.join(elsewhere, "skills"), { recursive: true });
+        const reverted = yield* sync.revert({ name: review });
+        assert.deepStrictEqual(
+          reverted.failed.map((copy) => copy.reason),
+          ["link"],
+        );
+        assert.isFalse(yield* fs.exists(path.join(elsewhere, "skills")));
+      }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("clears nothing in doubt, and says when an original's backup is missing", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const kept = path.join(home, ".claude", "skills", "review");
+      const shared = path.join(home, ".agents", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [shared, "Shared"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      const baseDir = path.join(home, "yunoo");
+      const records = path.join(baseDir, "skill-sync", "review");
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        const keep = path.join(kept, "SKILL.md");
+        yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+        for (const round of [1, 2]) {
+          yield* fs.writeFileString(keep, `---\nname: review\n---\nKept ${round}\n`);
+          yield* sync.afterEdit(keep);
+        }
+        const before = yield* sync.backups({ name: review });
+        assert.isAbove(before.oldCount, 0);
+        // The originals or the state unreadable: refused, nothing removed.
+        for (const file of ["originals.json", "state.json"]) {
+          const text = yield* fs.readFileString(path.join(records, file));
+          yield* fs.writeFileString(path.join(records, file), "{ not json");
+          const refused = yield* sync.prune({ name: review }).pipe(Effect.flip);
+          assert.strictEqual(refused._tag, "BotStorageError");
+          yield* fs.writeFileString(path.join(records, file), text);
+          assert.strictEqual((yield* sync.backups({ name: review })).count, before.count);
+        }
+        // An original's backup gone: "go back" says so, and leaves the folder as it is.
+        const originals = yield* fs.readFileString(path.join(records, "originals.json"));
+        const sharedId = Object.entries(
+          JSON.parse(originals) as Record<string, { readonly id: string }>,
+        ).find(([dir]) => dir.includes(".agents"))?.[1].id;
+        assert.isDefined(sharedId);
+        yield* fs.remove(path.join(records, "backups", sharedId ?? ""), { recursive: true });
+        const plan = yield* sync.revertPlan({ name: review });
+        assert.deepStrictEqual(
+          plan.folders.map((folder) => folder.problem),
+          ["no-backup"],
+        );
+        const reverted = yield* sync.revert({ name: review });
+        assert.deepStrictEqual(
+          reverted.failed.map((copy) => copy.reason),
+          ["no-backup"],
+        );
+        assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Kept 2");
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
   );
 });

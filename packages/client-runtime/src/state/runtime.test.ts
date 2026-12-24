@@ -38,6 +38,7 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type * as RpcSession from "../rpc/session.ts";
+import { createBotEnvironmentAtoms } from "./bots.ts";
 import { createReviewEnvironmentAtoms } from "./review.ts";
 import { createPreviewEnvironmentAtoms } from "./preview.ts";
 import type { QueryPersistence } from "./queryPersistence.ts";
@@ -238,6 +239,29 @@ it.effect("keeps complete review metadata visible while a refresh is held", () =
       expect(value?.sources[0]!.files).toHaveLength(2);
     }).pipe(Effect.ensuring(Deferred.succeed(release, undefined)));
     expect((yield* readEnvironmentQuery(registry, atom)).sources[0]!.diffHash).toBe("2");
+  }),
+);
+
+it.effect("reads an open skill again when the library changes", () =>
+  Effect.gen(function* () {
+    const changes = yield* Queue.unbounded<number>();
+    let reads = 0;
+    const rpcSession = {
+      client: {
+        [WS_METHODS.botsReadSkill]: () => Effect.succeed({ text: `v${++reads}` }),
+        [WS_METHODS.botsSkillLibraryChanges]: () => Stream.fromQueue(changes),
+      },
+    } as unknown as RpcSession.RpcSession;
+    const harness = yield* makeEnvironmentQueryHarness(Effect.void, { rpcSession });
+    const atom = createBotEnvironmentAtoms(harness.runtime).skillContent({
+      environmentId: QUERY_ENVIRONMENT.environmentId,
+      input: { path: "/skills/review/SKILL.md" },
+    });
+    const registry = yield* mountEnvironmentQuery(atom);
+    expect((yield* readEnvironmentQuery(registry, atom)).text).toBe("v1");
+    yield* Queue.offer(changes, 1);
+    yield* Effect.promise(() => vi.waitFor(() => expect(reads).toBe(2)));
+    expect((yield* readEnvironmentQuery(registry, atom)).text).toBe("v2");
   }),
 );
 

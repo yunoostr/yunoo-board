@@ -8808,8 +8808,9 @@
   "cb235bb7261a1687": "Una carpeta con un archivo SKILL.md y lo que usa.",
   "530f9dd366662989": "Suelte la carpeta aquí",
   "c647474ebb5e8958": "Elegir una carpeta",
-  "58a63a1cc9ae7752": ["La versión de ", ["name"]],
+  "5a989d70863c5349": ["La versión de ", ["name"]],
   "f6e6d3616c999b37": ["Las líneas marcadas vienen de las otras ", ["count"], " versiones."],
+  "13561bafedc6b9e8": ["No incluidos: ", ["files"]],
   "2be7113dc482b127": [["name"], " está leyendo las versiones."],
   "e53837cc0a8b914d": "De otra versión: ",
   "191a831b02908e3c": "Pedir otra versión",
@@ -9037,6 +9038,13 @@
     },
     " en este ordenador."
   ],
+  "d8bf792dddce9211": [
+    ["name"],
+    " cambió su versión desde que la leyó. Vuelva a leerla antes de conservarla."
+  ],
+  "80abb9ada578e0b8": [["name"], " todavía está respondiendo. Conserve su versión cuando termine."],
+  "d687ff27487043d7": "Esta propuesta no es una versión de este skill.",
+  "82d34b2e34641af9": "No se pudo leer.",
   "6128ccae7fbc6cc3": "No se puede leer",
   "55a2350866b32d05": "Para todos los bots, en este proyecto",
   "eb98b40bb7961bc1": ["Solo para ", ["name"], "; en ", ["projects"], ", la del proyecto"],
@@ -9057,6 +9065,8 @@
   "d5bab40c5eb6cda4": ["Conservar la de ", ["name"]],
   "b61d14ff83cd34b6": ["¿Sustituir ", ["count"], " archivos?"],
   "2a8fa5962e9bbc32": ["La versión de ", ["name"], " ocupa su lugar."],
+  "c80f0fa7bbb305dc": ["La versión de ", ["name"], " ocupa su lugar."],
+  "58a63a1cc9ae7752": ["La versión de ", ["name"]],
   "1d413f481734e2e7": [
     "Se deja como está: un archivo de esta carpeta no se puede leer. ",
     ["path"]
@@ -9064,9 +9074,10 @@
   "e8e37c0e775657c5": ["Se deja como está: nunca se sigue un enlace de esta carpeta. ", ["path"]],
   "059dd4542723e3cc": ["Se deja como está, Yunoo no escribe ahí: ", ["path"]],
   "37108de612d588e9": "Su carpeta ya no existe: se queda como está.",
+  "6a21e1c41648cfe8": "Una carpeta del camino ahora es un enlace, y Yunoo no escribe a través de ninguno: se queda como está.",
+  "20307c0068b35e81": "Falta la copia de seguridad de su original: se queda como está.",
   "227c4315c8f80910": "Como estaba antes de que Yunoo lo sustituyera.",
   "1b2f92ca586cd4b1": ["Como estaba el ", ["date"], "."],
-  "82d34b2e34641af9": "No se pudo leer.",
   "942994e76e3edbd4": ["No se pudo escribir: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " versiones, cada una en su sitio"],
   "556be7b7f8f4e997": ["Estás leyendo la versión de ", ["name"], ". «Editar» cambia esta."],
@@ -9089,9 +9100,15 @@
   "e2bb3b43072f2845": "Falta",
   "998a98e7de7eaee2": ["Las copias de este skill ocupan ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Borrar las antiguas (", ["size"], ")"],
+  "99aee700a805bcc9": [
+    "Esto elimina las copias de seguridad antiguas, ",
+    ["size"],
+    " en total: las copias que Yunoo hizo de cada carpeta antes de reemplazarla, con cualquier cambio hecho a mano antes. No se podrán recuperar."
+  ],
   "6b1564fc1e25cc72": [["count"], " archivos sustituidos."],
   "e12c5ff9f97bcfea": "Git sigue este archivo en su proyecto. Sustituirlo de todos modos.",
   "420661670bfaff51": "Yunoo guarda una copia de los archivos anteriores. Puedes volver atrás desde la página del skill.",
+  "2d6ec1dec77bd190": "Volver a leerla",
   "b7088cd1c566d9c9": "Sustituir",
   "844b3f22f7bedfcc": "¿Volver a las versiones anteriores?",
   "70180cdfc0c16a6f": "Cada carpeta recupera lo que tenía la primera vez que Yunoo la sustituyó. Lo que tiene ahora se guarda antes.",
@@ -9104,6 +9121,9 @@
   "20fd08879a3595e9": "Una versión ha cambiado",
   "603e5e3a4eca5bf6": "Restaurar la versión conservada",
   "a42c3f8ae084f3f5": "Comparar",
+  "dba09ee212c1eefa": "¿Borrar las copias de seguridad antiguas?",
+  "783fa6e5b44bfed6": "El original de cada carpeta se queda, y también la versión que tienen todas las carpetas: «Volver» sigue funcionando.",
+  "432490a20a58de19": "Borrarlas",
   "f510356291976f4f": "Deshacer",
   "0045c5320c14fa86": "Te hace sus preguntas, lo escribe ante tus ojos y luego lo pruebas.",
   "e834ad5eec155946": [

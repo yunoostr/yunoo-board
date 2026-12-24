@@ -295,11 +295,15 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsEndSkillTrial,
       concurrency,
     }),
-    /** A SKILL.md and its folder's files, read on every visit: it may change on disk between visits. */
+    /**
+     * A SKILL.md and its folder's files, read on every visit and again when the library changes:
+     * keeping, reverting or undoing a version rewrites the folder under an open page.
+     */
     skillContent: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:skill-content",
       tag: WS_METHODS.botsReadSkill,
       staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
     }),
     skillSyncPlan: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:skill-sync-plan",

@@ -8858,8 +8858,9 @@
   "cb235bb7261a1687": "Ein Ordner mit einer SKILL.md-Datei und allem, was sie nutzt.",
   "530f9dd366662989": "Ordner hier ablegen",
   "c647474ebb5e8958": "Ordner auswählen",
-  "58a63a1cc9ae7752": ["Die Version von ", ["name"]],
+  "5a989d70863c5349": ["Die Version von ", ["name"]],
   "f6e6d3616c999b37": ["Markierte Zeilen stammen aus den ", ["count"], " anderen Versionen."],
+  "13561bafedc6b9e8": ["Nicht übernommen: ", ["files"]],
   "2be7113dc482b127": [["name"], " liest die Versionen."],
   "e53837cc0a8b914d": "Aus einer anderen Version: ",
   "191a831b02908e3c": "Eine andere Version anfragen",
@@ -9088,6 +9089,16 @@
     },
     " auf diesem Computer."
   ],
+  "d8bf792dddce9211": [
+    ["name"],
+    " hat seine Version geändert, seit Sie sie gelesen haben. Lesen Sie sie erneut, bevor Sie sie behalten."
+  ],
+  "80abb9ada578e0b8": [
+    ["name"],
+    " antwortet noch. Behalten Sie die Version, sobald er fertig ist."
+  ],
+  "d687ff27487043d7": "Dieser Vorschlag ist keine Version dieses Skills.",
+  "82d34b2e34641af9": "Konnte nicht gelesen werden.",
   "6128ccae7fbc6cc3": "Nicht lesbar",
   "55a2350866b32d05": "Für alle Bots, in diesem Projekt",
   "eb98b40bb7961bc1": [["name"], " allein; in ", ["projects"], " die des Projekts"],
@@ -9108,6 +9119,8 @@
   "d5bab40c5eb6cda4": ["Die von ", ["name"], " behalten"],
   "b61d14ff83cd34b6": [["count"], " Dateien ersetzen?"],
   "2a8fa5962e9bbc32": ["Die Version von ", ["name"], " tritt an ihre Stelle."],
+  "c80f0fa7bbb305dc": ["Die Version von ", ["name"], " tritt an ihre Stelle."],
+  "58a63a1cc9ae7752": ["Die Version von ", ["name"]],
   "1d413f481734e2e7": [
     "Bleibt unverändert: Eine Datei in diesem Ordner lässt sich nicht lesen. ",
     ["path"]
@@ -9118,9 +9131,10 @@
   ],
   "059dd4542723e3cc": ["Bleibt unverändert, Yunoo schreibt dort nicht: ", ["path"]],
   "37108de612d588e9": "Sein Ordner existiert nicht mehr: Er bleibt, wie er ist.",
+  "6a21e1c41648cfe8": "Ein Ordner auf dem Weg ist jetzt ein Link, und Yunoo schreibt durch keinen: Er bleibt, wie er ist.",
+  "20307c0068b35e81": "Die Sicherung seines Originals fehlt: Er bleibt, wie er ist.",
   "227c4315c8f80910": "Wie vor dem Ersetzen durch Yunoo.",
   "1b2f92ca586cd4b1": ["Wie am ", ["date"], "."],
-  "82d34b2e34641af9": "Konnte nicht gelesen werden.",
   "942994e76e3edbd4": ["Nicht schreibbar: ", ["paths"]],
   "5be3111eddd2394b": [["count"], " Versionen, jede an ihrem Platz"],
   "556be7b7f8f4e997": ["Sie lesen die Version von ", ["name"], ". „Bearbeiten“ ändert diese."],
@@ -9143,9 +9157,15 @@
   "e2bb3b43072f2845": "Fehlt",
   "998a98e7de7eaee2": ["Die Sicherungen dieses Skills belegen ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Alte löschen (", ["size"], ")"],
+  "99aee700a805bcc9": [
+    "Dies entfernt die alten Sicherungen, insgesamt ",
+    ["size"],
+    ": die Kopien, die Yunoo von jedem Ordner vor dem Ersetzen gemacht hat, samt Änderungen, die dort vorher von Hand gemacht wurden. Sie lassen sich nicht wiederherstellen."
+  ],
   "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
   "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
   "420661670bfaff51": "Yunoo behält eine Kopie der alten Dateien. Sie können sie auf der Seite des Skills wiederherstellen.",
+  "2d6ec1dec77bd190": "Erneut lesen",
   "b7088cd1c566d9c9": "Ersetzen",
   "844b3f22f7bedfcc": "Zu den alten Versionen zurück?",
   "70180cdfc0c16a6f": "Jeder Ordner erhält zurück, was er beim ersten Ersetzen durch Yunoo enthielt. Sein jetziger Inhalt wird vorher gesichert.",
@@ -9158,6 +9178,9 @@
   "20fd08879a3595e9": "Eine Version hat sich geändert",
   "603e5e3a4eca5bf6": "Behaltene Version wiederherstellen",
   "a42c3f8ae084f3f5": "Vergleichen",
+  "dba09ee212c1eefa": "Alte Sicherungen löschen?",
+  "783fa6e5b44bfed6": "Das Original jedes Ordners bleibt, ebenso die Version, die alle Ordner haben: „Zurück“ funktioniert weiterhin.",
+  "432490a20a58de19": "Löschen",
   "f510356291976f4f": "Rückgängig",
   "0045c5320c14fa86": "Er stellt seine Fragen, schreibt ihn vor Ihren Augen, dann probieren Sie ihn aus.",
   "e834ad5eec155946": [

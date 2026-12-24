@@ -45,6 +45,7 @@ import {
   type SkillDraftWriteInput,
   type SkillDraftWritten,
   SkillDraftId,
+  SkillDraftMerge,
   ProjectId,
   ThreadId as ThreadIdSchema,
   type SkillLibrary,
@@ -123,7 +124,7 @@ const DraftMeta = Schema.Struct({
   threadId: ThreadIdSchema,
   createdAt: Schema.String,
   trial: Schema.optional(Schema.Struct({ threadId: ThreadIdSchema, projectId: ProjectId })),
-  merge: Schema.optional(Schema.Struct({ name: BotSkillName })),
+  merge: Schema.optional(SkillDraftMerge),
 });
 type DraftMeta = typeof DraftMeta.Type;
 const decodeDraftMeta = Schema.decodeUnknownOption(Schema.fromJsonString(DraftMeta));
@@ -458,7 +459,7 @@ export class Bots extends Context.Service<
       input: SkillDraftRef & {
         readonly request: string;
         readonly threadId: ThreadId;
-        readonly merge?: { readonly name: BotSkillName };
+        readonly merge?: SkillDraftMerge;
       },
     ) => Effect.Effect<
       { readonly draft: SkillDraft; readonly folder: string },

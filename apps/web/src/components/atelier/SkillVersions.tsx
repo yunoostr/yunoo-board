@@ -1,18 +1,20 @@
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import type {
-  Bot,
-  BotSkillName,
-  EnvironmentId,
-  SkillDraft,
-  SkillDraftRef,
-  SkillSyncPlan,
-  SkillSyncResult,
-  SkillSyncRevertPlan,
-  SkillSyncState,
-  SkillVersion,
+import {
+  type Bot,
+  type BotSkillName,
+  BotSkillRejectedError,
+  type EnvironmentId,
+  type SkillDraft,
+  type SkillDraftRef,
+  type SkillSyncPlan,
+  type SkillSyncResult,
+  type SkillSyncRevertPlan,
+  type SkillSyncState,
+  type SkillVersion,
 } from "@yunoo/contracts";
 import { pickSkillVersion } from "@yunoo/shared/skillPlan";
+import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -50,6 +52,26 @@ type VersionRow = {
   readonly use: string;
   readonly icon: ReactNode;
 };
+
+const isRejected = Schema.is(BotSkillRejectedError);
+
+/** What went wrong keeping a bot's version, said in the user's language. */
+function useKeepProblem() {
+  const gt = useGT();
+  const m = useMessages();
+  return (failure: unknown, bot: string) => {
+    if (isRejected(failure) && failure.reason === "draft-changed") {
+      return gt`${{ name: bot }} changed its version since you read it. Read it again before keeping it.`;
+    }
+    if (isRejected(failure) && failure.reason === "draft-busy") {
+      return gt`${{ name: bot }} is still answering. Keep its version once it is done.`;
+    }
+    if (isRejected(failure) && failure.reason === "draft-mismatch") {
+      return gt`This proposal is not a version of this skill.`;
+    }
+    return thrownErrorMessage(failure, m) ?? gt`Could not read.`;
+  };
+}
 
 const fileOf = (version: SkillVersion) => version.realPath ?? version.path;
 const segments = (file: string) => file.split(/[\\/]/);
@@ -186,10 +208,12 @@ function CompareVersions(props: {
   /** The versions changed outside Yunoo since one was kept: keeping one keeps that change. */
   readonly changed: ReadonlyArray<string>;
   readonly onClose: () => void;
-  readonly onKeep: (row: VersionRow) => Promise<void>;
+  /** Resolves to what went wrong, said in the window. */
+  readonly onKeep: (row: VersionRow) => Promise<string | null>;
 }) {
   const gt = useGT();
   const [picked, setPicked] = useState(props.initial);
+  const [error, setError] = useState<string | null>(null);
   const row = rowFor(props.rows, picked);
   const others = props.rows.length - 1;
   return (
@@ -233,12 +257,20 @@ function CompareVersions(props: {
               ))}
             </div>
           </RadioGroup>
+          {error !== null ? (
+            <p role="alert" className="mt-3 text-sm text-destructive-foreground">
+              {error}
+            </p>
+          ) : null}
         </DialogPanel>
         <DialogFooter>
           <Button variant="ghost" onClick={props.onClose}>
             <T>Cancel</T>
           </Button>
-          <Button disabled={row === undefined} onClick={() => row && void props.onKeep(row)}>
+          <Button
+            disabled={row === undefined}
+            onClick={async () => row && setError(await props.onKeep(row))}
+          >
             {row !== undefined && props.changed.includes(row.version.path)
               ? gt`Keep this change`
               : gt`Keep the one from ${{ name: row?.name ?? "" }}`}
@@ -257,16 +289,21 @@ function ConfirmReplace(props: {
   readonly plan: SkillSyncPlan;
   /** A bot's draft that becomes the kept version. */
   readonly from?: SkillDraftRef | undefined;
+  /** The bot whose proposal it is. */
+  readonly by?: string | undefined;
   readonly rows: ReadonlyArray<VersionRow>;
   readonly environmentId: EnvironmentId;
   readonly onBack: () => void;
+  /** Back to the bot's proposal, read again: it changed since it was read. */
+  readonly onReadAgain: () => void;
   readonly onDone: (result: SkillSyncResult) => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
+  const keepProblem = useKeepProblem();
   const apply = useAtomCommand(botEnvironment.skillSyncApply, { reportFailure: false });
   const [skip, setSkip] = useState<ReadonlyArray<string>>([]);
   const [error, setError] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
   const [pending, setPending] = useState(false);
   const { environmentId, name, plan } = props;
   const keep = props.keep.version.path;
@@ -275,11 +312,19 @@ function ConfirmReplace(props: {
     setPending(true);
     const result = await apply({
       environmentId,
-      input: { name, keep, skip, ...(props.from === undefined ? {} : { from: props.from }) },
+      input: {
+        name,
+        keep,
+        skip,
+        ...(props.from === undefined ? {} : { from: props.from }),
+        ...(plan.draftPrint === undefined ? {} : { draftPrint: plan.draftPrint }),
+      },
     });
     setPending(false);
     if (result._tag !== "Success") {
-      setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
+      const failure = squashAtomCommandFailure(result);
+      setChanged(isRejected(failure) && failure.reason === "draft-changed");
+      setError(keepProblem(failure, props.by ?? ""));
       return;
     }
     props.onDone(result.value);
@@ -290,7 +335,9 @@ function ConfirmReplace(props: {
         <DialogHeader>
           <DialogTitle>{gt`Replace ${{ count }} files?`}</DialogTitle>
           <DialogDescription>
-            {gt`The version from ${{ name: props.keep.name }} takes their place.`}
+            {props.by === undefined
+              ? gt`The version from ${{ name: props.keep.name }} takes their place.`
+              : gt`The version by ${{ name: props.by }} takes their place.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -356,7 +403,12 @@ function ConfirmReplace(props: {
           <Button variant="ghost" onClick={props.onBack}>
             <T>Back</T>
           </Button>
-          <Button disabled={count === 0 || pending} onClick={() => void replace()}>
+          {changed ? (
+            <Button onClick={props.onReadAgain}>
+              <T>Read it again</T>
+            </Button>
+          ) : null}
+          <Button disabled={count === 0 || pending || changed} onClick={() => void replace()}>
             <T>Replace</T>
           </Button>
         </DialogFooter>
@@ -395,11 +447,15 @@ function ConfirmRevert(props: {
                   {shortPath(folder.path, "")}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {!folder.restorable
+                  {folder.problem === "missing-parent"
                     ? gt`Its folder no longer exists: it stays as it is.`
-                    : folder.originalAt === ""
-                      ? gt`As it was before Yunoo replaced it.`
-                      : gt`As it was on ${{ date: new Date(folder.originalAt).toLocaleString(locale, { dateStyle: "long", timeStyle: "short" }) }}.`}
+                    : folder.problem === "link"
+                      ? gt`A folder on its way is now a link, and Yunoo writes through none: it stays as it is.`
+                      : folder.problem === "no-backup"
+                        ? gt`The backup of its original is missing: it stays as it is.`
+                        : folder.originalAt === ""
+                          ? gt`As it was before Yunoo replaced it.`
+                          : gt`As it was on ${{ date: new Date(folder.originalAt).toLocaleString(locale, { dateStyle: "long", timeStyle: "short" }) }}.`}
                 </span>
               </li>
             ))}
@@ -456,7 +512,10 @@ export function SkillVersions(props: {
   const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
   const [comparing, setComparing] = useState<string | null>(null);
   const [merging, setMerging] = useState<"ask" | SkillDraft | null>(null);
-  const discardDraft = useAtomCommand(botEnvironment.discardSkillDraft, { reportFailure: false });
+  const keepProblem = useKeepProblem();
+  // Bumped to read the bot's proposal again from the start.
+  const [reading, setReading] = useState(0);
+  const [pruning, setPruning] = useState(false);
   // A version a bot proposed and that is not kept yet.
   const proposed = (useSkillDrafts(props.environmentId).data ?? []).find(
     (draft) => draft.merge?.name === props.name,
@@ -573,7 +632,11 @@ export function SkillVersions(props: {
         <div className="flex items-center gap-3 border-b py-3">
           <RowIcon>{kept.icon}</RowIcon>
           <span className="min-w-0 flex-1 text-sm">
-            <span className="font-medium">{gt`The one from ${{ name: kept.name }}`}</span>
+            <span className="font-medium">
+              {sync.by === undefined
+                ? gt`The one from ${{ name: kept.name }}`
+                : gt`The version by ${{ name: props.bots.get(sync.by)?.name ?? kept.name }}`}
+            </span>
             <span className="text-muted-foreground">
               {gt`, copied for ${{ names: new Intl.ListFormat(locale).format(copies) }}`}
             </span>
@@ -659,25 +722,56 @@ export function SkillVersions(props: {
       {(backups.data?.bytes ?? 0) < BACKUPS_LARGE || (backups.data?.oldBytes ?? 0) === 0 ? null : (
         <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
           {gt`The backups of this skill take ${{ size: formatBytes(backups.data?.bytes ?? 0) }}.`}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={async () => {
-              const result = await prune({
-                environmentId: props.environmentId,
-                input: { name: props.name },
-              });
-              if (result._tag !== "Success") {
-                setError(
-                  thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`,
-                );
-              }
-              backups.refresh();
-            }}
-          >
+          <Button size="sm" variant="ghost" onClick={() => setPruning(true)}>
             {gt`Clear the old ones (${{ size: formatBytes(backups.data?.oldBytes ?? 0) }})`}
           </Button>
         </p>
+      )}
+      {!pruning || backups.data === undefined || backups.data === null ? null : (
+        <Dialog open onOpenChange={(open) => !open && setPruning(false)}>
+          <DialogPopup className="sm:max-w-[560px]">
+            <DialogHeader>
+              <DialogTitle>
+                <T>Clear the old backups?</T>
+              </DialogTitle>
+              <DialogDescription>
+                {gt`This removes the old backups, ${{ size: formatBytes(backups.data.oldBytes) }} in all: the copies Yunoo made of each folder before replacing it, with any change made by hand there before. They cannot be brought back.`}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogPanel>
+              <p className="text-sm text-muted-foreground">
+                <T>
+                  Each folder's original stays, and so does the version every folder has: "Go back"
+                  still works.
+                </T>
+              </p>
+            </DialogPanel>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setPruning(false)}>
+                <T>Back</T>
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={async () => {
+                  setPruning(false);
+                  const result = await prune({
+                    environmentId: props.environmentId,
+                    input: { name: props.name },
+                  });
+                  if (result._tag !== "Success") {
+                    setError(
+                      thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+                        gt`Could not save.`,
+                    );
+                  }
+                  backups.refresh();
+                }}
+              >
+                <T>Clear them</T>
+              </Button>
+            </DialogFooter>
+          </DialogPopup>
+        </Dialog>
       )}
       {replaced === null ? null : (
         <div
@@ -716,19 +810,16 @@ export function SkillVersions(props: {
           changed={changed}
           onClose={() => setComparing(null)}
           onKeep={async (row) => {
-            setError(null);
             const result = await planOf({
               environmentId: props.environmentId,
               input: { name: props.name, keep: row.version.path },
             });
             if (result._tag !== "Success") {
-              setError(
-                thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`,
-              );
-              return;
+              return thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`;
             }
             setComparing(null);
             setKeeping({ row, plan: result.value });
+            return null;
           }}
         />
       )}
@@ -743,35 +834,34 @@ export function SkillVersions(props: {
         />
       ) : merging === null ? null : (
         <MergeProposal
+          key={reading}
           environmentId={props.environmentId}
           draft={merging}
           bot={props.bots.get(merging.botId)}
           base={shownText}
           others={rows.length - 1}
+          versionNames={new Map(rows.map((row) => [row.version.path, row.name]))}
           onClose={() => setMerging(null)}
-          onKeep={async () => {
-            if (shownRow === undefined) return;
-            setError(null);
+          onKeep={async (draftToken) => {
+            if (shownRow === undefined) return null;
             const result = await planOf({
               environmentId: props.environmentId,
               input: {
                 name: props.name,
                 keep: shownRow.version.path,
                 from: { botId: merging.botId, id: merging.id },
+                draftToken,
               },
             });
             if (result._tag !== "Success") {
-              setError(
-                thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not read.`,
+              return keepProblem(
+                squashAtomCommandFailure(result),
+                props.bots.get(merging.botId)?.name ?? "",
               );
-              return;
             }
-            setKeeping({
-              // The proposal goes where the version the page reads is, under the bot's name.
-              row: { ...shownRow, name: props.bots.get(merging.botId)?.name ?? shownRow.name },
-              plan: result.value,
-              from: merging,
-            });
+            // The proposal goes where the version the page reads is.
+            setKeeping({ row: shownRow, plan: result.value, from: merging });
+            return null;
           }}
         />
       )}
@@ -785,23 +875,25 @@ export function SkillVersions(props: {
               ? undefined
               : { botId: keeping.from.botId, id: keeping.from.id }
           }
+          by={
+            keeping.from === undefined
+              ? undefined
+              : (props.bots.get(keeping.from.botId)?.name ?? "")
+          }
           rows={rows}
           environmentId={props.environmentId}
           onBack={() => {
             if (keeping.from === undefined) setComparing(keeping.row.version.path);
             setKeeping(null);
           }}
-          onDone={(result) => {
-            const from = keeping.from;
+          onReadAgain={() => {
             setKeeping(null);
-            // Kept: the proposal and its thread go.
-            if (from !== undefined) {
-              setMerging(null);
-              void discardDraft({
-                environmentId: props.environmentId,
-                input: { botId: from.botId, id: from.id },
-              });
-            }
+            setReading((count) => count + 1);
+          }}
+          onDone={(result) => {
+            // Every folder written, the server lets the proposal and its thread go.
+            if (keeping.from !== undefined) setMerging(null);
+            setKeeping(null);
             setReplaced(result.replaced.length);
             if (result.failed.length > 0) {
               setError(
