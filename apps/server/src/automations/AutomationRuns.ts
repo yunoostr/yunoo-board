@@ -1140,7 +1140,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   return AutomationRuns.of({
     runNow: Effect.fn("AutomationRuns.runNow")(function* (input, by) {
-      const automation = yield* automations.get(input);
+      const automation = yield* automations.find(input);
       if (!automation.enabled || automation.publishedVersion === null) {
         return yield* new AutomationPausedError({ id: input.id });
       }
@@ -1200,7 +1200,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }),
 
     publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode) {
-      const automation = yield* automations.get(input);
+      const automation = yield* automations.find(input);
       const problems = [
         ...serverProblems(automation.draft.graph, yield* workflowNames, mayRunCode),
         ...(yield* watchProblems(automation.draft.graph)),
@@ -1220,7 +1220,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }),
 
     delete: Effect.fn("AutomationRuns.delete")(function* (input) {
-      yield* automations.get(input);
+      yield* automations.find(input);
       const running = yield* unfinished(input.id);
       for (const runId of running) {
         yield* workflows

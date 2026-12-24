@@ -392,6 +392,21 @@ describe("an automation's request", () => {
       .not.toBeInTheDocument();
   });
 
+  it("says a linked request waits for its machine, not that it was handled", async () => {
+    seed();
+    store.connected = false;
+    store.offline = true;
+    store.items = [];
+    store.automations = [];
+    await using away = await render(<InboxPage />, { router: "/?env=env&item=VEL-40" });
+    await expect
+      .element(away.getByText("Mac is disconnected. This request opens once it reconnects."))
+      .toBeVisible();
+    await expect
+      .element(away.getByText("This request has already been handled."))
+      .not.toBeInTheDocument();
+  });
+
   it("stays on screen without choices when it expires, then is answered elsewhere", async () => {
     seed();
     store.connected = true;

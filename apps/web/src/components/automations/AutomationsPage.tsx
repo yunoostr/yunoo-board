@@ -3,6 +3,7 @@ import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automati
 import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT, useLocale } from "gt-react";
 import {
+  ChevronDownIcon,
   ClockIcon,
   CodeIcon,
   InboxIcon,
@@ -16,13 +17,16 @@ import { type ReactNode, useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
-import { useAutomations } from "~/state/automations";
+import { automationEnvironment, useAutomations } from "~/state/automations";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
-import { IssueGlyph, issueTrackerPresentation } from "../issue/issuePresentation";
+import { IssueGlyph } from "../issue/issuePresentation";
+import { servicePresentation } from "./automationStepText";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Checkbox } from "../ui/checkbox";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { WorkspaceBreadcrumbItem, WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
@@ -46,7 +50,7 @@ function TriggerIcon(props: {
 }) {
   const Icon =
     props.service !== undefined
-      ? issueTrackerPresentation(props.service).Icon
+      ? servicePresentation(props.service).Icon
       : props.trigger === "time" || props.trigger === "interval"
         ? ClockIcon
         : props.trigger === "manual"
@@ -82,7 +86,7 @@ function StepApps(props: {
   const named = props.services.length > 0;
   const apps: ReadonlyArray<readonly [string, string, ReactNode]> = [
     ...props.services.map((service): readonly [string, string, ReactNode] => {
-      const { providerName, Icon } = issueTrackerPresentation(service);
+      const { providerName, Icon } = servicePresentation(service);
       return [service, providerName, <Icon key={service} />];
     }),
     ...(named
@@ -145,7 +149,7 @@ function AutomationState(props: {
       <Button variant="outline" size="sm" onClick={props.onReconnect}>
         {service === undefined
           ? gt`Reconnect`
-          : gt`Reconnect ${{ service: issueTrackerPresentation(service).providerName }}`}
+          : gt`Reconnect ${{ service: servicePresentation(service).providerName }}`}
       </Button>
     );
   }
@@ -266,7 +270,7 @@ function useAutomationLine() {
         return warning(
           automation.triggerService === undefined
             ? gt`Cannot see what it watches: its account is disconnected`
-            : gt`${{ service: issueTrackerPresentation(automation.triggerService).providerName }} is disconnected`,
+            : gt`${{ service: servicePresentation(automation.triggerService).providerName }} is disconnected`,
         );
       case "unavailable":
         return warning(gt`Cannot see what it watches for now: the service is not answering`);
@@ -368,6 +372,45 @@ function MachineFilter(props: {
         </div>
       </PopoverPopup>
     </Popover>
+  );
+}
+
+/** "Create": an automation built by hand, on the machine chosen when there are several. */
+function CreateMenu(props: {
+  readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const create = useAtomCommand(automationEnvironment.create);
+  if (props.environments.length === 0) return null;
+  const build = async (environmentId: EnvironmentId) => {
+    const result = await create({ environmentId, input: { name: gt`New automation` } });
+    if (result._tag !== "Success") return;
+    void navigate({
+      to: "/automations/$environmentId/$automationId",
+      params: { environmentId, automationId: result.value.id },
+    });
+  };
+  return (
+    <Menu>
+      <MenuTrigger render={<Button />}>
+        <T>Create</T>
+        <ChevronDownIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        {props.environments.length === 1
+          ? props.environments.map((environment) => (
+              <MenuItem key={environment.id} onClick={() => void build(environment.id)}>
+                <T>Build it myself</T>
+              </MenuItem>
+            ))
+          : props.environments.map((environment) => (
+              <MenuItem key={environment.id} onClick={() => void build(environment.id)}>
+                {gt`Build it myself on ${{ machine: environment.label }}`}
+              </MenuItem>
+            ))}
+      </MenuPopup>
+    </Menu>
   );
 }
 
@@ -521,6 +564,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
               shown={machines}
               onChange={setMachines}
             />
+            <CreateMenu environments={environments.map((id) => ({ id, label: labelOf(id) }))} />
           </>
         }
       />

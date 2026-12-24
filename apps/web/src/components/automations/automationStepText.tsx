@@ -20,8 +20,20 @@ import {
 import type { ElementType } from "react";
 
 import { useProjects } from "~/state/entities";
+import { LinearIcon } from "../Icons";
 import { issueTrackerPresentation, IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+
+/** Linear's mark in its own violet, as the automations show the apps they use. */
+const LinearColorIcon = (props: { className?: string }) => (
+  <LinearIcon {...props} style={{ color: "#5e6ad2" }} />
+);
+
+/** A service's name and its logo, Linear's in colour like the other apps' marks. */
+export const servicePresentation = (kind: string) => {
+  const presentation = issueTrackerPresentation(kind);
+  return kind === "linear" ? { ...presentation, Icon: LinearColorIcon } : presentation;
+};
 
 /** What a card shows: its name, one line of what it does, and its logo or icon. */
 export interface StepText {
@@ -33,7 +45,7 @@ export interface StepText {
 }
 
 /** A setting as one line: its text, with what an earlier step gives in brackets. */
-const valueText = (value: AutomationValue | undefined) =>
+export const valueText = (value: AutomationValue | undefined) =>
   (value ?? [])
     .map((part) => (isAutomationTextPart(part) ? part.text : `[${part.ref.path.join(".")}]`))
     .join("")
@@ -66,7 +78,7 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
     projects.find((each) => each.id === project)?.title ?? project ?? "";
   const service = (project: string | undefined, kind: "issues" | "pullRequests") => {
     const found = project === undefined ? undefined : automation?.services?.[project]?.[kind];
-    return found === undefined || found === null ? null : issueTrackerPresentation(found);
+    return found === undefined || found === null ? null : servicePresentation(found);
   };
   const where = (project: string | undefined, kind: "issues" | "pullRequests") => {
     const presentation = service(project, kind);

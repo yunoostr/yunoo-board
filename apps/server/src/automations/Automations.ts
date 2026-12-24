@@ -54,6 +54,8 @@ export class Automations extends Context.Service<
   {
     readonly list: Effect.Effect<AutomationListResult, AutomationError>;
     readonly get: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
+    /** As `get`, without the services of its projects: for what only needs its graphs. */
+    readonly find: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
     readonly create: (input: AutomationCreateInput) => Effect.Effect<Automation, AutomationError>;
     /** Saves the draft made on `revision`. A graph the canvas cannot draw is refused. */
     readonly updateDraft: (
@@ -394,7 +396,7 @@ const make = Effect.gen(function* () {
       };
     }).pipe(Effect.withSpan("Automations.list")),
 
-    get: Effect.fn("Automations.get")(function* (input) {
+    find: Effect.fn("Automations.find")(function* (input) {
       yield* enabled;
       const automation = yield* read(input.id);
       if (Option.isNone(forge)) return automation;
@@ -410,6 +412,32 @@ const make = Effect.gen(function* () {
         { readonly issues: string | null; readonly pullRequests: string | null }
       > = {};
       for (const project of named) {
+        const found = yield* forge.value.issues
+          .servicesOf(project)
+          .pipe(Effect.orElseSucceed(() => null));
+        if (found !== null) services[project] = found;
+      }
+      return { ...automation, services };
+    }),
+
+    get: Effect.fn("Automations.get")(function* (input) {
+      yield* enabled;
+      const automation = yield* read(input.id);
+      if (Option.isNone(forge)) return automation;
+      const graph = automation.draft.graph;
+      const named = new Set(
+        [
+          graph.trigger !== null && "project" in graph.trigger ? graph.trigger.project : undefined,
+          ...graph.steps.map((step) => ("project" in step ? step.project : undefined)),
+        ].flatMap((project) => (typeof project === "string" && project !== "" ? [project] : [])),
+      );
+      // Every project's, so the editor offers each connected service; and those the draft names.
+      const services: Record<
+        string,
+        { readonly issues: string | null; readonly pullRequests: string | null }
+      > = { ...(yield* forge.value.issues.allServices.pipe(Effect.orElseSucceed(() => ({})))) };
+      for (const project of named) {
+        if (project in services) continue;
         const found = yield* forge.value.issues
           .servicesOf(project)
           .pipe(Effect.orElseSucceed(() => null));
