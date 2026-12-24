@@ -19,7 +19,7 @@ secret=FAKE-SECRET-7f3a91
 
 # The mounted folder may be readable by root only: the owner reads the scripts from a copy, as the
 # server hands them over in its arguments rather than from a file.
-mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/known.sh /work/worktree.sh /opt/trial/
+mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/worktree.sh /opt/trial/
 chmod 755 /opt/trial && chmod 644 /opt/trial/*
 id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
 id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
@@ -160,17 +160,24 @@ state() { (find $repo -printf '%p %m %U %s\n' | sort; su owner -s /bin/sh -c "gi
 copy=/var/lib/yunoo-bots/work/demo.git
 as_owner() { su owner -s /bin/sh -c "$1"; }
 # As the server does: the owner's refs and where it pushes (without credentials) on descriptor 5,
-# and on stdin a pack of what the copy doesn't have yet.
+# and on stdin a pack past what it sent last, keeping only objects the owner still has; when that
+# fails, everything once.
+send() {
+  as_owner "git -C $repo pack-objects --stdout --revs --thin --delta-base-offset -q </tmp/copy-revs | sudo -n -H -C 6 -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/copy.sh)\" yunoo-copy $copy 5</tmp/copy-input"
+}
 bring() {
   refs=$(as_owner "git -C $repo for-each-ref --format='%(objectname) %(refname)' refs/heads/ refs/tags/")
-  known=$(as_owner "sudo -n -H -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/known.sh)\" yunoo-known $copy")
-  present=$(printf '%s\n' $known | as_owner "git -C $repo cat-file --batch-check='%(objectname)' 2>/dev/null" | grep -E '^[0-9a-f]{40}$')
+  tips=$(printf '%s\n' $refs | grep -E '^[0-9a-f]{40}$')
+  present=$(cat /tmp/copy-sent 2>/dev/null | as_owner "git -C $repo cat-file --batch-check='%(objectname)'" | grep -xE '[0-9a-f]{40}')
   rm -f /tmp/copy-input /tmp/copy-revs
   printf "yunoo_refs='%s'\nyunoo_origin='%s'\n" "$refs" "https://example.invalid/demo.git" >/tmp/copy-input
-  chown owner /tmp/copy-input && chmod 600 /tmp/copy-input
-  (printf '%s\n' $refs | grep -E '^[0-9a-f]{40}$'; for sha in $present; do echo "^$sha"; done) >/tmp/copy-revs
-  chown owner /tmp/copy-revs
-  as_owner "git -C $repo pack-objects --stdout --revs --thin --delta-base-offset -q </tmp/copy-revs | sudo -n -H -C 6 -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/copy.sh)\" yunoo-copy $copy 5</tmp/copy-input"
+  (printf '%s\n' $tips; for sha in $present; do echo "^$sha"; done) >/tmp/copy-revs
+  chown owner /tmp/copy-input /tmp/copy-revs && chmod 600 /tmp/copy-input
+  if ! send; then
+    printf '%s\n' $tips >/tmp/copy-revs
+    send || return 1
+  fi
+  printf '%s\n' $tips >/tmp/copy-sent
 }
 in_copy() { su yunoo-bots -s /bin/sh -c "git -C $1"; }
 bring
@@ -182,12 +189,24 @@ check "the token is in no command line and not in sudo's log" "! grep -q FAKETOK
 as_owner "cd $repo && git -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m three"
 # The owner rewrites a branch: what the copy had of it is gone from the owner's repository.
 as_owner "cd $repo && git checkout -q feature && git -c user.name=o -c user.email=o@example.invalid commit -q --amend --allow-empty -m two-again && git checkout -q main"
-# From here, only the bots act: the owner's folder must not change.
-before=$(state)
 bring
 check "the next task brings the owner's new commits" "[ \"\$(in_copy '$copy rev-parse refs/remotes/owner/main')\" = \"\$(as_owner 'git -C $repo rev-parse main')\" ]"
 check "and a rewritten branch, sent again" "[ \"\$(in_copy '$copy rev-parse refs/remotes/owner/feature')\" = \"\$(as_owner 'git -C $repo rev-parse feature')\" ]"
+# Rewritten again and cleaned away on the owner's side: what was sent before is gone there.
+as_owner "cd $repo && git checkout -q feature && git -c user.name=o -c user.email=o@example.invalid commit -q --amend --allow-empty -m two-third && git checkout -q main && git reflog expire --expire=now --all && git gc -q --prune=now"
+check "a branch rewritten then cleaned away on the owner's side still updates" "bring && [ \"\$(in_copy '$copy rev-parse refs/remotes/owner/feature')\" = \"\$(as_owner 'git -C $repo rev-parse feature')\" ]"
+# foo becomes foo/bar, then the reverse; a tag of the bots' own stays.
+su yunoo-bots -s /bin/sh -c "git -C $copy tag bots-own refs/remotes/owner/main"
+as_owner "cd $repo && git branch foo && git tag v1"
+bring
+as_owner "cd $repo && git branch -m foo foo/bar"
+check "a branch renamed to a path under its old name comes through" "bring && in_copy '$copy rev-parse -q --verify refs/remotes/owner/foo/bar' >/dev/null"
+as_owner "cd $repo && git branch -m foo/bar foo && git tag -d v1 >/dev/null"
+check "and back, with the owner's deleted tag gone and the bots' own kept" "bring && in_copy '$copy rev-parse -q --verify refs/remotes/owner/foo' >/dev/null && ! in_copy '$copy rev-parse -q --verify refs/owner-tags/v1' >/dev/null && in_copy '$copy rev-parse -q --verify refs/tags/bots-own' >/dev/null"
 check "an update with nothing new goes through" "bring"
+# From here, only the bots act: the owner's folder must not change.
+before=$(state)
+bring
 su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/worktree.sh)\" yunoo-worktree $copy /var/lib/yunoo-bots/work/demo-tasks/t1 yunoo/t1 main"
 check "a task's worktree starts from the owner's branch" "in_copy '/var/lib/yunoo-bots/work/demo-tasks/t1 log --format=%s -1' | grep -qx three && [ ! -e /var/lib/yunoo-bots/work/demo-tasks/t1/.env ]"
 check "a worktree outside the bots' work folder is refused" "! su owner -s /bin/sh -c \"sudo -n -u yunoo-bots -- /bin/sh -c \\\"\\\$(cat /opt/trial/worktree.sh)\\\" yunoo-worktree $copy /tmp/elsewhere yunoo/t2 main\" 2>/dev/null"
@@ -242,5 +261,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 71 || echo 60)
+expected=$([ "$mode" = plain ] && echo 74 || echo 63)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

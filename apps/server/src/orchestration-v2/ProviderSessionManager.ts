@@ -1928,11 +1928,7 @@ export const layerWithOptions = (
                   if (Option.isSome(botAccount)) {
                     const closed = Option.isSome(closeExit) && Exit.isSuccess(closeExit.value);
                     if (closed) botAccount.value.release(input.providerSessionId);
-                    else {
-                      for (const threadId of entry.attachedThreadIds) {
-                        yield* botAccount.value.kill(threadId);
-                      }
-                    }
+                    else yield* botAccount.value.killSession(input.providerSessionId);
                   }
                   const records = {
                     entry,

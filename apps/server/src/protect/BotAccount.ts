@@ -21,7 +21,6 @@ import {
   BOT_INPUT_FD,
   BOT_LAUNCH_SCRIPT,
   BOT_COPY_SCRIPT,
-  BOT_KNOWN_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
@@ -111,6 +110,8 @@ export class BotAccount extends Context.Service<
     readonly stop: (unit: string) => Effect.Effect<boolean>;
     /** Kills the thread's run under the bots' account. False when it has none. */
     readonly kill: (threadId: string) => Effect.Effect<boolean>;
+    /** Kills what a session started under the bots' account, and nothing another session runs. */
+    readonly killSession: (providerSessionId: string) => Effect.Effect<void>;
     /**
      * The bots' copy of a repository of the owner's, made the first time and brought up to date
      * after: its branches and tags only, handed over as a bundle. Returns the copy's path.
@@ -186,6 +187,8 @@ export const withoutCredentials = (url: string) => {
     const parsed = new URL(url);
     parsed.username = "";
     parsed.password = "";
+    parsed.search = "";
+    parsed.hash = "";
     return parsed.toString();
   } catch {
     return "";
@@ -314,6 +317,8 @@ export const make = Effect.gen(function* () {
   };
   const runs = new Map<string, ProtectState>();
   const runByThread = new Map<string, string>();
+  // The runs each session started, so a session's end never reaches another session's runs.
+  const runsBySession = new Map<string, Set<string>>();
 
   const stop = Effect.fn("BotAccount.stop")(function* (unit: string) {
     const state = runs.get(unit);
@@ -384,7 +389,10 @@ export const make = Effect.gen(function* () {
           sessionByThread.delete(thread);
         }
       }
-      if (threadId === undefined) accountBySession.delete(session);
+      if (threadId === undefined) {
+        accountBySession.delete(session);
+        runsBySession.delete(session);
+      }
     },
     isOn: readState.pipe(
       Effect.map(Option.isSome),
@@ -396,6 +404,10 @@ export const make = Effect.gen(function* () {
       const unit = `${prefix}${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
       runs.set(unit, state);
       runByThread.set(threadId, unit);
+      const session = sessionByThread.get(threadId);
+      if (session !== undefined) {
+        runsBySession.set(session, new Set([...(runsBySession.get(session) ?? []), unit]));
+      }
       const source = env ?? hostEnvironment;
       // The variables Yunoo set or changed for the agent, and locale and terminal ones; their
       // values go on a descriptor, never in arguments. The agent gets nothing else.
@@ -471,66 +483,86 @@ export const make = Effect.gen(function* () {
         );
       }
       const origin = yield* asOwner(["remote", "get-url", "origin"]);
-      // What the copy has already: only the objects past it travel, all of them after a rewrite.
-      const known = yield* asAccount(state.value, BOT_KNOWN_SCRIPT, [copy]);
-      const knownShas = Option.isSome(known) ? known.value.stdout.split(/\s+/).filter(Boolean) : [];
-      const present =
-        knownShas.length === 0
-          ? []
-          : yield* asOwner(["cat-file", "--batch-check=%(objectname)"], knownShas.join("\n")).pipe(
-              Effect.map((result) =>
-                Option.isSome(result) ? result.value.stdout.split(/\s+/).filter(isSha) : [],
-              ),
-            );
+      const pushTo =
+        Option.isSome(origin) && origin.value.code === 0 ? origin.value.stdout.trim() : "";
+      const pushToSafe = withoutCredentials(pushTo);
+      if (pushToSafe !== pushTo && pushTo !== "") {
+        yield* Effect.logWarning(
+          "A push address held a credential or parameters; the bots' copy gets it without them.",
+          { repository },
+        );
+      }
       const tips = refs.value.stdout
         .split("\n")
         .map((line) => line.split(" ")[0] ?? "")
         .filter(isSha);
-      const revisions = [...tips, ...present.map((sha) => `^${sha}`)].join("\n") + "\n";
-      const input = botInput({}, []).concat(
-        `yunoo_refs=${shellQuote(refs.value.stdout.trim())}\n`,
-        `yunoo_origin=${shellQuote(
-          Option.isSome(origin) && origin.value.code === 0
-            ? withoutCredentials(origin.value.stdout.trim())
-            : "",
-        )}\n`,
+      // What Yunoo sent last, never what the copy says: only objects the owner still has count.
+      const sentFile = path.join(stateDir, "bot-copies", `${path.basename(copy)}.sent`);
+      const sent = yield* fs.readFileString(sentFile).pipe(
+        Effect.map((text) => text.split("\n").filter(isSha)),
+        Effect.orElseSucceed((): ReadonlyArray<string> => []),
       );
-      const code = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const pack = ChildProcess.make(
-            "git",
-            [
-              "-C",
-              repository,
-              "pack-objects",
-              "--stdout",
-              "--revs",
-              "--thin",
-              "--delta-base-offset",
-              "-q",
-            ],
-            { stdin: Stream.make(new TextEncoder().encode(revisions)), detached: false },
-          );
-          const receive = ChildProcess.make(
-            "sudo",
-            asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy]),
-            {
-              additionalFds: {
-                [`fd${BOT_INPUT_FD}` as const]: {
-                  type: "input" as const,
-                  stream: Stream.make(new TextEncoder().encode(input)),
+      const present =
+        sent.length === 0
+          ? []
+          : yield* asOwner(
+              ["cat-file", "--batch-check=%(objectname)"],
+              sent.join("\n") + "\n",
+            ).pipe(
+              Effect.map((result) =>
+                Option.isSome(result)
+                  ? result.value.stdout.split("\n").filter((line) => isSha(line.trim()))
+                  : [],
+              ),
+            );
+      const input = `yunoo_refs=${shellQuote(refs.value.stdout.trim())}\nyunoo_origin=${shellQuote(pushToSafe)}\n`;
+      const send = (known: ReadonlyArray<string>) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const revisions = [...tips, ...known.map((sha) => `^${sha}`)].join("\n") + "\n";
+            const pack = ChildProcess.make(
+              "git",
+              [
+                "-C",
+                repository,
+                "pack-objects",
+                "--stdout",
+                "--revs",
+                "--thin",
+                "--delta-base-offset",
+                "-q",
+              ],
+              { stdin: Stream.make(new TextEncoder().encode(revisions)), detached: false },
+            );
+            const receive = ChildProcess.make(
+              "sudo",
+              asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy]),
+              {
+                additionalFds: {
+                  [`fd${BOT_INPUT_FD}` as const]: {
+                    type: "input" as const,
+                    stream: Stream.make(new TextEncoder().encode(input)),
+                  },
                 },
+                detached: false,
               },
-              detached: false,
-            },
-          );
-          const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
-          return yield* handle.exitCode;
-        }),
-      ).pipe(Effect.option);
-      if (Option.isNone(code) || code.value !== 0) {
-        return yield* failed("could not be brought up to date");
+            );
+            const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
+            return yield* handle.exitCode;
+          }),
+        ).pipe(
+          // Scoped: a send past its time ends with its processes.
+          Effect.timeout("15 minutes"),
+          Effect.option,
+          Effect.map((code) => Option.isSome(code) && code.value === 0),
+        );
+      // A copy that lost what Yunoo sent before (damaged, refs removed) gets everything once.
+      const done = (yield* send(present)) || (present.length > 0 && (yield* send([])));
+      if (!done) {
+        return yield* failed("could not be brought up to date in time, or at all");
       }
+      yield* fs.makeDirectory(path.dirname(sentFile), { recursive: true }).pipe(Effect.ignore);
+      yield* fs.writeFileString(sentFile, `${tips.join("\n")}\n`).pipe(Effect.ignore);
       return copy;
     }),
     addWorktree: Effect.fn("BotAccount.addWorktree")(function* ({ copy, path: at, branch, base }) {
@@ -585,6 +617,11 @@ export const make = Effect.gen(function* () {
         return yield* new BotAccountError({ reason: `${file} isn't UTF-8 text.` });
       }
       return result.value.stdout;
+    }),
+    killSession: Effect.fn("BotAccount.killSession")(function* (session) {
+      const units = runsBySession.get(session) ?? new Set<string>();
+      runsBySession.delete(session);
+      for (const unit of units) yield* stop(unit);
     }),
     kill: Effect.fn("BotAccount.kill")(function* (threadId) {
       const unit = runByThread.get(threadId);

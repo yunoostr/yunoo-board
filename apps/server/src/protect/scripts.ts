@@ -114,10 +114,9 @@ exit 0
 `;
 
 /**
- * As the bots' account, one update at a time per copy: `$1` the bots' copy of a repository under
- * BOTS_WORK. Stdin carries a pack of the owner's objects the copy lacks; BOT_INPUT_FD carries
- * `yunoo_refs`, the owner's branches and tags (`<sha> <ref>` lines), and `yunoo_origin`, where
- * the copy pushes. The owner's branches land in `owner/*` only, never as the copy's branches.
+ * As the bots' account, one at a time per copy `$1`: stdin is a pack, BOT_INPUT_FD `yunoo_refs`
+ * (`<sha> <ref>` lines) and `yunoo_origin` (empty: none). Branches land in `owner/*`, tags in
+ * `owner-tags/*`, apart from the bots' own; those no longer listed go first.
  */
 export const BOT_COPY_SCRIPT = `umask 077
 copy="$1"
@@ -128,35 +127,42 @@ if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
   eval "$(cat <&${BOT_INPUT_FD})"
   exec ${BOT_INPUT_FD}<&-
 fi
-exec 8>"$copy.lock" && flock 8 || exit 1
+exec 8>"$copy.lock" || exit 1
+flock -w 60 8 || { echo "Another update of this copy is still running." >&2; exit 1; }
 [ -d "$copy" ] || git init -q --bare "$copy" || exit 1
 git -C "$copy" index-pack --stdin --fix-thin >/dev/null || exit 1
-listed=""
+targets=""
 while read -r sha ref; do
   case "$ref" in
-    refs/heads/*) target="refs/remotes/owner/\${ref#refs/heads/}" ;;
-    refs/tags/*) target="$ref" ;;
-    *) continue ;;
+    refs/heads/*) targets="$targets refs/remotes/owner/\${ref#refs/heads/}" ;;
+    refs/tags/*) targets="$targets refs/owner-tags/\${ref#refs/tags/}" ;;
   esac
-  git -C "$copy" update-ref "$target" "$sha" || exit 1
-  listed="$listed $target"
 done <<EOF
 $yunoo_refs
 EOF
-# A branch the owner deleted goes from owner/* too.
-git -C "$copy" for-each-ref --format="%(refname)" refs/remotes/owner/ | while read -r ref; do
-  case " $listed " in *" $ref "*) ;; *) git -C "$copy" update-ref -d "$ref" ;; esac
-done
+# Refs the owner no longer has go before any is written: a branch renamed to a path under its
+# old name (or the reverse) would collide.
+git -C "$copy" for-each-ref --format="%(refname)" refs/remotes/owner/ refs/owner-tags/ |
+  while read -r ref; do
+    case " $targets " in *" $ref "*) ;; *) git -C "$copy" update-ref -d "$ref" ;; esac
+  done
+while read -r sha ref; do
+  case "$ref" in
+    refs/heads/*) target="refs/remotes/owner/\${ref#refs/heads/}" ;;
+    refs/tags/*) target="refs/owner-tags/\${ref#refs/tags/}" ;;
+    *) continue ;;
+  esac
+  git -C "$copy" update-ref "$target" "$sha" || exit 1
+done <<EOF
+$yunoo_refs
+EOF
 if [ -n "$yunoo_origin" ]; then
   git -C "$copy" remote set-url origin "$yunoo_origin" 2>/dev/null ||
     git -C "$copy" remote add origin "$yunoo_origin" || exit 1
+else
+  git -C "$copy" remote remove origin 2>/dev/null
 fi
 exit 0
-`;
-
-/** As the bots' account: what the copy `$1` has of the owner's already, one sha a line. */
-export const BOT_KNOWN_SCRIPT = `[ -d "$1" ] || exit 0
-exec git -C "$1" for-each-ref --format="%(objectname)" refs/remotes/owner/ refs/tags/
 `;
 
 /**
@@ -224,20 +230,30 @@ fail() {
 if [ "$action" = count ]; then
   [ -d "$home/work" ] || exit 0
   uid=$(stat -c %u "$home") && gid=$(stat -c %g "$home") || exit 1
-  as_bots() { setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"; }
+  # Only the bots' id, never root's or another account's, even when the account is gone.
+  holder=$(getent passwd "$uid" | cut -d: -f1)
+  if [ "$uid" = 0 ] || { [ -n "$holder" ] && [ "$holder" != "$account" ]; }; then
+    fail "$home belongs to another account; nothing was counted."
+  fi
+  as_bots() {
+    setsid setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"
+  }
   for copy in "$home/work"/*.git; do
     [ -f "$copy/HEAD" ] || continue
     commits=$(as_bots git -C "$copy" log --branches --not --remotes --oneline 2>/dev/null | wc -l)
     stashes=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null | wc -l)
     loose=0
     changed=0
-    for tree in $(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'); do
-      [ "$tree" = "$copy" ] && continue
+    trees=$(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+    while IFS= read -r tree; do
+      [ -z "$tree" ] || [ "$tree" = "$copy" ] && continue
       count=$(as_bots git -C "$tree" log HEAD --not --branches --remotes --oneline 2>/dev/null | wc -l)
       loose=$((loose + count))
       count=$(as_bots git -C "$tree" status --porcelain 2>/dev/null | wc -l)
       changed=$((changed + count))
-    done
+    done <<EOF
+$trees
+EOF
     if [ $((commits + loose + changed + stashes)) -gt 0 ]; then
       name=$(printf '%s' "\${copy##*/}" | tr -d '\\000-\\037\\177')
       printf 'unpushed=%s\\t%s\\t%s\\t%s\\t%s\\n' "$name" "$commits" "$loose" "$changed" "$stashes"

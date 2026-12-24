@@ -226,12 +226,16 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
 - **The bots' copies** ([`scripts.ts`](../../apps/server/src/protect/scripts.ts),
   `BotAccount.refreshCopy`): the owner's project folder stays where it is, untouched. The bots
   work on a copy of its repository of their own, in `/var/lib/yunoo-bots/work`, keyed by the
-  project's id. Yunoo streams the objects the copy lacks (`git pack-objects`, owner side, into
+  project's id. Yunoo streams the objects past what it sent last time, as it noted itself, never
+  as the copy says, keeping only those the owner still has, and sends everything once when that
+  fails (`git pack-objects`, owner side, into
   `git index-pack`, bots' side), so a first copy of a large repository takes a while (Yunoo's:
   1.25 GB in about 16 seconds to pack) and an update without news almost nothing. The owner's
   branches and tags and the push address, with any credential taken out, come on the launch's
-  input descriptor, never in arguments. They land in `owner/*` only, never as the copy's own
-  branches, and the copy tracks `origin`, so a bot's push counts as pushed. Never sent: untracked
+  input descriptor, never in arguments. A user name, password, parameters or fragment are taken
+  out of the address; a token written in its path is not recognized, so it isn't protected. The
+  branches land in `owner/*` and the tags in `owner-tags/*`, apart from the bots' own, those the
+  owner no longer has going first. The copy tracks `origin`, so a bot's push counts as pushed. Never sent: untracked
   files, the stash, a submodule's contents (the copy keeps its pointer), Git LFS files (their
   pointers come, not the files). A partial clone is refused with what to fetch. A task's worktree
   starts from the owner's branch. The bots never write in the owner's `.git`, and git's refusal
