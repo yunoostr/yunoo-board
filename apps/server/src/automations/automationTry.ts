@@ -23,8 +23,10 @@ import {
   addressOf,
   decide,
   filterMismatch,
+  itemOf,
   jsonOfDetail,
   lookup,
+  nameOf,
   resolve,
   textOf,
 } from "./automationWorkflow.ts";
@@ -99,7 +101,7 @@ const tryStep = Effect.fnUntraced(function* (
   const step = each.id;
   switch (each.type) {
     case "condition": {
-      const branch = yield* decide(each, results);
+      const branch = yield* Effect.mapError(decide(each, results), (error) => error.reason);
       return { shown: { step, outcome: "decided", branch }, result: branch };
     }
     case "wait":
@@ -302,24 +304,7 @@ export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | 
 
 /** The items a try shows to choose from, as people name them. */
 const listedItems = (items: ReadonlyArray<typeof Fired.Type>) =>
-  items.flatMap((item) => {
-    const name = nameOf(item);
-    const url = item["url"];
-    const title = item["title"];
-    return name === null || typeof url !== "string"
-      ? []
-      : [{ name, url, title: typeof title === "string" ? title : "" }];
-  });
-
-const nameOf = (item: typeof Fired.Type) => {
-  const key = item["displayKey"];
-  if (typeof key === "string") return key;
-  const repository = item["repository"];
-  const number = item["number"];
-  return typeof repository === "string" && typeof number === "number"
-    ? `${repository}#${number}`
-    : null;
-};
+  items.flatMap((item) => itemOf(item) ?? []);
 
 /** Walks `graph` from its trigger on `fired`, as a run would, writing nothing. */
 export const tryGraph = Effect.fnUntraced(function* (

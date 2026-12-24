@@ -79,6 +79,25 @@ export const WorkflowRun = Schema.Struct({
 });
 export type WorkflowRun = typeof WorkflowRun.Type;
 
+/**
+ * Why a step failed, as data: a client says it in its own language and offers what to do about it.
+ * Only a step that knows gives one.
+ */
+export const WorkflowStepFailure = Schema.Struct({
+  /** Such as `disconnected` or `missingItem`. Read as text: a newer server may add one. */
+  code: Schema.String,
+  /** The tracker, the host or the app, by kind: `linear`, `github`. */
+  service: Schema.optional(Schema.String),
+  account: Schema.optional(Schema.String),
+  /** The project the step works in. */
+  project: Schema.optional(Schema.String),
+  /** What is missing or does not fit: the name of a state, of a workflow, the text of a value. */
+  name: Schema.optional(Schema.String),
+  /** The text the step was going to write. */
+  writes: Schema.optional(Schema.String),
+});
+export type WorkflowStepFailure = typeof WorkflowStepFailure.Type;
+
 export const WorkflowStep = Schema.Struct({
   name: Schema.String,
   // A sleep's `detail` is when it wakes, as an ISO time. A `queue` step waits for a place in a pool.
@@ -86,6 +105,8 @@ export const WorkflowStep = Schema.Struct({
   status: Schema.Literals(["running", "completed", "failed"]),
   attempts: Schema.Number,
   detail: Schema.NullOr(Schema.String),
+  /** With `failed`, why, for a step that says it as data. */
+  failure: Schema.optional(WorkflowStepFailure),
   /** The thread an agent step ran in. */
   threadId: Schema.NullOr(Schema.String),
   /** The linked environment that thread is in; null when it is this one. */

@@ -26,12 +26,14 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as WebhookRoute from "../scheduledTasks/webhookRoute.ts";
-import { withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
+import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -189,6 +191,12 @@ const history = Effect.fnUntraced(function* (id: AutomationId) {
   return (yield* runs.events({ id })).events.map(({ kind, count }) => ({ kind, count }));
 });
 
+/** Why its starts did not happen, as the app reads it. */
+const causes = Effect.fnUntraced(function* (id: AutomationId) {
+  const runs = yield* AutomationRuns.AutomationRuns;
+  return (yield* runs.events({ id })).events.map(({ about }) => about);
+});
+
 /** A screen that waits for a call: once this returns, it listens. */
 const listen = Effect.fnUntraced(function* (id: AutomationId) {
   const hooks = yield* AutomationHooks.AutomationHooks;
@@ -260,6 +268,34 @@ const redraft = Effect.fnUntraced(function* (id: AutomationId, trigger: Trigger)
 });
 
 describe("AutomationHooks", () => {
+  it.effect("a call on screen or kept shows no other secret, and a run reads what came", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      const secrets = KnownSecrets.layer.pipe(
+        Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({})),
+        Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+      );
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const other = (yield* hooks.address({ id: yield* live() })).path.split("/").at(-1) ?? "";
+        const id = yield* live();
+        const screen = yield* listen(id);
+        const sent = { body: `{"note":"${other}"}`, headers: { "x-note": other } };
+        assert.strictEqual(yield* send(id, sent), "accepted");
+        const shown = (yield* Fiber.join(screen)).at(-1);
+        assert.strictEqual(shown?.kind, "received");
+        const callId = shown?.kind === "received" ? (shown.callId ?? "") : "";
+        yield* hooks.keepExample({ id, callId });
+        const kept = yield* (yield* AutomationRuns.AutomationRuns).examples({ id });
+        for (const told of [JSON.stringify(shown), JSON.stringify(kept)]) {
+          assert.include(told, WITHHELD);
+          assert.notInclude(told, other);
+        }
+        assert.deepStrictEqual(started[0]?.call.body, { note: other });
+      }).pipe(Effect.provide(server().pipe(Layer.provide(secrets))));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("starts a run on what a call says, with its secrets nowhere but in their table", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
@@ -639,7 +675,7 @@ describe("AutomationHooks", () => {
         `;
         for (let hour = 0; hour < 60; hour++) {
           yield* TestClock.adjust("61 minutes");
-          yield* runs.noteCall(id, "refused", "The signature of the call is missing or wrong.");
+          yield* runs.noteCall(id, "refused", "Wrong signature.", "badSignature");
         }
         const kept = yield* history(id);
         assert.lengthOf(kept, 51);
@@ -657,6 +693,7 @@ describe("AutomationHooks", () => {
         assert.lengthOf(started, 20);
         const paused = (yield* runs.events({ id })).events.find(({ kind }) => kind === "cancelled");
         assert.include(paused?.reason, "Calls that come meanwhile wait");
+        assert.deepStrictEqual(paused?.about, { code: "tooManyStarts", count: 20 });
         const screen = yield* listen(id);
         for (let count = 21; count < 31; count++) {
           assert.strictEqual(yield* send(id, numbered(count)), "accepted");
@@ -688,6 +725,7 @@ describe("AutomationHooks", () => {
         assert.strictEqual(yield* send(id, numbered(21)), "accepted");
         assert.lengthOf(started, 20);
         yield* runs.setEnabled({ id, enabled: true, held: "drop" });
+        assert.deepInclude(yield* causes(id), { code: "dropped", count: 2 });
         yield* runs.sweep;
         assert.lengthOf(started, 20);
         assert.strictEqual(yield* send(id, numbered(22)), "accepted");
@@ -737,6 +775,7 @@ describe("AutomationHooks", () => {
           assert.deepInclude(yield* heard(screen), { outcome: "queueFull" });
           assert.deepStrictEqual(yield* heldStarts, [200]);
           assert.deepInclude(yield* history(id), { kind: "refused", count: 1 });
+          assert.deepInclude(yield* causes(id), { code: "heldFull" });
           // One kept already is said again to be, however full it is.
           assert.strictEqual(yield* send(id, numbered(21)), "duplicate");
           yield* sql`DELETE FROM automation_held_starts WHERE start_key LIKE 'kept-%'`;

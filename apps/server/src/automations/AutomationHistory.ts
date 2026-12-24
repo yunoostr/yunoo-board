@@ -1,0 +1,342 @@
+// What an automation did: its runs and the starts that did not happen, latest first, a page at a
+// time, and the version each run was made of. All of it is data; the app writes the sentences.
+import {
+  AutomationEventAbout,
+  AutomationGraph,
+  type AutomationHistoryEntry,
+  type AutomationHistoryInput,
+  type AutomationHistoryResult,
+  type AutomationRunDid,
+  AutomationRunError,
+  type AutomationRunGetInput,
+  AutomationRunInput,
+  type AutomationRunSource,
+  AutomationStorageError,
+  type AutomationTryItem,
+  WorkflowIssueAddress,
+  WorkflowPullRequestAddress,
+  WorkflowReferenceKind,
+  WorkflowStepFailure,
+} from "@yunoo/contracts";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
+
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import * as Workflows from "../workflows/Workflows.ts";
+import * as Automations from "./Automations.ts";
+import { CALL_EVENTS, EVENTS_KEPT } from "./AutomationRuns.ts";
+import { itemOf } from "./automationWorkflow.ts";
+
+type HistoryError = Automations.AutomationError;
+
+export class AutomationHistory extends Context.Service<
+  AutomationHistory,
+  {
+    readonly page: (
+      input: AutomationHistoryInput,
+    ) => Effect.Effect<AutomationHistoryResult, HistoryError>;
+    readonly run: (
+      input: AutomationRunGetInput,
+    ) => Effect.Effect<AutomationRunSource, HistoryError | AutomationRunError>;
+  }
+>()("yunoo/automations/AutomationHistory") {}
+
+const PAGE = 20;
+
+const Fired = Schema.Record(Schema.String, Schema.Json);
+const isRunInput = Schema.is(AutomationRunInput);
+const isFired = Schema.is(Fired);
+const firedOf = (input: Schema.Json | null) =>
+  isRunInput(input) ? input.trigger : isFired(input) ? input : null;
+
+const RunRow = Schema.Struct({
+  runId: Schema.String,
+  version: Schema.Number,
+  status: Schema.String,
+  detail: Schema.NullOr(Schema.String),
+  input: Schema.NullOr(Schema.fromJsonString(Schema.Json)),
+  startedAt: Schema.String,
+  endedAt: Schema.NullOr(Schema.String),
+});
+const decodeRuns = Schema.decodeUnknownEffect(Schema.Array(RunRow));
+const EventRow = Schema.Struct({
+  id: Schema.String,
+  kind: Schema.String,
+  reason: Schema.String,
+  about: Schema.NullOr(Schema.fromJsonString(AutomationEventAbout)),
+  firstAt: Schema.String,
+  lastAt: Schema.String,
+  count: Schema.Number,
+});
+const decodeEvents = Schema.decodeUnknownEffect(Schema.Array(EventRow));
+const StepRow = Schema.Struct({
+  runId: Schema.String,
+  name: Schema.String,
+  status: Schema.String,
+  attempts: Schema.Number,
+  detail: Schema.NullOr(Schema.String),
+  failure: Schema.NullOr(Schema.fromJsonString(WorkflowStepFailure)),
+  /** It had nothing to write, so it wrote nothing. */
+  empty: Schema.Number,
+});
+const decodeSteps = Schema.decodeUnknownEffect(Schema.Array(StepRow));
+const TouchedRow = Schema.Struct({
+  runId: Schema.String,
+  kind: Schema.String,
+  address: Schema.fromJsonString(Schema.Json),
+  title: Schema.String,
+  url: Schema.String,
+  steps: Schema.fromJsonString(Schema.Array(Schema.String)),
+});
+const decodeTouched = Schema.decodeUnknownEffect(Schema.Array(TouchedRow));
+const VersionRow = Schema.Struct({
+  version: Schema.Number,
+  graph: Schema.fromJsonString(AutomationGraph),
+});
+const decodeVersions = Schema.decodeUnknownEffect(Schema.Array(VersionRow));
+const RunSourceRow = Schema.Struct({
+  version: Schema.Number,
+  graph: Schema.fromJsonString(AutomationGraph),
+  input: Schema.NullOr(Schema.fromJsonString(Schema.Json)),
+});
+const decodeSource = Schema.decodeUnknownEffect(Schema.Array(RunSourceRow));
+
+const asIssueAddress = Schema.decodeUnknownOption(WorkflowIssueAddress);
+const asPullRequestAddress = Schema.decodeUnknownOption(WorkflowPullRequestAddress);
+
+/** An issue or a pull request a step touched, as people name it. */
+const touchedItem = (row: typeof TouchedRow.Type): AutomationTryItem | null => {
+  const name =
+    row.kind === WorkflowReferenceKind.issue
+      ? Option.map(asIssueAddress(row.address), ({ scope, key }) =>
+          /^\d+$/.test(key) ? `${scope}#${key}` : key,
+        )
+      : row.kind === WorkflowReferenceKind.pullRequest
+        ? Option.map(
+            asPullRequestAddress(row.address),
+            ({ repository, number }) => `${repository}#${number}`,
+          )
+        : Option.none();
+  return Option.isNone(name) ? null : { name: name.value, title: row.title, url: row.url };
+};
+
+/** The step of the graph an engine's step belongs to: `ask/open` is a part of `ask`. */
+const graphStepOf = (name: string) => name.split("/", 1)[0] ?? name;
+
+const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
+  new AutomationStorageError({ operation: "read", cause });
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const automations = yield* Automations.Automations;
+  const workflows = yield* Workflows.Workflows;
+  const secrets = yield* KnownSecrets.mask;
+
+  /** The steps `runs` finished, grouped by kind, and the one each is on or stopped on. */
+  const toldRuns = Effect.fn("AutomationHistory.toldRuns")(function* (
+    id: AutomationHistoryInput["id"],
+    runs: ReadonlyArray<typeof RunRow.Type>,
+  ) {
+    if (runs.length === 0) return [];
+    const mask = yield* secrets;
+    const ids = runs.map((run) => run.runId);
+    const steps = yield* sql`
+      SELECT run_id AS "runId", name, status, attempts, detail, failure_json AS "failure",
+        COALESCE(json_extract(result_json, '$.empty') = 1, 0) AS "empty"
+      FROM workflow_steps WHERE run_id IN ${sql.in(ids)} ORDER BY started_at, rowid
+    `.pipe(Effect.flatMap(decodeSteps));
+    const touched = yield* sql`
+      SELECT run_id AS "runId", kind, address_json AS "address", title, url, steps_json AS "steps"
+      FROM workflow_run_references
+      WHERE run_id IN ${sql.in(ids)} AND url IS NOT NULL
+        AND kind IN ${sql.in([WorkflowReferenceKind.issue, WorkflowReferenceKind.pullRequest])}
+    `.pipe(Effect.flatMap(decodeTouched));
+    const versions = yield* sql`
+      SELECT version, graph_json AS "graph" FROM automation_versions
+      WHERE automation_id = ${id} AND version IN ${sql.in([...new Set(runs.map((run) => run.version))])}
+    `.pipe(Effect.flatMap(decodeVersions));
+    const graphs = new Map(versions.map((row) => [row.version, row.graph]));
+
+    return yield* Effect.forEach(runs, (run) =>
+      Effect.gen(function* () {
+        const graph = graphs.get(run.version);
+        const own = steps.filter((step) => step.runId === run.runId);
+        const did: Array<AutomationRunDid> = [];
+        for (const { name, status, empty } of own) {
+          const step = graph?.steps.find((each) => each.id === name);
+          if (step === undefined || status !== "completed") continue;
+          const type = step.type === "unsupported" ? step.original.type : step.type;
+          const action =
+            step.type === "issue" || step.type === "pullRequest" ? step.action : undefined;
+          if (action !== undefined && empty === 1) continue;
+          const on = touched.find((row) => row.runId === run.runId && row.steps.includes(name));
+          const touchedOne = on === undefined ? null : touchedItem(on);
+          const item = touchedOne === null ? null : KnownSecrets.maskedItem(mask, touchedOne);
+          const at = did.findIndex((each) => each.type === type && each.action === action);
+          const before = did[at];
+          if (before === undefined) {
+            did.push({
+              step: name,
+              type,
+              ...(action === undefined ? {} : { action }),
+              count: 1,
+              ...(item === null ? {} : { item }),
+            });
+            continue;
+          }
+          const { item: first, ...rest } = before;
+          did[at] = {
+            ...rest,
+            count: before.count + 1,
+            ...(first !== undefined && first.url === item?.url ? { item: first } : {}),
+          };
+        }
+        const failed =
+          run.status === "paused" ? own.findLast((step) => step.status === "failed") : undefined;
+        const current = own.findLast((step) => step.status === "running");
+        const going = run.endedAt === null && run.status !== "paused";
+        const fired = firedOf(run.input);
+        const item = fired === null ? null : itemOf(fired);
+        const resumesAt =
+          run.status === "paused"
+            ? yield* workflows.get(run.runId).pipe(
+                Effect.map((detail) => detail.run.resumesAt),
+                // Ended or gone since the page was read.
+                Effect.orElseSucceed(() => null),
+              )
+            : null;
+        const failure = failed?.failure ?? null;
+        return {
+          kind: "run",
+          runId: run.runId,
+          version: run.version,
+          status: run.status,
+          startedAt: run.startedAt,
+          endedAt: run.endedAt,
+          resumesAt,
+          ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
+          did,
+          ...(going && current !== undefined ? { at: graphStepOf(current.name) } : {}),
+          ...(failed === undefined
+            ? {}
+            : {
+                failed: {
+                  step: graphStepOf(failed.name),
+                  tries: Math.max(1, failed.attempts),
+                  ...(failure === null
+                    ? {}
+                    : { failure: KnownSecrets.maskedFailure(mask, failure) }),
+                },
+              }),
+          detail: run.detail === null ? null : mask.text(run.detail),
+        } satisfies AutomationHistoryEntry;
+      }),
+    );
+  });
+
+  const page = Effect.fn("AutomationHistory.page")(function* (input: AutomationHistoryInput) {
+    yield* automations.find(input);
+    const limit = input.limit ?? PAGE;
+    const cut = input.before?.indexOf(" ") ?? -1;
+    const at = cut < 0 ? null : (input.before?.slice(0, cut) ?? null);
+    const key = cut < 0 ? "" : (input.before?.slice(cut + 1) ?? "");
+    const name = Automations.workflowName(input.id);
+    // One more than asked of each, so a page knows whether another follows.
+    const runs = yield* sql`
+      SELECT run_id AS "runId", version, status, detail, input_json AS "input",
+        started_at AS "startedAt", ended_at AS "endedAt"
+      FROM workflow_runs
+      WHERE workflow = ${name}
+        ${at === null ? sql`` : sql`AND started_at <= ${at} AND (started_at < ${at} OR 'run:' || run_id < ${key})`}
+      ORDER BY started_at DESC, run_id DESC LIMIT ${limit + 1}
+    `.pipe(Effect.flatMap(decodeRuns), Effect.mapError(readFailed));
+    const events = yield* sql`
+      SELECT CAST(event_id AS TEXT) AS "id", kind, reason, about_json AS "about",
+        first_at AS "firstAt", last_at AS "lastAt", count
+      FROM automation_events
+      WHERE automation_id = ${input.id}
+        ${at === null ? sql`` : sql`AND last_at <= ${at} AND (last_at < ${at} OR 'event:' || event_id < ${key})`}
+      ORDER BY last_at DESC, 'event:' || event_id DESC LIMIT ${limit + 1}
+    `.pipe(Effect.flatMap(decodeEvents), Effect.mapError(readFailed));
+    const mask = yield* secrets;
+    const lines = [
+      ...runs.map((run) => ({ at: run.startedAt, key: `run:${run.runId}`, run, event: undefined })),
+      ...events.map((event) => ({
+        at: event.lastAt,
+        key: `event:${event.id}`,
+        run: undefined,
+        event,
+      })),
+    ].toSorted((a, b) => (a.at === b.at ? (a.key < b.key ? 1 : -1) : a.at < b.at ? 1 : -1));
+    const shown = lines.slice(0, limit);
+    const told = new Map(
+      (yield* toldRuns(
+        input.id,
+        shown.flatMap(({ run }) => (run === undefined ? [] : [run])),
+      ).pipe(Effect.mapError(readFailed))).map((run) => [run.runId, run]),
+    );
+    const last = shown.at(-1);
+    const [kept] = yield* sql<{ readonly calls: number; readonly others: number }>`
+      SELECT COALESCE(SUM(kind IN ${sql.in(CALL_EVENTS)}), 0) AS calls,
+        COALESCE(SUM(kind NOT IN ${sql.in(CALL_EVENTS)}), 0) AS others
+      FROM automation_events WHERE automation_id = ${input.id}
+    `.pipe(Effect.mapError(readFailed));
+    return {
+      entries: shown.flatMap(({ run, event }): ReadonlyArray<AutomationHistoryEntry> => {
+        if (run !== undefined) {
+          const line = told.get(run.runId);
+          return line === undefined ? [] : [line];
+        }
+        const { id, about, ...rest } = event;
+        return [
+          {
+            kind: "event",
+            id,
+            event: {
+              ...rest,
+              reason: mask.text(rest.reason),
+              ...(about === null ? {} : { about: KnownSecrets.maskedAbout(mask, about) }),
+            },
+          },
+        ];
+      }),
+      next: lines.length > limit && last !== undefined ? `${last.at} ${last.key}` : null,
+      ...(Math.max(kept?.calls ?? 0, kept?.others ?? 0) >= EVENTS_KEPT
+        ? { eventsKept: EVENTS_KEPT }
+        : {}),
+    } satisfies AutomationHistoryResult;
+  });
+
+  const run = Effect.fn("AutomationHistory.run")(function* (input: AutomationRunGetInput) {
+    const { publishedVersion } = yield* automations.find({ id: input.id });
+    const [row] = yield* sql`
+      SELECT runs.version, versions.graph_json AS "graph", runs.input_json AS "input"
+      FROM workflow_runs AS runs JOIN automation_versions AS versions
+        ON versions.automation_id = ${input.id} AND versions.version = runs.version
+      WHERE runs.run_id = ${input.runId}
+        AND runs.workflow = ${Automations.workflowName(input.id)}
+    `.pipe(Effect.flatMap(decodeSource), Effect.mapError(readFailed));
+    if (row === undefined) {
+      return yield* new AutomationRunError({ problem: "This run is no longer kept." });
+    }
+    const mask = yield* secrets;
+    const fired = firedOf(row.input);
+    const item = fired === null ? null : itemOf(fired);
+    return {
+      version: row.version,
+      publishedVersion,
+      graph: row.graph,
+      trigger: fired === null ? null : mask.json(fired),
+      ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
+    } satisfies AutomationRunSource;
+  });
+
+  return AutomationHistory.of({ page, run });
+});
+
+export const layer = Layer.effect(AutomationHistory, make);

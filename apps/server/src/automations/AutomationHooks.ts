@@ -29,6 +29,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { type RateWindow, takeRateSlot } from "../scheduledTasks/webhookRateLimit.ts";
 import {
@@ -220,6 +221,7 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const automations = yield* Automations.Automations;
   const runs = yield* AutomationRuns.AutomationRuns;
+  const secrets = yield* KnownSecrets.mask;
 
   // In memory, as scheduled tasks count theirs. `arrivals` gives its place back once a call is
   // found good, so it counts the bad ones; `accepted` counts the good ones.
@@ -257,7 +259,14 @@ const make = Effect.gen(function* () {
     if (keepable) {
       shown.set(id, { callId, json, until: nowMs + Duration.toMillis(KEEPABLE_FOR) });
     }
-    const event: Received = { kind: "received", ...received, ...(keepable ? { callId } : {}) };
+    const mask = yield* secrets;
+    const event: Received = {
+      kind: "received",
+      ...received,
+      // The example keeps what came: a run made on it reads what a call says.
+      call: mask.json(received.call),
+      ...(keepable ? { callId } : {}),
+    };
     yield* Effect.forEach(screens, (screen) => Deferred.succeed(screen, event));
   });
 
@@ -363,11 +372,17 @@ const make = Effect.gen(function* () {
     const now = yield* DateTime.now;
     const place = { at: DateTime.toEpochMillis(now) };
     const slot = take(arrivals, id, place);
-    const tooMany = runs.noteCall(id, "refused", "More than 60 calls came in a minute.");
+    const tooMany = runs.noteCall(
+      id,
+      "refused",
+      "More than 60 calls came in a minute.",
+      "tooManyCalls",
+    );
     const badlySigned = runs.noteCall(
       id,
       "refused",
       "The signature of the call is missing or wrong.",
+      "badSignature",
     );
     if (slot !== "allowed") {
       if (slot === "first_rejected") yield* tooMany;
@@ -401,7 +416,7 @@ const make = Effect.gen(function* () {
     });
     if (version === undefined || published?.type !== "webhook") {
       if (screens === undefined) {
-        yield* runs.noteCall(id, "refused", "A call came while the automation was off.");
+        yield* runs.noteCall(id, "refused", "A call came while the automation was off.", "off");
         return "disabled" as const;
       }
       if (yield* signedFor(onScreen, key, request, place.at)) {
@@ -453,7 +468,12 @@ const make = Effect.gen(function* () {
         Effect.catchCause((cause) =>
           Effect.logWarning("A call did not start its automation", cause).pipe(
             Effect.andThen(
-              runs.noteCall(id, "refused", "It could not start. The service may call again."),
+              runs.noteCall(
+                id,
+                "refused",
+                "It could not start. The service may call again.",
+                "couldNotStart",
+              ),
             ),
             Effect.as("failed" as const),
           ),
@@ -466,7 +486,7 @@ const make = Effect.gen(function* () {
       case "skipped":
         return "accepted" as const;
       case "duplicate":
-        yield* runs.noteCall(id, "duplicate", "The same call came again.");
+        yield* runs.noteCall(id, "duplicate", "The same call came again.", "duplicate");
         return "duplicate" as const;
       case "queueFull":
         return "queue_full" as const;
@@ -475,6 +495,7 @@ const make = Effect.gen(function* () {
           id,
           "refused",
           "Too many calls already wait for the automation to be turned back on.",
+          "heldFull",
         );
         return "queue_full" as const;
       case "unsigned":

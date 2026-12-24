@@ -1,0 +1,166 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import type * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { runMigrations } from "../persistence/Migrations.ts";
+import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
+import * as KnownSecrets from "./KnownSecrets.ts";
+
+/** A server whose secrets folder is `write`'s to fill. */
+const withSecrets = <A, E>(
+  use: (
+    write: (name: string, value: string | Uint8Array) => Effect.Effect<void>,
+  ) => Effect.Effect<A, E, KnownSecrets.KnownSecrets | SqlClient.SqlClient>,
+) =>
+  Effect.gen(function* () {
+    const files = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* files.makeTempDirectoryScoped({ prefix: "yunoo-secrets-" });
+    let written = 0;
+    const write = (name: string, value: string | Uint8Array) =>
+      Effect.gen(function* () {
+        const place = path.join(directory, `${name}.bin`);
+        yield* typeof value === "string"
+          ? files.writeFileString(place, value)
+          : files.writeFile(place, value);
+        // Two writes in one tick of the disk's clock still are two changes of the folder.
+        written += 1;
+        yield* files.utimes(directory, written, written);
+      }).pipe(Effect.orDie);
+    const layer = KnownSecrets.layer.pipe(
+      Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
+      Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+    );
+    return yield* Effect.andThen(runMigrations(), use(write)).pipe(Effect.provide(layer));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const masked = (text: string) =>
+  Effect.flatMap(KnownSecrets.KnownSecrets, ({ mask }) => Effect.map(mask, (on) => on.text(text)));
+
+it.effect("a secret is withheld from the moment it is stored, and so is a part of a long one", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      const long = `${"abcdefgh".repeat(8)}${"ijklmnop".repeat(8)}`;
+      assert.strictEqual(yield* masked("clé tok-123456789 ici"), "clé tok-123456789 ici");
+      yield* write("first", "tok-123456789");
+      assert.strictEqual(yield* masked("clé tok-123456789 ici"), `clé ${WITHHELD} ici`);
+      yield* write("second", long);
+      assert.strictEqual(yield* masked(`${long.slice(0, 64)}!`), `${WITHHELD}!`);
+      assert.strictEqual(yield* masked("clé tok-123456789 ici"), `clé ${WITHHELD} ici`);
+    }),
+  ),
+);
+
+it.effect("of a stored credential only the fields that hold a secret are withheld", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write(
+        "account",
+        JSON.stringify({
+          host: "linear.example.com",
+          accessToken: "tok-987654321",
+          login: "atelier-du-nord",
+        }),
+      );
+      assert.strictEqual(
+        yield* masked("atelier-du-nord sur linear.example.com avec tok-987654321"),
+        `atelier-du-nord sur linear.example.com avec ${WITHHELD}`,
+      );
+    }),
+  ),
+);
+
+it.effect("a secret kept with its scheme is withheld without it", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write("bearer", "Bearer tok-bearer-1234");
+      yield* write("token", "token tok-github-5678");
+      yield* write("basic", `Basic ${btoa("atelier:mot-de-passe-9")}`);
+      yield* write(
+        "header",
+        JSON.stringify({ headers: { authorization: "Bearer tok-json-4321" } }),
+      );
+      for (const secret of [
+        "tok-bearer-1234",
+        "tok-github-5678",
+        btoa("atelier:mot-de-passe-9"),
+        "mot-de-passe-9",
+        "tok-json-4321",
+      ]) {
+        assert.strictEqual(yield* masked(`voici ${secret}.`), `voici ${WITHHELD}.`);
+      }
+      assert.strictEqual(yield* masked("Bearer tok-bearer-1234"), `Bearer ${WITHHELD}`);
+    }),
+  ),
+);
+
+it.effect(
+  "a secret in a JSON value is withheld however deep it is, and what is not one stays",
+  () =>
+    withSecrets(
+      Effect.fnUntraced(function* (write) {
+        yield* write("scalar", JSON.stringify("tok-scalar-1234"));
+        yield* write(
+          "nested",
+          JSON.stringify({
+            data: { value: "tok-nested-1234", environment: "production", owner: "atelier-du-nord" },
+            credential: { value: "phrasesecrete", host: "linear.example.com" },
+            document: JSON.stringify({ list: [{ value: "tok-inner-1234" }] }),
+            site: "https://atelier.example.com",
+            contact: "equipe@example.com",
+            since: "2026-12-24T09:00:00.000Z",
+          }),
+        );
+        for (const secret of [
+          "tok-scalar-1234",
+          "tok-nested-1234",
+          "phrasesecrete",
+          "tok-inner-1234",
+        ]) {
+          assert.strictEqual(yield* masked(`voici ${secret}.`), `voici ${WITHHELD}.`);
+        }
+        const plain =
+          "production atelier-du-nord linear.example.com https://atelier.example.com " +
+          "equipe@example.com 2026-12-24T09:00:00.000Z";
+        assert.strictEqual(yield* masked(plain), plain);
+      }),
+    ),
+);
+
+it.effect("a short value and a signing key made of raw bytes change no text", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write("short", "oui");
+      yield* write("raw", Uint8Array.from([0, 1, 2, 3, 200, 201, 202, 203, 204]));
+      assert.strictEqual(yield* masked("oui, c'est ça"), "oui, c'est ça");
+    }),
+  ),
+);
+
+it.effect(
+  "the addresses that start runs and their signing keys are secrets too, in any field",
+  () =>
+    withSecrets(
+      Effect.fnUntraced(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`PRAGMA foreign_keys = OFF`;
+        yield* sql`
+        INSERT INTO automation_hooks (automation_id, hook_id, token, signing_key)
+        VALUES ('a', 'h', 'hook-token-123456', 'whsec-abcdef123')
+      `;
+        yield* sql`INSERT INTO workflow_hooks (hook_id, token) VALUES ('w', 'workflow-token-1')`;
+        assert.strictEqual(yield* masked("workflow-token-1"), WITHHELD);
+        const { mask } = yield* KnownSecrets.KnownSecrets;
+        const on = yield* mask;
+        const value: Schema.Json = { a: ["x hook-token-123456"], "whsec-abcdef123": 3 };
+        assert.deepStrictEqual(on.json(value), { a: [`x ${WITHHELD}`], [WITHHELD]: 3 });
+      }),
+    ),
+);

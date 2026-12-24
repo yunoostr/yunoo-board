@@ -12,6 +12,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { EnvironmentAuthorizationError } from "./auth.ts";
+import { WorkflowStepFailure } from "./workflow.ts";
 
 export const AutomationId = TrimmedNonEmptyString.check(Schema.isMaxLength(64)).pipe(
   Schema.brand("AutomationId"),
@@ -1304,6 +1305,24 @@ export const AutomationSetHookKeyInput = Schema.Struct({
 });
 export type AutomationSetHookKeyInput = typeof AutomationSetHookKeyInput.Type;
 
+/** Why starts did not happen, as data: a client writes the sentence in its own language. */
+export const AutomationEventAbout = Schema.Struct({
+  /** Such as `running` or `noLongerMatches`. Read as text: a newer server may add one. */
+  code: Schema.String,
+  /** The issue or pull request it was about. Absent for a streak of several. */
+  item: Schema.optionalKey(AutomationTryItem),
+  /** How many the code speaks of: runs waiting, starts in an hour, items read. */
+  count: Schema.optionalKey(NonNegativeInt),
+  project: Schema.optionalKey(Schema.String),
+  /**
+   * What the trigger asks for and the item no longer has: `state`, `label`, `author`, `team` or
+   * `assignee`, and its name.
+   */
+  field: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(Schema.String),
+});
+export type AutomationEventAbout = typeof AutomationEventAbout.Type;
+
 /** Starts that did not happen, or one row for a streak of them. */
 export const AutomationEvent = Schema.Struct({
   /**
@@ -1311,7 +1330,10 @@ export const AutomationEvent = Schema.Struct({
    * `duplicate` (a call received again). Read as text: a newer server may add one.
    */
   kind: Schema.String,
+  /** In English, for a client that does not know the code in `about`. */
   reason: Schema.String,
+  /** Absent for one noted by an older server. */
+  about: Schema.optionalKey(AutomationEventAbout),
   firstAt: IsoDateTime,
   lastAt: IsoDateTime,
   count: NonNegativeInt,
@@ -1324,6 +1346,97 @@ export type AutomationEventsInput = typeof AutomationEventsInput.Type;
 /** The latest first, and only the latest are kept. */
 export const AutomationEventsResult = Schema.Struct({ events: Schema.Array(AutomationEvent) });
 export type AutomationEventsResult = typeof AutomationEventsResult.Type;
+
+/** What a run did with its steps of one kind, such as three comments. */
+export const AutomationRunDid = Schema.Struct({
+  /** The first of those steps. */
+  step: Schema.String,
+  /** The type of the steps, and the action of an issue or pull request step. */
+  type: Schema.String,
+  action: Schema.optionalKey(Schema.String),
+  count: PositiveInt,
+  /** What they acted on, when it is one thing. */
+  item: Schema.optionalKey(AutomationTryItem),
+});
+export type AutomationRunDid = typeof AutomationRunDid.Type;
+
+/** A run, as a line of the history. Its steps are read live, with `workflows.get`. */
+export const AutomationHistoryRun = Schema.Struct({
+  kind: Schema.Literal("run"),
+  runId: Schema.String,
+  /** The version that ran, which `automations.run` reads. */
+  version: AutomationVersionNumber,
+  /** The engine's status. Read as text: a newer one may come. */
+  status: Schema.String,
+  startedAt: IsoDateTime,
+  endedAt: Schema.NullOr(IsoDateTime),
+  /** When a run that stopped on a step is tried again by itself; null when it waits for a person. */
+  resumesAt: Schema.NullOr(IsoDateTime),
+  /** The issue or pull request that started it. */
+  item: Schema.optionalKey(AutomationTryItem),
+  /** The steps it finished, in the order they came. */
+  did: Schema.Array(AutomationRunDid),
+  /** The step it is on, for a run that goes on or waits. */
+  at: Schema.optionalKey(Schema.String),
+  /** The step it stopped on, how many times that was tried, and why it failed. */
+  failed: Schema.optionalKey(
+    Schema.Struct({
+      step: Schema.String,
+      tries: PositiveInt,
+      failure: Schema.optionalKey(WorkflowStepFailure),
+    }),
+  ),
+  /** Why it stopped, in the engine's or the service's own words. */
+  detail: Schema.NullOr(Schema.String),
+});
+export type AutomationHistoryRun = typeof AutomationHistoryRun.Type;
+
+/** Starts that did not happen, as a line of the history. */
+export const AutomationHistoryEvent = Schema.Struct({
+  kind: Schema.Literal("event"),
+  id: Schema.String,
+  event: AutomationEvent,
+});
+export type AutomationHistoryEvent = typeof AutomationHistoryEvent.Type;
+
+export const AutomationHistoryEntry = Schema.Union([AutomationHistoryRun, AutomationHistoryEvent]);
+export type AutomationHistoryEntry = typeof AutomationHistoryEntry.Type;
+
+export const AutomationHistoryInput = Schema.Struct({
+  id: AutomationId,
+  /** `next` of the page before; absent for the latest. */
+  before: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(300))),
+  limit: Schema.optionalKey(PositiveInt.check(Schema.isLessThanOrEqualTo(100))),
+});
+export type AutomationHistoryInput = typeof AutomationHistoryInput.Type;
+
+/** The latest first. A kind of entry this client does not know is left out, not the page. */
+export const AutomationHistoryResult = Schema.Struct({
+  entries: ForwardCompatibleUnionArray(AutomationHistoryEntry.members, "kind"),
+  /** Where the next page starts; null when this one is the last. */
+  next: Schema.NullOr(Schema.String),
+  /**
+   * Set once as many starts that did not happen, or calls turned away, are listed as are kept of
+   * each: older ones may be gone.
+   */
+  eventsKept: Schema.optionalKey(PositiveInt),
+});
+export type AutomationHistoryResult = typeof AutomationHistoryResult.Type;
+
+export const AutomationRunGetInput = Schema.Struct({ id: AutomationId, runId: Schema.String });
+export type AutomationRunGetInput = typeof AutomationRunGetInput.Type;
+
+/** What a run was made of: the version that ran, as it was, and what started it. */
+export const AutomationRunSource = Schema.Struct({
+  version: AutomationVersionNumber,
+  /** The version that runs now: another one means the automation changed since. */
+  publishedVersion: Schema.NullOr(AutomationVersionNumber),
+  graph: AutomationGraph,
+  /** What the trigger gave, null for a run that kept none. */
+  trigger: Schema.NullOr(Schema.Record(Schema.String, Schema.Json)),
+  item: Schema.optionalKey(AutomationTryItem),
+});
+export type AutomationRunSource = typeof AutomationRunSource.Type;
 
 /** What a run gives its steps as the trigger's result. */
 export const AutomationRunInput = Schema.Struct({
@@ -1446,10 +1559,27 @@ export const AutomationInboxFailure = Schema.Struct({
   gone: Schema.optionalKey(Schema.String),
 });
 
+/**
+ * A run that stopped on a step and waits for the owner: its tries are over, or another one cannot
+ * help, as with an account that is not connected. One for a run, gone once the run goes on or ends.
+ */
+export const AutomationInboxRunFailed = Schema.Struct({
+  ...AutomationInboxBase,
+  kind: Schema.Literal("runFailed"),
+  /** The step's title; empty when it has none. */
+  stepTitle: Schema.String,
+  /** How many times the step was tried. */
+  tries: PositiveInt,
+  failure: WorkflowStepFailure,
+  /** The issue or pull request that started the run. */
+  about: Schema.optionalKey(AutomationTryItem),
+});
+
 export const AutomationInboxItem = Schema.Union([
   AutomationInboxMessage,
   AutomationInboxApproval,
   AutomationInboxFailure,
+  AutomationInboxRunFailed,
 ]);
 export type AutomationInboxItem = typeof AutomationInboxItem.Type;
 

@@ -34,6 +34,8 @@ import { TestClock } from "effect/testing";
 import { messagePreviewText } from "../orchestration-v2/WireProjection.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { secretMask } from "./secretMask.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
@@ -1697,6 +1699,39 @@ it.effect("a bot step launches the bot capped by the step, and its answers go on
           unused: [{ kind: "skill", name: "research" }],
           threadId: "thread-hugo",
         });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a bot's long sentence is cut once its secrets are withheld", () =>
+  Effect.gen(function* () {
+    const secret = "planted-9f27c1d4e8b05a63";
+    const bots = fakeBots([
+      {
+        missing: true,
+        questions: "Aucune",
+        uses: [{ name: "Linear", why: `${"-".repeat(190)}${secret}` }],
+      },
+    ]);
+    const masked = secretMask([secret]);
+    const known = Layer.succeed(KnownSecrets.KnownSecrets, {
+      mask: Effect.succeed({
+        text: masked,
+        json: <Value extends Schema.Json>(value: Value) => value,
+      }),
+    });
+    const { boot, storage } = yield* harness(unavailable, Layer.merge(bots.layer, known));
+    const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        const uses = (yield* workflows.get(runId)).steps.find((each) => each.name === "study/uses");
+        assert.include(JSON.stringify(uses), "-".repeat(190));
+        assert.notInclude(JSON.stringify(uses), "plant");
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

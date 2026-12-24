@@ -142,6 +142,8 @@ import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
 import * as AutomationInbox from "./automations/AutomationInbox.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
+import * as AutomationHistory from "./automations/AutomationHistory.ts";
+import * as KnownSecrets from "./secrets/KnownSecrets.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
 import * as PushNotifier from "./push/PushNotifier.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
@@ -752,7 +754,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderInstallation.layer,
   ReplayMarkers.layer,
   PushDevices.layer,
-  AutomationHooks.layer.pipe(
+  Layer.merge(AutomationHooks.layer, AutomationHistory.layer).pipe(
     Layer.provideMerge(AutomationRuns.layer),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
     Layer.provide(layerWorkflowForge),
@@ -761,7 +763,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(layerOrchestrationApplication),
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
-  Layer.provideMerge(MilestoneHub.layer),
+  // The secrets it withholds are the same for the runs, their inbox and their history.
+  Layer.provideMerge(Layer.merge(MilestoneHub.layer, KnownSecrets.layer)),
   Layer.provideMerge(Layer.merge(layerTaskFolders, LayoutCommandApprovalWrites.layer)),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),
   // Settlement registers queued settle scripts in PendingSettleScripts; storage cleanup reads them.

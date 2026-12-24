@@ -1,0 +1,1057 @@
+// What the owner can read of an automation's runs, from the real engine: the history, the message
+// once a run waits for them, one resume at a time, and no secret of the server anywhere in it.
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import type {
+  AutomationGraph,
+  AutomationHistoryEntry,
+  AutomationId,
+  AutomationValue,
+} from "@yunoo/contracts";
+import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
+import { TestClock } from "effect/testing";
+
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as MilestoneHub from "../milestones/MilestoneHub.ts";
+import { runMigrations } from "../persistence/Migrations.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
+import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
+import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
+import { issueReference, noteReference } from "../workflows/runReferences.ts";
+import { webhook, WebhookRequest } from "../workflows/triggers.ts";
+import { wait, workflow } from "../workflows/workflow.ts";
+import { ask } from "../workflows/workflowAgent.ts";
+import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
+import * as Workflows from "../workflows/Workflows.ts";
+import * as AutomationHistory from "./AutomationHistory.ts";
+import * as AutomationInbox from "./AutomationInbox.ts";
+import * as AutomationRuns from "./AutomationRuns.ts";
+import * as Automations from "./Automations.ts";
+import { automationDefinition } from "./automationWorkflow.ts";
+import { fakeTracker, issueOf } from "./testing/fakeTracker.ts";
+
+const SECRET = "planted-9f27c1d4e8b05a63";
+const OTHER_SECRET = "planted-41d7a90be2c6385f";
+
+const text = (value: string) => [{ text: value }];
+const fromTrigger = (field: string) => [{ ref: { step: "trigger", path: [field] } }];
+const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(iso)));
+
+const down = (trouble: "disconnected" | "unavailable") =>
+  new WorkflowForgeError({
+    reason: trouble === "disconnected" ? "Linear is not connected." : "Linear does not answer.",
+    trouble,
+    service: "linear",
+    account: "linear.app",
+  });
+
+/** A tracker whose reads or comments fail while told to, and how many comments were tried. */
+const tracked = () => {
+  const tracker = fakeTracker();
+  const comments = { tried: 0, failure: null as WorkflowForgeError | null };
+  const reads = { failure: null as WorkflowForgeError | null };
+  const service = WorkflowForge.of({
+    ...tracker.service,
+    issues: {
+      ...tracker.service.issues,
+      read: (address) =>
+        Effect.suspend(() =>
+          reads.failure === null
+            ? tracker.service.issues.read(address)
+            : Effect.fail(reads.failure),
+        ),
+      comment: (address, body, ...rest) =>
+        Effect.suspend(() => {
+          comments.tried += 1;
+          return comments.failure === null
+            ? Effect.andThen(
+                tracker.service.issues.comment(address, body, ...rest),
+                // As the real one does: what a run shows of its steps comes from here.
+                noteReference(issueReference(tracker.issues[0]!, tracker.issues[0]!)),
+              )
+            : Effect.fail(comments.failure);
+        }),
+    },
+  });
+  return { ...tracker, comments, reads, service };
+};
+
+type Services =
+  | Workflows.Workflows
+  | AutomationHistory.AutomationHistory
+  | AutomationRuns.AutomationRuns
+  | Automations.Automations
+  | AutomationInbox.AutomationInbox
+  | MilestoneHub.MilestoneHub
+  | SecureRandom.SecureRandom
+  | SqlClient.SqlClient
+  | Scope.Scope;
+
+/** A workflow a call starts, whose own code refuses every one and quotes what it knows. */
+const refusing = workflow(
+  "refusing",
+  {
+    version: 1,
+    payload: WebhookRequest,
+    triggers: [
+      webhook("call", {
+        key: () => {
+          throw new Error(`No key with ${SECRET}.`);
+        },
+      }),
+    ],
+  },
+  () => Effect.succeed(""),
+);
+
+const KEEP = `Keep ${SECRET}`;
+const DROP = `Drop ${SECRET}`;
+const REPLACE = `Replace ${SECRET}`;
+const REPLACE_OTHER = `Replace ${OTHER_SECRET}`;
+
+/** Asks once it is let through, and keeps the answer it received. */
+const asking = workflow(
+  "asking",
+  { version: 1, payload: Schema.Struct({}) },
+  Effect.fnUntraced(function* () {
+    yield* wait("go", { returns: Schema.Null });
+    const answer = yield* ask("pick", {
+      title: "Which one?",
+      choices: [KEEP, { value: DROP, requireReason: true }, REPLACE, REPLACE_OTHER],
+    });
+    received.push(answer._tag === "Some" ? answer.value.choice : "none");
+    return "";
+  }),
+);
+const received: Array<string> = [];
+
+/** Waits for a text it never takes, and says so at a length that is cut in the middle of SECRET. */
+const unreadable = workflow(
+  "unreadable",
+  { version: 1, payload: Schema.Struct({}) },
+  Effect.fnUntraced(function* () {
+    yield* wait("go", {
+      returns: Schema.String.check(Schema.makeFilter(() => `${"-".repeat(1_920)}${SECRET}`)),
+    });
+    return "";
+  }),
+);
+
+/** A server that holds SECRET and OTHER_SECRET, with the automation `graph` on, until `use` is done. */
+const withAutomation = <A, E>(
+  graph: AutomationGraph,
+  forge: WorkflowForge["Service"],
+  use: (id: AutomationId) => Effect.Effect<A, E, Services>,
+) =>
+  Effect.gen(function* () {
+    // Before the server is up: its own timers would go through every second of a longer jump.
+    yield* at("2026-12-23T09:00:00Z");
+    const files = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* files.makeTempDirectoryScoped({ prefix: "yunoo-history-" });
+    yield* files.writeFileString(path.join(directory, "tracker-token.bin"), SECRET);
+    yield* files.writeFileString(path.join(directory, "other-token.bin"), OTHER_SECRET);
+    const storage = Layer.mergeAll(Automations.layer, AutomationInbox.layer).pipe(
+      Layer.provideMerge(Layer.merge(KnownSecrets.layer, MilestoneHub.layer)),
+      Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
+      Layer.provideMerge(SecureRandom.layerWebCrypto),
+      Layer.provideMerge(ServerSettings.layerTest({ automationsEnabled: true })),
+      Layer.provideMerge(
+        NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") }),
+      ),
+    );
+    return yield* Effect.gen(function* () {
+      yield* runMigrations();
+      const automations = yield* Automations.Automations;
+      const inbox = yield* AutomationInbox.AutomationInbox;
+      const { id } = yield* automations.create({ name: "Triage", graph });
+      yield* automations.publish({ id, baseVersion: null, revision: 0 });
+      yield* automations.setEnabled({ id, enabled: true });
+      const definitions = (yield* automations.runnable).map((version) =>
+        automationDefinition({ ...version, inbox, workflowOf: () => undefined }),
+      );
+      const forged = Layer.succeed(WorkflowForge, forge);
+      const server = Layer.merge(AutomationRuns.layerTest, AutomationHistory.layer).pipe(
+        Layer.provide(ManagedPolicy.layerTest()),
+        Layer.provide(forged),
+        Layer.provideMerge(
+          WorkflowEngine.layer([...definitions, refusing, asking, unreadable]).pipe(
+            Layer.provide(Layer.mock(WorkflowAgents)({})),
+            Layer.provide(forged),
+            Layer.provide(NodeCrypto.layer),
+          ),
+        ),
+        Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+        Layer.provideMerge(
+          Layer.succeedContext(
+            yield* Effect.context<
+              | Automations.Automations
+              | AutomationInbox.AutomationInbox
+              | KnownSecrets.KnownSecrets
+              | MilestoneHub.MilestoneHub
+              | SqlClient.SqlClient
+              | ServerSettings.ServerSettingsService
+              | SecureRandom.SecureRandom
+            >(),
+          ),
+        ),
+      );
+      return yield* Effect.provide(use(id), server);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(storage),
+      // The engine shuts down on the clock, so time runs until the server is down.
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const inboxNow = Effect.flatMap(AutomationInbox.AutomationInbox, (inbox) =>
+  inbox.list.pipe(
+    Stream.take(1),
+    Stream.runCollect,
+    Effect.map((lists) => lists[0]!.items),
+  ),
+);
+/** What the owner was told of runs that failed, open or put away. */
+const told = Effect.map(inboxNow, (items) =>
+  items.flatMap((item) => (item.kind === "runFailed" ? [item] : [])),
+);
+
+const pageOf = (id: AutomationId, before?: string, limit?: number) =>
+  Effect.flatMap(AutomationHistory.AutomationHistory, (history) =>
+    history.page({
+      id,
+      ...(before === undefined ? {} : { before }),
+      ...(limit === undefined ? {} : { limit }),
+    }),
+  );
+
+const commenting = (body: AutomationValue = text("Pouvez-vous préciser ?")): AutomationGraph => ({
+  trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+  steps: [
+    {
+      id: "ask",
+      title: "Poser les questions",
+      type: "issue",
+      action: "comment",
+      project: "project-1",
+      issue: fromTrigger("url"),
+      body,
+    },
+  ],
+  links: [{ from: "trigger", to: "ask" }],
+});
+
+/** The run an issue opened now starts. */
+const openedIssue = Effect.fnUntraced(function* (
+  tracker: ReturnType<typeof tracked>,
+  title: string,
+) {
+  const runs = yield* AutomationRuns.AutomationRuns;
+  yield* runs.sweep;
+  tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T09:01:00.000Z", title }));
+  yield* at("2026-12-23T09:02:00Z");
+  yield* runs.sweep;
+  const [run] = yield* (yield* Workflows.Workflows).list();
+  return run!.runId;
+});
+
+const paused = (runId: string, pauses: number) =>
+  Effect.flatMap(Workflows.Workflows, (workflows) =>
+    workflows.waitFor(runId, (run) => run.status === "paused" && run.pauses === pauses),
+  );
+
+it.effect("a disconnected account stops the tries and tells the owner at once", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const stopped = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      assert.isNull(stopped.resumesAt);
+
+      const failure = {
+        code: "disconnected",
+        service: "linear",
+        account: "linear.app",
+        project: "project-1",
+        writes: "Pouvez-vous préciser ?",
+      };
+      const item = {
+        name: "VEL-1",
+        title: "La page est vide",
+        url: "https://linear.app/atelier/issue/VEL-1",
+      };
+      const [message, ...others] = yield* told;
+      assert.lengthOf(others, 0);
+      assert.deepInclude(message, {
+        runId,
+        step: "ask",
+        stepTitle: "Poser les questions",
+        tries: 1,
+        failure,
+        about: item,
+        doneAt: null,
+      });
+      const [line] = (yield* pageOf(id)).entries;
+      assert.deepInclude(line, {
+        kind: "run",
+        runId,
+        status: "paused",
+        resumesAt: null,
+        item,
+        did: [],
+        failed: { step: "ask", tries: 1, failure },
+      });
+
+      yield* at("2026-12-23T12:00:00Z");
+      yield* workflows.sweep;
+      assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+      assert.strictEqual(tracker.comments.tried, 1);
+
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 2);
+      assert.lengthOf(tracker.issueComments.get(item.url) ?? [], 1);
+      const [after] = yield* told;
+      assert.isNotNull(after?.doneAt);
+      const [done] = (yield* pageOf(id)).entries;
+      assert.deepInclude(done, {
+        status: "completed",
+        did: [{ step: "ask", type: "issue", action: "comment", count: 1, item }],
+      });
+      assert.notProperty(done, "failed");
+    }),
+  );
+});
+
+it.effect("the message of a failure is put away as the run goes on, before it ends", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  const { trigger, steps, links } = commenting();
+  return withAutomation(
+    {
+      trigger,
+      steps: [...steps, { id: "ok", title: "", type: "approval", question: text("On continue ?") }],
+      links: [...links, { from: "ask", to: "ok" }],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      assert.isNull((yield* told)[0]?.doneAt);
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+      assert.isString((yield* told)[0]?.doneAt);
+    }),
+  );
+});
+
+it.effect(
+  "the owner hears of a failure once the run's own tries are over, and of a new one",
+  () => {
+    const tracker = tracked();
+    tracker.comments.failure = down("unavailable");
+    return withAutomation(
+      commenting(),
+      tracker.service,
+      Effect.fnUntraced(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        for (const pauses of [1, 2, 3]) {
+          const stopped = yield* paused(runId, pauses);
+          assert.isNotNull(stopped.resumesAt);
+          assert.lengthOf(yield* told, 0);
+        }
+        assert.isNull((yield* paused(runId, 4)).resumesAt);
+        const [message] = yield* told;
+        assert.deepInclude(message, { tries: 4, doneAt: null });
+        assert.strictEqual(message?.failure.code, "unavailable");
+
+        // Resumed by hand while the service is still down: the same message is open again.
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(
+          runId,
+          (run) => run.status === "paused" && tracker.comments.tried === 5,
+        );
+        const again = yield* told;
+        assert.lengthOf(again, 1);
+        assert.deepInclude(again[0], { id: message!.id, tries: 5, doneAt: null });
+      }),
+    );
+  },
+);
+
+it.effect.each([
+  { name: "succeeds", stillDown: false },
+  { name: "fails again", stillDown: true },
+])(
+  "clicks on resume and the run's own try at one moment are one try, that $name",
+  ({ stillDown }) => {
+    const tracker = tracked();
+    tracker.comments.failure = down("unavailable");
+    return withAutomation(
+      commenting(),
+      tracker.service,
+      Effect.fnUntraced(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const sql = yield* SqlClient.SqlClient;
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        yield* paused(runId, 1);
+        if (!stillDown) tracker.comments.failure = null;
+        // Its own try is due from now on, without the clock going past it.
+        yield* sql`UPDATE workflow_runs SET updated_at = '2026-12-23T08:50:00.000Z'`;
+        assert.strictEqual(tracker.comments.tried, 1);
+        yield* Effect.all([workflows.resume(runId), workflows.sweep, workflows.resume(runId)], {
+          concurrency: "unbounded",
+        });
+        yield* workflows.waitFor(
+          runId,
+          (run) => run.status === (stillDown ? "paused" : "completed"),
+        );
+        yield* Effect.sleep("2 minutes");
+        assert.strictEqual(tracker.comments.tried, 2);
+        assert.lengthOf([...tracker.issueComments.values()].flat(), stillDown ? 0 : 1);
+        const step = (yield* workflows.get(runId)).steps.find((each) => each.name === "ask");
+        assert.strictEqual(step?.attempts, 2);
+      }),
+    );
+  },
+);
+
+const keyOf = (entry: AutomationHistoryEntry) =>
+  entry.kind === "run" ? entry.runId : `event ${entry.id}`;
+
+it.effect("the history comes page by page, and a run keeps the version it was made of", () => {
+  const saying = (last: string): AutomationGraph => ({
+    trigger: { type: "manual" },
+    steps: [
+      { id: "one", title: "", type: "notify", message: text("un") },
+      { id: "two", title: "", type: "notify", message: text(last) },
+    ],
+    links: [
+      { from: "trigger", to: "one" },
+      { from: "one", to: "two" },
+    ],
+  });
+  return withAutomation(
+    saying("v1"),
+    fakeTracker().service,
+    Effect.fnUntraced(function* (id) {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const workflows = yield* Workflows.Workflows;
+      const automations = yield* Automations.Automations;
+      const sql = yield* SqlClient.SqlClient;
+      for (let count = 0; count < 4; count++) {
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      }
+      yield* runs.noteCall(id, "refused", "Wrong signature.", "badSignature");
+      yield* runs.noteCall(id, "refused", "Too many calls.", "tooManyCalls");
+      yield* runs.noteCall(id, "duplicate", "Received again.", "duplicate");
+      // At one same moment, only their names put them in order.
+      yield* sql`UPDATE workflow_runs SET started_at = '2026-12-23T10:00:00.000Z'`;
+      yield* sql`UPDATE automation_events SET last_at = '2026-12-23T10:00:00.000Z' WHERE event_id > 1`;
+
+      const whole = yield* pageOf(id, undefined, 100);
+      assert.isNull(whole.next);
+      assert.notProperty(whole, "eventsKept");
+      assert.lengthOf(whole.entries, 7);
+      const read: Array<AutomationHistoryEntry> = [];
+      let before: string | undefined;
+      for (let pages = 0; pages < 4; pages++) {
+        const page = yield* pageOf(id, before, 2);
+        assert.isAtMost(page.entries.length, 2);
+        read.push(...page.entries);
+        assert.strictEqual(page.next === null, pages === 3);
+        before = page.next ?? undefined;
+      }
+      assert.deepStrictEqual(read.map(keyOf), whole.entries.map(keyOf));
+      assert.strictEqual(new Set(read.map(keyOf)).size, 7);
+      assert.deepStrictEqual(
+        read
+          .flatMap((entry) => (entry.kind === "event" ? [entry.event.about?.code] : []))
+          .toSorted(),
+        ["badSignature", "duplicate", "tooManyCalls"],
+      );
+
+      const old = read.find((entry) => entry.kind === "run");
+      assert.deepInclude(old, {
+        version: 1,
+        did: [{ step: "one", type: "notify", count: 2 }],
+      });
+      const { draft } = yield* automations.get({ id });
+      yield* automations.updateDraft({ id, revision: draft.revision, graph: saying("v2") });
+      yield* automations.publish({ id, baseVersion: 1, revision: draft.revision + 1 });
+      const history = yield* AutomationHistory.AutomationHistory;
+      const source = yield* history.run({ id, runId: old?.kind === "run" ? old.runId : "" });
+      assert.deepInclude(source, { version: 1, publishedVersion: 2 });
+      assert.deepStrictEqual(source.graph.steps, saying("v1").steps);
+
+      const gone = yield* Effect.flip(history.run({ id, runId: "none" }));
+      assert.strictEqual(gone._tag, "AutomationRunError");
+    }),
+  );
+});
+
+it.effect("a start turned away says which issue, and a streak of several says none", () => {
+  const tracker = tracked();
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [{ id: "ok", title: "", type: "approval", question: text("On continue ?") }],
+      links: [{ from: "trigger", to: "ok" }],
+      whileRunning: "skip",
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "Première");
+      yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+      const events = Effect.map(pageOf(id), (page) =>
+        page.entries.flatMap((entry) =>
+          entry.kind === "event" ? [{ about: entry.event.about, count: entry.event.count }] : [],
+        ),
+      );
+      tracker.issues.push(
+        issueOf({ key: "2", createdAt: "2026-12-23T09:03:00.000Z", title: "Deuxième" }),
+      );
+      yield* at("2026-12-23T09:04:00Z");
+      yield* runs.sweep;
+      assert.deepStrictEqual(yield* events, [
+        {
+          about: {
+            code: "running",
+            item: {
+              name: "VEL-2",
+              title: "Deuxième",
+              url: "https://linear.app/atelier/issue/VEL-2",
+            },
+          },
+          count: 1,
+        },
+      ]);
+      tracker.issues.push(issueOf({ key: "3", createdAt: "2026-12-23T09:05:00.000Z" }));
+      yield* at("2026-12-23T09:06:00Z");
+      yield* runs.sweep;
+      assert.deepStrictEqual(yield* events, [{ about: { code: "running" }, count: 2 }]);
+    }),
+  );
+});
+
+it.effect("a pause that cannot stop a waiting run says so as data", () => {
+  const tracker = tracked();
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [{ id: "ok", title: "", type: "approval", question: text("On continue ?") }],
+      links: [{ from: "trigger", to: "ok" }],
+      whileRunning: "queue",
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "Première");
+      yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+      tracker.issues.push(
+        issueOf({ key: "2", createdAt: "2026-12-23T09:03:00.000Z", title: "Deuxième" }),
+        issueOf({ key: "3", createdAt: "2026-12-23T09:03:30.000Z", title: "Troisième" }),
+      );
+      yield* at("2026-12-23T09:04:00Z");
+      yield* runs.sweep;
+      const [second, third] = (yield* workflows.list())
+        .filter((run) => run.runId !== runId)
+        .map((run) => run.runId);
+      yield* sql`
+        CREATE TRIGGER stuck BEFORE UPDATE OF status ON workflow_runs
+        WHEN NEW.status = 'cancelled' AND NEW.title LIKE '%never%'
+        BEGIN SELECT RAISE(ABORT, 'no'); END
+      `;
+      yield* sql`UPDATE workflow_runs SET title = 'never' WHERE run_id = ${second!}`;
+      yield* runs.setEnabled({ id, enabled: false });
+      const events = (yield* pageOf(id)).entries.flatMap((entry) =>
+        entry.kind === "event" ? [[entry.event.kind, entry.event.about?.code]] : [],
+      );
+      assert.sameDeepMembers(events, [
+        ["failed", "notStopped"],
+        ["cancelled", "pausedBeforeStart"],
+      ]);
+      const ends = yield* Effect.forEach([second!, third!], (each) => workflows.get(each));
+      assert.deepStrictEqual(
+        ends.map((end) => end.run.status),
+        ["waiting", "cancelled"],
+      );
+    }),
+  );
+});
+
+it.effect("a secret of the server is in nothing a run shows or keeps of what it did", () => {
+  const tracker = tracked();
+  tracker.comments.failure = new WorkflowForgeError({
+    reason: `Refused with ${SECRET}.`,
+    trouble: "disconnected",
+    service: "linear",
+  });
+  return withAutomation(
+    commenting([{ text: "Vu : " }, ...fromTrigger("title")]),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const history = yield* AutomationHistory.AutomationHistory;
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const runId = yield* openedIssue(tracker, `Ma clé ${SECRET}`);
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      yield* runs.noteCall(id, "refused", "Wrong signature.", "badSignature");
+      const shown = Effect.gen(function* () {
+        return {
+          page: yield* pageOf(id),
+          source: yield* history.run({ id, runId }),
+          inbox: yield* inboxNow,
+          run: yield* workflows.get(runId),
+          list: yield* workflows.list(),
+          events: yield* runs.events({ id }),
+          examples: yield* runs.examples({ id }),
+        };
+      });
+      const stopped = yield* shown;
+      assert.notInclude(JSON.stringify(stopped), SECRET);
+      // Withheld, not dropped: the rest of the text is still there to copy.
+      const line = stopped.page.entries.find((entry) => entry.kind === "run");
+      assert.strictEqual(line?.failed?.failure?.writes, `Vu : Ma clé ${WITHHELD}`);
+
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.notInclude(JSON.stringify(yield* shown), SECRET);
+      // The run itself goes on with the text as it is.
+      assert.strictEqual(
+        [...tracker.issueComments.values()].flat()[0]?.body,
+        `Vu : Ma clé ${SECRET}`,
+      );
+      const kept = [
+        ...(yield* sql`SELECT detail, failure_json, result_json, said FROM workflow_steps`),
+        ...(yield* sql`SELECT title, detail, subject_json FROM workflow_runs`),
+        ...(yield* sql`SELECT title FROM workflow_run_references`),
+        ...(yield* sql`SELECT body_json FROM automation_inbox`),
+        ...(yield* sql`SELECT reason, about_json FROM automation_events`),
+      ];
+      assert.isAbove(kept.length, 3);
+      assert.notInclude(JSON.stringify(kept), SECRET);
+    }),
+  );
+});
+
+it.effect(
+  "a request to approve withholds what it names, and what it approves uses the real text",
+  () => {
+    const tracker = tracked();
+    const { issues } = tracker.service;
+    const forge = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...issues,
+        read: (address) =>
+          Effect.map(issues.read(address), (detail) => ({
+            ...detail,
+            states: [...detail.states, { name: SECRET, category: "open" as const }],
+          })),
+      },
+    });
+    return withAutomation(
+      {
+        trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+        steps: [
+          { id: "ok", title: "", type: "approval", question: text("On continue ?") },
+          {
+            id: "move",
+            title: "",
+            type: "issue",
+            action: "setState",
+            project: "project-1",
+            issue: fromTrigger("url"),
+            state: SECRET,
+          },
+          { id: "next", title: "", type: "workflow", workflow: `sort-${SECRET}` },
+          { id: "study", title: "", type: "bot", bot: `hugo-${SECRET}`, brief: text("Trie") },
+        ],
+        links: [
+          { from: "trigger", to: "ok" },
+          { from: "ok", to: "move", branch: "yes" },
+          { from: "move", to: "next" },
+          { from: "next", to: "study" },
+        ],
+      },
+      forge,
+      Effect.fnUntraced(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const sql = yield* SqlClient.SqlClient;
+        const runId = yield* openedIssue(tracker, `Ma clé ${SECRET}`);
+        yield* workflows.waitFor(runId, (run) => run.detail === "ok");
+        const asked = Effect.map(inboxNow, (items) =>
+          items.find((item) => item.kind === "approval"),
+        );
+        const named = {
+          issues: [
+            {
+              tracker: "linear",
+              name: "VEL-1",
+              title: `Ma clé ${WITHHELD}`,
+              url: "https://linear.app/atelier/issue/VEL-1",
+              changes: [{ action: "setState", value: WITHHELD }],
+            },
+          ],
+          botsAfter: [{ id: `hugo-${WITHHELD}` }],
+          workflowsAfter: [`sort-${WITHHELD}`],
+        };
+        const item = yield* asked;
+        assert.deepInclude(item, named);
+        const kept = yield* sql`SELECT body_json FROM automation_inbox`;
+        assert.include(JSON.stringify(kept), WITHHELD);
+        assert.notInclude(JSON.stringify(kept), SECRET);
+
+        // As a server from before kept it.
+        yield* sql`UPDATE automation_inbox SET body_json = replace(body_json, ${WITHHELD}, ${SECRET})`;
+        assert.deepStrictEqual(yield* asked, item);
+
+        yield* runs.answer({ id: item!.id, approve: true }, { label: "test", sessionId: "test" });
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.deepStrictEqual(tracker.states, [SECRET]);
+      }),
+    );
+  },
+);
+
+it.effect("a comment left empty is not told as written", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(fromTrigger("nothing")),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 0);
+      const [line] = (yield* pageOf(id)).entries;
+      assert.deepInclude(line, { kind: "run", runId, did: [] });
+    }),
+  );
+});
+
+it.effect("a secret in what an older server kept comes out nowhere a run is told", () => {
+  const tracker = tracked();
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+      steps: [
+        { id: "say", title: "", type: "notify", message: fromTrigger("title") },
+        { id: "ok", title: "", type: "approval", question: fromTrigger("title") },
+      ],
+      links: [
+        { from: "trigger", to: "say" },
+        { from: "say", to: "ok" },
+      ],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const automations = yield* Automations.Automations;
+      const workflows = yield* Workflows.Workflows;
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const history = yield* AutomationHistory.AutomationHistory;
+      const hub = yield* MilestoneHub.MilestoneHub;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, SECRET);
+      yield* workflows.watch.pipe(
+        Stream.filter((list) => list.questions.length > 0),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+
+      const url = `https://linear.app/atelier/issue/VEL-1?key=${SECRET}`;
+      const item = { name: SECRET, title: SECRET, url };
+      const failure = { code: "missingState", account: SECRET, name: SECRET, writes: SECRET };
+      const subject = { kind: "note", key: SECRET, address: { at: SECRET }, title: SECRET, url };
+      const pullRequest = { host: "github.com", repository: SECRET, number: 7, projectId: "p" };
+      const quoted = JSON.stringify(SECRET);
+      // Held, so the engine leaves it as it is while it is read.
+      yield* sql`
+        UPDATE workflow_runs SET status = 'paused', held = 1, title = ${SECRET}, detail = ${SECRET},
+          result_json = ${quoted}, tags_json = ${`[${quoted}]`}, subject_url = 'https://a.example',
+          subject_json = ${JSON.stringify(subject)}
+      `;
+      yield* sql`
+        UPDATE workflow_steps SET detail = ${SECRET}, result_json = ${quoted}, said = ${SECRET}
+      `;
+      yield* sql`
+        UPDATE workflow_steps SET status = 'failed', failure_json = ${JSON.stringify(failure)}
+        WHERE name LIKE 'ok%'
+      `;
+      const answers = JSON.stringify({ answers: { note: SECRET } });
+      yield* sql`
+        INSERT INTO workflow_steps (run_id, name, kind, status, started_at, result_json)
+        VALUES (${runId}, 'bot/uses', 'step', 'completed', '2026-12-23T09:02:00.000Z', ${answers})
+      `;
+      const botGraph: AutomationGraph = {
+        trigger: { type: "manual" },
+        steps: [
+          { id: "bot", title: "", type: "bot", bot: "hugo", brief: text("Trie") },
+          {
+            id: "say",
+            title: "",
+            type: "notify",
+            message: [{ ref: { step: "bot", path: ["answers", "note"] } }],
+          },
+        ],
+        links: [
+          { from: "trigger", to: "bot" },
+          { from: "bot", to: "say" },
+        ],
+      };
+      yield* sql`
+        INSERT INTO workflow_run_references (
+          run_id, kind, key, address_json, title, url, state, steps_json, origin, noted_at
+        ) VALUES (${runId}, 'pullRequest', ${SECRET}, ${JSON.stringify(pullRequest)}, ${SECRET},
+          ${url}, ${SECRET}, '["say"]', 'step', '2026-12-23T09:02:00.000Z')
+      `;
+      yield* sql`
+        INSERT INTO automation_events (
+          automation_id, kind, reason, about_json, first_at, last_at, count
+        ) VALUES (${id}, 'skipped', ${SECRET}, ${JSON.stringify({ code: "label", name: SECRET, item })},
+          '2026-12-23T09:02:00.000Z', '2026-12-23T09:02:00.000Z', 1)
+      `;
+      const about = { name: SECRET, url };
+      yield* sql`
+        UPDATE automation_inbox SET body_json = json_set(
+          replace(body_json, ${WITHHELD}, ${SECRET}), '$.about', json(${JSON.stringify(about)})
+        )
+      `;
+      const failed = { kind: "runFailed", stepTitle: "", tries: 1, failure, about: item };
+      yield* sql`
+        INSERT INTO automation_inbox (
+          item_id, automation_id, run_id, step, kind, body_json, created_at
+        ) VALUES ('f', ${id}, ${runId}, 'ok', 'runFailed', ${JSON.stringify(failed)},
+          '2026-12-23T09:02:00.000Z')
+      `;
+      yield* workflows.storeSet("cursor", { last: SECRET });
+
+      const { graph } = (yield* automations.find({ id })).draft;
+      const [hook] = yield* workflows.hooks;
+      const [hookId = "", token = ""] = (hook?.path ?? "").split("/").slice(-2);
+      const request = { method: "POST", headers: {}, query: "", body: "" };
+      const refusedRead = <A, E>(read: Effect.Effect<A, E>) =>
+        Effect.gen(function* () {
+          tracker.reads.failure = new WorkflowForgeError({ reason: `Refused with ${SECRET}.` });
+          const error = yield* Effect.flip(read);
+          tracker.reads.failure = null;
+          return error;
+        });
+      const one = "https://linear.app/atelier/issue/VEL-1";
+      const told = {
+        automationsList: JSON.stringify(yield* automations.list),
+        automationsHistory: JSON.stringify(yield* pageOf(id)),
+        automationsRun: JSON.stringify(yield* history.run({ id, runId })),
+        automationsEvents: JSON.stringify(yield* runs.events({ id })),
+        automationsExamples: JSON.stringify(yield* runs.examples({ id })),
+        automationsTry: JSON.stringify(yield* runs.tryIt({ id, graph })),
+        automationsTryLastAnswers: JSON.stringify(yield* runs.tryIt({ id, graph: botGraph })),
+        automationsTryRefused: JSON.stringify(
+          yield* refusedRead(runs.tryIt({ id, graph, item: one })),
+        ),
+        automationsRunNowRefused: JSON.stringify(
+          yield* refusedRead(runs.runNow({ id, item: one }, "test")),
+        ),
+        automationsInbox: JSON.stringify(yield* inboxNow),
+        workflowsGet: JSON.stringify(yield* workflows.get(runId)),
+        workflowsList: JSON.stringify(yield* workflows.list()),
+        workflowsAbout: JSON.stringify(yield* workflows.about({ subject: "https://a.example" })),
+        workflowsQuestions: JSON.stringify(yield* workflows.questions),
+        workflowsSubscribe: JSON.stringify(
+          yield* workflows.watch.pipe(Stream.take(1), Stream.runCollect),
+        ),
+        workflowsStored: JSON.stringify(yield* workflows.stored("")),
+        workflowHookRefused: JSON.stringify(
+          yield* Effect.flip(workflows.deliver({ hookId, token, request })),
+        ),
+        milestones: JSON.stringify(
+          yield* Effect.andThen(workflows.cancel(runId, SECRET), hub.recent()),
+        ),
+      };
+      assert.deepStrictEqual(
+        Object.entries(told).flatMap(([exit, said]) => (said.includes(SECRET) ? [exit] : [])),
+        [],
+      );
+
+      // A list shows the start of a long result: cut in the middle of a secret, it holds none of it.
+      const long = JSON.stringify({ note: `${"-".repeat(280)}${SECRET}${"-".repeat(2000)}` });
+      yield* sql`UPDATE workflow_runs SET result_json = ${long}`;
+      const listed = yield* workflows.watch.pipe(Stream.take(1), Stream.runCollect);
+      assert.include(JSON.stringify(listed), "-".repeat(280));
+      assert.notInclude(JSON.stringify(listed), SECRET.slice(0, 5));
+      // It did reach each of them.
+      assert.deepStrictEqual(
+        Object.entries(told).flatMap(([exit, said]) => (said.includes(WITHHELD) ? [] : [exit])),
+        [],
+      );
+    }),
+  );
+});
+
+/** Starts `asking` and lets it through to its question. */
+const asked = Effect.gen(function* () {
+  const workflows = yield* Workflows.Workflows;
+  const random = yield* SecureRandom.SecureRandom;
+  const { runId } = yield* workflows.start(
+    "asking",
+    {},
+    { idempotencyKey: yield* random.uuidV4() },
+  );
+  yield* workflows.signal({ runId, wait: "go" }, null, { id: `go:${runId}` });
+  yield* workflows.waitFor(runId, (run) => run.status === "waiting" && run.detail === "pick");
+  return runId;
+});
+
+it.effect(
+  "a choice told with its secret withheld is answered as told, and the run gets its text",
+  () =>
+    withAutomation(
+      commenting(),
+      tracked().service,
+      Effect.fnUntraced(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const done = (runId: string) =>
+          workflows.waitFor(runId, (run) => run.status === "completed");
+        received.length = 0;
+
+        const byButton = yield* asked;
+        const [question] = yield* workflows.questions;
+        const { choices } = question!.request as { readonly choices: ReadonlyArray<string> };
+        assert.notInclude(JSON.stringify(question), "planted");
+        yield* workflows.answer(byButton, "pick", { choice: choices[0]! });
+        yield* done(byButton);
+
+        const bySignal = yield* asked;
+        const address = { runId: bySignal, wait: "pick" };
+        const refusals = [
+          yield* Effect.flip(workflows.answer(bySignal, "pick", { choice: choices[1]! })),
+          yield* Effect.flip(workflows.signal(address, { choice: choices[1]! }, { id: "a" })),
+          yield* Effect.flip(workflows.answer(bySignal, "pick", { choice: "Something else" })),
+          yield* Effect.flip(workflows.signal(address, { choice: "Something else" }, { id: "b" })),
+        ];
+        assert.include(refusals[0]!.message, `"Drop ${WITHHELD}" needs a reason`);
+        assert.include(refusals[2]!.message, "does not fit");
+        assert.notInclude(refusals.map((refusal) => refusal.message).join(), "planted");
+        yield* workflows.signal(address, { choice: choices[1]!, reason: "Old" }, { id: "c" });
+        yield* done(bySignal);
+
+        // Two choices read the same: neither is picked, and the full text still says which.
+        const unclear = yield* asked;
+        assert.strictEqual(choices[2], choices[3]);
+        const refused = yield* Effect.flip(
+          workflows.answer(unclear, "pick", { choice: choices[2]! }),
+        );
+        assert.include(refused.message, "read the same");
+        assert.strictEqual((yield* workflows.get(unclear)).run.status, "waiting");
+        yield* workflows.answer(unclear, "pick", { choice: REPLACE_OTHER });
+        yield* done(unclear);
+
+        // Sent before the question is asked, it is kept and read as told too.
+        const { runId: early } = yield* workflows.start("asking", {}, { idempotencyKey: "early" });
+        yield* workflows.waitFor(early, (run) => run.detail === "go");
+        const kept = yield* workflows.signal(
+          { runId: early, wait: "pick" },
+          { choice: choices[0]! },
+          { id: "early" },
+        );
+        assert.strictEqual(kept, "buffered");
+        yield* workflows.signal({ runId: early, wait: "go" }, null, { id: "early-go" });
+        yield* done(early);
+
+        assert.deepStrictEqual(received, [KEEP, DROP, REPLACE_OTHER, KEEP]);
+      }),
+    ),
+);
+
+it.effect("a stored value sent back with its secret withheld is refused, and stays as it was", () =>
+  withAutomation(
+    commenting(),
+    tracked().service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const rows = sql<{ readonly value_json: string }>`SELECT value_json FROM workflow_store`;
+      yield* workflows.storeSet("tracker", { key: SECRET, every: 5 });
+      const before = yield* rows;
+      const [read] = yield* workflows.stored("tracker");
+      const changed = { ...(read!.value as { readonly key: string }), every: 10 };
+      const refused = yield* Effect.flip(workflows.storeSet("tracker", changed));
+      assert.include(refused.message, "Nothing was saved");
+      const named = yield* Effect.flip(workflows.storeSet("tracker", { [changed.key]: 1 }));
+      assert.include(named.message, "Nothing was saved");
+      assert.deepStrictEqual(yield* rows, before);
+      yield* workflows.storeSet("tracker", { key: SECRET, every: 10 });
+      assert.notDeepEqual(yield* rows, before);
+    }),
+  ),
+);
+
+it.effect("a long reason is cut once its secrets are withheld, so no part of one is left", () => {
+  const tracker = tracked();
+  tracker.comments.failure = new WorkflowForgeError({
+    reason: `${"-".repeat(1_990)}${SECRET}`,
+    trouble: "disconnected",
+    service: "linear",
+  });
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      const failed = JSON.stringify(yield* workflows.get(runId));
+      assert.include(failed, "-".repeat(1_900));
+      assert.notInclude(failed, "plant");
+
+      const { runId: waiting } = yield* workflows.start(
+        "unreadable",
+        {},
+        { idempotencyKey: "unreadable" },
+      );
+      yield* workflows.waitFor(waiting, (run) => run.detail === "go");
+      yield* workflows.signal({ runId: waiting, wait: "go" }, "no", { id: "unreadable" });
+      const reopened = yield* workflows.watch.pipe(
+        Stream.mapEffect(() => workflows.get(waiting)),
+        Stream.filter((run) => JSON.stringify(run).includes("waits again")),
+        Stream.take(1),
+        Stream.runCollect,
+      );
+      assert.include(JSON.stringify(reopened), "-".repeat(1_900));
+      assert.notInclude(JSON.stringify(reopened), "plant");
+    }),
+  );
+});

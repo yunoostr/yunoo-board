@@ -16,6 +16,7 @@ import {
   journaled,
   jsonSchemaOf,
   type StepFailed,
+  StepFailure,
   text,
   waitAs,
   wakeOf,
@@ -577,7 +578,23 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       `agent/${name}/${round}/pause`,
       Schema.Void,
       Effect.flatMap(run.store.mark(run.runId, `${name}/pause/${round}`), (arrivals) =>
-        arrivals > 1 ? Effect.void : Effect.fail(problem),
+        arrivals > 1
+          ? Effect.void
+          : Effect.fail(
+              new StepFailure({
+                reason: problem,
+                failure: {
+                  code:
+                    turn.failed !== undefined
+                      ? "agentNotStarted"
+                      : stopped
+                        ? "agentStopped"
+                        : died
+                          ? "agentCutShort"
+                          : "agentNoResult",
+                },
+              }),
+            ),
       ),
       // Resuming starts the agent's job again from the top, which is a person's call.
       true,
