@@ -561,6 +561,54 @@ it.effect("a start turned away says which issue, and a streak of several says no
   );
 });
 
+it.effect("a pause that cannot stop a waiting run says so as data", () => {
+  const tracker = tracked();
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [{ id: "ok", title: "", type: "approval", question: text("On continue ?") }],
+      links: [{ from: "trigger", to: "ok" }],
+      whileRunning: "queue",
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "Première");
+      yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+      tracker.issues.push(
+        issueOf({ key: "2", createdAt: "2026-12-23T09:03:00.000Z", title: "Deuxième" }),
+        issueOf({ key: "3", createdAt: "2026-12-23T09:03:30.000Z", title: "Troisième" }),
+      );
+      yield* at("2026-12-23T09:04:00Z");
+      yield* runs.sweep;
+      const [second, third] = (yield* workflows.list())
+        .filter((run) => run.runId !== runId)
+        .map((run) => run.runId);
+      yield* sql`
+        CREATE TRIGGER stuck BEFORE UPDATE OF status ON workflow_runs
+        WHEN NEW.status = 'cancelled' AND NEW.title LIKE '%never%'
+        BEGIN SELECT RAISE(ABORT, 'no'); END
+      `;
+      yield* sql`UPDATE workflow_runs SET title = 'never' WHERE run_id = ${second!}`;
+      yield* runs.setEnabled({ id, enabled: false });
+      const events = (yield* pageOf(id)).entries.flatMap((entry) =>
+        entry.kind === "event" ? [[entry.event.kind, entry.event.about?.code]] : [],
+      );
+      assert.sameDeepMembers(events, [
+        ["failed", "notStopped"],
+        ["cancelled", "pausedBeforeStart"],
+      ]);
+      const ends = yield* Effect.forEach([second!, third!], (each) => workflows.get(each));
+      assert.deepStrictEqual(
+        ends.map((end) => end.run.status),
+        ["waiting", "cancelled"],
+      );
+    }),
+  );
+});
+
 it.effect("a secret of the server is in nothing a run shows or keeps of what it did", () => {
   const tracker = tracked();
   tracker.comments.failure = new WorkflowForgeError({
@@ -913,6 +961,7 @@ it.effect("a long reason is cut once its secrets are withheld, so no part of one
         {},
         { idempotencyKey: "unreadable" },
       );
+      yield* workflows.waitFor(waiting, (run) => run.detail === "go");
       yield* workflows.signal({ runId: waiting, wait: "go" }, "no", { id: "unreadable" });
       const reopened = yield* workflows.watch.pipe(
         Stream.mapEffect(() => workflows.get(waiting)),

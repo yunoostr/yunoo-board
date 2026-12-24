@@ -567,6 +567,9 @@ export const answerStamped = (
   };
 };
 
+const isJsonObject = (value: Schema.Json): value is Schema.JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /**
  * `value` with its choice as `request` offers it. A client is told a choice with its secrets
  * withheld, and answers with that. Undefined when several choices read the same once told: which one
@@ -577,7 +580,7 @@ export const choiceMeant = (
   request: Schema.Json,
   value: Schema.Json,
 ): Schema.Json | undefined => {
-  if (!Predicate.isObject(request) || !Predicate.isObject(value)) return value;
+  if (!isJsonObject(request) || !isJsonObject(value)) return value;
   const { choices } = request;
   const { choice } = value;
   if (typeof choice !== "string" || !Array.isArray(choices)) return value;

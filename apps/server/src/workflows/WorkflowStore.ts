@@ -334,6 +334,8 @@ export class WorkflowStore extends Context.Service<
       status: "completed" | "stopped" | "skipped" | "cancelled",
       detail: string | null,
       result: Schema.Json,
+      /** Only while it did nothing but queue: looked at in the same write that ends it. */
+      onlyQueued?: boolean,
     ) => Effect.Effect<boolean>;
     readonly runTitle: (runId: string, title: string) => Effect.Effect<void>;
     /** The run's tags from now on, in place of any it had. */
@@ -1115,7 +1117,13 @@ export const make = Effect.gen(function* () {
         ),
       );
     }),
-    runEnded: Effect.fn("WorkflowStore.runEnded")(function* (runId, status, reason, result) {
+    runEnded: Effect.fn("WorkflowStore.runEnded")(function* (
+      runId,
+      status,
+      reason,
+      result,
+      onlyQueued = false,
+    ) {
       const at = yield* now;
       const mask = yield* secrets;
       const detail = reason === null ? null : mask.text(reason);
@@ -1133,9 +1141,22 @@ export const make = Effect.gen(function* () {
                     WHEN ${status} = 'skipped' AND parent_run_id IS NULL THEN NULL
                     ELSE input_json
                   END
-              WHERE run_id = ${runId} AND ended_at IS NULL
+              WHERE run_id = ${runId} AND ended_at IS NULL ${
+                onlyQueued
+                  ? sql`
+                      AND NOT EXISTS (
+                        SELECT 1 FROM workflow_pool_places
+                        WHERE run_id = ${runId} AND state != 'queued'
+                      )
+                      AND NOT EXISTS (
+                        SELECT 1 FROM workflow_steps WHERE run_id = ${runId} AND kind != 'queue'
+                      )
+                    `
+                  : sql``
+              }
               RETURNING run_id
             `;
+            if (rows.length === 0 && onlyQueued) return { ended: false, closed: [] };
             const closed = yield* sql<Pick<WaitRow, "name" | "request_json" | "opened_at">>`
               DELETE FROM workflow_waits WHERE run_id = ${runId}
               RETURNING name, request_json, opened_at
