@@ -1,6 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  NodeId,
+  type OrchestrationV2RuntimeRequest,
+  RuntimeRequestId,
   type BotDetails,
   BotId,
   EnvironmentId,
@@ -10,6 +13,7 @@ import {
   type RuntimeMode,
   type ServerProvider,
 } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -144,3 +148,41 @@ it.effect("sends a bot only to its own projects", () =>
     assert.lengthOf(launches, 0);
   }),
 );
+
+it("counts two questions open together once, and says since when it waits", () => {
+  const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 11, 24, 9, minute));
+  const request = (
+    id: string,
+    kind: OrchestrationV2RuntimeRequest["kind"],
+    opened: number,
+    closed: number | null,
+  ): OrchestrationV2RuntimeRequest => ({
+    id: RuntimeRequestId.make(id),
+    nodeId: NodeId.make("node"),
+    providerTurnId: null,
+    nativeRequestRef: null,
+    kind,
+    status: closed === null ? "pending" : "resolved",
+    responseCapability: { type: "message" },
+    createdAt: at(opened),
+    resolvedAt: closed === null ? null : at(closed),
+  });
+  const requests = [
+    // 9:00 to 9:10 and 9:05 to 9:15 overlap: fifteen minutes, not twenty.
+    request("a", "user_input", 0, 10),
+    request("b", "user_input", 5, 15),
+    // A tool call the app answers waits for nobody.
+    request("c", "dynamic_tool_call", 20, 50),
+    request("d", "user_input", 30, null),
+  ];
+  const asked = WorkflowAgentThreads.waitedFor(
+    requests,
+    DateTime.toEpochMillis(at(0)),
+    DateTime.toEpochMillis(at(40)),
+  );
+  // At 9:40 the open one has waited ten minutes.
+  assert.deepStrictEqual(asked, {
+    waitedMs: 25 * 60_000,
+    waitingSince: DateTime.toEpochMillis(at(30)),
+  });
+});

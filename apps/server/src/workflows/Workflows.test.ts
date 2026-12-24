@@ -689,7 +689,7 @@ const fakeAgents = () => {
           };
         }),
       uses: () => Effect.succeed({ used: [], unused: [] }),
-      asked: () => Effect.succeed({ waitedMs: 0, waiting: false }),
+      asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
       result: (started) => {
         const once = (keys: Set<string>) =>
           [...keys].some((key) => started.turnId.endsWith(`/${key}`) && keys.delete(key));
@@ -2094,7 +2094,7 @@ it.effect("honors the step deadline while a restarted agent turn is still runnin
       start: () => Effect.die("the agent already started"),
       // Waiting for the original follows its still-running restart continuation.
       uses: () => Effect.succeed({ used: [], unused: [] }),
-      asked: () => Effect.succeed({ waitedMs: 0, waiting: false }),
+      asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
       result: () =>
         Effect.andThen(Deferred.succeed(waiting, undefined), Deferred.await(continuation)),
       // A stop by the original turn's ID sees that the original already ended.
@@ -2135,7 +2135,7 @@ it.effect("an agent waiting for a person's answer is not stopped, and says so", 
       asked: () =>
         Effect.map(Clock.currentTimeMillis, (now) => ({
           waitedMs: Math.min(now, answeredAt) - startedAt,
-          waiting: now < answeredAt,
+          waitingSince: now < answeredAt ? startedAt : null,
         })),
       result: () => Deferred.await(finish),
       interrupt: (target) => Effect.sync(() => (interrupted.push(target.threadId), "stopped")),
@@ -2160,6 +2160,42 @@ it.effect("an agent waiting for a person's answer is not stopped, and says so", 
     const end = yield* Fiber.join(settling);
     assert.deepStrictEqual(interrupted, ["thread-1"]);
     assert.strictEqual("result" in end ? end.result.ending : undefined, "stopped");
+  }),
+);
+
+it.effect("an agent left without an answer for a day is stopped, and says why", () =>
+  Effect.gen(function* () {
+    const startedAt = DateTime.toEpochMillis(yield* DateTime.now);
+    const never = yield* Deferred.make<AgentResult>();
+    const interrupted: Array<string> = [];
+    const agents = WorkflowAgents.of({
+      start: () => Effect.die("the agent already started"),
+      uses: () => Effect.succeed({ used: [], unused: [] }),
+      // Asked at once, never answered.
+      asked: () =>
+        Effect.map(Clock.currentTimeMillis, (now) => ({
+          waitedMs: now - startedAt,
+          waitingSince: startedAt,
+        })),
+      result: () => Deferred.await(never),
+      interrupt: (target) => Effect.sync(() => (interrupted.push(target.threadId), "stopped")),
+    });
+    const settling = yield* settleTurn({
+      agent: {
+        step: "write",
+        turn: { threadId: "thread-1", turnId: "turn-1" },
+        startedAt,
+        timeoutMs: 60 * 60_000,
+        owesOutput: false,
+        onFailure: "return",
+      },
+    }).pipe(Effect.provideService(WorkflowAgents, agents), Effect.forkChild);
+    yield* TestClock.adjust("23 hours");
+    assert.deepStrictEqual(interrupted, []);
+    yield* TestClock.adjust("2 hours");
+    const end = yield* Fiber.join(settling);
+    assert.deepStrictEqual(interrupted, ["thread-1"]);
+    assert.strictEqual("result" in end ? end.result.detail : undefined, "No answer in 24 hours");
   }),
 );
 

@@ -4,6 +4,7 @@ import {
   CommandId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
   type RunId,
@@ -97,6 +98,45 @@ const failed = (reason: string) => (cause: unknown) =>
   new WorkflowAgentError({
     reason: `${reason}: ${refusalOf(cause) ?? (cause instanceof Error ? cause.message : String(cause))}`,
   });
+
+/**
+ * How long a thread waited for a person since `since`, two requests open together counting once,
+ * and since when it has waited without a break, while it still does.
+ */
+export const waitedFor = (
+  requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  since: number,
+  now: number,
+) => {
+  // Approvals, questions and sign-ins wait for a person; a tool call the app answers does not.
+  const spans = requests
+    .filter((request) => request.kind !== "dynamic_tool_call")
+    .map((request) => {
+      const opened = Math.max(DateTime.toEpochMillis(request.createdAt), since);
+      const closed =
+        request.status === "pending"
+          ? now
+          : request.resolvedAt === null
+            ? opened
+            : DateTime.toEpochMillis(request.resolvedAt);
+      return { opened, closed: Math.max(opened, closed), open: request.status === "pending" };
+    })
+    .toSorted((left, right) => left.opened - right.opened);
+  // Two asked at once count once: the time is that of their spans joined.
+  let waitedMs = 0;
+  let current: { opened: number; closed: number; open: boolean } | undefined;
+  for (const span of spans) {
+    if (current !== undefined && span.opened <= current.closed) {
+      current.closed = Math.max(current.closed, span.closed);
+      current.open ||= span.open;
+      continue;
+    }
+    if (current !== undefined) waitedMs += current.closed - current.opened;
+    current = { ...span };
+  }
+  if (current !== undefined) waitedMs += current.closed - current.opened;
+  return { waitedMs, waitingSince: current?.open === true ? current.opened : null };
+};
 
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
@@ -559,27 +599,12 @@ const make = Effect.gen(function* () {
     }),
     uses: usesOf,
     asked: Effect.fn("WorkflowAgentThreads.asked")(function* (thread, since) {
-      if (elsewhere(thread.environment) !== undefined) return { waitedMs: 0, waiting: false };
+      if (elsewhere(thread.environment) !== undefined) return { waitedMs: 0, waitingSince: null };
       const records = yield* threads
         .getThreadRecords(ThreadId.make(thread.threadId), ["runtimeRequests"])
         .pipe(Effect.mapError(failed("Could not read the thread")));
       const now = yield* Clock.currentTimeMillis;
-      let waitedMs = 0;
-      let waiting = false;
-      // Approvals, questions and sign-ins wait for a person; a tool call the app answers does not.
-      for (const request of records.runtimeRequests) {
-        if (request.kind === "dynamic_tool_call") continue;
-        const pending = request.status === "pending";
-        if (pending) waiting = true;
-        const opened = Math.max(DateTime.toEpochMillis(request.createdAt), since);
-        const closed = pending
-          ? now
-          : request.resolvedAt === null
-            ? opened
-            : DateTime.toEpochMillis(request.resolvedAt);
-        waitedMs += Math.max(0, closed - opened);
-      }
-      return { waitedMs, waiting };
+      return waitedFor(records.runtimeRequests, since, now);
     }),
     interrupt: Effect.fn("WorkflowAgentThreads.interrupt")(function* (target, options) {
       const environment = elsewhere(target.environment);

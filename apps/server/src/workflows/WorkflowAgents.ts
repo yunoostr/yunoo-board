@@ -120,13 +120,14 @@ export class WorkflowAgents extends Context.Service<
     ) => Effect.Effect<AgentUsage, WorkflowAgentError>;
     /**
      * How long the thread has waited for a person since `since` (epoch milliseconds), for an
-     * approval or an answer, and whether it waits for one now.
+     * approval or an answer, two asked together counting once; and since when it has waited
+     * without a break, while it still does.
      */
     readonly asked: (
       thread: { readonly threadId: string; readonly environment?: string | undefined },
       since: number,
     ) => Effect.Effect<
-      { readonly waitedMs: number; readonly waiting: boolean },
+      { readonly waitedMs: number; readonly waitingSince: number | null },
       WorkflowAgentError
     >;
     /**

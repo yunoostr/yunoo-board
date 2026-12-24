@@ -125,7 +125,7 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
       return yield* Effect.succeed({ used: [], unused: [] });
     }),
     asked: Effect.fn("gradeWorkflow.agents.asked")(function* () {
-      return yield* Effect.succeed({ waitedMs: 0, waiting: false });
+      return yield* Effect.succeed({ waitedMs: 0, waitingSince: null });
     }),
     // Every turn here has already completed, so there is nothing to stop.
     interrupt: Effect.fn("gradeWorkflow.agents.interrupt")(function* () {

@@ -126,6 +126,8 @@ export type TurnEnd = typeof TurnEnd.Type;
 // How often a watched turn is checked for a person it waits on.
 // ponytail: one projection read a minute per watched turn; an event from the thread if it adds up.
 const ASK_CHECK_MS = 60_000;
+// A question nobody answers stops the agent after this, whatever its step's limit.
+const UNANSWERED_MS = 24 * 60 * 60_000;
 
 /**
  * The turn's result, or its thread stopped when the step's time is up. Time spent waiting for a
@@ -152,27 +154,31 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
     if (startedAt === undefined) return yield* resultOf(watch.quietMs);
     const timeoutMs = watch.timeoutMs ?? Number.POSITIVE_INFINITY;
     let asking = false;
+    // How the time ran out: the step's limit, or a question nobody answered for a day.
     const timeUp = Effect.gen(function* () {
       while (true) {
         const asked = yield* agents
           .asked(threadOf, startedAt)
-          .pipe(Effect.orElseSucceed(() => ({ waitedMs: 0, waiting: false })));
-        if (asked.waiting !== asking) {
-          asking = asked.waiting;
+          .pipe(Effect.orElseSucceed(() => ({ waitedMs: 0, waitingSince: null })));
+        const waiting = asked.waitingSince !== null;
+        if (waiting !== asking) {
+          asking = waiting;
           yield* onAsking(asking);
         }
-        const left = startedAt + timeoutMs + asked.waitedMs - (yield* Clock.currentTimeMillis);
-        if (!asked.waiting && left <= 0) return;
-        yield* Effect.sleep(
-          Duration.millis(asked.waiting ? ASK_CHECK_MS : Math.min(left, ASK_CHECK_MS)),
-        );
+        const now = yield* Clock.currentTimeMillis;
+        if (asked.waitingSince !== null && now - asked.waitingSince >= UNANSWERED_MS) {
+          return "unanswered" as const;
+        }
+        const left = startedAt + timeoutMs + asked.waitedMs - now;
+        if (!waiting && left <= 0) return "late" as const;
+        yield* Effect.sleep(Duration.millis(waiting ? ASK_CHECK_MS : Math.min(left, ASK_CHECK_MS)));
       }
     });
     const result = yield* Effect.raceFirst(
-      resultOf(watch.quietMs).pipe(Effect.asSome),
-      timeUp.pipe(Effect.as(Option.none<AgentResult>())),
+      resultOf(watch.quietMs).pipe(Effect.map((ended) => ({ ended }))),
+      timeUp.pipe(Effect.map((why) => ({ why }))),
     );
-    if (Option.isSome(result)) return result.value;
+    if ("ended" in result) return result.ended;
     const limit = Duration.millis(timeoutMs);
     // A stop that still fails pauses the run, so resuming tries the stop again. A step that
     // returns its failure says the turn may still be running.
@@ -182,7 +188,10 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
     const stop: "stopped" | "ended" | "failed" = yield* watch.onFailure === "pause"
       ? stopping
       : stopping.pipe(Effect.orElseSucceed(() => "failed" as const));
-    const late = `it was not done after ${Duration.format(limit)}`;
+    const late =
+      result.why === "unanswered"
+        ? "No answer in 24 hours"
+        : `it was not done after ${Duration.format(limit)}`;
     if (stop === "ended") {
       // The turn ended before it could be stopped, maybe long ago, as a run that resumes late
       // finds it. What it left is the answer when it is one, read in bounded time: the read can

@@ -1149,7 +1149,7 @@ const fakeBots = (
           used: [{ kind: "app" as const, name: "linear", count: 2 }],
           unused: [{ kind: "skill" as const, name: "research" }],
         }),
-      asked: () => Effect.succeed({ waitedMs: 0, waiting: false }),
+      asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
       interrupt: (target) =>
         Effect.sync(() => {
           interrupted.push(target.threadId);
