@@ -1307,6 +1307,144 @@ it.effect("a bot step launches the bot capped by the step, and its answers go on
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+/** After the bot: a comparison of its number, then a comment with its text on each path. */
+const answeredGraph = (url: string): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [
+    {
+      id: "study",
+      title: "",
+      type: "bot",
+      bot: "hugo",
+      brief: text("Study it"),
+      answers: [
+        { key: "days", label: "Days", kind: "number", mayBeEmpty: true },
+        { key: "say", label: "What to say", kind: "text", mayBeEmpty: true },
+      ],
+    },
+    {
+      id: "long",
+      title: "",
+      type: "condition",
+      rules: [
+        {
+          left: [{ ref: { step: "study", path: ["answers", "days"] } }],
+          operator: "greaterThan",
+          right: text("3"),
+        },
+      ],
+    },
+    {
+      id: "say",
+      title: "",
+      type: "issue",
+      action: "comment",
+      project: "project-1",
+      issue: text(url),
+      body: [{ ref: { step: "study", path: ["answers", "say"] } }],
+    },
+    { id: "split", title: "", type: "notify", message: text("Too long") },
+  ],
+  links: [
+    { from: "trigger", to: "study" },
+    { from: "study", to: "long" },
+    { from: "long", to: "split", branch: "yes" },
+    { from: "long", to: "say", branch: "no" },
+  ],
+});
+
+it.effect("an answer left empty is under no number, and leaves no empty comment", () =>
+  Effect.gen(function* () {
+    const bots = fakeBots([{ days: null, say: null }]);
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    tracker.issues.push(shown);
+    const { boot, storage } = yield* harness(tracker.service, bots.layer);
+    const id = yield* automationWith(answeredGraph(shown.url)).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        const ended = yield* workflows.waitFor(runId, (run) =>
+          ["completed", "paused"].includes(run.status),
+        );
+        assert.strictEqual(ended.status, "completed");
+        const { steps } = yield* workflows.get(runId);
+        assert.strictEqual(steps.find((each) => each.name === "long")?.result, "no");
+        assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an answer the bot has to give is refused when it is blank", () =>
+  Effect.gen(function* () {
+    const bots = fakeBots([
+      { missing: true, questions: " " },
+      { missing: true, questions: "Which card?" },
+    ]);
+    const { boot, storage } = yield* harness(unavailable, bots.layer);
+    const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.lengthOf(bots.started, 2);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a try goes by what the bot answered the last run, and stops there without it", () =>
+  Effect.gen(function* () {
+    const bots = fakeBots([{ days: 5, say: "Hello" }]);
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service, bots.layer);
+    const graph = answeredGraph("https://linear.app/acme/issue/98");
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        assert.deepStrictEqual((yield* runs.tryIt({ id, graph })).steps.slice(1), [
+          { step: "study", outcome: "skipped", text: "Study it" },
+          { step: "long", outcome: "skipped", needs: "study" },
+        ]);
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.lengthOf(bots.started, 1);
+        // A later one, cancelled before its turn, answered nothing.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          INSERT INTO workflow_runs (
+            run_id, workflow, version, engine_tag, idempotency_key, title, status, input_json,
+            started_at, updated_at, ended_at
+          )
+          SELECT 'cancelled', workflow, version, engine_tag, 'cancelled', title, 'cancelled',
+            input_json, '9999-01-01', '9999-01-01', '9999-01-01'
+          FROM workflow_runs WHERE run_id = ${runId}
+        `;
+        const tried = yield* runs.tryIt({ id, graph });
+        assert.deepStrictEqual(tried.steps.slice(1), [
+          { step: "study", outcome: "skipped", text: "Study it", lastAnswers: true },
+          { step: "long", outcome: "decided", branch: "yes" },
+          { step: "split", outcome: "held", text: "Too long" },
+        ]);
+        assert.lengthOf(bots.started, 1);
+        // The editor reads the answers under the step's own id.
+        const { results } = yield* runs.examples({ id });
+        assert.deepNestedInclude(results["study"], {
+          answers: { days: 5, say: "Hello" },
+          threadId: "thread-hugo",
+        });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("runs of a bot step side by side open three threads at most, the rest wait", () =>
   Effect.gen(function* () {
     const hold = yield* Deferred.make<void>();

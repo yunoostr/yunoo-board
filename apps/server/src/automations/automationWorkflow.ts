@@ -121,18 +121,16 @@ const numberOf = (text: string, side: string) => {
       );
 };
 
-/**
- * The items of a list an info gives, such as an issue's labels, when the value is that info alone;
- * null for text.
- */
-const listOf = (value: AutomationValue | undefined, results: ReadonlyMap<string, Schema.Json>) => {
+/** What an info gives when the value is that info alone; undefined for text. */
+const infoOf = (value: AutomationValue | undefined, results: ReadonlyMap<string, Schema.Json>) => {
   const parts = (value ?? []).filter(
     (part) => !(isAutomationTextPart(part) && part.text.trim() === ""),
   );
   const [only] = parts;
-  if (parts.length !== 1 || only === undefined || !isAutomationReferencePart(only)) return null;
-  const found = lookup(results.get(only.ref.step), only.ref.path);
-  return Array.isArray(found) ? found.map(textOf) : null;
+  if (parts.length !== 1 || only === undefined || !isAutomationReferencePart(only)) {
+    return undefined;
+  }
+  return lookup(results.get(only.ref.step), only.ref.path);
 };
 
 const holds = Effect.fnUntraced(function* (
@@ -174,12 +172,22 @@ export const decide = Effect.fnUntraced(function* (
 ) {
   const held: Array<boolean> = [];
   for (const rule of condition.rules) {
+    const info = infoOf(rule.left, results);
+    // Left empty, it is neither more nor less than a number.
+    if (
+      (rule.operator === "greaterThan" || rule.operator === "lessThan") &&
+      (info === null || infoOf(rule.right, results) === null)
+    ) {
+      held.push(false);
+      continue;
+    }
     held.push(
       yield* holds(
         resolve(rule.left, results),
         rule,
         resolve(rule.right, results),
-        listOf(rule.left, results),
+        // The items of a list, such as an issue's labels.
+        Array.isArray(info) ? info.map(textOf) : null,
       ),
     );
   }
@@ -232,7 +240,12 @@ const answersOf = (answers: ReadonlyArray<AutomationBotAnswer>) =>
   Schema.Struct({
     ...Object.fromEntries(
       answers.map((answer) => {
-        const described = { description: answer.label };
+        const described = {
+          description:
+            answer.mayBeEmpty === true
+              ? `${answer.label} (null when there is nothing to give)`
+              : answer.label,
+        };
         const kind =
           answer.kind === "number"
             ? Schema.Number.annotate(described)
@@ -240,8 +253,10 @@ const answersOf = (answers: ReadonlyArray<AutomationBotAnswer>) =>
               ? Schema.Boolean.annotate(described)
               : answer.kind === "choice" && (answer.choices ?? []).length > 0
                 ? Schema.Literals(answer.choices as [string, ...Array<string>]).annotate(described)
-                : Schema.String.annotate(described);
-        return [answer.key, kind] as const;
+                : answer.mayBeEmpty === true
+                  ? Schema.String.annotate(described)
+                  : Schema.String.check(Schema.isPattern(/\S/)).annotate(described);
+        return [answer.key, answer.mayBeEmpty === true ? Schema.NullOr(kind) : kind] as const;
       }),
     ),
     uses: Schema.optional(
@@ -428,6 +443,22 @@ const writeOnce = Effect.fnUntraced(function* <E>(
   // Written without its address: ours is the first of the same no step has yet.
   return (yield* claimOne(yield* ours(intent))) ?? written;
 });
+
+/** Whether infos left empty leave a step nothing to write: it then writes nothing. */
+const writesNothing = (
+  each: IssueStep | PullRequestStep,
+  results: ReadonlyMap<string, Schema.Json>,
+) => {
+  const written =
+    each.action === "comment"
+      ? each.body
+      : each.type === "issue" && each.action === "create"
+        ? each.issueTitle
+        : each.type === "issue" && each.action === "replaceAssignees"
+          ? each.assignee
+          : undefined;
+  return written !== undefined && resolve(written, results).trim() === "";
+};
 
 const sameText = (left: string, right: string) => left.trim() === right.trim();
 
@@ -855,6 +886,14 @@ export const automationDefinition = (input: {
       case "issue":
       case "pullRequest":
         return Effect.gen(function* () {
+          if (writesNothing(each, results)) {
+            const result = yield* step(
+              each.id,
+              { returns: Schema.Json },
+              Effect.succeed({ empty: true }),
+            );
+            return { result };
+          }
           // Noted before the step writes, so a step tried again finds what it wrote itself.
           yield* step(
             `${each.id}/intent`,
