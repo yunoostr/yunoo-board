@@ -71,6 +71,9 @@ const layer = (protectedState: boolean) =>
     ),
   );
 
+// Where a protected bot works: a folder of the bots'.
+const botsFolder = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
+
 it.layer(NodeServices.layer)("BotAccount", (it) => {
   it.effect("runs a bot's agent under the bots' account, with only the variables Yunoo set", () =>
     Effect.gen(function* () {
@@ -81,6 +84,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-thread-1",
         botThread: true,
         driver: "claudeAgent",
+        cwd: botsFolder,
       });
       assert.isTrue(account.bound("thread-1"));
       const launch = account.launch({
@@ -246,6 +250,20 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         assert.strictEqual(yield* prepare(thread, owners), BotAccount.ownersFolderRefusal(owners));
         assert.isFalse(account.bound(thread));
       }
+      // With no folder its agent would start where the server did: refused too.
+      assert.strictEqual(
+        yield* account
+          .prepare({
+            threadId: "no-folder",
+            providerSessionId: "session-no-folder",
+            botThread: true,
+            driver: "claudeAgent",
+            cwd: null,
+          })
+          .pipe(Effect.match({ onSuccess: () => "started", onFailure: (error) => error.reason })),
+        BotAccount.ownersFolderRefusal(),
+      );
+      assert.isFalse(account.bound("no-folder"));
       // A worktree of the bots' copy given back keeps working.
       assert.strictEqual(
         yield* prepare("reused-bots", "/var/lib/yunoo-bots/work/p1-abc-tasks/t1"),
@@ -278,6 +296,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-bot",
         botThread: true,
         driver: "claudeAgent",
+        cwd: botsFolder,
       });
       // A later check that fails leaves the live agent protected.
       sudoWorks = false;
@@ -287,6 +306,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
           providerSessionId: "session-bot",
           botThread: true,
           driver: "claudeAgent",
+          cwd: botsFolder,
         })
         .pipe(Effect.flip);
       assert.isTrue(account.bound("bot"));
@@ -296,6 +316,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-owner",
         botThread: false,
         driver: "codex",
+        cwd: botsFolder,
       });
       assert.isTrue(account.runsAsOwner("owner"));
       assert.isFalse(account.runsAsOwner("bot"));
@@ -317,6 +338,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
           providerSessionId: "session-thread-1",
           botThread: true,
           driver: "codex",
+          cwd: botsFolder,
         })
         .pipe(Effect.flip);
       assert.include(refused.message, "can't start as yunoo-bots");
@@ -328,6 +350,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
           providerSessionId: "session-thread-2",
           botThread: true,
           driver: "omp",
+          cwd: botsFolder,
         })
         .pipe(Effect.flip);
       assert.include(other.message, "Claude Code and Codex only");
@@ -337,6 +360,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-thread-3",
         botThread: false,
         driver: "codex",
+        cwd: botsFolder,
       });
       assert.isFalse(account.bound("thread-3"));
     }).pipe(Effect.provide(layer(true))),
@@ -351,6 +375,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         providerSessionId: "session-thread-1",
         botThread: true,
         driver: "claudeAgent",
+        cwd: botsFolder,
       });
       assert.isFalse(account.bound("thread-1"));
       assert.isUndefined(

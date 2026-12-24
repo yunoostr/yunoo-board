@@ -46,6 +46,7 @@ const program = Effect.gen(function* () {
       providerSessionId: "trial-session",
       botThread: true,
       driver: "claudeAgent",
+      cwd: tree,
     });
     const launch = account.launch({
       threadId,

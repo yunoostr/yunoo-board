@@ -219,8 +219,10 @@ export interface BotCopy {
 }
 
 /** Why a protected bot's thread opened in a folder of the owner's doesn't start. */
-export const ownersFolderRefusal = (folder: string) =>
-  `With protection, a bot works only in its own copy of the project. This thread is open in your folder ${folder}: the bot didn't start.`;
+export const ownersFolderRefusal = (folder?: string) =>
+  folder === undefined
+    ? "With protection, a bot works only in its own copy of the project. This thread has no folder of the bots': the bot didn't start."
+    : `With protection, a bot works only in its own copy of the project. This thread is open in your folder ${folder}: the bot didn't start.`;
 
 export const copyPath = (projectId: string) =>
   `${BOTS_WORK}/${projectId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 48)}-${NodeCrypto.createHash("sha256").update(projectId).digest("hex").slice(0, 12)}.git`;
@@ -565,15 +567,16 @@ export const make = Effect.gen(function* () {
             "Protection is on: bots run under their own account on Claude Code and Codex only, for now.",
         });
       }
-      // The owner's folders are closed to the bots: a bot's thread opened in one can't work there.
+      // The owner's folders are closed to the bots: a bot's thread opened in one, or in none (its
+      // agent would start where the server did), can't work there.
       if (
-        cwd != null &&
+        cwd == null ||
         !(yield* opensBotsFolder({ command: "git", args: [], cwd }).pipe(
           Effect.provideService(FileSystem.FileSystem, fs),
           Effect.provideService(Path.Path, path),
         ))
       ) {
-        return yield* new BotAccountError({ reason: ownersFolderRefusal(cwd) });
+        return yield* new BotAccountError({ reason: ownersFolderRefusal(cwd ?? undefined) });
       }
       const check = yield* runner
         .run({
