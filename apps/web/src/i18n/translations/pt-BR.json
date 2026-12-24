@@ -8989,20 +8989,24 @@
   "6c23ca1cc3f54a4d": "Abrir as configurações",
   "a78369edda900217": "Salvar mesmo assim",
   "657414164445a742": "Reabrir o skill",
-  "e3f95c57e1a72eaa": "Paste the address of a GitHub repository, like owner/repo or its link.",
-  "3ba4549ad3f80eb9": "This repository is private or does not exist. Yunoo only reads public repositories.",
-  "fd1b15438e8a7918": "GitHub limits reading without an account. Try again in an hour.",
-  "8260adf78a900e97": ["GitHub limits reading without an account. Try again after ", ["time"], "."],
-  "1007118fc367d046": "This repository or skill is too large to read here.",
-  "ef8ff697ff1e5ecd": "There is no SKILL.md in this repository or folder.",
-  "55614d946b7067fb": [
-    "A file tries to leave the skill folder or is a link: ",
-    ["file"],
-    ". Nothing was installed."
+  "e3f95c57e1a72eaa": "Cole o endereço de um repositório do GitHub, como owner/repo ou o link.",
+  "3ba4549ad3f80eb9": "Este repositório é privado ou não existe. O Yunoo só lê repositórios públicos.",
+  "fd1b15438e8a7918": "O GitHub limita a leitura sem conta. Tente de novo em uma hora.",
+  "8260adf78a900e97": [
+    "O GitHub limita a leitura sem conta. Tente de novo depois das ",
+    ["time"],
+    "."
   ],
-  "89fa86f9dca6cbd4": "GitHub could not be reached. Check the connection and try again.",
-  "b940766eb8a010a6": "This reading is too old. Read the repository again.",
-  "88cb0a602c35ad8e": "A skill with this name is already in the library.",
+  "1007118fc367d046": "Este repositório ou skill é grande demais para ler aqui.",
+  "ef8ff697ff1e5ecd": "Não há SKILL.md neste repositório ou pasta.",
+  "55614d946b7067fb": [
+    "Um arquivo sai da pasta do skill ou é um link: ",
+    ["file"],
+    ". Nada foi instalado."
+  ],
+  "89fa86f9dca6cbd4": "Não foi possível acessar o GitHub. Verifique a conexão e tente de novo.",
+  "b940766eb8a010a6": "Esta leitura é antiga demais. Leia o repositório de novo.",
+  "88cb0a602c35ad8e": "Já existe um skill com este nome na biblioteca.",
   "c4de09a187612623": "Removido",
   "ec723f1442301b2b": "Um script que o bot poderá executar",
   "16031bdd52403fdd": "Comandos que o bot vai executar",

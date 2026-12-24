@@ -69,7 +69,7 @@ function useGithubProblem() {
  * A skill's files as read from GitHub: each one readable, and what a bot could do with it said in
  * plain words. Nothing here says a skill is safe.
  */
-export function GithubReview(props: { readonly preview: SkillGithubPreview }) {
+function GithubReview(props: { readonly preview: SkillGithubPreview }) {
   const gt = useGT();
   const [open, setOpen] = useState<string | null>(null);
   const { preview } = props;

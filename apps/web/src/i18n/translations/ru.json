@@ -9831,20 +9831,24 @@
   "6c23ca1cc3f54a4d": "Открыть настройки",
   "a78369edda900217": "Сохранить поверх",
   "657414164445a742": "Открыть навык заново",
-  "e3f95c57e1a72eaa": "Paste the address of a GitHub repository, like owner/repo or its link.",
-  "3ba4549ad3f80eb9": "This repository is private or does not exist. Yunoo only reads public repositories.",
-  "fd1b15438e8a7918": "GitHub limits reading without an account. Try again in an hour.",
-  "8260adf78a900e97": ["GitHub limits reading without an account. Try again after ", ["time"], "."],
-  "1007118fc367d046": "This repository or skill is too large to read here.",
-  "ef8ff697ff1e5ecd": "There is no SKILL.md in this repository or folder.",
-  "55614d946b7067fb": [
-    "A file tries to leave the skill folder or is a link: ",
-    ["file"],
-    ". Nothing was installed."
+  "e3f95c57e1a72eaa": "Вставьте адрес репозитория GitHub, например owner/repo или ссылку на него.",
+  "3ba4549ad3f80eb9": "Этот репозиторий закрыт или не существует. Yunoo читает только открытые репозитории.",
+  "fd1b15438e8a7918": "GitHub ограничивает чтение без аккаунта. Попробуйте снова через час.",
+  "8260adf78a900e97": [
+    "GitHub ограничивает чтение без аккаунта. Попробуйте снова после ",
+    ["time"],
+    "."
   ],
-  "89fa86f9dca6cbd4": "GitHub could not be reached. Check the connection and try again.",
-  "b940766eb8a010a6": "This reading is too old. Read the repository again.",
-  "88cb0a602c35ad8e": "A skill with this name is already in the library.",
+  "1007118fc367d046": "Этот репозиторий или навык слишком велик, чтобы прочитать его здесь.",
+  "ef8ff697ff1e5ecd": "В этом репозитории или папке нет SKILL.md.",
+  "55614d946b7067fb": [
+    "Файл выходит за пределы папки навыка или является ссылкой: ",
+    ["file"],
+    ". Ничего не установлено."
+  ],
+  "89fa86f9dca6cbd4": "Не удалось связаться с GitHub. Проверьте подключение и попробуйте снова.",
+  "b940766eb8a010a6": "Это чтение устарело. Прочитайте репозиторий снова.",
+  "88cb0a602c35ad8e": "Навык с таким именем уже есть в библиотеке.",
   "c4de09a187612623": "Удалён",
   "ec723f1442301b2b": "Скрипт, который бот сможет запустить",
   "16031bdd52403fdd": "Команды, которые выполнит бот",
