@@ -12,6 +12,7 @@ import type {
   BotLayout,
   BotMemoryPath,
   BotMessage,
+  BotSkillName,
   EnvironmentId,
 } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -312,6 +313,15 @@ export function useSkillContent(environmentId: EnvironmentId | null, path: strin
     environmentId === null || path === null
       ? null
       : botEnvironment.skillContent({ environmentId, input: { path } }),
+  );
+}
+
+/** The version a skill keeps everywhere, if one was chosen. */
+export function useSkillSyncState(environmentId: EnvironmentId | null, name: BotSkillName) {
+  return useEnvironmentQuery(
+    environmentId === null
+      ? null
+      : botEnvironment.skillSyncState({ environmentId, input: { name } }),
   );
 }
 
