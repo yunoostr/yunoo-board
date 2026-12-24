@@ -217,56 +217,87 @@ const SIGN_INS = [
 
 /**
  * `count_copy <copy>`: prints `unpushed=<name>\t<commits>\t<loose>\t<changed>\t<stashes>` when
- * the copy holds work on no remote (commits, work off any branch, changed files, stashes), running
- * git through `as_bots`. It changes nothing.
+ * the copy holds work on no remote (commits, work off any branch, changed files, stashes), or
+ * `unreadable=<name>` and fails when any git command of the count didn't answer: only a full
+ * count proves a copy empty. Git runs through `as_bots`; it changes nothing.
  */
 const COUNT_COPY = `count_copy() {
   copy="$1"
-  [ -f "$copy/HEAD" ] || return 0
-  commits=$(as_bots git -C "$copy" log --branches --not --remotes --oneline 2>/dev/null | wc -l)
-  stashes=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null | wc -l)
+  [ -e "$copy" ] || return 0
+  name=$(printf '%s' "\${copy##*/}" | tr -d '\\000-\\037\\177')
+  bad=""
+  lines() { printf '%s' "$1" | grep -c .; }
+  as_bots git -C "$copy" rev-parse --git-dir >/dev/null 2>&1 || bad=1
+  out=$(as_bots git -C "$copy" log --branches --not --remotes --oneline 2>/dev/null) || bad=1
+  commits=$(lines "$out")
+  stashes=0
+  as_bots git -C "$copy" rev-parse -q --verify refs/stash >/dev/null 2>&1
+  case $? in
+    0) out=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null) || bad=1; stashes=$(lines "$out") ;;
+    1) ;;
+    *) bad=1 ;;
+  esac
+  trees=$(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null) || bad=1
   loose=0
   changed=0
-  trees=$(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
   while IFS= read -r tree; do
-    [ -z "$tree" ] || [ "$tree" = "$copy" ] && continue
-    count=$(as_bots git -C "$tree" log HEAD --not --branches --remotes --oneline 2>/dev/null | wc -l)
-    loose=$((loose + count))
-    count=$(as_bots git -C "$tree" status --porcelain 2>/dev/null | wc -l)
-    changed=$((changed + count))
+    [ -z "$tree" ] || [ "$tree" = "$copy" ] || [ ! -e "$tree" ] && continue
+    out=$(as_bots git -C "$tree" log HEAD --not --branches --remotes --oneline 2>/dev/null) || bad=1
+    loose=$((loose + $(lines "$out")))
+    out=$(as_bots git -C "$tree" status --porcelain 2>/dev/null) || bad=1
+    changed=$((changed + $(lines "$out")))
   done <<EOF
-$trees
+$(printf '%s\\n' "$trees" | sed -n 's/^worktree //p')
 EOF
+  if [ -n "$bad" ]; then
+    printf 'unreadable=%s\\n' "$name"
+    return 1
+  fi
   if [ $((commits + loose + changed + stashes)) -gt 0 ]; then
-    name=$(printf '%s' "\${copy##*/}" | tr -d '\\000-\\037\\177')
     printf 'unpushed=%s\\t%s\\t%s\\t%s\\t%s\\n' "$name" "$commits" "$loose" "$changed" "$stashes"
   fi
+  return 0
 }`;
 
+/** How many copies of one project may wait, set aside: then updates stop until some go. */
+export const BOT_ASIDES_MAX = 3;
+
 /**
- * As the bots' account: sets their copy `$1` aside as `<name>-aside.git` when it can't be brought
- * up to date, to make it again. The copy set aside stays only while it holds work on no remote,
- * then printed as count_copy does; one per copy, so an earlier one with such work stops this.
+ * As the bots' account: sets their copy `$1` aside as `<name>-aside-<$2>.git` (a date) when it
+ * can't be brought up to date, to make it again. The copy set aside goes only when a full count
+ * finds no work in it; otherwise it stays, printed as `kept=<path>` and count_copy's line. With
+ * BOT_ASIDES_MAX already waiting, nothing moves and it exits 3.
  */
 export const BOT_ASIDE_SCRIPT = `copy="$1"
+stamp="$2"
 case "$copy" in *..*) exit 2 ;; "${BOTS_WORK}"/*.git) ;; *) exit 2 ;; esac
-aside="\${copy%.git}-aside.git"
+case "$stamp" in '' | *[!0-9TZ-]*) exit 2 ;; esac
+base="\${copy%.git}"
 as_bots() { "$@"; }
 ${COUNT_COPY}
-if [ -e "$aside" ]; then
-  if [ -n "$(count_copy "$aside")" ]; then
-    echo "An earlier copy set aside, $aside, still holds work on no remote." >&2
-    exit 3
-  fi
-  chmod -R u+w "$aside" 2>/dev/null
-  rm -rf "$aside" || exit 1
-fi
+waiting=0
+for old in "$base"-aside-*.git; do
+  [ -e "$old" ] && waiting=$((waiting + 1))
+done
+[ "$waiting" -ge ${BOT_ASIDES_MAX} ] && exit 3
 [ -e "$copy" ] || exit 0
+aside="$base-aside-$stamp.git"
 mv "$copy" "$aside" || exit 1
 # Its worktrees follow it, so their changes still count.
 git -C "$aside" worktree repair >/dev/null 2>&1
-kept=$(count_copy "$aside")
-if [ -n "$kept" ]; then printf '%s\\n' "$kept"; else chmod -R u+w "$aside" 2>/dev/null; rm -rf "$aside"; fi
+if counted=$(count_copy "$aside") && [ -z "$counted" ]; then
+  chmod -R u+w "$aside" 2>/dev/null
+  rm -rf "$aside" || printf 'kept=%s\\n' "$aside"
+else
+  printf 'kept=%s\\n%s\\n' "$aside" "$counted"
+fi
+exit 0
+`;
+
+/** As the bots' account: `<KiB>\t<path>` for each copy set aside. */
+export const BOT_ASIDES_SCRIPT = `for aside in "${BOTS_WORK}"/*-aside-*.git; do
+  [ -d "$aside" ] && printf '%s\\t%s\\n' "$(du -sk "$aside" | cut -f1)" "$aside"
+done
 exit 0
 `;
 

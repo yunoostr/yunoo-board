@@ -65,6 +65,7 @@ import {
 } from "./VcsProcess.ts";
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree, WORKTREE_REMOVE_TIMEOUT_MS } from "./worktreeRemoval.ts";
+import { botsCommand } from "../protect/botsCommand.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import {
   parseRemoteNames,
@@ -1620,11 +1621,22 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             cause,
           });
         // cmd wrappers truncate multiline commits; leave git.cmd handling to Node lookup.
-        const executable = resolved.shell ? "git" : resolved.command;
+        const gitExecutable = resolved.shell ? "git" : resolved.command;
+        // In a folder of the bots', git runs as their account (see protect/botsCommand.ts).
+        const asBots = yield* botsCommand({
+          command: "git",
+          args: spawnArgs,
+          cwd: commandInput.cwd,
+          env: spawnEnv,
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+        );
+        const executable = Option.isSome(asBots) ? asBots.value.command : gitExecutable;
         const child = yield* commandSpawner
           .spawn(
-            ChildProcess.make(executable, spawnArgs, {
-              cwd: commandInput.cwd,
+            ChildProcess.make(executable, Option.isSome(asBots) ? asBots.value.args : spawnArgs, {
+              cwd: Option.isSome(asBots) ? asBots.value.cwd : commandInput.cwd,
               env: spawnEnv,
               // SIGTERM first lets git remove its lock files; SIGKILL ends one that ignores it.
               forceKillAfter: "1 second",

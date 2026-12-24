@@ -165,7 +165,11 @@ as_owner() { su owner -s /bin/sh -c "$1"; }
 send() {
   as_owner "git -C $repo pack-objects --stdout --revs --thin --delta-base-offset -q </tmp/copy-revs | sudo -n -H -C 6 -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/copy.sh)\" yunoo-copy $copy 5</tmp/copy-input"
 }
-aside() { as_owner "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/aside.sh)\" yunoo-aside $copy" >/tmp/aside.out; }
+stamps=0
+aside() {
+  stamps=$((stamps + 1))
+  as_owner "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/aside.sh)\" yunoo-aside $copy 2026-12-24T00-00-0$stamps-000Z" >/tmp/aside.out
+}
 bring() {
   refs=$(as_owner "git -C $repo for-each-ref --format='%(objectname) %(refname)' refs/heads/ refs/tags/")
   tips=$(printf '%s\n' $refs | grep -E '^[0-9a-f]{40}$')
@@ -209,7 +213,20 @@ check "and back, with the owner's deleted tag gone and the bots' own kept" "brin
 check "an update with nothing new goes through" "bring"
 # A copy that can't take anything more is set aside and made again; with no work in it, it goes.
 su yunoo-bots -s /bin/sh -c "chmod 555 $copy/objects/pack"
-check "a copy that can't be updated is made again, the old one gone without work in it" "bring && [ -f /tmp/aside.out ] && [ ! -s /tmp/aside.out ] && [ ! -e /var/lib/yunoo-bots/work/demo-aside.git ] && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
+check "a copy that can't be updated is made again, the old one gone once git counted no work" "bring && [ -f /tmp/aside.out ] && [ ! -s /tmp/aside.out ] && ! ls -d /var/lib/yunoo-bots/work/demo-aside-* >/dev/null 2>&1 && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
+# A copy git can't count all through is kept, whatever it holds: here a commit on no remote, and a
+# configuration it can't read, its HEAD gone, or its objects closed.
+bots_commit() { su yunoo-bots -s /bin/sh -c "c=\$(git -C $copy -c user.name=b -c user.email=b@example.invalid commit-tree -p refs/remotes/owner/main -m kept 'refs/remotes/owner/main^{tree}') && git -C $copy update-ref refs/heads/kept \$c"; }
+for damage in "chmod 000 $copy/config" "rm $copy/HEAD" "chmod 000 $copy/objects"; do
+  bots_commit
+  su yunoo-bots -s /bin/sh -c "$damage"
+  check "a copy set aside that git can't read is kept ($damage)" "bring && grep -q '^kept=/var/lib/yunoo-bots/work/demo-aside-' /tmp/aside.out && grep -qx 'unreadable=demo-aside-.*' /tmp/aside.out"
+  su yunoo-bots -s /bin/sh -c "chmod -R u+rwX /var/lib/yunoo-bots/work/demo-aside-* && rm -rf /var/lib/yunoo-bots/work/demo-aside-*"
+done
+# Three copies waiting: a fourth stops the update, and the copy stays as it is.
+su yunoo-bots -s /bin/sh -c "for n in 1 2 3; do mkdir /var/lib/yunoo-bots/work/demo-aside-waiting\$n.git; done && chmod 555 $copy/objects/pack"
+check "with three copies set aside, a fourth waits for the owner to clear them" "! bring && [ -d $copy ] && [ \"\$(ls -d /var/lib/yunoo-bots/work/demo-aside-* | wc -l)\" -eq 3 ]"
+su yunoo-bots -s /bin/sh -c "rmdir /var/lib/yunoo-bots/work/demo-aside-waiting* && chmod 755 $copy/objects/pack"
 # From here, only the bots act: the owner's folder must not change.
 before=$(state)
 bring
@@ -220,10 +237,9 @@ check "the bots can't write in the owner's repository" "! su yunoo-bots -s /bin/
 check "the owner's folder is unchanged: files, modes, config" "[ \"\$(state)\" = \"$before\" ]"
 # A bot's work: one branch pushed, one commit not, a changed file and a stash.
 su yunoo-bots -s /bin/sh -c "git init -q --bare /var/lib/yunoo-bots/work/remote.git && git -C $copy remote set-url origin /var/lib/yunoo-bots/work/remote.git && cd /var/lib/yunoo-bots/work/demo-tasks/t1 && git -c user.name=b -c user.email=b@example.invalid commit -q --allow-empty -m pushed && git push -q origin yunoo/t1 && git -c user.name=b -c user.email=b@example.invalid commit -q --allow-empty -m kept && echo w >work.txt && echo s >stashed.txt && git add stashed.txt && git stash -q && echo c >changed.txt"
-# With work in it, the copy set aside stays and says so, and a second can't take its place.
+# With work in it, the copy set aside stays and says so.
 su yunoo-bots -s /bin/sh -c "chmod 555 $copy/objects/pack"
-check "a copy set aside with work on no remote is kept, and said" "bring && grep -qx \"\$(printf 'unpushed=demo-aside.git\\t1\\t0\\t2\\t1')\" /tmp/aside.out && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
-check "a second copy set aside never takes the place of one with work" "! aside 2>/dev/null && [ -d /var/lib/yunoo-bots/work/demo-aside.git ]"
+check "a copy set aside with work on no remote is kept, and said" "bring && grep -qE \"\$(printf '^unpushed=demo-aside-[0-9TZ-]+[.]git\\t1\\t0\\t2\\t1$')\" /tmp/aside.out && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
 
 # Off: every process of the account stops, its connections go, its other files stay.
 running=$(pgrep -u yunoo-bots | tr '\n' ' ')
@@ -253,8 +269,8 @@ check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bo
 # Counted with the account already gone, as after an --off long before --off --delete.
 sh /work/root.sh off owner >/dev/null
 sh /work/root.sh count owner >/tmp/count.out
-check "the count names the copy's work not pushed, and not what was pushed" "grep -qx \"\$(printf 'unpushed=demo-aside.git\\t1\\t0\\t2\\t1')\" /tmp/count.out"
-check "the count changes nothing" "[ -d $home/work/demo-aside.git ] && ! id yunoo-bots >/dev/null 2>&1"
+check "the count names the copy's work not pushed, and not what was pushed" "grep -qE \"\$(printf '^unpushed=demo-aside-[0-9TZ-]+[.]git\\t1\\t0\\t2\\t1$')\" /tmp/count.out"
+check "the count changes nothing" "ls -d $home/work/demo-aside-*.git >/dev/null 2>&1 && ! id yunoo-bots >/dev/null 2>&1"
 mv /usr/bin/flock /usr/bin/flock.away
 sh /work/root.sh off owner delete >/tmp/delete.out
 check "off goes without flock" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1"
@@ -271,5 +287,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 78 || echo 67)
+expected=$([ "$mode" = plain ] && echo 81 || echo 70)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

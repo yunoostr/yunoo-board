@@ -114,6 +114,7 @@ const makeHarness = Effect.fn(function* (options: {
         }),
         ServerSettings.layerTest(),
         NodeCrypto.layer,
+        NodeServices.layer,
       ),
     ),
   );

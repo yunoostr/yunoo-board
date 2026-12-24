@@ -47,35 +47,53 @@ as_shell "git -C $repo -c user.name=o -c user.email=o@example.invalid commit -q 
 object=$(as_shell "git -C $repo rev-parse HEAD" | sed 's|^\(..\)|\1/|')
 as_shell "rm -f $repo/.git/objects/$object && mkfifo $repo/.git/objects/$object"
 rm -f /tmp/copy.out
-copy 3000 >/tmp/copy.out &
-# Once the send's git runs on the bots' side: before it, the server's start tidies as them too.
+# Ten seconds: sudo may take a few to start the bots' side.
+copy 10000 >/tmp/copy.out &
+# The send's processes on the bots' side, by the run name they carry, read as the bots (root may
+# lack the right to); not the account's systemd manager, nor what the server's start tidies.
+sending() {
+  runuser -u yunoo-bots -- sh -c 'for p in $(pgrep -u yunoo-bots); do
+    tr "\000" "\n" <"/proc/$p/environ" 2>/dev/null | grep -q "^YUNOO_BOT_RUN=yunoo-bot-.*copy-" && echo "$p"
+  done'
+}
 for _ in $(seq 1 100); do
-  pgrep -u yunoo-bots -x git >/dev/null && break
+  [ -n "$(sending)" ] && break
   sleep 0.1
 done
-bots=$(pgrep -u yunoo-bots | tr '\n' ' ')
+bots=$(sending | tr '\n' ' ')
 [ -n "$bots" ] && kill -STOP $bots
 # Not waited for: processes left behind would hold its output open, and the checks say so.
-for _ in $(seq 1 300); do
+for _ in $(seq 1 600); do
   [ -s /tmp/copy.out ] && break
   sleep 0.1
 done
 sleep 1
 out=$(cat /tmp/copy.out)
 took=$(printf '%s' "$out" | sed -n 's/^failed \([0-9]*\) .*/\1/p')
-check "a send past its time fails, and nothing is sent again" "printf '%s' \"\$out\" | grep -q 'took too long' && [ \"\${took:-99999}\" -lt 6000 ]"
-check "and leaves no process behind, the owner's or the bots'" "! pgrep -u yunoo-bots >/dev/null && ! pgrep -u trialowner -x git >/dev/null"
+check "a send past its time fails, and nothing is sent again" "printf '%s' \"\$out\" | grep -q 'took too long' && [ \"\${took:-99999}\" -lt 20000 ]"
+check "and leaves no process behind, the owner's or the bots'" "[ -n \"$bots\" ] && [ -z \"\$(sending)\" ] && ! pgrep -u yunoo-bots -x git >/dev/null && ! pgrep -u trialowner -x git >/dev/null"
 # Git that Yunoo runs in the bots' folders runs as them: settings there that start a program (a
 # file system monitor, hooks) never start it as the owner. Each start notes who ran it.
 tree=/var/lib/yunoo-bots/work/trial-tasks/t1
 rm -rf /tmp/who && mkdir -m 1777 /tmp/who
 runuser -u yunoo-bots -- sh -c "mkdir -p ~/hooks && printf '#!/bin/sh\nid -un >\"\$(mktemp /tmp/who/XXXXXX)\"\n' >~/hooks/who && chmod 755 ~/hooks/who && for hook in pre-commit post-checkout; do cp ~/hooks/who ~/hooks/\$hook; done && git -C $work config core.hooksPath ~/hooks && git -C $work config core.fsmonitor ~/hooks/who"
-ran() { rm -f /tmp/who/*; server git "$1" >/dev/null; [ -n "$(ls /tmp/who)" ] && [ "$(cat /tmp/who/* | sort -u)" = yunoo-bots ]; }
-check "a worktree Yunoo adds there starts the copy's programs as the bots only" "ran '$work --git-dir=. worktree add -q -b t1 $tree refs/remotes/owner/main'"
-check "so does a status" "ran '$tree status --porcelain'"
-check "a diff" "ran '$tree diff'"
-check "and a commit" "ran '$tree -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m bot'"
+# `vcs` runs git through VcsProcess, `git` through the git driver, as most of the server does.
+ran() { rm -f /tmp/who/*; server "$1" "$2" >/dev/null; [ -n "$(ls /tmp/who)" ] && [ "$(cat /tmp/who/* | sort -u)" = yunoo-bots ]; }
+check "a worktree Yunoo adds there starts the copy's programs as the bots only" "ran vcs '$work --git-dir=. worktree add -q -b t1 $tree refs/remotes/owner/main'"
+check "so does a status" "ran git '$tree status --porcelain'"
+check "a diff" "ran git '$tree diff'"
+check "and a commit" "ran git '$tree -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m bot'"
 check "Yunoo pushes nothing from there, and says what to do" "server git '$tree push origin t1' | grep -q 'Ask the bot to push'"
+# A folder a bot made outside its home is the bots', not the owner's: git refuses it as the owner.
+runuser -u yunoo-bots -- sh -c "printf '#!/bin/sh\nid -un >\"\$(mktemp /tmp/who/XXXXXX)\"\n' >/tmp/who-hook && chmod 755 /tmp/who-hook && git init -q /tmp/bot-work && git -C /tmp/bot-work config core.fsmonitor /tmp/who-hook"
+rm -f /tmp/who/*
+out=$(server git '/tmp/bot-work status --porcelain')
+check "git refuses a folder a bot made outside its home, and runs nothing of it as the owner" "printf '%s' \"\$out\" | grep -q '^exit 128' && printf '%s' \"\$out\" | grep -q 'dubious ownership' && [ -z \"\$(ls /tmp/who)\" ]"
+# A copy set aside, as an update that failed leaves it: status says where and how big.
+runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
+out=$(as_owner status)
+check "status lists the copies set aside, with their size" "printf '%s' \"\$out\" | grep -q -- '- ${work%.git}-aside-2026-12-24T00-00-00-000Z.git (3 MB)'"
+runuser -u yunoo-bots -- rm -rf "${work%.git}-aside-2026-12-24T00-00-00-000Z.git" /tmp/bot-work
 runuser -u yunoo-bots -- sh -c "git -C $work worktree remove --force $tree && git -C $work branch -q -D t1"
 out=$(yunoo --off --user trialowner)
 check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
@@ -89,4 +107,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 17 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 17 checks passed"; exit 1; fi
+if [ "$passed" -eq 19 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 19 checks passed"; exit 1; fi

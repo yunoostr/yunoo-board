@@ -244,20 +244,28 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   Updates of one copy go one at a time, under a lock in Yunoo that the bots can't hold. A send
   gets 15 minutes; past that it ends on both sides (the bots' processes are stopped by the run
   name they carry from the start) and isn't tried again. A copy that takes nothing more, even
-  everything at once, is set aside as `<name>-aside.git` and made again: kept only while it holds
-  work on no remote, which the server logs, and one per copy. A failed write of what was sent is
+  everything at once, is set aside as `<name>-aside-<date>.git` and made again. It is erased only
+  when every git command of a count answered and found no work on any remote; otherwise it stays,
+  which the server logs. Three may wait per copy: then updates stop, saying how to look at them
+  and erase them as the bots' account, and `yunoo protect status` lists them with their size. A
+  copy git can't count all through counts as holding work for `--off --delete` too. A failed write of what was sent is
   logged, and the next update then sends everything. `--off` keeps the copies; `--off --delete`
   first counts, as the bots' id even once the account is gone, the commits on no remote, work
   off any branch, changed files and stashes, and erases them only after a yes in a terminal or
   `--yes`. Nothing starts a bot's task in its copy yet.
-- **Programs Yunoo runs in the bots' folders** (`VcsProcess`, `BotAccount.asBotsCommand`): git
-  and every other program that goes through `VcsProcess` run as the bots' account when the
-  folder's real path is under `/var/lib/yunoo-bots` (or the owner can't resolve it), with an
-  empty environment but git's settings and the language, and no terminal. A repository's own
-  configuration and hooks there run nothing as the owner. Yunoo pushes nothing from there and
-  says to ask the bot, signed in as itself. Git started outside `VcsProcess` is listed with its
-  reason in `vcs/gitLaunches.test.ts`, which fails on a new one; those can't enter the bots' home
-  (mode 700). The project's setup script doesn't run in these folders.
+- **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
+  asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
+  when a folder it opens is theirs, on real paths: where it starts, and for git what `-C`,
+  `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE` and a `.git` file name. A path that
+  doesn't resolve is decided on its nearest folder that does. Whether protection is on doesn't
+  matter: there a command never runs as the owner, and without protection sudo refuses it. It
+  gets an empty environment but git's settings and the language, and no terminal, so a
+  repository's own configuration and hooks run nothing as the owner. Yunoo pushes nothing from
+  there and says to ask the bot, signed in as itself. Git's refusal of a folder another account
+  owns (`safe.directory`) is never turned off, so a folder a bot made elsewhere is refused too.
+  Git started by any other means in the server or its packages is listed with its reason in
+  `vcs/gitLaunches.test.ts`, which fails on a new one. The project's setup script doesn't run
+  in these folders.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its
