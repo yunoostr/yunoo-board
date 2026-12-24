@@ -1,0 +1,59 @@
+import type { AutomationGraph, AutomationStep } from "@yunoo/contracts";
+import { expect, it } from "vite-plus/test";
+
+import { canvasTree, freshStepId, insertStep, removeStep } from "./automationCanvas.logic";
+
+const tell = (id: string): AutomationStep => ({ id, title: "", type: "notify", message: [] });
+const ask = (id: string): AutomationStep => ({ id, title: "", type: "approval", question: [] });
+const graph: AutomationGraph = {
+  trigger: { type: "manual" },
+  steps: [ask("ok"), tell("yes"), tell("no"), tell("after")],
+  links: [
+    { from: "trigger", to: "ok" },
+    { from: "ok", to: "yes", branch: "yes" },
+    { from: "ok", to: "no", branch: "no" },
+    { from: "yes", to: "after" },
+  ],
+};
+
+it("draws the trigger first, an approval's two paths side by side, and a path's end", () => {
+  const { root, loose } = canvasTree(graph);
+  const ok = root.paths[0];
+  expect(ok?.kind === "step" ? ok.node.paths.map((path) => path.place.branch) : []).toEqual([
+    "yes",
+    "no",
+  ]);
+  const no = ok?.kind === "step" ? ok.node.paths[1] : undefined;
+  expect(no?.kind === "step" ? no.node.paths[0]?.kind : undefined).toBe("end");
+  expect(loose).toEqual([]);
+});
+
+it("says a path joins a step drawn elsewhere, and lists the steps nothing leads to", () => {
+  const joined = {
+    ...graph,
+    steps: [...graph.steps, tell("alone")],
+    links: [...graph.links, { from: "no", to: "after" }],
+  };
+  const { root, loose } = canvasTree(joined);
+  const ok = root.paths[0];
+  const no = ok?.kind === "step" ? ok.node.paths[1] : undefined;
+  const end = no?.kind === "step" ? no.node.paths[0] : undefined;
+  expect(end?.kind === "joins" ? end.step.id : undefined).toBe("after");
+  expect(loose.map((node) => node.id)).toEqual(["alone"]);
+});
+
+it("puts a step on a link, and what followed comes after it", () => {
+  const next = insertStep(graph, { from: "yes" }, tell(freshStepId(graph, "notify")));
+  expect(next.links).toContainEqual({ from: "yes", to: "notify" });
+  expect(next.links).toContainEqual({ from: "notify", to: "after" });
+  expect(next.links).not.toContainEqual({ from: "yes", to: "after" });
+});
+
+it("takes a branching step out with the path only it led to", () => {
+  const next = removeStep(graph, "ok");
+  expect(next.steps.map((step) => step.id)).toEqual(["yes", "after"]);
+  expect(next.links).toEqual([
+    { from: "trigger", to: "yes" },
+    { from: "yes", to: "after" },
+  ]);
+});

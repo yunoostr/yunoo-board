@@ -103,11 +103,12 @@ export function InboxPage() {
   const [tab, setTab] = useState<InboxTab>("needs-you");
   // A link opens one request, on its machine: it is the one shown first.
   const opened = useSearch({ strict: false });
-  const [selectedRef, setSelectedRef] = useState<PageRef | null>(() =>
+  const [linked] = useState<PageRef | null>(() =>
     opened.env === undefined || opened.item === undefined
       ? null
       : { environmentId: EnvironmentId.make(opened.env), id: opened.item },
   );
+  const [selectedRef, setSelectedRef] = useState<PageRef | null>(linked);
   const botFor = ({ environmentId, item }: EnvironmentInboxItem) =>
     item.botId === null
       ? undefined
@@ -117,7 +118,19 @@ export function InboxPage() {
     tab === "needs-you"
       ? inboxPage(items, automations.waiting, at)
       : inboxPage(done, automations.done, at);
-  const selected = selectedInboxItem(tabItems, selectedRef);
+  // The request a link names, gone from what waits: shown as it ended, or said to be handled,
+  // never another one in its place, with buttons that would answer it.
+  const linkedGone =
+    linked !== null &&
+    selectedRef === linked &&
+    tab === "needs-you" &&
+    loaded &&
+    automations.loaded &&
+    !tabItems.some((entry) => isPageEntry(entry, linked));
+  const selected = linkedGone
+    ? (inboxPage(done, automations.done, "doneAt").find((entry) => isPageEntry(entry, linked)) ??
+      null)
+    : selectedInboxItem(tabItems, selectedRef);
   const showEnvironment =
     multipleEnvironments || new Set(tabItems.map((entry) => entry.environmentId)).size > 1;
 
@@ -266,7 +279,7 @@ export function InboxPage() {
           </ToggleGroup>
         </div>
         <DisconnectedEnvironments labels={disconnectedLabels} />
-        {shown === null ? (
+        {shown === null && !linkedGone ? (
           !loaded || !automations.loaded ? (
             <div className="flex flex-1 items-center justify-center">
               <Spinner size="lg" tone="muted" />
@@ -304,11 +317,15 @@ export function InboxPage() {
                     {gt`${{ label: offlineLabel }} is disconnected. You can act on this once it reconnects.`}
                   </p>
                 ) : null}
-                {shown.source === "automation" ? (
+                {shown === null ? (
+                  <p role="status" className="p-6 text-sm text-muted-foreground">
+                    <T>This request has already been handled.</T>
+                  </p>
+                ) : shown.source === "automation" ? (
                   <AutomationInboxDetail
                     key={environmentKey(shown.environmentId, shown.item.id)}
                     entry={shown}
-                    closed={answeredElsewhere !== null}
+                    closed={answeredElsewhere !== null || linkedGone}
                     showEnvironment={showEnvironment}
                     onSent={() => sentAndNext(shown)}
                   />
@@ -319,7 +336,7 @@ export function InboxPage() {
                     environmentId={shown.environmentId}
                     bot={botFor(shown)}
                     showEnvironment={showEnvironment}
-                    answered={answeredElsewhere !== null}
+                    answered={answeredElsewhere !== null || linkedGone}
                     onSent={() => sentAndNext(shown)}
                     onOpenThread={() =>
                       void navigate({

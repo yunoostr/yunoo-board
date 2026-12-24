@@ -345,8 +345,16 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
 export const changeKey = (url: string, field: string, value: string) =>
   `${url}\n${field}\n${value}`;
 
-/** The trackers that tell two labels apart by case alone; no tracker does for logins. */
-const CASE_SENSITIVE_LABELS: ReadonlySet<string> = new Set(["jira"]);
+/**
+ * The trackers that tell two labels apart by case alone: Azure DevOps says its tags are; GitLab and
+ * Gitea, which Forgejo comes from, look labels up by their exact name. No tracker does for logins.
+ */
+const CASE_SENSITIVE_LABELS: ReadonlySet<string> = new Set([
+  "jira",
+  "azure-devops",
+  "gitlab",
+  "forgejo",
+]);
 
 /**
  * What a change is known by, as an automation writes it, as a read finds it, and as a trigger
