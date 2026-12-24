@@ -119,6 +119,13 @@ function useAppChoices(automation: Automation, graph: AutomationGraph): Readonly
   });
 }
 
+/** What runs, as the server last said it. */
+const publishedOf = (automation: Automation) => ({
+  version: automation.publishedVersion,
+  graph: automation.published,
+  enabled: automation.enabled,
+});
+
 /** Undo and redo over the graphs it was, newest last. */
 interface History {
   readonly past: ReadonlyArray<AutomationGraph>;
@@ -141,11 +148,7 @@ function Editor(props: {
   const [problems, setProblems] = useState<ReadonlyArray<AutomationProblem>>(
     automation.draft.problems,
   );
-  const [published, setPublished] = useState({
-    version: automation.publishedVersion,
-    graph: automation.published,
-    enabled: automation.enabled,
-  });
+  const [published, setPublished] = useState(publishedOf(automation));
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [selected, setSelected] = useState<string | null>(
     automation.draft.graph.trigger === null ? AUTOMATION_TRIGGER_ID : null,
@@ -213,8 +216,12 @@ function Editor(props: {
 
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
     const failure = squashAtomCommandFailure(result);
-    // Published from another window meanwhile: said, and nothing is lost.
-    if (isConflict(failure)) return setConflict(true);
+    // Changed or published from another window meanwhile: said, nothing more is saved until the
+    // owner chooses, and nothing is lost.
+    if (isConflict(failure)) {
+      saver.block();
+      return setConflict(true);
+    }
     setError(
       isRefusedGraph(failure)
         ? gt`It cannot run like this yet: the steps marked with a warning still need settings.`
@@ -233,14 +240,15 @@ function Editor(props: {
   // Leaving the page sends what is waiting at once; an editor opened again waits for its answer.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the editor goes away
   useEffect(() => () => void saver.save(latest.current), [saver]);
-  // A change the server did not take, or one still waiting as the tab closes, asks before leaving.
+  // Leaving waits for what is waiting to be saved, and asks only when it could not be: refused,
+  // or kept back by a change made in another window. Closing the tab with a change waiting asks.
   useBlocker({
     shouldBlockFn: async () =>
-      unsent &&
+      (await saver.save(latest.current)) !== "saved" &&
       !(await (requestConfirmDialog(gt`Leave anyway? Your last change could not be saved.`, {
         variant: "destructive",
       }) ?? Promise.resolve(false))),
-    enableBeforeUnload: () => unsent || graph !== saved,
+    enableBeforeUnload: () => conflict || unsent || graph !== saved,
   });
 
   /** Keeps this window's version: the next save replaces what the other one saved. */
@@ -248,7 +256,7 @@ function Editor(props: {
     const fresh = await read({ environmentId, input: { id } });
     if (fresh._tag !== "Success") return failed(fresh);
     saver.keepMine(fresh.value.draft.revision);
-    setPublished({ ...published, version: fresh.value.publishedVersion });
+    setPublished(publishedOf(fresh.value));
     setConflict(false);
     void saver.save(graph);
   };
@@ -304,19 +312,24 @@ function Editor(props: {
       setBusy(false);
       return failed(done);
     }
-    let enabled = done.value.enabled;
-    if (enable && !enabled) {
+    let now = done.value;
+    if (enable && !now.enabled) {
       const on = await setEnabled({ environmentId, input: { id, enabled: true } });
-      if (on._tag === "Success") enabled = on.value.enabled;
+      if (on._tag === "Success") now = on.value;
     }
-    setPublished({ version: done.value.publishedVersion, graph, enabled });
-    setError(null);
+    // What runs is what the server says it published, never what the editor supposes.
+    setPublished(publishedOf(now));
     setBusy(false);
+    if (JSON.stringify(now.published) !== JSON.stringify(graph)) {
+      saver.block();
+      return setConflict(true);
+    }
+    setError(null);
   };
   const toggle = async () => {
     const result = await setEnabled({ environmentId, input: { id, enabled: !published.enabled } });
     if (result._tag !== "Success") return failed(result);
-    setPublished({ ...published, enabled: result.value.enabled });
+    setPublished(publishedOf(result.value));
   };
 
   const fit = () => {
@@ -510,8 +523,16 @@ function Editor(props: {
   );
 }
 
-/** The canvas of one automation of one machine, opened on what its server has now. */
+/** The canvas of one automation of one machine: another one starts over, never shown as this one. */
 export function AutomationEditor(props: {
+  readonly environmentId: EnvironmentId;
+  readonly automationId: string;
+}) {
+  return <OpenedEditor key={draftKey(props.environmentId, props.automationId)} {...props} />;
+}
+
+/** The canvas of one automation, opened on what its server has now. */
+function OpenedEditor(props: {
   readonly environmentId: EnvironmentId;
   readonly automationId: string;
 }) {
