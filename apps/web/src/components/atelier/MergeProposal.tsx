@@ -32,7 +32,8 @@ export function MergeProposal(props: {
   readonly versionNames: ReadonlyMap<string, string>;
   readonly onClose: () => void;
   /** Resolves to what went wrong, said in the window. */
-  readonly onKeep: () => Promise<string | null>;
+  /** With the token of the draft as the window read it; resolves to what went wrong. */
+  readonly onKeep: (draftToken: string) => Promise<string | null>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -43,18 +44,14 @@ export function MergeProposal(props: {
   const running = threadRuntimeIsActive(shell?.runtime);
   const [text, setText] = useState<string | null>(null);
   const [files, setFiles] = useState<ReadonlyArray<string>>([]);
+  const [token, setToken] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [keeping, setKeeping] = useState(false);
   const [keepProblem, setKeepProblem] = useState<string | null>(null);
   const wasRunning = useRef<boolean | null>(null);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot writes the draft on disk: it is read when the window opens and each time the bot's turn ends
-  useEffect(() => {
-    if (wasRunning.current === running) return;
-    const first = wasRunning.current === null;
-    wasRunning.current = running;
-    if (!first && running) return;
-    void read({ environmentId: props.environmentId, input: ref }).then((result) => {
+  const load = () =>
+    read({ environmentId: props.environmentId, input: ref }).then((result) => {
       if (result._tag !== "Success") {
         setProblem(
           thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
@@ -64,7 +61,15 @@ export function MergeProposal(props: {
       setProblem(null);
       setText(result.value.files.find((file) => file.path === "SKILL.md")?.content ?? "");
       setFiles(result.value.files.map((file) => file.path));
+      setToken(result.value.token);
     });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot writes the draft on disk: it is read when the window opens and each time the bot's turn ends
+  useEffect(() => {
+    if (wasRunning.current === running) return;
+    const first = wasRunning.current === null;
+    wasRunning.current = running;
+    if (!first && running) return;
+    void load();
   });
   const base = new Set(props.base.split("\n").map(lineKey));
   const lines = (text ?? "").split("\n");
@@ -155,10 +160,14 @@ export function MergeProposal(props: {
             <T>Ask for another version</T>
           </Button>
           <Button
-            disabled={running || keeping || text === null || text.trim() === ""}
+            disabled={running || keeping || token === null || text === null || text.trim() === ""}
             onClick={async () => {
+              if (token === null) return;
               setKeeping(true);
-              setKeepProblem(await props.onKeep());
+              const problem = await props.onKeep(token);
+              setKeepProblem(problem);
+              // It may have changed since it was read: what the window shows is read again.
+              if (problem !== null) await load();
               setKeeping(false);
             }}
           >

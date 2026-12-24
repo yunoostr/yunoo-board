@@ -6,14 +6,15 @@ import {
   createBotEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/bots";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
-import type {
-  Bot,
-  BotId,
-  BotLayout,
-  BotMemoryPath,
-  BotMessage,
-  BotSkillName,
-  EnvironmentId,
+import {
+  AuthSettingsWriteScope,
+  type Bot,
+  type BotId,
+  type BotLayout,
+  type BotMemoryPath,
+  type BotMessage,
+  type BotSkillName,
+  type EnvironmentId,
 } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useContext } from "react";
@@ -30,6 +31,7 @@ import { useConnectedEnvironmentIds, useEnvironments } from "./environments";
 import { environmentSummaries } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentQueryDataAtom, useEnvironmentQuery, useEnvironmentQueryData } from "./query";
+import { useEnvironmentScope } from "./session";
 import { useAtomCommand } from "./use-atom-command";
 
 export const botEnvironment = createBotEnvironmentAtoms(connectionAtomRuntime);
@@ -301,9 +303,13 @@ export function useSkillLibrary(environmentId: EnvironmentId | null) {
 }
 
 /** The skills bots are writing, so the Atelier can offer to resume one. */
+/** The drafts bots are writing; only for whoever may change settings, as the server says. */
 export function useSkillDrafts(environmentId: EnvironmentId | null) {
+  const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   return useEnvironmentQuery(
-    environmentId === null ? null : botEnvironment.skillDrafts({ environmentId, input: {} }),
+    environmentId === null || !canWrite
+      ? null
+      : botEnvironment.skillDrafts({ environmentId, input: {} }),
   );
 }
 
