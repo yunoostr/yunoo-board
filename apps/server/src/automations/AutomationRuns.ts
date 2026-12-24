@@ -21,6 +21,7 @@ import {
   AutomationsDisabledError,
   AutomationStorageError,
   whileRunningOf,
+  ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -42,6 +43,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
 import { filterMismatch } from "./automationWorkflow.ts";
 
@@ -88,6 +90,8 @@ export class AutomationRuns extends Context.Service<
     ) => Effect.Effect<void, AutomationsDisabledError | AutomationStorageError>;
     /** Starts what is due now. Runs by itself every half minute while automations are on. */
     readonly sweep: Effect.Effect<void>;
+    /** A bot gone: the runs one of its threads works for stop, and say why. */
+    readonly stopForBot: (botId: string, name: string) => Effect.Effect<void>;
   }
 >()("yunoo/automations/AutomationRuns") {}
 
@@ -205,6 +209,9 @@ const encodeTrigger = Schema.encodeEffect(Schema.fromJsonString(AutomationTrigge
 const ScheduleRow = Schema.Struct({ trigger: Schema.String, nextAt: Schema.String });
 const decodeScheduleRows = Schema.decodeUnknownEffect(Schema.Array(ScheduleRow));
 const RunRow = Schema.Struct({ runId: Schema.String });
+const decodeWorkingRows = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ runId: Schema.String, threadId: Schema.String })),
+);
 const decodeRunRows = Schema.decodeUnknownEffect(Schema.Array(RunRow));
 
 const jsonObjectOf = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
@@ -234,6 +241,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const workflows = yield* Workflows.Workflows;
   const definitions = yield* WorkflowDefinitions;
   const forge = yield* WorkflowForge;
+  const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
@@ -1217,6 +1225,28 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
       }
       return published;
+    }),
+
+    stopForBot: Effect.fn("AutomationRuns.stopForBot")(function* (botId, name) {
+      if (Option.isNone(threads)) return;
+      const working = yield* sql`
+        SELECT s.run_id AS "runId", s.thread_id AS "threadId" FROM workflow_steps s
+        JOIN workflow_runs r ON r.run_id = s.run_id
+        WHERE r.ended_at IS NULL AND s.status = 'running' AND s.thread_id IS NOT NULL
+          AND s.environment_id IS NULL AND r.workflow LIKE ${`${Automations.AUTOMATION_PREFIX}%`}
+      `.pipe(
+        Effect.flatMap(decodeWorkingRows),
+        Effect.orElseSucceed(() => []),
+      );
+      for (const row of working) {
+        const shell = yield* threads.value
+          .getThreadShell(ThreadId.make(row.threadId))
+          .pipe(Effect.orElseSucceed(() => null));
+        if (shell?.botId !== botId) continue;
+        yield* workflows
+          .cancel(row.runId, `${name} was deleted, so its job stopped.`)
+          .pipe(Effect.ignore);
+      }
     }),
 
     delete: Effect.fn("AutomationRuns.delete")(function* (input) {

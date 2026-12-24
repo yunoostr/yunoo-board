@@ -86,8 +86,10 @@ const skillsOpened = (texts: ReadonlyArray<string>) =>
   texts.flatMap((text) => [...text.matchAll(SKILL_FILE_PATH)].map((match) => match[1]!));
 /** The skill Claude's Skill tool was called with. */
 const skillNamed = (input: Schema.Json | undefined) => {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
-  const named = input["skill"] ?? input["command"];
+  if (typeof input !== "object" || input === null) return undefined;
+  const fields = Object.entries(input);
+  const named =
+    fields.find(([key]) => key === "skill")?.[1] ?? fields.find(([key]) => key === "command")?.[1];
   return typeof named === "string" && named.trim() !== "" ? named.trim() : undefined;
 };
 
@@ -328,7 +330,7 @@ const make = Effect.gen(function* () {
         if (named !== undefined) count(named);
         else for (const name of skillsOpened(textsIn(input))) count(name);
       } else if (item.type === "command_execution") {
-        for (const name of skillsOpened([item.command])) count(name);
+        for (const name of skillsOpened([item.input])) count(name);
       }
     }
     const apps = Option.isNone(appAccess)

@@ -3241,6 +3241,13 @@ export const layerWsRpc = (
         [WS_METHODS.botsDelete]: (input) =>
           // Its drafts' threads stop first: none goes on running for a bot that is gone.
           skillDrafts.discardAll(input.id).pipe(
+            // The automation runs its threads work for stop too, and say why.
+            Effect.andThen(
+              bots.get(input.id).pipe(
+                Effect.flatMap((bot) => automationRuns.stopForBot(input.id, bot.name)),
+                Effect.ignore,
+              ),
+            ),
             Effect.andThen(bots.remove(input.id)),
             Effect.andThen(
               scheduledTasks.deleteForBot(input.id).pipe(

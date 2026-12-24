@@ -687,6 +687,7 @@ const fakeAgents = () => {
             ...(input.environment === undefined ? {} : { environment: input.environment }),
           };
         }),
+      uses: () => Effect.succeed({ used: [], unused: [] }),
       result: (started) => {
         const once = (keys: Set<string>) =>
           [...keys].some((key) => started.turnId.endsWith(`/${key}`) && keys.delete(key));
@@ -2090,6 +2091,7 @@ it.effect("honors the step deadline while a restarted agent turn is still runnin
     const agents = WorkflowAgents.of({
       start: () => Effect.die("the agent already started"),
       // Waiting for the original follows its still-running restart continuation.
+      uses: () => Effect.succeed({ used: [], unused: [] }),
       result: () =>
         Effect.andThen(Deferred.succeed(waiting, undefined), Deferred.await(continuation)),
       // A stop by the original turn's ID sees that the original already ended.
