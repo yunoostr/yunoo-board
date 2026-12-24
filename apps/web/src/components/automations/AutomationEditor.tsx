@@ -1,14 +1,19 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
+  AUTOMATION_ISSUE_ACTIONS,
+  AUTOMATION_PULL_REQUEST_ACTIONS,
   AUTOMATION_TRIGGER_ID,
   type Automation,
   AutomationConflictError,
   type AutomationGraph,
   AutomationGraphError,
+  AutomationRunError,
   type AutomationProblem,
   automationProblems,
   type AutomationStep,
+  type AutomationTryItem,
+  type AutomationTryResult,
   AutomationId,
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -20,6 +25,7 @@ import {
   EllipsisIcon,
   MaximizeIcon,
   MinusIcon,
+  PlayIcon,
   PlusIcon,
   Redo2Icon,
   Undo2Icon,
@@ -37,7 +43,9 @@ import { automationEnvironment } from "~/state/automations";
 import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
 import {
@@ -60,13 +68,16 @@ import {
 } from "./automationCanvas.logic";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
-import { servicePresentation, useStepText } from "./automationStepText";
+import { servicePresentation, useStepText, useTryText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
+const isRunError = Schema.is(AutomationRunError);
 const HISTORY_KEPT = 100;
+const ISSUE_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_ISSUE_ACTIONS);
+const PULL_REQUEST_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_PULL_REQUEST_ACTIONS);
 /** Changes of one field closer than this undo together, as typing does. */
 const TYPING_MS = 1000;
 const onMac = isMacPlatform(navigator.platform);
@@ -166,6 +177,70 @@ function useAppChoices(
   ];
 }
 
+/** The issue or pull request a try runs on: one of those that suit, or one at an address. */
+function TryItemPicker(props: {
+  readonly items: ReadonlyArray<AutomationTryItem>;
+  readonly chosen: string | undefined;
+  readonly busy: boolean;
+  readonly onPick: (url: string) => void;
+}) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const [address, setAddress] = useState("");
+  const pick = (url: string) => {
+    setOpen(false);
+    setAddress("");
+    props.onPick(url);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger render={<Button variant="outline" size="sm" disabled={props.busy} />}>
+        <T>Try on another one</T>
+        <ChevronDownIcon />
+      </PopoverTrigger>
+      <PopoverPopup align="end" className="w-96">
+        <div className="flex flex-col">
+          {props.items.length === 0 ? (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">
+              <T>None suits what starts it yet.</T>
+            </p>
+          ) : (
+            props.items.map((item) => (
+              <button
+                key={item.url}
+                type="button"
+                aria-current={item.url === props.chosen}
+                className="flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none aria-[current=true]:font-medium"
+                onClick={() => pick(item.url)}
+              >
+                <span className="w-20 shrink-0 tabular-nums">{item.name}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.title}</span>
+              </button>
+            ))
+          )}
+        </div>
+        <form
+          className="mt-2 flex gap-2 border-t pt-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (address.trim() !== "") pick(address.trim());
+          }}
+        >
+          <Input
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder={gt`Address of an issue or a pull request`}
+            aria-label={gt`Address of an issue or a pull request`}
+          />
+          <Button type="submit" variant="outline" size="sm">
+            <T>Try on it</T>
+          </Button>
+        </form>
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
 /** What runs, as the server last said it. */
 const publishedOf = (automation: Automation) => ({
   version: automation.publishedVersion,
@@ -190,6 +265,18 @@ function Editor(props: {
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
+  const runNow = useAtomCommand(automationEnvironment.runNow, { reportFailure: false });
+  const tryGraph = useAtomCommand(automationEnvironment.tryIt, { reportFailure: false });
+  // What each step gave the last run: shown as examples, kept on the server that ran it.
+  const examples = useEnvironmentQuery(
+    automationEnvironment.examples({
+      environmentId,
+      input: { id: AutomationId.make(automation.id) },
+    }),
+  ).data?.results;
+  /** What the last try did, step by step; null outside a try. */
+  const [trial, setTrial] = useState<AutomationTryResult | null>(null);
+  const [trying, setTrying] = useState(false);
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
   const [published, setPublished] = useState(publishedOf(automation));
@@ -226,11 +313,14 @@ function Editor(props: {
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   /** The last change, so typing in one field undoes as one step. */
   const lastChange = useRef<{ readonly key: string; readonly at: number } | null>(null);
+  /** The renames in flight, one after the other. */
+  const renames = useRef<Promise<void>>(Promise.resolve());
   /** Deleted: nothing more is saved, and leaving asks nothing. */
   const deleted = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const text = useStepText(automation);
+  const tryText = useTryText();
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
@@ -281,6 +371,7 @@ function Editor(props: {
   /** A change; with a key, one made right after another of the same key undoes with it. */
   const change = (next: AutomationGraph, key?: string) => {
     if (readOnly) return;
+    setTrial(null);
     setRefused([]);
     const now = Date.now();
     const last = lastChange.current;
@@ -325,14 +416,15 @@ function Editor(props: {
     setError(gt`It could not be applied.`);
   };
 
-  // The draft saves itself, a moment after the last change.
+  // The draft saves itself, a moment after the last change. A save that failed waits for the
+  // next change or for its Try again: retried on its own, it would race the button.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that saves the draft to the server
   useEffect(() => {
     latest.current = graph;
     if (graph === saved) return;
     const timer = setTimeout(() => void saver.save(graph), SAVE_AFTER_MS);
     return () => clearTimeout(timer);
-  });
+  }, [graph, saved, saver]);
   // Leaving the page sends what is waiting at once; an editor opened again waits for its answer.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the editor goes away
   useEffect(
@@ -360,25 +452,104 @@ function Editor(props: {
   });
 
   /** A new name, at once and without Apply: it is not part of what runs. */
-  const rename = async (typed: string) => {
+  const rename = (typed: string) => {
     setRenaming(false);
     const next = typed.trim();
     if (next === "" || next === name) return;
     const before = name;
     setName(next);
-    // A name alone moves no revision on the server: it goes straight away, conflict or not, and
-    // gives up after the same delay as a save.
-    const saved = await answeredWithin(
-      updateDraft({ environmentId, input: { id, revision: saver.revision(), name: next } }).then(
-        (result) => result._tag === "Success",
-      ),
-      ANSWER_WITHIN_MS,
-      false,
+    // One at a time, each after the last one's answer. A name alone moves no revision on the
+    // server: it goes straight away, conflict or not, and gives up after the delay of a save.
+    renames.current = renames.current.then(async () => {
+      const outcome = await answeredWithin(
+        updateDraft({ environmentId, input: { id, revision: saver.revision(), name: next } }).then(
+          (result) => (result._tag === "Success" ? "saved" : "refused"),
+        ),
+        ANSWER_WITHIN_MS,
+        "late",
+      );
+      if (outcome === "saved") return;
+      // No answer in time: the name is read back, as it may have been taken all the same.
+      const fresh = outcome === "late" ? await read({ environmentId, input: { id } }) : null;
+      const known = fresh?._tag === "Success" ? fresh.value.name : before;
+      setName(known);
+      if (known !== next) setError(gt`The new name was not saved.`);
+    });
+  };
+  // A try walks the canvas on screen on the item that last started it, reading what the steps
+  // read and showing what they would write. It writes nothing.
+  const startTry = async (item?: string) => {
+    if (trying) return;
+    setTrying(true);
+    const result = await tryGraph({
+      environmentId,
+      input: { id, graph, ...(item === undefined ? {} : { item }) },
+    });
+    setTrying(false);
+    if (result._tag === "Success") return setTrial(result.value);
+    setError(
+      item === undefined
+        ? gt`The try could not be made.`
+        : gt`This address is not an issue or a pull request that starts it.`,
     );
-    if (!saved) {
-      setName(before);
-      setError(gt`The new name was not saved.`);
+  };
+  // For real is a second choice, on what the try showed: the same canvas, the same item, and a
+  // confirmation that names the item and then each write.
+  const runForReal = async () => {
+    if (trial === null) return;
+    // A step this version cannot do could write anything: nothing runs.
+    const unknown = graph.steps.some(
+      (step) =>
+        step.type === "unsupported" ||
+        (step.type === "issue" && !ISSUE_ACTIONS.has(step.action ?? "")) ||
+        (step.type === "pullRequest" && !PULL_REQUEST_ACTIONS.has(step.action ?? "")),
+    );
+    if (unknown) {
+      return setError(
+        gt`A step of this automation is one this version cannot do: nothing was run.`,
+      );
     }
+    if (differs) {
+      const applyFirst = await (requestConfirmDialog(
+        gt`The canvas shown does not run yet. Apply the changes, then do it for real?`,
+      ) ?? Promise.resolve(false));
+      if (!applyFirst || !(await apply(false))) return;
+    }
+    const writes = trial.steps.flatMap((tried) => {
+      const step = graph.steps.find((each) => each.id === tried.step);
+      if (step === undefined) return [];
+      const name = text.step(step).name;
+      if (tried.outcome === "skipped" && step.type === "workflow") {
+        return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
+      }
+      if (tried.outcome !== "held") return [];
+      const said = (tried.text ?? "").replace(/\s+/g, " ").trim();
+      const line = tryText(step, tried, trial.on) ?? "";
+      return [`• ${name}: ${line}${said === "" ? "" : ` (${said.slice(0, 120)})`}`];
+    });
+    const confirmed = await (requestConfirmDialog(
+      [
+        writes.length === 0
+          ? gt`It runs the automation as it is turned on. Nothing it does writes.`
+          : trial.on === null
+            ? gt`It will really write:`
+            : gt`It will really write on ${{ item: trial.on }}:`,
+        ...writes,
+        gt`Do it for real?`,
+      ].join("\n"),
+    ) ?? Promise.resolve(false));
+    if (!confirmed) return;
+    const result = await runNow({
+      environmentId,
+      input: { id, ...(trial.url === undefined ? {} : { item: trial.url }) },
+    });
+    if (result._tag === "Success") return setTrial(null);
+    const failure = squashAtomCommandFailure(result);
+    setError(
+      isRunError(failure) && failure.problem.includes("no longer suits")
+        ? gt`${{ item: trial.on ?? "" }} no longer suits what starts it: nothing was written.`
+        : gt`It could not be run.`,
+    );
   };
   /** Asks first, saying which run it stops, then goes back to the list. */
   const removeAll = async () => {
@@ -472,18 +643,23 @@ function Editor(props: {
   });
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
-  const apply = async (enable: boolean) => {
-    if (busy) return;
+  /** Publishes what is on screen; true once what runs is exactly that. */
+  const apply = async (enable: boolean): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     // After the save going on, and this graph's own: what is published is what is on screen.
-    if ((await saver.save(graph)) !== "saved") return setBusy(false);
+    if ((await saver.save(graph)) !== "saved") {
+      setBusy(false);
+      return false;
+    }
     const done = await publish({
       environmentId,
       input: { id, baseVersion: published.version, revision: saver.revision() },
     });
     if (done._tag !== "Success") {
       setBusy(false);
-      return failed(done);
+      failed(done);
+      return false;
     }
     let now = done.value;
     if (enable && !now.enabled) {
@@ -495,9 +671,11 @@ function Editor(props: {
     setBusy(false);
     if (!sameGraph(now.published, graph)) {
       saver.block();
-      return setConflict(true);
+      setConflict(true);
+      return false;
     }
     setError(null);
+    return true;
   };
   const toggle = async () => {
     const result = await setEnabled({ environmentId, input: { id, enabled: !published.enabled } });
@@ -546,6 +724,14 @@ function Editor(props: {
     selected: open,
     problems: flagged,
     readOnly,
+    ...(trial === null
+      ? {}
+      : {
+          tried: (node: CanvasNode) => {
+            const step = trial.steps.find((each) => each.step === node.id) ?? null;
+            return { step, line: step === null ? null : tryText(node.step, step, trial.on) };
+          },
+        }),
     afterName: (place: Place) =>
       place.branch === undefined
         ? gt`Add a step after “${{ name: stepName(place.from) }}”`
@@ -586,9 +772,9 @@ function Editor(props: {
                 aria-label={gt`Name of the automation`}
                 defaultValue={name}
                 className="min-w-0 rounded-md border bg-background px-2 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onBlur={(event) => void rename(event.target.value)}
+                onBlur={(event) => rename(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") void rename(event.currentTarget.value);
+                  if (event.key === "Enter") rename(event.currentTarget.value);
                   if (event.key === "Escape") setRenaming(false);
                 }}
               />
@@ -605,15 +791,67 @@ function Editor(props: {
               </button>
             )}
           </WorkspaceBreadcrumbItem>
+          {trial === null ? null : (
+            <>
+              <WorkspaceBreadcrumbSeparator />
+              <WorkspaceBreadcrumbItem current>
+                <WorkspaceBreadcrumbText>
+                  {trial.on === null ? gt`Try` : gt`Try on ${{ item: trial.on }}`}
+                </WorkspaceBreadcrumbText>
+              </WorkspaceBreadcrumbItem>
+            </>
+          )}
         </WorkspaceBreadcrumb>
-        <div className="ms-auto flex items-center gap-2">
+        <div className="ms-auto flex min-w-0 items-center gap-2">
+          {trial !== null ? (
+            <>
+              <span
+                role="status"
+                className="sr-only min-w-0 truncate text-sm text-muted-foreground md:not-sr-only"
+              >
+                {trial.items !== undefined && trial.on === null ? (
+                  <T>No issue or pull request suits what starts it yet</T>
+                ) : (
+                  <T>Try: nothing was written in your apps</T>
+                )}
+              </span>
+              {trial.items === undefined ? null : (
+                <TryItemPicker
+                  items={trial.items}
+                  chosen={trial.url}
+                  busy={trying}
+                  onPick={(url) => void startTry(url)}
+                />
+              )}
+              {published.version === null ||
+              !mayWrite ||
+              (trial.items !== undefined && trial.url === undefined) ? null : (
+                <Button variant="outline" size="sm" onClick={() => void runForReal()}>
+                  <T>Do it for real</T>
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setTrial(null)}>
+                <T>Close the try</T>
+              </Button>
+            </>
+          ) : !mayWrite ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={trying || graph.trigger === null}
+              onClick={() => void startTry()}
+            >
+              {trying ? <Spinner /> : <PlayIcon />}
+              <T>Try</T>
+            </Button>
+          )}
           {leaving ? (
             <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Spinner size="sm" tone="muted" />
               <T>Saving…</T>
             </span>
           ) : null}
-          {readOnly ? null : published.version === null ? (
+          {readOnly || trial !== null ? null : published.version === null ? (
             <Button size="sm" disabled={busy || conflict} onClick={() => void apply(true)}>
               <T>Turn on</T>
             </Button>
@@ -688,6 +926,30 @@ function Editor(props: {
           ) : null}
         </div>
       )}
+      {/* On, but stopping on an error: said at the top, with the run a click away. */}
+      {published.enabled && summary?.lastRun?.status === "stopped" ? (
+        <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-warning-foreground">
+            {(summary.lastRun.failedStep ?? "") === ""
+              ? gt`It is on, but its last run stopped: a step failed.`
+              : gt`It is on, but its last run stopped: the step “${{ step: summary.lastRun.failedStep ?? "" }}” failed.`}
+          </span>
+          {summary.lastRun.runId === undefined ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                void navigate({
+                  to: "/workflows",
+                  search: { env: environmentId, run: summary.lastRun?.runId },
+                })
+              }
+            >
+              <T>See the run</T>
+            </Button>
+          )}
+        </div>
+      ) : null}
       {readOnly ? (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
           {newer
@@ -786,6 +1048,10 @@ function Editor(props: {
             title={selectedTitle}
             problems={[...shown, ...refused]}
             readOnly={readOnly}
+            examples={examples}
+            trial={trial}
+            trying={trying}
+            onTry={() => void startTry()}
             onChangeTrigger={(trigger) => change({ ...graph, trigger }, "trigger")}
             fresh={fresh.has(open)}
             onChangeStep={(step) => {

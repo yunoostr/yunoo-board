@@ -464,6 +464,10 @@ import {
   AutomationRunNowResult,
   AutomationNamesInput,
   AutomationNames,
+  AutomationTryInput,
+  AutomationTryResult,
+  AutomationExamplesInput,
+  AutomationExamples,
   AutomationGetInput,
   AutomationListInput,
   AutomationListResult,
@@ -522,6 +526,10 @@ import {
   SkillDraftRef,
   SkillDraftStartInput,
   SkillMergeStartInput,
+  SkillGithubInstallInput,
+  SkillGithubPreview,
+  SkillGithubPreviewInput,
+  SkillGithubUpdate,
   SkillDraftTryInput,
   SkillDraftWriteInput,
   SkillDraftWritten,
@@ -785,6 +793,8 @@ export const WS_METHODS = {
   automationsDelete: "automations.delete",
   automationsRunNow: "automations.runNow",
   automationsNames: "automations.names",
+  automationsTry: "automations.try",
+  automationsExamples: "automations.examples",
   automationsInboxSubscribe: "automations.inboxSubscribe",
   automationsAnswer: "automations.answer",
   automationsInboxDone: "automations.inboxDone",
@@ -812,6 +822,11 @@ export const WS_METHODS = {
   botsSkillDrafts: "bots.skillDrafts",
   botsStartSkillDraft: "bots.startSkillDraft",
   botsMergeSkill: "bots.mergeSkill",
+  botsGithubPreview: "bots.githubPreview",
+  botsGithubInstall: "bots.githubInstall",
+  botsGithubUpdate: "bots.githubUpdate",
+  botsGithubUpdatePreview: "bots.githubUpdatePreview",
+  botsGithubGoBack: "bots.githubGoBack",
   botsReadSkillDraft: "bots.readSkillDraft",
   botsWriteSkillDraft: "bots.writeSkillDraft",
   botsDiscardSkillDraft: "bots.discardSkillDraft",
@@ -2817,6 +2832,20 @@ const WsAutomationsRunNowRpc = Rpc.make(WS_METHODS.automationsRunNow, {
   error: AutomationRpcError,
 });
 
+/** Walks a graph once on what last started it, reading and writing nothing. */
+const WsAutomationsTryRpc = Rpc.make(WS_METHODS.automationsTry, {
+  payload: AutomationTryInput,
+  success: AutomationTryResult,
+  error: AutomationRpcError,
+});
+
+/** What each step gave the last run, for the editor to show as examples. */
+const WsAutomationsExamplesRpc = Rpc.make(WS_METHODS.automationsExamples, {
+  payload: AutomationExamplesInput,
+  success: AutomationExamples,
+  error: AutomationRpcError,
+});
+
 /** What automations tell the owner or wait on them for: the whole list, then again on each change. */
 const WsAutomationsInboxSubscribeRpc = Rpc.make(WS_METHODS.automationsInboxSubscribe, {
   payload: AutomationInboxSubscribeInput,
@@ -2952,6 +2981,36 @@ const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
 const WsBotsMergeSkillRpc = Rpc.make(WS_METHODS.botsMergeSkill, {
   payload: SkillMergeStartInput,
   success: SkillDraft,
+  error: BotRpcError,
+});
+
+const WsBotsGithubPreviewRpc = Rpc.make(WS_METHODS.botsGithubPreview, {
+  payload: SkillGithubPreviewInput,
+  success: SkillGithubPreview,
+  error: BotRpcError,
+});
+
+const WsBotsGithubInstallRpc = Rpc.make(WS_METHODS.botsGithubInstall, {
+  payload: SkillGithubInstallInput,
+  success: SkillSaveResult,
+  error: BotRpcError,
+});
+
+const WsBotsGithubUpdateRpc = Rpc.make(WS_METHODS.botsGithubUpdate, {
+  payload: SkillSyncStateInput,
+  success: Schema.NullOr(SkillGithubUpdate),
+  error: BotRpcError,
+});
+
+const WsBotsGithubUpdatePreviewRpc = Rpc.make(WS_METHODS.botsGithubUpdatePreview, {
+  payload: SkillSyncStateInput,
+  success: SkillGithubPreview,
+  error: BotRpcError,
+});
+
+const WsBotsGithubGoBackRpc = Rpc.make(WS_METHODS.botsGithubGoBack, {
+  payload: SkillSyncStateInput,
+  success: Schema.Void,
   error: BotRpcError,
 });
 
@@ -3379,6 +3438,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsDeleteRpc,
   WsAutomationsRunNowRpc,
   WsAutomationsNamesRpc,
+  WsAutomationsTryRpc,
+  WsAutomationsExamplesRpc,
   WsAutomationsInboxSubscribeRpc,
   WsAutomationsAnswerRpc,
   WsAutomationsInboxDoneRpc,
@@ -3397,6 +3458,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSkillDraftsRpc,
   WsBotsStartSkillDraftRpc,
   WsBotsMergeSkillRpc,
+  WsBotsGithubPreviewRpc,
+  WsBotsGithubInstallRpc,
+  WsBotsGithubUpdateRpc,
+  WsBotsGithubUpdatePreviewRpc,
+  WsBotsGithubGoBackRpc,
   WsBotsReadSkillDraftRpc,
   WsBotsWriteSkillDraftRpc,
   WsBotsDiscardSkillDraftRpc,

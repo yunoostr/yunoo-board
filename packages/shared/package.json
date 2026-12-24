@@ -600,6 +600,10 @@
       "types": "./src/markdownExcerpt.ts",
       "import": "./src/markdownExcerpt.ts"
     },
+    "./markdownCode": {
+      "types": "./src/markdownCode.ts",
+      "import": "./src/markdownCode.ts"
+    },
     "./threadFindText": {
       "types": "./src/threadFindText.ts",
       "import": "./src/threadFindText.ts"

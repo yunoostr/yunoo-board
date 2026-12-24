@@ -322,6 +322,13 @@ export function useSkillContent(environmentId: EnvironmentId | null, path: strin
   );
 }
 
+/** Where a skill came from on GitHub, and whether a newer commit changed it. */
+export function useSkillGithubUpdate(environmentId: EnvironmentId | null, name: BotSkillName) {
+  return useEnvironmentQuery(
+    environmentId === null ? null : botEnvironment.githubUpdate({ environmentId, input: { name } }),
+  );
+}
+
 /** How much room a skill's backups take. */
 export function useSkillSyncBackups(environmentId: EnvironmentId | null, name: BotSkillName) {
   return useEnvironmentQuery(

@@ -147,6 +147,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botsSkillLibrary]: AuthOrchestrationReadScope,
   // Each draft carries the sentence it started from: only the owner reads the list.
   [WS_METHODS.botsSkillDrafts]: AuthSettingsWriteScope,
+  // Whether a newer commit exists: a question to GitHub, for the owner.
+  [WS_METHODS.botsGithubUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,
   [WS_METHODS.botsSkillSyncBackups]: AuthOrchestrationReadScope,
   [WS_METHODS.botsReadSkill]: AuthOrchestrationReadScope,
@@ -171,6 +173,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.automationsList]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsGet]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsNames]: AuthOrchestrationReadScope,
+  [WS_METHODS.automationsExamples]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsInboxSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.secretsAnswerRequest]: AuthOrchestrationOperateScope,
   // Delivery logs hold request bodies, so they need the same scope as the URL.

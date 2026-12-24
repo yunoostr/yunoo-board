@@ -47,26 +47,39 @@ const durationOf = (duration: AutomationDuration): Duration.Duration =>
       ? Duration.hours(duration.amount)
       : Duration.minutes(duration.amount);
 
-const lookup = (value: Schema.Json | undefined, path: ReadonlyArray<string>) => {
-  let at = value;
-  for (const key of path) {
-    if (typeof at !== "object" || at === null) return undefined;
-    at = Object.entries(at).find(([name]) => name === key)?.[1];
+/** What `path` names in `value`. Through a list, the list of what it names in each item. */
+export const lookup = (
+  value: Schema.Json | undefined,
+  path: ReadonlyArray<string>,
+): Schema.Json | undefined => {
+  const [key, ...rest] = path;
+  if (key === undefined) return value;
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => {
+      const found = lookup(item, path);
+      return found === undefined ? [] : [found];
+    });
   }
-  return at;
+  if (typeof value !== "object" || value === null) return undefined;
+  return lookup(Object.entries(value).find(([name]) => name === key)?.[1], rest);
 };
 
-const textOf = (value: Schema.Json | undefined): string =>
+export const textOf = (value: Schema.Json | undefined): string =>
   value === undefined || value === null
     ? ""
     : typeof value === "string"
       ? value
-      : typeof value === "object"
-        ? JSON.stringify(value)
-        : String(value);
+      : Array.isArray(value) && value.every((item) => typeof item !== "object" || item === null)
+        ? value.map(textOf).join(", ")
+        : typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value);
 
 /** A setting as text, with what earlier steps produced put in. */
-const resolve = (value: AutomationValue | undefined, results: ReadonlyMap<string, Schema.Json>) =>
+export const resolve = (
+  value: AutomationValue | undefined,
+  results: ReadonlyMap<string, Schema.Json>,
+) =>
   (value ?? [])
     .map((part) =>
       isAutomationReferencePart(part)
@@ -86,18 +99,39 @@ const numberOf = (text: string, side: string) => {
       );
 };
 
+/**
+ * The items of a list an info gives, such as an issue's labels, when the value is that info alone;
+ * null for text.
+ */
+const listOf = (value: AutomationValue | undefined, results: ReadonlyMap<string, Schema.Json>) => {
+  const parts = (value ?? []).filter(
+    (part) => !(isAutomationTextPart(part) && part.text.trim() === ""),
+  );
+  const [only] = parts;
+  if (parts.length !== 1 || only === undefined || !isAutomationReferencePart(only)) return null;
+  const found = lookup(results.get(only.ref.step), only.ref.path);
+  return Array.isArray(found) ? found.map(textOf) : null;
+};
+
 const holds = Effect.fnUntraced(function* (
   left: string,
   rule: AutomationRule,
   right: string,
+  /** The items, when the left side is a list: "contains" then means one of them is it. */
+  items: ReadonlyArray<string> | null = null,
 ): Effect.fn.Return<boolean, string> {
+  const sameItem = (item: string) => item.trim().toLowerCase() === right.trim().toLowerCase();
+  // A list of one item is that item: "is" compares it, not its brackets.
+  const one = items !== null && items.length === 1 ? (items[0] ?? "") : null;
   switch (rule.operator) {
     case "equals":
-      return left.trim() === right.trim();
+      return (one ?? left).trim() === right.trim();
     case "notEquals":
-      return left.trim() !== right.trim();
+      return (one ?? left).trim() !== right.trim();
     case "contains":
-      return left.toLowerCase().includes(right.toLowerCase());
+      return items !== null
+        ? items.some(sameItem)
+        : left.toLowerCase().includes(right.toLowerCase());
     case "isEmpty":
       return left.trim() === "";
     case "isNotEmpty":
@@ -112,13 +146,20 @@ const holds = Effect.fnUntraced(function* (
 });
 
 /** `yes` when the rules hold, as many as `match` asks. */
-const decide = Effect.fnUntraced(function* (
+export const decide = Effect.fnUntraced(function* (
   condition: Extract<AutomationStep, { readonly type: "condition" }>,
   results: ReadonlyMap<string, Schema.Json>,
 ) {
   const held: Array<boolean> = [];
   for (const rule of condition.rules) {
-    held.push(yield* holds(resolve(rule.left, results), rule, resolve(rule.right, results)));
+    held.push(
+      yield* holds(
+        resolve(rule.left, results),
+        rule,
+        resolve(rule.right, results),
+        listOf(rule.left, results),
+      ),
+    );
   }
   const yes = condition.match === "any" ? held.some(Boolean) : held.every(Boolean);
   return yes ? ("yes" as const) : ("no" as const);
@@ -158,7 +199,7 @@ export const filterMismatch = (
   return null;
 };
 
-const jsonOfDetail = (detail: unknown) => Option.getOrNull(jsonOf(detail));
+export const jsonOfDetail = (detail: unknown) => Option.getOrNull(jsonOf(detail));
 
 /** What a step that writes to a tracker knows of its run. */
 interface Writing {
@@ -192,7 +233,7 @@ const ownChange = <A, E, R>(
     Effect.tap(() => writing.inbox.settleChange(url, field, values, true)),
   );
 
-const addressOf = (
+export const addressOf = (
   each: IssueStep | PullRequestStep,
   results: ReadonlyMap<string, Schema.Json>,
 ) => ({
