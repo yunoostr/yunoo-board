@@ -577,6 +577,8 @@ it.effect(
             threadId: "thread",
             turnId: input.key,
           }),
+        uses: () => Effect.succeed({ used: [], unused: [] }),
+        asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
         result: () => Deferred.await(ended),
         interrupt: () => Effect.succeed("stopped" as const),
       });
@@ -661,6 +663,8 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
               ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(reply)))
               : Effect.void
             ).pipe(Effect.as({ threadId: "thread", environment: "env-b", turnId: input.key })),
+          uses: () => Effect.succeed({ used: [], unused: [] }),
+          asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
           result: () => Effect.succeed({ ending: "completed", detail: "", reply: "" }),
           interrupt: (turn) =>
             Effect.sync(() => {

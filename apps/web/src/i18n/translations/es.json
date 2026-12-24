@@ -463,6 +463,7 @@
   "794853f6ca41f68e": "Falló un paso",
   "fad02ca165bc267f": "Ejecuta sus propios pasos",
   "a341e665c0919cf8": [["step"], " está trabajando"],
+  "88682efee81ef2eb": [["step"], " espera su respuesta"],
   "fa8574804caba656": ["Durmiendo en ", ["step"]],
   "2f83677044ff3a39": ["En cola para ", ["pool"]],
   "9857884318f5d36c": ["Ejecuta ", ["run"]],

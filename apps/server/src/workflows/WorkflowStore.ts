@@ -278,6 +278,8 @@ export class WorkflowStore extends Context.Service<
       status: "running" | "waiting",
       detail: string | null,
     ) => Effect.Effect<void>;
+    /** Says the run's agent `step` waits for a person's answer, or works again. */
+    readonly runAsking: (runId: string, step: string, asking: boolean) => Effect.Effect<void>;
     /**
      * A wait or an agent of the run is over. The run is running again, unless another it started
      * side by side is still out, which it then waits on.
@@ -929,6 +931,19 @@ export const make = Effect.gen(function* () {
           UPDATE workflow_runs
           SET status = ${status}, detail = ${detail}, updated_at = ${at}
           WHERE run_id = ${runId} AND ended_at IS NULL AND status != 'paused'
+        `,
+      );
+    }),
+    runAsking: Effect.fn("WorkflowStore.runAsking")(function* (runId, step, asking) {
+      const at = yield* now;
+      // Only while the run still says it waits on that agent.
+      yield* write(
+        runId,
+        sql`
+          UPDATE workflow_runs
+          SET detail = ${`${asking ? "asks" : "agent"} ${step}`}, updated_at = ${at}
+          WHERE run_id = ${runId} AND ended_at IS NULL AND status = 'waiting'
+            AND detail IN (${`agent ${step}`}, ${`asks ${step}`})
         `,
       );
     }),

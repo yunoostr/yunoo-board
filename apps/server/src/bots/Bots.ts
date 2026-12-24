@@ -311,6 +311,10 @@ export interface BotMemoryNote {
 const TOPIC_SLUG_MAX = 48;
 const SUMMARY_MAX = 160;
 export const BOT_MEMORY_MAX_NOTES = 500;
+
+/** Whether a bot works in a project: only its own, the ones a person gave it. */
+export const worksIn = (bot: { readonly projects: ReadonlyArray<string> }, projectId: string) =>
+  bot.projects.includes(projectId);
 const TRUNCATED_MARK = "\n[truncated]";
 
 const topicSlug = (topic: string) =>

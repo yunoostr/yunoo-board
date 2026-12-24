@@ -4663,6 +4663,7 @@
   "794853f6ca41f68e": "A step failed",
   "fad02ca165bc267f": "Running its own steps",
   "a341e665c0919cf8": [["step"], " is working"],
+  "88682efee81ef2eb": [["step"], " waits for your answer"],
   "fa8574804caba656": ["Sleeping at ", ["step"]],
   "2f83677044ff3a39": ["Queued for ", ["pool"]],
   "9857884318f5d36c": ["Runs ", ["run"]],

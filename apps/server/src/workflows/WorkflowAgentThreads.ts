@@ -1,8 +1,10 @@
 // Agent steps as threads: a step's turn is an ordinary thread turn that was asked for a result.
 import {
+  BotId,
   CommandId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
   type RunId,
@@ -25,6 +27,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { OrchestratorCommandRejectedError } from "../orchestration-v2/Orchestrator.ts";
+import * as Bots from "../bots/Bots.ts";
+import * as BotAppAccess from "../composio/BotAppAccess.ts";
+import * as ComposioClient from "../composio/ComposioClient.ts";
+import { botLaunch } from "../bots/botTask.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -48,6 +54,7 @@ import {
   WorkflowForge,
 } from "./WorkflowForge.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
+import { shellScript } from "../orchestration-v2/PullRequestSyncReactor.ts";
 
 // A turn can run for hours. Each look is bounded so a wait that lost its event is asked again.
 const WAIT_SLICE = Duration.minutes(10);
@@ -65,10 +72,97 @@ const refusalOf = (cause: unknown): string | undefined =>
       ? refusalOf(cause.cause)
       : undefined;
 
+const decodeJson = Schema.decodeUnknownOption(Schema.Json);
+// A skill's file, which reading opens the skill.
+const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md$/;
+// A command that only reads one file, as Codex reads a skill: its options, then the file. An
+// option that edits in place (`sed -i`) is not reading.
+const READ_COMMAND =
+  /^\s*(?:cat|head|tail|less|more|bat|nl|sed)(?:\s+(?:-(?!i)\S+|\d+|'[^']*'|"[^"]*"))*\s+(['"]?)([^\s'"]+)\1\s*$/;
+/** The skill Claude's Skill tool was called with. */
+const skillNamed = (input: Schema.Json | undefined) => {
+  if (typeof input !== "object" || input === null) return undefined;
+  const fields = Object.entries(input);
+  const named =
+    fields.find(([key]) => key === "skill")?.[1] ?? fields.find(([key]) => key === "command")?.[1];
+  return typeof named === "string" && named.trim() !== "" ? named.trim() : undefined;
+};
+
+/** One tool call of a thread: a tool and its input, or a command line. */
+export type ToolUse =
+  | { readonly tool: string | null; readonly input: Schema.Json | undefined }
+  | { readonly command: string };
+
+/**
+ * The bot's skills a thread really opened, and how often: by the Skill tool, or by reading the
+ * skill's file. A path only named in a command or a message opens nothing.
+ */
+export const skillsUsed = (uses: ReadonlyArray<ToolUse>, mine: ReadonlyArray<string>) => {
+  const counted = new Map<string, number>();
+  for (const use of uses) {
+    const path =
+      "command" in use
+        ? READ_COMMAND.exec(shellScript(use.command))?.[2]
+        : use.tool === "Read" &&
+            typeof use.input === "object" &&
+            use.input !== null &&
+            !Array.isArray(use.input)
+          ? Object.entries(use.input).find(([key]) => key === "file_path")?.[1]
+          : undefined;
+    const name =
+      "tool" in use && use.tool === "Skill"
+        ? skillNamed(use.input)
+        : typeof path === "string"
+          ? SKILL_FILE_PATH.exec(path)?.[1]
+          : undefined;
+    if (name !== undefined && mine.includes(name)) counted.set(name, (counted.get(name) ?? 0) + 1);
+  }
+  return counted;
+};
+
 const failed = (reason: string) => (cause: unknown) =>
   new WorkflowAgentError({
     reason: `${reason}: ${refusalOf(cause) ?? (cause instanceof Error ? cause.message : String(cause))}`,
   });
+
+/**
+ * How long a thread waited for a person since `since`, two requests open together counting once,
+ * and since when it has waited without a break, while it still does.
+ */
+export const waitedFor = (
+  requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  since: number,
+  now: number,
+) => {
+  // Approvals, questions and sign-ins wait for a person; a tool call the app answers does not.
+  const spans = requests
+    .filter((request) => request.kind !== "dynamic_tool_call")
+    .map((request) => {
+      const opened = Math.max(DateTime.toEpochMillis(request.createdAt), since);
+      const closed =
+        request.status === "pending"
+          ? now
+          : request.resolvedAt === null
+            ? opened
+            : DateTime.toEpochMillis(request.resolvedAt);
+      return { opened, closed: Math.max(opened, closed), open: request.status === "pending" };
+    })
+    .toSorted((left, right) => left.opened - right.opened);
+  // Two asked at once count once: the time is that of their spans joined.
+  let waitedMs = 0;
+  let current: { opened: number; closed: number; open: boolean } | undefined;
+  for (const span of spans) {
+    if (current !== undefined && span.opened <= current.closed) {
+      current.closed = Math.max(current.closed, span.closed);
+      current.open ||= span.open;
+      continue;
+    }
+    if (current !== undefined) waitedMs += current.closed - current.opened;
+    current = { ...span };
+  }
+  if (current !== undefined) waitedMs += current.closed - current.opened;
+  return { waitedMs, waitingSince: current?.open === true ? current.opened : null };
+};
 
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
@@ -81,6 +175,9 @@ const make = Effect.gen(function* () {
   const forge = yield* WorkflowForge;
   const creations = yield* Effect.serviceOption(WorkflowCreations);
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
+  const bots = yield* Effect.serviceOption(Bots.Bots);
+  const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
+  const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
   const scope = yield* Effect.scope;
   // The step records its turn only once `start` returns, so a slow or down tracker must not
   // hold that up or cost the step its agent.
@@ -184,10 +281,192 @@ const make = Effect.gen(function* () {
     return found.value.id;
   });
 
+  /**
+   * A bot's job, launched as its own task as a scheduled one is: the bot's model, effort and
+   * permissions, read now, which the step can only narrow, in a worktree of the bot's project.
+   */
+  const startBot = Effect.fn("WorkflowAgentThreads.startBot")(function* (
+    input: Parameters<WorkflowAgents["Service"]["start"]>[0],
+    botName: string,
+    id: string,
+  ) {
+    if (Option.isNone(bots)) {
+      return yield* new WorkflowAgentError({ reason: "Bots are not available on this server." });
+    }
+    const bot = yield* bots.value.get(BotId.make(botName)).pipe(
+      Effect.mapError(
+        (cause) =>
+          new WorkflowAgentError({
+            reason:
+              cause._tag === "BotNotFoundError"
+                ? `Bot ${botName} no longer exists.`
+                : `Bot ${botName} could not be read: ${cause.message}`,
+          }),
+      ),
+    );
+    const project = input.project ?? bot.projects[0];
+    if (project === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} has no project to work in. Give the step a project.`,
+      });
+    }
+    const projectId = yield* projectIdOf(project);
+    // Only in its own projects: a step cannot send it where a person did not.
+    if (!Bots.worksIn(bot, projectId)) {
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} does not work in this project. Add it to ${bot.name}'s projects, or pick one of them.`,
+      });
+    }
+    // The project's default model only for a bot that has none of its own.
+    const defaults = bot.model === null ? yield* projectDefaults(projectId) : undefined;
+    const fallback =
+      bot.model ??
+      (defaults === undefined
+        ? undefined
+        : resolveNewThreadModelSelection({
+            defaultSelection: defaults.defaultModelSelection,
+            fallbackSelection: defaults.fallbackModelSelection,
+            providers: yield* providers.getProviders,
+            settings: defaults,
+            projectId,
+            now: DateTime.toEpochMillis(yield* DateTime.now),
+          }).selection);
+    if (fallback === null || fallback === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} has no model, and project ${project} has none either.`,
+      });
+    }
+    const launch = yield* botLaunch(
+      bot,
+      {
+        modelSelection: fallback,
+        runtimeMode: bot.permissions,
+        workspaceStrategy: input.launch?.workspace ?? { type: "root" },
+        ...(input.launch?.runtimeMode === undefined ? {} : { ceiling: input.launch.runtimeMode }),
+      },
+      yield* providers.getProviders,
+    ).pipe(Effect.mapError((cause) => new WorkflowAgentError({ reason: cause.message })));
+    const messageId = MessageId.make(id);
+    const launched = yield* launches
+      .launch({
+        commandId: CommandId.make(id),
+        threadId: ThreadId.make(id),
+        projectId,
+        title: input.title,
+        titleRenamed: true,
+        ...launch,
+        botId: bot.id,
+        interactionMode: input.launch?.interactionMode ?? "default",
+        initialMessage: {
+          messageId,
+          text: input.prompt,
+          attachments: [],
+          ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
+        },
+        createdBy: "system",
+        creationSource: "server",
+        workflowRun: { environmentId: here, ...input.origin },
+      })
+      .pipe(Effect.mapError(failed("Could not start the bot's thread")));
+    const run = launched.projection.runs.find((candidate) => candidate.userMessageId === messageId);
+    if (run === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `Thread ${launched.threadId} started without a turn for its first message.`,
+      });
+    }
+    // Deleted while its thread started: the deletion stopped the threads it saw, not this one.
+    const still = yield* bots.value.get(bot.id).pipe(Effect.option);
+    if (Option.isNone(still)) {
+      yield* threads
+        .interruptThread({
+          projectId,
+          threadId: launched.threadId,
+          commandId: CommandId.make(`workflow:interrupt:${id}:deleted`),
+          reason: `${bot.name} was deleted`,
+          runId: run.id,
+          followRestart: true,
+        })
+        .pipe(Effect.ignoreCause({ log: true }));
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} was deleted, so its job stopped.`,
+      });
+    }
+    yield* showIssue(input.issue, launched.threadId);
+    return { threadId: launched.threadId, turnId: run.id };
+  });
+
+  /**
+   * What a bot's thread used, counted from what happened in it: its app calls as the app trace
+   * holds them, and its skills as its tool calls opened them. Never from what the bot says.
+   */
+  const usesOf = Effect.fn("WorkflowAgentThreads.uses")(function* (
+    thread: { readonly threadId: string; readonly environment?: string | undefined },
+    botName: string,
+  ) {
+    if (elsewhere(thread.environment) !== undefined) return { used: [], unused: [] };
+    const threadId = ThreadId.make(thread.threadId);
+    const records = yield* threads
+      .getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["dynamic_tool", "command_execution"],
+      })
+      .pipe(Effect.mapError(failed("Could not read the thread")));
+    const apps = Option.isNone(appAccess)
+      ? []
+      : yield* appAccess.value
+          .callsIn(threadId)
+          .pipe(Effect.mapError(failed("Could not read the app calls")));
+    const bot = Option.isNone(bots)
+      ? undefined
+      : yield* bots.value
+          .get(BotId.make(botName))
+          .pipe(Effect.option, Effect.map(Option.getOrUndefined));
+    const skills = skillsUsed(
+      records.turnItems.flatMap((item): ReadonlyArray<ToolUse> =>
+        item.type === "dynamic_tool"
+          ? [{ tool: item.toolName, input: Option.getOrUndefined(decodeJson(item.input)) }]
+          : item.type === "command_execution"
+            ? [{ command: item.input }]
+            : [],
+      ),
+      bot?.skills ?? [],
+    );
+    // The apps it may use: its accounts, by the app they are on.
+    const mine =
+      bot === undefined || Option.isNone(appAccess) || Option.isNone(composio)
+        ? []
+        : yield* Effect.gen(function* () {
+            const rights = yield* appAccess.value.of(bot.id);
+            const { accounts } = yield* composio.value.accounts;
+            return [
+              ...new Set(accounts.filter((account) => rights.has(account.id)).map((a) => a.app)),
+            ];
+          }).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const used = [
+      ...apps.map((call) => ({ kind: "app" as const, name: call.app, count: call.count })),
+      ...[...skills].map(([name, times]) => ({ kind: "skill" as const, name, count: times })),
+    ];
+    return {
+      used,
+      unused: [
+        ...mine
+          .filter((app) => !apps.some((call) => call.app === app))
+          .map((name) => ({ kind: "app" as const, name })),
+        ...(bot?.skills ?? [])
+          .filter((name) => !skills.has(name))
+          .map((name) => ({ kind: "skill" as const, name })),
+      ],
+    };
+  });
+
   const agents = WorkflowAgents.of({
     start: Effect.fn("WorkflowAgentThreads.start")(function* (input) {
       const id = yield* idOf(input.key);
       const environment = elsewhere(input.environment);
+      if (environment !== undefined && input.bot !== undefined) {
+        return yield* new WorkflowAgentError({
+          reason: "A bot on another machine cannot take a step yet.",
+        });
+      }
       if (environment !== undefined) return yield* linked.start(input, environment, id, here);
       const commandId = CommandId.make(id);
       const messageId = MessageId.make(id);
@@ -223,6 +502,7 @@ const make = Effect.gen(function* () {
         return { threadId, turnId: sent.run.id };
       }
 
+      if (input.bot !== undefined) return yield* startBot(input, input.bot, id);
       if (input.project === undefined) {
         return yield* new WorkflowAgentError({
           reason: "An agent step needs a `project` to start in, or a `thread` to continue.",
@@ -358,6 +638,15 @@ const make = Effect.gen(function* () {
         };
       }
     }),
+    uses: usesOf,
+    asked: Effect.fn("WorkflowAgentThreads.asked")(function* (thread, since) {
+      if (elsewhere(thread.environment) !== undefined) return { waitedMs: 0, waitingSince: null };
+      const records = yield* threads
+        .getThreadRecords(ThreadId.make(thread.threadId), ["runtimeRequests"])
+        .pipe(Effect.mapError(failed("Could not read the thread")));
+      const now = yield* Clock.currentTimeMillis;
+      return waitedFor(records.runtimeRequests, since, now);
+    }),
     interrupt: Effect.fn("WorkflowAgentThreads.interrupt")(function* (target, options) {
       const environment = elsewhere(target.environment);
       if (environment !== undefined)
@@ -392,6 +681,8 @@ const make = Effect.gen(function* () {
     result: Effect.fnUntraced(function* (turn, options) {
       return yield* withoutRoutineSpans(agents.result(turn, options));
     }),
+    uses: agents.uses,
+    asked: agents.asked,
     interrupt: Effect.fnUntraced(function* (target, options) {
       return yield* withoutRoutineSpans(agents.interrupt(target, options));
     }),

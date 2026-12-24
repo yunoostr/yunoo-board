@@ -82,8 +82,8 @@ describe("AutomationGraph", () => {
         {
           id: "hugo",
           title: "Hugo étudie l'issue",
-          type: "bot",
-          botId: "bot-hugo",
+          type: "team",
+          teamId: "team-hugo",
           answers: [{ key: "missing", kind: "boolean" }],
         },
       ],
@@ -320,11 +320,39 @@ describe("values a newer version added", () => {
     assert.strictEqual(whileRunningOf(graph), "queue");
   });
 
+  it("refuses a bot answer that is asked twice, unlabelled, a lone choice, or named uses", () => {
+    const graph = decode({
+      trigger: { type: "manual" },
+      steps: [
+        {
+          id: "study",
+          title: "",
+          type: "bot",
+          bot: "hugo",
+          brief: [{ text: "Study it" }],
+          answers: [
+            { key: "uses", label: "Uses" },
+            { key: "a", label: "A" },
+            { key: "a", label: "" },
+            { key: "pick", label: "Pick", kind: "choice", choices: ["only"] },
+          ],
+        },
+      ],
+      links: [{ from: "trigger", to: "study" }],
+    });
+    assert.deepStrictEqual(
+      automationProblems(graph, { publishing: true })
+        .filter((problem) => problem.code === "badAnswer")
+        .map((problem) => problem.detail),
+      ["answers.0", "answers.2", "answers.2", "answers.3"],
+    );
+  });
+
   it("saves a draft where a step of a newer type has several ways out", () => {
     const graph = decode({
       trigger: { type: "manual" },
       steps: [
-        { id: "bot", title: "Hugo", type: "bot", answers: [] },
+        { id: "bot", title: "Hugo", type: "team", answers: [] },
         { id: "a", title: "", type: "notify", message: [{ text: "a" }] },
         { id: "b", title: "", type: "notify", message: [{ text: "b" }] },
         { id: "c", title: "", type: "notify", message: [{ text: "c" }] },

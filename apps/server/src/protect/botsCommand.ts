@@ -47,10 +47,10 @@ const gitOpens = (
 };
 
 /**
- * Whether a command opens a folder of the bots' (in their home, or theirs elsewhere): its folder, and for git what `-C`,
- * `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE` or a `.git` file name. Decided on real
- * paths; for one that doesn't resolve, on its nearest folder that does: in their home, or closed
- * to the owner.
+ * Whether a command opens a folder of the bots', in their home or owned by their account
+ * elsewhere: where it starts, and for git what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR`,
+ * `GIT_WORK_TREE` and the first `.git` up the way name. Decided on real paths; for one that
+ * doesn't resolve, on its nearest folder that does.
  */
 export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (input: {
   readonly command: string;
@@ -88,30 +88,25 @@ export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (i
     if (inBotsHome(path.resolve(folder))) return true;
     for (let dir = path.dirname(path.resolve(folder)); ; dir = path.dirname(dir)) {
       const found = yield* fs.realPath(dir).pipe(Effect.option);
-      if (Option.isSome(found)) {
-        if (inBotsHome(found.value)) return true;
-        return yield* fs.readDirectory(found.value).pipe(
-          Effect.as(false),
-          Effect.catchReason("PlatformError", "PermissionDenied", () => Effect.succeed(true)),
-          Effect.orElseSucceed(() => false),
-        );
-      }
+      if (Option.isSome(found)) return inBotsHome(found.value) || (yield* ownedByBots(found.value));
       if (dir === path.dirname(dir)) return false;
     }
   });
-  const opens =
-    input.command === "git"
-      ? gitOpens(input.cwd, input.args, input.env ?? {}, (from, to) => path.resolve(from, to))
-      : { dir: input.cwd, named: [], subcommand: undefined };
+  const git = isGit(input.command, path.basename);
+  const opens = git
+    ? gitOpens(input.cwd, input.args, input.env ?? {}, (from, to) => path.resolve(from, to))
+    : { dir: input.cwd, named: [], subcommand: undefined };
   for (const folder of [input.cwd, opens.dir, ...opens.named]) {
     if (yield* theirs(folder)) return true;
   }
-  if (input.command !== "git") return false;
-  // The repository git finds from there: a `.git` file names its folder, maybe elsewhere.
+  if (!git) return false;
+  // The repository git finds from there: the folder holding the first `.git` up the way, that
+  // `.git`, and the folder a `.git` file names, maybe elsewhere.
   for (let dir = path.resolve(opens.dir); ; dir = path.dirname(dir)) {
     const dotGit = path.join(dir, ".git");
     const info = yield* fs.stat(dotGit).pipe(Effect.option);
     if (Option.isSome(info)) {
+      if ((yield* theirs(dir)) || (yield* theirs(dotGit))) return true;
       if (info.value.type !== "File") return false;
       const text = yield* fs.readFileString(dotGit).pipe(Effect.orElseSucceed(() => ""));
       const named = /^gitdir: (.+)$/m.exec(text)?.[1]?.trim();
@@ -120,6 +115,10 @@ export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (i
     if (dir === path.dirname(dir)) return false;
   }
 });
+
+/** Git by its file's name, wherever it is installed: `git`, `/usr/bin/git`, `git.exe`. */
+const isGit = (command: string, basename: (file: string) => string) =>
+  /^git(\.exe|\.cmd)?$/i.test(basename(command.replaceAll("\\", "/")));
 
 /**
  * A command that opens a folder of the bots', rewritten to run as their account in an empty
@@ -135,7 +134,7 @@ export const botsCommand = Effect.fn("protect.botsCommand")(function* (input: {
   if (!(yield* opensBotsFolder(input))) return Option.none();
   const path = yield* Path.Path;
   if (
-    input.command === "git" &&
+    isGit(input.command, path.basename) &&
     gitOpens(input.cwd, input.args, {}, (from, to) => path.resolve(from, to)).subcommand === "push"
   ) {
     return Option.some({

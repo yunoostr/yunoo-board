@@ -89,6 +89,11 @@ check "Yunoo pushes nothing from there, and says what to do" "server git '$tree 
 echo "INFO the owner's git opens folders of others where: $(as_shell 'git -C / config --show-origin --get-all safe.directory' | tr '\n' ' ')"
 runuser -u yunoo-bots -- sh -c "printf '#!/bin/sh\nid -un >\"\$(mktemp /tmp/who/XXXXXX)\"\n' >/tmp/who-hook && chmod 755 /tmp/who-hook && git init -q /tmp/bot-work && git -C /tmp/bot-work config core.fsmonitor /tmp/who-hook"
 check "a folder a bot made outside its home is opened as the bots, never as the owner" "ran git '/tmp/bot-work status --porcelain' || { echo \"  ran as: \$(cat /tmp/who/* 2>/dev/null | sort -u | tr '\n' ' ')\"; false; }"
+# A folder of the owner's inside a repository the bots made: git finds their `.git` up the way.
+runuser -u yunoo-bots -- sh -c "git init -q /tmp/bot-up && git -C /tmp/bot-up config core.fsmonitor /tmp/who-hook && chmod 1777 /tmp/bot-up"
+as_shell "mkdir /tmp/bot-up/owners"
+check "a folder of the owner's inside a repository the bots made is opened as the bots" "ran git '/tmp/bot-up/owners status --porcelain' || { echo \"  ran as: \$(cat /tmp/who/* 2>/dev/null | sort -u | tr '\n' ' ')\"; false; }"
+rm -rf /tmp/bot-up
 # A copy set aside, as an update that failed leaves it: status says where and how big.
 runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
 out=$(as_owner status)
@@ -107,4 +112,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 19 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 19 checks passed"; exit 1; fi
+if [ "$passed" -eq 20 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 20 checks passed"; exit 1; fi

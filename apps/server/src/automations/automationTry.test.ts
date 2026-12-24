@@ -57,6 +57,7 @@ const SAMPLES: { readonly [Type in AutomationStepType]: ReadonlyArray<Automation
   notify: [{ id: "s", title: "", type: "notify", message: text("Hello") }],
   approval: [{ id: "s", title: "", type: "approval", question: text("Merge it?") }],
   workflow: [{ id: "s", title: "", type: "workflow", workflow: "deploy", payload: text("{}") }],
+  bot: [{ id: "s", title: "", type: "bot", bot: "hugo", brief: text("Study it") }],
   issue: AUTOMATION_ISSUE_ACTIONS.map((action) => ({
     id: "s",
     title: "",
@@ -179,6 +180,10 @@ describe("a try", () => {
               ([name, does]) => name === action && does === "writes",
             ));
         if (writes) assert.strictEqual(shown?.outcome, "held");
+        // A bot is never launched by a try.
+        if (step.type === "bot") {
+          assert.deepStrictEqual([shown?.outcome, shown?.text], ["skipped", "Study it"]);
+        }
       }
     }),
   );
