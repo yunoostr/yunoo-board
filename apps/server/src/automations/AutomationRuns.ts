@@ -688,6 +688,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     oldest: string | undefined,
   ) {
     const items: Array<Issue | PullRequest> = [];
+    const down = new Set<string>();
     let cursors: Readonly<Record<string, string>> | undefined;
     for (let page = 0; page < PAGES_AT_MOST; page++) {
       const query = {
@@ -704,16 +705,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               sort: watched.kind === "changes" ? "updated" : "created",
             });
       items.push(...read.entries);
+      for (const service of ("unanswered" in read ? read.unanswered : undefined) ?? []) {
+        down.add(service);
+      }
       const dated = watched.kind === "changes" ? updatedAt : createdAt;
       if (oldest === undefined || read.entries.some((item) => dated(item) < oldest)) {
-        return { items, complete: true };
+        return { items, complete: true, down: [...down] };
       }
       // A host that gives one page by creation hands no cursor on: a full page of new items may
       // have more behind it.
-      if (read.cursors === undefined) return { items, complete: read.entries.length < PAGE_SIZE };
+      if (read.cursors === undefined)
+        return { items, complete: read.entries.length < PAGE_SIZE, down: [...down] };
       cursors = read.cursors;
     }
-    return { items, complete: false };
+    return { items, complete: false, down: [...down] };
   });
 
   /** The account a missing state stands for: one automation's own, never a service's. */
@@ -938,16 +943,39 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const toldUnchecked = new Set<AutomationId>();
 
   /** For new issues or pull requests: what was created after each automation's marker. */
+  /** The project's services said to be down, once per outage. */
+  const toldDown = new Set<string>();
   const lookAtNew = Effect.fn("AutomationRuns.lookAtNew")(function* (watched: Watched) {
     const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
     for (const version of watched.versions) {
       markers.set(version.id, yield* inbox.marker(version.id));
     }
     const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
-    const { items, complete } = yield* readSince(
+    const { items, complete, down } = yield* readSince(
       watched,
       known.map((marker) => marker.at).toSorted()[0],
     );
+    // A service down holds items back: the marker waits for it, and what is read again starts
+    // once, by its key. Said once per outage.
+    for (const service of down) {
+      if (toldDown.has(`${watched.project}:${service}`)) continue;
+      toldDown.add(`${watched.project}:${service}`);
+      for (const version of watched.versions) {
+        yield* noted(
+          version.id,
+          "missed",
+          `${service} does not answer for ${watched.project}: what it holds starts once it is back.`,
+        );
+      }
+    }
+    for (const key of toldDown) {
+      if (
+        key.startsWith(`${watched.project}:`) &&
+        !down.includes(key.slice(watched.project.length + 1))
+      ) {
+        toldDown.delete(key);
+      }
+    }
     // What a run created, or is creating and has not claimed yet, starts nothing.
     const created =
       watched.kind === "issues"
@@ -989,7 +1017,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
         ids.push(item.url);
       }
-      if (at !== marker.at || ids.length !== marker.ids.length) {
+      if (down.length === 0 && (at !== marker.at || ids.length !== marker.ids.length)) {
         yield* inbox.setMarker(version.id, { at, ids });
       }
     }

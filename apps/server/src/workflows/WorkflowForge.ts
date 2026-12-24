@@ -174,7 +174,7 @@ export interface PullRequestQuery {
 export interface IssuePage {
   readonly entries: ReadonlyArray<Issue>;
   readonly cursors: IssueListCursors | undefined;
-  /** The project's services that did not answer, while others did: their items are missing. */
+  /** The project's services that are down, while others answered: their items are missing. */
   readonly unanswered?: ReadonlyArray<string>;
 }
 
@@ -688,9 +688,17 @@ export const layer = Layer.effect(
           project: problem.projectTitle,
         });
       }
+      // Down, not merely never connected: an account missing holds nothing back.
       const unanswered = [
         ...new Set(
-          result.errors.flatMap((error) => (error.tracker === undefined ? [] : [error.tracker])),
+          result.errors.flatMap((error) =>
+            error.tracker === undefined ||
+            error.reason === "unauthenticated" ||
+            error.reason === "missing-tool" ||
+            error.reason === "not-found"
+              ? []
+              : [error.tracker],
+          ),
         ),
       ];
       return {

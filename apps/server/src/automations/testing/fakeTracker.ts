@@ -212,6 +212,8 @@ export const fakeTracker = () => {
   };
   /** Services that answer nothing, while the project's others do: their issues are not listed. */
   const muted = new Set<string>();
+  /** Services never connected: their issues are not listed, and nothing says so. */
+  const disconnected = new Set<string>();
   const issuesFor = (query: IssueQuery) => {
     const by = query.sort === "created" ? "createdAt" : "updatedAt";
     return issues
@@ -219,6 +221,7 @@ export const fakeTracker = () => {
         (issue) =>
           issue.projectId === query.project &&
           !muted.has(issue.tracker) &&
+          !disconnected.has(issue.tracker) &&
           (query.state === "all" ||
             (query.state === "closed"
               ? issue.state.category !== "open"
@@ -441,6 +444,7 @@ export const fakeTracker = () => {
     cut,
     failing,
     muted,
+    disconnected,
     service,
   };
 };

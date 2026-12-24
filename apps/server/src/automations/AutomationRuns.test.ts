@@ -844,6 +844,38 @@ describe("new issues and pull requests", () => {
     }),
   );
 
+  it.effect.each([
+    { name: "down, starts what came during it once back", silent: "muted", starts: ["L1", "G2"] },
+    { name: "never connected, lets the marker go on", silent: "disconnected", starts: ["L1"] },
+  ] as const)("a service $name", ({ silent, starts }) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker[silent].add("github");
+        yield* automationWith(opened("project-1"));
+        yield* runs.sweep;
+        tracker.issues.push(
+          issueOf({ key: "G2", createdAt: "2026-12-23T09:10:00.000Z", tracker: "github" }),
+        );
+        yield* at("2026-12-23T09:31:00.000Z");
+        tracker.issues.push(issueOf({ key: "L1", createdAt: "2026-12-23T09:30:00.000Z" }));
+        yield* runs.sweep;
+        tracker[silent].delete("github");
+        yield* at("2026-12-23T10:00:00.000Z");
+        yield* runs.sweep;
+        // Read again while the marker waits, an item is started again under the same key,
+        // which the engine runs once.
+        assert.deepStrictEqual(
+          [...new Set(started.map((run) => run.key.slice(run.key.lastIndexOf("-") + 1)))],
+          starts,
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("read a busy project one page at a time, and start nothing old", () =>
     Effect.gen(function* () {
       const { started, tracker, layer } = yield* setup();
