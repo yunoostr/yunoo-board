@@ -8,7 +8,7 @@ import {
   AutomationConflictError,
   type AutomationDeleteInput,
   type AutomationDeleteResult,
-  type AutomationEvent,
+  AutomationEventAbout,
   type AutomationEventsInput,
   type AutomationEventsResult,
   AutomationGraphError,
@@ -26,6 +26,7 @@ import {
   type AutomationRunNowResult,
   type AutomationExamples,
   type AutomationExamplesInput,
+  AutomationTryItem,
   type AutomationTryInput,
   type AutomationTryResult,
   type AutomationSetEnabledInput,
@@ -65,7 +66,8 @@ import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
 import { itemAt, kindOf, suits, tryGraph, tryItems } from "./automationTry.ts";
-import { filterMismatch } from "./automationWorkflow.ts";
+import { filterMismatch, itemOf, type Mismatch } from "./automationWorkflow.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { isProjectPath } from "../workflows/WorkflowAgents.ts";
@@ -101,6 +103,57 @@ interface ReadCall {
 /** The version a call reaches: a paused one still takes calls when it paused by itself. */
 export const takesCalls = (version: Automations.NewestVersion | undefined) =>
   version?.graph.trigger?.type === "webhook" && (version.enabled || version.pausedByStarts);
+
+/** Why a call started nothing. */
+export type CallCode =
+  | "tooManyCalls"
+  | "badSignature"
+  | "off"
+  | "couldNotStart"
+  | "duplicate"
+  /** As many starts as can be are kept already while it is paused: `count` of them, when known. */
+  | "heldFull";
+
+/** Why a start did not happen; a service's own trouble also stands as one. */
+type EventCode =
+  | CallCode
+  /** A run was going on, and the automation skips a start then. */
+  | "running"
+  /** `count` runs already waited. */
+  | "queueFull"
+  /** `count` starts kept while it was paused were dropped. */
+  | "dropped"
+  /** `item` no longer is what starts it: its `field` had to be `name`. */
+  | "noLongerMatches"
+  | "pausedBeforeStart"
+  /** Paused, but a run that waited could not be stopped: it may still run. */
+  | "notStopped"
+  /** Paused after `count` starts in an hour, its own or those of every automation here. */
+  | "tooManyStarts"
+  | "tooManyStartsHere"
+  /** The server was off at that time. */
+  | "skippedWhileOff"
+  | "offTooLong"
+  /** Only the latest `count` items of `project` were read. */
+  | "readIncomplete"
+  /** It could not start on `item` for an hour. */
+  | "gaveUp"
+  /** `project` has too many labels to know whether `name` still exists. */
+  | "uncheckedLabel"
+  /** An automation made `item`, or the change to it. */
+  | "ownItem"
+  | "ownChange"
+  /** The issues of `project` that already match could not all be listed. */
+  | "olderIssuesUnknown"
+  /** `project` could not be read yet. */
+  | "notWatchedYet"
+  | "unavailable"
+  | "disconnected"
+  | "waiting"
+  | "notConnected"
+  | "missingProject";
+
+type EventAbout = AutomationEventAbout & { readonly code: EventCode };
 
 /**
  * What makes an automation's runs happen and what they wait on: its times and intervals, a start
@@ -152,6 +205,7 @@ export class AutomationRuns extends Context.Service<
       id: AutomationId,
       kind: "refused" | "duplicate",
       reason: string,
+      code: CallCode,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** The starts that did not happen and why, latest first. */
     readonly events: (
@@ -183,12 +237,12 @@ const MISSED_AT_MOST = Duration.hours(12);
 /** Runs that may wait behind the one going on before a new start is turned down. */
 export const QUEUED_AT_MOST = 20;
 /** Rows of starts that did not happen kept per automation. */
-const EVENTS_KEPT = 50;
+export const EVENTS_KEPT = 50;
 /**
  * What anyone who holds the address can add rows of. They are kept apart from the others and
  * gathered by the hour, so a burst of them neither fills the history nor pushes a pause out of it.
  */
-const CALL_EVENTS = ["refused", "duplicate"] as const;
+export const CALL_EVENTS = ["refused", "duplicate"] as const;
 /** How often a project is read for new issues or pull requests. */
 const LOOK_EVERY = Duration.minutes(1);
 /**
@@ -339,6 +393,35 @@ const storageFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
 const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "read", cause });
 
+const AboutJson = Schema.fromJsonString(AutomationEventAbout);
+const encodeAbout = Schema.encodeEffect(AboutJson);
+const sameItem = Schema.toEquivalence(Schema.UndefinedOr(AutomationTryItem));
+const decodeKnown = Schema.decodeUnknownEffect(
+  Schema.Array(
+    Schema.Struct({
+      id: Schema.Number,
+      kind: Schema.String,
+      reason: Schema.String,
+      about: Schema.NullOr(AboutJson),
+    }),
+  ),
+);
+const EventRow = Schema.Struct({
+  kind: Schema.String,
+  reason: Schema.String,
+  about: Schema.NullOr(AboutJson),
+  firstAt: Schema.String,
+  lastAt: Schema.String,
+  count: Schema.Number,
+});
+const decodeEvents = Schema.decodeUnknownEffect(Schema.Array(EventRow));
+
+/** The issue or pull request `fired` is, as an event keeps it. */
+const itemIn = (fired: Readonly<Record<string, Schema.Json>>) => {
+  const item = itemOf(fired);
+  return item === null ? {} : { item };
+};
+
 const LastRunRow = Schema.Struct({
   runId: Schema.String,
   input: Schema.NullOr(Schema.fromJsonString(Schema.Json)),
@@ -479,10 +562,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       SELECT name, result_json AS "result" FROM workflow_steps
       WHERE run_id = ${runId} AND result_json IS NOT NULL
     `.pipe(Effect.flatMap(decodeStepResults), Effect.mapError(readFailed));
-    const results = Object.fromEntries(rows.map((row) => [row.name, row.result]));
+    const mask = yield* secrets;
+    const results = Object.fromEntries(rows.map((row) => [row.name, mask.json(row.result)]));
     // What the steps after a bot read is noted apart from its raw reply.
-    for (const { name, result } of rows) {
-      if (name.endsWith("/uses")) results[name.slice(0, -"/uses".length)] = result;
+    for (const { name } of rows) {
+      if (name.endsWith("/uses")) results[name.slice(0, -"/uses".length)] = results[name] ?? null;
     }
     return results;
   });
@@ -497,28 +581,44 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       Effect.mapError(storageFailed),
     );
 
+  const secrets = yield* KnownSecrets.mask;
+
   /** One row for a streak of the same start not happening, and only the latest rows kept. */
   const noted = Effect.fn("AutomationRuns.noted")(function* (
     id: AutomationId,
     kind: "skipped" | "missed" | "queueFull" | "cancelled" | "failed",
-    reason: string,
+    said: string,
+    why: EventAbout,
   ) {
     const now = yield* nowIso;
+    const mask = yield* secrets;
+    const reason = mask.text(said);
+    const about = KnownSecrets.maskedAbout(mask, why);
+    const encoded = yield* encodeAbout(about);
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        const updated = yield* sql`
-          UPDATE automation_events SET last_at = ${now}, count = count + 1
-          WHERE event_id = (
-            SELECT event_id FROM automation_events
-            WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)}
-            ORDER BY event_id DESC LIMIT 1
-          ) AND kind = ${kind} AND reason = ${reason}
-          RETURNING event_id
-        `;
-        if (updated.length > 0) return;
+        const [last] = yield* sql`
+          SELECT event_id AS "id", kind, reason, about_json AS "about" FROM automation_events
+          WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)}
+          ORDER BY event_id DESC LIMIT 1
+        `.pipe(Effect.flatMap(decodeKnown));
+        if (last !== undefined && last.kind === kind && last.reason === reason) {
+          // A streak of several items is about none of them.
+          const { item: _one, ...several } = about;
+          const kept = sameItem(last.about?.item, about.item)
+            ? encoded
+            : yield* encodeAbout(several);
+          yield* sql`
+            UPDATE automation_events
+            SET last_at = ${now}, count = count + 1, about_json = ${kept}
+            WHERE event_id = ${last.id}
+          `;
+          return;
+        }
         yield* sql`
-          INSERT INTO automation_events (automation_id, kind, reason, first_at, last_at, count)
-          VALUES (${id}, ${kind}, ${reason}, ${now}, ${now}, 1)
+          INSERT INTO automation_events (
+            automation_id, kind, reason, about_json, first_at, last_at, count
+          ) VALUES (${id}, ${kind}, ${reason}, ${encoded}, ${now}, ${now}, 1)
         `;
         yield* sql`
           DELETE FROM automation_events
@@ -533,7 +633,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   const noteCall: AutomationRuns["Service"]["noteCall"] = Effect.fn("AutomationRuns.noteCall")(
-    function* (id, kind, reason) {
+    function* (id, kind, reason, code) {
       const now = yield* DateTime.now;
       const at = DateTime.formatIso(now);
       const hourAgo = DateTime.formatIso(DateTime.subtract(now, { hours: 1 }));
@@ -549,8 +649,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             if (updated.length > 0) return;
             // Nothing for an automation deleted meanwhile.
             yield* sql`
-              INSERT INTO automation_events (automation_id, kind, reason, first_at, last_at, count)
-              SELECT ${id}, ${kind}, ${reason}, ${at}, ${at}, 1
+              INSERT INTO automation_events (
+                automation_id, kind, reason, about_json, first_at, last_at, count
+              )
+              SELECT ${id}, ${kind}, ${reason}, ${yield* encodeAbout({ code })}, ${at}, ${at}, 1
               WHERE EXISTS (SELECT 1 FROM automations WHERE automation_id = ${id})
             `;
             yield* sql`
@@ -575,10 +677,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const running = yield* unfinished(id);
     const whileRunning = whileRunningOf(graph);
     if (whileRunning === "skip" && running.length > 0) {
-      return { kind: "skipped", reason: "A run was still going on." } as const;
+      return {
+        kind: "skipped",
+        reason: "A run was still going on.",
+        about: { code: "running" },
+      } as const;
     }
     if (whileRunning === "queue" && running.length > QUEUED_AT_MOST) {
-      return { kind: "queueFull", reason: `${QUEUED_AT_MOST} runs were already waiting.` } as const;
+      return {
+        kind: "queueFull",
+        reason: `${QUEUED_AT_MOST} runs were already waiting.`,
+        about: { code: "queueFull", count: QUEUED_AT_MOST },
+      } as const;
     }
     return null;
   });
@@ -593,6 +703,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       id,
       "skipped",
       `${dropped.length} starts that came while it was paused were dropped.`,
+      { code: "dropped", count: dropped.length },
     );
   }, Effect.mapError(storageFailed));
 
@@ -615,27 +726,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const trigger = Option.getOrElse(triggerOf(start.trigger), () => ({}));
     // One a version published since no longer starts on, or that watches something else, is
     // dropped and said. One that cannot be checked now matched when it came.
-    const matches =
-      start.watched === watchedOf(version.graph.trigger) &&
-      (yield* stillStarts(version, trigger).pipe(Effect.orElseSucceed(() => true)));
-    if (!matches) {
+    const mismatch =
+      start.watched === watchedOf(version.graph.trigger)
+        ? yield* noLongerStarts(version, trigger).pipe(Effect.orElseSucceed(() => null))
+        : {};
+    if (mismatch !== null) {
       yield* forget;
-      yield* noted(id, "skipped", "A start kept while it was paused no longer matches it.").pipe(
-        Effect.mapError(storageFailed),
-      );
+      yield* noted(id, "skipped", "A start kept while it was paused no longer matches it.", {
+        code: "noLongerMatches",
+        ...itemIn(trigger),
+        ...mismatch,
+      }).pipe(Effect.mapError(storageFailed));
       return true;
     }
-    if (!(yield* isStored(id, start.key))) {
-      const refused = yield* turnedDown(id, version.graph);
-      if (refused?.kind === "queueFull") return false;
+    // It waits for the run going on when a start then is skipped, or for room in the queue.
+    // ponytail: the sweep looks again, so one start each half minute at most when it skips.
+    if (!(yield* isStored(id, start.key)) && (yield* turnedDown(id, version.graph)) !== null) {
+      return false;
     }
     const outcome = yield* fireNow(version, trigger, start.key).pipe(
       Effect.catchCause((cause) =>
         Effect.as(Effect.logWarning("A kept start did not start", cause), "failed" as const),
       ),
     );
-    // Paused again, or the queue filled up: it waits with its first time.
-    if (outcome === "held" || outcome === "heldFull" || outcome === "queueFull") return false;
+    // Paused again: it waits with its first time.
+    if (outcome === "held" || outcome === "heldFull") return false;
     // Each row goes once its start is made: a release cut short leaves the rest, and its start
     // key keeps the next one from starting any twice.
     if (outcome !== "failed") yield* forget;
@@ -659,23 +774,64 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
   });
 
-  /** Paused, it starts nothing more: the runs waiting their turn are stopped, and say so. */
-  const stopWaiting = Effect.fn("AutomationRuns.stopWaiting")(function* (id: AutomationId) {
-    // Turned on again, it reads its project anew: what came in while paused starts nothing.
-    yield* inbox.forgetWatch(id);
-    yield* inbox.forgetIssues(id);
-    const queued = yield* sql`
+  const runsQueued = (id: AutomationId) =>
+    sql`
       SELECT DISTINCT run_id AS "runId" FROM workflow_pool_places
       WHERE pool = ${Automations.workflowName(id)} AND state = 'queued'
     `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
-    for (const { runId } of queued) {
-      yield* workflows.cancel(runId, "The automation was paused before this run started.").pipe(
-        Effect.andThen(noted(id, "cancelled", "Paused before it started.")),
-        Effect.catchCause((cause) =>
-          Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+
+  /** The runs that did nothing yet. One of them can begin any time: only `stopRuns` ends it safely. */
+  const runsNotBegun = (id: AutomationId) =>
+    sql`
+      SELECT r.run_id AS "runId" FROM workflow_runs r
+      WHERE r.workflow = ${Automations.workflowName(id)} AND r.ended_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM workflow_pool_places p WHERE p.run_id = r.run_id AND p.state != 'queued'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id AND s.kind != 'queue'
+        )
+    `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
+
+  /** Paused, it starts nothing more: those of these runs still queued are stopped, and say so. */
+  const stopRuns = Effect.fn("AutomationRuns.stopRuns")(function* (
+    id: AutomationId,
+    waiting: ReadonlyArray<typeof RunRow.Type>,
+  ) {
+    // Turned on again, it reads its project anew: what came in while paused starts nothing.
+    yield* inbox.forgetWatch(id);
+    yield* inbox.forgetIssues(id);
+    yield* Effect.forEach(
+      waiting,
+      ({ runId }) =>
+        workflows.cancelQueued(runId, "The automation was paused before this run started.").pipe(
+          // Publishing stops the engine, which can cut a cancel short: the next one takes it.
+          Effect.sandbox,
+          Effect.retry({ times: 32, schedule: Schedule.spaced("250 millis") }),
+          Effect.matchCauseEffect({
+            // One that began since it was listed goes to its end, as any other.
+            onSuccess: (stopped) =>
+              stopped
+                ? noted(id, "cancelled", "Paused before it started.", { code: "pausedBeforeStart" })
+                : Effect.void,
+            onFailure: (cause) =>
+              Effect.andThen(
+                Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+                noted(
+                  id,
+                  "failed",
+                  "A run that was waiting could not be stopped, so it may still run.",
+                  { code: "notStopped" },
+                ),
+              ),
+          }),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("What a pause did to a waiting run was not noted", cause),
+          ),
         ),
-      );
-    }
+      // Together, so none takes the place of the one before it.
+      { concurrency: 32, discard: true },
+    );
   });
 
   const setEnabled: AutomationRuns["Service"]["setEnabled"] = Effect.fn(
@@ -683,8 +839,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   )(function* (input: AutomationSetEnabledInput) {
     if (!input.enabled) {
       const paused = yield* automations.setEnabled(input);
-      // The one going on goes to its end.
-      yield* stopWaiting(input.id);
+      // Once the start under way is made, no other is. The run going on goes to its end.
+      const waiting = yield* lockOf(input.id).withPermits(1)(runsNotBegun(input.id));
+      yield* stopRuns(input.id, waiting);
       return paused;
     }
     const { published } = yield* automations.find(input);
@@ -726,6 +883,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           version.id,
           "missed",
           `More than ${HELD_AT_MOST} starts came while it was paused: the ones after are not kept.`,
+          { code: "heldFull", count: kept.count, ...itemIn(trigger) },
         );
       }
       return "heldFull" as const;
@@ -802,9 +960,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const called = version.graph.trigger?.type === "webhook";
         yield* automations.setEnabled({ id: version.id, enabled: false }, "starts").pipe(
           // The calls whose runs wait their turn were accepted: those still run.
-          Effect.andThen(called ? Effect.void : stopWaiting(version.id)),
+          Effect.andThen(
+            called
+              ? Effect.void
+              : Effect.flatMap(runsQueued(version.id), (queued) => stopRuns(version.id, queued)),
+          ),
           Effect.ignore,
         );
+        // A person paused it meanwhile: it is theirs, and says nothing of this one.
+        if ((yield* automations.newest(version.id))?.pausedByStarts !== true) return outcome;
         const meanwhile = called
           ? "Calls that come meanwhile wait: turned back on, it starts them, unless you drop them."
           : "What had come waits: turned back on, it starts it, unless you drop it. What comes while it is paused starts nothing.";
@@ -814,13 +978,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           row.count >= BOT_STARTS_PER_HOUR
             ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. ${meanwhile}`
             : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. ${meanwhile}`,
+          row.count >= BOT_STARTS_PER_HOUR
+            ? { code: "tooManyStarts", count: BOT_STARTS_PER_HOUR }
+            : { code: "tooManyStartsHere", count: BOT_STARTS_PER_HOUR_HERE },
         );
         return outcome;
       }
     }
     const refused = yield* turnedDown(version.id, version.graph);
     if (refused !== null) {
-      yield* noted(version.id, refused.kind, refused.reason);
+      yield* noted(version.id, refused.kind, refused.reason, {
+        ...refused.about,
+        ...itemIn(trigger),
+      });
       return refused.kind;
     }
     yield* workflows
@@ -916,7 +1086,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       }),
       Effect.catch(Effect.failCause),
       lockOf(input.id).withPermits(1),
-      Effect.catchTags({ SqlError: (cause) => Effect.fail(storageFailed(cause)) }),
+      Effect.catchTags({
+        SqlError: (cause) => Effect.fail(storageFailed(cause)),
+        SchemaError: (cause) => Effect.fail(storageFailed(cause)),
+      }),
     );
   });
 
@@ -996,6 +1169,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           trigger.ifMissed === "skip"
             ? "The server was asleep or off at that time, and missed times are skipped."
             : "The server was asleep or off for more than twelve hours.",
+          { code: trigger.ifMissed === "skip" ? "skippedWhileOff" : "offTooLong" },
         );
       }
     }
@@ -1187,6 +1361,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           version.id,
           "missed",
           `${service} does not answer for ${watched.project}: what it holds starts once it is back.`,
+          { code: "unavailable", project: watched.project, name: service },
         );
         toldDown.add(key);
       }
@@ -1201,6 +1376,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       watched.kind === "changes"
         ? `Only the ${count} issues of ${watched.project} that changed last were read: more changed between two reads, and what changed on the others starts nothing.`
         : `Only the newest ${count} ${watched.kind === "pullRequests" ? "pull requests" : "issues"} of ${watched.project} were read: more came in between two reads, and the older ones start nothing.`,
+      { code: "readIncomplete", count, project: watched.project },
     );
 
   /** Starts a run on an item; false when it could not, so it is looked at again next time. */
@@ -1267,12 +1443,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const trigger = Option.getOrElse(triggerOf(retry.trigger), () => ({ url: retry.url }));
       // A version published since may no longer start on it, or watch something else.
       const watches = retry.watched === null || retry.watched === watchedOf(version.graph.trigger);
-      if (!watches || !(yield* stillStarts(version, trigger))) {
+      const mismatch = watches ? yield* noLongerStarts(version, trigger) : {};
+      if (mismatch !== null) {
         yield* forget(retry.key);
         yield* noted(
           version.id,
           "skipped",
           `${retry.url} no longer matches the automation since it changed: it starts none.`,
+          { code: "noLongerMatches", ...itemIn(trigger), ...mismatch },
         );
         continue;
       }
@@ -1294,6 +1472,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           version.id,
           "missed",
           `It could not start on ${retry.url} for an hour, so it gave up on it.`,
+          { code: "gaveUp", ...itemIn(trigger) },
         );
       }
     }
@@ -1302,20 +1481,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
   });
 
-  /** Whether the version that runs now still starts on what an older read gave it. */
-  const stillStarts = Effect.fn("AutomationRuns.stillStarts")(function* (
+  /**
+   * Why the version that runs now does not start on what an older read gave it, null when it does.
+   * Empty when it is not for one field.
+   */
+  const noLongerStarts = Effect.fn("AutomationRuns.noLongerStarts")(function* (
     version: Automations.RunnableVersion,
     fired: Readonly<Record<string, Schema.Json>>,
-  ) {
+  ): Effect.fn.Return<Partial<Pick<Mismatch, "field" | "name">> | null, WorkflowForgeError> {
     const trigger = version.graph.trigger;
-    if (trigger === undefined || trigger === null) return false;
-    if (trigger.type !== "issueChanged") return filterMismatch(trigger, fired) === null;
+    if (trigger === undefined || trigger === null) return {};
+    if (trigger.type !== "issueChanged") {
+      const mismatch = filterMismatch(trigger, fired);
+      return mismatch === null ? null : { field: mismatch.field, name: mismatch.name };
+    }
     const issue = issueOf(fired);
-    if (Option.isNone(issue)) return false;
+    if (Option.isNone(issue)) return {};
     const names =
       trigger.change === "state" &&
       (yield* namesOf("states", trigger.project ?? "", false)) !== null;
-    return matchesTarget(trigger, issue.value, names);
+    if (matchesTarget(trigger, issue.value, names)) return null;
+    if (trigger.team !== undefined && trigger.team !== issue.value.scope) {
+      return { field: "team", name: trigger.team };
+    }
+    const field = fieldOf(trigger);
+    return field === null ? {} : { field, name: trigger.to ?? "" };
   });
 
   /** A project's states or labels, kept a few minutes: two more reads a minute otherwise. */
@@ -1383,6 +1573,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               version.id,
               "skipped",
               `An automation created ${item.url}: it starts none.`,
+              { code: "ownItem", ...itemIn(fired) },
             );
           } else {
             yield* tryStart(version, item, `opened:${version.id}:${item.url}`);
@@ -1524,6 +1715,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           version.id,
           "missed",
           `Yunoo cannot check that the label "${to}" still exists: ${watched.project} has more labels than it can read.`,
+          { code: "uncheckedLabel", project: watched.project, name: to },
         );
       }
       if (field === "label" && labels !== null) toldUnchecked.delete(version.id);
@@ -1551,6 +1743,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             version.id,
             "missed",
             `It could not list every issue of ${watched.project} that already matches. It starts only on issues created from now on: an older issue that comes to match starts nothing.`,
+            { code: "olderIssuesUnknown", project: watched.project },
           );
         }
         const mark = markerOf(issues, updatedAt);
@@ -1578,12 +1771,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               version.id,
               "skipped",
               `An automation made the change on ${item.url}: it starts none.`,
+              { code: "ownChange", ...itemIn(Option.getOrElse(jsonObjectOf(item), () => ({}))) },
             );
           } else if (created.has(item.url)) {
             yield* noted(
               version.id,
               "skipped",
               `An automation created ${item.url}: it starts none.`,
+              { code: "ownItem", ...itemIn(Option.getOrElse(jsonObjectOf(item), () => ({}))) },
             );
           } else if (startKnown) {
             // A start that fails is tried again from its own list: it matches all the same.
@@ -1654,6 +1849,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             id,
             "missed",
             `It could not read ${group.project} yet, so it does not watch it yet. It tries again every minute; what changes before it can read starts nothing.`,
+            { code: "notWatchedYet", project: group.project },
           ).pipe(
             Effect.andThen(Effect.logWarning("An automation could not read its project", cause)),
           ),
@@ -1694,7 +1890,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             tried.set(key, { at, failures: failures + 1 });
             // The owner reads what to do in the inbox; the service's own words go to the history.
             return Effect.andThen(
-              Effect.forEach(ids, (id) => noted(id, "failed", error.reason), { discard: true }),
+              Effect.forEach(
+                ids,
+                (id) =>
+                  noted(id, "failed", error.reason, {
+                    code: error.trouble ?? "unavailable",
+                    project: error.project ?? group.project,
+                  }),
+                { discard: true },
+              ),
               inbox.watchFailed({
                 account: error.account ?? error.service ?? group.project,
                 service: error.service ?? "",
@@ -1866,12 +2070,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /** A service that could not be read, with why, so the person is told in their language. */
-  const runErrorOf = (error: WorkflowForgeError) =>
-    new AutomationRunError({
-      problem: error.reason,
-      ...(error.trouble === undefined ? {} : { trouble: error.trouble }),
-      ...(error.service === undefined ? {} : { service: error.service }),
-    });
+  const unread = (error: WorkflowForgeError) =>
+    Effect.flatMap(secrets, (mask) =>
+      Effect.fail(
+        new AutomationRunError({
+          problem: mask.text(error.reason),
+          ...(error.trouble === undefined ? {} : { trouble: error.trouble }),
+          ...(error.service === undefined ? {} : { service: error.service }),
+        }),
+      ),
+    );
 
   /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
   const itemToRun = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, item?: string) {
@@ -1883,7 +2091,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     return yield* itemAt(trigger, item).pipe(
       Effect.provideService(WorkflowForge, forge),
-      Effect.mapError(runErrorOf),
+      Effect.catchTags({ WorkflowForgeError: unread }),
     );
   });
 
@@ -1991,10 +2199,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             reason: "This issue or pull request does not suit what starts the automation.",
           });
         }
-        return yield* tryGraph(input.graph, chosen, items, answered);
+        const tried = yield* tryGraph(input.graph, chosen, items, answered);
+        return (yield* secrets).json(tried);
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
-        Effect.catchTags({ WorkflowForgeError: (error) => Effect.fail(runErrorOf(error)) }),
+        Effect.catchTags({ WorkflowForgeError: unread }),
       );
     }),
 
@@ -2005,7 +2214,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const trigger = (yield* automations.find(input)).draft.graph.trigger;
       const call =
         trigger?.type === "webhook" ? yield* exampleCall(input.id, last?.fired ?? null) : null;
-      const kept = call === null ? {} : { trigger: call };
+      const mask = yield* secrets;
+      const kept = call === null ? {} : { trigger: mask.json(call) };
       if (last === null || (trigger?.type === "webhook" && !isCall(last.fired))) {
         return { results: kept };
       }
@@ -2015,7 +2225,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       return {
         results: {
           ...(yield* resultsOf(last.runId)),
-          ...(last.fired === null ? {} : { trigger: last.fired }),
+          ...(last.fired === null ? {} : { trigger: mask.json(last.fired) }),
           ...kept,
         },
       };
@@ -2033,12 +2243,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     events: Effect.fn("AutomationRuns.events")(function* (input) {
       yield* automations.find(input);
-      const events = yield* sql<AutomationEvent>`
-        SELECT kind, reason, first_at AS "firstAt", last_at AS "lastAt", count
+      const events = yield* sql`
+        SELECT kind, reason, about_json AS "about", first_at AS "firstAt", last_at AS "lastAt", count
         FROM automation_events WHERE automation_id = ${input.id}
         ORDER BY last_at DESC, event_id DESC LIMIT ${EVENTS_KEPT * 2}
-      `.pipe(Effect.mapError(readFailed));
-      return { events };
+      `.pipe(Effect.flatMap(decodeEvents), Effect.mapError(readFailed));
+      const mask = yield* secrets;
+      return {
+        events: events.map(({ about, ...event }) => ({
+          ...event,
+          reason: mask.text(event.reason),
+          ...(about === null ? {} : { about: KnownSecrets.maskedAbout(mask, about) }),
+        })),
+      };
     }),
 
     publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode) {

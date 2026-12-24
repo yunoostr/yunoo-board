@@ -345,10 +345,10 @@ describe("AutomationRuns", () => {
           yield* runs.setEnabled({ id, enabled: true, held: "drop" });
           assert.lengthOf(harness.started, 20);
           assert.strictEqual((yield* listed)?.heldStarts, 0);
-          assert.include(
-            (yield* events).map((event) => event.kind),
-            "skipped",
-          );
+          assert.deepInclude((yield* runs.events({ id })).events[0], {
+            kind: "skipped",
+            about: { code: "dropped", count: 20 },
+          });
         }).pipe(Effect.provide(harness.layer));
       }),
   );
@@ -357,14 +357,19 @@ describe("AutomationRuns", () => {
     Effect.gen(function* () {
       const harness = yield* setup({ recordRuns: true });
       yield* Effect.gen(function* () {
-        const { listed, issuesAt } = yield* pausedBot(harness.tracker);
+        const { id, listed, issuesAt } = yield* pausedBot(harness.tracker);
         issuesAt("2026-12-23T09:01:00.000Z", 0, 205);
         yield* at("2026-12-23T09:02:00.000Z");
-        yield* (yield* AutomationRuns.AutomationRuns).sweep;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* runs.sweep;
         assert.strictEqual((yield* listed)?.heldStarts, 200);
         assert.deepStrictEqual(
           (yield* events).filter((event) => event.kind === "missed"),
           [{ kind: "missed", count: 5 }],
+        );
+        assert.deepInclude(
+          (yield* runs.events({ id })).events.map(({ about }) => about),
+          { code: "heldFull", count: 200 },
         );
       }).pipe(Effect.provide(harness.layer));
     }),

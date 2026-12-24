@@ -6,10 +6,13 @@ import {
   type AutomationDuration,
   type AutomationGraph,
   type AutomationId,
+  type AutomationInboxChange,
+  type AutomationInboxIssue,
   type AutomationRule,
   AutomationRunInput,
   type AutomationStep,
   type AutomationTrigger,
+  type AutomationTryItem,
   type AutomationValue,
   type AutomationWhileRunning,
   isAutomationReferencePart,
@@ -25,8 +28,10 @@ import * as Schema from "effect/Schema";
 import {
   invoke,
   type InRun,
+  RunContext,
   skip,
   step,
+  type StepFailure,
   title,
   wait,
   workflow,
@@ -43,6 +48,7 @@ import {
 } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 import { DATA_NOTE, RESULT_NOTE, escaped } from "./botBriefText.ts";
+import { explained, stepFailure } from "./stepFailures.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
   duration.unit === "days"
@@ -118,7 +124,10 @@ const numberOf = (text: string, side: string) => {
   return text.trim() !== "" && Number.isFinite(number)
     ? Effect.succeed(number)
     : Effect.fail(
-        `The rule compares numbers, but its ${side} side is "${text}", which is not one.`,
+        stepFailure(
+          `The rule compares numbers, but its ${side} side is "${text}", which is not one.`,
+          { code: "notANumber", name: text },
+        ),
       );
 };
 
@@ -140,7 +149,7 @@ const holds = Effect.fnUntraced(function* (
   right: string,
   /** The items, when the left side is a list: "contains" then means one of them is it. */
   items: ReadonlyArray<string> | null = null,
-): Effect.fn.Return<boolean, string> {
+): Effect.fn.Return<boolean, StepFailure> {
   const sameItem = (item: string) => item.trim().toLowerCase() === right.trim().toLowerCase();
   // A list of one item is that item: "is" compares it, not its brackets.
   const one = items !== null && items.length === 1 ? (items[0] ?? "") : null;
@@ -162,7 +171,7 @@ const holds = Effect.fnUntraced(function* (
     case "lessThan":
       return (yield* numberOf(left, "left")) < (yield* numberOf(right, "right"));
     default:
-      return yield* Effect.fail("A rule has no comparison.");
+      return yield* stepFailure("A rule has no comparison.", { code: "failed" });
   }
 });
 
@@ -263,11 +272,44 @@ const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
 const isRunInput = Schema.is(AutomationRunInput);
 
+type Fired = Readonly<Record<string, Schema.Json>>;
+
+/** What started a run, whether its input is a trigger's or the item itself. */
+const firedOf = (payload: AutomationRunInput | Fired): Fired =>
+  isRunInput(payload) ? payload.trigger : payload;
+
+export const nameOf = (item: Fired) => {
+  const key = item["displayKey"];
+  if (typeof key === "string") return key;
+  const repository = item["repository"];
+  const number = item["number"];
+  return typeof repository === "string" && typeof number === "number"
+    ? `${repository}#${number}`
+    : null;
+};
+
+/** The issue or pull request a trigger gave, as people name it; null for a trigger with none. */
+export const itemOf = (fired: Fired): AutomationTryItem | null => {
+  const name = nameOf(fired);
+  const url = fired["url"];
+  const title = fired["title"];
+  return name === null || typeof url !== "string"
+    ? null
+    : { name, url, title: typeof title === "string" ? title : "" };
+};
+
+/** What a trigger asks for and an item is not: the field, and the name it had to have. */
+export interface Mismatch {
+  readonly reason: string;
+  readonly field: "label" | "author" | "team" | "state" | "assignee";
+  readonly name: string;
+}
+
 /** Why an item the tracker gave is not one the trigger asked for, or null when it is. */
 export const filterMismatch = (
   trigger: AutomationTrigger,
   fired: Readonly<Record<string, Schema.Json>>,
-): string | null => {
+): Mismatch | null => {
   if (trigger.type !== "issueOpened" && trigger.type !== "pullRequestOpened") return null;
   const labels = new Set(
     (Array.isArray(fired.labels) ? fired.labels : []).map((label) =>
@@ -275,19 +317,34 @@ export const filterMismatch = (
     ),
   );
   const missing = (trigger.labels ?? []).filter((label) => !labels.has(label));
-  if (missing.length > 0) return `It does not carry the label ${missing.join(", ")}.`;
+  if (missing.length > 0) {
+    const name = missing.join(", ");
+    return { reason: `It does not carry the label ${name}.`, field: "label", name };
+  }
   const author = textOf(lookup(fired.author, ["login"]));
   if (trigger.author !== undefined && trigger.author !== author) {
-    return `It was opened by ${author === "" ? "someone else" : author}, not ${trigger.author}.`;
+    return {
+      reason: `It was opened by ${author === "" ? "someone else" : author}, not ${trigger.author}.`,
+      field: "author",
+      name: trigger.author,
+    };
   }
   if (trigger.type === "pullRequestOpened") return null;
   const team = textOf(fired.scope);
   if (trigger.team !== undefined && trigger.team !== team) {
-    return `It belongs to ${team}, not ${trigger.team}.`;
+    return {
+      reason: `It belongs to ${team}, not ${trigger.team}.`,
+      field: "team",
+      name: trigger.team,
+    };
   }
   const state = textOf(lookup(fired.state, ["name"]));
   if (trigger.state !== undefined && trigger.state !== state) {
-    return `It is in ${state}, not ${trigger.state}.`;
+    return {
+      reason: `It is in ${state}, not ${trigger.state}.`,
+      field: "state",
+      name: trigger.state,
+    };
   }
   return null;
 };
@@ -478,8 +535,9 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       const detail = yield* forge.issues.read(address);
       const target = detail.states.find((known) => known.name === state);
       if (target === undefined) {
-        return yield* Effect.fail(
+        return yield* stepFailure(
           `The state "${state}" no longer exists for ${detail.displayKey}. Its states are ${detail.states.map((known) => known.name).join(", ")}.`,
+          { code: "missingState", service: detail.tracker, name: state },
         );
       }
       // Unread, whether the tracker names its states is not known: the change is noted both ways.
@@ -579,7 +637,9 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       return { url };
     }
     default:
-      return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
+      return yield* stepFailure(`"${each.action ?? ""}" needs a newer version of Yunoo.`, {
+        code: "unsupported",
+      });
   }
 });
 
@@ -631,14 +691,16 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
       // Only the commit the owner approved: a push since asks them again.
       const expected = approvedHead(writing, each.id);
       if (expected === undefined || !isCommit(expected)) {
-        return yield* Effect.fail(
+        return yield* stepFailure(
           "No approval before this step showed which commit to merge, so nothing was merged.",
+          { code: "notApproved" },
         );
       }
       const detail = yield* forge.pullRequests.read(address);
       if (detail.headSha !== undefined && !sameCommit(detail.headSha, expected)) {
-        return yield* Effect.fail(
+        return yield* stepFailure(
           `New commits reached ${detail.url} after it was approved at ${expected.slice(0, 7)}, so nothing was merged.`,
+          { code: "newCommits", name: expected.slice(0, 7) },
         );
       }
       const method = each.mergeMethod;
@@ -651,7 +713,9 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
       return { merged: true, headSha: expected };
     }
     default:
-      return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
+      return yield* stepFailure(`"${each.action ?? ""}" needs a newer version of Yunoo.`, {
+        code: "unsupported",
+      });
   }
 });
 
@@ -691,6 +755,110 @@ const pinMerges = Effect.fnUntraced(function* (
   return pins;
 });
 
+/** The text a step was going to write, for the owner to have when it could not. */
+const writtenBy = (each: AutomationStep, results: ReadonlyMap<string, Schema.Json>) => {
+  switch (each.type) {
+    case "notify":
+      return resolve(each.message, results);
+    case "approval":
+      return resolve(each.question, results);
+    case "issue":
+    case "pullRequest":
+      if (each.action === "comment") return resolve(each.body, results);
+      return each.type === "issue" && each.action === "create"
+        ? [resolve(each.issueTitle, results), resolve(each.body, results)]
+            .filter((part) => part.trim() !== "")
+            .join("\n\n")
+        : "";
+    default:
+      return "";
+  }
+};
+
+/** A bot step's bot, as the inbox finds it. */
+const botOf = (each: Extract<AutomationStep, { readonly type: "bot" }>) => ({
+  id: each.bot ?? "",
+  ...(each.environment === undefined ? {} : { environment: each.environment }),
+});
+
+/** Whether a step changes an issue that is already there. */
+const changesIssue = (each: AutomationStep): each is IssueStep =>
+  each.type === "issue" && each.action !== "read" && each.action !== "create";
+
+/** What a step does to its issue, as far as it is known now; null when it changes nothing. */
+const changeOf = (
+  each: IssueStep,
+  results: ReadonlyMap<string, Schema.Json>,
+): AutomationInboxChange | null => {
+  const action = each.action ?? "";
+  switch (action) {
+    case "comment":
+      if (!isReady(each.body, results)) return { action, unsure: true };
+      return writesNothing(each, results) ? null : { action };
+    case "replaceAssignees":
+      if (!isReady(each.assignee, results)) return { action, unsure: true };
+      return writesNothing(each, results)
+        ? null
+        : { action, value: resolve(each.assignee, results).trim() };
+    case "setState":
+      return { action, value: each.state ?? "" };
+    case "setPriority":
+      return each.priority === undefined ? null : { action, value: each.priority };
+    case "replaceLabels":
+      return { action, value: (each.labels ?? []).join(", ") };
+    default:
+      return null;
+  }
+};
+
+/** How long the issues an approval changes may take to read: past it, the question is asked. */
+const ISSUES_WITHIN = "5 seconds";
+
+/**
+ * The issues these steps change, with what each does to it. `unknown` when one of them names an
+ * issue nothing gives yet, or one that cannot be read: a tracker that is down holds up no question.
+ */
+const issuesChanged = Effect.fnUntraced(function* (
+  changing: ReadonlyArray<IssueStep>,
+  results: ReadonlyMap<string, Schema.Json>,
+) {
+  const forge = yield* WorkflowForge;
+  const made = changing.flatMap((each) => {
+    const change = changeOf(each, results);
+    if (change === null) return [];
+    const address = isReady(each.issue, results) ? addressOf(each, results) : null;
+    return [{ change, address, key: JSON.stringify(address) }];
+  });
+  const addresses = new Map(
+    made.flatMap(({ address, key }) => (address === null ? [] : [[key, address] as const])),
+  );
+  const details = new Map(
+    yield* Effect.forEach(
+      addresses,
+      ([key, address]) =>
+        forge.issues.read(address).pipe(
+          Effect.timeoutOption(ISSUES_WITHIN),
+          Effect.orElseSucceed(() => Option.none()),
+          Effect.map((detail) => [key, detail] as const),
+        ),
+      { concurrency: "unbounded" },
+    ),
+  );
+  const issues = new Map<string, AutomationInboxIssue>();
+  let unknown = false;
+  for (const { change, key } of made) {
+    const detail = Option.flatten(Option.fromUndefinedOr(details.get(key)));
+    if (Option.isNone(detail)) {
+      unknown = true;
+      continue;
+    }
+    const { tracker, displayKey: name, title, url } = detail.value;
+    const changes = [...(issues.get(url)?.changes ?? []), change];
+    issues.set(url, { tracker, name, title, url, changes });
+  }
+  return { issues: [...issues.values()], unknown };
+});
+
 interface Outcome {
   readonly result: Schema.Json;
   readonly branch?: "yes" | "no";
@@ -719,8 +887,8 @@ export const automationDefinition = (input: {
   const approvals = new Set(
     graph.steps.filter((each) => each.type === "approval").map((each) => each.id),
   );
-  /** The merge steps a path from `from` reaches. */
-  const mergesAfter = (from: string) => {
+  /** The steps a path from `from` reaches. */
+  const reachedFrom = (from: string) => {
     const reached = new Set<string>();
     const queue = [from];
     for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
@@ -730,10 +898,57 @@ export const automationDefinition = (input: {
         queue.push(link.to);
       }
     }
-    return graph.steps.filter(
+    return graph.steps.filter((each) => reached.has(each.id));
+  };
+  const mergesAfter = (from: string) =>
+    reachedFrom(from).filter(
       (each): each is Extract<AutomationStep, { readonly type: "pullRequest" }> =>
-        each.type === "pullRequest" && each.action === "merge" && reached.has(each.id),
+        each.type === "pullRequest" && each.action === "merge",
     );
+  /**
+   * The steps that change an issue once `approval` is given: `sure` run whatever comes, `maybe`
+   * wait on a condition or on another approval first.
+   */
+  const issueStepsAfter = (approval: string) => {
+    const sure: Array<IssueStep> = [];
+    let at = next(approval, "yes");
+    while (at !== undefined) {
+      const each = steps.get(at);
+      if (each?.type === "condition" || each?.type === "approval") {
+        return { sure, maybe: reachedFrom(at).filter(changesIssue) };
+      }
+      if (each !== undefined && changesIssue(each)) sure.push(each);
+      at = next(at);
+    }
+    return { sure, maybe: [] };
+  };
+  /** The bots and the workflows any path from `approval` reaches once it is given. */
+  const workersAfter = (approval: string) => {
+    const first = next(approval, "yes");
+    if (first === undefined) return {};
+    const reached = [steps.get(first), ...reachedFrom(first)];
+    const bots = new Map(
+      reached.flatMap((each) => {
+        if (each?.type !== "bot") return [];
+        const bot = botOf(each);
+        return [[JSON.stringify(bot), bot] as const];
+      }),
+    );
+    const workflows = new Set(
+      reached.flatMap((each) => (each?.type === "workflow" ? [each.workflow ?? ""] : [])),
+    );
+    return {
+      ...(bots.size === 0 ? {} : { botsAfter: [...bots.values()] }),
+      ...(workflows.size === 0 ? {} : { workflowsAfter: [...workflows] }),
+    };
+  };
+  /** The last bot that worked in this run. */
+  const lastBot = (results: ReadonlyMap<string, Schema.Json>) => {
+    const bot = [...results.keys()]
+      .map((id) => steps.get(id))
+      .findLast((each) => each?.type === "bot");
+    if (bot?.type !== "bot" || bot.bot === undefined) return {};
+    return { bot: botOf(bot) };
   };
 
   const run = (
@@ -741,12 +956,13 @@ export const automationDefinition = (input: {
     results: ReadonlyMap<string, Schema.Json>,
     runId: string,
   ): Effect.Effect<Outcome, never, InRun> => {
+    const explain = explained(each, () => writtenBy(each, results));
     switch (each.type) {
       case "condition":
         return step(
           each.id,
           { returns: Schema.Literals(["yes", "no"]) },
-          Effect.suspend(() => decide(each, results)),
+          explain(Effect.suspend(() => decide(each, results))),
         ).pipe(Effect.map((answer) => ({ result: answer, branch: answer })));
       case "wait":
         // The engine starts its timers over when it starts again, so the time to wake is kept
@@ -755,14 +971,16 @@ export const automationDefinition = (input: {
           yield* step(
             `${each.id}/until`,
             { returns: Schema.String },
-            Effect.flatMap(DateTime.now, (now) =>
-              inbox.wakeAt(
-                runId,
-                each.id,
-                DateTime.formatIso(
-                  DateTime.addDuration(
-                    now,
-                    durationOf(each.duration ?? { amount: 1, unit: "minutes" }),
+            explain(
+              Effect.flatMap(DateTime.now, (now) =>
+                inbox.wakeAt(
+                  runId,
+                  each.id,
+                  DateTime.formatIso(
+                    DateTime.addDuration(
+                      now,
+                      durationOf(each.duration ?? { amount: 1, unit: "minutes" }),
+                    ),
                   ),
                 ),
               ),
@@ -783,7 +1001,7 @@ export const automationDefinition = (input: {
               step: each.id,
               entry: { kind: "message", text, ...aboutOf(results) },
             })
-            .pipe(Effect.as({ text })),
+            .pipe(Effect.as({ text }), explain),
         ).pipe(Effect.map((result) => ({ result })));
       }
       case "approval":
@@ -793,12 +1011,14 @@ export const automationDefinition = (input: {
           const pins = yield* step(
             `${each.id}/pins`,
             { returns: Schema.Array(PinnedMerge) },
-            Effect.suspend(() => pinMerges(mergesAfter(each.id), results)),
+            explain(Effect.suspend(() => pinMerges(mergesAfter(each.id), results))),
           );
           yield* step(
             `${each.id}/open`,
             { returns: Schema.Null },
             Effect.gen(function* () {
+              const after = issueStepsAfter(each.id);
+              const { issues, unknown } = yield* issuesChanged(after.sure, results);
               const deadline =
                 each.timeout === undefined
                   ? null
@@ -819,10 +1039,14 @@ export const automationDefinition = (input: {
                     ? {}
                     : { merges: pins.map(({ url, name, headSha }) => ({ url, name, headSha })) }),
                   ...aboutOf(results),
+                  ...lastBot(results),
+                  ...(issues.length === 0 ? {} : { issues }),
+                  ...(unknown || after.maybe.length > 0 ? { mayChangeMore: true } : {}),
+                  ...workersAfter(each.id),
                 },
               });
               return null;
-            }),
+            }).pipe(explain),
           );
           // Its deadline is in the inbox item: the sweep withdraws the question once it is past.
           const answer = yield* ask(each.id, { title: question, choices: ["approve", "refuse"] });
@@ -833,7 +1057,7 @@ export const automationDefinition = (input: {
           yield* step(
             `${each.id}/close`,
             { returns: Schema.Null },
-            inbox.close(runId, each.id, outcome).pipe(Effect.as(null)),
+            inbox.close(runId, each.id, outcome).pipe(Effect.as(null), explain),
           );
           return {
             result: {
@@ -852,7 +1076,10 @@ export const automationDefinition = (input: {
             each.id,
             { returns: Schema.Null },
             Effect.fail(
-              `No workflow "${name}" runs on this server. Turn Workflows on in Labs, or add its file.`,
+              stepFailure(
+                `No workflow "${name}" runs on this server. Turn Workflows on in Labs, or add its file.`,
+                { code: "missingWorkflow", name },
+              ),
             ),
           ).pipe(Effect.as({ result: null }));
         }
@@ -890,14 +1117,18 @@ export const automationDefinition = (input: {
                 yield* inbox.intend({ runId, step: each.id, automationId: input.id, intent });
               }
               return null;
-            }),
+            }).pipe(explain),
           );
           const writing = { results, automationId: input.id, runId, inbox, approvals };
           const result = yield* step(
             each.id,
             { returns: Schema.Json },
-            Effect.suspend(() =>
-              each.type === "issue" ? issueAction(each, writing) : pullRequestAction(each, writing),
+            explain(
+              Effect.suspend(() =>
+                each.type === "issue"
+                  ? issueAction(each, writing)
+                  : pullRequestAction(each, writing),
+              ),
             ),
           );
           return { result };
@@ -905,6 +1136,7 @@ export const automationDefinition = (input: {
       case "bot":
         return Effect.gen(function* () {
           const agents = yield* WorkflowAgents;
+          const { secrets } = yield* RunContext;
           const bot = each.bot ?? "";
           // Started by an issue, a pull request or a call, a stranger may have written what it reads:
           // the bot asks before it acts unless the step gives it more, up to its own rights.
@@ -940,7 +1172,8 @@ export const automationDefinition = (input: {
               ? agents.uses(done.thread, bot)
               : Effect.succeed(done.usage)
             ).pipe(
-              Effect.map((usage) => ({
+              Effect.zip(secrets),
+              Effect.map(([usage, mask]) => ({
                 answers: Object.fromEntries(
                   Object.entries(answers).map(([key, value]) => [
                     key,
@@ -949,10 +1182,11 @@ export const automationDefinition = (input: {
                 ),
                 used: usage.used.map((use) => ({
                   ...use,
-                  why: (
-                    said?.find((entry) => entry.name.toLowerCase() === use.name.toLowerCase())
-                      ?.why ?? ""
-                  )
+                  why: mask
+                    .text(
+                      said?.find((entry) => entry.name.toLowerCase() === use.name.toLowerCase())
+                        ?.why ?? "",
+                    )
                     .replaceAll(/\s+/g, " ")
                     .trim()
                     .slice(0, WHY_MAX),
@@ -968,12 +1202,20 @@ export const automationDefinition = (input: {
           return { result };
         });
       case "unsupported":
-        return Effect.die(new Error(`Step "${each.id}" needs a newer version of Yunoo.`));
+        return step(
+          each.id,
+          { returns: Schema.Null },
+          Effect.fail(
+            stepFailure(`Step "${each.id}" needs a newer version of Yunoo.`, {
+              code: "unsupported",
+            }),
+          ),
+        ).pipe(Effect.as({ result: null }));
     }
   };
 
   const trigger = graph.trigger;
-  return workflow(
+  const definition = workflow(
     workflowName(input.id),
     {
       version: input.version,
@@ -997,9 +1239,9 @@ export const automationDefinition = (input: {
           ),
     },
     Effect.fn(function* (payload, current) {
-      const fired = isRunInput(payload) ? payload.trigger : payload;
+      const fired = firedOf(payload);
       const mismatch = trigger === null ? null : filterMismatch(trigger, fired);
-      if (mismatch !== null) return yield* skip(mismatch);
+      if (mismatch !== null) return yield* skip(mismatch.reason);
       yield* title(input.name);
       const results = new Map<string, Schema.Json>([["trigger", fired]]);
       let at = next("trigger");
@@ -1012,4 +1254,36 @@ export const automationDefinition = (input: {
       }
     }),
   );
+  return {
+    ...definition,
+    // Its own tries come first: the owner hears of a failure once only they can do something.
+    onPause: (payload: AutomationRunInput | Fired, pause) => {
+      if (pause.resumes) return Effect.void;
+      const item = itemOf(firedOf(payload));
+      const failed = pause.step.split("/", 1)[0] ?? pause.step;
+      return inbox
+        .runFailed({
+          automationId: input.id,
+          runId: pause.id,
+          step: failed,
+          stepTitle: steps.get(failed)?.title ?? "",
+          tries: pause.tries,
+          failure: pause.failure ?? { code: "failed" },
+          ...(item === null ? {} : { about: item }),
+        })
+        .pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("The owner was not told of a run that failed", error),
+          ),
+        );
+    },
+    onResume: (runId) =>
+      inbox
+        .runGoesOn(runId)
+        .pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("A resumed run's message was not put away", error),
+          ),
+        ),
+  };
 };

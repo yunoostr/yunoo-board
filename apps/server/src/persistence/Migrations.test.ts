@@ -204,7 +204,7 @@ describe("runMigrations", () => {
       `;
       const before = { tasks: yield* sql`SELECT * FROM scheduled_tasks`, schema: yield* schemaOf };
 
-      assert.deepStrictEqual(yield* runMigrations(), [
+      assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 155 }), [
         [147, "Automations"],
         [148, "AutomationRuns"],
         [149, "AutomationWatches"],

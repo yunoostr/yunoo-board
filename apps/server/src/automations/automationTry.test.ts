@@ -12,7 +12,13 @@ import {
 import * as Effect from "effect/Effect";
 
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import { ISSUE_ACTIONS, PULL_REQUEST_ACTIONS, tryGraph, tryItems } from "./automationTry.ts";
+import {
+  ISSUE_ACTIONS,
+  itemAt,
+  PULL_REQUEST_ACTIONS,
+  tryGraph,
+  tryItems,
+} from "./automationTry.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 
 const READS = {
@@ -309,5 +315,66 @@ describe("a try", () => {
         "trigger:author.login",
       ]);
     }),
+  );
+
+  it.effect("reads a pull request by its address as the listing gives it", () =>
+    Effect.gen(function* () {
+      const { forge } = setUp();
+      const trigger = { type: "pullRequestOpened", project: "project-1" } as const;
+      const { listed, read } = yield* Effect.all({
+        listed: triedOn(trigger, null),
+        read: itemAt(trigger, ` ${PULL_REQUEST} `),
+      }).pipe(Effect.provideService(WorkflowForge, forge));
+      const { viewerReviewRequested, ...known } = listed ?? {};
+      assert.strictEqual(viewerReviewRequested, false);
+      assert.strictEqual(known["host"], "github.com");
+      assert.deepStrictEqual(read, known);
+    }),
+  );
+
+  it.effect("refuses a pull request by its address when it does not suit", () =>
+    Effect.gen(function* () {
+      const { fake, forge } = setUp();
+      const createdAt = "2026-12-02T09:00:00.000Z";
+      const closed = pullRequestOf({ number: 8, createdAt, state: "closed", labels: ["bug"] });
+      const merged = pullRequestOf({ number: 9, createdAt, state: "merged", labels: ["bug"] });
+      const labelled = pullRequestOf({ number: 10, createdAt, labels: ["bug"] });
+      const elsewhere = pullRequestOf({
+        number: 11,
+        createdAt,
+        project: "project-2",
+        repository: "acme/other",
+        labels: ["bug"],
+      });
+      fake.pullRequests.push(closed, merged, labelled, elsewhere);
+      const read = (url: string) =>
+        itemAt({ type: "pullRequestOpened", project: "project-1", labels: ["bug"] }, url).pipe(
+          Effect.provideService(WorkflowForge, forge),
+        );
+      assert.strictEqual((yield* read(labelled.url))?.["number"], 10);
+      assert.strictEqual(yield* read(PULL_REQUEST), null);
+      assert.strictEqual(yield* read(closed.url), null);
+      assert.strictEqual(yield* read(merged.url), null);
+      const refused = yield* Effect.flip(read(elsewhere.url));
+      assert.include(refused.reason, "is not in a repository of the project");
+    }),
+  );
+
+  it.effect.each(["linear", "github", "jira"])(
+    "reads a %s issue by its address as the listing gives it",
+    (tracker) =>
+      Effect.gen(function* () {
+        const { fake, forge } = setUp();
+        const createdAt = "2026-12-02T09:00:00.000Z";
+        const issue = issueOf({ key: "60", createdAt, tracker, labels: ["bug"], author: "ann" });
+        fake.issues.push(issue);
+        const trigger = { type: "issueOpened", project: "project-1" } as const;
+        const { listed, read } = yield* Effect.all({
+          listed: triedOn(trigger, null),
+          read: itemAt(trigger, issue.url),
+        }).pipe(Effect.provideService(WorkflowForge, forge));
+        assert.strictEqual(read?.["displayKey"], "VEL-60");
+        assert.deepStrictEqual(read, listed);
+      }),
   );
 });

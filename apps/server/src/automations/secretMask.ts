@@ -44,6 +44,13 @@ const patternOf = (secret: string) => {
 
 /** Withholds `secrets` in a text, however JSON or an address writes them there. */
 export const secretMask = (secrets: ReadonlyArray<string>) => {
-  const patterns = secrets.map(patternOf);
-  return (text: string) => patterns.reduce((rest, each) => rest.replace(each, WITHHELD), text);
+  let patterns: ReadonlyArray<RegExp> | undefined;
+  return (text: string) => {
+    // With none of these, a text can only hold a secret as it is: most texts, and far quicker.
+    if (!/[\\%+]/.test(text)) {
+      return secrets.reduce((rest, each) => rest.replaceAll(each, () => WITHHELD), text);
+    }
+    patterns ??= secrets.map(patternOf);
+    return patterns.reduce((rest, each) => rest.replace(each, WITHHELD), text);
+  };
 };

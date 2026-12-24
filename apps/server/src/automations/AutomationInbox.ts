@@ -2,9 +2,13 @@ import {
   AutomationId,
   type AutomationInboxItem,
   AutomationInboxAbout,
+  AutomationInboxBot,
+  AutomationInboxIssue,
   AutomationMergePin,
   type AutomationInboxList,
   AutomationStorageError,
+  AutomationTryItem,
+  WorkflowStepFailure,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -17,6 +21,7 @@ import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 import * as Stream from "effect/Stream";
 
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 import { AUTOMATION_PREFIX } from "./Automations.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
@@ -32,6 +37,13 @@ export type InboxEntry =
     }
   | ({ readonly kind: "failure" } & FailureBody)
   | {
+      readonly kind: "runFailed";
+      readonly stepTitle: string;
+      readonly tries: number;
+      readonly failure: WorkflowStepFailure;
+      readonly about?: AutomationTryItem;
+    }
+  | {
       readonly kind: "approval";
       readonly question: string;
       readonly approveLabel: string;
@@ -39,6 +51,11 @@ export type InboxEntry =
       readonly deadline: string | null;
       readonly merges?: ReadonlyArray<AutomationMergePin>;
       readonly about?: AutomationInboxAbout;
+      readonly bot?: AutomationInboxBot;
+      readonly issues?: ReadonlyArray<AutomationInboxIssue>;
+      readonly mayChangeMore?: true;
+      readonly botsAfter?: ReadonlyArray<AutomationInboxBot>;
+      readonly workflowsAfter?: ReadonlyArray<string>;
     };
 
 /** What an automation changes on an issue: a field and the value it sets. */
@@ -130,6 +147,18 @@ export class AutomationInbox extends Context.Service<
       step: string,
       outcome: ApprovalOutcome,
     ) => Effect.Effect<void, AutomationStorageError>;
+    /** Tells the owner of a run that stopped and waits for them: one item a run, open again. */
+    readonly runFailed: (failed: {
+      readonly automationId: AutomationId;
+      readonly runId: string;
+      readonly step: string;
+      readonly stepTitle: string;
+      readonly tries: number;
+      readonly failure: WorkflowStepFailure;
+      readonly about?: AutomationTryItem;
+    }) => Effect.Effect<void, AutomationStorageError>;
+    /** Puts away what `runFailed` told of a run: it goes on. */
+    readonly runGoesOn: (runId: string) => Effect.Effect<void, AutomationStorageError>;
     /** Closes what a run that ended still had open, and forgets when it was to wake. */
     readonly closeRun: (runId: string) => Effect.Effect<void, AutomationStorageError>;
     readonly item: (
@@ -283,6 +312,8 @@ export class AutomationInbox extends Context.Service<
 >()("yunoo/automations/AutomationInbox") {}
 
 const itemId = (runId: string, step: string) => `${runId}:${step}`;
+/** No step's id holds a colon, so none is taken for it. */
+const failedId = (runId: string) => itemId(runId, ":failed");
 
 const Entry = Schema.Union([
   Schema.Struct({
@@ -301,6 +332,13 @@ const Entry = Schema.Union([
     gone: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
+    kind: Schema.Literal("runFailed"),
+    stepTitle: Schema.String,
+    tries: Schema.Number,
+    failure: WorkflowStepFailure,
+    about: Schema.optionalKey(AutomationTryItem),
+  }),
+  Schema.Struct({
     kind: Schema.Literal("approval"),
     question: Schema.String,
     approveLabel: Schema.String,
@@ -308,6 +346,11 @@ const Entry = Schema.Union([
     deadline: Schema.NullOr(Schema.String),
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
     about: Schema.optionalKey(AutomationInboxAbout),
+    bot: Schema.optionalKey(AutomationInboxBot),
+    issues: Schema.optionalKey(Schema.Array(AutomationInboxIssue)),
+    mayChangeMore: Schema.optionalKey(Schema.Literal(true)),
+    botsAfter: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
+    workflowsAfter: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
 ]);
 /** A run that waits for a machine that is off says so after this. */
@@ -331,6 +374,22 @@ const Row = Schema.Struct({
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
 });
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
+
+/** The texts of an entry that a run's data goes into, masked. */
+const maskedEntry = (mask: KnownSecrets.Mask, entry: typeof Entry.Type): typeof Entry.Type => {
+  switch (entry.kind) {
+    case "message":
+    case "approval":
+    case "failure":
+      return mask.json(entry);
+    case "runFailed":
+      return {
+        ...entry,
+        failure: KnownSecrets.maskedFailure(mask, entry.failure),
+        ...(entry.about === undefined ? {} : { about: KnownSecrets.maskedItem(mask, entry.about) }),
+      };
+  }
+};
 
 const toItem = (row: typeof Row.Type): AutomationInboxItem => {
   const base = {
@@ -361,17 +420,26 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           automations: row.body.automations,
           ...(row.body.gone === undefined ? {} : { gone: row.body.gone }),
         }
-      : {
-          ...base,
-          kind: "approval",
-          question: row.body.question,
-          approveLabel: row.body.approveLabel,
-          refuseLabel: row.body.refuseLabel,
-          deadline: row.body.deadline,
-          outcome: row.outcome,
-          ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
-          ...(row.body.about === undefined ? {} : { about: row.body.about }),
-        };
+      : row.body.kind === "runFailed"
+        ? { ...base, ...row.body, tries: Math.max(1, row.body.tries) }
+        : {
+            ...base,
+            kind: "approval",
+            question: row.body.question,
+            approveLabel: row.body.approveLabel,
+            refuseLabel: row.body.refuseLabel,
+            deadline: row.body.deadline,
+            outcome: row.outcome,
+            ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
+            ...(row.body.about === undefined ? {} : { about: row.body.about }),
+            ...(row.body.bot === undefined ? {} : { bot: row.body.bot }),
+            ...(row.body.issues === undefined ? {} : { issues: row.body.issues }),
+            ...(row.body.mayChangeMore === undefined ? {} : { mayChangeMore: true }),
+            ...(row.body.botsAfter === undefined ? {} : { botsAfter: row.body.botsAfter }),
+            ...(row.body.workflowsAfter === undefined
+              ? {}
+              : { workflowsAfter: row.body.workflowsAfter }),
+          };
 };
 
 /** One change an automation made, as a set holds it. */
@@ -424,6 +492,7 @@ const make = Effect.gen(function* () {
   const changed = yield* PubSub.sliding<void>(1);
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const tell = PubSub.publish(changed, undefined);
+  const secrets = yield* KnownSecrets.mask;
 
   const select = (where: Statement.Fragment) =>
     sql`
@@ -442,7 +511,15 @@ const make = Effect.gen(function* () {
       WHERE ${where}
       ORDER BY i.created_at DESC, i.item_id
       LIMIT ${LISTED}
-    `.pipe(Effect.flatMap(decodeRows), Effect.mapError(failed("read")));
+    `.pipe(
+      Effect.flatMap(decodeRows),
+      Effect.flatMap((rows) =>
+        Effect.map(secrets, (mask) =>
+          rows.map((row) => ({ ...row, body: maskedEntry(mask, row.body) })),
+        ),
+      ),
+      Effect.mapError(failed("read")),
+    );
 
   const read = select(sql`1 = 1`).pipe(Effect.map((rows) => ({ items: rows.map(toItem) })));
 
@@ -485,9 +562,18 @@ const make = Effect.gen(function* () {
     Effect.mapError(failed("write")),
   );
 
+  const putAwayFailed = Effect.fnUntraced(function* (runId: string) {
+    yield* sql`
+      UPDATE automation_inbox SET done_at = ${yield* nowIso}
+      WHERE item_id = ${failedId(runId)} AND done_at IS NULL
+    `;
+  });
+
   return AutomationInbox.of({
     put: Effect.fn("AutomationInbox.put")(function* (item) {
-      const body = yield* encodeEntry(item.entry).pipe(Effect.mapError(failed("write")));
+      const body = yield* encodeEntry(maskedEntry(yield* secrets, item.entry)).pipe(
+        Effect.mapError(failed("write")),
+      );
       // A message is done once read; an approval only once it is answered.
       yield* sql`
         INSERT INTO automation_inbox (
@@ -507,7 +593,32 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.mapError(failed("write")));
       yield* tell;
     }),
+    runFailed: Effect.fn("AutomationInbox.runFailed")(
+      function* ({ automationId, runId, step, ...rest }) {
+        const body = yield* encodeEntry(
+          maskedEntry(yield* secrets, { kind: "runFailed", ...rest }),
+        );
+        const now = yield* nowIso;
+        yield* sql`
+          INSERT INTO automation_inbox (
+            item_id, automation_id, run_id, step, kind, body_json, created_at
+          ) VALUES (
+            ${failedId(runId)}, ${automationId}, ${runId}, ${step}, 'runFailed', ${body}, ${now}
+          )
+          ON CONFLICT (item_id) DO UPDATE SET
+            step = excluded.step, body_json = excluded.body_json,
+            created_at = excluded.created_at, done_at = NULL
+        `;
+        yield* tell;
+      },
+      Effect.mapError(failed("write")),
+    ),
+    runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(function* (runId) {
+      yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
+      yield* tell;
+    }),
     closeRun: Effect.fn("AutomationInbox.closeRun")(function* (runId) {
+      yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
       yield* sql`
         UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
         WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL

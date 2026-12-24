@@ -50,6 +50,8 @@ import WorkflowRunSubjectMigration from "../persistence/Migrations/119_WorkflowR
 import WorkflowOpenedRunReceiptsMigration from "../persistence/Migrations/122_WorkflowOpenedRunReceipts.ts";
 import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_WorkflowRunTagIndex.ts";
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
+import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
+import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import {
   Issue,
@@ -1095,6 +1097,8 @@ const harness = Effect.fnUntraced(function* (
       Effect.andThen(WorkflowOpenedRunReceiptsMigration),
       Effect.andThen(WorkflowRunTagIndexMigration),
       Effect.andThen(WorkflowRunResultPreviewsMigration),
+      Effect.andThen(AutomationRunsMigration),
+      Effect.andThen(AutomationHistoryMigration),
     ),
     database,
   );
@@ -3739,6 +3743,51 @@ it.effect("a workflow with a concurrency runs that many at once and queues the r
         yield* workflows.signal({ runId: first.runId, wait: "done" }, null, { id: "done-a" });
         yield* workflows.waitFor(second.runId, (run) => run.detail === "done");
         assert.deepStrictEqual(entered, ["a", "b"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("cancelling only what is queued never cuts a run that was let in", () =>
+  Effect.gen(function* () {
+    entered.length = 0;
+    const { boot } = yield* harness();
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const start = (workflow: string, id: string) =>
+          Effect.map(workflows.start(workflow, { id }, { idempotencyKey: id }), (run) => run.runId);
+        const stop = (runId: string) => workflows.cancelQueued(runId, "paused");
+        const done = (runId: string) =>
+          workflows.signal({ runId, wait: "done" }, null, { id: `done-${runId}` });
+        const free = yield* start("narrow", "free");
+        assert.isFalse(yield* stop(free), "it has no queue of its own to wait in");
+        yield* workflows.waitFor(free, (run) => run.detail === "done");
+
+        let going = yield* start("solo", "0");
+        yield* workflows.waitFor(going, (run) => run.detail === "done");
+        const queued = yield* start("solo", "queued");
+        assert.isTrue(yield* stop(queued));
+        assert.isTrue(yield* stop(queued), "a try cut short after the end is told the same");
+        assert.isFalse(yield* stop(going));
+        // Each is stopped while the run before it ends and lets it in.
+        for (let round = 1; round <= 10; round++) {
+          const id = `${round}`;
+          const next = yield* start("solo", id);
+          yield* workflows.waitFor(next, (run) => run.detail === "queue solo");
+          const [, stopped] = yield* Effect.all([done(going), stop(next)], {
+            concurrency: "unbounded",
+          });
+          if (stopped) {
+            going = yield* start("solo", `${id}-after`);
+            yield* workflows.waitFor(going, (run) => run.detail === "done");
+            assert.notInclude(entered, id);
+            continue;
+          }
+          yield* workflows.waitFor(next, (run) => run.detail === "done");
+          assert.include(entered, id);
+          going = next;
+        }
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
