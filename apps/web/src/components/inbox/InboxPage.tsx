@@ -119,8 +119,8 @@ export function InboxPage() {
   const wide = useMediaQuery("md");
   const [reading, setReading] = useState(linked !== null);
   const inView = wide || reading;
-  /** The row a request was opened from: going back to the list goes back to it. */
-  const openedFrom = useRef<Element | null>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const botFor = ({ environmentId, item }: EnvironmentInboxItem) =>
     item.botId === null
       ? undefined
@@ -300,6 +300,16 @@ export function InboxPage() {
     setLastShown(null);
     setAnsweredElsewhere(null);
   };
+  /** Focus goes to the row of the request that was open, or to the first one once it has left. */
+  const leaveRequest = () => {
+    const row = list.current?.querySelector<HTMLElement>("[aria-current]");
+    flushSync(backToList);
+    const target =
+      row ??
+      list.current?.querySelector("button") ??
+      tabs.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    target?.focus();
+  };
   const changeTab = (next: InboxTab) => {
     setTab(next);
     backToList();
@@ -317,7 +327,7 @@ export function InboxPage() {
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
         </WorkspacePageHeader>
-        <div className="border-b px-4 py-2">
+        <div ref={tabs} className="border-b px-4 py-2">
           <ToggleGroup
             aria-label={gt`Inbox tabs`}
             value={[tab]}
@@ -351,6 +361,7 @@ export function InboxPage() {
         ) : (
           <div className="flex min-h-0 flex-1">
             <div
+              ref={list}
               hidden={!wide && reading}
               className="flex w-full shrink-0 flex-col overflow-y-auto md:w-96 md:border-r"
             >
@@ -370,10 +381,7 @@ export function InboxPage() {
                     : (findEnvironmentBot(botEntries, environmentId, botId)?.bot.name ?? null)
                 }
                 othersCount={othersCount}
-                onOpen={(entry) => {
-                  openedFrom.current = document.activeElement;
-                  open(entry);
-                }}
+                onOpen={open}
               />
             </div>
             {inView ? (
@@ -382,14 +390,17 @@ export function InboxPage() {
                   {wide ? null : (
                     <div className="border-b px-4 py-1.5">
                       <Button
+                        // A new one for each request: focus does not stay on the one answered.
+                        key={
+                          shown === null
+                            ? "none"
+                            : environmentKey(shown.environmentId, shown.item.id)
+                        }
                         ref={focusOnMount}
                         size="compact"
                         variant="ghost"
                         className="-ms-2.5"
-                        onClick={() => {
-                          flushSync(backToList);
-                          if (openedFrom.current instanceof HTMLElement) openedFrom.current.focus();
-                        }}
+                        onClick={leaveRequest}
                       >
                         <ArrowLeftIcon aria-hidden />
                         <T>Back to the list</T>

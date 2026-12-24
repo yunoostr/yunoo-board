@@ -584,6 +584,44 @@ describe("an automation's request", () => {
     await expect.element(screen.getByTestId("inbox-automation-VEL-55")).toBeVisible();
   });
 
+  it("moves focus to the request an answer opens, then back to its row, in a narrow window", async () => {
+    await using _narrow = await narrow();
+    seed();
+    await using screen = await render(<InboxPage />);
+    await userEvent.click(screen.getByTestId("inbox-item-i1"));
+    await userEvent.click(screen.getByRole("button", { name: "send" }));
+    await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
+    const back = screen.getByRole("button", { name: "Back to the list" });
+    await expect.element(back).toHaveFocus();
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByTestId("detail")).toHaveTextContent("i3");
+    await expect.element(back).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByTestId("inbox-item-i3")).toHaveFocus();
+  });
+
+  it("goes back to the first row, or the tab, from a request that is not in the list", async () => {
+    await using _narrow = await narrow();
+    seed();
+    store.connected = true;
+    store.items = [];
+    const handled = {
+      ...approval("VEL-54", "2026-01-01T08:00:00.000Z"),
+      outcome: "approved",
+      doneAt: "2026-01-01T11:00:00.000Z",
+    } as AutomationInboxItem;
+    store.automations = [approval("VEL-55", "2026-01-01T10:00:00.000Z"), handled];
+    {
+      await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-54" });
+      await userEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+      await expect.element(screen.getByTestId("inbox-automation-VEL-55")).toHaveFocus();
+    }
+    store.automations = [handled];
+    await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-54" });
+    await userEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+    await expect.element(screen.getByRole("button", { name: "For you" })).toHaveFocus();
+  });
+
   it("counts on the tab what the icon counts: an approval and two messages", async () => {
     seed();
     store.items = [];

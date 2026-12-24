@@ -159,7 +159,7 @@ it("reads no run for an approval of one line, nor for the rows of those that end
   await screen.rerender(
     <Row item={approval({ bot: { id: "kiki" }, question: "Un\nDeux ?", ...ended })} />,
   );
-  await expect.element(screen.getByText("Deux ?")).toBeVisible();
+  await expect.element(screen.getByText("Un", { exact: true })).toBeVisible();
   expect(store.reads).toBe(0);
 });
 

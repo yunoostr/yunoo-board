@@ -30,7 +30,7 @@ import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
-import { botAnswers, questionParts } from "./approvalQuestion";
+import { questionParts, stepTexts } from "./approvalQuestion";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 
 function AutomationIcon(props: { readonly className: string }) {
@@ -103,7 +103,7 @@ function useItemTitle(item: AutomationInboxItem, run: WorkflowRunDetail | null) 
   const locale = useLocale();
   switch (item.kind) {
     case "approval":
-      return questionParts(item.question, botAnswers(run)).title;
+      return questionParts(item.question, stepTexts(run)).title;
     case "message":
       return item.text;
     case "failure":
@@ -462,7 +462,7 @@ export function AutomationInboxDetail(props: {
   const title = useItemTitle(item, run);
   const asker = useRequestBot(props.entry);
   const explanation =
-    item.kind === "approval" ? questionParts(item.question, botAnswers(run)).explanation : "";
+    item.kind === "approval" ? questionParts(item.question, stepTexts(run)).explanation : "";
   // A run that ended well did every step it was sure to do; one still going, stopped or gone from
   // the server does not say so.
   const made = approved && run?.run.status === "completed";
