@@ -353,6 +353,55 @@ describe("AutomationRuns", () => {
     }),
   );
 
+  it.effect("pauses a bot step's automation when bots here start too often together", () =>
+    Effect.gen(function* () {
+      const { started, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T07:00:00.000Z");
+        const withBot = (name: string, trigger: AutomationGraph["trigger"]) =>
+          Effect.gen(function* () {
+            const created = yield* automations.create({
+              name,
+              graph: {
+                trigger,
+                steps: [{ id: "s", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Go" }] }],
+                links: [{ from: "trigger", to: "s" }],
+              },
+            });
+            yield* automations.publish({ id: created.id, baseVersion: null, revision: 0 });
+            yield* runs.setEnabled({ id: created.id, enabled: true });
+            return created.id;
+          });
+        const busy = yield* withBot("Ping", { type: "manual" });
+        const quiet = yield* withBot("Pong", daily);
+        yield* runs.sweep;
+        // Sixty starts of another automation with a bot step, none of this one.
+        yield* Effect.forEach(
+          Array.from({ length: 60 }, (_, index) => `ping-${index}`),
+          (key) =>
+            sql`
+            INSERT INTO workflow_runs (
+              run_id, workflow, version, engine_tag, idempotency_key, title, status,
+              started_at, updated_at, ended_at
+            ) VALUES (
+              ${key}, ${Automations.workflowName(busy)}, 1, 'tag', ${key}, 'ping', 'succeeded',
+              '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z'
+            )
+          `,
+        );
+        yield* at("2026-12-23T08:00:20.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 0);
+        const listed = (yield* automations.list).automations.find((each) => each.id === quiet);
+        assert.deepStrictEqual([listed?.enabled, listed?.heldStarts], [false, 1]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("skips a missed time when told, and never runs what was missed while off", () =>
     Effect.gen(function* () {
       const { started, layer } = yield* setup();

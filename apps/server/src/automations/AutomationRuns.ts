@@ -138,6 +138,8 @@ const PAGE_SIZE = 100;
 const PAGES_AT_MOST = 10;
 /** Starts in an hour past which an automation with a bot step pauses: a bot may loop it. */
 const BOT_STARTS_PER_HOUR = 20;
+/** The same for every automation with a bot step on this machine together. */
+const BOT_STARTS_PER_HOUR_HERE = 60;
 /** How long a start that fails is tried again before it is given up: a short outage loses none. */
 const RETRIES_FOR_MS = 60 * 60_000;
 /**
@@ -509,16 +511,34 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const now = yield* nowIso;
       const hourAgo = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { hours: 1 }));
       // Turned back on, it counts afresh: what started before it was checked does not pause it.
-      const lastHour = yield* sql<{ readonly count: number; readonly enabled: number }>`
+      const lastHour = yield* sql<{
+        readonly count: number;
+        readonly machine: number;
+        readonly enabled: number;
+      }>`
         SELECT a.enabled AS enabled, (
           SELECT COUNT(*) FROM workflow_runs
           WHERE workflow = ${Automations.workflowName(version.id)}
             AND started_at >= MAX(${hourAgo}, COALESCE(a.starts_counted_from, ''))
-        ) AS count
+        ) AS count, (
+          -- Every automation's runs with a bot step: two that start each other stop too.
+          SELECT COUNT(*) FROM workflow_runs r
+          JOIN automation_versions v
+            ON r.workflow = ${Automations.AUTOMATION_PREFIX} || v.automation_id
+            AND v.version = r.version
+          WHERE r.started_at >= MAX(${hourAgo}, COALESCE(a.starts_counted_from, ''))
+            AND EXISTS (
+            SELECT 1 FROM json_each(v.graph_json, '$.steps') st
+            WHERE json_extract(st.value, '$.type') = 'bot'
+          )
+        ) AS machine
         FROM automations a WHERE a.automation_id = ${version.id}
       `.pipe(Effect.mapError(storageFailed));
       const row = lastHour[0];
-      if (row !== undefined && (row.count >= BOT_STARTS_PER_HOUR || row.enabled === 0)) {
+      const tooMany =
+        row !== undefined &&
+        (row.count >= BOT_STARTS_PER_HOUR || row.machine >= BOT_STARTS_PER_HOUR_HERE);
+      if (row !== undefined && (tooMany || row.enabled === 0)) {
         // Kept, never lost: turned back on, it starts what came meanwhile, or the person drops it.
         const fired = yield* encodeFired(trigger).pipe(Effect.mapError(storageFailed));
         yield* sql`
@@ -531,7 +551,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         yield* noted(
           version.id,
           "cancelled",
-          `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`,
+          row.count >= BOT_STARTS_PER_HOUR
+            ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`
+            : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`,
         );
         return;
       }
