@@ -752,6 +752,19 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /**
+   * What must still be there for a gone skill folder to come back: the project or home folder of
+   * `<root>/.claude/skills/<name>` and of Oh My Pi's `~/.omp/agent/skills/<name>`, and the bot's
+   * own folder for `<bots>/<id>/skills/<name>`, so a deleted bot is never made again.
+   */
+  const holderOf = (dir: string) => {
+    const above = path.dirname(path.dirname(dir));
+    if (path.basename(above) === "agent" && path.basename(path.dirname(above)) === ".omp") {
+      return path.dirname(path.dirname(above));
+    }
+    return path.basename(above).startsWith(".") ? path.dirname(above) : above;
+  };
+
   /** Why a folder's original cannot go back, or null: the plan and "go back" ask the same. */
   const revertProblem = Effect.fn("SkillSync.revertProblem")(function* (
     name: string,
@@ -764,9 +777,7 @@ const make = Effect.gen(function* () {
     );
     if (Option.isNone(meta) || backup !== meta.value.print) return "no-backup" as const;
     if (yield* leadsElsewhere(dir)) return "link" as const;
-    // `<project>/.claude/skills/<name>`: the skills folders come back while the project, or the
-    // home folder, is still there.
-    const holder = path.dirname(path.dirname(path.dirname(dir)));
+    const holder = holderOf(dir);
     if (Option.isNone(yield* lstat(dir)) && Option.isNone(yield* lstat(holder))) {
       return "missing-parent" as const;
     }

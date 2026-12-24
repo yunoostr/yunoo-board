@@ -578,4 +578,49 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
       }).pipe(Effect.provide(layerAt(home, baseDir)));
     }).pipe(Effect.scoped),
   );
+
+  it.effect("brings back Oh My Pi's skills folder, never a deleted bot's", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const baseDir = path.join(home, "yunoo");
+      const kept = path.join(home, ".claude", "skills", "review");
+      const omp = path.join(home, ".omp", "agent", "skills", "review");
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const sync = yield* SkillSync.SkillSync;
+        const bot = yield* bots.create({ name: "Juno" });
+        const own = path.join(baseDir, "bots", bot.id, "skills", "review");
+        for (const [dir, text] of [
+          [kept, "Kept"],
+          [omp, "Omp"],
+          [own, "Own"],
+        ] as const) {
+          yield* fs.makeDirectory(dir, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(dir, "SKILL.md"),
+            `---\nname: review\n---\n${text}\n`,
+          );
+        }
+        const keep = path.join(kept, "SKILL.md");
+        const applied = yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+        assert.deepStrictEqual(applied.failed, []);
+        // Oh My Pi gone from the home folder, and the bot deleted with its folder.
+        yield* fs.remove(path.join(home, ".omp"), { recursive: true });
+        yield* fs.remove(path.join(baseDir, "bots", bot.id), { recursive: true });
+        const plan = yield* sync.revertPlan({ name: review });
+        assert.deepStrictEqual(
+          plan.folders.map((folder) => [folder.path.includes(".omp"), folder.problem]).toSorted(),
+          [
+            [false, "missing-parent"],
+            [true, null],
+          ],
+        );
+        yield* sync.revert({ name: review });
+        assert.include(yield* fs.readFileString(path.join(omp, "SKILL.md")), "Omp");
+        assert.isFalse(yield* fs.exists(path.join(baseDir, "bots", bot.id)));
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
+  );
 });

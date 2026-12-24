@@ -21,6 +21,8 @@ import * as SkillSync from "./SkillSync.ts";
  * backup, and "go back" puts each folder's original back to the byte.
  */
 const SEQUENCES = 100;
+/** Run first every time, so each launch also covers the same known runs. */
+const FIXED_SEEDS = [1, 42, 4_242, 31_337, 900_001];
 const review = BotSkillName.make("review");
 
 /** Small and seeded, so a failing run can be played again from its seed. */
@@ -87,8 +89,11 @@ it.layer(NodeServices.layer)("SkillSync at random", (it) => {
       // The seeds run from this one: a failure names its own, to play it again.
       const firstSeed = yield* Random.nextIntBetween(0, 1_000_000);
       yield* Effect.log(`Skill sync random runs from seed ${firstSeed}.`);
-      for (let run = 0; run < SEQUENCES; run++) {
-        const seed = firstSeed + run;
+      const seeds = [
+        ...FIXED_SEEDS,
+        ...Array.from({ length: SEQUENCES }, (_, run) => firstSeed + run),
+      ];
+      for (const seed of seeds) {
         yield* Effect.scoped(oneRun(seed)).pipe(
           Effect.tapCause(() => Effect.logError(`The run with seed ${seed} failed.`)),
         );
