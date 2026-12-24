@@ -610,6 +610,8 @@ const make = Effect.gen(function* () {
               paused_by = ${input.enabled ? null : (pausedBy ?? null)},
               starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`}
             WHERE automation_id = ${input.id}
+              -- A person paused it just before: their pause stays theirs.
+              ${pausedBy === undefined ? sql`` : sql`AND enabled = 1`}
           `,
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
         ),

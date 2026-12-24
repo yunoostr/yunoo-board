@@ -479,6 +479,27 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("paused, an automation stops the runs its engine has not queued yet", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith(waitingForApproval("queue")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const first = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(first.runId, (run) => run.detail === "ok");
+        const later = [yield* runs.runNow({ id }, "test"), yield* runs.runNow({ id }, "test")];
+        yield* runs.setEnabled({ id, enabled: false });
+        for (const { runId } of later) {
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+        }
+        assert.strictEqual((yield* workflows.get(first.runId)).run.status, "waiting");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a start by hand follows what a run going on says, and says why it is turned down", () =>
   Effect.gen(function* () {
     const { boot, storage } = yield* harness();

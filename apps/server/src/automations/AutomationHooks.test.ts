@@ -53,11 +53,20 @@ const KEY = "signing/key+of the=owner";
 const setup = Effect.fnUntraced(function* () {
   const started: Array<{ readonly key: string; readonly call: AutomationCall }> = [];
   /** What the next starts do before one goes through. */
-  const next: Array<"notReady" | "fails" | "startsThenFails" | Effect.Effect<void>> = [];
+  const next: Array<
+    | "notReady"
+    | "fails"
+    | "startsThenFails"
+    | Effect.Effect<void>
+    | { readonly after: Effect.Effect<void> }
+  > = [];
   const cancelled: Array<string> = [];
+  /** Whether the runs that start go on, and how many cancels an engine that stops cuts short. */
+  const engine = { runsGoOn: false, cancelsCutShort: 0 };
   const database = yield* Layer.build(SqlitePersistence.layerMemory);
   const sql = Context.get(database, SqlClient.SqlClient);
   yield* runMigrations().pipe(Effect.provideContext(database));
+  const endRuns = sql`UPDATE workflow_runs SET ended_at = started_at WHERE ended_at IS NULL`;
   const server = (
     options: { readonly on?: boolean; readonly policy?: ManagedPolicyDocument } = {},
   ) =>
@@ -70,8 +79,9 @@ const setup = Effect.fnUntraced(function* () {
           start: (workflow, input, start) =>
             Effect.gen(function* () {
               const fate = next.shift();
-              if (typeof fate === "object") yield* fate;
-              if (fate === "notReady" || typeof fate === "object") {
+              if (typeof fate === "object" && "after" in fate) yield* fate.after;
+              else if (typeof fate === "object") yield* fate;
+              if (fate === "notReady" || Effect.isEffect(fate)) {
                 return yield* new Workflows.WorkflowNotRegisteredError({ workflow });
               }
               if (fate === "fails") return yield* Effect.die(new Error("The engine stopped."));
@@ -82,7 +92,9 @@ const setup = Effect.fnUntraced(function* () {
                   started_at, updated_at, ended_at
                 ) VALUES (
                   ${start.idempotencyKey}, ${workflow}, ${start.version ?? 1}, 'tag',
-                  ${start.idempotencyKey}, ${start.idempotencyKey}, 'succeeded', ${at}, ${at}, ${at}
+                  ${start.idempotencyKey}, ${start.idempotencyKey},
+                  ${engine.runsGoOn ? "running" : "succeeded"}, ${at}, ${at},
+                  ${engine.runsGoOn ? null : at}
                 ) ON CONFLICT DO NOTHING RETURNING run_id
               `.pipe(Effect.orDie);
               if (made.length > 0) {
@@ -94,7 +106,12 @@ const setup = Effect.fnUntraced(function* () {
               }
               return { runId: start.idempotencyKey };
             }),
-          cancel: (runId) => Effect.sync(() => void cancelled.push(runId)),
+          cancel: (runId) =>
+            Effect.suspend(() => {
+              if (engine.cancelsCutShort-- > 0) return Effect.die(new Error("The engine stopped."));
+              cancelled.push(runId);
+              return Effect.asVoid(endRuns).pipe(Effect.orDie);
+            }),
         }),
       ),
       Layer.provide(
@@ -115,7 +132,7 @@ const setup = Effect.fnUntraced(function* () {
       Layer.provideMerge(Layer.succeedContext(database)),
     );
   yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-24T09:00:00.000Z")));
-  return { started, next, cancelled, sql, server };
+  return { started, next, cancelled, engine, endRuns, sql, server };
 });
 
 type Trigger = Partial<Extract<AutomationGraph["trigger"], { readonly type: "webhook" }>>;
@@ -775,12 +792,14 @@ describe("AutomationHooks", () => {
 
   it.effect("runs the calls accepted before it paused by itself, not before a person did", () =>
     Effect.gen(function* () {
-      const { cancelled, server, sql } = yield* setup();
+      const { cancelled, engine, server, sql } = yield* setup();
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
         const id = yield* live();
         yield* stepIs(sql, "bot");
+        engine.runsGoOn = true;
         yield* send(id, numbered(0));
+        engine.runsGoOn = false;
         yield* sql`
           INSERT INTO workflow_pool_places (pool, size, run_id, name, state)
           SELECT workflow, 1, run_id, 'run', 'queued' FROM workflow_runs
@@ -790,6 +809,67 @@ describe("AutomationHooks", () => {
         assert.lengthOf(cancelled, 0);
         yield* runs.setEnabled({ id, enabled: false });
         assert.lengthOf(cancelled, 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("starts what it kept one after the other when it skips a start while one runs", () =>
+    Effect.gen(function* () {
+      const { endRuns, engine, server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* pausedByStarts(sql, { whileRunning: "skip" });
+        for (let count = 21; count < 26; count++) {
+          assert.strictEqual(yield* send(id, numbered(count)), "accepted");
+          yield* TestClock.adjust("1 second");
+        }
+        engine.runsGoOn = true;
+        yield* runs.setEnabled({ id, enabled: true });
+        for (let more = 1; more <= 6; more++) {
+          yield* runs.sweep;
+          assert.lengthOf(started, 20 + more);
+          assert.deepStrictEqual(yield* heldStarts, [6 - more]);
+          yield* endRuns;
+        }
+        assert.deepStrictEqual(
+          started.slice(20).map(({ call }) => call.body),
+          [20, 21, 22, 23, 24, 25].map((n) => ({ n })),
+        );
+        assert.notInclude(
+          (yield* history(id)).map(({ kind }) => kind),
+          "skipped",
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("stops a run stored before a person's pause, though its start or its engine lags", () =>
+    Effect.gen(function* () {
+      const { cancelled, engine, next, server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live();
+        engine.runsGoOn = true;
+        const starting = yield* Deferred.make<void>();
+        const go = yield* Deferred.make<void>();
+        next.push({
+          after: Deferred.succeed(starting, undefined).pipe(Effect.andThen(Deferred.await(go))),
+        });
+        const sent = yield* Effect.forkChild(send(id));
+        yield* Deferred.await(starting);
+        engine.cancelsCutShort = 2;
+        const pausing = yield* Effect.forkChild(runs.setEnabled({ id, enabled: false }));
+        yield* TestClock.adjust("1 second");
+        yield* Deferred.succeed(go, undefined);
+        yield* TestClock.adjust("1 second");
+        yield* Fiber.join(pausing);
+        assert.strictEqual(yield* Fiber.join(sent), "accepted");
+        assert.deepStrictEqual(
+          cancelled,
+          started.map(({ key }) => key),
+        );
+        assert.lengthOf(cancelled, 1);
+        assert.deepStrictEqual(yield* history(id), [{ kind: "cancelled", count: 1 }]);
       }).pipe(Effect.provide(server()));
     }),
   );
@@ -850,8 +930,8 @@ describe("AutomationHooks", () => {
         const event = (name: string, at: string) => ({
           headers: {
             "x-event-key": name,
-            "x-acme-timestamp": at,
-            "x-acme-signature": `sealed-at-${at}`,
+            "x-slack-request-timestamp": at,
+            "x-slack-signature": `v0=sealed-at-${at}`,
           },
         });
         assert.strictEqual(yield* send(id, event("repo:push", "1766566800")), "accepted");
