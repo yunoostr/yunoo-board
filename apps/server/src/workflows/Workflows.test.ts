@@ -1585,7 +1585,8 @@ it.effect(
           // What it then submitted does not fit, and it is told so, not that nothing came.
           yield* agents.end(runId, "write/0/correct/0", { output: { branch: 1 } });
           const misfit = yield* agents.started(runId, "write/0/correct/1");
-          assert.include(misfit.prompt, "The result you submitted does not fit: Expected string");
+          assert.include(misfit.prompt, "The result you submitted does not fit.");
+          assert.include(misfit.prompt, '<data from="your result">\nExpected string');
           yield* agents.end(runId, "write/0/correct/1", {
             output: { branch: "fix/1" },
             reply: "Pushed fix/1.",

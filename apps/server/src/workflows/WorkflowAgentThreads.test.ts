@@ -223,6 +223,9 @@ it.effect("stops a bot's thread when the bot is deleted while it starts", () =>
     const refused = yield* start("a").pipe(Effect.provide(layer), Effect.flip);
     assert.include(refused.message, "Hugo was deleted, so its job stopped.");
     assert.lengthOf(launches, 1);
-    assert.deepStrictEqual(stopped, [launches[0]?.threadId]);
+    assert.deepStrictEqual(
+      stopped,
+      launches.map((launch) => launch.threadId),
+    );
   }),
 );
