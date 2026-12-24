@@ -9165,8 +9165,25 @@
   "45a897a92d9584fd": "It could not be applied.",
   "76583ee1ce18bcda": "Leave anyway? Your last change could not be saved.",
   "289ff57a344e4a9f": "The new name was not saved.",
-  "0a7e9adc1cbadd4f": "The try could not be made.",
   "6de01d40e2e37d35": "This address is not an issue or a pull request that starts it.",
+  "8c9542a6291f6eab": "The tracker",
+  "0a7e9adc1cbadd4f": "The try could not be made.",
+  "250c7319debdfa24": [
+    "The try could not read ",
+    ["service"],
+    ": it is not connected. Connect it in Settings, under Source control and issues, then try again."
+  ],
+  "0b9bac5118b115c1": [
+    "The try could not read ",
+    ["service"],
+    ": it is not answering for now. Try again in a moment."
+  ],
+  "c4dfee6bcb655429": [
+    "The try could not read ",
+    ["service"],
+    ": it asks to wait. Try again in a moment."
+  ],
+  "0848db5dae92697b": ["The try could not be made: ", ["problem"]],
   "ac1d79006e5dcb65": "It is paused: turn it on, then do it for real.",
   "05a5688d34b5f6e1": "A step is still to set up: nothing was run.",
   "9637b13b94830827": "A step of this automation is one this version cannot do: nothing was run.",
@@ -17551,11 +17568,25 @@
   ],
   "e913ae62f3907911": "You are signed out of its sites. Server browser tabs open in this profile close now.",
   "7a4464dfc6c856e5": "Clear data",
+  "0ff355c5815483cf": "Personal API key",
+  "c70da95957fbc4d7": "API token",
+  "29560e6c3cfa25e8": "Site",
+  "6427684492941e44": "Account email",
   "a7c420e54506ca34": "Issue trackers",
   "6098c24bf1ab71d1": "Could not load issue trackers",
   "81166a3a6d78cf1e": ["Enter the ", ["field"], " first."],
   "0d38cd39d91bbb34": ["Toggle ", ["tracker"], " details"],
   "97b38194c60f3fc7": ["Disconnect ", ["tracker"]],
+  "7b6e57f918c86e40": [
+    "Pick one or more ",
+    ["tracker"],
+    " teams for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
+  "a2e06a314ece9226": [
+    "Pick one or more ",
+    ["tracker"],
+    " projects for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
+  ],
   "0aa4351f9b03a0f4": [
     "Pick one or more ",
     ["tracker"],
@@ -17563,6 +17594,8 @@
     ["scope"],
     "s for each project. Their issues list beside the repository's own, and agents file new issues in the first one unless asked for another."
   ],
+  "086900f340b2790e": [["tracker"], " teams for ", ["project"]],
+  "d0360434c3065149": [["tracker"], " projects for ", ["project"]],
   "15c195c21d74e854": [["tracker"], " ", ["scope"], " for ", ["project"]],
   "08cbda46f4044edb": "Not bound",
   "de1ce76602af2a2d": "Another account",
@@ -18432,7 +18465,6 @@
   "2f6d5cdc3188d0ea": "Server password",
   "68ef4fc97532f710": "Access token",
   "2d451f6a5f3aa80f": "Atlassian account email",
-  "c70da95957fbc4d7": "API token",
   "1d089571ab447acf": "Token",
   "e38cfe6e90541f57": "Path to the Codex binary used by this instance.",
   "54d4c057eb766ef7": "Custom Codex home and config directory.",

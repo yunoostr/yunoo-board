@@ -9319,8 +9319,25 @@
   "45a897a92d9584fd": "Les changements n'ont pas pu être appliqués.",
   "76583ee1ce18bcda": "Partir quand même ? Votre dernière modification n'a pas pu être enregistrée.",
   "289ff57a344e4a9f": "Le nouveau nom n'a pas été enregistré.",
-  "0a7e9adc1cbadd4f": "L'essai n'a pas pu être fait.",
   "6de01d40e2e37d35": "Cette adresse n'est pas un ticket ou une pull request qui la lance.",
+  "8c9542a6291f6eab": "Le gestionnaire de tickets",
+  "0a7e9adc1cbadd4f": "L'essai n'a pas pu être fait.",
+  "250c7319debdfa24": [
+    "L'essai n'a pas pu lire ",
+    ["service"],
+    " : il n'est pas connecté. Connectez-le dans Réglages, rubrique Versions et tickets, puis réessayez."
+  ],
+  "0b9bac5118b115c1": [
+    "L'essai n'a pas pu lire ",
+    ["service"],
+    " : il ne répond pas pour le moment. Réessayez dans un instant."
+  ],
+  "c4dfee6bcb655429": [
+    "L'essai n'a pas pu lire ",
+    ["service"],
+    " : il demande d'attendre. Réessayez dans un instant."
+  ],
+  "0848db5dae92697b": ["L'essai n'a pas pu être fait : ", ["problem"]],
   "ac1d79006e5dcb65": "Elle est en pause : activez-la, puis faites-le pour de vrai.",
   "05a5688d34b5f6e1": "Une étape est encore à régler : rien n'a été lancé.",
   "9637b13b94830827": "Une étape de cette automatisation est inconnue de cette version : rien n'a été lancé.",
@@ -17832,11 +17849,25 @@
   ],
   "e913ae62f3907911": "Vous êtes déconnecté de ses sites. Les onglets du navigateur serveur ouverts dans ce profil se ferment maintenant.",
   "7a4464dfc6c856e5": "Effacer les données",
+  "0ff355c5815483cf": "Clé d'API personnelle",
+  "c70da95957fbc4d7": "Jeton d’API",
+  "29560e6c3cfa25e8": "Adresse du site",
+  "6427684492941e44": "E-mail du compte",
   "a7c420e54506ca34": "Gestionnaires de tickets",
   "6098c24bf1ab71d1": "Impossible de charger les gestionnaires de tickets",
   "81166a3a6d78cf1e": ["Saisissez d’abord ", ["field"], "."],
   "0d38cd39d91bbb34": ["Afficher ou masquer les détails de ", ["tracker"]],
   "97b38194c60f3fc7": ["Déconnecter ", ["tracker"]],
+  "7b6e57f918c86e40": [
+    "Choisissez une ou plusieurs équipes ",
+    ["tracker"],
+    " pour chaque projet. Leurs tickets s'affichent à côté de ceux du dépôt, et les agents créent les nouveaux tickets dans la première, sauf si vous leur indiquez une autre destination."
+  ],
+  "a2e06a314ece9226": [
+    "Choisissez un ou plusieurs projets ",
+    ["tracker"],
+    " pour chaque projet. Leurs tickets s'affichent à côté de ceux du dépôt, et les agents créent les nouveaux tickets dans le premier, sauf si vous leur indiquez une autre destination."
+  ],
   "0aa4351f9b03a0f4": [
     "Choisissez un ou plusieurs ",
     ["scope"],
@@ -17844,6 +17875,8 @@
     ["tracker"],
     " pour chaque projet. Leurs tickets s'affichent à côté de ceux du dépôt, et les agents créent les nouveaux tickets dans le premier, sauf si vous leur indiquez une autre destination."
   ],
+  "086900f340b2790e": ["Équipes ", ["tracker"], " pour ", ["project"]],
+  "d0360434c3065149": ["Projets ", ["tracker"], " pour ", ["project"]],
   "15c195c21d74e854": [["scope"], " ", ["tracker"], " pour ", ["project"]],
   "08cbda46f4044edb": "Non lié",
   "de1ce76602af2a2d": "Autre compte",
@@ -18728,7 +18761,6 @@
   "2f6d5cdc3188d0ea": "Mot de passe du serveur",
   "68ef4fc97532f710": "Jeton d’accès",
   "2d451f6a5f3aa80f": "E-mail du compte Atlassian",
-  "c70da95957fbc4d7": "Jeton d’API",
   "1d089571ab447acf": "Jeton",
   "e38cfe6e90541f57": "Chemin du binaire Codex utilisé par cette instance.",
   "54d4c057eb766ef7": "Répertoire personnalisé de home et de configuration Codex.",

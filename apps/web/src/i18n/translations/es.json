@@ -9277,8 +9277,25 @@
   "45a897a92d9584fd": "No se pudieron aplicar los cambios.",
   "76583ee1ce18bcda": "¿Salir de todos modos? Tu último cambio no se pudo guardar.",
   "289ff57a344e4a9f": "El nuevo nombre no se guardó.",
-  "0a7e9adc1cbadd4f": "No se pudo hacer la prueba.",
   "6de01d40e2e37d35": "Esta dirección no es una incidencia ni una pull request que la inicie.",
+  "8c9542a6291f6eab": "El gestor de incidencias",
+  "0a7e9adc1cbadd4f": "No se pudo hacer la prueba.",
+  "250c7319debdfa24": [
+    "La prueba no pudo leer ",
+    ["service"],
+    ": no está conectado. Conéctalo en Ajustes, en Control de versiones e incidencias, y vuelve a intentarlo."
+  ],
+  "0b9bac5118b115c1": [
+    "La prueba no pudo leer ",
+    ["service"],
+    ": no responde por ahora. Vuelve a intentarlo en un momento."
+  ],
+  "c4dfee6bcb655429": [
+    "La prueba no pudo leer ",
+    ["service"],
+    ": pide esperar. Vuelve a intentarlo en un momento."
+  ],
+  "0848db5dae92697b": ["No se pudo hacer la prueba: ", ["problem"]],
   "ac1d79006e5dcb65": "Está en pausa: actívala y luego hazlo de verdad.",
   "05a5688d34b5f6e1": "Aún falta configurar un paso: no se ejecutó nada.",
   "9637b13b94830827": "Un paso de esta automatización es uno que esta versión no sabe hacer: no se ejecutó nada.",
@@ -17763,11 +17780,25 @@
   ],
   "e913ae62f3907911": "Se cerrará tu sesión en sus sitios. Las pestañas del navegador del servidor abiertas en este perfil se cierran ahora.",
   "7a4464dfc6c856e5": "Borrar datos",
+  "0ff355c5815483cf": "Clave de API personal",
+  "c70da95957fbc4d7": "Token de API",
+  "29560e6c3cfa25e8": "Sitio",
+  "6427684492941e44": "Correo de la cuenta",
   "a7c420e54506ca34": "Gestores de issues",
   "6098c24bf1ab71d1": "No se pudieron cargar los gestores de issues",
   "81166a3a6d78cf1e": ["Introduce primero ", ["field"], "."],
   "0d38cd39d91bbb34": ["Mostrar u ocultar detalles de ", ["tracker"]],
   "97b38194c60f3fc7": ["Desconectar ", ["tracker"]],
+  "7b6e57f918c86e40": [
+    "Elige uno o más equipos de ",
+    ["tracker"],
+    " para cada proyecto. Sus issues aparecen junto a las del repositorio, y los agentes crean issues nuevas en el primero, salvo que se les pida otro."
+  ],
+  "a2e06a314ece9226": [
+    "Elige uno o más proyectos de ",
+    ["tracker"],
+    " para cada proyecto. Sus issues aparecen junto a las del repositorio, y los agentes crean issues nuevas en el primero, salvo que se les pida otro."
+  ],
   "0aa4351f9b03a0f4": [
     "Elige uno o más ",
     ["scope"],
@@ -17775,6 +17806,8 @@
     ["tracker"],
     " para cada proyecto. Sus issues aparecen junto a las del repositorio, y los agentes crean issues nuevas en el primero, salvo que se les pida otro."
   ],
+  "086900f340b2790e": ["Equipos de ", ["tracker"], " para ", ["project"]],
+  "d0360434c3065149": ["Proyectos de ", ["tracker"], " para ", ["project"]],
   "15c195c21d74e854": [["scope"], " de ", ["tracker"], " para ", ["project"]],
   "08cbda46f4044edb": "Sin vincular",
   "de1ce76602af2a2d": "Otra cuenta",
@@ -18658,7 +18691,6 @@
   "2f6d5cdc3188d0ea": "Contraseña del servidor",
   "68ef4fc97532f710": "Token de acceso",
   "2d451f6a5f3aa80f": "Correo de la cuenta de Atlassian",
-  "c70da95957fbc4d7": "Token de API",
   "1d089571ab447acf": "Token",
   "e38cfe6e90541f57": "Ruta al binario de Codex que usa esta instancia.",
   "54d4c057eb766ef7": "Directorio personalizado de inicio y configuración de Codex.",

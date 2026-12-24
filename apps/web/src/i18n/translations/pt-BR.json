@@ -9315,8 +9315,25 @@
   "45a897a92d9584fd": "Não foi possível aplicar as alterações.",
   "76583ee1ce18bcda": "Sair mesmo assim? Sua última alteração não pôde ser salva.",
   "289ff57a344e4a9f": "O novo nome não foi salvo.",
-  "0a7e9adc1cbadd4f": "Não foi possível fazer o teste.",
   "6de01d40e2e37d35": "Este endereço não é uma issue nem um pull request que a inicia.",
+  "8c9542a6291f6eab": "O gerenciador de issues",
+  "0a7e9adc1cbadd4f": "Não foi possível fazer o teste.",
+  "250c7319debdfa24": [
+    "O teste não conseguiu ler ",
+    ["service"],
+    ": ele não está conectado. Conecte-o em Configurações, em Versionamento e issues, e tente de novo."
+  ],
+  "0b9bac5118b115c1": [
+    "O teste não conseguiu ler ",
+    ["service"],
+    ": ele não está respondendo agora. Tente de novo em instantes."
+  ],
+  "c4dfee6bcb655429": [
+    "O teste não conseguiu ler ",
+    ["service"],
+    ": ele pede para esperar. Tente de novo em instantes."
+  ],
+  "0848db5dae92697b": ["Não foi possível fazer o teste: ", ["problem"]],
   "ac1d79006e5dcb65": "Ela está pausada: ative-a e depois faça de verdade.",
   "05a5688d34b5f6e1": "Uma etapa ainda precisa ser configurada: nada foi executado.",
   "9637b13b94830827": "Uma etapa desta automação é algo que esta versão não sabe fazer: nada foi executado.",
@@ -17774,11 +17791,25 @@
   ],
   "e913ae62f3907911": "Você será desconectado dos sites dele. As abas do navegador do servidor abertas neste perfil fecham agora.",
   "7a4464dfc6c856e5": "Limpar dados",
+  "0ff355c5815483cf": "Chave de API pessoal",
+  "c70da95957fbc4d7": "Token de API",
+  "29560e6c3cfa25e8": "Site",
+  "6427684492941e44": "E-mail da conta",
   "a7c420e54506ca34": "Rastreadores de issues",
   "6098c24bf1ab71d1": "Não foi possível carregar os rastreadores de issues",
   "81166a3a6d78cf1e": ["Informe primeiro ", ["field"], "."],
   "0d38cd39d91bbb34": ["Mostrar ou ocultar detalhes de ", ["tracker"]],
   "97b38194c60f3fc7": ["Desconectar ", ["tracker"]],
+  "7b6e57f918c86e40": [
+    "Escolha uma ou mais equipes do ",
+    ["tracker"],
+    " para cada projeto. As issues delas aparecem ao lado das do repositório, e os agentes criam novas issues na primeira, a menos que outra seja pedida."
+  ],
+  "a2e06a314ece9226": [
+    "Escolha um ou mais projetos do ",
+    ["tracker"],
+    " para cada projeto. As issues deles aparecem ao lado das do repositório, e os agentes criam novas issues no primeiro, a menos que outro seja pedido."
+  ],
   "0aa4351f9b03a0f4": [
     "Escolha um ou mais ",
     ["scope"],
@@ -17786,6 +17817,8 @@
     ["tracker"],
     " para cada projeto. As issues deles aparecem ao lado das do repositório, e os agentes criam novas issues no primeiro, a menos que outro seja pedido."
   ],
+  "086900f340b2790e": ["Equipes do ", ["tracker"], " para ", ["project"]],
+  "d0360434c3065149": ["Projetos do ", ["tracker"], " para ", ["project"]],
   "15c195c21d74e854": [["scope"], " do ", ["tracker"], " para ", ["project"]],
   "08cbda46f4044edb": "Não vinculado",
   "de1ce76602af2a2d": "Outra conta",
@@ -18663,7 +18696,6 @@
   "2f6d5cdc3188d0ea": "Senha do servidor",
   "68ef4fc97532f710": "Token de acesso",
   "2d451f6a5f3aa80f": "E-mail da conta Atlassian",
-  "c70da95957fbc4d7": "Token de API",
   "1d089571ab447acf": "Token",
   "e38cfe6e90541f57": "Caminho do binário do Codex usado por esta instância.",
   "54d4c057eb766ef7": "Diretório home e de configuração personalizado do Codex.",

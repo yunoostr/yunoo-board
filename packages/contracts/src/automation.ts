@@ -1200,7 +1200,13 @@ export class AutomationPausedError extends Schema.TaggedError<AutomationPausedEr
 
 export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()(
   "AutomationRunError",
-  { problem: Schema.String },
+  {
+    problem: Schema.String,
+    /** Where a service could not be read: why, said in the person's language. */
+    trouble: Schema.optionalKey(Schema.Literals(["disconnected", "unavailable", "waiting"])),
+    /** That service, such as `github` or `linear`. */
+    service: Schema.optionalKey(Schema.String),
+  },
 ) {
   override get message(): string {
     return this.problem;

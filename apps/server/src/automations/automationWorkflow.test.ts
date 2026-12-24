@@ -1355,3 +1355,28 @@ it.effect("for real, a slow read of the item holds up no deletion of the automat
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("a try that cannot read the tracker says which service and why", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    tracker.failing.reads = "Linear authentication is unavailable.";
+    tracker.failing.trouble = "disconnected";
+    const { boot, storage } = yield* harness(tracker.service);
+    const graph: AutomationGraph = {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ text: "Bonjour" }])],
+      links: [{ from: "trigger", to: "say" }],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const failed = yield* Effect.flip(runs.tryIt({ id, graph }));
+        assert.strictEqual(failed._tag, "AutomationRunError");
+        if (failed._tag !== "AutomationRunError") return;
+        assert.strictEqual(failed.trouble, "disconnected");
+        assert.strictEqual(failed.service, "linear");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

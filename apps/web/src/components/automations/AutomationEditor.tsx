@@ -499,10 +499,24 @@ function Editor(props: {
     });
     setTrying(false);
     if (result._tag === "Success") return setTrial(result.value);
+    if (item !== undefined) {
+      return setError(gt`This address is not an issue or a pull request that starts it.`);
+    }
+    // Why, in the person's words: a service not connected, not answering, or asking to wait.
+    const failure = squashAtomCommandFailure(result);
+    const service = isRunError(failure)
+      ? servicePresentation(failure.service ?? "").providerName || gt`The tracker`
+      : "";
     setError(
-      item === undefined
+      !isRunError(failure)
         ? gt`The try could not be made.`
-        : gt`This address is not an issue or a pull request that starts it.`,
+        : failure.trouble === "disconnected"
+          ? gt`The try could not read ${{ service }}: it is not connected. Connect it in Settings, under Source control and issues, then try again.`
+          : failure.trouble === "unavailable"
+            ? gt`The try could not read ${{ service }}: it is not answering for now. Try again in a moment.`
+            : failure.trouble === "waiting"
+              ? gt`The try could not read ${{ service }}: it asks to wait. Try again in a moment.`
+              : gt`The try could not be made: ${{ problem: failure.problem }}`,
     );
   };
   // For real is a second choice, on what the try showed: the same canvas, the same item, and a

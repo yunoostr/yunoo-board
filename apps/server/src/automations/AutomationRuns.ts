@@ -1223,6 +1223,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return { automation, version: automation.publishedVersion };
   });
 
+  /** A service that could not be read, with why, so the person is told in their language. */
+  const runErrorOf = (error: WorkflowForgeError) =>
+    new AutomationRunError({
+      problem: error.reason,
+      ...(error.trouble === undefined ? {} : { trouble: error.trouble }),
+      ...(error.service === undefined ? {} : { service: error.service }),
+    });
+
   /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
   const itemToRun = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, item?: string) {
     if (kindOf(trigger) === null) return null;
@@ -1233,7 +1241,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     return yield* itemAt(trigger, item).pipe(
       Effect.provideService(WorkflowForge, forge),
-      Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+      Effect.mapError(runErrorOf),
     );
   });
 
@@ -1327,10 +1335,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           });
         }
         return yield* tryGraph(input.graph, chosen, items);
-      }).pipe(
-        Effect.provideService(WorkflowForge, forge),
-        Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
-      );
+      }).pipe(Effect.provideService(WorkflowForge, forge), Effect.mapError(runErrorOf));
     }),
 
     examples: Effect.fn("AutomationRuns.examples")(function* (input) {

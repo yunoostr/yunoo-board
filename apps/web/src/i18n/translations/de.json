@@ -9334,8 +9334,25 @@
   "45a897a92d9584fd": "Die Änderungen konnten nicht übernommen werden.",
   "76583ee1ce18bcda": "Trotzdem verlassen? Ihre letzte Änderung konnte nicht gespeichert werden.",
   "289ff57a344e4a9f": "Der neue Name wurde nicht gespeichert.",
-  "0a7e9adc1cbadd4f": "Der Test konnte nicht durchgeführt werden.",
   "6de01d40e2e37d35": "Diese Adresse ist kein Ticket und kein Pull Request, der sie startet.",
+  "8c9542a6291f6eab": "Der Tracker",
+  "0a7e9adc1cbadd4f": "Der Test konnte nicht durchgeführt werden.",
+  "250c7319debdfa24": [
+    "Der Test konnte ",
+    ["service"],
+    " nicht lesen: Es ist nicht verbunden. Verbinden Sie es in den Einstellungen unter Versionen und Tickets und versuchen Sie es dann erneut."
+  ],
+  "0b9bac5118b115c1": [
+    "Der Test konnte ",
+    ["service"],
+    " nicht lesen: Es antwortet gerade nicht. Versuchen Sie es gleich noch einmal."
+  ],
+  "c4dfee6bcb655429": [
+    "Der Test konnte ",
+    ["service"],
+    " nicht lesen: Es bittet zu warten. Versuchen Sie es gleich noch einmal."
+  ],
+  "0848db5dae92697b": ["Der Test konnte nicht durchgeführt werden: ", ["problem"]],
   "ac1d79006e5dcb65": "Sie ist pausiert: Schalten Sie sie ein und führen Sie sie dann wirklich aus.",
   "05a5688d34b5f6e1": "Ein Schritt ist noch einzurichten: Es wurde nichts ausgeführt.",
   "9637b13b94830827": "Ein Schritt dieser Automatisierung ist dieser Version unbekannt: Es wurde nichts ausgeführt.",
@@ -17826,11 +17843,25 @@
   ],
   "e913ae62f3907911": "Du wirst von den zugehörigen Websites abgemeldet. Server-Browser-Tabs in diesem Profil werden sofort geschlossen.",
   "7a4464dfc6c856e5": "Daten löschen",
+  "0ff355c5815483cf": "Persönlicher API-Schlüssel",
+  "c70da95957fbc4d7": "API-Token",
+  "29560e6c3cfa25e8": "Website",
+  "6427684492941e44": "Konto-E-Mail",
   "a7c420e54506ca34": "Issue-Tracker",
   "6098c24bf1ab71d1": "Issue-Tracker konnten nicht geladen werden",
   "81166a3a6d78cf1e": ["Gib zuerst ", ["field"], " ein."],
   "0d38cd39d91bbb34": ["Details zu ", ["tracker"], " ein-/ausblenden"],
   "97b38194c60f3fc7": [["tracker"], " trennen"],
+  "7b6e57f918c86e40": [
+    "Wähle für jedes Projekt ein oder mehrere Teams in ",
+    ["tracker"],
+    ". Ihre Issues erscheinen neben denen des Repositorys, und Agenten legen neue Issues im ersten an, sofern kein anderes verlangt wird."
+  ],
+  "a2e06a314ece9226": [
+    "Wähle für jedes Projekt ein oder mehrere Projekte in ",
+    ["tracker"],
+    ". Ihre Issues erscheinen neben denen des Repositorys, und Agenten legen neue Issues im ersten an, sofern kein anderes verlangt wird."
+  ],
   "0aa4351f9b03a0f4": [
     "Wähle für jedes Projekt ein oder mehrere ",
     ["scope"],
@@ -17838,6 +17869,8 @@
     ["tracker"],
     ". Ihre Issues erscheinen neben denen des Repositorys, und Agenten legen neue Issues im ersten an, sofern kein anderes verlangt wird."
   ],
+  "086900f340b2790e": [["tracker"], "-Teams für ", ["project"]],
+  "d0360434c3065149": [["tracker"], "-Projekte für ", ["project"]],
   "15c195c21d74e854": [["tracker"], " ", ["scope"], " für ", ["project"]],
   "08cbda46f4044edb": "Nicht zugeordnet",
   "de1ce76602af2a2d": "Weiteres Konto",
@@ -18717,7 +18750,6 @@
   "2f6d5cdc3188d0ea": "Server-Passwort",
   "68ef4fc97532f710": "Zugriffstoken",
   "2d451f6a5f3aa80f": "E-Mail des Atlassian-Kontos",
-  "c70da95957fbc4d7": "API-Token",
   "1d089571ab447acf": "Token",
   "e38cfe6e90541f57": "Pfad zur Codex-Binärdatei dieser Instanz.",
   "54d4c057eb766ef7": "Eigenes Codex-Home- und Konfigurationsverzeichnis.",

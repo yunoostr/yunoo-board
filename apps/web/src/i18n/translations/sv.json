@@ -9229,8 +9229,25 @@
   "45a897a92d9584fd": "Ändringarna kunde inte tillämpas.",
   "76583ee1ce18bcda": "Lämna ändå? Din senaste ändring kunde inte sparas.",
   "289ff57a344e4a9f": "Det nya namnet sparades inte.",
-  "0a7e9adc1cbadd4f": "Testet kunde inte göras.",
   "6de01d40e2e37d35": "Den här adressen är inte ett ärende eller en pull request som startar den.",
+  "8c9542a6291f6eab": "Ärendehanteraren",
+  "0a7e9adc1cbadd4f": "Testet kunde inte göras.",
+  "250c7319debdfa24": [
+    "Testet kunde inte läsa ",
+    ["service"],
+    ": den är inte ansluten. Anslut den i Inställningar under Versionshantering och ärenden och försök sedan igen."
+  ],
+  "0b9bac5118b115c1": [
+    "Testet kunde inte läsa ",
+    ["service"],
+    ": den svarar inte just nu. Försök igen om en stund."
+  ],
+  "c4dfee6bcb655429": [
+    "Testet kunde inte läsa ",
+    ["service"],
+    ": den ber dig vänta. Försök igen om en stund."
+  ],
+  "0848db5dae92697b": ["Testet kunde inte göras: ", ["problem"]],
   "ac1d79006e5dcb65": "Den är pausad: slå på den och gör det sedan på riktigt.",
   "05a5688d34b5f6e1": "Ett steg behöver fortfarande ställas in: inget kördes.",
   "9637b13b94830827": "Ett steg i den här automatiseringen kan den här versionen inte utföra: inget kördes.",
@@ -17647,11 +17664,25 @@
   ],
   "e913ae62f3907911": "Du loggas ut från dess webbplatser. Serverns webbläsarflikar som är öppna i profilen stängs nu.",
   "7a4464dfc6c856e5": "Rensa data",
+  "0ff355c5815483cf": "Personlig API-nyckel",
+  "c70da95957fbc4d7": "API-token",
+  "29560e6c3cfa25e8": "Webbplats",
+  "6427684492941e44": "Kontots e-post",
   "a7c420e54506ca34": "Ärendehanterare",
   "6098c24bf1ab71d1": "Kunde inte läsa in ärendehanterare",
   "81166a3a6d78cf1e": ["Ange ", ["field"], " först."],
   "0d38cd39d91bbb34": ["Visa/dölj detaljer för ", ["tracker"]],
   "97b38194c60f3fc7": ["Koppla från ", ["tracker"]],
+  "7b6e57f918c86e40": [
+    "Välj ett eller flera team i ",
+    ["tracker"],
+    " för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat."
+  ],
+  "a2e06a314ece9226": [
+    "Välj ett eller flera projekt i ",
+    ["tracker"],
+    " för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat."
+  ],
   "0aa4351f9b03a0f4": [
     "Välj en eller flera ",
     ["scope"],
@@ -17659,6 +17690,8 @@
     ["tracker"],
     " för varje projekt. Deras ärenden listas bredvid repots egna, och agenter skapar nya ärenden i det första om de inte ombeds välja ett annat."
   ],
+  "086900f340b2790e": [["tracker"], "-team för ", ["project"]],
+  "d0360434c3065149": [["tracker"], "-projekt för ", ["project"]],
   "15c195c21d74e854": [["scope"], " i ", ["tracker"], " för ", ["project"]],
   "08cbda46f4044edb": "Inte kopplad",
   "de1ce76602af2a2d": "Ett konto till",
@@ -18530,7 +18563,6 @@
   "2f6d5cdc3188d0ea": "Serverlösenord",
   "68ef4fc97532f710": "Åtkomsttoken",
   "2d451f6a5f3aa80f": "E-post för Atlassian-konto",
-  "c70da95957fbc4d7": "API-token",
   "1d089571ab447acf": "Token",
   "e38cfe6e90541f57": "Sökväg till Codex-binären som den här instansen använder.",
   "54d4c057eb766ef7": "Anpassad hem- och konfigurationskatalog för Codex.",

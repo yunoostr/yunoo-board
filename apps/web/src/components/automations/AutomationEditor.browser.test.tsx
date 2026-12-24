@@ -4,6 +4,7 @@ import {
   AutomationGraphError,
   AutomationPausedError,
   type AutomationProblem,
+  AutomationRunError,
   type AutomationGraph,
   type AutomationListResult,
   type AutomationTryResult,
@@ -64,6 +65,7 @@ const server = vi.hoisted(() => ({
   /** The item each try and each run for real was asked on. */
   tried: [] as Array<string | undefined>,
   ran: [] as Array<string | undefined>,
+  tryFails: null as AutomationRunError | null,
   /** The automation's newest run, as the live list and the run's own read give it. */
   runDetail: null as WorkflowRunDetail | null,
   /** Set, a run for real waits for it. */
@@ -188,6 +190,7 @@ vi.mock("~/state/use-atom-command", () => ({
       }
       if (command.label.endsWith(":try")) {
         server.tried.push(call.input.item);
+        if (server.tryFails !== null) return AsyncResult.failure(Cause.fail(server.tryFails));
         return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
       if (command.label.endsWith(":delete")) {
@@ -277,6 +280,7 @@ const freshServer = () => {
   server.ran = [];
   server.runHeld = null;
   server.runDetail = null;
+  server.tryFails = null;
   connection.ids = ["mac" as EnvironmentId];
 };
 
@@ -1256,4 +1260,23 @@ it("says Add a step under the last step", async () => {
   freshServer();
   await using screen = await render(editor());
   await expect.element(screen.getByText("Add a step", { exact: true })).toBeVisible();
+});
+
+it("says why a try could not be made: which service, and what to do", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.tryFails = new AutomationRunError({
+    problem: "Could not list issues: Linear authentication is unavailable.",
+    trouble: "disconnected",
+    service: "linear",
+  });
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect
+    .element(
+      screen.getByText(
+        "The try could not read Linear: it is not connected. Connect it in Settings, under Source control and issues, then try again.",
+      ),
+    )
+    .toBeVisible();
 });

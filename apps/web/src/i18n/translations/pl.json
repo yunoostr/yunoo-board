@@ -10205,8 +10205,25 @@
   "45a897a92d9584fd": "Nie udało się zastosować zmian.",
   "76583ee1ce18bcda": "Wyjść mimo to? Nie udało się zapisać ostatniej zmiany.",
   "289ff57a344e4a9f": "Nowa nazwa nie została zapisana.",
-  "0a7e9adc1cbadd4f": "Nie udało się wykonać próby.",
   "6de01d40e2e37d35": "Ten adres nie wskazuje zgłoszenia ani pull requesta, które ją uruchamia.",
+  "8c9542a6291f6eab": "Narzędzie do zgłoszeń",
+  "0a7e9adc1cbadd4f": "Nie udało się wykonać próby.",
+  "250c7319debdfa24": [
+    "Próba nie mogła odczytać ",
+    ["service"],
+    ": nie jest połączony. Połącz go w Ustawieniach, w sekcji Wersje i zgłoszenia, a potem spróbuj ponownie."
+  ],
+  "0b9bac5118b115c1": [
+    "Próba nie mogła odczytać ",
+    ["service"],
+    ": na razie nie odpowiada. Spróbuj ponownie za chwilę."
+  ],
+  "c4dfee6bcb655429": [
+    "Próba nie mogła odczytać ",
+    ["service"],
+    ": prosi o odczekanie. Spróbuj ponownie za chwilę."
+  ],
+  "0848db5dae92697b": ["Nie udało się wykonać próby: ", ["problem"]],
   "ac1d79006e5dcb65": "Jest wstrzymana: włącz ją, a potem wykonaj naprawdę.",
   "05a5688d34b5f6e1": "Jeden krok wymaga jeszcze ustawienia: nic nie zostało uruchomione.",
   "9637b13b94830827": "Ta wersja nie potrafi wykonać jednego z kroków tej automatyzacji: nic nie zostało uruchomione.",
@@ -19150,11 +19167,25 @@
   ],
   "e913ae62f3907911": "Zostaniesz wylogowany z jego stron. Karty przeglądarki serwerowej otwarte w tym profilu zamykają się teraz.",
   "7a4464dfc6c856e5": "Wyczyść dane",
+  "0ff355c5815483cf": "Osobisty klucz API",
+  "c70da95957fbc4d7": "Token API",
+  "29560e6c3cfa25e8": "Witryna",
+  "6427684492941e44": "E-mail konta",
   "a7c420e54506ca34": "Trackery zgłoszeń",
   "6098c24bf1ab71d1": "Nie udało się wczytać trackerów zgłoszeń",
   "81166a3a6d78cf1e": ["Najpierw wpisz ", ["field"], "."],
   "0d38cd39d91bbb34": ["Przełącz szczegóły: ", ["tracker"]],
   "97b38194c60f3fc7": ["Odłącz ", ["tracker"]],
+  "7b6e57f918c86e40": [
+    "Wybierz jeden lub więcej zespołów ",
+    ["tracker"],
+    " dla każdego projektu. Ich zgłoszenia wyświetlają się obok zgłoszeń samego repozytorium, a agenci zakładają nowe zgłoszenia w pierwszym z nich, chyba że zostaną poproszeni o inny."
+  ],
+  "a2e06a314ece9226": [
+    "Wybierz jeden lub więcej projektów ",
+    ["tracker"],
+    " dla każdego projektu. Ich zgłoszenia wyświetlają się obok zgłoszeń samego repozytorium, a agenci zakładają nowe zgłoszenia w pierwszym z nich, chyba że zostaną poproszeni o inny."
+  ],
   "0aa4351f9b03a0f4": [
     "Wybierz jeden lub więcej ",
     ["scope"],
@@ -19162,6 +19193,8 @@
     ["tracker"],
     " dla każdego projektu. Ich zgłoszenia wyświetlają się obok zgłoszeń samego repozytorium, a agenci zakładają nowe zgłoszenia w pierwszym z nich, chyba że zostaną poproszeni o inny."
   ],
+  "086900f340b2790e": ["Zespoły ", ["tracker"], " dla ", ["project"]],
+  "d0360434c3065149": ["Projekty ", ["tracker"], " dla ", ["project"]],
   "15c195c21d74e854": [["scope"], " ", ["tracker"], " dla ", ["project"]],
   "08cbda46f4044edb": "Niepowiązany",
   "de1ce76602af2a2d": "Inne konto",
@@ -20049,7 +20082,6 @@
   "2f6d5cdc3188d0ea": "Hasło serwera",
   "68ef4fc97532f710": "Token dostępu",
   "2d451f6a5f3aa80f": "Adres e-mail konta Atlassian",
-  "c70da95957fbc4d7": "Token API",
   "1d089571ab447acf": "Token",
   "e38cfe6e90541f57": "Ścieżka do pliku binarnego Codex używanego przez tę instancję.",
   "54d4c057eb766ef7": "Niestandardowy katalog domowy i konfiguracyjny Codex.",
