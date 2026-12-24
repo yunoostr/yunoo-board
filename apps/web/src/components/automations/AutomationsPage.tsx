@@ -22,7 +22,8 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
-import { IssueGlyph, issueTrackerPresentation } from "../issue/issuePresentation";
+import { IssueGlyph } from "../issue/issuePresentation";
+import { servicePresentation } from "./automationStepText";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -49,7 +50,7 @@ function TriggerIcon(props: {
 }) {
   const Icon =
     props.service !== undefined
-      ? issueTrackerPresentation(props.service).Icon
+      ? servicePresentation(props.service).Icon
       : props.trigger === "time" || props.trigger === "interval"
         ? ClockIcon
         : props.trigger === "manual"
@@ -85,7 +86,7 @@ function StepApps(props: {
   const named = props.services.length > 0;
   const apps: ReadonlyArray<readonly [string, string, ReactNode]> = [
     ...props.services.map((service): readonly [string, string, ReactNode] => {
-      const { providerName, Icon } = issueTrackerPresentation(service);
+      const { providerName, Icon } = servicePresentation(service);
       return [service, providerName, <Icon key={service} />];
     }),
     ...(named
@@ -148,7 +149,7 @@ function AutomationState(props: {
       <Button variant="outline" size="sm" onClick={props.onReconnect}>
         {service === undefined
           ? gt`Reconnect`
-          : gt`Reconnect ${{ service: issueTrackerPresentation(service).providerName }}`}
+          : gt`Reconnect ${{ service: servicePresentation(service).providerName }}`}
       </Button>
     );
   }
@@ -269,7 +270,7 @@ function useAutomationLine() {
         return warning(
           automation.triggerService === undefined
             ? gt`Cannot see what it watches: its account is disconnected`
-            : gt`${{ service: issueTrackerPresentation(automation.triggerService).providerName }} is disconnected`,
+            : gt`${{ service: servicePresentation(automation.triggerService).providerName }} is disconnected`,
         );
       case "unavailable":
         return warning(gt`Cannot see what it watches for now: the service is not answering`);

@@ -1,4 +1,5 @@
 import type {
+  Automation,
   AutomationGraph,
   AutomationProblem,
   AutomationRule,
@@ -70,14 +71,38 @@ function Choice<V extends string>(props: {
   );
 }
 
+/** The services of the server's projects, by project, as the editor read them. */
+type Services = Automation["services"];
+
+/** Whether a project's issues and pull requests are on the same host, as GitHub's are. */
+const sameHost = (services: Services, project: string | undefined) => {
+  const found = project === undefined ? undefined : services?.[project];
+  return found !== undefined && found.issues !== null && found.issues === found.pullRequests;
+};
+
+/** The projects on the step's service: Linear's for a Linear step, GitHub's for GitHub. */
 function ProjectChoice(props: {
   readonly environmentId: EnvironmentId;
   readonly value: string | undefined;
+  readonly services?: Services;
+  readonly kind?: "issues" | "pullRequests";
   readonly onChange: (project: string) => void;
 }) {
   const gt = useGT();
+  const kind = props.kind;
+  const service =
+    kind === undefined || props.value === undefined
+      ? undefined
+      : props.services?.[props.value]?.[kind];
   const projects = useProjects().filter(
-    (project) => project.environmentId === props.environmentId && project.isScratch !== true,
+    (project) =>
+      project.environmentId === props.environmentId &&
+      project.isScratch !== true &&
+      (kind === undefined ||
+        project.id === props.value ||
+        (service === undefined || service === null
+          ? (props.services?.[project.id]?.[kind] ?? null) !== null
+          : props.services?.[project.id]?.[kind] === service)),
   );
   return (
     <Choice
@@ -146,6 +171,7 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
 function TriggerFields(props: {
   readonly environmentId: EnvironmentId;
+  readonly services?: Services;
   readonly trigger: AutomationTrigger | null;
   readonly onChange: (trigger: AutomationTrigger) => void;
 }) {
@@ -239,6 +265,8 @@ function TriggerFields(props: {
         <ProjectChoice
           environmentId={props.environmentId}
           value={trigger.project}
+          services={props.services}
+          kind={trigger.type === "pullRequestOpened" ? "pullRequests" : "issues"}
           onChange={(project) => props.onChange({ ...trigger, project })}
         />
       ) : null}
@@ -295,6 +323,7 @@ const OPERATORS = [
 
 function StepFields(props: {
   readonly environmentId: EnvironmentId;
+  readonly services?: Services;
   readonly step: AutomationStep;
   readonly onChange: (step: AutomationStep) => void;
 }) {
@@ -445,12 +474,16 @@ function StepFields(props: {
         </>
       );
     }
-    case "issue":
+    case "issue": {
+      // On a host that has both, a step goes from its issues to its pull requests and back.
+      const both = sameHost(props.services, step.project);
       return (
         <>
           <ProjectChoice
             environmentId={props.environmentId}
             value={step.project}
+            services={props.services}
+            kind="issues"
             onChange={(project) => props.onChange({ ...step, project })}
           />
           <Choice
@@ -464,8 +497,28 @@ function StepFields(props: {
               ["replaceAssignees", gt`Assign it`],
               ["create", gt`File an issue`],
               ["read", gt`Read the issue`],
+              ...(both
+                ? ([
+                    ["pr:comment", gt`Comment on the pull request`],
+                    ["pr:label", gt`Label it`],
+                    ["pr:merge", gt`Merge it`],
+                  ] as const)
+                : []),
             ]}
-            onChange={(action) => props.onChange({ ...step, action })}
+            onChange={(action) =>
+              props.onChange(
+                action.startsWith("pr:")
+                  ? {
+                      id: step.id,
+                      title: step.title,
+                      type: "pullRequest",
+                      action: action.slice(3),
+                      ...(step.project === undefined ? {} : { project: step.project }),
+                      pullRequest: [],
+                    }
+                  : { ...step, action },
+              )
+            }
           />
           {step.action === "create" ? (
             <ValueField
@@ -528,12 +581,16 @@ function StepFields(props: {
           ) : null}
         </>
       );
-    case "pullRequest":
+    }
+    case "pullRequest": {
+      const both = sameHost(props.services, step.project);
       return (
         <>
           <ProjectChoice
             environmentId={props.environmentId}
             value={step.project}
+            services={props.services}
+            kind="pullRequests"
             onChange={(project) => props.onChange({ ...step, project })}
           />
           <Choice
@@ -544,8 +601,28 @@ function StepFields(props: {
               ["label", gt`Label it`],
               ["merge", gt`Merge it`],
               ["read", gt`Read the pull request`],
+              ...(both
+                ? ([
+                    ["issue:comment", gt`Comment on the issue`],
+                    ["issue:setState", gt`Move the issue`],
+                    ["issue:create", gt`File an issue`],
+                  ] as const)
+                : []),
             ]}
-            onChange={(action) => props.onChange({ ...step, action })}
+            onChange={(action) =>
+              props.onChange(
+                action.startsWith("issue:")
+                  ? {
+                      id: step.id,
+                      title: step.title,
+                      type: "issue",
+                      action: action.slice(6),
+                      ...(step.project === undefined ? {} : { project: step.project }),
+                      issue: [],
+                    }
+                  : { ...step, action },
+              )
+            }
           />
           <TargetField
             label={gt`Which pull request`}
@@ -571,6 +648,7 @@ function StepFields(props: {
           ) : null}
         </>
       );
+    }
     case "workflow":
       return (
         <Field label={gt`The workflow`}>
@@ -609,6 +687,7 @@ function useProblemText() {
 /** The settings of the trigger or of one step, in one column. */
 export function AutomationStepPanel(props: {
   readonly environmentId: EnvironmentId;
+  readonly services?: Services;
   readonly graph: AutomationGraph;
   readonly selected: string;
   readonly title: string;
@@ -649,6 +728,7 @@ export function AutomationStepPanel(props: {
         {step === null ? (
           <TriggerFields
             environmentId={props.environmentId}
+            services={props.services}
             trigger={props.graph.trigger}
             onChange={props.onChangeTrigger}
           />
@@ -663,6 +743,7 @@ export function AutomationStepPanel(props: {
             </Field>
             <StepFields
               environmentId={props.environmentId}
+              services={props.services}
               step={step}
               onChange={props.onChangeStep}
             />

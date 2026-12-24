@@ -23,14 +23,13 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { issueTrackerPresentation, IssueGlyph } from "../issue/issuePresentation";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SidebarInset } from "../ui/sidebar";
@@ -53,7 +52,7 @@ import {
   updateStep,
 } from "./automationCanvas.logic";
 import { AutomationStepPanel } from "./AutomationStepPanel";
-import { useStepText } from "./automationStepText";
+import { servicePresentation, useStepText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const SAVE_AFTER_MS = 500;
@@ -68,58 +67,61 @@ const FROM_TRIGGER = [{ ref: { step: AUTOMATION_TRIGGER_ID, path: ["url"] } }];
 function useAppChoices(automation: Automation, graph: AutomationGraph): ReadonlyArray<StepChoice> {
   const gt = useGT();
   const trigger = graph.trigger;
-  const project =
+  const triggerProject =
     trigger !== null && "project" in trigger && typeof trigger.project === "string"
       ? trigger.project
       : undefined;
-  const services = project === undefined ? undefined : automation.services?.[project];
-  const issues = services?.issues ?? null;
-  const pullRequests = services?.pullRequests ?? null;
-  const at = project === undefined ? {} : { project };
-  const issueTarget =
-    trigger?.type === "issueOpened" || trigger?.type === "issueChanged"
-      ? { issue: FROM_TRIGGER }
-      : {};
-  const pullRequestTarget =
-    trigger?.type === "pullRequestOpened" ? { pullRequest: FROM_TRIGGER } : {};
-  return [
-    {
-      key: "issue",
-      label: issues === null ? gt`Issues` : issueTrackerPresentation(issues).providerName,
-      detail: gt`Issues, comments`,
-      Icon: issues === null ? IssueGlyph.issue : issueTrackerPresentation(issues).Icon,
-      section: "apps",
-      make: (id) => ({
-        id,
-        title: "",
-        type: "issue",
-        action: "comment",
-        ...at,
-        ...issueTarget,
-      }),
-    },
-    {
-      key: "pullRequest",
-      label:
-        pullRequests === null
-          ? gt`Pull requests`
-          : issueTrackerPresentation(pullRequests).providerName,
-      detail: gt`Pull requests`,
-      Icon:
-        pullRequests === null
-          ? PullRequestGlyph.pullRequest
-          : issueTrackerPresentation(pullRequests).Icon,
-      section: "apps",
-      make: (id) => ({
-        id,
-        title: "",
-        type: "pullRequest",
-        action: "comment",
-        ...at,
-        ...pullRequestTarget,
-      }),
-    },
+  const onIssue = trigger?.type === "issueOpened" || trigger?.type === "issueChanged";
+  const projects = Object.entries(automation.services ?? {});
+  // The trigger's project first, so a new step acts where the automation already looks.
+  const projectFor = (kind: "issues" | "pullRequests", service: string) =>
+    (triggerProject !== undefined && automation.services?.[triggerProject]?.[kind] === service
+      ? triggerProject
+      : projects.find(([, services]) => services[kind] === service)?.[0]) ?? "";
+  const kinds = [
+    ...new Set(
+      projects.flatMap(([, services]) =>
+        [services.issues, services.pullRequests].flatMap((kind) => (kind === null ? [] : [kind])),
+      ),
+    ),
   ];
+  // One entry per connected service, with its logo; the project is chosen in the step's settings.
+  return kinds.map((service): StepChoice => {
+    const issues = projects.some(([, services]) => services.issues === service);
+    const pullRequests = projects.some(([, services]) => services.pullRequests === service);
+    const { providerName, Icon } = servicePresentation(service);
+    const asIssue = issues && (onIssue || !pullRequests);
+    return {
+      key: asIssue ? `issue-${service}` : `pullRequest-${service}`,
+      label: providerName,
+      detail:
+        issues && pullRequests
+          ? gt`Pull requests, issues`
+          : issues
+            ? gt`Issues, comments`
+            : gt`Pull requests`,
+      Icon,
+      section: "apps",
+      make: (id) =>
+        asIssue
+          ? {
+              id,
+              title: "",
+              type: "issue",
+              action: "comment",
+              project: projectFor("issues", service),
+              ...(onIssue ? { issue: FROM_TRIGGER } : {}),
+            }
+          : {
+              id,
+              title: "",
+              type: "pullRequest",
+              action: "comment",
+              project: projectFor("pullRequests", service),
+              ...(trigger?.type === "pullRequestOpened" ? { pullRequest: FROM_TRIGGER } : {}),
+            },
+    };
+  });
 }
 
 /** Undo and redo over the graphs it was, newest last. */
@@ -279,6 +281,25 @@ function Editor(props: {
     setError(null);
     setBusy(false);
   };
+  // A try runs what is turned on, for real: what it would write in a tracker is said first.
+  const tryIt = async () => {
+    const writes = (published.graph ?? graph).steps.flatMap((step) =>
+      (step.type === "issue" || step.type === "pullRequest") && (step.action ?? "read") !== "read"
+        ? [text.step(step)]
+        : [],
+    );
+    if (writes.length > 0) {
+      const confirmed = await (requestConfirmDialog(
+        [
+          gt`Try it for real?`,
+          gt`A try does what the automation does. It will really write:`,
+          ...writes.map((write) => `• ${write.name} (${write.line})`),
+        ].join("\n"),
+      ) ?? Promise.resolve(false));
+      if (!confirmed) return;
+    }
+    void runNow({ environmentId, input: { id } });
+  };
   const toggle = async () => {
     const result = await setEnabled({ environmentId, input: { id, enabled: !published.enabled } });
     if (result._tag !== "Success") return failed(result);
@@ -348,11 +369,7 @@ function Editor(props: {
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex items-center gap-2">
           {published.version === null ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void runNow({ environmentId, input: { id } })}
-            >
+            <Button variant="outline" size="sm" onClick={() => void tryIt()}>
               <PlayIcon />
               <T>Try</T>
             </Button>
@@ -456,6 +473,7 @@ function Editor(props: {
         {open === null ? null : (
           <AutomationStepPanel
             environmentId={environmentId}
+            services={automation.services}
             graph={graph}
             selected={open}
             title={selectedTitle}

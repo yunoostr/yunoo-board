@@ -358,6 +358,13 @@ export class WorkflowForge extends Context.Service<
         { readonly issues: string | null; readonly pullRequests: string | null },
         WorkflowForgeError
       >;
+      /** The services of every project that has one, by project. */
+      readonly allServices: Effect.Effect<
+        Readonly<
+          Record<string, { readonly issues: string | null; readonly pullRequests: string | null }>
+        >,
+        WorkflowForgeError
+      >;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
       readonly comment: (
         issue: IssueAddress,
@@ -443,6 +450,7 @@ export const unavailable = WorkflowForge.of({
     stateNames: missing("Issues"),
     labelNames: missing("Issues"),
     servicesOf: missing("Issues"),
+    allServices: Effect.fail(new WorkflowForgeError({ reason: "No Issues here." })),
     read: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
@@ -655,6 +663,28 @@ export const layer = Layer.effect(
       };
     });
 
+    const servicesOf = Effect.fn("WorkflowForge.issues.servicesOf")(function* (project: string) {
+      const projectId = yield* projectIdOf(project);
+      const issuesOn = yield* issues.projectScope(projectId).pipe(
+        Effect.map((scope): string | null => scope.tracker),
+        Effect.orElseSucceed(() => null),
+      );
+      const shell = yield* projects
+        .getShell(projectId)
+        .pipe(
+          Effect.mapError(
+            (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
+          ),
+        );
+      const known = Option.getOrNull(shell);
+      const pullRequestsOn =
+        known?.repositoryIdentity?.provider ??
+        (known === null || Option.isNone(repositoryIdentities)
+          ? null
+          : (yield* repositoryIdentities.value.resolve(known.workspaceRoot))?.provider);
+      return { issues: issuesOn, pullRequests: pullRequestsOn ?? null };
+    });
+
     return WorkflowForge.of({
       issues: {
         list: (query) => Effect.map(listIssuePage(query), (page) => page.entries),
@@ -689,26 +719,26 @@ export const layer = Layer.effect(
           }
           return candidates.states.map((state) => state.name);
         }),
-        servicesOf: Effect.fn("WorkflowForge.issues.servicesOf")(function* (project) {
-          const projectId = yield* projectIdOf(project);
-          const issuesOn = yield* issues.projectScope(projectId).pipe(
-            Effect.map((scope): string | null => scope.tracker),
-            Effect.orElseSucceed(() => null),
-          );
-          const shell = yield* projects
-            .getShell(projectId)
+        servicesOf,
+        allServices: Effect.gen(function* () {
+          const shells = yield* projects
+            .listShells()
             .pipe(
               Effect.mapError(
-                (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
+                (cause) => new WorkflowForgeError({ reason: "Could not read the projects", cause }),
               ),
             );
-          const known = Option.getOrNull(shell);
-          const pullRequestsOn =
-            known?.repositoryIdentity?.provider ??
-            (known === null || Option.isNone(repositoryIdentities)
-              ? null
-              : (yield* repositoryIdentities.value.resolve(known.workspaceRoot))?.provider);
-          return { issues: issuesOn, pullRequests: pullRequestsOn ?? null };
+          const found: Record<
+            string,
+            { readonly issues: string | null; readonly pullRequests: string | null }
+          > = {};
+          for (const shell of shells) {
+            const services = yield* servicesOf(shell.id).pipe(Effect.orElseSucceed(() => null));
+            if (services !== null && (services.issues !== null || services.pullRequests !== null)) {
+              found[shell.id] = services;
+            }
+          }
+          return found;
         }),
         labelNames: Effect.fn("WorkflowForge.issues.labelNames")(function* (project) {
           const failed = (cause: IssueError) =>

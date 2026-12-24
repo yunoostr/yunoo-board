@@ -842,8 +842,8 @@ export const Automation = Schema.Struct({
   /** The graph of `publishedVersion`, which is what runs. */
   published: Schema.NullOr(AutomationGraph),
   /**
-   * The services of the projects its draft names, by kind (`linear`, `github`), for their logos;
-   * a project the server cannot tell is left out.
+   * The services of the server's projects, and of those its draft names, by kind (`linear`,
+   * `github`): the apps it can use, and their logos. A project with none is left out.
    */
   services: Schema.optionalKey(
     Schema.Record(

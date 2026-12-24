@@ -405,11 +405,13 @@ const make = Effect.gen(function* () {
           ...graph.steps.map((step) => ("project" in step ? step.project : undefined)),
         ].flatMap((project) => (typeof project === "string" && project !== "" ? [project] : [])),
       );
+      // Every project's, so the editor offers each connected service; and those the draft names.
       const services: Record<
         string,
         { readonly issues: string | null; readonly pullRequests: string | null }
-      > = {};
+      > = { ...(yield* forge.value.issues.allServices.pipe(Effect.orElseSucceed(() => ({})))) };
       for (const project of named) {
+        if (project in services) continue;
         const found = yield* forge.value.issues
           .servicesOf(project)
           .pipe(Effect.orElseSucceed(() => null));
