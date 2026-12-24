@@ -548,6 +548,10 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
       if (detail.startsWith("asks ")) {
         return resolve(msg`${{ step: detail.slice(5) }} waits for your answer`);
       }
+      if (detail.startsWith("away ")) {
+        const [step = "", machine = ""] = detail.slice(5).split("\n");
+        return resolve(msg`${{ step }} waits for ${{ machine }} to be back online`);
+      }
       if (detail.startsWith("sleep ")) {
         return resolve(msg`Sleeping at ${{ step: detail.slice(6) }}`);
       }

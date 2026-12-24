@@ -40,6 +40,13 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
+- **A workflow step can go to a bot of the target.** `yunoo_thread_launch` reads `botId` only from a
+  linked environment's workflow, never from one of its agents. The thread is the bot's own: its
+  projects, model and protection, with the strictest of its permissions, the step's mode and the
+  link's access. A target without the `linkedBotThreads` capability would drop `botId`, so the step
+  is refused before anything is sent. While the target is off the step waits with no limit, that time
+  does not count toward its own, and the same idempotency key finds a launch whose reply was lost.
+  Stopping the run is asked for again until the target answers.
 - **Clients read linked threads as standard thread streams.**
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.

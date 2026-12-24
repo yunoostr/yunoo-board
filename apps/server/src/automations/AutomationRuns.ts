@@ -1,5 +1,6 @@
 import {
   BotId,
+  CommandId,
   type Automation,
   type AutomationAnswerInput,
   AutomationAnswerClosedError,
@@ -295,12 +296,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
   const bots = yield* Effect.serviceOption(Bots.Bots);
 
-  /** A bot step names a bot of this server, and a project the bot works in. */
+  /**
+   * A bot step names a bot of this server, and a project the bot works in. One of a linked
+   * machine is checked there, when the step runs.
+   */
   const botProblems = Effect.fn("AutomationRuns.botProblems")(function* (graph: AutomationGraph) {
     const problems: Array<AutomationProblem> = [];
     if (Option.isNone(bots)) return problems;
     for (const each of graph.steps) {
-      if (each.type !== "bot" || each.bot === undefined) continue;
+      if (each.type !== "bot" || each.bot === undefined || each.environment !== undefined) continue;
       const bot = yield* bots.value.get(BotId.make(each.bot)).pipe(Effect.option);
       if (Option.isNone(bot)) {
         problems.push({
@@ -1338,6 +1342,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     yield* inbox.forgetMade(
       DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
     );
+    yield* inbox
+      .waitingForMachines(DateTime.formatIso(now))
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("What waits for a machine that is off was not said", cause),
+        ),
+      );
     yield* watch(now);
     for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
@@ -1599,6 +1610,25 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         yield* workflows
           .cancel(row.runId, `${name} was deleted, so its job stopped.`)
           .pipe(Effect.ignore);
+      }
+      // Its jobs from linked machines: the run is there, and reads why its thread here stopped.
+      const active = yield* threads.value
+        .listProjectThreads({ includeSubagents: true })
+        .pipe(Effect.orElseSucceed(() => []));
+      for (const { id, projectId, lineage, settledAt } of active) {
+        if (lineage.workflowStep !== true || settledAt !== null) continue;
+        const shell = yield* threads.value
+          .getThreadShell(id)
+          .pipe(Effect.orElseSucceed(() => null));
+        if (shell?.botId !== botId || shell.linkOrigin === undefined) continue;
+        yield* threads.value
+          .interruptThread({
+            projectId,
+            threadId: id,
+            commandId: CommandId.make(`automation:bot-deleted:${id}`),
+            reason: `${name} was deleted, so its job stopped.`,
+          })
+          .pipe(Effect.ignoreCause({ log: true }));
       }
     }),
     answer: Effect.fn("AutomationRuns.answer")(function* (input, by) {

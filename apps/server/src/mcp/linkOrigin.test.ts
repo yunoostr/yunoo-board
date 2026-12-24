@@ -107,6 +107,7 @@ const layerLaunches = Layer.effect(
             worktreePath: null,
             ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
             ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
+            ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
             createdBy: input.createdBy,
             creationSource: input.creationSource,
           })
@@ -419,6 +420,48 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       // Reads are not fenced.
       const read = yield* call(laptop, "yunoo_thread_read", { threadId: users });
       assert.equal(read.isError, false);
+    }),
+  );
+
+  it.effect("stops the thread of a launch whose reply was lost, by that launch's own request", () =>
+    Effect.gen(function* () {
+      yield* launch(laptop, "A step's thread", { clientRequestId: "workflow:lost" });
+      const stop = (scope: McpInvocationContext.McpInvocationScope, launchRequestId: string) =>
+        call(scope, "yunoo_thread_interrupt", {
+          threadId: launchRequestId,
+          launchRequestId,
+          stop: true,
+        });
+      assert.equal((yield* stop(laptop, "workflow:lost")).isError, false);
+      // Never arrived there: nothing to stop.
+      assert.equal(failureCode(yield* stop(laptop, "workflow:unsent")), "thread_not_found");
+      // The request is the link's own: no other machine or client reaches the thread with it.
+      for (const scope of [desk, trusted, claudeCode]) {
+        assert.equal(failureCode(yield* stop(scope, "workflow:lost")), "thread_not_found");
+      }
+    }),
+  );
+
+  it.effect("tells only a linked machine how its workflow step's thread stands", () =>
+    Effect.gen(function* () {
+      const workflowRun = {
+        environmentId: "environment-laptop",
+        runId: "run-1",
+        workflow: "automation:sort",
+        step: "bot",
+      };
+      const threadId = yield* launch(laptop, "A step's thread", { workflowRun });
+      const waitedBy = (scope: McpInvocationContext.McpInvocationScope) =>
+        call(scope, "yunoo_thread_wait", { threadId, timeoutMs: 1 }).pipe(
+          Effect.map((result) => {
+            assert.equal(result.isError, false);
+            return result.structuredContent;
+          }),
+        );
+      assert.deepInclude(yield* waitedBy(laptop), {
+        workflowStep: { waitedMs: 0, waitingMs: null },
+      });
+      assert.notProperty(yield* waitedBy(claudeCode), "workflowStep");
     }),
   );
 

@@ -145,6 +145,9 @@ describe("the list of runs", () => {
     expect(told({ status: "waiting", detail: "asks review" })).toBe(
       "Needs you: review waits for your answer",
     );
+    expect(told({ status: "waiting", detail: "away review\nStudio Mac" })).toBe(
+      "Waiting: review waits for Studio Mac to be back online",
+    );
     expect(told({ status: "waiting", detail: "sleep night" })).toBe("Sleeping: Sleeping at night");
     expect(told({ status: "waiting", detail: "ci" })).toBe("Waiting: Waiting for ci");
     expect(told({ status: "waiting", detail: "approve" }, [question("a")])).toBe(

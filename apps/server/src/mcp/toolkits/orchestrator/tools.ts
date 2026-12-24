@@ -43,6 +43,7 @@ import {
   TrimmedNonEmptyString,
 } from "@yunoo/contracts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Digest from "effect/crypto/Digest";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
@@ -323,7 +324,7 @@ const ThreadInterruptTool = Tool.make("yunoo_thread_interrupt", {
   success: OrchestratorMcpThreadInterruptResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
-  dependencies,
+  dependencies: [...dependencies, Digest.Digest],
 })
   .annotate(Tool.Title, "Interrupt a yunoo thread")
   .annotate(Tool.Destructive, true);

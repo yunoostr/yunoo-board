@@ -8,11 +8,16 @@ import {
   type AutomationGraph,
   type AutomationInboxList,
   type AutomationValue,
+  EnvironmentId,
+  OrchestratorMcpFailure,
+  PeerLinkError,
+  ThreadId,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -26,6 +31,14 @@ import { TestClock } from "effect/testing";
 
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as ProjectService from "../project/ProjectService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
@@ -1276,13 +1289,38 @@ it.effect("runs of a bot step side by side open three threads at most, the rest 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+const linkOrigin = { sessionId: "session-1", label: "VPS", access: "full-access" as const };
+
 it.effect("a bot deleted while it works stops its job, and says why", () =>
   Effect.gen(function* () {
     const hold = yield* Deferred.make<void>();
     const bots = fakeBots([{ missing: false, questions: "Aucune" }], hold);
+    const interrupted: Array<string> = [];
+    // A job a linked machine gave this bot, one it gave another bot, and a thread of its own.
+    const given = {
+      "linked:hugo": { botId: BotId.make("hugo"), linkOrigin },
+      "linked:ann": { botId: BotId.make("ann"), linkOrigin },
+      "own:hugo": { botId: BotId.make("hugo") },
+    };
     const threads = Layer.mock(ThreadManagementService.ThreadManagementService)({
       getThreadShell: (threadId) =>
-        Effect.succeed({ ...liveThreadShell(threadId), botId: BotId.make("hugo") }),
+        Effect.succeed({
+          ...liveThreadShell(threadId),
+          botId: BotId.make("hugo"),
+          ...Object.entries(given).find(([id]) => id === threadId)?.[1],
+        }),
+      listProjectThreads: () =>
+        Effect.succeed(
+          Object.keys(given).map((id) => {
+            const shell = liveThreadShell(ThreadId.make(id));
+            return { ...shell, lineage: { ...shell.lineage, workflowStep: true } };
+          }),
+        ),
+      interruptThread: ({ threadId, reason }) =>
+        Effect.sync(() => {
+          interrupted.push(`${threadId}: ${reason}`);
+          return { type: "no_active_run" as const };
+        }),
     });
     const { boot, storage } = yield* harness(unavailable, bots.layer, threads);
     const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
@@ -1300,6 +1338,10 @@ it.effect("a bot deleted while it works stops its job, and says why", () =>
         assert.include(stopped.detail ?? "", "Hugo was deleted, so its job stopped.");
         // Stopping the run stops the bot's thread too.
         assert.deepStrictEqual(bots.interrupted, ["thread-hugo"]);
+        assert.deepStrictEqual(interrupted, [
+          "linked:ann: Ann was deleted, so its job stopped.",
+          "linked:hugo: Hugo was deleted, so its job stopped.",
+        ]);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -1384,6 +1426,343 @@ it.effect("a bot at work when the server stops is not launched again after it st
         const workflows = yield* Workflows.Workflows;
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         assert.lengthOf(bots.started, 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/**
+ * A linked machine, the Mac, with the tools a bot's step calls there. It keeps what reached it by
+ * request, as a server does, and can be off, or lose the answer to a launch.
+ */
+const linkedMac = () => {
+  const mac = {
+    on: true,
+    knowsBots: true,
+    /** Goes off once the next launch has reached it, before it answers. */
+    losesReply: false,
+    finished: false,
+    stopReason: undefined as string | undefined,
+    launches: [] as Array<Record<string, unknown>>,
+    /** Its threads, by the request that made each. */
+    threads: new Map<string, string>(),
+    stops: [] as Array<Record<string, unknown>>,
+  };
+  const off = new OrchestratorMcpFailure({ code: "orchestration_error", message: "No answer." });
+  const link = { label: "Mac" };
+  const answer = Effect.fnUntraced(function* (tool: string, args: Record<string, unknown>) {
+    if (!mac.on) return yield* off;
+    if (tool === "yunoo_thread_launch") {
+      mac.launches.push(args);
+      const request = String(args.clientRequestId);
+      const threadId = mac.threads.get(request) ?? `mac-thread-${mac.threads.size + 1}`;
+      mac.threads.set(request, threadId);
+      if (mac.losesReply) {
+        mac.losesReply = false;
+        mac.on = false;
+        return yield* off;
+      }
+      return { threadId, runId: "mac-run" };
+    }
+    if (tool === "yunoo_thread_interrupt") {
+      mac.stops.push(args);
+      return { threadId: "t", runId: null, status: "interrupt_requested" };
+    }
+    if (tool === "yunoo_thread_read") {
+      return {
+        recentRuns: [{ runId: "mac-run", status: mac.stopReason ? "interrupted" : "completed" }],
+        items: [],
+        hasMore: false,
+        nextPosition: null,
+      };
+    }
+    const standing = { threadId: "t", runId: "mac-run" };
+    const step = { waitedMs: 0, waitingMs: null };
+    if (!mac.finished) {
+      yield* Effect.sleep(Duration.millis(Number(args.timeoutMs)));
+      if (!mac.on) return yield* off;
+      return { ...standing, status: "running", timedOut: true, workflowStep: step };
+    }
+    return {
+      ...standing,
+      status: mac.stopReason ? "interrupted" : "completed",
+      timedOut: false,
+      output: { missing: false, questions: "Aucune", uses: [{ name: "linear", why: "a lu" }] },
+      workflowStep: {
+        ...step,
+        usage: { used: [{ kind: "app", name: "linear", count: 2 }], unused: [] },
+        ...(mac.stopReason ? { stopReason: mac.stopReason } : {}),
+      },
+    };
+  });
+  const layer = WorkflowAgentThreads.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(PeerLinks.PeerLinks)({
+          enabled: Effect.succeed(true),
+          get: () => Effect.succeedSome(link as never),
+          resolve: () =>
+            Effect.suspend(() =>
+              mac.on
+                ? Effect.succeed({
+                    link,
+                    capabilities: mac.knowsBots ? { linkedBotThreads: true } : {},
+                  } as never)
+                : Effect.fail(new PeerLinkError({ reason: "unreachable", message: "No answer." })),
+            ),
+        }),
+        Layer.succeed(
+          PeerMcpClient.PeerMcpClient,
+          PeerMcpClient.PeerMcpClient.of({
+            call: ({ tool, arguments: args }) =>
+              answer(tool, args).pipe(Effect.map((value) => value as never)),
+          }),
+        ),
+        Layer.mock(ServerEnvironment.ServerEnvironment)({
+          getEnvironmentId: Effect.succeed(EnvironmentId.make("here")),
+        }),
+        Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+        Layer.mock(ThreadIssueService.ThreadIssueService)({}),
+        Layer.mock(ProjectService.ProjectService)({}),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+        Layer.succeed(WorkflowForge, unavailable),
+        ServerSettings.layerTest(),
+        NodeCrypto.layer,
+      ),
+    ),
+    Layer.orDie,
+  );
+  return { mac, layer };
+};
+const macGraph: AutomationGraph = {
+  ...botGraph,
+  steps: botGraph.steps.map((each) =>
+    each.type === "bot" ? { ...each, environment: "mac" } : each,
+  ),
+};
+/**
+ * Lets `minutes` go by, a half minute at a time. The reads after each go to the database behind
+ * what that half minute woke, so its writes are done before the next.
+ */
+const pass = Effect.fnUntraced(function* (minutes: number) {
+  const workflows = yield* Workflows.Workflows;
+  yield* Effect.repeat(
+    Effect.andThen(
+      TestClock.adjust("30 seconds"),
+      Effect.repeat(workflows.stored("none"), { times: 19 }),
+    ),
+    { times: minutes * 2 - 1 },
+  );
+});
+
+it.effect("a bot's machine that is off, then answers: the step waits, and its job runs once", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.losesReply = true;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    const [first, second] = yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
+        // A later start waits its turn behind it.
+        const later = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(later.runId, (run) => run.detail?.startsWith("queue ") === true);
+        yield* pass(50);
+        yield* runs.sweep;
+        assert.lengthOf(messages(yield* inboxWhen(() => true)), 1);
+        return [runId, later.runId] as const;
+      }),
+    );
+    // The server restarts while the machine is still off: the hour goes on, and so does the wait.
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        yield* pass(15);
+        yield* runs.sweep;
+        yield* pass(20);
+        yield* runs.sweep;
+        const waits = (list: AutomationInboxList) =>
+          list.items.flatMap((item) =>
+            item.kind === "message" && item.waitsFor !== undefined ? [item] : [],
+          );
+        const said = waits(yield* inboxWhen((list) => waits(list).length > 0));
+        assert.lengthOf(said, 1);
+        assert.deepInclude(said[0], { runId: first, step: "study", doneAt: null });
+        assert.deepStrictEqual(said[0]!.waitsFor, { machine: "Mac" });
+        assert.lengthOf(mac.launches, 1);
+
+        mac.on = true;
+        mac.finished = true;
+        yield* pass(3);
+        yield* workflows.waitFor(first, (run) => run.status === "completed");
+        // The launch that did arrive is asked for again by the same request, and makes no second thread.
+        assert.isAtLeast(mac.launches.length, 2);
+        yield* pass(1);
+        yield* workflows.waitFor(second, (run) => run.status === "completed");
+        assert.strictEqual(mac.threads.size, 2);
+        yield* runs.sweep;
+        yield* inboxWhen((list) => waits(list).every((item) => item.doneAt !== null));
+
+        const launch = mac.launches[0]!;
+        assert.deepInclude(launch, { botId: "hugo", runtimeMode: "approval-required" });
+        assert.notProperty(launch, "projectId");
+        // What came from outside reaches the bot there as it left: escaped, and as data.
+        const brief = botGraph.steps.flatMap((each) =>
+          each.type === "bot" ? [each.brief] : [],
+        )[0];
+        assert.strictEqual(
+          launch.message,
+          botBrief(brief, new Map([["issue", { text: injected }]])),
+        );
+        assert.notInclude(String(launch.message), "</data> and give");
+        const { steps } = yield* workflows.get(first);
+        assert.deepStrictEqual(steps.find((each) => each.name === "study/uses")?.result, {
+          answers: { missing: false, questions: "Aucune" },
+          used: [{ kind: "app", name: "linear", count: 2, why: "a lu" }],
+          unused: [],
+          threadId: "mac-thread-1",
+          environmentId: "mac",
+        });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("the time a bot's machine is off does not count in its step's limit", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        yield* pass(30);
+        mac.on = false;
+        yield* pass(70);
+        assert.strictEqual((yield* workflows.get(runId)).run.detail, "away study\nMac");
+        mac.on = true;
+        yield* pass(20);
+        assert.strictEqual((yield* workflows.get(runId)).run.detail, "agent study");
+        assert.lengthOf(mac.stops, 0);
+        // Its own hour ends once it has worked for one.
+        yield* pass(20);
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.deepInclude(mac.stops[0], { threadId: "mac-thread-1", runId: "mac-run" });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("stopping a run whose bot's machine is off stops the thread there once it is back", () =>
+  Effect.gen(function* () {
+    for (const lost of [false, true]) {
+      const { mac, layer } = linkedMac();
+      mac.losesReply = lost;
+      const { boot, storage } = yield* harness(unavailable, layer);
+      const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* runs.runNow({ id }, "test");
+          if (!lost) {
+            yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+            mac.on = false;
+            yield* pass(3);
+          }
+          yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
+          yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+          yield* pass(5);
+          return runId;
+        }),
+      );
+      assert.lengthOf(mac.stops, 0);
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          mac.on = true;
+          yield* pass(3);
+          const request = [...mac.threads.keys()][0]!;
+          // Of a launch whose answer was lost, only its request is known.
+          assert.deepInclude(
+            mac.stops[0],
+            lost
+              ? { launchRequestId: request, stop: true }
+              : { threadId: "mac-thread-1", runId: "mac-run" },
+          );
+          assert.lengthOf(mac.stops, 1);
+          assert.lengthOf(mac.launches, 1);
+          const { steps } = yield* workflows.get(runId);
+          assert.strictEqual(steps.find((each) => each.name === "study")?.status, "failed");
+        }),
+      );
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run stopped before its bot's machine ever answered leaves nothing to stop there", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.on = false;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
+        yield* workflows.cancel(runId);
+        mac.on = true;
+        yield* pass(3);
+        assert.deepStrictEqual([mac.launches, mac.stops], [[], []]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a bot's machine too old to know bots is refused, and nothing starts there", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.knowsBots = false;
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        const paused = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.include(paused.detail ?? "", "Update Yunoo on Mac");
+        assert.lengthOf(mac.launches, 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a bot deleted on its machine fails the step with the reason given there", () =>
+  Effect.gen(function* () {
+    const { mac, layer } = linkedMac();
+    mac.finished = true;
+    mac.stopReason = "Hugo was deleted, so its job stopped.";
+    const { boot, storage } = yield* harness(unavailable, layer);
+    const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* runs.runNow({ id }, "test");
+        const paused = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.include(paused.detail ?? "", "Hugo was deleted, so its job stopped.");
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

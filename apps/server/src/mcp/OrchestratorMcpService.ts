@@ -156,6 +156,7 @@ import {
 } from "./threadAccess.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
+import { makeUsesOf, waitedFor } from "../workflows/WorkflowAgentThreads.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 
@@ -1487,6 +1488,7 @@ const make = Effect.gen(function* () {
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
   // Optional like in ScheduledTaskService: without bots on this server, a bot is named by its id.
   const bots = yield* Effect.serviceOption(Bots.Bots);
+  const usesOf = yield* makeUsesOf;
   // Required, so a change in the wiring cannot let new threads leave their chain unnoticed.
   const botMail = yield* BotMail.BotMail;
 
@@ -1696,6 +1698,40 @@ const make = Effect.gen(function* () {
         : yield* loadTargetThread(scope, threadId);
     return { ...caller, target } as const;
   });
+
+  /** What the linked environment that runs this thread's workflow reads of it, never its contents. */
+  const workflowStepOf = Effect.fn("OrchestratorMcpService.workflowStepOf")(
+    function* (
+      thread: OrchestrationV2ThreadProjection["thread"],
+      waited: ThreadManagementService.ThreadManagementWaitResult,
+    ) {
+      const { runtimeRequests, turnItems } = yield* threadManagement.getThreadRecords(
+        thread.id,
+        ["runtimeRequests", "turnItems"],
+        { turnItemTypes: ["run_interrupt_request"] },
+      );
+      const now = yield* Clock.currentTimeMillis;
+      const { waitedMs, waitingSince } = waitedFor(runtimeRequests, 0, now);
+      const stop = waited.timedOut
+        ? undefined
+        : turnItems.findLast(
+            (item) => item.type === "run_interrupt_request" && item.runId === waited.run?.id,
+          );
+      return {
+        waitedMs,
+        waitingMs: waitingSince === null ? null : now - waitingSince,
+        ...(waited.timedOut || thread.botId === undefined
+          ? {}
+          : { usage: yield* usesOf(thread.id, thread.botId) }),
+        ...(stop?.type === "run_interrupt_request" && stop.message.trim() !== ""
+          ? { stopReason: stop.message }
+          : {}),
+      };
+    },
+    Effect.mapError(() =>
+      failure("orchestration_error", "What this workflow step's thread did could not be read."),
+    ),
+  );
 
   /** Cross-thread writes require a live caller run; stale session credentials cannot authorize them. */
   const assertLiveCallerForOtherThread = (
@@ -4276,11 +4312,16 @@ const make = Effect.gen(function* () {
         !childRequests.some(
           (request) => request.status === "pending" && request.responseCapability.type === "live",
         );
+      const workflowStep =
+        scope.client?.linked === true && target.thread.workflowRun !== undefined
+          ? yield* workflowStepOf(target.thread, result)
+          : undefined;
       return {
         threadId: input.threadId,
         runId: result.run?.id ?? null,
         status,
         timedOut: result.timedOut,
+        ...(workflowStep === undefined ? {} : { workflowStep }),
         ...(wakesCaller ? { next: ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } : {}),
         ...(result.resultRun === undefined
           ? {}
@@ -4373,6 +4414,12 @@ const make = Effect.gen(function* () {
           }),
           threadId: input.threadId,
           ...(input.runId === undefined ? {} : { runId: input.runId }),
+          // A workflow knows only the run it started, not the one a restart here carried it on in.
+          ...(input.runId !== undefined &&
+          scope.client?.linked === true &&
+          target.thread.workflowRun !== undefined
+            ? { followRestart: true }
+            : {}),
           reason: agentStopReason(input.reason),
         })
         .pipe(

@@ -1,5 +1,6 @@
 import { McpAttachmentInput } from "../attachment/input.ts";
 import {
+  BotId,
   clampedPositiveInt,
   NonNegativeInt,
   ModelSelection,
@@ -173,6 +174,8 @@ const ThreadLaunchTool = Tool.make("yunoo_thread_launch", {
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    /** Set by a linked environment for a step it gives to a bot of this one; ignored otherwise. */
+    botId: Schema.optional(BotId),
   }),
   success: Schema.Struct({
     threadId: ThreadId,

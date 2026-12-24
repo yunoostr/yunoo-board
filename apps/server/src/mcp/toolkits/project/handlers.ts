@@ -1,5 +1,4 @@
 import {
-  CommandId,
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
@@ -13,13 +12,13 @@ import {
   YUNOO_PROJECT_FILE_NAME,
 } from "@yunoo/contracts";
 import type { Tool } from "effect/ai";
-import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
-import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as BotMail from "../../../bots/BotMail.ts";
+import * as Bots from "../../../bots/Bots.ts";
+import { botModelSelection } from "../../../bots/botTask.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -47,6 +46,7 @@ import {
   providerOptionDescriptors,
   refuseAgentModePick,
   resolveRuntimeMode,
+  runtimeModeRank,
 } from "../../delegatedTaskModes.ts";
 import {
   asksForMainCheckout,
@@ -61,6 +61,7 @@ import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
+  launchCommandId,
   loadCaller,
   newCommandId,
   readCaller,
@@ -156,18 +157,6 @@ const projectFileThreadEnvMode = Effect.fn("mcp.projectFileThreadEnvMode")(funct
   ).value;
 });
 
-/** A fixed-length id, so a long key fits in the scratch folder name derived from it. */
-const launchCommandId = Effect.fn("mcp.launchCommandId")(function* (
-  namespace: string,
-  key: string,
-) {
-  const crypto = yield* Digest.Digest;
-  // @effect-diagnostics-next-line globalJsonInEffect:off - a JSON pair keeps the caller apart from the key.
-  const bytes = new TextEncoder().encode(JSON.stringify([namespace, key]));
-  const digest = yield* crypto.digest(Digest.sha256, bytes).pipe(Effect.mapError(unavailable));
-  return CommandId.make(`mcp:launch:${Hex.encode(digest)}`);
-});
-
 const access = Effect.gen(function* () {
   yield* readCaller();
   return yield* Project.ProjectService;
@@ -197,8 +186,43 @@ const withSavedProjectSettingsAfterCreate = withSavedProjectSettings.pipe(
   Effect.orElseSucceed(() => (project: ProjectRecord) => project),
 );
 
+type LaunchInput = Tool.Parameters<typeof ProjectToolkit.tools.yunoo_thread_launch>;
+
+const refusedJob = (message: string) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message });
+
+/** The bot here a linked machine gives a step of its workflow to; undefined for any other launch. */
+const botGivenJob = Effect.fn("mcp.botGivenJob")(function* (
+  scope: McpInvocationContext.McpInvocationScope,
+  input: LaunchInput,
+) {
+  if (input.botId === undefined || scope.client?.linked !== true) return undefined;
+  if (scope.client.senderThread !== undefined)
+    return yield* new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message:
+        "An agent of a linked environment cannot start a bot's thread; only a workflow step there can. No thread was created.",
+    });
+  const { botId } = input;
+  const bots = yield* Effect.serviceOption(Bots.Bots);
+  if (Option.isNone(bots)) return yield* refusedJob("Bots are not available on this server.");
+  return yield* bots.value
+    .get(botId)
+    .pipe(
+      Effect.mapError((error) =>
+        refusedJob(
+          error._tag === "BotNotFoundError"
+            ? `Bot ${botId} no longer exists there.`
+            : `Bot ${botId} could not be read there.`,
+        ),
+      ),
+    );
+});
+
 const launchesThread = McpToolAccess.startsThreads(
-  (input: Tool.Parameters<typeof ProjectToolkit.tools.yunoo_thread_launch>) => input,
+  // A bot's job is narrowed to the caller's modes below, not refused above them.
+  (input: LaunchInput) =>
+    input.botId === undefined ? input : { interactionMode: input.interactionMode },
   (input, { runtimeMode, interactionMode, linkOrigin }) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
@@ -245,6 +269,11 @@ const launchesThread = McpToolAccess.startsThreads(
           message:
             "scratch:true picks its own project and folder; omit projectId and workspaceStrategy.",
         });
+      const bot = yield* botGivenJob(scope, input);
+      const launched =
+        input.clientRequestId === undefined
+          ? null
+          : yield* context.threads.getThreadShell(threadId).pipe(Effect.mapError(unavailable));
       const projectId =
         input.scratch === true
           ? (yield* ManagedProjectFolders.ManagedProjectFolders.pipe(
@@ -257,14 +286,18 @@ const launchesThread = McpToolAccess.startsThreads(
                   }),
               ),
             )).projectId
-          : yield* resolveProjectId(context, input.projectId);
+          : yield* resolveProjectId(
+              context,
+              input.projectId ?? (bot && (launched?.projectId ?? bot.projects[0])),
+            );
+      // Only in its own projects: a machine linked to this one cannot send it elsewhere.
+      if (bot !== undefined && !Bots.worksIn(bot, projectId))
+        return yield* refusedJob(
+          `${bot.name} does not work in this project. Add it to ${bot.name}'s projects, or pick one of them.`,
+        );
       // A retry of an accepted launch replays it: it keeps the model it started
       // with and skips the checks only a new launch needs, which the project
       // may no longer pass, such as a base branch deleted since.
-      const launched =
-        input.clientRequestId === undefined
-          ? null
-          : yield* context.threads.getThreadShell(threadId).pipe(Effect.mapError(unavailable));
       const launchedModel =
         launched === null || launched.deletedAt !== null ? undefined : launched.modelSelection;
       const replaying = launchedModel !== undefined;
@@ -380,8 +413,9 @@ const launchesThread = McpToolAccess.startsThreads(
           ? (yield* context.threads.getThreadShell(caller.id).pipe(Effect.mapError(unavailable)))
               ?.botId
           : undefined;
+      const worker = bot?.id ?? callerBotId;
       if (
-        callerBotId !== undefined &&
+        worker !== undefined &&
         project !== undefined &&
         workspaceStrategy?.type === "existing_worktree"
       ) {
@@ -422,7 +456,7 @@ const launchesThread = McpToolAccess.startsThreads(
             ? { botId: scope.client.senderBotId, linkSessionId: scope.client.sessionId }
             : undefined;
       const botWorktree =
-        project !== undefined && asksForMainCheckout(callerBotId, workspaceStrategy)
+        project !== undefined && asksForMainCheckout(worker, workspaceStrategy)
           ? yield* botWorktreeStrategy(project)
           : undefined;
       // An outside caller that names no workspace follows the new-threads-in-a-worktree
@@ -459,8 +493,9 @@ const launchesThread = McpToolAccess.startsThreads(
       // project's effective defaults, as the composer does. Its mode stays
       // within the ceiling it was approved with.
       const projectDefaults = caller === undefined ? projectSettings : undefined;
-      const modelSelection =
+      let modelSelection =
         launchedModel ??
+        bot?.model ??
         validatedModelSelection ??
         caller?.modelSelection ??
         (projectDefaults
@@ -488,13 +523,25 @@ const launchesThread = McpToolAccess.startsThreads(
               Effect.orElseSucceed(() => runtimeMode),
             )
           : runtimeMode;
+      // The strictest of the caller's access, what the step allows, and the bot's own permissions.
+      if (bot !== undefined)
+        startedRuntimeMode = [
+          runtimeMode,
+          input.runtimeMode ?? runtimeMode,
+          bot.permissions,
+        ].reduce((least, mode) => (runtimeModeRank(mode) < runtimeModeRank(least) ? mode : least));
       if (!replaying) {
         const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
-        startedRuntimeMode = yield* resolveRuntimeMode(startedRuntimeMode, input.runtimeMode, {
+        if (bot !== undefined)
+          modelSelection = yield* botModelSelection(bot, modelSelection, providers).pipe(
+            Effect.mapError((error) => refusedJob(error.message)),
+          );
+        const asked = bot === undefined ? input.runtimeMode : undefined;
+        const { instanceId } = modelSelection;
+        startedRuntimeMode = yield* resolveRuntimeMode(startedRuntimeMode, asked, {
           modelSelection,
-          supportedRuntimeModes: providers.find(
-            (provider) => provider.instanceId === modelSelection.instanceId,
-          )?.supportedRuntimeModes,
+          supportedRuntimeModes: providers.find((provider) => provider.instanceId === instanceId)
+            ?.supportedRuntimeModes,
         });
       }
       // Before the launch, so a failure leaves no thread behind and a retry with the same key writes it.
@@ -528,9 +575,9 @@ const launchesThread = McpToolAccess.startsThreads(
                 ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
               },
             }),
-        ...(callerBotId === undefined ? {} : { botId: callerBotId }),
+        ...(worker === undefined ? {} : { botId: worker }),
         // Any other thread opened from a bot's work keeps that bot's automation limits.
-        ...(callerBotId !== undefined || originBot === undefined ? {} : { originBot }),
+        ...(worker !== undefined || originBot === undefined ? {} : { originBot }),
         createdBy: "agent",
         creationSource: "mcp",
         ...(linkOrigin === undefined ? {} : { linkOrigin }),
@@ -566,6 +613,20 @@ const launchesThread = McpToolAccess.startsThreads(
       );
       const thread = result.projection.thread;
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
+      // Deleted while its thread started: the deletion stopped the threads it saw, not this one.
+      if (bot !== undefined && Option.isNone(yield* Effect.option(botGivenJob(scope, input)))) {
+        const reason = `${bot.name} was deleted, so its job stopped.`;
+        yield* context.threads
+          .interruptThread({
+            projectId,
+            threadId: thread.id,
+            commandId: yield* newCommandId(),
+            reason,
+            ...(run === undefined ? {} : { runId: run.id, followRestart: true }),
+          })
+          .pipe(Effect.ignoreCause({ log: true }));
+        return yield* refusedJob(reason);
+      }
       // A retry leaves the thread's group to the user. One that raced the first call only
       // shows as resumed.
       if (caller !== undefined && !replaying && !result.resumed)

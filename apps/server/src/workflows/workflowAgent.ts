@@ -26,6 +26,7 @@ import {
   type AgentModel,
   AgentResult,
   AgentTurn,
+  type WorkflowAgentError,
   WorkflowAgents,
 } from "./WorkflowAgents.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
@@ -70,7 +71,13 @@ export interface AgentOptions<A, I> extends AgentLaunch {
 }
 
 type Attempt<A> =
-  | { readonly outcome: "done"; readonly value: A; readonly thread: AgentThread }
+  | {
+      readonly outcome: "done";
+      readonly value: A;
+      readonly thread: AgentThread;
+      /** What a bot on a linked machine used, as that machine counted it. */
+      readonly usage?: AgentResult["usage"];
+    }
   | { readonly outcome: "failed"; readonly reason: string; readonly thread?: AgentThread };
 
 const AGENT_OPTIONS = [
@@ -135,15 +142,21 @@ const UNANSWERED_MS = 24 * 60 * 60_000;
 
 /**
  * The turn's result, or its thread stopped when the step's time is up. Time spent waiting for a
- * person's answer does not count, and `onAsking` hears when that wait starts and ends.
+ * person's answer does not count, and `onAsking` hears when that wait starts and ends. Nor does
+ * the time a bot's machine is off. A turn that is `away` ends once its machine answers again.
  */
 export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
   { agent: watch }: TurnWatch,
   onAsking: (asking: boolean) => Effect.Effect<void> = () => Effect.void,
+  /**
+   * Hears at each check whether the machine of a bot's turn is off, by its name, and says how long
+   * it has been in all since the step started.
+   */
+  onAway: (machine: string | undefined) => Effect.Effect<number> = () => Effect.succeed(0),
 ): Effect.fn.Return<TurnEnd, never, WorkflowAgents> {
   const agents = yield* WorkflowAgents;
   const { turn, startedAt } = watch;
-  const threadOf = { threadId: turn.threadId, environment: turn.environment };
+  const threadOf = { threadId: turn.threadId, environment: turn.environment, bot: turn.bot };
   const resultOf = (quiet: number | undefined) =>
     agents
       .result(turn, { quiet: quiet === undefined ? undefined : Duration.millis(quiet) })
@@ -155,15 +168,32 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
             ),
       );
   const settled = Effect.gen(function* () {
+    if (turn.away !== undefined) {
+      let machine: string | undefined = turn.away;
+      while (machine !== undefined) {
+        yield* onAway(machine);
+        yield* Effect.sleep(Duration.millis(ASK_CHECK_MS));
+        machine = yield* agents.asked(threadOf, 0).pipe(
+          Effect.map((asked) => asked.away),
+          // It answers, if only to refuse: starting again says what is wrong.
+          Effect.orElseSucceed(() => undefined),
+        );
+      }
+      yield* onAway(undefined);
+      return { ending: "completed" as const, detail: "", reply: "" };
+    }
     if (startedAt === undefined) return yield* resultOf(watch.quietMs);
     const timeoutMs = watch.timeoutMs ?? Number.POSITIVE_INFINITY;
     let asking = false;
+    let last: Effect.Success<ReturnType<typeof agents.asked>> = { waitedMs: 0, waitingSince: null };
     // How the time ran out: the step's limit, or a question nobody answered for a day.
     const timeUp = Effect.gen(function* () {
       while (true) {
         const asked = yield* agents
           .asked(threadOf, startedAt)
-          .pipe(Effect.orElseSucceed(() => ({ waitedMs: 0, waitingSince: null })));
+          .pipe(Effect.orElseSucceed(() => ({ ...last, away: undefined })));
+        if (asked.away === undefined) last = asked;
+        const awayMs = turn.bot === undefined ? 0 : yield* onAway(asked.away);
         const waiting = asked.waitingSince !== null;
         if (waiting !== asking) {
           asking = waiting;
@@ -173,9 +203,10 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
         if (asked.waitingSince !== null && now - asked.waitingSince >= UNANSWERED_MS) {
           return "unanswered" as const;
         }
-        const left = startedAt + timeoutMs + asked.waitedMs - now;
-        if (!waiting && left <= 0) return "late" as const;
-        yield* Effect.sleep(Duration.millis(waiting ? ASK_CHECK_MS : Math.min(left, ASK_CHECK_MS)));
+        const left = startedAt + timeoutMs + asked.waitedMs + awayMs - now;
+        const held = waiting || asked.away !== undefined;
+        if (!held && left <= 0) return "late" as const;
+        yield* Effect.sleep(Duration.millis(held ? ASK_CHECK_MS : Math.min(left, ASK_CHECK_MS)));
       }
     });
     const result = yield* Effect.raceFirst(
@@ -298,21 +329,28 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         environment: thread === undefined ? options.environment : thread.environment,
         thread: thread?.threadId,
         issue: options.issue,
-        bot: thread === undefined ? options.bot : undefined,
+        bot: options.bot,
       })
       .pipe(
         Effect.provideContext(touches),
         Effect.tap((turn) =>
-          run.store.stepThread(
-            run.runId,
-            name,
-            turn.threadId,
-            turn.environment ?? null,
-            turn.turnId,
-          ),
+          // Nothing was sent to a machine that was off already: there is nothing to stop there.
+          turn.away !== undefined && turn.turnId === ""
+            ? Effect.void
+            : run.store.stepThread(
+                run.runId,
+                name,
+                turn.threadId === "" ? null : turn.threadId,
+                turn.environment ?? null,
+                // A message whose answer never came may run as any turn of its thread.
+                turn.away !== undefined && turn.threadId !== "" ? null : turn.turnId,
+              ),
         ),
+        // Its time counts from a turn that started, not from one its machine was off for.
         Effect.flatMap((turn) =>
-          Effect.map(Clock.currentTimeMillis, (startedAt): AgentTurn => ({ ...turn, startedAt })),
+          Effect.map(Clock.currentTimeMillis, (now): AgentTurn =>
+            turn.away === undefined ? { ...turn, startedAt: now } : turn,
+          ),
         ),
         // No machine, no project, no link: for a step that takes failure as an answer, that is one.
         onFailure === "pause"
@@ -328,8 +366,8 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
   const ended = Effect.fn("workflow.agent.ended")(function* (
     turn: AgentTurn,
     startedAt: number | undefined,
-    round: number,
-    correction: number,
+    /** What the wait for it is journaled under. */
+    first: string,
   ) {
     const watch = WorkflowStore.jsonText(
       yield* encodeWatch({
@@ -344,7 +382,6 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         },
       }).pipe(Effect.orDie),
     );
-    const first = `agent/${name}/${round}/result/${correction}`;
     for (let lost = 0; ; lost++) {
       const at = lost === 0 ? first : `${first}/again/${lost}`;
       const wake = wakeOf(at);
@@ -389,6 +426,22 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       );
     }
   });
+  /**
+   * Starts a turn. While its bot's machine is off the run waits, and the same start is asked for
+   * once it is back: it carries the same key, so one that did arrive is not made twice.
+   */
+  const started = Effect.fn("workflow.agent.started")(function* (
+    action: string,
+    startedAt: number | undefined,
+    begin: Effect.Effect<AgentTurn, WorkflowAgentError>,
+  ) {
+    let turn = yield* journaled(run, name, action, AgentTurn, begin);
+    for (let waits = 0; turn.away !== undefined; waits++) {
+      yield* ended(turn, startedAt, `${action}/away/${waits}`);
+      turn = yield* journaled(run, name, `${action}/again/${waits}`, AgentTurn, begin);
+    }
+    return turn;
+  });
   const done = (round: number, produced: Schema.Json, said?: string) =>
     journaled(
       run,
@@ -406,11 +459,9 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     );
 
   for (let round = 0; ; round++) {
-    let turn = yield* journaled(
-      run,
-      name,
+    let turn = yield* started(
       `agent/${name}/${round}/start`,
-      AgentTurn,
+      undefined,
       Effect.andThen(
         run.store.stepStarted(run.runId, name, "agent"),
         start(`${round}`, options.brief, options.thread),
@@ -422,7 +473,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     let stopped = false;
     let died = false;
     for (let correction = 0; turn.failed === undefined; correction++) {
-      const result = yield* ended(turn, startedAt, round, correction);
+      const result = yield* ended(turn, startedAt, `agent/${name}/${round}/result/${correction}`);
       if (result.ending !== "completed") {
         stopped = result.ending === "stopped";
         died = result.ending === "failed";
@@ -431,7 +482,12 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
       }
       if (decodeOutput === undefined) {
         yield* done(round, result.reply);
-        return { outcome: "done", value: result.reply as A, thread: threadOf(turn) };
+        return {
+          outcome: "done",
+          value: result.reply as A,
+          thread: threadOf(turn),
+          usage: result.usage,
+        };
       }
       // What the submitted result got wrong; undefined when nothing was submitted.
       let misfit: string | undefined;
@@ -439,7 +495,12 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         const decoded = yield* Effect.result(decodeOutput(result.output));
         if (Result.isSuccess(decoded)) {
           yield* done(round, result.output, result.reply);
-          return { outcome: "done", value: decoded.success, thread: threadOf(turn) };
+          return {
+            outcome: "done",
+            value: decoded.success,
+            thread: threadOf(turn),
+            usage: result.usage,
+          };
         }
         misfit = text(decoded.failure);
       }
@@ -449,11 +510,9 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           : `the agent's result did not fit: ${misfit}`;
       if (correction >= CORRECTIONS) break;
       // Back to the same thread: it has the context and only owes the result.
-      const corrected = yield* journaled(
-        run,
-        name,
+      const corrected = yield* started(
         `agent/${name}/${round}/correct/${correction}`,
-        AgentTurn,
+        startedAt,
         start(
           `${round}/correct/${correction}`,
           misfit === undefined
@@ -529,10 +588,14 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
 const orPause = <A = string, I = string>(
   name: string,
   options: AgentOptions<A, I>,
-): Effect.Effect<{ readonly value: A; readonly thread: AgentThread }, never, InRun> =>
+): Effect.Effect<
+  { readonly value: A; readonly thread: AgentThread; readonly usage?: AgentResult["usage"] },
+  never,
+  InRun
+> =>
   Effect.flatMap(Effect.orDie(attempt(name, options, "pause")), (result) =>
     result.outcome === "done"
-      ? Effect.succeed({ value: result.value, thread: result.thread })
+      ? Effect.succeed({ value: result.value, thread: result.thread, usage: result.usage })
       : // `pause` never returns a failure: the step fails first, which pauses the run.
         Effect.die(new Error(`Agent step ${name} failed without pausing: ${result.reason}`)),
   );

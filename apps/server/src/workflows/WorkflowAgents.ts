@@ -1,8 +1,9 @@
-import type {
-  ModelSelection,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  ProviderInteractionMode,
-  RuntimeMode,
+import {
+  type ModelSelection,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  OrchestratorMcpBotUsage,
+  type ProviderInteractionMode,
+  type RuntimeMode,
 } from "@yunoo/contracts";
 import { isWindowsDrivePath } from "@yunoo/shared/path";
 import * as Context from "effect/Context";
@@ -43,6 +44,13 @@ export const AgentTurn = Schema.Struct({
   environment: Schema.optional(Schema.String),
   /** When the step's first turn started, which its time limit counts from. */
   startedAt: Schema.optional(Schema.Number),
+  /** The bot whose task the thread is, on the linked machine it lives on. */
+  bot: Schema.optional(Schema.String),
+  /**
+   * The name of the bot's machine, which is off: no turn is known to have started, and the start is
+   * asked for again once it answers. `turnId` then names a start sent whose answer never came.
+   */
+  away: Schema.optional(Schema.String),
   /** Why no turn was started, for a step that takes that as an answer. The ids are then empty. */
   failed: Schema.optional(Schema.String),
 });
@@ -58,6 +66,8 @@ export const AgentResult = Schema.Struct({
   reply: Schema.String,
   /** What the agent submitted against the output schema, when it did. */
   output: Schema.optional(Schema.Json),
+  /** What a bot on a linked machine used, as that machine counted it. */
+  usage: Schema.optional(OrchestratorMcpBotUsage),
 });
 export type AgentResult = typeof AgentResult.Type;
 
@@ -70,16 +80,6 @@ export const launchOnContinue = new WorkflowAgentError({
 /** A project named by its folder instead of its id. */
 export const isProjectPath = (project: string) =>
   project.startsWith("/") || isWindowsDrivePath(project);
-
-/** What a bot's thread used, counted from the thread, and what it did not use. */
-export interface AgentUsage {
-  readonly used: ReadonlyArray<{
-    readonly kind: "app" | "skill";
-    readonly name: string;
-    readonly count: number;
-  }>;
-  readonly unused: ReadonlyArray<{ readonly kind: "app" | "skill"; readonly name: string }>;
-}
 
 /** Where agent steps run. The server implements it with threads; tests stand in for it. */
 export class WorkflowAgents extends Context.Service<
@@ -106,7 +106,7 @@ export class WorkflowAgents extends Context.Service<
       readonly launch?: AgentLaunch | undefined;
       /**
        * The bot whose task a new thread is: its model, effort and permissions, read at each start;
-       * `launch.runtimeMode` can only narrow them.
+       * `launch.runtimeMode` can only narrow them. With `thread`, that thread's bot.
        */
       readonly bot?: string | undefined;
     }) => Effect.Effect<AgentTurn, WorkflowAgentError>;
@@ -117,17 +117,26 @@ export class WorkflowAgents extends Context.Service<
     readonly uses: (
       thread: { readonly threadId: string; readonly environment?: string | undefined },
       bot: string,
-    ) => Effect.Effect<AgentUsage, WorkflowAgentError>;
+    ) => Effect.Effect<OrchestratorMcpBotUsage, WorkflowAgentError>;
     /**
      * How long the thread has waited for a person since `since` (epoch milliseconds), for an
      * approval or an answer, two asked together counting once; and since when it has waited
-     * without a break, while it still does.
+     * without a break, while it still does. `away` names the thread's machine when it is off and
+     * the thread is a bot's: its step waits for the machine.
      */
     readonly asked: (
-      thread: { readonly threadId: string; readonly environment?: string | undefined },
+      thread: {
+        readonly threadId: string;
+        readonly environment?: string | undefined;
+        readonly bot?: string | undefined;
+      },
       since: number,
     ) => Effect.Effect<
-      { readonly waitedMs: number; readonly waitingSince: number | null },
+      {
+        readonly waitedMs: number;
+        readonly waitingSince: number | null;
+        readonly away?: string | undefined;
+      },
       WorkflowAgentError
     >;
     /**

@@ -617,6 +617,14 @@ export const OrchestratorMcpThreadWaitInput = Schema.Struct({
 });
 export type OrchestratorMcpThreadWaitInput = typeof OrchestratorMcpThreadWaitInput.Type;
 
+const BotTool = { kind: Schema.Literals(["app", "skill"]), name: Schema.String };
+/** The apps and skills a bot's thread used, counted from the thread, and those it did not use. */
+export const OrchestratorMcpBotUsage = Schema.Struct({
+  used: Schema.Array(Schema.Struct({ ...BotTool, count: NonNegativeInt })),
+  unused: Schema.Array(Schema.Struct(BotTool)),
+});
+export type OrchestratorMcpBotUsage = typeof OrchestratorMcpBotUsage.Type;
+
 export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
@@ -627,6 +635,18 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   resultRun: Schema.optional(Schema.Struct({ runId: RunId, status: OrchestrationV2RunStatus })),
   /** What the run returned against the `outputSchema` it was sent with. Absent until submitted. */
   output: Schema.optional(Schema.Json),
+  /** For the linked environment whose workflow step the thread is: durations, names and counts. */
+  workflowStep: Schema.optional(
+    Schema.Struct({
+      /** How long the thread has waited for a person, in all and without a break until now. */
+      waitedMs: Schema.Number,
+      waitingMs: Schema.NullOr(Schema.Number),
+      /** Once the run ended: what the thread's bot used, and what it had and did not. */
+      usage: Schema.optional(OrchestratorMcpBotUsage),
+      /** Why the run was stopped, when whoever stopped it said. */
+      stopReason: Schema.optional(Schema.String),
+    }),
+  ),
 });
 export type OrchestratorMcpThreadWaitResult = typeof OrchestratorMcpThreadWaitResult.Type;
 
@@ -641,6 +661,11 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
    * watches and stop every task it delegated. `runId` is then not used.
    */
   stop: Schema.optional(Schema.Boolean),
+  /**
+   * Set by a linked environment that lost the reply to its launch: the thread is the one that
+   * launch's `clientRequestId` made, whatever `threadId` says; ignored otherwise.
+   */
+  launchRequestId: Schema.optional(OrchestratorMcpClientRequestId),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadInterruptInput.Type;

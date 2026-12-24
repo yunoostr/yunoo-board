@@ -17,10 +17,17 @@ import type * as Statement from "effect/sql/Statement";
 import * as Stream from "effect/Stream";
 
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
+import { AUTOMATION_PREFIX } from "./Automations.ts";
+import { awayMark } from "../workflows/WorkflowStore.ts";
 
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
 export type InboxEntry =
-  | { readonly kind: "message"; readonly text: string }
+  | {
+      readonly kind: "message";
+      readonly text: string;
+      /** Set while the run waits for this machine, which is off. */
+      readonly waitsFor?: { readonly machine: string };
+    }
   | ({ readonly kind: "failure" } & FailureBody)
   | {
       readonly kind: "approval";
@@ -138,6 +145,11 @@ export class AutomationInbox extends Context.Service<
       AutomationStorageError
     >;
     readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
+    /**
+     * Says, once per run and step, which runs have waited an hour for a machine that is off, and
+     * puts that away once the machine is back or the run is over.
+     */
+    readonly waitingForMachines: (now: string) => Effect.Effect<void, AutomationStorageError>;
     /**
      * The issues that already matched what the automation waits for, and whether that first list
      * was whole; none before its first read.
@@ -267,7 +279,11 @@ export class AutomationInbox extends Context.Service<
 const itemId = (runId: string, step: string) => `${runId}:${step}`;
 
 const Entry = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("message"), text: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("message"),
+    text: Schema.String,
+    waitsFor: Schema.optionalKey(Schema.Struct({ machine: Schema.String })),
+  }),
   Schema.Struct({
     kind: Schema.Literal("failure"),
     service: Schema.String,
@@ -286,6 +302,8 @@ const Entry = Schema.Union([
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
   }),
 ]);
+/** A run that waits for a machine that is off says so after this. */
+const AWAY_SAID_AFTER_MS = 60 * 60_000;
 /** A service down or asking to wait for less than this is not worth a message; a lost account is. */
 const SHORT_OUTAGE_MS = 10 * 60_000;
 
@@ -317,7 +335,12 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
     doneAt: row.doneAt,
   };
   return row.body.kind === "message"
-    ? { ...base, kind: "message", text: row.body.text }
+    ? {
+        ...base,
+        kind: "message",
+        text: row.body.text,
+        ...(row.body.waitsFor === undefined ? {} : { waitsFor: row.body.waitsFor }),
+      }
     : row.body.kind === "failure"
       ? {
           ...base,
@@ -479,6 +502,12 @@ const make = Effect.gen(function* () {
         UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
         WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
       `.pipe(Effect.mapError(failed("write")));
+      // Stopped while it waited for a machine: there is nothing left to say about it.
+      yield* sql`
+        UPDATE automation_inbox SET done_at = ${yield* nowIso}
+        WHERE run_id = ${runId} AND done_at IS NULL
+          AND json_extract(body_json, '$.waitsFor') IS NOT NULL
+      `.pipe(Effect.mapError(failed("write")));
       yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`.pipe(
         Effect.mapError(failed("write")),
       );
@@ -517,6 +546,59 @@ const make = Effect.gen(function* () {
         Effect.mapError(failed("write")),
       );
     }),
+    waitingForMachines: Effect.fn("AutomationInbox.waitingForMachines")(
+      function* (now) {
+        const away = yield* sql<{
+          readonly runId: string;
+          readonly automationId: string;
+          readonly automationName: string;
+          readonly detail: string;
+          readonly since: number;
+        }>`
+          SELECT r.run_id AS "runId", a.automation_id AS "automationId",
+                 a.name AS "automationName", r.detail, m.count AS "since"
+          FROM workflow_runs r
+          JOIN automations a ON r.workflow = ${AUTOMATION_PREFIX} || a.automation_id
+          JOIN workflow_marks m ON m.run_id = r.run_id
+          WHERE r.ended_at IS NULL AND r.status = 'waiting' AND r.detail LIKE 'away %'
+            AND m.count > 0
+            AND m.name = ${awayMark("")} || substr(r.detail, 6, instr(r.detail, char(10)) - 6)
+        `;
+        const open = yield* sql<{ readonly id: string }>`
+          SELECT item_id AS "id" FROM automation_inbox
+          WHERE done_at IS NULL AND kind = 'message'
+            AND json_extract(body_json, '$.waitsFor') IS NOT NULL
+        `;
+        const at = DateTime.toEpochMillis(DateTime.makeUnsafe(now));
+        let told = false;
+        const waiting = new Set<string>();
+        for (const run of away) {
+          const [step = "", machine = ""] = run.detail.slice("away ".length).split("\n");
+          const id = itemId(run.runId, step);
+          waiting.add(id);
+          if (at - Number(run.since) < AWAY_SAID_AFTER_MS) continue;
+          const body = yield* encodeEntry({
+            kind: "message",
+            text: `${run.automationName} waits for ${machine}, which is off. It goes on by itself once ${machine} is back.`,
+            waitsFor: { machine },
+          });
+          const said = yield* sql`
+            INSERT INTO automation_inbox (
+              item_id, automation_id, run_id, step, kind, body_json, created_at
+            ) VALUES (${id}, ${run.automationId}, ${run.runId}, ${step}, 'message', ${body}, ${now})
+            ON CONFLICT (item_id) DO NOTHING RETURNING item_id
+          `;
+          told ||= said.length > 0;
+        }
+        for (const item of open) {
+          if (waiting.has(item.id)) continue;
+          yield* sql`UPDATE automation_inbox SET done_at = ${now} WHERE item_id = ${item.id}`;
+          told = true;
+        }
+        if (told) yield* tell;
+      },
+      Effect.mapError(failed("write")),
+    ),
     matching: Effect.fn("AutomationInbox.matching")(
       function* (automationId) {
         const [start] = yield* sql<{ readonly complete: number; readonly at: string }>`

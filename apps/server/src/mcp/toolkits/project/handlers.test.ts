@@ -3,7 +3,9 @@ import * as NodeFSP from "node:fs/promises";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";
 import {
+  type BotDetails,
   BotId,
+  BotNotFoundError,
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
@@ -37,6 +39,7 @@ import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as BotMail from "../../../bots/BotMail.ts";
+import * as Bots from "../../../bots/Bots.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
@@ -78,6 +81,11 @@ const clientLaunchHarness = (input: {
   readonly inherited?: Array<ThreadId>;
   /** The bot a linked environment's agent works for. */
   readonly senderBotId?: BotId;
+  /** The bots that live here, read at each look. */
+  readonly bots?: () => ReadonlyArray<BotDetails>;
+  /** The linked call is made for one of that environment's agents, not by the machine itself. */
+  readonly forAgent?: true;
+  readonly interrupted?: Array<string>;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -137,6 +145,15 @@ const clientLaunchHarness = (input: {
               access: input.runtimeModeCeiling,
               ...(input.linked ? { linked: true } : {}),
               ...(input.senderBotId === undefined ? {} : { senderBotId: input.senderBotId }),
+              ...(input.forAgent === undefined
+                ? {}
+                : {
+                    senderThread: {
+                      environmentId: EnvironmentId.make("elsewhere"),
+                      threadId: ThreadId.make("thread:there"),
+                      title: "There",
+                    },
+                  }),
             }
           : undefined,
       issuedAt: 0,
@@ -146,7 +163,18 @@ const clientLaunchHarness = (input: {
           : (["orchestration"] as const),
       ),
     }),
+    Layer.mock(Bots.Bots)({
+      get: (id) => {
+        const bot = input.bots?.().find((candidate) => candidate.id === id);
+        return bot === undefined ? Effect.fail(new BotNotFoundError({ id })) : Effect.succeed(bot);
+      },
+    }),
     Layer.mock(ThreadManagement.ThreadManagementService)({
+      interruptThread: ({ reason }) =>
+        Effect.sync(() => {
+          input.interrupted?.push(reason ?? "");
+          return { type: "no_active_run" as const };
+        }),
       // A thread exists once a launch started it.
       getThreadShell: (threadId) => {
         if (threadId === input.callerThread?.id) return Effect.succeed(input.callerThread);
@@ -843,6 +871,176 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
     expect(ids[2]).not.toEqual(ids[0]);
     // Without a key every launch is new.
     expect(ids[3]).not.toEqual(ids[4]);
+  }),
+);
+
+const claude: ServerProvider = {
+  instanceId: ProviderInstanceId.make("claudeAgent"),
+  driver: ProviderDriverKind.make("claudeAgent"),
+  enabled: true,
+  installed: true,
+  status: "ready",
+  version: null,
+  auth: { status: "authenticated" },
+  checkedAt: "2026-01-01T00:00:00Z",
+  models: [],
+  slashCommands: [],
+  skills: [],
+};
+const arthur: BotDetails = {
+  id: BotId.make("arthur"),
+  name: "Arthur",
+  role: "",
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+  projects: [ProjectId.make("project:client-target")],
+  model: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-haiku" },
+  effort: null,
+  permissions: "auto",
+  skills: [],
+  mergesAlone: false,
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z",
+  instructions: "",
+  folder: "/bots/arthur",
+};
+const launchBot = Effect.fn("test.launchBot")(function* (
+  options: {
+    readonly access?: RuntimeMode;
+    readonly linked?: false;
+    readonly forAgent?: true;
+    readonly bot?: Partial<BotDetails>;
+    /** Deleted once its thread has started. */
+    readonly deleted?: true;
+  } = {},
+  params: {
+    readonly botId?: BotId;
+    readonly projectId?: ProjectId;
+    readonly runtimeMode?: RuntimeMode;
+  } = {},
+) {
+  const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+  const interrupted: Array<string> = [];
+  const { dependencies } = clientLaunchHarness({
+    runtimeModeCeiling: options.access ?? "full-access",
+    linked: options.linked ?? true,
+    ...(options.forAgent === undefined ? {} : { forAgent: true }),
+    launched,
+    interrupted,
+    providers: [claude],
+    // A repository with a commit, which a bot's worktree starts from.
+    workspaceRoot: process.cwd(),
+    bots: () =>
+      options.deleted === true && launched.length > 0 ? [] : [{ ...arthur, ...options.bot }],
+  });
+  const toolkit = yield* ProjectToolkit.pipe(
+    Effect.provide(
+      McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+    ),
+  );
+  const result = yield* toolkit
+    .handle("yunoo_thread_launch", {
+      title: "Sort the issue",
+      message: "Sort it.",
+      botId: arthur.id,
+      clientRequestId: "workflow:k",
+      workflowRun: {
+        environmentId: EnvironmentId.make("elsewhere"),
+        runId: "run-1",
+        workflow: "automation:sort",
+        step: "bot",
+      },
+      ...params,
+    })
+    .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+  return { result: result.at(-1)?.result, launched, interrupted };
+});
+
+it.effect("a linked machine's step gives a bot its job, in the bot's project and a worktree", () =>
+  Effect.gen(function* () {
+    const { launched } = yield* launchBot();
+    expect(launched).toHaveLength(1);
+    expect(launched[0]).toMatchObject({
+      botId: "arthur",
+      projectId: "project:client-target",
+      modelSelection: { model: "claude-haiku" },
+      runtimeMode: "auto",
+      workspaceStrategy: { type: "worktree" },
+      linkOrigin: { sessionId: "session-1" },
+      workflowRun: { environmentId: "elsewhere", runId: "run-1" },
+      initialMessage: { text: "Sort it." },
+    });
+    // The bot is this machine's, not the linked one's.
+    expect(launched[0]?.originBot).toBeUndefined();
+  }),
+);
+
+it.effect(
+  "a bot's job from a linked machine gets the strictest of the bot, the step and the link",
+  () =>
+    Effect.gen(function* () {
+      for (const [access, permissions, runtimeMode, expected] of [
+        ["full-access", "auto", undefined, "auto"],
+        ["full-access", "auto", "full-access", "auto"],
+        ["full-access", "full-access", "auto-accept-edits", "auto-accept-edits"],
+        ["auto-accept-edits", "full-access", "full-access", "auto-accept-edits"],
+        ["auto-accept-edits", "full-access", undefined, "auto-accept-edits"],
+        ["auto", "approval-required", "full-access", "approval-required"],
+      ] as const) {
+        const { launched } = yield* launchBot(
+          { access, bot: { permissions } },
+          runtimeMode === undefined ? {} : { runtimeMode },
+        );
+        expect(launched.map((launch) => launch.runtimeMode)).toEqual([expected]);
+      }
+    }),
+);
+
+it.effect("a bot takes a job only from a linked machine itself, and only where it works", () =>
+  Effect.gen(function* () {
+    // An agent there hands work to a bot by asking it, not by starting its threads.
+    const agent = yield* launchBot({ forAgent: true });
+    expect(agent.result).toMatchObject({ code: "capability_denied" });
+    expect(agent.launched).toHaveLength(0);
+
+    const unknown = yield* launchBot({}, { botId: BotId.make("nobody") });
+    expect(unknown.result).toMatchObject({ code: "invalid_request" });
+    expect(unknown.launched).toHaveLength(0);
+
+    const elsewhere = yield* launchBot(
+      { bot: { projects: [ProjectId.make("project:other")] } },
+      {
+        projectId: ProjectId.make("project:client-target"),
+      },
+    );
+    expect(elsewhere.result).toMatchObject({
+      code: "invalid_request",
+      message: expect.stringContaining("Arthur does not work in this project"),
+    });
+    expect(elsewhere.launched).toHaveLength(0);
+
+    // Not a linked machine: the bot is not read, and the caller's own ceiling still refuses.
+    const outside = yield* launchBot(
+      { linked: false, access: "auto" },
+      { projectId: ProjectId.make("project:client-target") },
+    );
+    expect(outside.launched.map((launch) => launch.botId)).toEqual([undefined]);
+    const above = yield* launchBot(
+      { linked: false, access: "auto" },
+      { projectId: ProjectId.make("project:client-target"), runtimeMode: "full-access" },
+    );
+    expect(above.result).toMatchObject({ code: "runtime_mode_escalation_denied" });
+    expect(above.launched).toHaveLength(0);
+  }),
+);
+
+it.effect("a bot deleted while its thread starts stops it, and says why", () =>
+  Effect.gen(function* () {
+    const { result, interrupted } = yield* launchBot({ deleted: true });
+    expect(result).toMatchObject({
+      code: "invalid_request",
+      message: "Arthur was deleted, so its job stopped.",
+    });
+    expect(interrupted).toEqual(["Arthur was deleted, so its job stopped."]);
   }),
 );
 
