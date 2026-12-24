@@ -43,8 +43,8 @@ side lists and revokes it in Sharing & access like any other session, and owns i
 - **A workflow step can go to a bot of the target.** `yunoo_thread_launch` reads `botId` only from a
   linked environment's workflow, never from one of its agents. The thread is the bot's own: its
   projects, model and protection, with the strictest of its permissions, the step's mode and the
-  link's access. A target without the `linkedBotThreads` capability would drop `botId`, so the step
-  is refused before anything is sent. While the target is off the step waits with no limit, that time
+  link's access. A target without the `linkedBotThreads` capability does not know `botId`, so the
+  step is refused before anything is sent. While the target is off the step waits with no limit, that time
   does not count toward its own, and the same idempotency key finds a launch whose reply was lost.
   Stopping the run is asked for again until the target answers.
 - **Clients read linked threads as standard thread streams.**

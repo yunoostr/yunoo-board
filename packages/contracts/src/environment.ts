@@ -176,8 +176,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** `yunoo_thread_wait` with `untilDelegatedWorkSettled` names the waited run's own answer as
       `resultRun`, never a run another send started or its restart. */
   runScopedThreadWait: Schema.optionalKey(Schema.Boolean),
-  /** `yunoo_thread_launch` from a linked environment takes a `botId`. An older server drops it and
-      would start the thread without the bot. */
+  /** `yunoo_thread_launch` from a linked environment takes a `botId`. An older server
+      refuses it as an unknown argument, which says nothing of what to do. */
   linkedBotThreads: Schema.optionalKey(Schema.Boolean),
   /** Accepts `yunoo_thread_import`, for threads handed off here from a linked environment. */
   threadImport: Schema.optionalKey(Schema.Boolean),

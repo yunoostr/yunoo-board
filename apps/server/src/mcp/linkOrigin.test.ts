@@ -442,6 +442,15 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
     }),
   );
 
+  it.effect("reads the bot a job is for from a linked machine only", () =>
+    Effect.gen(function* () {
+      const job = { projectId, title: "Its job", message: "Sort it.", botId: "nobody" };
+      const refused = yield* call(laptop, "yunoo_thread_launch", job);
+      assert.equal(failureCode(refused), "invalid_request");
+      yield* launch(claudeCode, "An outside client's", { botId: "nobody" });
+    }),
+  );
+
   it.effect("tells only a linked machine how its workflow step's thread stands", () =>
     Effect.gen(function* () {
       const workflowRun = {

@@ -144,26 +144,33 @@ const compact = (
   return result;
 };
 
+const annotatedArguments = (tool: Tool.Any, name: "advertiseNull" | "unadvertised") => {
+  const parameters = tool.parametersSchema.ast;
+  return new Set(
+    SchemaAST.isObjects(parameters)
+      ? parameters.propertySignatures
+          .filter((property) => property.type.context?.annotations?.[name] === true)
+          .map((property) => String(property.name))
+      : [],
+  );
+};
+
+/** The arguments a tool takes without showing them to agents. */
+export const unadvertisedArguments = (tool: Tool.Any) => annotatedArguments(tool, "unadvertised");
+
 /**
  * The input schema yunoo advertises for a tool, without JSON noise every thread pays for. Optional
  * properties lose their `null` branch unless annotated `advertiseNull`. Tagged unions become one
  * object, array-or-object maps the object map. Decoding still uses the full schema.
  */
 export const advertisedJsonSchema = (tool: Tool.Any) => {
-  const parameters = tool.parametersSchema.ast;
-  const annotated = (name: "advertiseNull" | "unadvertised") =>
-    new Set(
-      SchemaAST.isObjects(parameters)
-        ? parameters.propertySignatures
-            .filter((property) => property.type.context?.annotations?.[name] === true)
-            .map((property) => String(property.name))
-        : [],
-    );
-  const schema = compact(Tool.getJsonSchema(tool), false, annotated("advertiseNull")) as ReturnType<
-    typeof Tool.getJsonSchema
-  >;
-  const unadvertised = annotated("unadvertised");
-  if (unadvertised.size === 0 || schema.properties === undefined) return schema;
+  const schema = compact(
+    Tool.getJsonSchema(tool),
+    false,
+    annotatedArguments(tool, "advertiseNull"),
+  ) as ReturnType<typeof Tool.getJsonSchema>;
+  const unadvertised = unadvertisedArguments(tool);
+  if (unadvertised.size === 0 || !Predicate.isObject(schema.properties)) return schema;
   return {
     ...schema,
     properties: Object.fromEntries(
