@@ -361,6 +361,15 @@ export type SkillDraftId = typeof SkillDraftId.Type;
  * A skill a bot writes in a chat: a folder in the bot's own, which no agent loads, until it is
  * saved. Its writing thread runs in that folder; a trial runs it in a project, supervised.
  */
+/** A draft that brings a skill's versions together: each version's files, the bot reads them all. */
+export const SkillDraftMerge = Schema.Struct({
+  name: BotSkillName,
+  versions: Schema.optional(
+    Schema.Array(Schema.Struct({ path: Schema.String, files: Schema.Array(Schema.String) })),
+  ),
+});
+export type SkillDraftMerge = typeof SkillDraftMerge.Type;
+
 export const SkillDraft = Schema.Struct({
   botId: BotId,
   id: SkillDraftId,
@@ -371,7 +380,7 @@ export const SkillDraft = Schema.Struct({
   name: Schema.String,
   trial: Schema.optional(Schema.Struct({ threadId: ThreadId, projectId: ProjectId })),
   /** A draft that brings a skill's versions together into one, kept through a sync. */
-  merge: Schema.optional(Schema.Struct({ name: BotSkillName })),
+  merge: Schema.optional(SkillDraftMerge),
   updatedAt: Schema.String,
 });
 export type SkillDraft = typeof SkillDraft.Type;
@@ -496,6 +505,8 @@ export const SkillSyncState = Schema.Struct({
     }),
   ),
   syncedAt: Schema.String,
+  /** The bot whose proposal was kept. */
+  by: Schema.optional(BotId),
 });
 export type SkillSyncState = typeof SkillSyncState.Type;
 

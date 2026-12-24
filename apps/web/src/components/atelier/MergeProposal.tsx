@@ -28,8 +28,11 @@ export function MergeProposal(props: {
   /** The SKILL.md the marks are against: the version the page reads. */
   readonly base: string;
   readonly others: number;
+  /** What each version is called on the page, by its path. */
+  readonly versionNames: ReadonlyMap<string, string>;
   readonly onClose: () => void;
-  readonly onKeep: () => Promise<void>;
+  /** Resolves to what went wrong, said in the window. */
+  readonly onKeep: () => Promise<string | null>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -39,9 +42,11 @@ export function MergeProposal(props: {
   const shell = useQuietThreadShell(threadRef);
   const running = threadRuntimeIsActive(shell?.runtime);
   const [text, setText] = useState<string | null>(null);
+  const [files, setFiles] = useState<ReadonlyArray<string>>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [keeping, setKeeping] = useState(false);
+  const [keepProblem, setKeepProblem] = useState<string | null>(null);
   const wasRunning = useRef<boolean | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot writes the draft on disk: it is read when the window opens and each time the bot's turn ends
   useEffect(() => {
@@ -58,6 +63,7 @@ export function MergeProposal(props: {
       }
       setProblem(null);
       setText(result.value.files.find((file) => file.path === "SKILL.md")?.content ?? "");
+      setFiles(result.value.files.map((file) => file.path));
     });
   });
   const base = new Set(props.base.split("\n").map(lineKey));
@@ -67,7 +73,7 @@ export function MergeProposal(props: {
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogPopup className="sm:max-w-[1280px] lg:h-[calc(100dvh-4rem)]">
         <DialogHeader>
-          <DialogTitle>{gt`The version from ${{ name }}`}</DialogTitle>
+          <DialogTitle>{gt`The version by ${{ name }}`}</DialogTitle>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 gap-6 px-6 pt-1 pb-1">
           <div className="hidden w-96 shrink-0 flex-col gap-4 md:flex">
@@ -81,6 +87,28 @@ export function MergeProposal(props: {
             <p className="text-sm text-muted-foreground">
               {gt`Marked lines come from the ${{ count: props.others }} other versions.`}
             </p>
+            {text === null ? null : (
+              <ul className="flex flex-col gap-2 text-sm">
+                {(props.draft.merge?.versions ?? []).map((version) => {
+                  const left = version.files.filter((file) => !files.includes(file));
+                  return (
+                    <li key={version.path}>
+                      <span className="font-medium">
+                        {props.versionNames.get(version.path) ?? version.path}
+                      </span>
+                      <span className="block font-mono text-xs break-all text-muted-foreground">
+                        {version.files.join(", ")}
+                      </span>
+                      {left.length === 0 ? null : (
+                        <span className="block text-xs text-warning-foreground">
+                          {gt`Not taken: ${{ files: left.join(", ") }}`}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
           <div className="flex min-h-0 min-w-0 flex-1 overflow-y-auto rounded-2xl border bg-background py-4 font-mono text-xs leading-6">
             {text === null ? (
@@ -117,6 +145,11 @@ export function MergeProposal(props: {
             )}
           </div>
         </div>
+        {keepProblem === null ? null : (
+          <p role="alert" className="px-6 text-sm text-destructive-foreground">
+            {keepProblem}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="ghost" disabled={running} onClick={() => setAsking(true)}>
             <T>Ask for another version</T>
@@ -125,7 +158,7 @@ export function MergeProposal(props: {
             disabled={running || keeping || text === null || text.trim() === ""}
             onClick={async () => {
               setKeeping(true);
-              await props.onKeep();
+              setKeepProblem(await props.onKeep());
               setKeeping(false);
             }}
           >

@@ -1,4 +1,5 @@
 import {
+  BotId,
   type BotFileInvalidError,
   type BotNotFoundError,
   BotSkillRejectedError,
@@ -98,6 +99,8 @@ const SyncFile = Schema.Struct({
   /** The kept version's folder first. */
   folders: Schema.Array(SyncFolder),
   syncedAt: Schema.String,
+  /** The bot whose proposal every folder got. */
+  by: Schema.optional(BotId),
 });
 type SyncFile = typeof SyncFile.Type;
 const decodeSyncFile = Schema.decodeUnknownOption(Schema.fromJsonString(SyncFile));
@@ -603,6 +606,7 @@ const make = Effect.gen(function* () {
               })),
             ],
             syncedAt: DateTime.formatIso(yield* DateTime.now),
+            ...(from === undefined ? {} : { by: from.botId }),
           };
           yield* writeState(name, state);
           // 3. The replacements, each folder's original written down before its first change.
@@ -647,6 +651,7 @@ const make = Effect.gen(function* () {
         Effect.map(statusOf(folder), (found) => ({ path: folder.path, ...found })),
       ),
       syncedAt: sync.syncedAt,
+      ...(sync.by === undefined ? {} : { by: sync.by }),
     };
   });
 
