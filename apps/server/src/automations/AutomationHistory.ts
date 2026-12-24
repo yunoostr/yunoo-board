@@ -126,11 +126,6 @@ const touchedItem = (row: typeof TouchedRow.Type): AutomationTryItem | null => {
 /** The step of the graph an engine's step belongs to: `ask/open` is a part of `ask`. */
 const graphStepOf = (name: string) => name.split("/", 1)[0] ?? name;
 
-const maskedFields = (mask: KnownSecrets.Mask, fields: typeof Fired.Type) =>
-  Object.fromEntries(
-    Object.entries(fields).map(([name, value]) => [mask.text(name), mask.json(value)]),
-  );
-
 const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "read", cause });
 
@@ -176,7 +171,8 @@ const make = Effect.gen(function* () {
           const action =
             step.type === "issue" || step.type === "pullRequest" ? step.action : undefined;
           const on = touched.find((row) => row.runId === run.runId && row.steps.includes(name));
-          const item = on === undefined ? null : touchedItem(on);
+          const touchedOne = on === undefined ? null : touchedItem(on);
+          const item = touchedOne === null ? null : KnownSecrets.maskedItem(mask, touchedOne);
           const at = did.findIndex((each) => each.type === type && each.action === action);
           const before = did[at];
           if (before === undefined) {
@@ -185,7 +181,7 @@ const make = Effect.gen(function* () {
               type,
               ...(action === undefined ? {} : { action }),
               count: 1,
-              ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
+              ...(item === null ? {} : { item }),
             });
             continue;
           }
@@ -331,7 +327,7 @@ const make = Effect.gen(function* () {
       version: row.version,
       publishedVersion,
       graph: row.graph,
-      trigger: fired === null ? null : maskedFields(mask, fired),
+      trigger: fired === null ? null : mask.json(fired),
       ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
     } satisfies AutomationRunSource;
   });

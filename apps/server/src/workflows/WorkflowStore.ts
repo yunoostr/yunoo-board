@@ -189,10 +189,11 @@ const shortenResult = (result: Schema.Json): Schema.Json => {
     : { [label]: listedLine(text, room) };
 };
 
-const resultPreviewJson = (json: string | null) =>
+/** Masked before it is cut: half a secret would no longer be known. */
+const resultPreviewJson = (json: string | null, mask: KnownSecrets.Mask) =>
   json === null || Buffer.byteLength(json) <= LISTED_RESULT_BYTES
     ? null
-    : jsonText(shortenResult(jsonValue(json)));
+    : jsonText(shortenResult(mask.json(jsonValue(json))));
 
 /** A `subject_json` as this store wrote it. */
 export const subjectOf = (text: string) => JSON.parse(text) as WorkflowRunSubject;
@@ -647,8 +648,9 @@ export const make = Effect.gen(function* () {
     rows: ReadonlyArray<RunSummaryRow>,
   ) {
     const missing: Array<[runId: string, preview: string]> = [];
+    const mask = yield* secrets;
     const listed = rows.map((row) => {
-      const preview = resultPreviewJson(row.result_json);
+      const preview = resultPreviewJson(row.result_json, mask);
       if (preview === null) return row;
       missing.push([row.run_id, preview]);
       return { ...row, result_json: preview };
@@ -712,6 +714,7 @@ export const make = Effect.gen(function* () {
       SELECT workflow, title, parent_run_id FROM workflow_runs WHERE run_id = ${runId}
     `.pipe(Effect.orDie);
     if (run === undefined) return;
+    const mask = yield* secrets;
     yield* hub.value.publish({
       id: MilestoneId.make(`${news.type}:${key}`),
       occurredAt: at,
@@ -722,9 +725,12 @@ export const make = Effect.gen(function* () {
       isSubagentChild: run.parent_run_id !== null,
       workflowRunId: runId,
       workflow: run.workflow,
-      runTitle: run.title,
+      runTitle: mask.text(run.title),
       parentWorkflowRunId: run.parent_run_id,
       ...news,
+      ...("question" in news ? { question: mask.text(news.question) } : {}),
+      ...("reason" in news ? { reason: mask.text(news.reason) } : {}),
+      ...("detail" in news && news.detail !== null ? { detail: mask.text(news.detail) } : {}),
     } as WorkflowMilestone);
   });
   const questionTitle = (wait: Pick<WaitRow, "name" | "request_json">) => {
@@ -1111,7 +1117,8 @@ export const make = Effect.gen(function* () {
     }),
     runEnded: Effect.fn("WorkflowStore.runEnded")(function* (runId, status, reason, result) {
       const at = yield* now;
-      const detail = reason === null ? null : (yield* secrets).text(reason);
+      const mask = yield* secrets;
+      const detail = reason === null ? null : mask.text(reason);
       const resultJson = jsonText(result);
       // False when another outcome was recorded first: the run ended some other way.
       const ended = yield* sql
@@ -1134,7 +1141,7 @@ export const make = Effect.gen(function* () {
               RETURNING name, request_json, opened_at
             `;
             if (rows.length > 0) {
-              const preview = resultPreviewJson(resultJson);
+              const preview = resultPreviewJson(resultJson, mask);
               if (preview !== null) {
                 yield* sql`
                   INSERT INTO workflow_run_result_previews (run_id, preview_json)
@@ -2099,11 +2106,13 @@ export const make = Effect.gen(function* () {
       const mask = yield* secrets;
       return rows.map((row) => ({
         kind: row.kind,
-        key: row.key,
-        address: jsonValue(row.address_json),
-        title: mask.text(row.title),
-        url: row.url,
-        state: row.state,
+        ...mask.json({
+          key: row.key,
+          address: jsonValue(row.address_json),
+          title: row.title,
+          url: row.url,
+          state: row.state,
+        }),
         steps: jsonValue(row.steps_json) as ReadonlyArray<string>,
         origin: row.origin,
       }));

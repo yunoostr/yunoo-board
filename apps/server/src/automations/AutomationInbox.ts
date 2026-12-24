@@ -367,17 +367,15 @@ const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 const maskedEntry = (mask: KnownSecrets.Mask, entry: typeof Entry.Type): typeof Entry.Type => {
   switch (entry.kind) {
     case "message":
-      return { ...entry, text: mask.text(entry.text) };
     case "approval":
-      return { ...entry, question: mask.text(entry.question) };
+    case "failure":
+      return mask.json(entry);
     case "runFailed":
       return {
         ...entry,
         failure: KnownSecrets.maskedFailure(mask, entry.failure),
         ...(entry.about === undefined ? {} : { about: KnownSecrets.maskedItem(mask, entry.about) }),
       };
-    case "failure":
-      return entry;
   }
 };
 

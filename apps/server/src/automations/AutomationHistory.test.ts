@@ -22,6 +22,7 @@ import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
@@ -31,6 +32,8 @@ import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { issueReference, noteReference } from "../workflows/runReferences.ts";
+import { webhook, WebhookRequest } from "../workflows/triggers.ts";
+import { workflow } from "../workflows/workflow.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationHistory from "./AutomationHistory.ts";
@@ -54,14 +57,21 @@ const down = (trouble: "disconnected" | "unavailable") =>
     account: "linear.app",
   });
 
-/** A tracker whose comments fail while `failure` is set, and how many were tried. */
+/** A tracker whose reads or comments fail while told to, and how many comments were tried. */
 const tracked = () => {
   const tracker = fakeTracker();
   const comments = { tried: 0, failure: null as WorkflowForgeError | null };
+  const reads = { failure: null as WorkflowForgeError | null };
   const service = WorkflowForge.of({
     ...tracker.service,
     issues: {
       ...tracker.service.issues,
+      read: (address) =>
+        Effect.suspend(() =>
+          reads.failure === null
+            ? tracker.service.issues.read(address)
+            : Effect.fail(reads.failure),
+        ),
       comment: (address, body, ...rest) =>
         Effect.suspend(() => {
           comments.tried += 1;
@@ -75,7 +85,7 @@ const tracked = () => {
         }),
     },
   });
-  return { ...tracker, comments, service };
+  return { ...tracker, comments, reads, service };
 };
 
 type Services =
@@ -84,8 +94,26 @@ type Services =
   | AutomationRuns.AutomationRuns
   | Automations.Automations
   | AutomationInbox.AutomationInbox
+  | MilestoneHub.MilestoneHub
   | SqlClient.SqlClient
   | Scope.Scope;
+
+/** A workflow a call starts, whose own code refuses every one and quotes what it knows. */
+const refusing = workflow(
+  "refusing",
+  {
+    version: 1,
+    payload: WebhookRequest,
+    triggers: [
+      webhook("call", {
+        key: () => {
+          throw new Error(`No key with ${SECRET}.`);
+        },
+      }),
+    ],
+  },
+  () => Effect.succeed(""),
+);
 
 /** A server that holds SECRET, with the automation `graph` on, until `use` is done. */
 const withAutomation = <A, E>(
@@ -101,7 +129,7 @@ const withAutomation = <A, E>(
     const directory = yield* files.makeTempDirectoryScoped({ prefix: "yunoo-history-" });
     yield* files.writeFileString(path.join(directory, "tracker-token.bin"), SECRET);
     const storage = Layer.mergeAll(Automations.layer, AutomationInbox.layer).pipe(
-      Layer.provideMerge(KnownSecrets.layer),
+      Layer.provideMerge(Layer.merge(KnownSecrets.layer, MilestoneHub.layer)),
       Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
       Layer.provideMerge(SecureRandom.layerWebCrypto),
       Layer.provideMerge(ServerSettings.layerTest({ automationsEnabled: true })),
@@ -124,7 +152,7 @@ const withAutomation = <A, E>(
         Layer.provide(ManagedPolicy.layerTest()),
         Layer.provide(forged),
         Layer.provideMerge(
-          WorkflowEngine.layer(definitions).pipe(
+          WorkflowEngine.layer([...definitions, refusing]).pipe(
             Layer.provide(Layer.mock(WorkflowAgents)({})),
             Layer.provide(forged),
             Layer.provide(NodeCrypto.layer),
@@ -137,6 +165,7 @@ const withAutomation = <A, E>(
               | Automations.Automations
               | AutomationInbox.AutomationInbox
               | KnownSecrets.KnownSecrets
+              | MilestoneHub.MilestoneHub
               | SqlClient.SqlClient
               | ServerSettings.ServerSettingsService
               | SecureRandom.SecureRandom
@@ -273,6 +302,30 @@ it.effect("a disconnected account stops the tries and tells the owner at once", 
         did: [{ step: "ask", type: "issue", action: "comment", count: 1, item }],
       });
       assert.notProperty(done, "failed");
+    }),
+  );
+});
+
+it.effect("the message of a failure is put away as the run goes on, before it ends", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  const { trigger, steps, links } = commenting();
+  return withAutomation(
+    {
+      trigger,
+      steps: [...steps, { id: "ok", title: "", type: "approval", question: text("On continue ?") }],
+      links: [...links, { from: "ask", to: "ok" }],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      assert.isNull((yield* told)[0]?.doneAt);
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+      assert.isString((yield* told)[0]?.doneAt);
     }),
   );
 });
@@ -523,6 +576,142 @@ it.effect("a secret of the server is in nothing a run shows or keeps of what it 
       ];
       assert.isAbove(kept.length, 3);
       assert.notInclude(JSON.stringify(kept), SECRET);
+    }),
+  );
+});
+
+it.effect("a secret in what an older server kept comes out nowhere a run is told", () => {
+  const tracker = tracked();
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+      steps: [
+        { id: "say", title: "", type: "notify", message: fromTrigger("title") },
+        { id: "ok", title: "", type: "approval", question: fromTrigger("title") },
+      ],
+      links: [
+        { from: "trigger", to: "say" },
+        { from: "say", to: "ok" },
+      ],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const automations = yield* Automations.Automations;
+      const workflows = yield* Workflows.Workflows;
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const history = yield* AutomationHistory.AutomationHistory;
+      const hub = yield* MilestoneHub.MilestoneHub;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, SECRET);
+      yield* workflows.watch.pipe(
+        Stream.filter((list) => list.questions.length > 0),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+
+      const url = `https://linear.app/atelier/issue/VEL-1?key=${SECRET}`;
+      const item = { name: SECRET, title: SECRET, url };
+      const failure = { code: "missingState", account: SECRET, name: SECRET, writes: SECRET };
+      const subject = { kind: "note", key: SECRET, address: { at: SECRET }, title: SECRET, url };
+      const pullRequest = { host: "github.com", repository: SECRET, number: 7, projectId: "p" };
+      const quoted = JSON.stringify(SECRET);
+      // Held, so the engine leaves it as it is while it is read.
+      yield* sql`
+        UPDATE workflow_runs SET status = 'paused', held = 1, title = ${SECRET}, detail = ${SECRET},
+          result_json = ${quoted}, tags_json = ${`[${quoted}]`}, subject_url = 'https://a.example',
+          subject_json = ${JSON.stringify(subject)}
+      `;
+      yield* sql`
+        UPDATE workflow_steps SET detail = ${SECRET}, result_json = ${quoted}, said = ${SECRET}
+      `;
+      yield* sql`
+        UPDATE workflow_steps SET status = 'failed', failure_json = ${JSON.stringify(failure)}
+        WHERE name LIKE 'ok%'
+      `;
+      yield* sql`
+        INSERT INTO workflow_run_references (
+          run_id, kind, key, address_json, title, url, state, steps_json, origin, noted_at
+        ) VALUES (${runId}, 'pullRequest', ${SECRET}, ${JSON.stringify(pullRequest)}, ${SECRET},
+          ${url}, ${SECRET}, '["say"]', 'step', '2026-12-23T09:02:00.000Z')
+      `;
+      yield* sql`
+        INSERT INTO automation_events (
+          automation_id, kind, reason, about_json, first_at, last_at, count
+        ) VALUES (${id}, 'skipped', ${SECRET}, ${JSON.stringify({ code: "label", name: SECRET, item })},
+          '2026-12-23T09:02:00.000Z', '2026-12-23T09:02:00.000Z', 1)
+      `;
+      const about = { name: SECRET, url };
+      yield* sql`
+        UPDATE automation_inbox SET body_json = json_set(
+          replace(body_json, ${WITHHELD}, ${SECRET}), '$.about', json(${JSON.stringify(about)})
+        )
+      `;
+      const failed = { kind: "runFailed", stepTitle: "", tries: 1, failure, about: item };
+      yield* sql`
+        INSERT INTO automation_inbox (
+          item_id, automation_id, run_id, step, kind, body_json, created_at
+        ) VALUES ('f', ${id}, ${runId}, 'ok', 'runFailed', ${JSON.stringify(failed)},
+          '2026-12-23T09:02:00.000Z')
+      `;
+      yield* workflows.storeSet("cursor", { last: SECRET });
+
+      const { graph } = (yield* automations.find({ id })).draft;
+      const [hook] = yield* workflows.hooks;
+      const [hookId = "", token = ""] = (hook?.path ?? "").split("/").slice(-2);
+      const request = { method: "POST", headers: {}, query: "", body: "" };
+      const refusedRead = <A, E>(read: Effect.Effect<A, E>) =>
+        Effect.gen(function* () {
+          tracker.reads.failure = new WorkflowForgeError({ reason: `Refused with ${SECRET}.` });
+          const error = yield* Effect.flip(read);
+          tracker.reads.failure = null;
+          return error;
+        });
+      const one = "https://linear.app/atelier/issue/VEL-1";
+      const told = {
+        automationsList: JSON.stringify(yield* automations.list),
+        automationsHistory: JSON.stringify(yield* pageOf(id)),
+        automationsRun: JSON.stringify(yield* history.run({ id, runId })),
+        automationsEvents: JSON.stringify(yield* runs.events({ id })),
+        automationsExamples: JSON.stringify(yield* runs.examples({ id })),
+        automationsTry: JSON.stringify(yield* runs.tryIt({ id, graph })),
+        automationsTryRefused: JSON.stringify(
+          yield* refusedRead(runs.tryIt({ id, graph, item: one })),
+        ),
+        automationsRunNowRefused: JSON.stringify(
+          yield* refusedRead(runs.runNow({ id, item: one }, "test")),
+        ),
+        automationsInbox: JSON.stringify(yield* inboxNow),
+        workflowsGet: JSON.stringify(yield* workflows.get(runId)),
+        workflowsList: JSON.stringify(yield* workflows.list()),
+        workflowsAbout: JSON.stringify(yield* workflows.about({ subject: "https://a.example" })),
+        workflowsQuestions: JSON.stringify(yield* workflows.questions),
+        workflowsSubscribe: JSON.stringify(
+          yield* workflows.watch.pipe(Stream.take(1), Stream.runCollect),
+        ),
+        workflowsStored: JSON.stringify(yield* workflows.stored("")),
+        workflowHookRefused: JSON.stringify(
+          yield* Effect.flip(workflows.deliver({ hookId, token, request })),
+        ),
+        milestones: JSON.stringify(
+          yield* Effect.andThen(workflows.cancel(runId, SECRET), hub.recent()),
+        ),
+      };
+      assert.deepStrictEqual(
+        Object.entries(told).flatMap(([exit, said]) => (said.includes(SECRET) ? [exit] : [])),
+        [],
+      );
+
+      // A list shows the start of a long result: cut in the middle of a secret, it holds none of it.
+      const long = JSON.stringify({ note: `${"-".repeat(280)}${SECRET}${"-".repeat(2000)}` });
+      yield* sql`UPDATE workflow_runs SET result_json = ${long}`;
+      const listed = yield* workflows.watch.pipe(Stream.take(1), Stream.runCollect);
+      assert.include(JSON.stringify(listed), "-".repeat(280));
+      assert.notInclude(JSON.stringify(listed), SECRET.slice(0, 5));
+      // It did reach each of them.
+      assert.deepStrictEqual(
+        Object.entries(told).flatMap(([exit, said]) => (said.includes(WITHHELD) ? [] : [exit])),
+        [],
+      );
     }),
   );
 });

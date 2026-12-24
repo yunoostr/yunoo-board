@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import type * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -76,6 +77,63 @@ it.effect("of a stored credential only the fields that hold a secret are withhel
   ),
 );
 
+it.effect("a secret kept with its scheme is withheld without it", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write("bearer", "Bearer tok-bearer-1234");
+      yield* write("token", "token tok-github-5678");
+      yield* write("basic", `Basic ${btoa("atelier:mot-de-passe-9")}`);
+      yield* write(
+        "header",
+        JSON.stringify({ headers: { authorization: "Bearer tok-json-4321" } }),
+      );
+      for (const secret of [
+        "tok-bearer-1234",
+        "tok-github-5678",
+        btoa("atelier:mot-de-passe-9"),
+        "mot-de-passe-9",
+        "tok-json-4321",
+      ]) {
+        assert.strictEqual(yield* masked(`voici ${secret}.`), `voici ${WITHHELD}.`);
+      }
+      assert.strictEqual(yield* masked("Bearer tok-bearer-1234"), `Bearer ${WITHHELD}`);
+    }),
+  ),
+);
+
+it.effect(
+  "a secret in a JSON value is withheld however deep it is, and what is not one stays",
+  () =>
+    withSecrets(
+      Effect.fnUntraced(function* (write) {
+        yield* write("scalar", JSON.stringify("tok-scalar-1234"));
+        yield* write(
+          "nested",
+          JSON.stringify({
+            data: { value: "tok-nested-1234", environment: "production", owner: "atelier-du-nord" },
+            credential: { value: "phrasesecrete", host: "linear.example.com" },
+            document: JSON.stringify({ list: [{ value: "tok-inner-1234" }] }),
+            site: "https://atelier.example.com",
+            contact: "equipe@example.com",
+            since: "2026-12-24T09:00:00.000Z",
+          }),
+        );
+        for (const secret of [
+          "tok-scalar-1234",
+          "tok-nested-1234",
+          "phrasesecrete",
+          "tok-inner-1234",
+        ]) {
+          assert.strictEqual(yield* masked(`voici ${secret}.`), `voici ${WITHHELD}.`);
+        }
+        const plain =
+          "production atelier-du-nord linear.example.com https://atelier.example.com " +
+          "equipe@example.com 2026-12-24T09:00:00.000Z";
+        assert.strictEqual(yield* masked(plain), plain);
+      }),
+    ),
+);
+
 it.effect("a short value and a signing key made of raw bytes change no text", () =>
   withSecrets(
     Effect.fnUntraced(function* (write) {
@@ -86,21 +144,23 @@ it.effect("a short value and a signing key made of raw bytes change no text", ()
   ),
 );
 
-it.effect("the address of an automation and its signing key are secrets too, in any field", () =>
-  withSecrets(
-    Effect.fnUntraced(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`PRAGMA foreign_keys = OFF`;
-      yield* sql`
+it.effect(
+  "the addresses that start runs and their signing keys are secrets too, in any field",
+  () =>
+    withSecrets(
+      Effect.fnUntraced(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`PRAGMA foreign_keys = OFF`;
+        yield* sql`
         INSERT INTO automation_hooks (automation_id, hook_id, token, signing_key)
         VALUES ('a', 'h', 'hook-token-123456', 'whsec-abcdef123')
       `;
-      const { mask } = yield* KnownSecrets.KnownSecrets;
-      const on = yield* mask;
-      assert.deepStrictEqual(on.json({ a: ["x hook-token-123456"], "whsec-abcdef123": 3 }), {
-        a: [`x ${WITHHELD}`],
-        [WITHHELD]: 3,
-      });
-    }),
-  ),
+        yield* sql`INSERT INTO workflow_hooks (hook_id, token) VALUES ('w', 'workflow-token-1')`;
+        assert.strictEqual(yield* masked("workflow-token-1"), WITHHELD);
+        const { mask } = yield* KnownSecrets.KnownSecrets;
+        const on = yield* mask;
+        const value: Schema.Json = { a: ["x hook-token-123456"], "whsec-abcdef123": 3 };
+        assert.deepStrictEqual(on.json(value), { a: [`x ${WITHHELD}`], [WITHHELD]: 3 });
+      }),
+    ),
 );

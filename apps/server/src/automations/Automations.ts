@@ -36,6 +36,7 @@ import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
 import { WorkflowForge, type WorkflowForgeError } from "../workflows/WorkflowForge.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 export type AutomationError =
@@ -204,6 +205,7 @@ const make = Effect.gen(function* () {
   // ponytail: grows with the versions read in this process; a few graphs each, never pruned.
   const decodedVersions = new Map<string, AutomationGraph>();
   const announce = PubSub.publish(changed, undefined);
+  const secrets = yield* KnownSecrets.mask;
 
   const enabled = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.automationsEnabled),
@@ -416,6 +418,7 @@ const make = Effect.gen(function* () {
       const projectServices = Option.isSome(forge)
         ? yield* forge.value.issues.allServices.pipe(Effect.orElseSucceed(() => ({})))
         : {};
+      const mask = yield* secrets;
       return {
         services: projectServices,
         automations: rows.map(
@@ -447,7 +450,7 @@ const make = Effect.gen(function* () {
                       status: runStatus,
                       startedAt: runStartedAt,
                       endedAt: runEndedAt,
-                      detail: runDetail,
+                      detail: runDetail === null ? null : mask.text(runDetail),
                       ...(runId === null ? {} : { runId }),
                       ...(runFailedStep === null ? {} : { failedStep: runFailedStep }),
                     },

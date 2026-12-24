@@ -26,12 +26,14 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as WebhookRoute from "../scheduledTasks/webhookRoute.ts";
-import { withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
+import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -249,6 +251,29 @@ const redraft = Effect.fnUntraced(function* (id: AutomationId, trigger: Trigger)
 });
 
 describe("AutomationHooks", () => {
+  it.effect("a call on screen shows no other secret of the server, and a run reads what came", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      const secrets = KnownSecrets.layer.pipe(
+        Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({})),
+        Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+      );
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const other = (yield* hooks.address({ id: yield* live() })).path.split("/").at(-1) ?? "";
+        const id = yield* live();
+        const screen = yield* listen(id);
+        const sent = { body: `{"note":"${other}"}`, headers: { "x-note": other } };
+        assert.strictEqual(yield* send(id, sent), "accepted");
+        const shown = (yield* Fiber.join(screen)).at(-1);
+        assert.strictEqual(shown?.kind, "received");
+        assert.include(JSON.stringify(shown), WITHHELD);
+        assert.notInclude(JSON.stringify(shown), other);
+        assert.deepStrictEqual(started[0]?.call.body, { note: other });
+      }).pipe(Effect.provide(server().pipe(Layer.provide(secrets))));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("starts a run on what a call says, with its secrets nowhere but in their table", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();

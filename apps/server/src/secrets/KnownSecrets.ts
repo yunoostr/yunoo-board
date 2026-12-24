@@ -7,11 +7,13 @@ import type {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -22,19 +24,19 @@ import { isCredentialName } from "../scheduledTasks/webhookTemplate.ts";
 export interface Mask {
   readonly text: (text: string) => string;
   /** Every text in it, and the names of its fields. */
-  readonly json: (value: Schema.Json) => Schema.Json;
+  readonly json: <Value extends Schema.Json>(value: Value) => Value;
 }
 
 const maskOf = (text: (text: string) => string): Mask => {
-  const json = (value: Schema.Json): Schema.Json => {
+  const masked = (value: Schema.Json): Schema.Json => {
     if (typeof value === "string") return text(value);
     if (typeof value !== "object" || value === null) return value;
-    if (Array.isArray(value)) return value.map(json);
+    if (Array.isArray(value)) return value.map(masked);
     return Object.fromEntries(
-      Object.entries(value).map(([name, each]) => [text(name), json(each)]),
+      Object.entries(value).map(([name, each]) => [text(name), masked(each)]),
     );
   };
-  return { text, json };
+  return { text, json: (value) => masked(value) as typeof value };
 };
 
 const NO_MASK = maskOf((text) => text);
@@ -47,10 +49,8 @@ export const maskedFailure = (mask: Mask, failure: WorkflowStepFailure): Workflo
   ...(failure.writes === undefined ? {} : { writes: mask.text(failure.writes) }),
 });
 
-export const maskedItem = (mask: Mask, item: AutomationTryItem): AutomationTryItem => ({
-  ...item,
-  title: mask.text(item.title),
-});
+export const maskedItem = (mask: Mask, item: AutomationTryItem): AutomationTryItem =>
+  mask.json(item);
 
 export const maskedAbout = <About extends AutomationEventAbout>(mask: Mask, about: About) => ({
   ...about,
@@ -86,14 +86,66 @@ const textOf = (bytes: Uint8Array) => {
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
-/** The secrets in a stored credential: the fields that name one, not its account or address. */
-const credentialsOf = (value: Schema.Json, named: boolean): ReadonlyArray<string> => {
-  if (typeof value === "string") return named ? [value] : [];
+/** The last word of the names that say whose a credential is, or where it is used. */
+const PUBLIC_WORDS: ReadonlySet<string> = new Set(
+  (
+    "account at audience client domain email endpoint environment expires host hostname id ids " +
+    "issuer kind label login mode name org organization project provider region resource scope " +
+    "scopes site subject team tenant type uri url user username version workspace"
+  ).split(" "),
+);
+const isPublicName = (name: string) =>
+  PUBLIC_WORDS.has(
+    name
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .at(-1) ?? "",
+  );
+
+/** Words, a date, an email or the address of a site: what a text can hold without a secret. */
+const ORDINARY = [
+  /^(?:\p{Lu}?\p{Ll}{1,20}|\p{Lu}{1,20})(?:[\s_.,:/-]+(?:\p{Lu}?\p{Ll}{1,20}|\p{Lu}{1,20}))*$/u,
+  /^\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?$/,
+  /^[^\s@:/]+@[^\s@:/]+$/,
+  /^(?:[a-z]+:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?\/?$/,
+];
+
+/** `certain`: a name says it is one. `unsure`: no name says what it is. */
+type Named = "certain" | "unsure" | "public";
+
+/** The secrets in a stored credential, however deep: not its account or its address. */
+const credentialsOf = (value: Schema.Json, named: Named): ReadonlyArray<string> => {
+  if (typeof value === "string") {
+    if (/^\s*["[{]/.test(value)) {
+      const inner = decodeJson(value);
+      if (Option.isSome(inner)) return credentialsOf(inner.value, named);
+    }
+    const secret =
+      named === "certain" ||
+      (named === "unsure" && !ORDINARY.some((ordinary) => ordinary.test(value)));
+    return secret ? [value] : [];
+  }
   if (Array.isArray(value)) return value.flatMap((each) => credentialsOf(each, named));
   if (!Predicate.isObject(value)) return [];
-  return Object.entries(value).flatMap(([name, each]) =>
-    credentialsOf(each as Schema.Json, isCredentialName(name)),
-  );
+  return Object.entries(value).flatMap(([name, each]) => {
+    const own = isCredentialName(name) ? "certain" : isPublicName(name) ? "public" : named;
+    return credentialsOf(each as Schema.Json, own);
+  });
+};
+
+/** `Bearer`, `Basic` or `token`, as a header puts it before the secret. */
+const SCHEME = /^(?:bearer|basic|token)\s+/i;
+
+/** What a header or a variable holds, without the scheme: a text can hold the rest alone. */
+const withoutScheme = (secret: string): ReadonlyArray<string> => {
+  const scheme = SCHEME.exec(secret.trim())?.[0];
+  if (scheme === undefined) return [secret];
+  const rest = secret.trim().slice(scheme.length);
+  if (!/^basic/i.test(scheme)) return [rest];
+  // The password in it is one by itself too.
+  const pair = Result.getOrElse(Base64.decodeString(rest), () => "");
+  return [rest, pair.slice(pair.indexOf(":") + 1)];
 };
 
 export class KnownSecrets extends Context.Service<
@@ -130,9 +182,14 @@ const make = Effect.gen(function* () {
           const text = textOf(bytes);
           if (text === null) return [];
           const json = decodeJson(text);
-          return Option.isSome(json) && Predicate.isObject(json.value)
-            ? credentialsOf(json.value, false)
-            : [text];
+          const held = Option.isNone(json)
+            ? [text]
+            : typeof json.value === "string"
+              ? credentialsOf(json.value, "certain")
+              : typeof json.value === "object" && json.value !== null
+                ? credentialsOf(json.value, "unsure")
+                : [text];
+          return held.flatMap(withoutScheme);
         }),
         // Removed since it was listed.
         Effect.orElseSucceed((): ReadonlyArray<string> => []),
@@ -150,13 +207,14 @@ const make = Effect.gen(function* () {
   );
   const hooks = sql<{ readonly token: string; readonly key: string | null }>`
     SELECT token, signing_key AS "key" FROM automation_hooks
+    UNION ALL SELECT token, NULL FROM workflow_hooks
   `.pipe(
     Effect.map((rows) =>
       rows.flatMap((row) => (row.key === null ? [row.token] : [row.token, row.key])),
     ),
     Effect.catch((cause) =>
       Effect.as(
-        Effect.logWarning("The addresses of automations could not be read to mask them", cause),
+        Effect.logWarning("The addresses that start runs could not be read to mask them", cause),
         [] as ReadonlyArray<string>,
       ),
     ),

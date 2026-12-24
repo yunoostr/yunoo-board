@@ -216,10 +216,6 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   };
   const toRuns = (rows: ReadonlyArray<WorkflowStore.RunSummaryRow>) =>
     Effect.map(secrets, (mask) => rows.map((row) => toRun(row, mask)));
-  const subjectIn = (json: string, mask: KnownSecrets.Mask) => {
-    const subject = WorkflowStore.subjectOf(json);
-    return { ...subject, title: mask.text(subject.title) };
-  };
   const toRunAt = (
     row: WorkflowStore.RunSummaryRow,
     resumes: string | null,
@@ -241,8 +237,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     // Left out of a run with none: most have none, and every run is in each whole list sent.
     ...(row.tags_json === "[]"
       ? {}
-      : { tags: WorkflowStore.jsonValue(row.tags_json) as ReadonlyArray<string> }),
-    ...(row.subject_json === null ? {} : { subject: subjectIn(row.subject_json, mask) }),
+      : { tags: mask.json(WorkflowStore.jsonValue(row.tags_json) as ReadonlyArray<string>) }),
+    ...(row.subject_json === null
+      ? {}
+      : { subject: mask.json(WorkflowStore.subjectOf(row.subject_json)) }),
     startedAt: row.started_at,
     updatedAt: row.updated_at,
     endedAt: row.ended_at,
@@ -772,6 +770,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       }
       return Option.some(yield* start(hook.workflow, delivery.request, { idempotencyKey }));
     },
+    // The workflow's own code words it, and whoever called reads it.
+    Effect.catchTags({
+      WorkflowInputError: ({ problem }) =>
+        Effect.flatMap(secrets, (mask) =>
+          Effect.fail(new WorkflowInputError({ problem: mask.text(problem) })),
+        ),
+    }),
   );
 
   // A place given to a queued step wakes its wait. A place given back to a resumed run, once it
@@ -1038,7 +1043,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         runId: wait.run_id,
         name: wait.name,
         request: mask.json(request),
-        ...(typeof kind === "string" ? { kind } : {}),
+        ...(typeof kind === "string" ? { kind: mask.text(kind) } : {}),
         askedAt: wait.opened_at,
         thread: threads.get(wait.run_id) ?? null,
       };
@@ -1673,9 +1678,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     questions,
     counts,
     stored: Effect.fn("Workflows.stored")(function* (prefix) {
+      const mask = yield* secrets;
       return (yield* keyValues.list(prefix)).map((row) => ({
         key: row.key,
-        value: WorkflowStore.jsonValue(row.valueJson),
+        value: mask.json(WorkflowStore.jsonValue(row.valueJson)),
       }));
     }),
     storeSet: Effect.fn("Workflows.storeSet")(function* (key, value) {

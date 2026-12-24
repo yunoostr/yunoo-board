@@ -2006,12 +2006,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /** A service that could not be read, with why, so the person is told in their language. */
-  const runErrorOf = (error: WorkflowForgeError) =>
-    new AutomationRunError({
-      problem: error.reason,
-      ...(error.trouble === undefined ? {} : { trouble: error.trouble }),
-      ...(error.service === undefined ? {} : { service: error.service }),
-    });
+  const unread = (error: WorkflowForgeError) =>
+    Effect.flatMap(secrets, (mask) =>
+      Effect.fail(
+        new AutomationRunError({
+          problem: mask.text(error.reason),
+          ...(error.trouble === undefined ? {} : { trouble: error.trouble }),
+          ...(error.service === undefined ? {} : { service: error.service }),
+        }),
+      ),
+    );
 
   /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
   const itemToRun = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, item?: string) {
@@ -2023,7 +2027,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     return yield* itemAt(trigger, item).pipe(
       Effect.provideService(WorkflowForge, forge),
-      Effect.mapError(runErrorOf),
+      Effect.catchTags({ WorkflowForgeError: unread }),
     );
   });
 
@@ -2130,10 +2134,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             reason: "This issue or pull request does not suit what starts the automation.",
           });
         }
-        return yield* tryGraph(input.graph, chosen, items);
+        const tried = yield* tryGraph(input.graph, chosen, items);
+        return (yield* secrets).json(tried);
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
-        Effect.catchTags({ WorkflowForgeError: (error) => Effect.fail(runErrorOf(error)) }),
+        Effect.catchTags({ WorkflowForgeError: unread }),
       );
     }),
 
@@ -2144,7 +2149,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const trigger = (yield* automations.find(input)).draft.graph.trigger;
       const call =
         trigger?.type === "webhook" ? yield* exampleCall(input.id, last?.fired ?? null) : null;
-      const kept = call === null ? {} : { trigger: call };
+      const mask = yield* secrets;
+      const kept = call === null ? {} : { trigger: mask.json(call) };
       if (last === null || (trigger?.type === "webhook" && !isCall(last.fired))) {
         return { results: kept };
       }
@@ -2155,7 +2161,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         SELECT name, result_json AS "result" FROM workflow_steps
         WHERE run_id = ${last.runId} AND result_json IS NOT NULL
       `.pipe(Effect.flatMap(decodeStepResults), Effect.mapError(readFailed));
-      const mask = yield* secrets;
       return {
         results: {
           ...Object.fromEntries(rows.map((row) => [row.name, mask.json(row.result)])),
