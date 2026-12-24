@@ -10,6 +10,8 @@ import {
   AutomationGraphTooLargeError,
   AutomationId,
   type AutomationListResult,
+  type AutomationNames,
+  type AutomationNamesInput,
   AutomationNotFoundError,
   AutomationNotPublishedError,
   automationProblems,
@@ -33,7 +35,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
-import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { WorkflowForge, type WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 export type AutomationError =
@@ -54,6 +56,10 @@ export class Automations extends Context.Service<
   {
     readonly list: Effect.Effect<AutomationListResult, AutomationError>;
     readonly get: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
+    /** A project's states and labels as its tracker names them; null for what it cannot say. */
+    readonly names: (
+      input: AutomationNamesInput,
+    ) => Effect.Effect<AutomationNames, AutomationsDisabledError>;
     /** As `get`, without the services of its projects: for what only needs its graphs. */
     readonly find: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
     readonly create: (input: AutomationCreateInput) => Effect.Effect<Automation, AutomationError>;
@@ -396,28 +402,29 @@ const make = Effect.gen(function* () {
       };
     }).pipe(Effect.withSpan("Automations.list")),
 
+    names: Effect.fn("Automations.names")(function* (input) {
+      yield* enabled;
+      if (Option.isNone(forge)) return { states: null, labels: null };
+      // Each given a moment: a list that does not come leaves the setting to be typed.
+      const named = (read: Effect.Effect<ReadonlyArray<string> | null, WorkflowForgeError>) =>
+        read.pipe(
+          Effect.timeoutOption("3 seconds"),
+          Effect.map((found) => Option.getOrNull(found) ?? null),
+          Effect.orElseSucceed(() => null),
+        );
+      const [states, labels] = yield* Effect.all(
+        [
+          named(forge.value.issues.stateNames(input.project)),
+          named(forge.value.issues.labelNames(input.project)),
+        ],
+        { concurrency: 2 },
+      );
+      return { states, labels };
+    }),
+
     find: Effect.fn("Automations.find")(function* (input) {
       yield* enabled;
-      const automation = yield* read(input.id);
-      if (Option.isNone(forge)) return automation;
-      const graph = automation.draft.graph;
-      const named = new Set(
-        [
-          graph.trigger !== null && "project" in graph.trigger ? graph.trigger.project : undefined,
-          ...graph.steps.map((step) => ("project" in step ? step.project : undefined)),
-        ].flatMap((project) => (typeof project === "string" && project !== "" ? [project] : [])),
-      );
-      const services: Record<
-        string,
-        { readonly issues: string | null; readonly pullRequests: string | null }
-      > = {};
-      for (const project of named) {
-        const found = yield* forge.value.issues
-          .servicesOf(project)
-          .pipe(Effect.orElseSucceed(() => null));
-        if (found !== null) services[project] = found;
-      }
-      return { ...automation, services };
+      return yield* read(input.id);
     }),
 
     get: Effect.fn("Automations.get")(function* (input) {
@@ -436,12 +443,20 @@ const make = Effect.gen(function* () {
         string,
         { readonly issues: string | null; readonly pullRequests: string | null }
       > = { ...(yield* forge.value.issues.allServices.pipe(Effect.orElseSucceed(() => ({})))) };
-      for (const project of named) {
-        if (project in services) continue;
-        const found = yield* forge.value.issues
-          .servicesOf(project)
-          .pipe(Effect.orElseSucceed(() => null));
-        if (found !== null) services[project] = found;
+      // Those the list left out, side by side and each given a moment, as the list's own.
+      const missing = [...named].filter((project) => !(project in services));
+      const found = yield* Effect.forEach(
+        missing,
+        (project) =>
+          forge.value.issues.servicesOf(project).pipe(
+            Effect.timeoutOption("2 seconds"),
+            Effect.map((each) => [project, Option.getOrNull(each)] as const),
+            Effect.orElseSucceed(() => [project, null] as const),
+          ),
+        { concurrency: 8 },
+      );
+      for (const [project, each] of found) {
+        if (each !== null) services[project] = each;
       }
       return { ...automation, services };
     }),
@@ -468,7 +483,10 @@ const make = Effect.gen(function* () {
       yield* transaction(
         Effect.gen(function* () {
           const row = yield* rowOf(input.id);
-          if (row.revision !== input.revision) {
+          // A name alone is not what runs: it neither waits for nor moves the draft's revision,
+          // so renaming in one window never makes another one's next save a conflict.
+          const graphChanged = json !== undefined;
+          if (graphChanged && row.revision !== input.revision) {
             return yield* new AutomationConflictError({ what: "draft" });
           }
           const now = yield* nowIso;
@@ -476,7 +494,7 @@ const make = Effect.gen(function* () {
             UPDATE automations SET
               name = ${input.name ?? row.name},
               draft_json = ${json ?? row.draft},
-              draft_revision = ${row.revision + 1},
+              draft_revision = ${graphChanged ? row.revision + 1 : row.revision},
               draft_updated_at = ${json === undefined ? row.draftUpdatedAt : now},
               updated_at = ${now}
             WHERE automation_id = ${input.id}

@@ -1,4 +1,4 @@
-import { Link, useBlocker } from "@tanstack/react-router";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AUTOMATION_TRIGGER_ID,
@@ -7,6 +7,7 @@ import {
   type AutomationGraph,
   AutomationGraphError,
   type AutomationProblem,
+  automationProblems,
   type AutomationStep,
   AutomationId,
   AuthOrchestrationOperateScope,
@@ -16,6 +17,7 @@ import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import {
   ChevronDownIcon,
+  EllipsisIcon,
   MaximizeIcon,
   MinusIcon,
   PlusIcon,
@@ -28,9 +30,11 @@ import { useEffect, useRef, useState } from "react";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
 import { cn, isMacPlatform } from "~/lib/utils";
-import { useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScopeDenied } from "~/state/session";
+import { useEnvironmentQuery } from "~/state/query";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
+import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -54,7 +58,7 @@ import {
   sameGraph,
   updateStep,
 } from "./automationCanvas.logic";
-import { afterSaves, draftSaver } from "./automationDraftSaves";
+import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { servicePresentation, useStepText } from "./automationStepText";
 
@@ -63,6 +67,8 @@ const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const HISTORY_KEPT = 100;
+/** Changes of one field closer than this undo together, as typing does. */
+const TYPING_MS = 1000;
 const onMac = isMacPlatform(navigator.platform);
 const draftKey = (environmentId: EnvironmentId, automationId: string) =>
   `${environmentId}/${automationId}`;
@@ -71,7 +77,11 @@ const draftKey = (environmentId: EnvironmentId, automationId: string) =>
 const FROM_TRIGGER = [{ ref: { step: AUTOMATION_TRIGGER_ID, path: ["url"] } }];
 
 /** The steps of the apps the automation's project uses: its issues, its pull requests. */
-function useAppChoices(automation: Automation, graph: AutomationGraph): ReadonlyArray<StepChoice> {
+function useAppChoices(
+  environmentId: EnvironmentId,
+  automation: Automation,
+  graph: AutomationGraph,
+): ReadonlyArray<StepChoice> {
   const gt = useGT();
   const trigger = graph.trigger;
   const triggerProject =
@@ -92,43 +102,68 @@ function useAppChoices(automation: Automation, graph: AutomationGraph): Readonly
       ),
     ),
   ];
-  // One entry per connected service, with its logo; the project is chosen in the step's settings.
-  return kinds.map((service): StepChoice => {
-    const issues = projects.some(([, services]) => services.issues === service);
-    const pullRequests = projects.some(([, services]) => services.pullRequests === service);
-    const { providerName, Icon } = servicePresentation(service);
-    const asIssue = issues && (onIssue || !pullRequests);
+  // An account that no longer answers stays in the menu, to be reconnected.
+  const navigate = useNavigate();
+  const connections = useEnvironmentQuery(
+    issueTrackerEnvironment.connections({ environmentId, input: {} }),
+  ).data;
+  const away = (connections?.trackers ?? []).filter(
+    (tracker) => tracker.connected && tracker.account === null,
+  );
+  const reconnect = away.map((tracker): StepChoice => {
+    const { providerName, Icon } = servicePresentation(tracker.tracker);
     return {
-      key: asIssue ? `issue-${service}` : `pullRequest-${service}`,
+      key: `reconnect-${tracker.tracker}`,
       label: providerName,
-      detail:
-        issues && pullRequests
-          ? gt`Pull requests, issues`
-          : issues
-            ? gt`Issues, comments`
-            : gt`Pull requests`,
+      detail: gt`Reconnect`,
       Icon,
       section: "apps",
-      make: (id) =>
-        asIssue
-          ? {
-              id,
-              title: "",
-              type: "issue",
-              action: "comment",
-              project: projectFor("issues", service),
-              ...(onIssue ? { issue: FROM_TRIGGER } : {}),
-            }
-          : {
-              id,
-              title: "",
-              type: "pullRequest",
-              action: "comment",
-              project: projectFor("pullRequests", service),
-              ...(trigger?.type === "pullRequestOpened" ? { pullRequest: FROM_TRIGGER } : {}),
-            },
+      make: (id) => ({ id, title: "", type: "notify", message: [] }),
+      instead: () =>
+        void navigate({ to: "/settings/source-control", search: { machine: environmentId } }),
     };
   });
+  // One entry per connected service, with its logo; the project is chosen in the step's settings.
+  const connected = kinds.filter((kind) => !away.some((tracker) => tracker.tracker === kind));
+  return [
+    ...reconnect,
+    ...connected.map((service): StepChoice => {
+      const issues = projects.some(([, services]) => services.issues === service);
+      const pullRequests = projects.some(([, services]) => services.pullRequests === service);
+      const { providerName, Icon } = servicePresentation(service);
+      const asIssue = issues && (onIssue || !pullRequests);
+      return {
+        key: asIssue ? `issue-${service}` : `pullRequest-${service}`,
+        label: providerName,
+        detail:
+          issues && pullRequests
+            ? gt`Pull requests, issues`
+            : issues
+              ? gt`Issues, comments`
+              : gt`Pull requests`,
+        Icon,
+        section: "apps",
+        make: (id) =>
+          asIssue
+            ? {
+                id,
+                title: "",
+                type: "issue",
+                action: "comment",
+                project: projectFor("issues", service),
+                ...(onIssue ? { issue: FROM_TRIGGER } : {}),
+              }
+            : {
+                id,
+                title: "",
+                type: "pullRequest",
+                action: "comment",
+                project: projectFor("pullRequests", service),
+                ...(trigger?.type === "pullRequestOpened" ? { pullRequest: FROM_TRIGGER } : {}),
+              },
+      };
+    }),
+  ];
 }
 
 /** What runs, as the server last said it. */
@@ -157,9 +192,6 @@ function Editor(props: {
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
-  const [problems, setProblems] = useState<ReadonlyArray<AutomationProblem>>(
-    automation.draft.problems,
-  );
   const [published, setPublished] = useState(publishedOf(automation));
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [selected, setSelected] = useState<string | null>(
@@ -181,12 +213,26 @@ function Editor(props: {
   /** The card that takes the focus once the canvas is drawn again under it. */
   const focusing = useRef<string | null>(null);
   const problemText = useProblemText();
-  const mayWrite = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  // Denied only once the session says so: no read-only banner while it loads.
+  const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  const remove_ = useAtomCommand(automationEnvironment.delete, { reportFailure: false });
+  const navigate = useNavigate();
+  const summary = useEnvironmentQuery(
+    automationEnvironment.list({ environmentId, input: {} }),
+  ).data?.automations.find((each) => each.id === automation.id);
+  const [name, setName] = useState(automation.name);
+  const [renaming, setRenaming] = useState(false);
+  /** Steps added here and not set yet: what they lack is not held against them. */
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  /** The last change, so typing in one field undoes as one step. */
+  const lastChange = useRef<{ readonly key: string; readonly at: number } | null>(null);
+  /** Deleted: nothing more is saved, and leaving asks nothing. */
+  const deleted = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const text = useStepText(automation);
   const flowChoices = useFlowChoices();
-  const appChoices = useAppChoices(automation, graph);
+  const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
   const [saver] = useState(() =>
     draftSaver(
@@ -195,7 +241,6 @@ function Editor(props: {
       async (next, revision) => {
         const result = await updateDraft({ environmentId, input: { id, revision, graph: next } });
         if (result._tag === "Success") {
-          setProblems(result.value.draft.problems);
           return { kind: "saved", revision: result.value.draft.revision };
         }
         return isConflict(squashAtomCommandFailure(result))
@@ -220,6 +265,7 @@ function Editor(props: {
             : null;
         },
       },
+      { answerWithinMs: ANSWER_WITHIN_MS },
     ),
   );
   /** What is on the canvas now, for the save made on leaving. */
@@ -232,13 +278,20 @@ function Editor(props: {
     graph.steps.some((step) => step.type === "unsupported");
   const readOnly = newer || !mayWrite;
 
-  const change = (next: AutomationGraph) => {
+  /** A change; with a key, one made right after another of the same key undoes with it. */
+  const change = (next: AutomationGraph, key?: string) => {
     if (readOnly) return;
     setRefused([]);
-    setHistory({ past: [...history.past, graph].slice(-HISTORY_KEPT), future: [] });
+    const now = Date.now();
+    const last = lastChange.current;
+    lastChange.current = key === undefined ? null : { key, at: now };
+    if (key === undefined || last?.key !== key || now - last.at > TYPING_MS) {
+      setHistory({ past: [...history.past, graph].slice(-HISTORY_KEPT), future: [] });
+    }
     setGraph(next);
   };
   const undo = () => {
+    lastChange.current = null;
     const previous = history.past.at(-1);
     if (previous === undefined) return;
     setHistory({ past: history.past.slice(0, -1), future: [graph, ...history.future] });
@@ -262,6 +315,8 @@ function Editor(props: {
     if (isRefusedGraph(failure)) {
       // The server's own reasons, a time zone or a project it cannot watch among them.
       setRefused(failure.problems);
+      // Refused, every step counts as set: one just added stays marked until it is.
+      setFresh(new Set());
       return setError(
         [...new Set(failure.problems.map(problemText))].join(" ") ||
           gt`It cannot run like this yet.`,
@@ -280,11 +335,17 @@ function Editor(props: {
   });
   // Leaving the page sends what is waiting at once; an editor opened again waits for its answer.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the editor goes away
-  useEffect(() => () => void saver.save(latest.current), [saver]);
+  useEffect(
+    () => () => {
+      if (!deleted.current) void saver.save(latest.current);
+    },
+    [saver],
+  );
   // Leaving waits for what is waiting to be saved, and asks only when it could not be: refused,
   // or kept back by a change made in another window. Closing the tab with a change waiting asks.
   useBlocker({
     shouldBlockFn: async () => {
+      if (deleted.current) return false;
       setLeaving(true);
       const outcome = await saver.save(latest.current);
       setLeaving(false);
@@ -298,6 +359,49 @@ function Editor(props: {
     enableBeforeUnload: () => conflict || unsent || graph !== saved,
   });
 
+  /** A new name, at once and without Apply: it is not part of what runs. */
+  const rename = async (typed: string) => {
+    setRenaming(false);
+    const next = typed.trim();
+    if (next === "" || next === name) return;
+    const before = name;
+    setName(next);
+    // A name alone moves no revision on the server: it goes straight away, conflict or not, and
+    // gives up after the same delay as a save.
+    const saved = await answeredWithin(
+      updateDraft({ environmentId, input: { id, revision: saver.revision(), name: next } }).then(
+        (result) => result._tag === "Success",
+      ),
+      ANSWER_WITHIN_MS,
+      false,
+    );
+    if (!saved) {
+      setName(before);
+      setError(gt`The new name was not saved.`);
+    }
+  };
+  /** Asks first, saying which run it stops, then goes back to the list. */
+  const removeAll = async () => {
+    // Not read yet, the list cannot say whether a run is going on: the question says so.
+    const going = summary === undefined ? null : summary.lastRun?.endedAt === null;
+    const confirmed = await (requestConfirmDialog(
+      going === null
+        ? gt`Delete “${{ name }}”? A run going on would stop now.`
+        : going
+          ? gt`Delete “${{ name }}”? Its run going on stops now.`
+          : gt`Delete “${{ name }}”? This cannot be undone.`,
+      { variant: "destructive" },
+    ) ?? Promise.resolve(false));
+    if (!confirmed) return;
+    deleted.current = true;
+    const result = await remove_({ environmentId, input: { id } });
+    if (result._tag !== "Success") {
+      deleted.current = false;
+      return setError(gt`It could not be deleted.`);
+    }
+    void navigate({ to: "/automations" });
+  };
+
   /** Keeps this window's version: the next save replaces what the other one saved. */
   const keepMine = async () => {
     const fresh = await read({ environmentId, input: { id } });
@@ -309,13 +413,16 @@ function Editor(props: {
   };
 
   const add = (place: Place, choice: StepChoice) => {
+    if (readOnly) return;
     const step = choice.make(freshStepId(graph, choice.key));
     change(insertStep(graph, place, step));
+    setFresh(new Set([...fresh, step.id]));
     setSelected(step.id);
     focusing.current = step.id;
     setAnnounced(gt`“${{ name: choice.label }}” added`);
   };
   const remove = (stepId: string) => {
+    if (readOnly) return;
     const step = graph.steps.find((each) => each.id === stepId);
     change(removeStep(graph, stepId));
     setSelected(null);
@@ -424,7 +531,13 @@ function Editor(props: {
   const textOf = (node: CanvasNode) =>
     node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
   const nameOf = (step: AutomationStep) => text.step(step).name;
-  const flagged = new Set([...problems, ...refused].map((problem) => problem.step));
+  // Nothing is held against a step just added, nor against a trigger not chosen yet.
+  // Worked out at each change, as the server does: a step taken out shows at once what it breaks.
+  const problems = automationProblems(graph, { publishing: true });
+  const shown = problems.filter(
+    (problem) => problem.code !== "noTrigger" && !fresh.has(problem.step),
+  );
+  const flagged = new Set([...shown, ...refused].map((problem) => problem.step));
   const stepName = (stepId: string) => {
     const step = graph.steps.find((each) => each.id === stepId);
     return step === undefined ? text.trigger(graph.trigger).name : nameOf(step);
@@ -467,7 +580,30 @@ function Editor(props: {
           </WorkspaceBreadcrumbItem>
           <WorkspaceBreadcrumbSeparator />
           <WorkspaceBreadcrumbItem current>
-            <WorkspaceBreadcrumbText>{automation.name}</WorkspaceBreadcrumbText>
+            {renaming ? (
+              <input
+                autoFocus
+                aria-label={gt`Name of the automation`}
+                defaultValue={name}
+                className="min-w-0 rounded-md border bg-background px-2 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onBlur={(event) => void rename(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void rename(event.currentTarget.value);
+                  if (event.key === "Escape") setRenaming(false);
+                }}
+              />
+            ) : !mayWrite ? (
+              <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
+            ) : (
+              <button
+                type="button"
+                aria-label={gt`Rename “${{ name }}”`}
+                className="rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={() => setRenaming(true)}
+              >
+                <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
+              </button>
+            )}
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex items-center gap-2">
@@ -508,6 +644,22 @@ function Editor(props: {
               <MenuPopup align="end">
                 <MenuItem onClick={() => void toggle()}>
                   {published.enabled ? <T>Pause it</T> : <T>Turn it back on</T>}
+                </MenuItem>
+              </MenuPopup>
+            </Menu>
+          )}
+          {/* A newer version's step keeps the graph as it is, not the name nor deleting. */}
+          {!mayWrite ? null : (
+            <Menu>
+              <MenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={gt`More`} />}>
+                <EllipsisIcon />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                <MenuItem onClick={() => setRenaming(true)}>
+                  <T>Rename</T>
+                </MenuItem>
+                <MenuItem variant="destructive" onClick={() => void removeAll()}>
+                  <T>Delete</T>
                 </MenuItem>
               </MenuPopup>
             </Menu>
@@ -632,10 +784,15 @@ function Editor(props: {
             graph={graph}
             selected={open}
             title={selectedTitle}
-            problems={[...problems, ...refused]}
+            problems={[...shown, ...refused]}
             readOnly={readOnly}
-            onChangeTrigger={(trigger) => change({ ...graph, trigger })}
-            onChangeStep={(step) => change(updateStep(graph, step))}
+            onChangeTrigger={(trigger) => change({ ...graph, trigger }, "trigger")}
+            fresh={fresh.has(open)}
+            onChangeStep={(step) => {
+              if (fresh.has(step.id))
+                setFresh(new Set([...fresh].filter((each) => each !== step.id)));
+              change(updateStep(graph, step), `step:${step.id}`);
+            }}
             onRemove={remove}
             onClose={() => setSelected(null)}
           />

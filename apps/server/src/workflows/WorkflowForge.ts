@@ -326,6 +326,9 @@ export class WorkflowCreations extends Context.Service<
 export const madeBy = (creations: Option.Option<WorkflowCreations["Service"]>, url: string) =>
   Option.isSome(creations) ? creations.value.made(url) : Effect.void;
 
+/** How long one project's services may take before the editor opens without them. */
+const SERVICES_WITHIN = "2 seconds";
+
 export class WorkflowForge extends Context.Service<
   WorkflowForge,
   {
@@ -732,10 +735,20 @@ export const layer = Layer.effect(
             string,
             { readonly issues: string | null; readonly pullRequests: string | null }
           > = {};
-          for (const shell of shells) {
-            const services = yield* servicesOf(shell.id).pipe(Effect.orElseSucceed(() => null));
+          // Side by side, each given a moment: a slow project does not hold the editor up.
+          const each = yield* Effect.forEach(
+            shells,
+            (shell) =>
+              servicesOf(shell.id).pipe(
+                Effect.timeoutOption(SERVICES_WITHIN),
+                Effect.map((services) => [shell.id, Option.getOrNull(services)] as const),
+                Effect.orElseSucceed(() => [shell.id, null] as const),
+              ),
+            { concurrency: 8 },
+          );
+          for (const [project, services] of each) {
             if (services !== null && (services.issues !== null || services.pullRequests !== null)) {
-              found[shell.id] = services;
+              found[project] = services;
             }
           }
           return found;
