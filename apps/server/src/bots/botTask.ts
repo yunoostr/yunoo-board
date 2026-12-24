@@ -149,6 +149,8 @@ export function botInstructions(
     readonly mainChat?: boolean;
     /** The thread writes a skill draft in its folder, from the user's sentence. */
     readonly skillDraft?: boolean;
+    /** Own skills the thread's project has a version of, which it uses instead. */
+    readonly replacedOwn?: ReadonlyArray<string>;
   } = {},
 ): string {
   const { bot, memoryDir, memoryIndexPath } = task;
@@ -195,6 +197,15 @@ export function botInstructions(
             "Your own skills. Read a skill's file before you use it:",
             ...task.skills.map((skill) => `- ${skill.name}: ${skill.path}`),
             "</own_skills>",
+          ].join("\n"),
+        ]),
+    ...((options.replacedOwn ?? []).length === 0
+      ? []
+      : [
+          [
+            "<project_skills>",
+            `In this project, the project's version of ${(options.replacedOwn ?? []).map((name) => `\`${name}\``).join(", ")} replaces yours. When you use one, tell the user it is the project's version.`,
+            "</project_skills>",
           ].join("\n"),
         ]),
     ...(options.sharedSkills !== true || task.sharedSkills.length === 0
