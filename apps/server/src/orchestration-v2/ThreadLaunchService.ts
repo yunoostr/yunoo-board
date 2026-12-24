@@ -65,6 +65,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EventSink from "./EventSink.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -343,6 +344,17 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+  /** A protected bot's thread: its task works in the bots' copy of the repository. */
+  const botsAccount = Effect.fn("ThreadLaunchService.botsAccount")(function* (threadId: ThreadId) {
+    if (Option.isNone(botAccount) || !(yield* botAccount.value.isOn)) return Option.none();
+    const shell = yield* projections
+      .getThreadShell(threadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    return shell !== null && (shell.botId !== undefined || shell.originBot !== undefined)
+      ? Option.some(botAccount.value)
+      : Option.none();
+  });
   // A project-folder launch that names no branch records the folder's checkout, as the composer does.
   const launchBranch = (strategy: ThreadLaunchWorkspaceStrategy, workspaceRoot: string) =>
     strategy.type === "root" && strategy.branch === undefined
@@ -647,6 +659,63 @@ const make = Effect.gen(function* () {
     return false;
   });
 
+  /** A protected bot's task: a worktree of the bots' copy, on a new branch from the owner's. */
+  const botsWorktree = Effect.fn("ThreadLaunchService.botsWorktree")(function* (
+    account: BotAccount.BotAccount["Service"],
+    input: {
+      readonly threadId: ThreadId;
+      readonly project: { readonly id: ProjectId; readonly workspaceRoot: string };
+      readonly taskPlanned: boolean;
+      readonly base: string;
+      readonly branch: string;
+      readonly onClaimed: (path: string) => Effect.Effect<void>;
+    },
+  ) {
+    const refused = (reason: string) => new BotAccount.BotAccountError({ reason });
+    if (input.taskPlanned) {
+      return yield* refused(
+        "A protected bot's task works in one repository: this project's folder holds several, or none.",
+      );
+    }
+    yield* setupTracker.stageStatus(input.threadId, "copy", "running");
+    const copy = yield* account.refreshCopy({
+      repository: input.project.workspaceRoot,
+      projectId: input.project.id,
+    });
+    // Said once, when the copy is made: what the bots work on, and what it lacks.
+    const madeNote = copy.made
+      ? [
+          "the bots' own copy: files git doesn't track aren't in it",
+          ...(copy.addressCleaned ? ["its push address came without user name or token"] : []),
+        ].join("; ")
+      : undefined;
+    yield* copy.keptAside === undefined
+      ? setupTracker.stageStatus(input.threadId, "copy", "done", madeNote)
+      : setupTracker.stageStatus(
+          input.threadId,
+          "copy",
+          "warning",
+          `made again: the old copy, ${copy.keptAside}, keeps work not pushed`,
+        );
+    // The copy holds the owner's branches, as they are in the project's folder.
+    const base =
+      input.base === "HEAD"
+        ? yield* git
+            .currentBranch(input.project.workspaceRoot)
+            .pipe(Effect.orElseSucceed(() => null))
+        : input.base.replace(/^refs\/heads\//, "");
+    if (base === null) {
+      return yield* refused(
+        "A protected bot's task starts from one of your branches, and your project's folder is on none.",
+      );
+    }
+    yield* setupTracker.stageStatus(input.threadId, "checkout", "running");
+    const at = `${copy.path.replace(/\.git$/, "")}-tasks/${input.threadId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+    yield* input.onClaimed(at);
+    yield* account.addWorktree({ copy: copy.path, path: at, branch: input.branch, base });
+    return { path: at, refName: input.branch };
+  });
+
   const prepareInBackground = Effect.fn("ThreadLaunchService.prepareInBackground")(function* (
     input: PreparationInput,
     threadId: ThreadId,
@@ -675,12 +744,16 @@ const make = Effect.gen(function* () {
     // Stop background renames before forgetting worktrees; completed renames record them again.
     let branchRename: Fiber.Fiber<unknown> | null = null;
     let stopBranchName: Effect.Effect<void> = Effect.void;
+    const bots =
+      input.workspaceStrategy.type === "worktree" ? yield* botsAccount(threadId) : Option.none();
     if (input.workspaceStrategy.type === "worktree") {
       yield* setupTracker.begin({
         threadId,
         branch: input.workspaceStrategy.branch ?? null,
         baseRef: input.workspaceStrategy.baseRef,
-        stages: ["fetch", "checkout", "submodules", "setup-script", "agent"],
+        stages: Option.isSome(bots)
+          ? ["copy", "checkout", "setup-script", "agent"]
+          : ["fetch", "checkout", "submodules", "setup-script", "agent"],
         fiber: yield* Effect.fiber,
       });
     } else if (reused !== undefined) {
@@ -792,7 +865,9 @@ const make = Effect.gen(function* () {
         let startRef = requestedBaseRef;
         let baseRefName = requestedBaseRef;
         const remote =
-          input.workspaceStrategy.startFromOrigin === true && projectIsRepository
+          Option.isNone(bots) &&
+          input.workspaceStrategy.startFromOrigin === true &&
+          projectIsRepository
             ? yield* git
                 .resolveWorktreeBaseRemote({
                   cwd: project.workspaceRoot,
@@ -821,6 +896,7 @@ const make = Effect.gen(function* () {
         // `:/text` bases are commit searches, not refs; `hasCommit` treats the appended
         // `^{commit}` as part of the pattern (same guard as checkWorktreeBase).
         const recordedBaseResolves =
+          Option.isSome(bots) ||
           !projectIsRepository ||
           fetchedBase ||
           startRef.startsWith(":") ||
@@ -914,8 +990,20 @@ const make = Effect.gen(function* () {
               ok ? undefined : (detail ?? "submodule checkout failed"),
             ),
         };
-        const worktree =
-          taskPlan === null
+        const worktree = Option.isSome(bots)
+          ? yield* botsWorktree(bots.value, {
+              threadId,
+              project,
+              taskPlanned: taskPlan !== null,
+              base: requestedBaseRef,
+              branch: branch!,
+              onClaimed: (claimed) =>
+                Effect.sync(() => {
+                  createdWorktreePath = claimed;
+                  createdBranch ??= branch;
+                }),
+            }).pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)))
+          : taskPlan === null
             ? (yield* git
                 .createWorktree(
                   {

@@ -9,8 +9,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
@@ -116,6 +118,39 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
 
     // A file chip for `file://attacker.test/s/a.ts` in an agent's message sent
     // the Windows user's NTLM credentials to attacker.test as it rendered.
+    it.effect("reads a file of the protected bots' folders as their account, read-only", () =>
+      Effect.gen(function* () {
+        const runs: Array<ReadonlyArray<string>> = [];
+        const service = yield* WorkspaceFileSystem.make.pipe(
+          Effect.provideService(
+            ProcessRunner.ProcessRunner,
+            ProcessRunner.ProcessRunner.of({
+              run: (input) =>
+                Effect.sync(() => {
+                  runs.push([input.command, ...(input.args ?? [])]);
+                  return {
+                    stdout: "6\nhello\n",
+                    stderr: "",
+                    code: ChildProcessSpawner.ExitCode(0),
+                    timedOut: false,
+                    stdoutTruncated: false,
+                    stderrTruncated: false,
+                    stdoutInvalidUtf8: false,
+                    stderrInvalidUtf8: false,
+                  };
+                }),
+            }),
+          ),
+          Effect.provide(layerKnownWorkspacesTest),
+        );
+        const tree = "/var/lib/yunoo-bots/work/p1-abc-tasks/t1";
+        const read = yield* service.readFile({ cwd: tree, relativePath: "src/a.ts" });
+        expect(read).toMatchObject({ contents: "hello\n", byteLength: 6, readOnly: true });
+        expect(runs[0]?.slice(0, 4)).toEqual(["sudo", "-n", "-u", "yunoo-bots"]);
+        expect(runs[0]?.slice(-3)).toEqual([tree, "src/a.ts", String(1024 * 1024)]);
+      }),
+    );
+
     it.effect("never stats a network path", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

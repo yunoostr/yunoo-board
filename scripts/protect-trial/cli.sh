@@ -12,7 +12,9 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 # Every account must reach the command and node, as the owner and the bots do on a server.
 rm -rf /opt/yunoo-trial && cp -a "$src" /opt/yunoo-trial && chmod -R a+rX /opt/yunoo-trial
 [ "$node" -ef /usr/local/bin/node ] || install -m 0755 "$node" /usr/local/bin/node
-printf '#!/bin/sh\necho stand-in agent\n' >/usr/local/bin/claude && chmod 755 /usr/local/bin/claude
+# A stand-in for Claude Code: says which account it runs as, where, and the variables it got,
+# then changes a file as an agent would.
+printf '#!/bin/sh\necho "account=$(id -un) folder=$(pwd)"\necho "variables=$(env | cut -d= -f1 | sort | tr "\\\\n" " ")"\necho agent-work >agent.txt 2>/dev/null\nexit 0\n' >/usr/local/bin/claude && chmod 755 /usr/local/bin/claude
 for account in trialowner trialgone; do id "$account" >/dev/null 2>&1 || useradd -m -s /bin/sh "$account"; done
 chmod 750 /home/trialowner
 cd /opt/yunoo-trial
@@ -102,6 +104,16 @@ rm -f /tmp/who/*
 out=$(server git '/tmp/bot-bare.git/owners status')
 check "a bare repository the bots made around a folder of the owner's runs nothing as the owner" "printf '%s' \"\$out\" | grep -q 'cannot use bare repository' && ! cat /tmp/who/* 2>/dev/null | grep -qx trialowner"
 rm -rf /tmp/bot-bare.git
+# A bot's task end to end, as the server starts it: copy, worktree, then the agent as the bots,
+# in that worktree, with none of the owner's variables; its change shows in a diff Yunoo runs.
+repo2=/home/trialowner/repo2
+as_shell "git init -q -b main $repo2 && git -C $repo2 -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m one"
+out=$(server task "$repo2")
+tree2=$(printf '%s' "$out" | sed -n 's/^ok //p')
+check "a bot's task starts in a worktree of the bots' copy, its agent there as the bots" "[ -n \"\$tree2\" ] && printf '%s' \"\$out\" | grep -qx \"account=yunoo-bots folder=\$tree2\""
+check "the agent gets Yunoo's variables and none of the owner's" "printf '%s' \"\$out\" | grep -q 'TRIAL_SET_BY_YUNOO' && ! printf '%s' \"\$out\" | grep -q 'XDG_CONFIG_HOME\|SUDO_USER'"
+check "its change shows in a status Yunoo runs there" "server git \"\$tree2 status --porcelain\" | grep -q 'agent.txt'"
+runuser -u yunoo-bots -- sh -c "git -C ${tree2%-tasks/*}.git worktree remove --force $tree2 && git -C ${tree2%-tasks/*}.git branch -q -D trial-task"
 # A copy set aside, as an update that failed leaves it: status says where and how big.
 runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
 out=$(as_owner status)
@@ -120,4 +132,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 21 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 21 checks passed"; exit 1; fi
+if [ "$passed" -eq 24 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 24 checks passed"; exit 1; fi

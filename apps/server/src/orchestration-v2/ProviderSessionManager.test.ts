@@ -37,6 +37,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import type * as PlatformError from "effect/PlatformError";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -769,6 +770,8 @@ function layerTest(input: {
     readonly resume: Deferred.Deferred<void>;
   };
   readonly serverSettingsLayer?: ReturnType<typeof ServerSettings.layerTest>;
+  /** In place of the disk, for folders this machine doesn't have. */
+  readonly fileSystemLayer?: Layer.Layer<FileSystem.FileSystem, PlatformError.PlatformError>;
   readonly projectServiceLayer?: Layer.Layer<ProjectService.ProjectService>;
   readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
@@ -897,7 +900,15 @@ function layerTest(input: {
         ),
       ),
     ),
-  ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+  ).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        ...(input.fileSystemLayer === undefined ? [] : [input.fileSystemLayer]),
+      ),
+    ),
+  );
 }
 
 const fakeHttpServer = HttpServer.HttpServer.of({
@@ -5690,6 +5701,20 @@ it.effect(
 it.effect("keeps a thread's account when a session it left closes later, both ways", () =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
+    // The bot's thread works in a folder of the bots', which this machine doesn't have: the disk
+    // answers for it as for a folder.
+    const botsFolder = "/var/lib/yunoo-bots/work/psm-abc-tasks/t1";
+    const withBotsFolder = Layer.effect(
+      FileSystem.FileSystem,
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const folder = yield* fs.stat(process.cwd());
+        return FileSystem.FileSystem.of({
+          ...fs,
+          stat: (file) => (file === botsFolder ? Effect.succeed(folder) : fs.stat(file)),
+        });
+      }),
+    ).pipe(Layer.provide(NodeServices.layer));
     // The real account tracker, with sudo answering yes and protection read from its file.
     const sudo = Layer.succeed(
       ProcessRunner.ProcessRunner,
@@ -5714,7 +5739,7 @@ it.effect("keeps a thread's account when a session it left closes later, both wa
       ),
       Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
       Layer.provide(Layer.succeed(HostProcess.Environment, { PATH: "/usr/bin:/bin" })),
-      Layer.provideMerge(NodeServices.layer),
+      Layer.provideMerge(Layer.merge(NodeServices.layer, withBotsFolder)),
     );
     const effect = Effect.gen(function* () {
       const eventSink = yield* EventSink.EventSinkV2;
@@ -5749,7 +5774,7 @@ it.effect("keeps a thread's account when a session it left closes later, both wa
           threadId,
           asBots,
         });
-      const botPolicy = { ...runtimePolicy, botThread: true as const };
+      const botPolicy = { ...runtimePolicy, cwd: botsFolder, botThread: true as const };
       const open = (providerSessionId: ProviderSessionId) =>
         manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy: botPolicy });
 
@@ -5775,9 +5800,12 @@ it.effect("keeps a thread's account when a session it left closes later, both wa
     });
     yield* effect.pipe(
       Effect.provide(
-        layerTest({ state, idleTimeoutMs: 1000, capabilities: ExclusiveCapabilities }).pipe(
-          Layer.provideMerge(accounts),
-        ),
+        layerTest({
+          state,
+          idleTimeoutMs: 1000,
+          capabilities: ExclusiveCapabilities,
+          fileSystemLayer: withBotsFolder,
+        }).pipe(Layer.provideMerge(accounts)),
       ),
     );
   }),

@@ -14,6 +14,8 @@ export const WORKTREE_SETUP_TAIL_LINE_MAX_LENGTH = 400;
 export const WORKTREE_SETUP_ERROR_MAX_LENGTH = 1000;
 
 export const WorktreeSetupStageId = Schema.Literals([
+  // A protected bot's task: the bots' copy of the repository brought up to date.
+  "copy",
   "fetch",
   "checkout",
   "submodules",
@@ -88,6 +90,7 @@ export const WorktreeSetupCancelResult = Schema.Struct({
 export type WorktreeSetupCancelResult = typeof WorktreeSetupCancelResult.Type;
 
 export const WORKTREE_SETUP_STAGE_ORDER: ReadonlyArray<WorktreeSetupStageId> = [
+  "copy",
   "fetch",
   "checkout",
   "submodules",
@@ -97,6 +100,8 @@ export const WORKTREE_SETUP_STAGE_ORDER: ReadonlyArray<WorktreeSetupStageId> = [
 
 export function worktreeSetupStageLabel(id: WorktreeSetupStageId): string {
   switch (id) {
+    case "copy":
+      return "Copy the repository";
     case "fetch":
       return "Fetch base branch";
     case "checkout":
