@@ -251,7 +251,7 @@ const redraft = Effect.fnUntraced(function* (id: AutomationId, trigger: Trigger)
 });
 
 describe("AutomationHooks", () => {
-  it.effect("a call on screen shows no other secret of the server, and a run reads what came", () =>
+  it.effect("a call on screen or kept shows no other secret, and a run reads what came", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
       const secrets = KnownSecrets.layer.pipe(
@@ -267,8 +267,13 @@ describe("AutomationHooks", () => {
         assert.strictEqual(yield* send(id, sent), "accepted");
         const shown = (yield* Fiber.join(screen)).at(-1);
         assert.strictEqual(shown?.kind, "received");
-        assert.include(JSON.stringify(shown), WITHHELD);
-        assert.notInclude(JSON.stringify(shown), other);
+        const callId = shown?.kind === "received" ? (shown.callId ?? "") : "";
+        yield* hooks.keepExample({ id, callId });
+        const kept = yield* (yield* AutomationRuns.AutomationRuns).examples({ id });
+        for (const told of [JSON.stringify(shown), JSON.stringify(kept)]) {
+          assert.include(told, WITHHELD);
+          assert.notInclude(told, other);
+        }
         assert.deepStrictEqual(started[0]?.call.body, { note: other });
       }).pipe(Effect.provide(server().pipe(Layer.provide(secrets))));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
