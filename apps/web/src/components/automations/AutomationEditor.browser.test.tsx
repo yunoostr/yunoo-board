@@ -4,6 +4,8 @@ import {
   AutomationGraphError,
   type AutomationProblem,
   type AutomationGraph,
+  type AutomationListResult,
+  type AutomationTryResult,
   AutomationId,
   type AutomationPublishInput,
   type AutomationSetEnabledInput,
@@ -46,6 +48,10 @@ const server = vi.hoisted(() => ({
   names: [] as Array<string>,
   /** The name the server has. */
   name: "Rapport du lundi",
+  /** What a try gives. */
+  trial: null as AutomationTryResult | null,
+  /** What the automations page lists, when set. */
+  list: null as AutomationListResult | null,
   /** The names asked for, as each request comes in. */
   nameAsked: [] as Array<string>,
   readCount: 0,
@@ -75,6 +81,19 @@ vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScopeDenied: () => !server.mayWrite,
 }));
+
+vi.mock(import("~/state/query"), async (original) => {
+  const real = await original();
+  // The list of automations answers from `server.list`; every other query as it is.
+  const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
+    const view = real.useEnvironmentQuery(atom, resolve);
+    const listed = String(atom?.label?.[0] ?? "").includes("automations:list");
+    return listed && server.list !== null
+      ? { ...view, data: server.list as typeof view.data }
+      : view;
+  };
+  return { ...real, useEnvironmentQuery };
+});
 
 vi.mock(import("./automationDraftSaves"), async (original) => ({
   ...(await original()),
@@ -108,6 +127,9 @@ vi.mock("~/state/use-atom-command", () => ({
         server.published = server.graph;
         server.version = (server.version ?? 0) + 1;
         return AsyncResult.success(automation());
+      }
+      if (command.label.endsWith(":try")) {
+        return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
       if (command.label.endsWith(":delete")) {
         server.deletedIds.push(call.input.id);
@@ -187,6 +209,8 @@ const freshServer = () => {
   server.names = [];
   server.name = "Rapport du lundi";
   server.nameAsked = [];
+  server.list = null;
+  server.trial = null;
   server.readCount = 0;
   server.nameHeld = null;
   server.deletedIds = [];
@@ -715,4 +739,141 @@ it("past the delay, shows the name the server has rather than guessing", async (
     .element(screen.getByRole("button", { name: "Rename “Point du lundi”" }))
     .toBeVisible();
   await expect.element(screen.getByText("The new name was not saved.")).not.toBeInTheDocument();
+});
+
+it("says at the top when it is on but its last run stopped, with the run a click away", async () => {
+  freshServer();
+  server.enabled = true;
+  server.version = 1;
+  server.published = server.graph;
+  server.list = {
+    automations: [
+      {
+        id: AutomationId.make("a1"),
+        name: "Rapport du lundi",
+        enabled: true,
+        publishedVersion: 1,
+        createdAt: "2026-12-20T09:00:00.000Z",
+        updatedAt: "2026-12-20T09:00:00.000Z",
+        lastRun: {
+          status: "stopped",
+          startedAt: "2026-12-23T09:00:00.000Z",
+          endedAt: "2026-12-23T09:00:05.000Z",
+          detail: null,
+          runId: "run-1",
+          failedStep: "Ranger l'issue",
+        },
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByText("It is on, but its last run stopped: the step “Ranger l'issue” failed."),
+    )
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "See the run" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/workflows"));
+});
+
+const onIssue = (steps: AutomationGraph["steps"]): AutomationGraph => ({
+  trigger: { type: "issueOpened", project: "p" },
+  steps,
+  links: steps.map((each, at) => ({ from: at === 0 ? "trigger" : steps[at - 1]!.id, to: each.id })),
+});
+
+it("inserts an info of an earlier step as a chip, chosen in a list, with nothing to type", async () => {
+  freshServer();
+  server.graph = onIssue([
+    { id: "tell", title: "", type: "notify", message: [{ text: "About " }] },
+  ]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(screen.getByRole("textbox", { name: "The message" }));
+  await userEvent.keyboard("{End}");
+  await userEvent.click(screen.getByRole("button", { name: "Insert an info" }));
+  await expect.element(page.getByRole("group", { name: "A new issue" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: /^Title/ }));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({
+      message: [{ text: "About " }, { ref: { step: "trigger", path: ["title"] } }],
+    }),
+  );
+  await expect
+    .element(screen.getByRole("textbox", { name: "The message" }))
+    .toHaveTextContent("About Title");
+});
+
+it("flags at once an info whose step was taken out, with the button that fixes it", async () => {
+  freshServer();
+  server.graph = onIssue([
+    {
+      id: "tell",
+      title: "",
+      type: "notify",
+      message: [{ text: "Hi " }, { ref: { step: "gone", path: ["url"] } }],
+    },
+  ]);
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await expect
+    .element(screen.getByText("An info it uses came from a step that was taken out."))
+    .toBeVisible();
+  await expect.element(screen.getByText("(its step is gone)")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Take these infos out" }));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({ message: [{ text: "Hi " }] }),
+  );
+});
+
+it("chooses the info a rule looks at in the list, and offers all or one only with two rules", async () => {
+  freshServer();
+  server.graph = onIssue([
+    {
+      id: "check",
+      title: "",
+      type: "condition",
+      rules: [{ left: [], operator: "contains", right: [] }],
+    },
+  ]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Two paths/ }));
+  await expect
+    .element(screen.getByRole("combobox", { name: "It takes the yes path when" }))
+    .not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "The info it looks at" }));
+  await userEvent.click(page.getByRole("button", { name: /^Labels/ }));
+  await vi.waitFor(() =>
+    expect(server.graph.steps[0]).toMatchObject({
+      rules: [{ left: [{ ref: { step: "trigger", path: ["labels", "name"] } }] }],
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Add a rule" }));
+  await expect
+    .element(screen.getByRole("combobox", { name: "It takes the yes path when" }))
+    .toBeVisible();
+});
+
+it("tries the canvas on screen, shows what would be written, and says nothing was", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.trial = {
+    on: "VEL-52",
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "tell", outcome: "held", text: "Hi, about Paid twice" },
+    ],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect.element(screen.getByText("Try: nothing was written in your apps")).toBeVisible();
+  await expect.element(screen.getByText("Try on VEL-52")).toBeVisible();
+  await expect.element(screen.getByText("Message ready, not sent")).toBeVisible();
+  await expect.element(screen.getByText("Hi, about Paid twice")).toBeVisible();
+  await expect.element(screen.getByText("VEL-52: Paid twice")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Close the try" }));
+  await expect
+    .element(screen.getByText("Try: nothing was written in your apps"))
+    .not.toBeInTheDocument();
 });

@@ -783,6 +783,30 @@ function Editor(props: {
           ) : null}
         </div>
       )}
+      {/* On, but stopping on an error: said at the top, with the run a click away. */}
+      {published.enabled && summary?.lastRun?.status === "stopped" ? (
+        <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-warning-foreground">
+            {(summary.lastRun.failedStep ?? "") === ""
+              ? gt`It is on, but its last run stopped: a step failed.`
+              : gt`It is on, but its last run stopped: the step “${{ step: summary.lastRun.failedStep ?? "" }}” failed.`}
+          </span>
+          {summary.lastRun.runId === undefined ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                void navigate({
+                  to: "/workflows",
+                  search: { env: environmentId, run: summary.lastRun?.runId },
+                })
+              }
+            >
+              <T>See the run</T>
+            </Button>
+          )}
+        </div>
+      ) : null}
       {readOnly ? (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
           {newer
