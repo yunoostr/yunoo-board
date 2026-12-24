@@ -50,6 +50,7 @@ import {
   useCategoryLabels,
   useSourceLabels,
 } from "./skillPresentation";
+import { SkillGithubUpdates } from "./SkillFromGithub";
 import { SkillVersions } from "./SkillVersions";
 import { useGiveSkill } from "./useGiveSkill";
 
@@ -303,6 +304,9 @@ function SkillBody(props: {
                 </span>
               </div>
             ))}
+          {isSkillName(skill.name) ? (
+            <SkillGithubUpdates environmentId={props.environmentId} name={skill.name} />
+          ) : null}
           {fileVersions(skill.versions).length > 1 && isSkillName(skill.name) ? (
             <SkillVersions
               name={skill.name}

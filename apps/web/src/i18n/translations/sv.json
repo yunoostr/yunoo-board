@@ -8729,6 +8729,7 @@
   "d7715e5da50c6184": "Skriv en skill för hand",
   "17cbe8c6de5fa470": ["Skriv en skill för ", ["name"]],
   "db43b1ebcfe2909e": "Importera en mapp",
+  "3479247b65fbf3ec": "Från GitHub",
   "98d0201859e56ec5": "Skills på gång",
   "85dce58cc95211df": "Visa",
   "c317fa79a76d4963": "Källa",
@@ -8901,6 +8902,42 @@
   "6c23ca1cc3f54a4d": "Öppna inställningarna",
   "a78369edda900217": "Spara ändå",
   "657414164445a742": "Öppna skillen igen",
+  "c4de09a187612623": "Borttagen",
+  "ec723f1442301b2b": "Ett skript som boten kan köra",
+  "16031bdd52403fdd": "Kommandon som boten ska köra",
+  "0225c4d790ac3bb0": ["Nämner ", ["hosts"]],
+  "fe7da957cff212be": "Instruktionerna",
+  "e56837afd39a7255": "En fil som boten läser",
+  "0475363ab0dea4b0": "Ny",
+  "f19e9319e14f738a": "Ändrad",
+  "159f5c5e20239875": ["Den nya versionen av ", ["name"]],
+  "6f6a1dcc3dac78ab": "Yunoo hittade inget särskilt. Läs den ändå innan du ger den till en bot.",
+  "7ce35dfd07546e03": [
+    "Kopierad som den är från commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". En uppdatering av repot ändrar inget här utan dig."
+  ],
+  "b654a7be32632e88": "Installera en skill från GitHub",
+  "ec0aa7bb3ba9dd25": "Ett publikt repo. Du läser allt det innehåller innan något installeras.",
+  "5f3ec4550364feb5": "Repots adress",
+  "f332647ef8d906aa": "Det här repot innehåller flera skills. Vilken?",
+  "c5c9da63fcdf713e": "Läser…",
+  "93dde8e216816d66": "Läs",
+  "2d68585b276cfd4d": [
+    "En ny version finns på GitHub, i commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3646be4f7d2d0d99": "Visa ändringarna",
+  "00faf0f23984a18d": "Yunoo sparar en kopia av de gamla filerna innan de ersätts.",
+  "21d0ab2cb7685f9c": "Inte nu",
+  "6b1da89bf7daab6e": "Uppdatera",
   "cbc8c349c33c0b8b": "Mer",
   "bad8bbecdafdfe0a": "Kategori",
   "7c445a233928c822": "Dela med alla bottar",
@@ -8986,7 +9023,6 @@
     ["date"],
     ". Den är inte längre den du behöll."
   ],
-  "f19e9319e14f738a": "Ändrad",
   "e2bb3b43072f2845": "Saknas",
   "6b1564fc1e25cc72": [["count"], " filer ersatta."],
   "e12c5ff9f97bcfea": "Git spårar filen i sitt projekt. Ersätt den ändå.",
@@ -9899,7 +9935,6 @@
   "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",
   "1ad453f8658db1fe": "Den flyttas med sin konversation och sin kod, även ändringar som inte har committats. Den här kopian blir skrivskyddad.",
   "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
-  "21d0ab2cb7685f9c": "Inte nu",
   "599ad83173ef7607": "Flytta",
   "8d565e4ae2a09706": "Länka och flytta",
   "7a8be2a02eeeb420": ["Expanderad förhandsvisning av ", ["title"]],

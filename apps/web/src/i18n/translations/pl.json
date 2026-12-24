@@ -9703,6 +9703,7 @@
   "d7715e5da50c6184": "Napisz skill ręcznie",
   "17cbe8c6de5fa470": ["Napisz skill dla ", ["name"]],
   "db43b1ebcfe2909e": "Importuj folder",
+  "3479247b65fbf3ec": "Z GitHub",
   "98d0201859e56ec5": "Skille w toku",
   "85dce58cc95211df": "Pokaż",
   "c317fa79a76d4963": "Źródło",
@@ -9877,6 +9878,42 @@
   "6c23ca1cc3f54a4d": "Otwórz ustawienia",
   "a78369edda900217": "Zapisz mimo to",
   "657414164445a742": "Otwórz skill ponownie",
+  "c4de09a187612623": "Usunięty",
+  "ec723f1442301b2b": "Skrypt, który bot może uruchomić",
+  "16031bdd52403fdd": "Polecenia do uruchomienia przez bota",
+  "0225c4d790ac3bb0": ["Wspomina ", ["hosts"]],
+  "fe7da957cff212be": "Instrukcje",
+  "e56837afd39a7255": "Plik, który bot przeczyta",
+  "0475363ab0dea4b0": "Nowy",
+  "f19e9319e14f738a": "Zmieniona",
+  "159f5c5e20239875": ["Nowa wersja: ", ["name"]],
+  "6f6a1dcc3dac78ab": "Yunoo nie zauważył nic szczególnego. Przeczytaj go mimo to, zanim dasz go botowi.",
+  "7ce35dfd07546e03": [
+    "Skopiowane bez zmian z commita ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Aktualizacja repozytorium niczego tu nie zmieni bez Ciebie."
+  ],
+  "b654a7be32632e88": "Zainstaluj skill z GitHub",
+  "ec0aa7bb3ba9dd25": "Publiczne repozytorium. Czytasz wszystko, co zawiera, zanim cokolwiek zostanie zainstalowane.",
+  "5f3ec4550364feb5": "Adres repozytorium",
+  "f332647ef8d906aa": "To repozytorium zawiera kilka skilli. Który?",
+  "c5c9da63fcdf713e": "Czytanie…",
+  "93dde8e216816d66": "Przeczytaj",
+  "2d68585b276cfd4d": [
+    "Nowa wersja jest na GitHub, w commicie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3646be4f7d2d0d99": "Zobacz zmiany",
+  "00faf0f23984a18d": "Yunoo zachowuje kopię starych plików przed ich zastąpieniem.",
+  "21d0ab2cb7685f9c": "Nie teraz",
+  "6b1da89bf7daab6e": "Aktualizuj",
   "cbc8c349c33c0b8b": "Więcej",
   "bad8bbecdafdfe0a": "Kategoria",
   "7c445a233928c822": "Udostępnij wszystkim botom",
@@ -9962,7 +9999,6 @@
     ["date"],
     "). To już nie ta, którą zachowano."
   ],
-  "f19e9319e14f738a": "Zmieniona",
   "e2bb3b43072f2845": "Brak",
   "6b1564fc1e25cc72": ["Zastąpione pliki: ", ["count"], "."],
   "e12c5ff9f97bcfea": "Git śledzi ten plik w projekcie. Zastąp mimo to.",
@@ -10906,7 +10942,6 @@
   "f857fb59247dda45": "Przenieść ten wątek na inny komputer?",
   "1ad453f8658db1fe": "Przenosi się z rozmową i kodem, łącznie z niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
   "6b2743e5e1d65c18": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może go przenieść lub odmówić.",
-  "21d0ab2cb7685f9c": "Nie teraz",
   "599ad83173ef7607": "Przenieś",
   "8d565e4ae2a09706": "Powiąż i przenieś",
   "7a8be2a02eeeb420": ["Rozwinięty podgląd: ", ["title"]],

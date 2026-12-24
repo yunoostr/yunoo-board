@@ -377,7 +377,7 @@ function EditorStep(props: {
   );
 }
 
-function BotsStep(props: {
+export function BotsStep(props: {
   readonly name: string;
   readonly environmentId: EnvironmentId;
   readonly bots: ReadonlyArray<Bot>;

@@ -8774,6 +8774,7 @@
   "d7715e5da50c6184": "Escribir un skill a mano",
   "17cbe8c6de5fa470": ["Escribir un skill para ", ["name"]],
   "db43b1ebcfe2909e": "Importar una carpeta",
+  "3479247b65fbf3ec": "Desde GitHub",
   "98d0201859e56ec5": "Skills en curso",
   "85dce58cc95211df": "Mostrar",
   "c317fa79a76d4963": "Origen",
@@ -8946,6 +8947,42 @@
   "6c23ca1cc3f54a4d": "Abrir sus ajustes",
   "a78369edda900217": "Guardar encima",
   "657414164445a742": "Volver a abrir el skill",
+  "c4de09a187612623": "Quitado",
+  "ec723f1442301b2b": "Un script que el bot podrá ejecutar",
+  "16031bdd52403fdd": "Comandos que el bot ejecutará",
+  "0225c4d790ac3bb0": ["Menciona ", ["hosts"]],
+  "fe7da957cff212be": "Las instrucciones",
+  "e56837afd39a7255": "Un archivo que el bot leerá",
+  "0475363ab0dea4b0": "Nuevo",
+  "f19e9319e14f738a": "Cambiada",
+  "159f5c5e20239875": ["La nueva versión de ", ["name"]],
+  "6f6a1dcc3dac78ab": "Yunoo no ha detectado nada en particular. Léelo de todos modos antes de dárselo a un bot.",
+  "7ce35dfd07546e03": [
+    "Copiado tal cual del commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Una actualización del repositorio no cambia nada aquí sin ti."
+  ],
+  "b654a7be32632e88": "Instalar un skill desde GitHub",
+  "ec0aa7bb3ba9dd25": "Un repositorio público. Lees todo lo que contiene antes de instalar nada.",
+  "5f3ec4550364feb5": "La dirección del repositorio",
+  "f332647ef8d906aa": "Este repositorio contiene varios skills. ¿Cuál?",
+  "c5c9da63fcdf713e": "Leyendo…",
+  "93dde8e216816d66": "Leerlo",
+  "2d68585b276cfd4d": [
+    "Hay una nueva versión en GitHub, en el commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3646be4f7d2d0d99": "Ver los cambios",
+  "00faf0f23984a18d": "Yunoo guarda una copia de los archivos anteriores antes de sustituirlos.",
+  "21d0ab2cb7685f9c": "Ahora no",
+  "6b1da89bf7daab6e": "Actualizar",
   "cbc8c349c33c0b8b": "Más",
   "bad8bbecdafdfe0a": "Categoría",
   "7c445a233928c822": "Compartir con todos los bots",
@@ -9031,7 +9068,6 @@
     ["date"],
     ". Ya no es la que conservaste."
   ],
-  "f19e9319e14f738a": "Cambiada",
   "e2bb3b43072f2845": "Falta",
   "6b1564fc1e25cc72": [["count"], " archivos sustituidos."],
   "e12c5ff9f97bcfea": "Git sigue este archivo en su proyecto. Sustituirlo de todos modos.",
@@ -9948,7 +9984,6 @@
   "f857fb59247dda45": "¿Mover este hilo a otra máquina?",
   "1ad453f8658db1fe": "Se mueve con su conversación y su código, incluidos los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "6b2743e5e1d65c18": "Solo quien pueda ejecutar agentes en esta máquina puede moverlo o rechazarlo.",
-  "21d0ab2cb7685f9c": "Ahora no",
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular y mover",
   "7a8be2a02eeeb420": ["Vista previa ampliada de ", ["title"]],

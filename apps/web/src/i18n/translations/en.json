@@ -8660,6 +8660,7 @@
   "d7715e5da50c6184": "Write a skill by hand",
   "17cbe8c6de5fa470": ["Write a skill for ", ["name"]],
   "db43b1ebcfe2909e": "Import a folder",
+  "3479247b65fbf3ec": "From GitHub",
   "98d0201859e56ec5": "Skills in progress",
   "85dce58cc95211df": "Show",
   "c317fa79a76d4963": "Source",
@@ -8832,6 +8833,42 @@
   "6c23ca1cc3f54a4d": "Open their settings",
   "a78369edda900217": "Save over it",
   "657414164445a742": "Reopen the skill",
+  "c4de09a187612623": "Taken out",
+  "ec723f1442301b2b": "A script the bot could run",
+  "16031bdd52403fdd": "Commands for the bot to run",
+  "0225c4d790ac3bb0": ["Names ", ["hosts"]],
+  "fe7da957cff212be": "The instructions",
+  "e56837afd39a7255": "A file the bot reads",
+  "0475363ab0dea4b0": "New",
+  "f19e9319e14f738a": "Changed",
+  "159f5c5e20239875": ["The new version of ", ["name"]],
+  "6f6a1dcc3dac78ab": "Yunoo spotted nothing in particular. Read it anyway before you give it to a bot.",
+  "7ce35dfd07546e03": [
+    "Copied as it is from commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". An update of the repository changes nothing here without you."
+  ],
+  "b654a7be32632e88": "Install a skill from GitHub",
+  "ec0aa7bb3ba9dd25": "A public repository. You read everything it holds before anything is installed.",
+  "5f3ec4550364feb5": "The repository's address",
+  "f332647ef8d906aa": "This repository holds several skills. Which one?",
+  "c5c9da63fcdf713e": "Reading…",
+  "93dde8e216816d66": "Read it",
+  "2d68585b276cfd4d": [
+    "A new version is on GitHub, at commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3646be4f7d2d0d99": "See the changes",
+  "00faf0f23984a18d": "Yunoo keeps a copy of the old files before it replaces them.",
+  "21d0ab2cb7685f9c": "Not now",
+  "6b1da89bf7daab6e": "Update",
   "cbc8c349c33c0b8b": "More",
   "bad8bbecdafdfe0a": "Category",
   "7c445a233928c822": "Share with every bot",
@@ -8921,7 +8958,6 @@
     ["date"],
     ". It is no longer the one you kept."
   ],
-  "f19e9319e14f738a": "Changed",
   "e2bb3b43072f2845": "Missing",
   "6b1564fc1e25cc72": [["count"], " files replaced."],
   "e12c5ff9f97bcfea": "Git tracks this file in its project. Replace it anyway.",
@@ -9818,7 +9854,6 @@
   "f857fb59247dda45": "Move this thread to another machine?",
   "1ad453f8658db1fe": "It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.",
   "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
-  "21d0ab2cb7685f9c": "Not now",
   "599ad83173ef7607": "Move",
   "8d565e4ae2a09706": "Link and move",
   "7a8be2a02eeeb420": ["Expanded ", ["title"], " preview"],

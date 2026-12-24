@@ -382,6 +382,110 @@ export const SkillDraftStartInput = Schema.Struct({
 });
 export type SkillDraftStartInput = typeof SkillDraftStartInput.Type;
 
+/** A public GitHub address: `owner/repo`, its URL, or a folder of it (`/tree/<ref>/<path>`). */
+export const SkillGithubPreviewInput = Schema.Struct({
+  address: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+});
+export type SkillGithubPreviewInput = typeof SkillGithubPreviewInput.Type;
+
+/** One file of a skill read from GitHub, with what a bot could do with it, said plainly. */
+export const SkillGithubFile = Schema.Struct({
+  path: Schema.String,
+  size: Schema.Number,
+  /** The text, when it is UTF-8 and short enough to read here; null for anything else. */
+  text: Schema.NullOr(Schema.String),
+  /** A script a bot could run: an executable file, a script extension or a `#!` line. */
+  script: Schema.Boolean,
+  /** Shell commands in Markdown code blocks. */
+  commands: Schema.Boolean,
+  /** The hosts the file names, which a bot could contact. */
+  addresses: Schema.Array(Schema.String),
+  /** For an update: how the file differs from the installed one. */
+  change: Schema.optional(Schema.Literals(["added", "changed", "removed", "same"])),
+});
+export type SkillGithubFile = typeof SkillGithubFile.Type;
+
+/**
+ * What a public repository holds at one commit, read in memory: nothing is run or written. The
+ * id names that exact read, which is what installs, to the byte.
+ */
+export const SkillGithubPreview = Schema.Struct({
+  id: Schema.String,
+  owner: Schema.String,
+  repo: Schema.String,
+  commit: Schema.String,
+  /** The skill's folder in the repository; empty at its root. */
+  path: Schema.String,
+  name: Schema.String,
+  description: Schema.String,
+  files: Schema.Array(SkillGithubFile),
+  /** Several skills in the repository and none named: their folders, to pick one. */
+  candidates: Schema.Array(Schema.String),
+});
+export type SkillGithubPreview = typeof SkillGithubPreview.Type;
+
+export const SkillGithubInstallInput = Schema.Struct({
+  id: Schema.String,
+  /** None by default: the skill is given to no bot unless picked. */
+  botIds: Schema.Array(BotId),
+});
+export type SkillGithubInstallInput = typeof SkillGithubInstallInput.Type;
+
+/** A skill installed from GitHub, and whether its folder there moved on since. */
+export const SkillGithubUpdate = Schema.Struct({
+  owner: Schema.String,
+  repo: Schema.String,
+  path: Schema.String,
+  commit: Schema.String,
+  /** A newer commit changed the folder; null when none, or when the skill was edited here. */
+  newer: Schema.NullOr(Schema.String),
+});
+export type SkillGithubUpdate = typeof SkillGithubUpdate.Type;
+
+/** Reading or installing from GitHub did not go through; each reason says what to do. */
+export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("SkillGithubError", {
+  reason: Schema.Literals([
+    "invalid-address",
+    "not-found",
+    "rate-limited",
+    "too-large",
+    "no-skill",
+    "unsafe-path",
+    "network",
+    "expired",
+    "exists",
+  ]),
+  /** For `rate-limited`: when GitHub takes questions again. */
+  retryAt: Schema.optional(Schema.String),
+  /** For `unsafe-path`: the file refused. */
+  file: Schema.optional(Schema.String),
+}) {
+  override get message(): string {
+    switch (this.reason) {
+      case "invalid-address":
+        return "Paste the address of a GitHub repository, like owner/repo or its link.";
+      case "not-found":
+        return "This repository is private or does not exist. Yunoo only reads public repositories.";
+      case "rate-limited":
+        return this.retryAt === undefined
+          ? "GitHub limits reading without an account. Try again in an hour."
+          : `GitHub limits reading without an account. Try again after ${this.retryAt}.`;
+      case "too-large":
+        return "This repository or skill is too large to read here.";
+      case "no-skill":
+        return "There is no SKILL.md in this repository or folder.";
+      case "unsafe-path":
+        return `A file tries to leave the skill folder or is a link: ${this.file ?? ""}. Nothing was installed.`;
+      case "network":
+        return "GitHub could not be reached. Check the connection and try again.";
+      case "expired":
+        return "This reading is too old. Read the repository again.";
+      case "exists":
+        return "A skill with this name is already in the library.";
+    }
+  }
+}
+
 /** A bot reads every version of `name` and proposes one; `request` is what the user expects. */
 export const SkillMergeStartInput = Schema.Struct({
   botId: BotId,
@@ -724,6 +828,7 @@ export type BotOpenMainThreadResult = typeof BotOpenMainThreadResult.Type;
 
 export const BotError = Schema.Union([
   SkillDraftThreadError,
+  SkillGithubError,
   BotNotFoundError,
   BotFileInvalidError,
   BotSettingsDecisionError,

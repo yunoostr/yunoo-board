@@ -424,7 +424,14 @@ export class Bots extends Context.Service<
      * edited one in place, refused when it changed since its token unless the token is null.
      */
     readonly saveSkill: (
-      input: SkillSaveInput & { readonly projectRoots: ReadonlyArray<string> },
+      input: SkillSaveInput & {
+        readonly projectRoots: ReadonlyArray<string>;
+        /**
+         * Every file written as given, SKILL.md and its header included, to the byte: a skill
+         * installed from a reviewed commit. Never set from a client.
+         */
+        readonly verbatim?: boolean;
+      },
     ) => Effect.Effect<
       SkillSaveResult,
       | BotNotFoundError
@@ -1439,6 +1446,8 @@ const make = Effect.gen(function* () {
       readonly removed: ReadonlyArray<string>;
       /** The name the editor showed for a SKILL.md without one: its folder's. */
       readonly folderName: string;
+      /** SKILL.md written as given, header included. */
+      readonly verbatim?: boolean;
     },
   ) {
     const inside = yield* insideOf(dir);
@@ -1460,7 +1469,9 @@ const make = Effect.gen(function* () {
         : Option.none<Uint8Array>();
       const oldText = Option.flatMap(old, (bytes) => Option.fromUndefinedOr(utf8Text(bytes)));
       let next = edit.bytes[index]!;
-      if (file.path === SKILL_FILE) {
+      if (file.path === SKILL_FILE && edit.verbatim === true) {
+        // As given, to the byte.
+      } else if (file.path === SKILL_FILE) {
         const previous = Option.getOrElse(oldText, () => "");
         if (Option.isSome(old) && Option.isNone(oldText)) {
           return yield* new BotSkillRejectedError({ reason: "not-text" });
@@ -1481,11 +1492,12 @@ const make = Effect.gen(function* () {
           return yield* new BotSkillRejectedError({ reason: "header-unsafe", key: edited.unsafe });
         }
         next = new TextEncoder().encode(edited.text);
-      } else if (file.base64 !== true && Option.isSome(oldText)) {
+      } else if (edit.verbatim !== true && file.base64 !== true && Option.isSome(oldText)) {
         next = new TextEncoder().encode(withLineEnds(oldText.value, file.content));
       }
       // The decoder drops a byte order mark; a file that had one keeps it.
       if (
+        edit.verbatim !== true &&
         Option.isSome(old) &&
         old.value[0] === 0xef &&
         old.value[1] === 0xbb &&
@@ -1563,6 +1575,7 @@ const make = Effect.gen(function* () {
     files,
     target,
     projectRoots,
+    verbatim,
   }) {
     const rejected = (reason: BotSkillRejectedError["reason"]) =>
       Effect.fail(new BotSkillRejectedError({ reason }));
@@ -1625,6 +1638,7 @@ const make = Effect.gen(function* () {
             bytes,
             removed: target.removed,
             folderName: path.basename(path.dirname(target.path)),
+            verbatim: verbatim === true,
           });
           yield* libraryChanged;
           return { path: target.path, waiting: [] };
@@ -1640,7 +1654,7 @@ const make = Effect.gen(function* () {
           for (const [index, file] of files.entries()) {
             const to = path.join(staging, ...file.path.split("/"));
             yield* fs.makeDirectory(path.dirname(to), { recursive: true });
-            if (file.path === SKILL_FILE) {
+            if (file.path === SKILL_FILE && verbatim !== true) {
               yield* fs.writeFileString(
                 to,
                 composeSkillMarkdown({

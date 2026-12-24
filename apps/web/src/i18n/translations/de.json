@@ -8824,6 +8824,7 @@
   "d7715e5da50c6184": "Skill von Hand schreiben",
   "17cbe8c6de5fa470": ["Skill für ", ["name"], " schreiben"],
   "db43b1ebcfe2909e": "Ordner importieren",
+  "3479247b65fbf3ec": "Von GitHub",
   "98d0201859e56ec5": "Skills in Arbeit",
   "85dce58cc95211df": "Anzeigen",
   "c317fa79a76d4963": "Quelle",
@@ -8997,6 +8998,42 @@
   "6c23ca1cc3f54a4d": "Einstellungen öffnen",
   "a78369edda900217": "Trotzdem speichern",
   "657414164445a742": "Skill erneut öffnen",
+  "c4de09a187612623": "Entfernt",
+  "ec723f1442301b2b": "Ein Skript, das der Bot ausführen kann",
+  "16031bdd52403fdd": "Befehle, die der Bot ausführen soll",
+  "0225c4d790ac3bb0": ["Nennt ", ["hosts"]],
+  "fe7da957cff212be": "Die Anweisungen",
+  "e56837afd39a7255": "Eine Datei, die der Bot liest",
+  "0475363ab0dea4b0": "Neu",
+  "f19e9319e14f738a": "Geändert",
+  "159f5c5e20239875": ["Die neue Version von ", ["name"]],
+  "6f6a1dcc3dac78ab": "Yunoo hat nichts Besonderes bemerkt. Lesen Sie ihn trotzdem, bevor Sie ihn einem Bot geben.",
+  "7ce35dfd07546e03": [
+    "Unverändert aus Commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kopiert. Eine Aktualisierung des Repositorys ändert hier nichts ohne Sie."
+  ],
+  "b654a7be32632e88": "Einen Skill von GitHub installieren",
+  "ec0aa7bb3ba9dd25": "Ein öffentliches Repository. Sie lesen alles, was es enthält, bevor etwas installiert wird.",
+  "5f3ec4550364feb5": "Die Adresse des Repositorys",
+  "f332647ef8d906aa": "Dieses Repository enthält mehrere Skills. Welchen?",
+  "c5c9da63fcdf713e": "Wird gelesen…",
+  "93dde8e216816d66": "Lesen",
+  "2d68585b276cfd4d": [
+    "Eine neue Version ist auf GitHub, bei Commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3646be4f7d2d0d99": "Änderungen ansehen",
+  "00faf0f23984a18d": "Yunoo behält eine Kopie der alten Dateien, bevor es sie ersetzt.",
+  "21d0ab2cb7685f9c": "Nicht jetzt",
+  "6b1da89bf7daab6e": "Aktualisieren",
   "cbc8c349c33c0b8b": "Mehr",
   "bad8bbecdafdfe0a": "Kategorie",
   "7c445a233928c822": "Mit allen Bots teilen",
@@ -9085,7 +9122,6 @@
     ["date"],
     " außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
   ],
-  "f19e9319e14f738a": "Geändert",
   "e2bb3b43072f2845": "Fehlt",
   "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
   "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
@@ -10016,7 +10052,6 @@
   "f857fb59247dda45": "Diesen Thread auf einen anderen Rechner verschieben?",
   "1ad453f8658db1fe": "Er zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
   "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
-  "21d0ab2cb7685f9c": "Nicht jetzt",
   "599ad83173ef7607": "Verschieben",
   "8d565e4ae2a09706": "Verknüpfen und verschieben",
   "7a8be2a02eeeb420": ["Vergrößerte Vorschau von ", ["title"]],
