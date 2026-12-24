@@ -6,6 +6,8 @@ import {
   type AutomationDuration,
   type AutomationGraph,
   type AutomationId,
+  type AutomationInboxChange,
+  type AutomationInboxIssue,
   type AutomationRule,
   AutomationRunInput,
   type AutomationStep,
@@ -691,6 +693,90 @@ const pinMerges = Effect.fnUntraced(function* (
   return pins;
 });
 
+/** A bot step's bot, as the inbox finds it. */
+const botOf = (each: Extract<AutomationStep, { readonly type: "bot" }>) => ({
+  id: each.bot ?? "",
+  ...(each.environment === undefined ? {} : { environment: each.environment }),
+});
+
+/** Whether a step changes an issue that is already there. */
+const changesIssue = (each: AutomationStep): each is IssueStep =>
+  each.type === "issue" && each.action !== "read" && each.action !== "create";
+
+/** What a step does to its issue, as far as it is known now; null when it changes nothing. */
+const changeOf = (
+  each: IssueStep,
+  results: ReadonlyMap<string, Schema.Json>,
+): AutomationInboxChange | null => {
+  const action = each.action ?? "";
+  switch (action) {
+    case "comment":
+      if (!isReady(each.body, results)) return { action, unsure: true };
+      return writesNothing(each, results) ? null : { action };
+    case "replaceAssignees":
+      if (!isReady(each.assignee, results)) return { action, unsure: true };
+      return writesNothing(each, results)
+        ? null
+        : { action, value: resolve(each.assignee, results).trim() };
+    case "setState":
+      return { action, value: each.state ?? "" };
+    case "setPriority":
+      return each.priority === undefined ? null : { action, value: each.priority };
+    case "replaceLabels":
+      return { action, value: (each.labels ?? []).join(", ") };
+    default:
+      return null;
+  }
+};
+
+/** How long the issues an approval changes may take to read: past it, the question is asked. */
+const ISSUES_WITHIN = "5 seconds";
+
+/**
+ * The issues these steps change, with what each does to it. `unknown` when one of them names an
+ * issue nothing gives yet, or one that cannot be read: a tracker that is down holds up no question.
+ */
+const issuesChanged = Effect.fnUntraced(function* (
+  changing: ReadonlyArray<IssueStep>,
+  results: ReadonlyMap<string, Schema.Json>,
+) {
+  const forge = yield* WorkflowForge;
+  const made = changing.flatMap((each) => {
+    const change = changeOf(each, results);
+    if (change === null) return [];
+    const address = isReady(each.issue, results) ? addressOf(each, results) : null;
+    return [{ change, address, key: JSON.stringify(address) }];
+  });
+  const addresses = new Map(
+    made.flatMap(({ address, key }) => (address === null ? [] : [[key, address] as const])),
+  );
+  const details = new Map(
+    yield* Effect.forEach(
+      addresses,
+      ([key, address]) =>
+        forge.issues.read(address).pipe(
+          Effect.timeoutOption(ISSUES_WITHIN),
+          Effect.orElseSucceed(() => Option.none()),
+          Effect.map((detail) => [key, detail] as const),
+        ),
+      { concurrency: "unbounded" },
+    ),
+  );
+  const issues = new Map<string, AutomationInboxIssue>();
+  let unknown = false;
+  for (const { change, key } of made) {
+    const detail = Option.flatten(Option.fromUndefinedOr(details.get(key)));
+    if (Option.isNone(detail)) {
+      unknown = true;
+      continue;
+    }
+    const { tracker, displayKey: name, title, url } = detail.value;
+    const changes = [...(issues.get(url)?.changes ?? []), change];
+    issues.set(url, { tracker, name, title, url, changes });
+  }
+  return { issues: [...issues.values()], unknown };
+});
+
 interface Outcome {
   readonly result: Schema.Json;
   readonly branch?: "yes" | "no";
@@ -719,8 +805,8 @@ export const automationDefinition = (input: {
   const approvals = new Set(
     graph.steps.filter((each) => each.type === "approval").map((each) => each.id),
   );
-  /** The merge steps a path from `from` reaches. */
-  const mergesAfter = (from: string) => {
+  /** The steps a path from `from` reaches. */
+  const reachedFrom = (from: string) => {
     const reached = new Set<string>();
     const queue = [from];
     for (let at = queue.shift(); at !== undefined; at = queue.shift()) {
@@ -730,10 +816,57 @@ export const automationDefinition = (input: {
         queue.push(link.to);
       }
     }
-    return graph.steps.filter(
+    return graph.steps.filter((each) => reached.has(each.id));
+  };
+  const mergesAfter = (from: string) =>
+    reachedFrom(from).filter(
       (each): each is Extract<AutomationStep, { readonly type: "pullRequest" }> =>
-        each.type === "pullRequest" && each.action === "merge" && reached.has(each.id),
+        each.type === "pullRequest" && each.action === "merge",
     );
+  /**
+   * The steps that change an issue once `approval` is given: `sure` run whatever comes, `maybe`
+   * wait on a condition or on another approval first.
+   */
+  const issueStepsAfter = (approval: string) => {
+    const sure: Array<IssueStep> = [];
+    let at = next(approval, "yes");
+    while (at !== undefined) {
+      const each = steps.get(at);
+      if (each?.type === "condition" || each?.type === "approval") {
+        return { sure, maybe: reachedFrom(at).filter(changesIssue) };
+      }
+      if (each !== undefined && changesIssue(each)) sure.push(each);
+      at = next(at);
+    }
+    return { sure, maybe: [] };
+  };
+  /** The bots and the workflows any path from `approval` reaches once it is given. */
+  const workersAfter = (approval: string) => {
+    const first = next(approval, "yes");
+    if (first === undefined) return {};
+    const reached = [steps.get(first), ...reachedFrom(first)];
+    const bots = new Map(
+      reached.flatMap((each) => {
+        if (each?.type !== "bot") return [];
+        const bot = botOf(each);
+        return [[JSON.stringify(bot), bot] as const];
+      }),
+    );
+    const workflows = new Set(
+      reached.flatMap((each) => (each?.type === "workflow" ? [each.workflow ?? ""] : [])),
+    );
+    return {
+      ...(bots.size === 0 ? {} : { botsAfter: [...bots.values()] }),
+      ...(workflows.size === 0 ? {} : { workflowsAfter: [...workflows] }),
+    };
+  };
+  /** The last bot that worked in this run. */
+  const lastBot = (results: ReadonlyMap<string, Schema.Json>) => {
+    const bot = [...results.keys()]
+      .map((id) => steps.get(id))
+      .findLast((each) => each?.type === "bot");
+    if (bot?.type !== "bot" || bot.bot === undefined) return {};
+    return { bot: botOf(bot) };
   };
 
   const run = (
@@ -799,6 +932,8 @@ export const automationDefinition = (input: {
             `${each.id}/open`,
             { returns: Schema.Null },
             Effect.gen(function* () {
+              const after = issueStepsAfter(each.id);
+              const { issues, unknown } = yield* issuesChanged(after.sure, results);
               const deadline =
                 each.timeout === undefined
                   ? null
@@ -819,6 +954,10 @@ export const automationDefinition = (input: {
                     ? {}
                     : { merges: pins.map(({ url, name, headSha }) => ({ url, name, headSha })) }),
                   ...aboutOf(results),
+                  ...lastBot(results),
+                  ...(issues.length === 0 ? {} : { issues }),
+                  ...(unknown || after.maybe.length > 0 ? { mayChangeMore: true } : {}),
+                  ...workersAfter(each.id),
                 },
               });
               return null;

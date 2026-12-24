@@ -58,6 +58,7 @@ const server = vi.hoisted(() => ({
   name: "Rapport du lundi",
   /** What a try gives. */
   trial: null as AutomationTryResult | null,
+  tryHeld: null as Promise<void> | null,
   /** What the automations page lists, when set. */
   list: null as AutomationListResult | null,
   /** The names asked for, as each request comes in. */
@@ -217,6 +218,7 @@ vi.mock("~/state/use-atom-command", () => ({
       }
       if (command.label.endsWith(":try")) {
         server.tried.push(call.input.item);
+        await server.tryHeld;
         if (server.tryFails !== null) return AsyncResult.failure(Cause.fail(server.tryFails));
         return AsyncResult.success(server.trial ?? { on: null, steps: [] });
       }
@@ -301,6 +303,7 @@ const freshServer = () => {
   server.nameAsked = [];
   server.list = null;
   server.trial = null;
+  server.tryHeld = null;
   server.readCount = 0;
   server.nameHeld = null;
   server.deletedIds = [];
@@ -1570,6 +1573,29 @@ it("flags a rule that compares to a choice the bot no longer has", async () => {
     .not.toBeInTheDocument();
 });
 
+it("closes a try once the canvas is undone or redone, and drops one that was on its way", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.trial = twoIssues;
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.keyboard("{Delete}");
+  const tryIt = screen.getByRole("button", { name: "Try", exact: true });
+  for (const name of ["Undo", "Redo"]) {
+    await userEvent.click(tryIt);
+    await expect.element(screen.getByText("Try on VEL-52")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name }));
+    await expect.element(screen.getByText("Try on VEL-52")).not.toBeInTheDocument();
+  }
+  const slow = Promise.withResolvers<void>();
+  server.tryHeld = slow.promise;
+  await userEvent.click(tryIt);
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  slow.resolve();
+  await expect.element(tryIt).toBeEnabled();
+  await expect.element(screen.getByText("Try on VEL-52")).not.toBeInTheDocument();
+});
+
 it("for real, promises nothing that goes by what the bot answered on another issue", async () => {
   freshServer();
   server.bots = [bot("hugo", "Hugo"), bot("juno", "Juno")];
@@ -1611,6 +1637,62 @@ it("for real, promises nothing that goes by what the bot answered on another iss
     "• Message in your inbox: Studied",
     "• Then what comes next, by what “Hugo studies the issue” answers",
   ]);
+});
+
+const reread: AutomationGraph["steps"][number] = {
+  id: "reread",
+  title: "",
+  type: "issue",
+  action: "read",
+  project: "p",
+  issue: [{ ref: { step: "trigger", path: ["url"] } }],
+};
+const close: AutomationGraph["steps"][number] = {
+  id: "close",
+  title: "",
+  type: "issue",
+  action: "setState",
+  project: "p",
+  issue: [{ ref: { step: "trigger", path: ["url"] } }],
+  state: "Done",
+};
+
+it.each([
+  {
+    after: "a bot",
+    works: study,
+    said: [
+      "• Hugo studies the issue: works for real, and can write with its tools",
+      "• Then what comes next, by what “Hugo studies the issue” changes",
+    ],
+  },
+  {
+    after: "a workflow",
+    works: { id: "study", title: "Tidy up", type: "workflow", workflow: "tidy" } as const,
+    said: [
+      "• Tidy up: a try does not start it, and it can write",
+      "• Then what comes next, by what “Tidy up” changes",
+    ],
+  },
+])("for real, promises nothing past an issue read again after $after", async ({ works, said }) => {
+  freshServer();
+  server.bots = [bot("hugo", "Hugo")];
+  published(onIssue([works, reread, close]));
+  server.trial = {
+    ...twoIssues,
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "study", outcome: "skipped" },
+      { step: "reread", outcome: "read", text: "Paid twice" },
+      { step: "close", outcome: "held", text: "Done" },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").slice(2)).toEqual(said);
 });
 
 const botRan = (status: "running" | "completed"): WorkflowRunDetail => {
