@@ -52,6 +52,7 @@ import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
+import { opensBotsFolder } from "./protect/botsCommand.ts";
 import { providerThreadLogPath } from "./provider/EventNdjsonLogger.ts";
 import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
 import { threadHasQueuedTurnStart } from "./orchestration-v2/ThreadSettlementService.ts";
@@ -970,6 +971,20 @@ const make = Effect.gen(function* () {
       args: ["rev-parse", "--git-common-dir"],
     });
     const resolved = path.resolve(worktreePath, commonDir.stdout.trim());
+    // A bots' worktree names its repository as the bots wrote it: only one of theirs counts.
+    const opens = (command: string, folder: string) =>
+      opensBotsFolder({ command, args: [], cwd: folder }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path),
+      );
+    if ((yield* opens("git", worktreePath)) && !(yield* opens("cat", resolved))) {
+      return yield* new GitCommandError({
+        operation: "StorageCleanup.worktreeRepository",
+        command: "git",
+        cwd: worktreePath,
+        detail: "A protected bots' worktree names a repository outside their folders.",
+      });
+    }
     return path.basename(resolved) === ".git" ? path.dirname(resolved) : resolved;
   });
 

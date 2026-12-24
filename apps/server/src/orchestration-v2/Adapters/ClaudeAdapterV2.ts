@@ -1991,12 +1991,17 @@ export const layerQueryRunner: Layer.Layer<
                 "Protection is on: this bot's Claude Code has more settings than its launch can pass safely.",
               );
             }
+            const where = BotAccount.botSpawnCwd(spawnOptions.cwd);
             const child = spawnClaudeProcessGroup(
               unit === undefined
                 ? { ...spawnOptions, env: { ...spawnOptions.env, [CLAUDE_CLI_MARKER_ENV]: cliId } }
                 : moved === undefined
                   ? spawnOptions
-                  : { ...spawnOptions, args: moved.args },
+                  : {
+                      ...spawnOptions,
+                      args: moved.args,
+                      ...(where.spawn === undefined ? {} : { cwd: where.spawn }),
+                    },
               stopScope,
               appendStderr,
               stderrDone,
@@ -2004,7 +2009,7 @@ export const layerQueryRunner: Layer.Layer<
               launchChild,
               launch?.bot === undefined || moved === undefined
                 ? undefined
-                : BotAccount.botInput(launch.bot.env, moved.files),
+                : BotAccount.botInput(launch.bot.env, moved.files, where.cwd),
             );
             if (unit === undefined) {
               const track = (pid: number) => {

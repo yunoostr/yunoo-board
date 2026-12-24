@@ -252,7 +252,7 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   copy git can't count all through counts as holding work for `--off --delete` too. A failed write of what was sent is
   logged, and the next update then sends everything. `--off` keeps the copies; `--off --delete`
   first counts that same work, as the bots' id even once the account is gone, and erases them only after a yes in a terminal or
-  `--yes`. Nothing starts a bot's task in its copy yet.
+  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); a bot's thread whose folder isn't the bots' (its main thread, a skill trial, a worktree of the owner's, a thread made before protection) doesn't start, and the person is told why, at its launch and at each turn (`BotAccount.prepare`).
 - **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
   asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
   when a folder it opens is theirs, on real paths: in their home or owned by their account

@@ -18,11 +18,15 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
+import * as ProcessRunner from "../processRunner.ts";
+import { opensBotsFolder } from "../protect/botsCommand.ts";
+import { BOT_READ_SCRIPT, BOTS_ACCOUNT } from "../protect/scripts.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -393,9 +397,98 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  const runner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+  /** A file in a folder of the protected bots', which the owner can't open: read as them. */
+  const readAsBots = Effect.fn("WorkspaceFileSystem.readAsBots")(function* (
+    input: ProjectReadFileInput,
+  ) {
+    const failed = (cause?: unknown) =>
+      new WorkspaceFileSystemOperationError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+        resolvedPath: path.resolve(input.cwd, input.relativePath),
+        operationPath: path.resolve(input.cwd, input.relativePath),
+        operation: "read",
+        cause,
+      });
+    if (Option.isNone(runner)) return yield* failed();
+    const result = yield* runner.value
+      .run({
+        command: "sudo",
+        args: [
+          "-n",
+          "-u",
+          BOTS_ACCOUNT,
+          "--",
+          "/bin/sh",
+          "-c",
+          BOT_READ_SCRIPT,
+          "yunoo-read",
+          input.cwd,
+          input.relativePath,
+          String(PROJECT_READ_FILE_MAX_BYTES),
+        ],
+        timeout: "30 seconds",
+        maxOutputBytes: PROJECT_READ_FILE_MAX_BYTES + 32,
+        outputMode: "truncate",
+      })
+      .pipe(Effect.mapError(failed));
+    const absent = {
+      relativePath: input.relativePath,
+      contents: "",
+      byteLength: 0,
+      truncated: false,
+      exists: false,
+    };
+    if (result.code === 3 && input.allowMissing === true) return absent;
+    if (result.code === 4) {
+      return yield* new WorkspacePaths.WorkspacePathOutsideRootError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+      });
+    }
+    if (result.code === 5) {
+      return yield* new WorkspacePathNotFileError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+        resolvedPath: path.resolve(input.cwd, input.relativePath),
+      });
+    }
+    const newline = result.stdout.indexOf("\n");
+    const size = Number(result.stdout.slice(0, newline));
+    if (result.code !== 0 || newline < 0 || !Number.isInteger(size)) {
+      return yield* failed();
+    }
+    const contents = result.stdout.slice(newline + 1);
+    if (result.stdoutInvalidUtf8 || contents.includes("\u0000")) {
+      return yield* new WorkspaceBinaryFileError({
+        workspaceRoot: input.cwd,
+        relativePath: input.relativePath,
+        resolvedPath: path.resolve(input.cwd, input.relativePath),
+      });
+    }
+    // Theirs to change: the person reads it here, the bot writes it.
+    return {
+      relativePath: input.relativePath,
+      contents,
+      byteLength: size,
+      truncated: size > PROJECT_READ_FILE_MAX_BYTES,
+      readOnly: true,
+    };
+  });
+
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
   )(function* (input) {
+    const theirs = yield* opensBotsFolder({
+      command: "cat",
+      args: [],
+      cwd: path.resolve(input.cwd, input.relativePath),
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    if (theirs) return yield* readAsBots(input);
     const target = yield* resolveReadTarget(input);
     const absentResult = {
       relativePath: target.relativePath,
