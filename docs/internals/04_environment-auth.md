@@ -232,18 +232,40 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   `git index-pack`, bots' side), so a first copy of a large repository takes a while (Yunoo's:
   1.25 GB in about 16 seconds to pack) and an update without news almost nothing. The owner's
   branches and tags and the push address, with any credential taken out, come on the launch's
-  input descriptor, never in arguments. A user name, password, parameters or fragment are taken
-  out of the address; a token written in its path is not recognized, so it isn't protected. The
-  branches land in `owner/*` and the tags in `owner-tags/*`, apart from the bots' own, those the
-  owner no longer has going first. The copy tracks `origin`, so a bot's push counts as pushed. Never sent: untracked
-  files, the stash, a submodule's contents (the copy keeps its pointer), Git LFS files (their
-  pointers come, not the files). A partial clone is refused with what to fetch. A task's worktree
-  starts from the owner's branch. The bots never write in the owner's `.git`, and git's refusal
-  to act in another account's repository stays. `--off` keeps the copies; `--off --delete`
-  first counts, as the bots' id even once the account is gone, the commits on no remote, work
-  off any branch, changed files and stashes, and erases them only after a yes in a terminal or
-  `--yes`. Nothing starts a bot's task in its copy yet: that waits until git that Yunoo runs in
-  these folders runs as the bots' account.
+  input descriptor, never in arguments. A password, parameters or fragment are taken out of the
+  address, and the user name too but for ssh (`git@`); a token written in its path is not
+  recognized, so it isn't protected. The branches land in `owner/*` and the tags in
+  `owner-tags/*` and, unless the bots have a tag of that name of their own, in `refs/tags`, those
+  the owner no longer has going first. The copy tracks `origin`, so a bot's push counts as
+  pushed. Never sent: untracked files, the stash, a submodule's contents (the copy keeps its
+  pointer), Git LFS files (their pointers come, not the files). A partial clone is refused with
+  what to fetch. A task's worktree starts from the owner's branch. The bots never write in the
+  owner's `.git`, and git's refusal to act in another account's repository stays.
+  Updates of one copy go one at a time, under a lock in Yunoo that the bots can't hold. A send
+  gets 15 minutes; past that it ends on both sides (the bots' processes are stopped by the run
+  name they carry from the start) and isn't tried again. A copy that takes nothing more, even
+  everything at once, is set aside as `<name>-aside-<date>.git` and made again. It is erased only
+  when every git command of a count answered and found no work: no commit on any ref or
+  worktree HEAD beyond the owner's branches and tags and the push address the copy tracks, no
+  changed file, no stash. Otherwise it stays, which the server logs. Three may wait per copy: then updates stop, saying how to look at them
+  and erase them as the bots' account, and `yunoo protect status` lists them with their size. A
+  copy git can't count all through counts as holding work for `--off --delete` too. A failed write of what was sent is
+  logged, and the next update then sends everything. `--off` keeps the copies; `--off --delete`
+  first counts that same work, as the bots' id even once the account is gone, and erases them only after a yes in a terminal or
+  `--yes`. A protected bot's task gets a worktree of the copy (`ThreadLaunchService`); a bot's thread whose folder isn't the bots' (its main thread, a skill trial, a worktree of the owner's, a thread made before protection) doesn't start, and the person is told why, at its launch and at each turn (`BotAccount.prepare`).
+- **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
+  asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
+  when a folder it opens is theirs, on real paths: in their home or owned by their account
+  anywhere else (a machine's git may be set to open any folder). It looks at where it starts, and for git at every parent of it and of what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR` and `GIT_WORK_TREE` name, up to the root, and at what a `.git` file names. A path that
+  doesn't resolve is decided on its nearest folder that does. Whether protection is on doesn't
+  matter: there a command never runs as the owner, and without protection sudo refuses it. It
+  gets an empty environment but git's settings and the language, and no terminal, so a
+  repository's own configuration and hooks run nothing as the owner. Yunoo pushes nothing from
+  there and says to ask the bot, signed in as itself. Git's refusal of a folder another account
+  owns (`safe.directory`) is never turned off either.
+  Git started by any other means in the server or its packages is listed with its reason in
+  `vcs/gitLaunches.test.ts`, which fails on a new one. The project's setup script doesn't run
+  in these folders.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its

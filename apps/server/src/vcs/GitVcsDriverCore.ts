@@ -65,6 +65,7 @@ import {
 } from "./VcsProcess.ts";
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree, WORKTREE_REMOVE_TIMEOUT_MS } from "./worktreeRemoval.ts";
+import { botsCommand, opensBotsFolder } from "../protect/botsCommand.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import {
   parseRemoteNames,
@@ -1620,11 +1621,22 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             cause,
           });
         // cmd wrappers truncate multiline commits; leave git.cmd handling to Node lookup.
-        const executable = resolved.shell ? "git" : resolved.command;
+        const gitExecutable = resolved.shell ? "git" : resolved.command;
+        // In a folder of the bots', git runs as their account (see protect/botsCommand.ts).
+        const asBots = yield* botsCommand({
+          command: "git",
+          args: spawnArgs,
+          cwd: commandInput.cwd,
+          env: spawnEnv,
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+        );
+        const executable = Option.isSome(asBots) ? asBots.value.command : gitExecutable;
         const child = yield* commandSpawner
           .spawn(
-            ChildProcess.make(executable, spawnArgs, {
-              cwd: commandInput.cwd,
+            ChildProcess.make(executable, Option.isSome(asBots) ? asBots.value.args : spawnArgs, {
+              cwd: Option.isSome(asBots) ? asBots.value.cwd : commandInput.cwd,
               env: spawnEnv,
               // SIGTERM first lets git remove its lock files; SIGKILL ends one that ignores it.
               forceKillAfter: "1 second",
@@ -1893,14 +1905,27 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
     // Without core.worktree, Git reports a separate git dir as the main checkout.
     const normalizedGitCommonDir = path.normalize(path.resolve(gitCommonDir));
+    // A bots' repository lists what the bots wrote: a path there is never taken for the owner's.
+    const opens = (folder: string) =>
+      opensBotsFolder({ command: "cat", args: [], cwd: folder }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
+    const botsRepository = yield* opens(normalizedGitCommonDir);
     const existing = yield* Effect.filter(
       entries,
       ([, worktreePath]) =>
         worktreePath === normalizedGitCommonDir
           ? Effect.succeed(false)
-          : fileSystem.stat(worktreePath).pipe(
-              Effect.as(true),
-              Effect.orElseSucceed(() => false),
+          : (botsRepository ? opens(worktreePath) : Effect.succeed(true)).pipe(
+              Effect.flatMap((kept) =>
+                kept
+                  ? fileSystem.stat(worktreePath).pipe(
+                      Effect.as(true),
+                      Effect.orElseSucceed(() => false),
+                    )
+                  : Effect.succeed(false),
+              ),
             ),
       { concurrency: 16 },
     );
@@ -2573,6 +2598,20 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             Effect.orElseSucceed(() => undefined),
           );
 
+    // In a bots' folder, git answered as them: a root or repository it names outside their
+    // folders is never taken for a place of the owner's, and the folder counts as none.
+    const opens = (command: string, folder: string) =>
+      opensBotsFolder({ command, args: [], cwd: folder }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
+    if (
+      (yield* opens("git", cwd)) &&
+      (!(yield* opens("cat", gitCommonDir)) ||
+        (worktreeRoot !== null && !(yield* opens("cat", worktreeRoot))))
+    ) {
+      return null;
+    }
     return {
       gitCommonDir,
       worktreeRoot,

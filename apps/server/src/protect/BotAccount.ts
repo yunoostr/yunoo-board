@@ -2,7 +2,10 @@
 import * as NodeCrypto from "node:crypto";
 
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as KeyedLock from "@yunoo/shared/KeyedLock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -14,17 +17,21 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
+import { opensBotsFolder } from "./botsCommand.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
   BOT_FILE_ARG,
   BOT_FILE_SLOTS,
   BOT_INPUT_FD,
   BOT_LAUNCH_SCRIPT,
+  BOT_ASIDE_SCRIPT,
+  BOT_ASIDES_MAX,
   BOT_COPY_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
   BOTS_WORK,
+  inBotsHome,
 } from "./scripts.ts";
 
 /** In the server's state folder: present while protection is on. */
@@ -86,6 +93,8 @@ export class BotAccount extends Context.Service<
       readonly providerSessionId: string;
       readonly botThread: boolean;
       readonly driver: string;
+      /** The thread's folder: under protection, a bot's must be one of the bots'. */
+      readonly cwd?: string | null;
     }) => Effect.Effect<void, BotAccountError>;
     /** Whether the thread's agent must start under the bots' account. */
     readonly bound: (threadId: string) => boolean;
@@ -114,13 +123,15 @@ export class BotAccount extends Context.Service<
     readonly killSession: (providerSessionId: string) => Effect.Effect<void>;
     /**
      * The bots' copy of a repository of the owner's, made the first time and brought up to date
-     * after: its branches and tags only, handed over as a bundle. Returns the copy's path.
+     * after: its branches and tags only. One at a time per copy; a second waits for the first.
      */
     readonly refreshCopy: (input: {
       readonly repository: string;
       /** The project's id: two projects never share a copy, whatever their folders' names. */
       readonly projectId: string;
-    }) => Effect.Effect<string, BotAccountError>;
+      /** How long one send may take; 15 minutes unless a trial says otherwise. */
+      readonly timeout?: Duration.Input;
+    }) => Effect.Effect<BotCopy, BotAccountError>;
     /** A task's worktree of the bots' copy, on a new branch from the owner's `base`. */
     readonly addWorktree: (input: {
       readonly copy: string;
@@ -185,7 +196,8 @@ export const withoutCredentials = (url: string) => {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) return url;
   try {
     const parsed = new URL(url);
-    parsed.username = "";
+    // An ssh user (git@) is who to connect as, not a secret.
+    if (!parsed.protocol.includes("ssh")) parsed.username = "";
     parsed.password = "";
     parsed.search = "";
     parsed.hash = "";
@@ -196,6 +208,22 @@ export const withoutCredentials = (url: string) => {
 };
 const isSha = (value: string) => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
 /** A project's copy: keyed by its id, so two projects never share one. */
+export interface BotCopy {
+  readonly path: string;
+  /** A copy that couldn't be brought up to date was made again; this one, set aside, keeps work. */
+  readonly keptAside?: string;
+  /** Made by this send: Yunoo had sent it nothing before. */
+  readonly made: boolean;
+  /** The push address lost a user name, password or parameters on its way to the copy. */
+  readonly addressCleaned: boolean;
+}
+
+/** Why a protected bot's thread opened in a folder of the owner's doesn't start. */
+export const ownersFolderRefusal = (folder?: string) =>
+  folder === undefined
+    ? "With protection, a bot works only in its own copy of the project. This thread has no folder of the bots': the bot didn't start."
+    : `With protection, a bot works only in its own copy of the project. This thread is open in your folder ${folder}: the bot didn't start.`;
+
 export const copyPath = (projectId: string) =>
   `${BOTS_WORK}/${projectId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 48)}-${NodeCrypto.createHash("sha256").update(projectId).digest("hex").slice(0, 12)}.git`;
 
@@ -204,12 +232,20 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 export const botInput = (
   env: Readonly<Record<string, string>>,
   files: ReadonlyArray<string> = [],
+  cwd?: string,
 ) =>
   [
     ...Object.entries(env).map(([name, value]) => `yunoo_env_${name}=${shellQuote(value)}`),
     ...files.map((value, index) => `yunoo_file_${index + 1}=${shellQuote(value)}`),
+    ...(cwd === undefined ? [] : [`yunoo_cwd=${shellQuote(cwd)}`]),
     "",
   ].join("\n");
+/**
+ * Where a bot's agent starts from: the owner can't enter a folder of the bots', so the spawn
+ * starts at `/` and the launch goes there as them (`cwd` for botInput).
+ */
+export const botSpawnCwd = (cwd: string | undefined) =>
+  cwd !== undefined && inBotsHome(cwd) ? { spawn: "/", cwd } : { spawn: cwd, cwd: undefined };
 const PASSED_AS_IS = new Set(["LANG", "LANGUAGE", "TERM", "COLORTERM", "TZ", "NO_COLOR"]);
 
 /** Whether the machine has the bots' account, whichever server it was made for. */
@@ -248,7 +284,13 @@ export const make = Effect.gen(function* () {
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   // As a launch, keeping the descriptor values come on.
-  const asAccountArgs = (state: ProtectState, script: string, args: ReadonlyArray<string>) => [
+  // `run`: the name its processes carry from the start, for BOT_STOP_SCRIPT once sudo is gone.
+  const asAccountArgs = (
+    state: ProtectState,
+    script: string,
+    args: ReadonlyArray<string>,
+    run?: string,
+  ) => [
     "-n",
     "-H",
     "-C",
@@ -256,6 +298,7 @@ export const make = Effect.gen(function* () {
     "-u",
     state.account,
     "--",
+    ...(run === undefined ? [] : ["/usr/bin/env", `YUNOO_BOT_RUN=${run}`]),
     "/bin/sh",
     "-c",
     script,
@@ -334,6 +377,176 @@ export const make = Effect.gen(function* () {
     return true;
   });
 
+  const copyLocks = yield* KeyedLock.make<string>();
+  const bringCopy = Effect.fn("BotAccount.bringCopy")(function* (
+    repository: string,
+    copy: string,
+    timeout: Duration.Input,
+  ): Effect.fn.Return<BotCopy, BotAccountError> {
+    const state = yield* readState;
+    if (Option.isNone(state)) {
+      return yield* new BotAccountError({ reason: "Protection is off." });
+    }
+    const failed = (why: string) =>
+      new BotAccountError({ reason: `The bots' copy of ${repository} ${why}.` });
+    const run = `${prefix}copy-${NodeCrypto.createHash("sha256").update(copy).digest("hex").slice(0, 12)}`;
+    const asOwner = (args: ReadonlyArray<string>, stdin?: string) =>
+      runner
+        .run({
+          command: "git",
+          args: ["-C", repository, ...args],
+          timeout: "1 minute",
+          ...(stdin === undefined ? {} : { stdin }),
+        })
+        .pipe(Effect.option);
+    // The owner's branches and tags, and where the copy pushes, without any credential in it.
+    const refs = yield* asOwner([
+      "for-each-ref",
+      "--format=%(objectname) %(refname)",
+      "refs/heads/",
+      "refs/tags/",
+    ]);
+    if (Option.isNone(refs) || refs.value.code !== 0) {
+      return yield* failed("could not read the owner's branches");
+    }
+    // A partial clone lacks objects the copy needs; it would fail halfway.
+    const partial = yield* asOwner(["config", "--get", "extensions.partialClone"]);
+    if (Option.isSome(partial) && partial.value.code === 0) {
+      return yield* failed(
+        "can't be made from a partial clone: fetch its missing objects first (git fetch --refetch)",
+      );
+    }
+    const origin = yield* asOwner(["remote", "get-url", "origin"]);
+    const pushTo =
+      Option.isSome(origin) && origin.value.code === 0 ? origin.value.stdout.trim() : "";
+    const pushToSafe = withoutCredentials(pushTo);
+    if (pushToSafe !== pushTo && pushTo !== "") {
+      yield* Effect.logWarning(
+        "A push address held a credential or parameters; the bots' copy gets it without them.",
+        { repository },
+      );
+    }
+    const tips = refs.value.stdout
+      .split("\n")
+      .map((line) => line.split(" ")[0] ?? "")
+      .filter(isSha);
+    // What Yunoo sent last, never what the copy says: only objects the owner still has count.
+    const sentFile = path.join(stateDir, "bot-copies", `${path.basename(copy)}.sent`);
+    const sent = yield* fs.readFileString(sentFile).pipe(
+      Effect.map((text) => text.split("\n").filter(isSha)),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+    const present =
+      sent.length === 0
+        ? []
+        : yield* asOwner(["cat-file", "--batch-check=%(objectname)"], sent.join("\n") + "\n").pipe(
+            Effect.map((result) =>
+              Option.isSome(result)
+                ? result.value.stdout.split("\n").filter((line) => isSha(line.trim()))
+                : [],
+            ),
+          );
+    const input = `yunoo_refs=${shellQuote(refs.value.stdout.trim())}\nyunoo_origin=${shellQuote(pushToSafe)}\n`;
+    const send = (known: ReadonlyArray<string>) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const revisions = [...tips, ...known.map((sha) => `^${sha}`)].join("\n") + "\n";
+          const pack = ChildProcess.make(
+            "git",
+            [
+              "-C",
+              repository,
+              "pack-objects",
+              "--stdout",
+              "--revs",
+              "--thin",
+              "--delta-base-offset",
+              "-q",
+            ],
+            {
+              stdin: Stream.make(new TextEncoder().encode(revisions)),
+              detached: false,
+              forceKillAfter: "2 seconds",
+            },
+          );
+          const receive = ChildProcess.make(
+            "sudo",
+            asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy], run),
+            {
+              additionalFds: {
+                [`fd${BOT_INPUT_FD}` as const]: {
+                  type: "input" as const,
+                  stream: Stream.make(new TextEncoder().encode(input)),
+                },
+              },
+              detached: false,
+              // sudo waits for the bots' side, which may never end: it is stopped by name after.
+              forceKillAfter: "2 seconds",
+            },
+          );
+          const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
+          return yield* handle.exitCode;
+        }),
+      ).pipe(
+        Effect.map((code) => (code === 0 ? "done" : "failed")),
+        Effect.orElseSucceed(() => "failed" as const),
+        // A send past its time ends with its processes, the bots' ones by name, and isn't retried.
+        Effect.timeoutOption(timeout),
+        Effect.map(Option.getOrElse(() => "timed out" as const)),
+      );
+    const tooLong = Effect.fnUntraced(function* () {
+      const stopped = yield* asAccount(state.value, BOT_STOP_SCRIPT, [
+        run,
+        state.value.systemd ? "systemd" : "plain",
+      ]);
+      if (Option.isNone(stopped) || stopped.value.code !== 0) {
+        yield* Effect.logWarning("Could not stop a send to the bots' copy.", { copy });
+      }
+      return yield* failed("took too long to bring up to date");
+    });
+    let outcome = yield* send(present);
+    if (outcome === "timed out") return yield* tooLong();
+    // A copy that lost what Yunoo sent before (damaged, refs removed) gets everything once.
+    if (outcome === "failed" && present.length > 0) outcome = yield* send([]);
+    if (outcome === "timed out") return yield* tooLong();
+    // Still failing: the copy is set aside, erased only when proven empty, and made again.
+    let keptAside: string | undefined;
+    if (outcome === "failed") {
+      const stamp = DateTime.formatIso(yield* DateTime.now).replace(/[:.]/g, "-");
+      const aside = yield* asAccount(state.value, BOT_ASIDE_SCRIPT, [copy, stamp]);
+      if (Option.isNone(aside) || aside.value.code !== 0) {
+        const pattern = `${copy.replace(/\.git$/, "")}-aside-*.git`;
+        return yield* failed(
+          Option.isSome(aside) && aside.value.code === 3
+            ? `can't be brought up to date, and ${BOT_ASIDES_MAX} earlier copies set aside still wait. See them with: sudo -u ${state.value.account} sh -c 'du -sh ${pattern}'. Erase them with: sudo -u ${state.value.account} sh -c 'rm -rf ${pattern}'`
+            : "can't be brought up to date, nor set aside",
+        );
+      }
+      keptAside = /^kept=(.+)$/m.exec(aside.value.stdout)?.[1];
+      if (keptAside !== undefined) {
+        yield* Effect.logWarning(
+          "The bots' copy was made again; the old one is kept, as it may hold unpushed work.",
+          { keptAside },
+        );
+      }
+      outcome = yield* send([]);
+      if (outcome === "timed out") return yield* tooLong();
+      if (outcome === "failed") return yield* failed("could not be made again");
+    }
+    yield* fs.makeDirectory(path.dirname(sentFile), { recursive: true }).pipe(
+      Effect.andThen(fs.writeFileString(sentFile, `${tips.join("\n")}\n`)),
+      // The next update then sends everything once: slower, never wrong.
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not note what was sent to the bots' copy.", { sentFile, cause }),
+      ),
+    );
+    const made = sent.length === 0 || keptAside !== undefined;
+    const addressCleaned = pushToSafe !== pushTo && pushTo !== "";
+    return keptAside === undefined
+      ? { path: copy, made, addressCleaned }
+      : { path: copy, keptAside, made, addressCleaned };
+  });
+
   return BotAccount.of({
     // The thread keeps its account until the new one is known, never unprotected in between.
     prepare: Effect.fn("BotAccount.prepare")(function* ({
@@ -341,6 +554,7 @@ export const make = Effect.gen(function* () {
       providerSessionId,
       botThread,
       driver,
+      cwd,
     }) {
       const state = !botThread || platform !== "linux" ? Option.none() : yield* readState;
       if (Option.isNone(state)) {
@@ -352,6 +566,17 @@ export const make = Effect.gen(function* () {
           reason:
             "Protection is on: bots run under their own account on Claude Code and Codex only, for now.",
         });
+      }
+      // The owner's folders are closed to the bots: a bot's thread opened in one, or in none (its
+      // agent would start where the server did), can't work there.
+      if (
+        cwd == null ||
+        !(yield* opensBotsFolder({ command: "git", args: [], cwd }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+        ))
+      ) {
+        return yield* new BotAccountError({ reason: ownersFolderRefusal(cwd ?? undefined) });
       }
       const check = yield* runner
         .run({
@@ -448,122 +673,13 @@ export const make = Effect.gen(function* () {
       };
     },
     stop,
-    refreshCopy: Effect.fn("BotAccount.refreshCopy")(function* ({ repository, projectId }) {
-      const state = yield* readState;
-      if (Option.isNone(state)) {
-        return yield* new BotAccountError({ reason: "Protection is off." });
-      }
+    refreshCopy: Effect.fn("BotAccount.refreshCopy")(function* ({
+      repository,
+      projectId,
+      timeout = "15 minutes",
+    }) {
       const copy = copyPath(projectId);
-      const failed = (why: string) =>
-        new BotAccountError({ reason: `The bots' copy of ${repository} ${why}.` });
-      const asOwner = (args: ReadonlyArray<string>, stdin?: string) =>
-        runner
-          .run({
-            command: "git",
-            args: ["-C", repository, ...args],
-            timeout: "1 minute",
-            ...(stdin === undefined ? {} : { stdin }),
-          })
-          .pipe(Effect.option);
-      // The owner's branches and tags, and where the copy pushes, without any credential in it.
-      const refs = yield* asOwner([
-        "for-each-ref",
-        "--format=%(objectname) %(refname)",
-        "refs/heads/",
-        "refs/tags/",
-      ]);
-      if (Option.isNone(refs) || refs.value.code !== 0) {
-        return yield* failed("could not read the owner's branches");
-      }
-      // A partial clone lacks objects the copy needs; it would fail halfway.
-      const partial = yield* asOwner(["config", "--get", "extensions.partialClone"]);
-      if (Option.isSome(partial) && partial.value.code === 0) {
-        return yield* failed(
-          "can't be made from a partial clone: fetch its missing objects first (git fetch --refetch)",
-        );
-      }
-      const origin = yield* asOwner(["remote", "get-url", "origin"]);
-      const pushTo =
-        Option.isSome(origin) && origin.value.code === 0 ? origin.value.stdout.trim() : "";
-      const pushToSafe = withoutCredentials(pushTo);
-      if (pushToSafe !== pushTo && pushTo !== "") {
-        yield* Effect.logWarning(
-          "A push address held a credential or parameters; the bots' copy gets it without them.",
-          { repository },
-        );
-      }
-      const tips = refs.value.stdout
-        .split("\n")
-        .map((line) => line.split(" ")[0] ?? "")
-        .filter(isSha);
-      // What Yunoo sent last, never what the copy says: only objects the owner still has count.
-      const sentFile = path.join(stateDir, "bot-copies", `${path.basename(copy)}.sent`);
-      const sent = yield* fs.readFileString(sentFile).pipe(
-        Effect.map((text) => text.split("\n").filter(isSha)),
-        Effect.orElseSucceed((): ReadonlyArray<string> => []),
-      );
-      const present =
-        sent.length === 0
-          ? []
-          : yield* asOwner(
-              ["cat-file", "--batch-check=%(objectname)"],
-              sent.join("\n") + "\n",
-            ).pipe(
-              Effect.map((result) =>
-                Option.isSome(result)
-                  ? result.value.stdout.split("\n").filter((line) => isSha(line.trim()))
-                  : [],
-              ),
-            );
-      const input = `yunoo_refs=${shellQuote(refs.value.stdout.trim())}\nyunoo_origin=${shellQuote(pushToSafe)}\n`;
-      const send = (known: ReadonlyArray<string>) =>
-        Effect.scoped(
-          Effect.gen(function* () {
-            const revisions = [...tips, ...known.map((sha) => `^${sha}`)].join("\n") + "\n";
-            const pack = ChildProcess.make(
-              "git",
-              [
-                "-C",
-                repository,
-                "pack-objects",
-                "--stdout",
-                "--revs",
-                "--thin",
-                "--delta-base-offset",
-                "-q",
-              ],
-              { stdin: Stream.make(new TextEncoder().encode(revisions)), detached: false },
-            );
-            const receive = ChildProcess.make(
-              "sudo",
-              asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy]),
-              {
-                additionalFds: {
-                  [`fd${BOT_INPUT_FD}` as const]: {
-                    type: "input" as const,
-                    stream: Stream.make(new TextEncoder().encode(input)),
-                  },
-                },
-                detached: false,
-              },
-            );
-            const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
-            return yield* handle.exitCode;
-          }),
-        ).pipe(
-          // Scoped: a send past its time ends with its processes.
-          Effect.timeout("15 minutes"),
-          Effect.option,
-          Effect.map((code) => Option.isSome(code) && code.value === 0),
-        );
-      // A copy that lost what Yunoo sent before (damaged, refs removed) gets everything once.
-      const done = (yield* send(present)) || (present.length > 0 && (yield* send([])));
-      if (!done) {
-        return yield* failed("could not be brought up to date in time, or at all");
-      }
-      yield* fs.makeDirectory(path.dirname(sentFile), { recursive: true }).pipe(Effect.ignore);
-      yield* fs.writeFileString(sentFile, `${tips.join("\n")}\n`).pipe(Effect.ignore);
-      return copy;
+      return yield* copyLocks.withLock(copy, bringCopy(repository, copy, timeout));
     }),
     addWorktree: Effect.fn("BotAccount.addWorktree")(function* ({ copy, path: at, branch, base }) {
       const state = yield* readState;

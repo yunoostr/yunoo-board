@@ -1953,6 +1953,10 @@ export const makeCodexAppServerSpawnCommand = Effect.fn(
     ...(input.env === undefined ? {} : { env: input.env }),
     ...(input.extendEnv === undefined ? {} : { extendEnv: input.extendEnv }),
   });
+  const where =
+    launch.bot === undefined
+      ? { spawn: input.cwd, cwd: undefined }
+      : BotAccount.botSpawnCwd(input.cwd);
   const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
     ...(launch.bot === undefined
       ? {}
@@ -1960,11 +1964,13 @@ export const makeCodexAppServerSpawnCommand = Effect.fn(
           additionalFds: {
             [`fd${BOT_INPUT_FD}` as const]: {
               type: "input" as const,
-              stream: Stream.make(new TextEncoder().encode(BotAccount.botInput(launch.bot.env))),
+              stream: Stream.make(
+                new TextEncoder().encode(BotAccount.botInput(launch.bot.env, [], where.cwd)),
+              ),
             },
           },
         }),
-    ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+    ...(where.spawn === undefined ? {} : { cwd: where.spawn }),
     ...(input.env === undefined ? {} : { env: input.env }),
     ...(input.extendEnv === undefined ? {} : { extendEnv: input.extendEnv }),
     shell: spawnCommand.shell,

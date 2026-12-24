@@ -15,11 +15,14 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { opensBotsFolder } from "../protect/botsCommand.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ProjectService from "./ProjectService.ts";
@@ -54,17 +57,16 @@ export interface ProjectSetupScriptOutputLine {
 }
 
 /**
- * A thread a link below full access started does not run this project's setup
- * script: the script is the user's own code, and such a link only grants yunoo's
- * tools (see `mcp/linkOrigin.ts`).
+ * The project's setup script is the user's own code, so it doesn't run for a thread a link
+ * below full access started (see `mcp/linkOrigin.ts`), nor in the protected bots' folders.
  */
-export interface ProjectSetupScriptRunnerResultSkippedForLink {
-  readonly status: "skipped-for-link";
+export interface ProjectSetupScriptRunnerResultSkipped {
+  readonly status: "skipped";
 }
 
 export type ProjectSetupScriptRunnerResult =
   | ProjectSetupScriptRunnerResultNoScript
-  | ProjectSetupScriptRunnerResultSkippedForLink
+  | ProjectSetupScriptRunnerResultSkipped
   | ProjectSetupScriptRunnerResultStarted;
 
 export interface ProjectSetupScriptRunnerInput {
@@ -275,6 +277,8 @@ export const make = Effect.gen(function* () {
   const terminalManager = yield* TerminalManager.TerminalManager;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const random = yield* SecureRandom.SecureRandom;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const serviceScope = yield* Effect.scope;
 
   const observeTerminalCompletion = Effect.fn("ProjectSetupScriptRunner.observeTerminalCompletion")(
@@ -462,7 +466,16 @@ export const make = Effect.gen(function* () {
       ),
     );
     if (thread?.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin))
-      return { status: "skipped-for-link" } as const;
+      return { status: "skipped" } as const;
+    const theirs = yield* opensBotsFolder({
+      command: "git",
+      args: [],
+      cwd: input.worktreePath,
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    if (theirs) return { status: "skipped" } as const;
     const suppliedProject = input.project;
     const projectById =
       suppliedProject ??

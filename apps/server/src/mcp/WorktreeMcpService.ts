@@ -450,7 +450,7 @@ const make = Effect.gen(function* () {
                       scriptName: result.scriptName,
                       terminalId: result.terminalId,
                     }
-                  : result.status === "skipped-for-link"
+                  : result.status === "skipped"
                     ? { status: "skipped" }
                     : { status: "no-script" },
               ),

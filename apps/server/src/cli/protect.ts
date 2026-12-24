@@ -20,7 +20,7 @@ import {
   PROTECT_FILE,
   protectStateJson,
 } from "../protect/BotAccount.ts";
-import { BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
+import { BOT_ASIDES_SCRIPT, BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 
 const userError = (userMessage: string) =>
@@ -228,6 +228,23 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
         })
         .pipe(Effect.option);
       const works = Option.isSome(check) && check.value.code === 0;
+      // Copies set aside because they couldn't be brought up to date, kept for their work.
+      const asides = works
+        ? yield* runner
+            .run({
+              command: "sudo",
+              args: ["-n", "-u", state.value.account, "--", "/bin/sh", "-c", BOT_ASIDES_SCRIPT],
+              timeout: "1 minute",
+            })
+            .pipe(
+              Effect.map((result) =>
+                [...result.stdout.matchAll(/^(\d+)\t(.+)$/gm)].map(
+                  ([, kib, aside]) => `- ${aside} (${Math.ceil(Number(kib) / 1024)} MB)`,
+                ),
+              ),
+              Effect.orElseSucceed((): ReadonlyArray<string> => []),
+            )
+        : [];
       yield* Console.log(
         [
           `Protection is on since ${state.value.since}: bots' tasks run as ${state.value.account}.`,
@@ -237,6 +254,12 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
           works
             ? "This account can start them."
             : `This account can't start them as ${state.value.account}: run yunoo protect again.`,
+          ...(asides.length === 0
+            ? []
+            : [
+                `Copies set aside, kept as they may hold work. Look at them or erase them as ${state.value.account}, with sudo -u ${state.value.account}:`,
+                ...asides,
+              ]),
         ].join("\n"),
       );
     }),
@@ -293,6 +316,12 @@ export const protectCommand = Command.make("protect", {
             ]
               .filter(Boolean)
               .join(", ")}`,
+        );
+        // A copy git couldn't count all through may hold work: it is never taken for empty.
+        unpushed.push(
+          ...[...counted.matchAll(/^unreadable=([^\n]*)$/gm)].map(
+            ([, name]) => `- ${name}: git couldn't read all of it, so it may hold work`,
+          ),
         );
         if (unpushed.length > 0 && !flags.yes) {
           const report = [`The bots' copies hold work not pushed anywhere:`, ...unpushed];
