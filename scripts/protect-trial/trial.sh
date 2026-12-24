@@ -19,7 +19,7 @@ secret=FAKE-SECRET-7f3a91
 
 # The mounted folder may be readable by root only: the owner reads the scripts from a copy, as the
 # server hands them over in its arguments rather than from a file.
-mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/worktree.sh /opt/trial/
+mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/aside.sh /work/worktree.sh /opt/trial/
 chmod 755 /opt/trial && chmod 644 /opt/trial/*
 id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
 id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
@@ -161,10 +161,11 @@ copy=/var/lib/yunoo-bots/work/demo.git
 as_owner() { su owner -s /bin/sh -c "$1"; }
 # As the server does: the owner's refs and where it pushes (without credentials) on descriptor 5,
 # and on stdin a pack past what it sent last, keeping only objects the owner still has; when that
-# fails, everything once.
+# fails, everything once; when that fails too, the copy is set aside and made again.
 send() {
   as_owner "git -C $repo pack-objects --stdout --revs --thin --delta-base-offset -q </tmp/copy-revs | sudo -n -H -C 6 -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/copy.sh)\" yunoo-copy $copy 5</tmp/copy-input"
 }
+aside() { as_owner "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/aside.sh)\" yunoo-aside $copy" >/tmp/aside.out; }
 bring() {
   refs=$(as_owner "git -C $repo for-each-ref --format='%(objectname) %(refname)' refs/heads/ refs/tags/")
   tips=$(printf '%s\n' $refs | grep -E '^[0-9a-f]{40}$')
@@ -173,9 +174,10 @@ bring() {
   printf "yunoo_refs='%s'\nyunoo_origin='%s'\n" "$refs" "https://example.invalid/demo.git" >/tmp/copy-input
   (printf '%s\n' $tips; for sha in $present; do echo "^$sha"; done) >/tmp/copy-revs
   chown owner /tmp/copy-input /tmp/copy-revs && chmod 600 /tmp/copy-input
+  rm -f /tmp/aside.out
   if ! send; then
-    printf '%s\n' $tips >/tmp/copy-revs
-    send || return 1
+    rm -f /tmp/copy-revs && printf '%s\n' $tips >/tmp/copy-revs && chown owner /tmp/copy-revs
+    send || { aside && send; } || return 1
   fi
   printf '%s\n' $tips >/tmp/copy-sent
 }
@@ -195,15 +197,19 @@ check "and a rewritten branch, sent again" "[ \"\$(in_copy '$copy rev-parse refs
 # Rewritten again and cleaned away on the owner's side: what was sent before is gone there.
 as_owner "cd $repo && git checkout -q feature && git -c user.name=o -c user.email=o@example.invalid commit -q --amend --allow-empty -m two-third && git checkout -q main && git reflog expire --expire=now --all && git gc -q --prune=now"
 check "a branch rewritten then cleaned away on the owner's side still updates" "bring && [ \"\$(in_copy '$copy rev-parse refs/remotes/owner/feature')\" = \"\$(as_owner 'git -C $repo rev-parse feature')\" ]"
-# foo becomes foo/bar, then the reverse; a tag of the bots' own stays.
-su yunoo-bots -s /bin/sh -c "git -C $copy tag bots-own refs/remotes/owner/main"
-as_owner "cd $repo && git branch foo && git tag v1"
+# foo becomes foo/bar, then the reverse; a tag of the bots' own stays, even one the owner names too.
+su yunoo-bots -s /bin/sh -c "git -C $copy tag bots-own refs/remotes/owner/main && git -C $copy tag v2 refs/remotes/owner/main"
+as_owner "cd $repo && git branch foo && git tag v1 && git tag v2 feature"
 bring
+check "the owner's tags show as tags, but where the bots have their own" "[ \"\$(in_copy '$copy rev-parse refs/tags/v1')\" = \"\$(as_owner 'git -C $repo rev-parse v1')\" ] && [ \"\$(in_copy '$copy rev-parse refs/tags/v2')\" = \"\$(in_copy '$copy rev-parse refs/remotes/owner/main')\" ] && [ \"\$(in_copy '$copy rev-parse refs/owner-tags/v2')\" = \"\$(as_owner 'git -C $repo rev-parse v2')\" ]"
 as_owner "cd $repo && git branch -m foo foo/bar"
 check "a branch renamed to a path under its old name comes through" "bring && in_copy '$copy rev-parse -q --verify refs/remotes/owner/foo/bar' >/dev/null"
 as_owner "cd $repo && git branch -m foo/bar foo && git tag -d v1 >/dev/null"
-check "and back, with the owner's deleted tag gone and the bots' own kept" "bring && in_copy '$copy rev-parse -q --verify refs/remotes/owner/foo' >/dev/null && ! in_copy '$copy rev-parse -q --verify refs/owner-tags/v1' >/dev/null && in_copy '$copy rev-parse -q --verify refs/tags/bots-own' >/dev/null"
+check "and back, with the owner's deleted tag gone and the bots' own kept" "bring && in_copy '$copy rev-parse -q --verify refs/remotes/owner/foo' >/dev/null && ! in_copy '$copy rev-parse -q --verify refs/owner-tags/v1' >/dev/null && ! in_copy '$copy rev-parse -q --verify refs/tags/v1' >/dev/null && in_copy '$copy rev-parse -q --verify refs/tags/bots-own' >/dev/null"
 check "an update with nothing new goes through" "bring"
+# A copy that can't take anything more is set aside and made again; with no work in it, it goes.
+su yunoo-bots -s /bin/sh -c "chmod 555 $copy/objects/pack"
+check "a copy that can't be updated is made again, the old one gone without work in it" "bring && [ -f /tmp/aside.out ] && [ ! -s /tmp/aside.out ] && [ ! -e /var/lib/yunoo-bots/work/demo-aside.git ] && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
 # From here, only the bots act: the owner's folder must not change.
 before=$(state)
 bring
@@ -214,6 +220,10 @@ check "the bots can't write in the owner's repository" "! su yunoo-bots -s /bin/
 check "the owner's folder is unchanged: files, modes, config" "[ \"\$(state)\" = \"$before\" ]"
 # A bot's work: one branch pushed, one commit not, a changed file and a stash.
 su yunoo-bots -s /bin/sh -c "git init -q --bare /var/lib/yunoo-bots/work/remote.git && git -C $copy remote set-url origin /var/lib/yunoo-bots/work/remote.git && cd /var/lib/yunoo-bots/work/demo-tasks/t1 && git -c user.name=b -c user.email=b@example.invalid commit -q --allow-empty -m pushed && git push -q origin yunoo/t1 && git -c user.name=b -c user.email=b@example.invalid commit -q --allow-empty -m kept && echo w >work.txt && echo s >stashed.txt && git add stashed.txt && git stash -q && echo c >changed.txt"
+# With work in it, the copy set aside stays and says so, and a second can't take its place.
+su yunoo-bots -s /bin/sh -c "chmod 555 $copy/objects/pack"
+check "a copy set aside with work on no remote is kept, and said" "bring && grep -qx \"\$(printf 'unpushed=demo-aside.git\\t1\\t0\\t2\\t1')\" /tmp/aside.out && in_copy '$copy rev-parse -q --verify refs/remotes/owner/main' >/dev/null"
+check "a second copy set aside never takes the place of one with work" "! aside 2>/dev/null && [ -d /var/lib/yunoo-bots/work/demo-aside.git ]"
 
 # Off: every process of the account stops, its connections go, its other files stay.
 running=$(pgrep -u yunoo-bots | tr '\n' ' ')
@@ -243,8 +253,8 @@ check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bo
 # Counted with the account already gone, as after an --off long before --off --delete.
 sh /work/root.sh off owner >/dev/null
 sh /work/root.sh count owner >/tmp/count.out
-check "the count names the copy's work not pushed, and not what was pushed" "grep -qx \"\$(printf 'unpushed=demo.git\\t1\\t0\\t2\\t1')\" /tmp/count.out"
-check "the count changes nothing" "[ -d $home/work/demo.git ] && ! id yunoo-bots >/dev/null 2>&1"
+check "the count names the copy's work not pushed, and not what was pushed" "grep -qx \"\$(printf 'unpushed=demo-aside.git\\t1\\t0\\t2\\t1')\" /tmp/count.out"
+check "the count changes nothing" "[ -d $home/work/demo-aside.git ] && ! id yunoo-bots >/dev/null 2>&1"
 mv /usr/bin/flock /usr/bin/flock.away
 sh /work/root.sh off owner delete >/tmp/delete.out
 check "off goes without flock" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1"
@@ -261,5 +271,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 74 || echo 63)
+expected=$([ "$mode" = plain ] && echo 78 || echo 67)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

@@ -2,7 +2,9 @@
 import * as NodeCrypto from "node:crypto";
 
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as KeyedLock from "@yunoo/shared/KeyedLock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -21,6 +23,7 @@ import {
   BOT_INPUT_FD,
   BOT_LAUNCH_SCRIPT,
   BOT_RUN_SCRIPT,
+  BOT_ASIDE_SCRIPT,
   BOT_COPY_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
@@ -116,13 +119,15 @@ export class BotAccount extends Context.Service<
     readonly killSession: (providerSessionId: string) => Effect.Effect<void>;
     /**
      * The bots' copy of a repository of the owner's, made the first time and brought up to date
-     * after: its branches and tags only, handed over as a bundle. Returns the copy's path.
+     * after: its branches and tags only. One at a time per copy; a second waits for the first.
      */
     readonly refreshCopy: (input: {
       readonly repository: string;
       /** The project's id: two projects never share a copy, whatever their folders' names. */
       readonly projectId: string;
-    }) => Effect.Effect<string, BotAccountError>;
+      /** How long one send may take; 15 minutes unless a trial says otherwise. */
+      readonly timeout?: Duration.Input;
+    }) => Effect.Effect<BotCopy, BotAccountError>;
     /** A task's worktree of the bots' copy, on a new branch from the owner's `base`. */
     readonly addWorktree: (input: {
       readonly copy: string;
@@ -204,7 +209,8 @@ export const withoutCredentials = (url: string) => {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) return url;
   try {
     const parsed = new URL(url);
-    parsed.username = "";
+    // An ssh user (git@) is who to connect as, not a secret.
+    if (!parsed.protocol.includes("ssh")) parsed.username = "";
     parsed.password = "";
     parsed.search = "";
     parsed.hash = "";
@@ -215,6 +221,12 @@ export const withoutCredentials = (url: string) => {
 };
 const isSha = (value: string) => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
 /** A project's copy: keyed by its id, so two projects never share one. */
+export interface BotCopy {
+  readonly path: string;
+  /** A copy that couldn't be brought up to date was made again; this one, set aside, keeps work. */
+  readonly keptAside?: string;
+}
+
 export const BOTS_PUSH_REFUSED =
   "Yunoo doesn't push from the protected bots' copy. Ask the bot to push from its thread, signed in as itself.";
 
@@ -280,7 +292,13 @@ export const make = Effect.gen(function* () {
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   // As a launch, keeping the descriptor values come on.
-  const asAccountArgs = (state: ProtectState, script: string, args: ReadonlyArray<string>) => [
+  // `run`: the name its processes carry from the start, for BOT_STOP_SCRIPT once sudo is gone.
+  const asAccountArgs = (
+    state: ProtectState,
+    script: string,
+    args: ReadonlyArray<string>,
+    run?: string,
+  ) => [
     "-n",
     "-H",
     "-C",
@@ -288,6 +306,7 @@ export const make = Effect.gen(function* () {
     "-u",
     state.account,
     "--",
+    ...(run === undefined ? [] : ["/usr/bin/env", `YUNOO_BOT_RUN=${run}`]),
     "/bin/sh",
     "-c",
     script,
@@ -364,6 +383,172 @@ export const make = Effect.gen(function* () {
       yield* Effect.logWarning("Could not stop a bot's run under the bots' account", { unit });
     }
     return true;
+  });
+
+  const copyLocks = yield* KeyedLock.make<string>();
+  const bringCopy = Effect.fn("BotAccount.bringCopy")(function* (
+    repository: string,
+    copy: string,
+    timeout: Duration.Input,
+  ): Effect.fn.Return<BotCopy, BotAccountError> {
+    const state = yield* readState;
+    if (Option.isNone(state)) {
+      return yield* new BotAccountError({ reason: "Protection is off." });
+    }
+    const failed = (why: string) =>
+      new BotAccountError({ reason: `The bots' copy of ${repository} ${why}.` });
+    const run = `${prefix}copy-${NodeCrypto.createHash("sha256").update(copy).digest("hex").slice(0, 12)}`;
+    const asOwner = (args: ReadonlyArray<string>, stdin?: string) =>
+      runner
+        .run({
+          command: "git",
+          args: ["-C", repository, ...args],
+          timeout: "1 minute",
+          ...(stdin === undefined ? {} : { stdin }),
+        })
+        .pipe(Effect.option);
+    // The owner's branches and tags, and where the copy pushes, without any credential in it.
+    const refs = yield* asOwner([
+      "for-each-ref",
+      "--format=%(objectname) %(refname)",
+      "refs/heads/",
+      "refs/tags/",
+    ]);
+    if (Option.isNone(refs) || refs.value.code !== 0) {
+      return yield* failed("could not read the owner's branches");
+    }
+    // A partial clone lacks objects the copy needs; it would fail halfway.
+    const partial = yield* asOwner(["config", "--get", "extensions.partialClone"]);
+    if (Option.isSome(partial) && partial.value.code === 0) {
+      return yield* failed(
+        "can't be made from a partial clone: fetch its missing objects first (git fetch --refetch)",
+      );
+    }
+    const origin = yield* asOwner(["remote", "get-url", "origin"]);
+    const pushTo =
+      Option.isSome(origin) && origin.value.code === 0 ? origin.value.stdout.trim() : "";
+    const pushToSafe = withoutCredentials(pushTo);
+    if (pushToSafe !== pushTo && pushTo !== "") {
+      yield* Effect.logWarning(
+        "A push address held a credential or parameters; the bots' copy gets it without them.",
+        { repository },
+      );
+    }
+    const tips = refs.value.stdout
+      .split("\n")
+      .map((line) => line.split(" ")[0] ?? "")
+      .filter(isSha);
+    // What Yunoo sent last, never what the copy says: only objects the owner still has count.
+    const sentFile = path.join(stateDir, "bot-copies", `${path.basename(copy)}.sent`);
+    const sent = yield* fs.readFileString(sentFile).pipe(
+      Effect.map((text) => text.split("\n").filter(isSha)),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+    const present =
+      sent.length === 0
+        ? []
+        : yield* asOwner(["cat-file", "--batch-check=%(objectname)"], sent.join("\n") + "\n").pipe(
+            Effect.map((result) =>
+              Option.isSome(result)
+                ? result.value.stdout.split("\n").filter((line) => isSha(line.trim()))
+                : [],
+            ),
+          );
+    const input = `yunoo_refs=${shellQuote(refs.value.stdout.trim())}\nyunoo_origin=${shellQuote(pushToSafe)}\n`;
+    const send = (known: ReadonlyArray<string>) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const revisions = [...tips, ...known.map((sha) => `^${sha}`)].join("\n") + "\n";
+          const pack = ChildProcess.make(
+            "git",
+            [
+              "-C",
+              repository,
+              "pack-objects",
+              "--stdout",
+              "--revs",
+              "--thin",
+              "--delta-base-offset",
+              "-q",
+            ],
+            {
+              stdin: Stream.make(new TextEncoder().encode(revisions)),
+              detached: false,
+              forceKillAfter: "2 seconds",
+            },
+          );
+          const receive = ChildProcess.make(
+            "sudo",
+            asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy], run),
+            {
+              additionalFds: {
+                [`fd${BOT_INPUT_FD}` as const]: {
+                  type: "input" as const,
+                  stream: Stream.make(new TextEncoder().encode(input)),
+                },
+              },
+              detached: false,
+              // sudo waits for the bots' side, which may never end: it is stopped by name after.
+              forceKillAfter: "2 seconds",
+            },
+          );
+          const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
+          return yield* handle.exitCode;
+        }),
+      ).pipe(
+        Effect.map((code) => (code === 0 ? "done" : "failed")),
+        Effect.orElseSucceed(() => "failed" as const),
+        // A send past its time ends with its processes, the bots' ones by name, and isn't retried.
+        Effect.timeoutOption(timeout),
+        Effect.map(Option.getOrElse(() => "timed out" as const)),
+      );
+    const tooLong = Effect.fnUntraced(function* () {
+      const stopped = yield* asAccount(state.value, BOT_STOP_SCRIPT, [
+        run,
+        state.value.systemd ? "systemd" : "plain",
+      ]);
+      if (Option.isNone(stopped) || stopped.value.code !== 0) {
+        yield* Effect.logWarning("Could not stop a send to the bots' copy.", { copy });
+      }
+      return yield* failed("took too long to bring up to date");
+    });
+    let outcome = yield* send(present);
+    if (outcome === "timed out") return yield* tooLong();
+    // A copy that lost what Yunoo sent before (damaged, refs removed) gets everything once.
+    if (outcome === "failed" && present.length > 0) outcome = yield* send([]);
+    if (outcome === "timed out") return yield* tooLong();
+    // Still failing: the copy is set aside, kept only with work on no remote, and made again.
+    let keptAside: string | undefined;
+    if (outcome === "failed") {
+      const aside = yield* asAccount(state.value, BOT_ASIDE_SCRIPT, [copy]);
+      if (Option.isNone(aside) || aside.value.code !== 0) {
+        return yield* failed(
+          Option.isSome(aside) && aside.value.code === 3
+            ? `can't be brought up to date, and ${copy.replace(/\.git$/, "-aside.git")}, set aside before, still holds work on no remote: push it or remove it`
+            : "can't be brought up to date, nor set aside",
+        );
+      }
+      if (aside.value.stdout.includes("unpushed=")) {
+        keptAside = copy.replace(/\.git$/, "-aside.git");
+        yield* Effect.logWarning(
+          "The bots' copy was made again; the old one keeps unpushed work.",
+          {
+            keptAside,
+          },
+        );
+      }
+      outcome = yield* send([]);
+      if (outcome === "timed out") return yield* tooLong();
+      if (outcome === "failed") return yield* failed("could not be made again");
+    }
+    yield* fs.makeDirectory(path.dirname(sentFile), { recursive: true }).pipe(
+      Effect.andThen(fs.writeFileString(sentFile, `${tips.join("\n")}\n`)),
+      // The next update then sends everything once: slower, never wrong.
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not note what was sent to the bots' copy.", { sentFile, cause }),
+      ),
+    );
+    return keptAside === undefined ? { path: copy } : { path: copy, keptAside };
   });
 
   return BotAccount.of({
@@ -480,122 +665,13 @@ export const make = Effect.gen(function* () {
       };
     },
     stop,
-    refreshCopy: Effect.fn("BotAccount.refreshCopy")(function* ({ repository, projectId }) {
-      const state = yield* readState;
-      if (Option.isNone(state)) {
-        return yield* new BotAccountError({ reason: "Protection is off." });
-      }
+    refreshCopy: Effect.fn("BotAccount.refreshCopy")(function* ({
+      repository,
+      projectId,
+      timeout = "15 minutes",
+    }) {
       const copy = copyPath(projectId);
-      const failed = (why: string) =>
-        new BotAccountError({ reason: `The bots' copy of ${repository} ${why}.` });
-      const asOwner = (args: ReadonlyArray<string>, stdin?: string) =>
-        runner
-          .run({
-            command: "git",
-            args: ["-C", repository, ...args],
-            timeout: "1 minute",
-            ...(stdin === undefined ? {} : { stdin }),
-          })
-          .pipe(Effect.option);
-      // The owner's branches and tags, and where the copy pushes, without any credential in it.
-      const refs = yield* asOwner([
-        "for-each-ref",
-        "--format=%(objectname) %(refname)",
-        "refs/heads/",
-        "refs/tags/",
-      ]);
-      if (Option.isNone(refs) || refs.value.code !== 0) {
-        return yield* failed("could not read the owner's branches");
-      }
-      // A partial clone lacks objects the copy needs; it would fail halfway.
-      const partial = yield* asOwner(["config", "--get", "extensions.partialClone"]);
-      if (Option.isSome(partial) && partial.value.code === 0) {
-        return yield* failed(
-          "can't be made from a partial clone: fetch its missing objects first (git fetch --refetch)",
-        );
-      }
-      const origin = yield* asOwner(["remote", "get-url", "origin"]);
-      const pushTo =
-        Option.isSome(origin) && origin.value.code === 0 ? origin.value.stdout.trim() : "";
-      const pushToSafe = withoutCredentials(pushTo);
-      if (pushToSafe !== pushTo && pushTo !== "") {
-        yield* Effect.logWarning(
-          "A push address held a credential or parameters; the bots' copy gets it without them.",
-          { repository },
-        );
-      }
-      const tips = refs.value.stdout
-        .split("\n")
-        .map((line) => line.split(" ")[0] ?? "")
-        .filter(isSha);
-      // What Yunoo sent last, never what the copy says: only objects the owner still has count.
-      const sentFile = path.join(stateDir, "bot-copies", `${path.basename(copy)}.sent`);
-      const sent = yield* fs.readFileString(sentFile).pipe(
-        Effect.map((text) => text.split("\n").filter(isSha)),
-        Effect.orElseSucceed((): ReadonlyArray<string> => []),
-      );
-      const present =
-        sent.length === 0
-          ? []
-          : yield* asOwner(
-              ["cat-file", "--batch-check=%(objectname)"],
-              sent.join("\n") + "\n",
-            ).pipe(
-              Effect.map((result) =>
-                Option.isSome(result)
-                  ? result.value.stdout.split("\n").filter((line) => isSha(line.trim()))
-                  : [],
-              ),
-            );
-      const input = `yunoo_refs=${shellQuote(refs.value.stdout.trim())}\nyunoo_origin=${shellQuote(pushToSafe)}\n`;
-      const send = (known: ReadonlyArray<string>) =>
-        Effect.scoped(
-          Effect.gen(function* () {
-            const revisions = [...tips, ...known.map((sha) => `^${sha}`)].join("\n") + "\n";
-            const pack = ChildProcess.make(
-              "git",
-              [
-                "-C",
-                repository,
-                "pack-objects",
-                "--stdout",
-                "--revs",
-                "--thin",
-                "--delta-base-offset",
-                "-q",
-              ],
-              { stdin: Stream.make(new TextEncoder().encode(revisions)), detached: false },
-            );
-            const receive = ChildProcess.make(
-              "sudo",
-              asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy]),
-              {
-                additionalFds: {
-                  [`fd${BOT_INPUT_FD}` as const]: {
-                    type: "input" as const,
-                    stream: Stream.make(new TextEncoder().encode(input)),
-                  },
-                },
-                detached: false,
-              },
-            );
-            const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
-            return yield* handle.exitCode;
-          }),
-        ).pipe(
-          // Scoped: a send past its time ends with its processes.
-          Effect.timeout("15 minutes"),
-          Effect.option,
-          Effect.map((code) => Option.isSome(code) && code.value === 0),
-        );
-      // A copy that lost what Yunoo sent before (damaged, refs removed) gets everything once.
-      const done = (yield* send(present)) || (present.length > 0 && (yield* send([])));
-      if (!done) {
-        return yield* failed("could not be brought up to date in time, or at all");
-      }
-      yield* fs.makeDirectory(path.dirname(sentFile), { recursive: true }).pipe(Effect.ignore);
-      yield* fs.writeFileString(sentFile, `${tips.join("\n")}\n`).pipe(Effect.ignore);
-      return copy;
+      return yield* copyLocks.withLock(copy, bringCopy(repository, copy, timeout));
     }),
     asBotsCommand: Effect.fn("BotAccount.asBotsCommand")(function* ({ command, args, cwd, env }) {
       if (platform !== "linux") return Option.none();

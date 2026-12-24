@@ -12,6 +12,7 @@ on:
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
       - apps/server/scripts/protect-scripts.ts
+      - apps/server/scripts/protect-copy-trial.ts
       - scripts/protect-trial/**
       - .github/workflows/protect-linux.yml
   pull_request:
@@ -19,6 +20,7 @@ on:
       - apps/server/src/protect/**
       - apps/server/src/cli/protect.ts
       - apps/server/scripts/protect-scripts.ts
+      - apps/server/scripts/protect-copy-trial.ts
       - scripts/protect-trial/**
       - .github/workflows/protect-linux.yml
 

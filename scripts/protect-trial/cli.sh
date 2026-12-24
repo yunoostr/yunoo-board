@@ -32,6 +32,36 @@ check "an administrator turns it on for the owner" "printf '%s' \"\$out\" | grep
 check "the owner's state file is the owner's" "[ \"\$(stat -c %U $state)\" = trialowner ]"
 out=$(as_owner status)
 check "status says the owner can start bots" "printf '%s' \"\$out\" | grep -q 'This account can start them'"
+# The bots' copy of a repository of the owner's, as a task brings it, given one send $1 ms.
+repo=/home/trialowner/repo
+as_shell() { setpriv --reuid trialowner --regid trialowner --init-groups env HOME=/home/trialowner PATH=/usr/local/bin:/usr/bin:/bin sh -c "$1"; }
+copy() { as_shell "/usr/local/bin/node apps/server/scripts/protect-copy-trial.ts /home/trialowner/.yunoo $repo $1" 2>&1; }
+as_shell "git init -q $repo && git -C $repo -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m one"
+out=$(copy 60000)
+check "a task's send brings the owner's branches to the bots' copy" "printf '%s' \"\$out\" | grep -q '^ok /var/lib/yunoo-bots/work/'"
+# A send that hangs on both sides: the owner's newest commit is a pipe nobody writes to, and the
+# bots' processes are frozen, so they don't end when the owner's side does.
+as_shell "git -C $repo -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m two"
+object=$(as_shell "git -C $repo rev-parse HEAD" | sed 's|^\(..\)|\1/|')
+as_shell "rm -f $repo/.git/objects/$object && mkfifo $repo/.git/objects/$object"
+rm -f /tmp/copy.out
+copy 3000 >/tmp/copy.out &
+for _ in $(seq 1 50); do
+  bots=$(pgrep -u yunoo-bots | tr '\n' ' ')
+  [ -n "$bots" ] && break
+  sleep 0.1
+done
+[ -n "$bots" ] && kill -STOP $bots
+# Not waited for: processes left behind would hold its output open, and the checks say so.
+for _ in $(seq 1 300); do
+  [ -s /tmp/copy.out ] && break
+  sleep 0.1
+done
+sleep 1
+out=$(cat /tmp/copy.out)
+took=$(printf '%s' "$out" | sed -n 's/^failed \([0-9]*\) .*/\1/p')
+check "a send past its time fails, and nothing is sent again" "printf '%s' \"\$out\" | grep -q 'took too long' && [ \"\${took:-99999}\" -lt 6000 ]"
+check "and leaves no process behind, the owner's or the bots'" "! pgrep -u yunoo-bots >/dev/null && ! pgrep -u trialowner -x git >/dev/null"
 out=$(yunoo --off --user trialowner)
 check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 out=$(as_owner status)
@@ -44,4 +74,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 9 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 9 checks passed"; exit 1; fi
+if [ "$passed" -eq 12 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 12 checks passed"; exit 1; fi
