@@ -19,4 +19,4 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 docker exec "$cid" sh /work/trial.sh systemd | tee -a "$out"
-! grep -q '^FAIL' "$out"
+! grep -q '^FAIL' "$out" && [ "$(grep -c '^DONE' "$out")" -eq 2 ]

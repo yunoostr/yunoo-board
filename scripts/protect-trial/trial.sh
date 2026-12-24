@@ -2,9 +2,12 @@
 # What protection holds, checked as root in a throwaway container: $1 is plain or systemd.
 # The scripts under test (root.sh, launch.sh, stop.sh) come from apps/server/scripts/protect-scripts.ts.
 mode="$1"
-pass() { echo "PASS $1"; }
+passed=0
+pass() { echo "PASS $1"; passed=$((passed + 1)); }
 fail() { echo "FAIL $1"; }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
+# Whether any of the processes named is still alive.
+alive() { for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
 count() { pgrep -u yunoo-bots sleep 2>/dev/null | wc -l | tr -d ' '; }
 secret=FAKE-SECRET-7f3a91
 
@@ -131,7 +134,7 @@ su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
 sh /work/root.sh off owner
 check "off removes the account" "! id yunoo-bots >/dev/null 2>&1"
 check "off had bot processes to stop" "[ -n \"$running\" ]"
-check "off stops every bot process" "! for p in $running; do kill -0 \$p 2>/dev/null && exit 0; done"
+check "off stops every bot process" "! alive $running"
 check "off removes the sudo rule" "[ ! -e /etc/sudoers.d/yunoo-protect ]"
 check "off signs the account out" "[ ! -e $home/.claude/.credentials.json ] && [ ! -e $home/.codex/auth.json ] && [ ! -e $home/.git-credentials ]"
 check "off deletes nothing through the account's links" "[ -e /etc/trial-gh/gh/hosts.yml ]"
@@ -140,3 +143,6 @@ sh /work/root.sh on owner >/dev/null
 check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bots ]"
 sh /work/root.sh off owner delete
 check "off with delete erases the account's files" "[ ! -e $home ]"
+# An early exit must never pass for a success: every check has to have run.
+expected=$([ "$mode" = plain ] && echo 45 || echo 38)
+if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi
