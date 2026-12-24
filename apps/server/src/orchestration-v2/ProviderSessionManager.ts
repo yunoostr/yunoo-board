@@ -626,6 +626,7 @@ export const layerWithOptions = (
         yield* botAccount.value
           .prepare({
             threadId: input.threadId,
+            providerSessionId: input.providerSessionId,
             botThread: input.runtimePolicy.botThread === true,
             driver,
           })
@@ -1922,10 +1923,12 @@ export const layerWithOptions = (
                     providerSessionId: input.providerSessionId,
                     reason: input.reason,
                   });
-                  // Only once its agent has stopped does a thread lose the account it ran under.
+                  // Only once its agent has stopped does a thread lose the account it ran under; a
+                  // close that failed or ran late leaves it protected, its processes killed now.
                   if (Option.isSome(botAccount)) {
-                    for (const threadId of entry.attachedThreadIds)
-                      botAccount.value.release(threadId);
+                    const closed = Option.isSome(closeExit) && Exit.isSuccess(closeExit.value);
+                    if (closed) botAccount.value.release(input.providerSessionId);
+                    else yield* botAccount.value.killSession(input.providerSessionId);
                   }
                   const records = {
                     entry,
@@ -3847,10 +3850,12 @@ export const layerWithOptions = (
               const key = sessionKey(input.providerSessionId);
               const live = (yield* Ref.get(sessions)).get(key);
               if (live !== undefined) yield* releaseForLinkedEnvironments(live);
-              // A bot's session opened as the owner before protection: replaced once idle.
+              // A bot's session opened as the owner before protection: replaced once idle. A session
+              // shared with other threads stays theirs.
               if (
                 live !== undefined &&
                 !live.asBots &&
+                !live.supportsMultipleProviderThreads &&
                 live.busyTurns.size === 0 &&
                 input.runtimePolicy.botThread === true &&
                 Option.isSome(botAccount) &&
@@ -4326,6 +4331,10 @@ export const layerWithOptions = (
                 updated,
               ] as const;
             }).pipe(Effect.tap(revokeDetached), Effect.uninterruptible);
+            // The thread left this session: its account there goes, not the one it moved to.
+            if (Option.isSome(detachResult) && Option.isSome(botAccount)) {
+              botAccount.value.release(input.providerSessionId, input.threadId);
+            }
             if (Option.isSome(detachResult)) {
               yield* Effect.forEach(detachResult.value.idleUnloadFibers, cancelIdleFiber, {
                 discard: true,

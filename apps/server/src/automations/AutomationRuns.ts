@@ -14,9 +14,13 @@ import {
   AutomationPausedError,
   type AutomationPublishInput,
   AutomationRunError,
-  type AutomationRunInput,
+  AutomationRunInput,
   type AutomationRunNowInput,
   type AutomationRunNowResult,
+  type AutomationExamples,
+  type AutomationExamplesInput,
+  type AutomationTryInput,
+  type AutomationTryResult,
   type AutomationSetEnabledInput,
   AutomationsDisabledError,
   AutomationStorageError,
@@ -33,18 +37,25 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
-import { Issue, type PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import {
+  Issue,
+  type PullRequest,
+  WorkflowForge,
+  WorkflowForgeError,
+} from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
+import { itemAt, kindOf, suits, tryGraph, tryItems } from "./automationTry.ts";
 import { filterMismatch } from "./automationWorkflow.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
@@ -61,6 +72,12 @@ export class AutomationRuns extends Context.Service<
       input: AutomationRunNowInput,
       by: string,
     ) => Effect.Effect<AutomationRunNowResult, RunError>;
+    /** Walks `graph` once on what last started the automation, writing nothing. */
+    readonly tryIt: (input: AutomationTryInput) => Effect.Effect<AutomationTryResult, RunError>;
+    /** What each step gave the last run. Private data: returned, never logged. */
+    readonly examples: (
+      input: AutomationExamplesInput,
+    ) => Effect.Effect<AutomationExamples, RunError>;
     /**
      * Publishes the draft once what only this server knows also holds: its time zone, the
      * workflows it starts, and, for those, that `mayRunCode` the caller can run code here.
@@ -234,6 +251,22 @@ interface Watched {
 
 const storageFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
+const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
+  new AutomationStorageError({ operation: "read", cause });
+
+const LastRunRow = Schema.Struct({
+  runId: Schema.String,
+  input: Schema.NullOr(Schema.fromJsonString(Schema.Json)),
+});
+const decodeLastRun = Schema.decodeUnknownEffect(Schema.Array(LastRunRow));
+const StepResultRow = Schema.Struct({
+  name: Schema.String,
+  result: Schema.fromJsonString(Schema.Json),
+});
+const decodeStepResults = Schema.decodeUnknownEffect(Schema.Array(StepResultRow));
+const Fired = Schema.Record(Schema.String, Schema.Json);
+const isFired = Schema.is(Fired);
+const isRunInputValue = Schema.is(AutomationRunInput);
 
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const sql = yield* SqlClient.SqlClient;
@@ -246,6 +279,23 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+  // An automation's starts and its deletion take turns: a run cannot start between a deletion's
+  // stops and its end. One lock each, so a slow start holds up no other automation.
+  // ponytail: a lock per automation ever seen this process, never dropped; a few bytes each.
+  const locks = new Map<AutomationId, Semaphore.Semaphore>();
+  const lockOf = (id: AutomationId) => {
+    const known = locks.get(id);
+    if (known !== undefined) return known;
+    const made = Semaphore.makeUnsafe(1);
+    locks.set(id, made);
+    return made;
+  };
+  /** Whether the automation is still there, read under that lock. */
+  const exists = (id: AutomationId) =>
+    sql`SELECT 1 FROM automations WHERE automation_id = ${id}`.pipe(
+      Effect.map((rows) => rows.length > 0),
+      Effect.mapError(storageFailed),
+    );
 
   const isOn = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.automationsEnabled),
@@ -254,6 +304,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const requireOn = Effect.flatMap(isOn, (on) =>
     on ? Effect.void : Effect.fail(new AutomationsDisabledError()),
   );
+
+  /** The last run that went past its trigger, and what started it. */
+  const lastRun = Effect.fn("AutomationRuns.lastRun")(function* (id: AutomationId) {
+    const [row] = yield* sql`
+      SELECT run_id AS "runId", input_json AS "input" FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(id)} AND status != 'skipped'
+      ORDER BY started_at DESC LIMIT 1
+    `.pipe(Effect.flatMap(decodeLastRun), Effect.mapError(readFailed));
+    if (row === undefined) return null;
+    const input = row.input;
+    const fired = isRunInputValue(input) ? input.trigger : isFired(input) ? input : null;
+    return { runId: row.runId, fired };
+  });
 
   const unfinished = (id: AutomationId) =>
     sql`
@@ -343,11 +406,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /** A start by a trigger, unless what goes on already says otherwise. */
-  const fire = Effect.fn("AutomationRuns.fire")(function* (
+  const fireNow = Effect.fn("AutomationRuns.fire")(function* (
     version: Automations.RunnableVersion,
     trigger: AutomationRunInput["trigger"],
     key: string,
   ) {
+    // Deleted since its version was read: it starts nothing.
+    if (!(yield* exists(version.id))) return;
     // Started already, by a sweep the server stopped before it noted the next time.
     const started = yield* sql`
       SELECT 1 FROM workflow_runs
@@ -380,6 +445,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       { idempotencyKey: key, version: version.version },
     );
   });
+
+  const fire = (
+    version: Automations.RunnableVersion,
+    trigger: AutomationRunInput["trigger"],
+    key: string,
+  ) => lockOf(version.id).withPermits(1)(fireNow(version, trigger, key));
 
   const setNext = (id: AutomationId, trigger: string, next: DateTime.Utc) =>
     sql`
@@ -1195,39 +1266,135 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return names;
   });
 
+  /** A run of the published version now, unless what goes on says otherwise. */
+  const runNowLocked = Effect.fnUntraced(function* (input: AutomationRunNowInput, by: string) {
+    const automation = yield* automations.find(input);
+    if (!automation.enabled || automation.publishedVersion === null) {
+      return yield* new AutomationPausedError({ id: input.id });
+    }
+    // By hand as by any trigger: a run going on can turn it down, and says why.
+    const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
+    if (refused !== null) {
+      return yield* new AutomationRunError({
+        problem:
+          refused.kind === "skipped"
+            ? "A run is still going on, and this automation skips a start while one does."
+            : `${QUEUED_AT_MOST} runs already wait their turn. Start it again once fewer do.`,
+      });
+    }
+    // On an issue or a pull request, the one a try showed, read again now: it runs only if it
+    // still suits what starts the automation, so what was shown is what is written.
+    const trigger = (automation.published ?? automation.draft.graph).trigger;
+    const payload =
+      kindOf(trigger) === null
+        ? { trigger: { startedBy: by, startedAt: yield* nowIso } }
+        : yield* Effect.gen(function* () {
+            if (input.item === undefined) {
+              return yield* new AutomationRunError({
+                problem: "Choose the issue or pull request to run it on.",
+              });
+            }
+            const fired = yield* itemAt(trigger, input.item).pipe(
+              Effect.provideService(WorkflowForge, forge),
+              Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+            );
+            if (fired === null) {
+              return yield* new AutomationRunError({
+                problem: "It no longer suits what starts the automation, so nothing was written.",
+              });
+            }
+            return fired;
+          });
+    const key = `manual:${input.id}:${yield* random.uuidV4()}`;
+    // Turned on or published a moment ago, the engine may still be taking the version in.
+    return yield* workflows
+      .start(Automations.workflowName(input.id), payload, {
+        idempotencyKey: key,
+        version: automation.publishedVersion,
+      })
+      .pipe(
+        Effect.retry({
+          times: 20,
+          schedule: Schedule.spaced("250 millis"),
+          while: (error) => error._tag === "WorkflowNotRegisteredError",
+        }),
+        Effect.mapError((error) => new AutomationRunError({ problem: error.message })),
+      );
+  });
+  const runNow = Effect.fn("AutomationRuns.runNow")(function* (
+    input: AutomationRunNowInput,
+    by: string,
+  ) {
+    return yield* lockOf(input.id).withPermits(1)(runNowLocked(input, by));
+  });
+
+  /** Stops the runs that are not over, then deletes the automation. */
+  const removeLocked = Effect.fnUntraced(function* (input: AutomationDeleteInput) {
+    yield* automations.find(input);
+    const running = yield* unfinished(input.id);
+    for (const runId of running) {
+      yield* workflows
+        .cancel(runId, "The automation was deleted.")
+        .pipe(Effect.mapError((error) => new AutomationRunError({ problem: error.message })));
+    }
+    yield* automations.delete(input);
+    return { stoppedRuns: running.length };
+  });
+  const remove = Effect.fn("AutomationRuns.delete")(function* (input: AutomationDeleteInput) {
+    return yield* lockOf(input.id).withPermits(1)(removeLocked(input));
+  });
+
   return AutomationRuns.of({
-    runNow: Effect.fn("AutomationRuns.runNow")(function* (input, by) {
-      const automation = yield* automations.find(input);
-      if (!automation.enabled || automation.publishedVersion === null) {
-        return yield* new AutomationPausedError({ id: input.id });
-      }
-      // By hand as by any trigger: a run going on can turn it down, and says why.
-      const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
-      if (refused !== null) {
-        return yield* new AutomationRunError({
-          problem:
-            refused.kind === "skipped"
-              ? "A run is still going on, and this automation skips a start while one does."
-              : `${QUEUED_AT_MOST} runs already wait their turn. Start it again once fewer do.`,
-        });
-      }
-      const key = `manual:${input.id}:${yield* random.uuidV4()}`;
-      // Turned on or published a moment ago, the engine may still be taking the version in.
-      return yield* workflows
-        .start(
-          Automations.workflowName(input.id),
-          { trigger: { startedBy: by, startedAt: yield* nowIso } },
-          { idempotencyKey: key, version: automation.publishedVersion },
-        )
-        .pipe(
-          Effect.retry({
-            times: 20,
-            schedule: Schedule.spaced("250 millis"),
-            while: (error) => error._tag === "WorkflowNotRegisteredError",
-          }),
-          Effect.mapError((error) => new AutomationRunError({ problem: error.message })),
-        );
+    tryIt: Effect.fn("AutomationRuns.tryIt")(function* (input) {
+      yield* requireOn;
+      const last = yield* lastRun(input.id);
+      const trigger = input.graph.trigger;
+      return yield* Effect.gen(function* () {
+        const items = yield* tryItems(trigger, last?.fired ?? null);
+        // The one asked for, read now; else the newest that suits, the last run's first. A trigger
+        // with no item is tried on what last started it, its time or the person who did.
+        const chosen =
+          input.item !== undefined
+            ? yield* itemAt(trigger, input.item)
+            : kindOf(trigger) === null
+              ? (last?.fired ?? null)
+              : (items[0] ?? null);
+        if (input.item !== undefined && chosen === null) {
+          return yield* new WorkflowForgeError({
+            reason: "This issue or pull request does not suit what starts the automation.",
+          });
+        }
+        return yield* tryGraph(input.graph, chosen, items);
+      }).pipe(
+        Effect.provideService(WorkflowForge, forge),
+        Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+      );
     }),
+
+    examples: Effect.fn("AutomationRuns.examples")(function* (input) {
+      yield* requireOn;
+      const last = yield* lastRun(input.id);
+      if (last === null) return { results: {} };
+      // An old run counts only if what started it still suits what starts the draft.
+      const trigger = (yield* automations.find(input)).draft.graph.trigger;
+      if (kindOf(trigger) !== null && (last.fired === null || !suits(trigger, last.fired))) {
+        return { results: {} };
+      }
+      const rows = yield* sql`
+        SELECT name, result_json AS "result" FROM workflow_steps
+        WHERE run_id = ${last.runId} AND result_json IS NOT NULL
+      `.pipe(Effect.flatMap(decodeStepResults), Effect.mapError(readFailed));
+      return {
+        results: {
+          ...Object.fromEntries(rows.map((row) => [row.name, row.result])),
+          ...(last.fired === null ? {} : { trigger: last.fired }),
+        },
+      };
+    }),
+
+    runNow,
+
+    delete: remove,
 
     setEnabled,
 
@@ -1272,19 +1439,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           .pipe(Effect.ignore);
       }
     }),
-
-    delete: Effect.fn("AutomationRuns.delete")(function* (input) {
-      yield* automations.find(input);
-      const running = yield* unfinished(input.id);
-      for (const runId of running) {
-        yield* workflows
-          .cancel(runId, "The automation was deleted.")
-          .pipe(Effect.mapError((error) => new AutomationRunError({ problem: error.message })));
-      }
-      yield* automations.delete(input);
-      return { stoppedRuns: running.length };
-    }),
-
     answer: Effect.fn("AutomationRuns.answer")(function* (input, by) {
       yield* requireOn;
       const item = yield* inbox.item(input.id);

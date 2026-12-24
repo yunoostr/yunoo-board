@@ -188,7 +188,9 @@ it.effect("every advertised tool has a rule for bots under protection", () =>
       const rule = BOT_TOOLS[tool.name];
       if (rule === undefined || (rule !== "allowed" && "refused" in rule)) return [];
       return propertyNames(tool.inputSchema)
-        .filter((name) => TARGET_ARG.test(name) && name !== "environmentId")
+        .filter(
+          (name) => TARGET_ARG.test(name) && name !== "environmentId" && !NOT_TARGET.has(name),
+        )
         .filter((name) => !checkedArgs(rule).includes(name))
         .map((name) => `${tool.name}.${name}`);
     });
@@ -196,7 +198,10 @@ it.effect("every advertised tool has a rule for bots under protection", () =>
   }).pipe(Effect.provide(layerAdvertisedTools)),
 );
 
-const TARGET_ARG = /(thread|task|subagent|run|environment)Ids?$/i;
+const TARGET_ARG =
+  /(thread|task|subagent|run|environment|item|request|attachment)(Id|Ids|Ref)$|^parentThread$/i;
+// An idempotency key names no target.
+const NOT_TARGET = new Set(["clientRequestId"]);
 const propertyNames = (schema: unknown): ReadonlyArray<string> => {
   if (Array.isArray(schema)) return schema.flatMap(propertyNames);
   if (typeof schema !== "object" || schema === null) return [];

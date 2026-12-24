@@ -6,6 +6,8 @@ export const BOTS_ACCOUNT = "yunoo-bots";
 const BOTS_GROUP = "yunoo-work";
 /** Where the bots' account keeps its files; kept when protection goes off, so nothing is lost. */
 export const BOTS_HOME = "/var/lib/yunoo-bots";
+/** Where the bots keep their own copies of the owner's repositories; theirs alone. */
+export const BOTS_WORK = `${BOTS_HOME}/work`;
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
 const RUNS_DIR = ".yunoo-runs";
 /**
@@ -111,6 +113,71 @@ done
 exit 0
 `;
 
+/**
+ * As the bots' account, one at a time per copy `$1`: stdin is a pack, BOT_INPUT_FD `yunoo_refs`
+ * (`<sha> <ref>` lines) and `yunoo_origin` (empty: none). Branches land in `owner/*`, tags in
+ * `owner-tags/*`, apart from the bots' own; those no longer listed go first.
+ */
+export const BOT_COPY_SCRIPT = `umask 077
+copy="$1"
+case "$copy" in *..*) exit 2 ;; "${BOTS_WORK}"/*.git) ;; *) echo "Not a bots' copy: $copy" >&2; exit 2 ;; esac
+yunoo_refs=""
+yunoo_origin=""
+if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
+  eval "$(cat <&${BOT_INPUT_FD})"
+  exec ${BOT_INPUT_FD}<&-
+fi
+exec 8>"$copy.lock" || exit 1
+flock -w 60 8 || { echo "Another update of this copy is still running." >&2; exit 1; }
+[ -d "$copy" ] || git init -q --bare "$copy" || exit 1
+git -C "$copy" index-pack --stdin --fix-thin >/dev/null || exit 1
+targets=""
+while read -r sha ref; do
+  case "$ref" in
+    refs/heads/*) targets="$targets refs/remotes/owner/\${ref#refs/heads/}" ;;
+    refs/tags/*) targets="$targets refs/owner-tags/\${ref#refs/tags/}" ;;
+  esac
+done <<EOF
+$yunoo_refs
+EOF
+# Refs the owner no longer has go before any is written: a branch renamed to a path under its
+# old name (or the reverse) would collide.
+git -C "$copy" for-each-ref --format="%(refname)" refs/remotes/owner/ refs/owner-tags/ |
+  while read -r ref; do
+    case " $targets " in *" $ref "*) ;; *) git -C "$copy" update-ref -d "$ref" ;; esac
+  done
+while read -r sha ref; do
+  case "$ref" in
+    refs/heads/*) target="refs/remotes/owner/\${ref#refs/heads/}" ;;
+    refs/tags/*) target="refs/owner-tags/\${ref#refs/tags/}" ;;
+    *) continue ;;
+  esac
+  git -C "$copy" update-ref "$target" "$sha" || exit 1
+done <<EOF
+$yunoo_refs
+EOF
+if [ -n "$yunoo_origin" ]; then
+  git -C "$copy" remote set-url origin "$yunoo_origin" 2>/dev/null ||
+    git -C "$copy" remote add origin "$yunoo_origin" || exit 1
+else
+  git -C "$copy" remote remove origin 2>/dev/null
+fi
+exit 0
+`;
+
+/**
+ * As the bots' account: a worktree of the bots' copy `$1` at `$2`, both under BOTS_WORK, on a new
+ * branch `$3` from the owner's branch `$4` as last brought in.
+ */
+export const BOT_WORKTREE_SCRIPT = `umask 077
+copy="$1"
+path="$2"
+case "$copy$path" in *..*) exit 2 ;; esac
+case "$copy" in "${BOTS_WORK}"/*.git) ;; *) exit 2 ;; esac
+case "$path" in "${BOTS_WORK}"/*) ;; *) exit 2 ;; esac
+exec git -C "$copy" worktree add --quiet -b "$3" "$path" "refs/remotes/owner/$4"
+`;
+
 const SUDO_RULE = "/etc/sudoers.d/yunoo-protect";
 /** Whose bots' files the kept home holds; outside the home, which the bots' account controls. */
 const HOME_OWNER = `${BOTS_HOME}.owner`;
@@ -158,6 +225,42 @@ fail() {
   exit 1
 }
 [ "$(id -u)" = 0 ] || fail "This needs administrator rights."
+# Work in the bots' copies not pushed anywhere, read as the bots' id even once the account is
+# gone: commits, work off any branch, changed files and stashes. It changes nothing.
+if [ "$action" = count ]; then
+  [ -d "$home/work" ] || exit 0
+  uid=$(stat -c %u "$home") && gid=$(stat -c %g "$home") || exit 1
+  # Only the bots' id, never root's or another account's, even when the account is gone.
+  holder=$(getent passwd "$uid" | cut -d: -f1)
+  if [ "$uid" = 0 ] || { [ -n "$holder" ] && [ "$holder" != "$account" ]; }; then
+    fail "$home belongs to another account; nothing was counted."
+  fi
+  as_bots() {
+    setsid setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"
+  }
+  for copy in "$home/work"/*.git; do
+    [ -f "$copy/HEAD" ] || continue
+    commits=$(as_bots git -C "$copy" log --branches --not --remotes --oneline 2>/dev/null | wc -l)
+    stashes=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null | wc -l)
+    loose=0
+    changed=0
+    trees=$(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+    while IFS= read -r tree; do
+      [ -z "$tree" ] || [ "$tree" = "$copy" ] && continue
+      count=$(as_bots git -C "$tree" log HEAD --not --branches --remotes --oneline 2>/dev/null | wc -l)
+      loose=$((loose + count))
+      count=$(as_bots git -C "$tree" status --porcelain 2>/dev/null | wc -l)
+      changed=$((changed + count))
+    done <<EOF
+$trees
+EOF
+    if [ $((commits + loose + changed + stashes)) -gt 0 ]; then
+      name=$(printf '%s' "\${copy##*/}" | tr -d '\\000-\\037\\177')
+      printf 'unpushed=%s\\t%s\\t%s\\t%s\\t%s\\n' "$name" "$commits" "$loose" "$changed" "$stashes"
+    fi
+  done
+  exit 0
+fi
 if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
   fail "There is no account named $owner. Name the account Yunoo runs under, as id -un prints it there."
 fi
@@ -227,6 +330,9 @@ case " $done " in *" home "*) rm -f "$homeowner" ;; esac
 if [ ! -e "$homeowner" ]; then
   printf '%s\\n' "$owner" >"$homeowner" || fail "Could not note whose bots $home serves."
   done="marker $done"
+fi
+if [ ! -d "$home/work" ]; then
+  runuser -u "$account" -- mkdir -m 700 "$home/work" || fail "Could not make the bots' work folder."
 fi
 if [ "$same" = no ]; then
   # A rule from an earlier Yunoo comes back if this one can't go in.

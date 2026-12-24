@@ -2,15 +2,18 @@ import type {
   Automation,
   AutomationGraph,
   AutomationProblem,
+  AutomationReference,
+  AutomationTryResult,
   AutomationRule,
   AutomationStep,
   AutomationTrigger,
   AutomationValue,
   EnvironmentId,
 } from "@yunoo/contracts";
-import { isAutomationReferencePart } from "@yunoo/contracts";
+import { AUTOMATION_TRIGGER_ID, isAutomationReferencePart } from "@yunoo/contracts";
+import type * as Schema from "effect/Schema";
 import { useGT, useLocale } from "gt-react";
-import { PlusIcon, Trash2Icon, XIcon } from "lucide-react";
+import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { createContext, type ReactNode, use, useState } from "react";
 
 import { automationEnvironment } from "~/state/automations";
@@ -35,13 +38,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { Textarea } from "../ui/textarea";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { valueText } from "./automationStepText";
+import { mapValues, runsBefore } from "./automationCanvas.logic";
+import {
+  exampleOf,
+  InfoChip,
+  type InfoGroup,
+  InfoLooks,
+  InfoPicker,
+  infoPaths,
+  useInfoNames,
+  ValueEditor,
+} from "./automationInfos";
+import { useStepText, useTryText } from "./automationStepText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
 const FROM_TRIGGER: AutomationValue = [{ ref: { step: "trigger", path: ["url"] } }];
-const text = (value: string): AutomationValue => (value === "" ? [] : [{ text: value }]);
 const fromTrigger = (value: AutomationValue | undefined) =>
   (value ?? []).some((part) => isAutomationReferencePart(part) && part.ref.step === "trigger");
 const names = (value: string) =>
@@ -104,36 +116,43 @@ function NumberField(props: {
 
 function Choice<V extends string>(props: {
   readonly label: string;
+  /** Its label is said to a screen reader only: the sentence around it says it. */
+  readonly bare?: boolean;
   readonly name?: string;
   readonly value: V | undefined;
   readonly options: ReadonlyArray<readonly [V, string]>;
   readonly onChange: (value: V) => void;
 }) {
   const gt = useGT();
-  return (
+  const select = (
+    <Select
+      value={props.value ?? ""}
+      onValueChange={(value) => {
+        const known = props.options.find(([option]) => option === value);
+        if (known !== undefined) props.onChange(known[0]);
+      }}
+    >
+      <SelectTrigger aria-label={props.label}>
+        <SelectValue>
+          {props.options.find(([option]) => option === props.value)?.[1] ?? (
+            <span className="text-muted-foreground">{gt`Choose…`}</span>
+          )}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectPopup>
+        {props.options.map(([option, label]) => (
+          <SelectItem key={option} value={option}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  );
+  return props.bare ? (
+    <div className="min-w-0 flex-1">{select}</div>
+  ) : (
     <Field label={props.label} {...(props.name === undefined ? {} : { name: props.name })}>
-      <Select
-        value={props.value ?? ""}
-        onValueChange={(value) => {
-          const known = props.options.find(([option]) => option === value);
-          if (known !== undefined) props.onChange(known[0]);
-        }}
-      >
-        <SelectTrigger aria-label={props.label}>
-          <SelectValue>
-            {props.options.find(([option]) => option === props.value)?.[1] ?? (
-              <span className="text-muted-foreground">{gt`Choose…`}</span>
-            )}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectPopup>
-          {props.options.map(([option, label]) => (
-            <SelectItem key={option} value={option}>
-              {label}
-            </SelectItem>
-          ))}
-        </SelectPopup>
-      </Select>
+      {select}
     </Field>
   );
 }
@@ -182,10 +201,10 @@ function ProjectChoice(props: {
   );
 }
 
-/**
- * Text written by hand. One that holds what an earlier step gives is shown, not edited: a letter
- * typed would drop that silently, so it is replaced only by asking to.
- */
+/** What the steps before the open one give, for its fields to insert. */
+const InfoGroups = createContext<ReadonlyArray<InfoGroup>>([]);
+
+/** Text written by hand, with infos of earlier steps put in as chips: nothing to type but text. */
 function ValueField(props: {
   readonly label: string;
   readonly name?: string;
@@ -193,32 +212,18 @@ function ValueField(props: {
   readonly multiline?: boolean;
   readonly onChange: (value: AutomationValue) => void;
 }) {
-  const gt = useGT();
-  const shown = valueText(props.value);
-  const named = props.name === undefined ? {} : { name: props.name };
-  if ((props.value ?? []).some(isAutomationReferencePart)) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm text-muted-foreground">{props.label}</span>
-        <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">{shown}</p>
-        <Button variant="ghost" size="sm" className="self-start" onClick={() => props.onChange([])}>
-          {gt`Write instead`}
-        </Button>
-      </div>
-    );
-  }
+  const groups = use(InfoGroups);
   return (
-    <Field label={props.label} {...named}>
-      {props.multiline ? (
-        <Textarea
-          value={shown}
-          onChange={(event) => props.onChange(text(event.target.value))}
-          rows={4}
-        />
-      ) : (
-        <Input value={shown} onChange={(event) => props.onChange(text(event.target.value))} />
-      )}
-    </Field>
+    <div className="flex flex-col gap-1.5">
+      <ValueEditor
+        label={props.label}
+        value={props.value}
+        {...(props.multiline === undefined ? {} : { multiline: props.multiline })}
+        groups={groups}
+        onChange={props.onChange}
+      />
+      <StillToFill name={props.name} />
+    </div>
   );
 }
 
@@ -583,6 +588,35 @@ function TriggerFields(props: {
   );
 }
 
+/** The info a rule looks at, chosen among what the steps before give. */
+function RuleInfo(props: {
+  readonly name: string;
+  readonly value: AutomationValue;
+  readonly onChange: (value: AutomationValue) => void;
+}) {
+  const gt = useGT();
+  const groups = use(InfoGroups);
+  const lookOf = use(InfoLooks);
+  const reference = props.value.find(isAutomationReferencePart)?.ref;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <InfoPicker
+        groups={groups}
+        label={gt`The info it looks at`}
+        chosen={
+          reference === undefined ? (
+            <span className="text-muted-foreground">{gt`Choose an info`}</span>
+          ) : (
+            <InfoChip {...lookOf(reference)} />
+          )
+        }
+        onPick={(picked) => props.onChange([{ ref: picked }])}
+      />
+      <StillToFill name={props.name} />
+    </div>
+  );
+}
+
 const OPERATORS = [
   "equals",
   "notEquals",
@@ -596,6 +630,8 @@ const OPERATORS = [
 function StepFields(props: {
   readonly environmentId: EnvironmentId;
   readonly services?: Services;
+  readonly graph: AutomationGraph;
+  readonly nameOf: (step: AutomationStep) => string;
   /** What kind of item the trigger brings, if any. */
   readonly brings: "issue" | "pullRequest" | null;
   readonly step: AutomationStep;
@@ -687,68 +723,103 @@ function StepFields(props: {
         ["greaterThan", gt`is more than`],
         ["lessThan", gt`is less than`],
       ] as const satisfies ReadonlyArray<readonly [(typeof OPERATORS)[number], string]>;
+      const any = step.match === "any";
+      const goesTo = (branch: "yes" | "no") => {
+        const to = props.graph.links.find(
+          (link) => link.from === step.id && link.branch === branch,
+        )?.to;
+        const next = props.graph.steps.find((each) => each.id === to);
+        return next === undefined ? gt`Nothing more` : props.nameOf(next);
+      };
       return (
         <>
-          <Choice
-            label={gt`It takes the yes path when`}
-            value={step.match ?? "all"}
-            options={[
-              ["all", gt`Every rule holds`],
-              ["any", gt`One rule holds`],
-            ]}
-            onChange={(match) => props.onChange({ ...step, match })}
-          />
-          {step.rules.map((rule, index) => (
-            // oxlint-disable-next-line react/no-array-index-key -- rules have no id of their own
-            <div key={index} className="flex flex-col gap-2 rounded-lg border p-3">
-              <ValueField
-                label={gt`This`}
-                name={`rules.${index}.left`}
-                value={rule.left}
-                onChange={(left) => setRule(index, { ...rule, left })}
-              />
-              <Choice
-                label={gt`Compared`}
-                value={rule.operator ?? "equals"}
-                options={operators}
-                onChange={(operator) => setRule(index, { ...rule, operator })}
-              />
-              {rule.operator === "isEmpty" || rule.operator === "isNotEmpty" ? null : (
-                <ValueField
-                  label={gt`To this`}
-                  name={`rules.${index}.right`}
-                  value={rule.right}
-                  onChange={(right) => setRule(index, { ...rule, right })}
-                />
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                onClick={() =>
-                  props.onChange({ ...step, rules: step.rules.filter((_, at) => at !== index) })
-                }
-              >
-                <XIcon />
-                {gt`Remove this rule`}
-              </Button>
-            </div>
-          ))}
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() =>
-              props.onChange({
-                ...step,
-                rules: [...step.rules, { left: [], operator: "equals", right: [] }],
-              })
-            }
-          >
-            <PlusIcon />
-            {gt`Add a rule`}
-          </Button>
-          <StillToFill name="rules" />
+          <div className="flex flex-col gap-3">
+            <span className="text-sm text-muted-foreground">{gt`If`}</span>
+            {step.rules.map((rule, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- rules have no id of their own
+              <div key={index} className="flex flex-col gap-2">
+                {index === 0 ? null : (
+                  <span className="text-xs text-muted-foreground">{any ? gt`or` : gt`and`}</span>
+                )}
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <RuleInfo
+                      name={`rules.${index}.left`}
+                      value={rule.left}
+                      onChange={(left) => setRule(index, { ...rule, left })}
+                    />
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={gt`Remove this rule`}
+                    onClick={() =>
+                      props.onChange({
+                        ...step,
+                        rules: step.rules.filter((_, at) => at !== index),
+                      })
+                    }
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Choice
+                    bare
+                    label={gt`Compared`}
+                    value={rule.operator ?? "equals"}
+                    options={operators}
+                    onChange={(operator) => setRule(index, { ...rule, operator })}
+                  />
+                  {rule.operator === "isEmpty" || rule.operator === "isNotEmpty" ? null : (
+                    <div className="min-w-0 flex-1">
+                      <ValueField
+                        label={gt`To this`}
+                        name={`rules.${index}.right`}
+                        value={rule.right}
+                        onChange={(right) => setRule(index, { ...rule, right })}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              onClick={() =>
+                props.onChange({
+                  ...step,
+                  rules: [...step.rules, { left: [], operator: "equals", right: [] }],
+                })
+              }
+            >
+              <PlusIcon />
+              {gt`Add a rule`}
+            </Button>
+            <StillToFill name="rules" />
+          </div>
+          {step.rules.length > 1 ? (
+            <Choice
+              label={gt`It takes the yes path when`}
+              value={step.match ?? "all"}
+              options={[
+                ["all", gt`All the rules hold`],
+                ["any", gt`At least one holds`],
+              ]}
+              onChange={(match) => props.onChange({ ...step, match })}
+            />
+          ) : null}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm text-muted-foreground">{gt`Then`}</span>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 text-sm">
+              <dt className="border-b py-2 text-muted-foreground">{gt`Yes`}</dt>
+              <dd className="truncate border-b py-2">{goesTo("yes")}</dd>
+              <dt className="py-2 text-muted-foreground">{gt`No`}</dt>
+              <dd className="truncate py-2">{goesTo("no")}</dd>
+            </dl>
+          </div>
         </>
       );
     }
@@ -1022,6 +1093,9 @@ export function useProblemText() {
   };
 }
 
+/** The problems that a lost info of an earlier step makes. */
+const LOST: ReadonlySet<string> = new Set(["missingReference", "referenceNotBefore"]);
+
 /** The problems said under the setting they are about. */
 const UNDER_A_FIELD: ReadonlySet<string> = new Set([
   "required",
@@ -1043,6 +1117,11 @@ export function AutomationStepPanel(props: {
   readonly fresh?: boolean;
   /** Shown, not changed: a newer version's step, or a device that may only look. */
   readonly readOnly?: boolean;
+  /** What each step gave the last run, for examples. */
+  readonly examples: Readonly<Record<string, Schema.Json>> | undefined;
+  readonly trial: AutomationTryResult | null;
+  readonly trying: boolean;
+  readonly onTry: () => void;
   readonly onChangeTrigger: (trigger: AutomationTrigger) => void;
   readonly onChangeStep: (step: AutomationStep) => void;
   readonly onRemove: (id: string) => void;
@@ -1074,10 +1153,52 @@ export function AutomationStepPanel(props: {
   const said = [
     ...new Set(mine.filter((problem) => !missing.has(problem.detail ?? "")).map(problemText)),
   ];
+  const lost = mine.some((problem) => LOST.has(problem.code));
+  const text = useStepText(props.services === undefined ? {} : { services: props.services });
+  const tryText = useTryText();
+  const infoName = useInfoNames();
+  const { graph } = props;
+  const before = step === null ? [] : runsBefore(graph, step.id);
+  const lookOfStep = (id: string) => {
+    if (id === AUTOMATION_TRIGGER_ID) {
+      return { of: graph.trigger, text: text.trigger(graph.trigger) };
+    }
+    const found = graph.steps.find((each) => each.id === id);
+    return found === undefined ? null : { of: found, text: text.step(found) };
+  };
+  // What each earlier step gives, with what it was on the last run: never logged, only shown.
+  const groups = before.flatMap((id): ReadonlyArray<InfoGroup> => {
+    const found = lookOfStep(id);
+    const paths = found === null ? [] : infoPaths(found.of);
+    if (found === null || paths.length === 0) return [];
+    return [
+      {
+        step: id,
+        name: found.text.name,
+        Icon: found.text.Icon,
+        infos: paths.map((path) => ({
+          path,
+          label: infoName(path),
+          example: exampleOf(props.examples, { step: id, path }),
+        })),
+      },
+    ];
+  });
+  const lookOf = (reference: AutomationReference) => ({
+    label: infoName(reference.path),
+    Icon: lookOfStep(reference.step)?.text.Icon ?? TriangleAlertIcon,
+    lost: !before.includes(reference.step),
+  });
+  // Takes out what came from a step that is gone or does not always run before it.
+  const dropLost = (each: AutomationStep) =>
+    mapValues(each, (value) =>
+      value.filter((part) => !isAutomationReferencePart(part) || before.includes(part.ref.step)),
+    );
+  const tried = props.trial?.steps.find((each) => each.step === props.selected);
   return (
     <aside
       aria-label={gt`Settings of the step`}
-      className="flex w-[400px] shrink-0 flex-col overflow-y-auto border-l bg-background"
+      className="flex w-[400px] shrink-0 flex-col border-l bg-background"
     >
       <header className="flex items-start justify-between gap-2 border-b px-5 py-4">
         <h2 className="min-w-0 text-base font-semibold">{props.title}</h2>
@@ -1085,69 +1206,137 @@ export function AutomationStepPanel(props: {
           <XIcon />
         </Button>
       </header>
-      <div className="flex flex-col gap-4 px-5 py-4">
-        {said.map((sentence) => (
-          <p key={sentence} role="status" className="text-sm text-muted-foreground">
-            {sentence}
-          </p>
-        ))}
-        <Missing value={missing}>
-          {/* Read only, every setting is shown and none takes a change. */}
-          <fieldset
-            disabled={props.readOnly}
-            className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
-          >
-            {step === null ? (
-              <TriggerFields
-                environmentId={props.environmentId}
-                services={props.services}
-                trigger={props.graph.trigger}
-                onChange={props.onChangeTrigger}
-              />
-            ) : (
-              <>
-                <Field label={gt`Name of the step`}>
-                  <Input
-                    value={step.title}
-                    placeholder={props.title}
-                    onChange={(event) => props.onChangeStep({ ...step, title: event.target.value })}
+      <InfoLooks value={lookOf}>
+        <InfoGroups value={groups}>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+            {said.map((sentence) => (
+              <p key={sentence} role="status" className="text-sm text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
+            {step !== null && lost && !props.readOnly ? (
+              <Button
+                variant="outline"
+                size="xs"
+                className="self-start"
+                onClick={() => props.onChangeStep(dropLost(step))}
+              >
+                {gt`Take these infos out`}
+              </Button>
+            ) : null}
+            <Missing value={missing}>
+              {/* Read only, every setting is shown and none takes a change. */}
+              <fieldset
+                disabled={props.readOnly}
+                className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+              >
+                {step === null ? (
+                  <TriggerFields
+                    environmentId={props.environmentId}
+                    services={props.services}
+                    trigger={props.graph.trigger}
+                    onChange={props.onChangeTrigger}
                   />
-                </Field>
-                <StepFields
-                  environmentId={props.environmentId}
-                  services={props.services}
-                  brings={
-                    props.graph.trigger?.type === "pullRequestOpened"
-                      ? "pullRequest"
-                      : props.graph.trigger?.type === "issueOpened" ||
-                          props.graph.trigger?.type === "issueChanged"
-                        ? "issue"
-                        : null
-                  }
-                  step={step}
-                  onChange={props.onChangeStep}
-                />
-                {props.readOnly ? null : (
-                  <Button
-                    variant="ghost-destructive"
-                    size="sm"
-                    className="mt-2 self-start"
-                    onClick={() => props.onRemove(step.id)}
-                  >
-                    <Trash2Icon />
-                    {gt`Take this step out`}
-                  </Button>
+                ) : (
+                  <>
+                    <Field label={gt`Name of the step`}>
+                      <Input
+                        value={step.title}
+                        placeholder={props.title}
+                        onChange={(event) =>
+                          props.onChangeStep({ ...step, title: event.target.value })
+                        }
+                      />
+                    </Field>
+                    <StepFields
+                      environmentId={props.environmentId}
+                      services={props.services}
+                      brings={
+                        props.graph.trigger?.type === "pullRequestOpened"
+                          ? "pullRequest"
+                          : props.graph.trigger?.type === "issueOpened" ||
+                              props.graph.trigger?.type === "issueChanged"
+                            ? "issue"
+                            : null
+                      }
+                      graph={graph}
+                      nameOf={(each) => text.step(each).name}
+                      step={step}
+                      onChange={props.onChangeStep}
+                    />
+                    {props.readOnly ? null : (
+                      <Button
+                        variant="ghost-destructive"
+                        size="sm"
+                        className="mt-2 self-start"
+                        onClick={() => props.onRemove(step.id)}
+                      >
+                        <Trash2Icon />
+                        {gt`Take this step out`}
+                      </Button>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </fieldset>
-        </Missing>
-        {step === null ? (
-          <p className="text-xs text-muted-foreground">
-            {gt`What an automation does starts no other.`}
-          </p>
-        ) : null}
-      </div>
+              </fieldset>
+            </Missing>
+            {step === null ? (
+              <p className="text-xs text-muted-foreground">
+                {gt`What an automation does starts no other.`}
+              </p>
+            ) : null}
+          </div>
+        </InfoGroups>
+      </InfoLooks>
+      {step === null ? null : (
+        <footer className="flex flex-col gap-3 border-t px-5 py-4">
+          {props.trial === null ? null : (
+            <div role="status" className="flex flex-col gap-1 text-sm">
+              {tried === undefined ? (
+                <span className="text-muted-foreground">
+                  {gt`This try did not go through this step.`}
+                </span>
+              ) : (
+                <>
+                  <span className="font-medium">{tryText(step, tried, props.trial.on) ?? ""}</span>
+                  {tried.outcome === "held" && (tried.text ?? "") !== "" ? (
+                    <p className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 px-3 py-2 text-muted-foreground">
+                      {tried.text}
+                    </p>
+                  ) : null}
+                  {(tried.empty ?? []).length === 0 ? null : (
+                    <span className="text-warning-foreground">
+                      {gt`Empty on this item: ${{
+                        infos: [
+                          ...new Set(
+                            (tried.empty ?? []).map((each) =>
+                              infoName(each.slice(each.indexOf(":") + 1).split(".")),
+                            ),
+                          ),
+                        ].join(", "),
+                      }}`}
+                    </span>
+                  )}
+                  {lost ? (
+                    <span className="text-warning-foreground">
+                      {gt`An info it uses comes from a step that is gone: it was left out.`}
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </div>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            disabled={props.trying || props.readOnly === true}
+            onClick={props.onTry}
+          >
+            <PlayIcon />
+            {gt`Try the step`}
+          </Button>
+        </footer>
+      )}
     </aside>
   );
 }
