@@ -866,12 +866,86 @@ describe("new issues and pull requests", () => {
         tracker[silent].delete("github");
         yield* at("2026-12-23T10:00:00.000Z");
         yield* runs.sweep;
-        // Read again while the marker waits, an item is started again under the same key,
-        // which the engine runs once.
+        yield* at("2026-12-23T10:01:00.000Z");
+        yield* runs.sweep;
         assert.deepStrictEqual(
-          [...new Set(started.map((run) => run.key.slice(run.key.lastIndexOf("-") + 1)))],
+          started.map((run) => run.key.slice(run.key.lastIndexOf("-") + 1)),
           [...starts],
         );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("looked at while a service is down, are not looked at again", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"), "skip");
+        yield* runs.sweep;
+        tracker.muted.add("github");
+        const backlog = issueOf({
+          key: "2",
+          createdAt: "2026-12-23T09:00:40.000Z",
+          state: "Backlog",
+        });
+        tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T09:00:30.000Z" }), backlog);
+        // One is turned down by the run going on, the other is not in the state asked for.
+        yield* running(id, 1);
+        yield* at("2026-12-23T09:01:00.000Z");
+        yield* runs.sweep;
+        yield* sql`DELETE FROM workflow_runs`;
+        tracker.issues[1] = issueOf({ key: "2", createdAt: backlog.createdAt });
+        yield* at("2026-12-23T09:02:00.000Z");
+        yield* runs.sweep;
+        tracker.muted.delete("github");
+        yield* at("2026-12-23T09:03:00.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 0);
+        assert.deepStrictEqual(yield* events, [
+          { kind: "missed", count: 1 },
+          { kind: "skipped", count: 1 },
+        ]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("say once per outage, in each automation's history, that a service is down", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const onNew = yield* automationWith(opened("project-1"));
+        const onChange = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        const lines = Effect.map(
+          sql<{ readonly id: AutomationId; readonly count: number; readonly reason: string }>`
+            SELECT automation_id AS id, SUM(count) AS count, reason FROM automation_events
+            GROUP BY automation_id, reason ORDER BY MIN(event_id)
+          `,
+          (rows) => rows.map((row) => ({ ...row })),
+        );
+        const line = (id: AutomationId, count: number) => ({
+          id,
+          count,
+          reason: "github does not answer for project-1: what it holds starts once it is back.",
+        });
+        assert.deepStrictEqual(yield* lines, []);
+
+        tracker.muted.add("github");
+        yield* sweepFor("2026-12-23T09:10:00.000Z", 5);
+        assert.sameDeepMembers(yield* lines, [line(onNew, 1), line(onChange, 1)]);
+
+        tracker.muted.delete("github");
+        yield* sweepFor("2026-12-23T09:20:00.000Z", 1);
+        tracker.muted.add("github");
+        yield* sweepFor("2026-12-23T09:30:00.000Z", 5);
+        assert.sameDeepMembers(yield* lines, [line(onNew, 2), line(onChange, 2)]);
       }).pipe(Effect.provide(layer));
     }),
   );
@@ -1240,6 +1314,97 @@ describe("an issue that changes", () => {
         yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
         tracker.muted.delete("github");
         yield* sweepFor("2026-12-23T09:02:00.000Z", 2);
+        assert.lengthOf(started, 0);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect.each([
+    { name: "down", silent: "muted", starts: ["L1", "G1", "G2"] },
+    { name: "never connected", silent: "disconnected", starts: ["L1"] },
+  ] as const)(
+    "starts once on what changed on a service $name only if it was down",
+    ({ silent, starts }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const before = "2026-12-22T00:00:00.000Z";
+          const onGitHub = (key: string, updatedAt: string, state: string) =>
+            issueOf({ key, createdAt: before, updatedAt, state, tracker: "github" });
+          yield* at("2026-12-23T09:00:00.000Z");
+          if (silent === "disconnected") tracker.disconnected.add("github");
+          tracker.issues.push(
+            onGitHub("G1", before, "Backlog"),
+            onGitHub("G2", before, "Backlog"),
+            moved("L1", before, before, "Backlog"),
+          );
+          yield* automationWith(changedTo("Triage"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          tracker[silent].add("github");
+          tracker.issues[0] = onGitHub("G1", "2026-12-23T09:10:00.000Z", "Triage");
+          tracker.issues[1] = onGitHub("G2", "2026-12-23T09:20:00.000Z", "Triage");
+          yield* sweepFor("2026-12-23T09:21:00.000Z", 1);
+          tracker.issues[2] = moved("L1", before, "2026-12-23T09:30:00.000Z");
+          yield* sweepFor("2026-12-23T09:31:00.000Z", 3);
+          tracker[silent].delete("github");
+          yield* sweepFor("2026-12-23T10:00:00.000Z", 3);
+          assert.deepStrictEqual(
+            started.map((run) => /VEL-(\w+)/.exec(run.key)?.[1]),
+            [...starts],
+          );
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect("starts on an issue created during an outage that began before it was on", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.muted.add("github");
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues.push(
+          issueOf({ key: "G2", createdAt: "2026-12-23T09:10:00.000Z", tracker: "github" }),
+          issueOf({ key: "L1", createdAt: "2026-12-23T09:30:00.000Z" }),
+        );
+        yield* sweepFor("2026-12-23T09:31:00.000Z", 1);
+        tracker.muted.delete("github");
+        yield* sweepFor("2026-12-23T10:00:00.000Z", 2);
+        assert.deepStrictEqual(
+          started.map((run) => /VEL-(\w+)/.exec(run.key)?.[1]),
+          ["L1", "G2"],
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("starts on nothing an automation changes while a service is down", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        const before = "2026-12-22T00:00:00.000Z";
+        yield* at("2026-12-23T09:00:00.000Z");
+        const issue = moved("1", before, before, "Backlog");
+        tracker.issues.push(issue);
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.muted.add("github");
+        tracker.issues[0] = moved("1", before, "2026-12-23T09:02:00.000Z", "Backlog");
+        yield* sweepFor("2026-12-23T09:03:00.000Z", 1);
+        // Noted before it writes, and the project is read in between.
+        yield* inbox.noteChange(
+          issue.url,
+          "state",
+          AutomationInbox.changeValue("state", "Triage", true, issue.tracker),
+        );
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 1);
+        tracker.issues[0] = moved("1", before, "2026-12-23T09:06:10.000Z");
+        yield* sweepFor("2026-12-23T09:07:00.000Z", 1);
         assert.lengthOf(started, 0);
       }).pipe(Effect.provide(layer));
     }),

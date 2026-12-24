@@ -518,9 +518,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   ) {
     // Deleted since its version was read: it starts nothing.
     if (!(yield* exists(version.id))) return;
-    // Started already, by a sweep the server stopped before it noted the next time.
+    // Started already, by a sweep the server stopped before it noted the next time. A run the
+    // cleaning deleted since left its key in the receipts.
     const started = yield* sql`
       SELECT 1 FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
+      UNION ALL
+      SELECT 1 FROM workflow_opened_run_receipts
       WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
     `.pipe(Effect.mapError(storageFailed));
     if (started.length > 0) return;
@@ -794,6 +798,60 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       )
       .toSorted((left, right) => dated(left).localeCompare(dated(right)));
 
+  /** An item as it was looked at while a service was down: changed since, it is another. */
+  const lookedAt = (item: Issue | PullRequest, dated: Dated) => `${item.url}@${dated(item)}`;
+
+  /**
+   * Moves a marker past what came after it. While a service is down it stays where it is, so what
+   * that service holds still comes after it, and keeps what was looked at, so none is twice.
+   */
+  const moveMarker = Effect.fn("AutomationRuns.moveMarker")(function* (
+    id: AutomationId,
+    marker: AutomationInbox.WatchMarker,
+    came: ReadonlyArray<Issue | PullRequest>,
+    dated: Dated,
+    down: ReadonlyArray<string>,
+  ) {
+    const last = markerOf(came, dated);
+    const next =
+      down.length > 0
+        ? {
+            at: marker.at,
+            ids: [...new Set([...marker.ids, ...came.map((item) => lookedAt(item, dated))])],
+          }
+        : last.at > marker.at
+          ? last
+          : { at: marker.at, ids: [...new Set([...marker.ids, ...last.ids])] };
+    if (next.at !== marker.at || next.ids.length !== marker.ids.length) {
+      yield* inbox.setMarker(id, next);
+    }
+  });
+
+  /** The services each automation was told are down, so each outage is said once. */
+  const toldDown = new Set<string>();
+  const notedDown = Effect.fn("AutomationRuns.notedDown")(function* (
+    watched: Watched,
+    down: ReadonlyArray<string>,
+  ) {
+    for (const version of watched.versions) {
+      for (const key of toldDown) {
+        if (key.startsWith(`${version.id}:`) && !down.includes(key.slice(version.id.length + 1))) {
+          toldDown.delete(key);
+        }
+      }
+      for (const service of down) {
+        const key = `${version.id}:${service}`;
+        if (toldDown.has(key)) continue;
+        yield* noted(
+          version.id,
+          "missed",
+          `${service} does not answer for ${watched.project}: what it holds starts once it is back.`,
+        );
+        toldDown.add(key);
+      }
+    }
+  });
+
   /** Says in its history that a read did not cover everything. */
   const notedIncomplete = (id: AutomationId, watched: Watched, count: number) =>
     noted(
@@ -943,8 +1001,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const toldUnchecked = new Set<AutomationId>();
 
   /** For new issues or pull requests: what was created after each automation's marker. */
-  /** The project's services said to be down, once per outage. */
-  const toldDown = new Set<string>();
   const lookAtNew = Effect.fn("AutomationRuns.lookAtNew")(function* (watched: Watched) {
     const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
     for (const version of watched.versions) {
@@ -955,27 +1011,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       watched,
       known.map((marker) => marker.at).toSorted()[0],
     );
-    // A service down holds items back: the marker waits for it, and what is read again starts
-    // once, by its key. Said once per outage.
-    for (const service of down) {
-      if (toldDown.has(`${watched.project}:${service}`)) continue;
-      toldDown.add(`${watched.project}:${service}`);
-      for (const version of watched.versions) {
-        yield* noted(
-          version.id,
-          "missed",
-          `${service} does not answer for ${watched.project}: what it holds starts once it is back.`,
-        );
-      }
-    }
-    for (const key of toldDown) {
-      if (
-        key.startsWith(`${watched.project}:`) &&
-        !down.includes(key.slice(watched.project.length + 1))
-      ) {
-        toldDown.delete(key);
-      }
-    }
+    yield* notedDown(watched, down);
     // What a run created, or is creating and has not claimed yet, starts nothing.
     const created =
       watched.kind === "issues"
@@ -996,9 +1032,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         continue;
       }
       if (!complete) yield* notedIncomplete(version.id, watched, items.length);
-      let at = marker.at;
-      let ids = [...marker.ids];
-      for (const item of after(items, marker, createdAt)) {
+      const came = after(items, marker, createdAt);
+      for (const item of came) {
+        if (marker.ids.includes(lookedAt(item, createdAt))) continue;
         const fired = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
         if (trigger !== null && filterMismatch(trigger, fired) === null) {
           if (created.has(item.url)) {
@@ -1011,15 +1047,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             yield* tryStart(version, item, `opened:${version.id}:${item.url}`);
           }
         }
-        if (item.createdAt > at) {
-          at = item.createdAt;
-          ids = [];
-        }
-        ids.push(item.url);
       }
-      if (down.length === 0 && (at !== marker.at || ids.length !== marker.ids.length)) {
-        yield* inbox.setMarker(version.id, { at, ids });
-      }
+      yield* moveMarker(version.id, marker, came, createdAt, down);
     }
   });
 
@@ -1082,10 +1111,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       markers.set(version.id, yield* inbox.marker(version.id));
     }
     const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
-    const { items, complete } = yield* readSince(
+    const { items, complete, down } = yield* readSince(
       watched,
       known.map((marker) => marker.at).toSorted()[0],
     );
+    yield* notedDown(watched, down);
     const issues = items.flatMap((item) => ("key" in item ? [item] : []));
     const created = yield* inbox.createdAmong(
       watched.project,
@@ -1128,14 +1158,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               complete: false,
               at: marker.at,
             });
+      const came = marker === undefined ? [] : after(issues, marker, updatedAt);
+      const fresh = came.filter((item) => !marker?.ids.includes(lookedAt(item, updatedAt)));
       // An issue about to leave what matches may be one whose state or label was just renamed:
       // the names kept a few minutes are read again first.
       const leaving =
-        marker !== undefined &&
         matching !== undefined &&
-        after(issues, marker, updatedAt).some(
-          (item) => matching.urls.has(item.url) && !matchesTarget(trigger, item, names),
-        );
+        fresh.some((item) => matching.urls.has(item.url) && !matchesTarget(trigger, item, names));
       if (leaving && !freshNames && field !== "assignee") {
         freshNames = true;
         if (stateTriggers) states = yield* namesOf("states", watched.project, true);
@@ -1160,8 +1189,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (gone) {
         // It reads on from here once the label or state is back, so the others' reads do not
         // reach further and further back for it.
-        const mark = markerOf(issues, updatedAt);
-        if (marker !== undefined && mark.at > marker.at) yield* inbox.setMarker(version.id, mark);
+        if (marker !== undefined) yield* moveMarker(version.id, marker, came, updatedAt, down);
         yield* inbox.watchFailed({
           account: targetAccount(version.id),
           service: watched.service ?? "",
@@ -1193,9 +1221,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       }
       if (!complete) yield* notedIncomplete(version.id, watched, items.length);
       const set = new Set(matching.urls);
-      let at = marker.at;
-      let ids = [...marker.ids];
-      for (const item of after(issues, marker, updatedAt)) {
+      for (const item of fresh) {
         const now = matchesTarget(trigger, item, names);
         const value = AutomationInbox.changeValue(field, to, names, item.tracker);
         const traced = traces.has(AutomationInbox.changeKey(item.url, field, value));
@@ -1225,15 +1251,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           set.add(item.url);
           yield* inbox.matches(version.id, item.url, true);
         }
-        if (item.updatedAt > at) {
-          at = item.updatedAt;
-          ids = [];
-        }
-        ids.push(item.url);
       }
-      if (at !== marker.at || ids.length !== marker.ids.length) {
-        yield* inbox.setMarker(version.id, { at, ids });
-      }
+      yield* moveMarker(version.id, marker, came, updatedAt, down);
     }
   });
 

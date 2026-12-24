@@ -52,7 +52,10 @@ export interface FailureBody {
 export interface WatchMarker {
   /** The date of the last items read; empty while the project had none. */
   readonly at: string;
-  /** The addresses read at that date, so another of the same date still counts as new. */
+  /**
+   * The addresses read at that date, so another of the same date still counts as new. While a
+   * service is down, also what was looked at past that date, each with its own.
+   */
   readonly ids: ReadonlyArray<string>;
 }
 

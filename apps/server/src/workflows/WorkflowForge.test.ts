@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import {
+  type IssueListProjectError,
   IssueTrackerKind,
   ProjectId,
   PullRequestUnavailableError,
@@ -140,7 +141,10 @@ it.effect("says what a workflow made, where something keeps it", () =>
   }),
 );
 
-const listing = (errors: ReadonlyArray<"github" | "linear">) =>
+const listing = (
+  errors: ReadonlyArray<"github" | "linear">,
+  reason: IssueListProjectError["reason"] = "unauthenticated",
+) =>
   WorkflowForge.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -161,7 +165,7 @@ const listing = (errors: ReadonlyArray<"github" | "linear">) =>
                 projectId,
                 projectTitle: "app",
                 message: `${tracker} authentication is unavailable.`,
-                reason: "unauthenticated" as const,
+                reason,
                 tracker: IssueTrackerKind.make(tracker),
               })),
               nextCursors: {},
@@ -183,6 +187,16 @@ it.effect("lists none where one tracker answered none, though another could not 
     // Never signed in, not down: it holds nothing back.
     assert.strictEqual(page.unanswered, undefined);
   }).pipe(Effect.provide(listing(["github"]))),
+);
+
+it.effect.each(["rate-limited", "failed"] as const)(
+  "names a tracker that is down while another answered (%s)",
+  (reason) =>
+    Effect.gen(function* () {
+      const { issues } = yield* WorkflowForge.WorkflowForge;
+      const page = yield* issues.listPage({ project: "/home/me/app" });
+      assert.deepStrictEqual(page.unanswered, ["github"]);
+    }).pipe(Effect.provide(listing(["github"], reason))),
 );
 
 it.effect("fails a listing where no tracker answered", () =>

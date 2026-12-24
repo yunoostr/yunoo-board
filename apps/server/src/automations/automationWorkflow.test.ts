@@ -69,6 +69,7 @@ const harness = Effect.fnUntraced(function* (
       | AutomationRuns.AutomationRuns
       | Automations.Automations
       | AutomationInbox.AutomationInbox
+      | ServerSettings.ServerSettingsService
       | SqlClient.SqlClient
       | Scope.Scope
     >,
@@ -337,6 +338,61 @@ it.effect("a wait keeps its time to wake through restarts, and ends once it is p
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["completed", "skipped"] as const)(
+  "an issue read again after its %s run starts nothing, once its history is cleaned",
+  (ended) =>
+    Effect.gen(function* () {
+      const tracker = fakeTracker();
+      const { boot, storage } = yield* harness(tracker.service);
+      yield* at("2026-12-23T09:00:00Z");
+      yield* automationWith({
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps: [{ id: "tell", title: "", type: "notify", message: text("Nouveau") }],
+        links: [{ from: "trigger", to: "tell" }],
+      }).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const settings = yield* ServerSettings.ServerSettingsService;
+          const sql = yield* SqlClient.SqlClient;
+          yield* settings.updateSettings({ workflowSkippedRunsKept: 0 });
+          yield* runs.sweep;
+          const before = yield* sql<{ readonly at: string; readonly ids: string }>`
+            SELECT marker_at AS at, marker_ids_json AS ids FROM automation_watches
+          `;
+          tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T09:01:00.000Z" }));
+          yield* at("2026-12-23T09:02:00Z");
+          yield* runs.sweep;
+          const [run] = yield* workflows.list();
+          yield* workflows.waitFor(run!.runId, (each) => each.status === "completed");
+          yield* sql`UPDATE workflow_runs SET status = ${ended}`;
+
+          yield* at("2026-12-23T11:10:00Z");
+          yield* workflows.sweep;
+          const [cleaned] = yield* sql<{ readonly runs: number; readonly receipts: number }>`
+            SELECT
+              (SELECT COUNT(*) FROM workflow_runs WHERE engine_pruned_at IS NOT NULL) AS runs,
+              (SELECT COUNT(*) FROM workflow_opened_run_receipts) AS receipts
+          `;
+          assert.deepStrictEqual(
+            { ...cleaned },
+            ended === "skipped" ? { runs: 0, receipts: 1 } : { runs: 1, receipts: 0 },
+          );
+          // Back where it was: a server stopped before it moved the marker.
+          yield* sql`
+            UPDATE automation_watches
+            SET marker_at = ${before[0]!.at}, marker_ids_json = ${before[0]!.ids}
+          `;
+          yield* runs.sweep;
+          assert.lengthOf(yield* workflows.list(), ended === "skipped" ? 0 : 1);
+          assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
+          assert.deepStrictEqual(messages(yield* inboxWhen(() => true)), ["Nouveau"]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a wait forgets its time to wake as soon as its run is stopped", () =>
