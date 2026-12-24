@@ -1893,6 +1893,10 @@ describe("an issue that changes", () => {
         );
         const problems = (yield* automations.list).automations.map((each) => each.problem);
         assert.deepStrictEqual(problems, ["disconnected", "disconnected"]);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const [noted] = (yield* runs.events({ id: second })).events;
+        assert.strictEqual(noted?.about?.code, "disconnected");
+        assert.strictEqual(noted?.about?.name, "linear", "the history names what was down");
 
         tracker.failing.reads = null;
         yield* sweepFor("2026-12-23T09:30:00.000Z", 1);

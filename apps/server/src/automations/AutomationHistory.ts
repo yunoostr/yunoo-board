@@ -174,6 +174,15 @@ const make = Effect.gen(function* () {
           const action =
             step.type === "issue" || step.type === "pullRequest" ? step.action : undefined;
           if (action !== undefined && empty === 1) continue;
+          const set =
+            step.type !== "issue"
+              ? undefined
+              : action === "setState"
+                ? step.state
+                : action === "setPriority"
+                  ? step.priority
+                  : undefined;
+          const to = set === undefined ? undefined : mask.text(set);
           const on = touched.find((row) => row.runId === run.runId && row.steps.includes(name));
           const touchedOne = on === undefined ? null : touchedItem(on);
           const item = touchedOne === null ? null : KnownSecrets.maskedItem(mask, touchedOne);
@@ -186,19 +195,24 @@ const make = Effect.gen(function* () {
               ...(action === undefined ? {} : { action }),
               count: 1,
               ...(item === null ? {} : { item }),
+              ...(to === undefined ? {} : { to }),
             });
             continue;
           }
-          const { item: first, ...rest } = before;
+          const { item: first, to: firstTo, ...rest } = before;
           did[at] = {
             ...rest,
             count: before.count + 1,
             ...(first !== undefined && first.url === item?.url ? { item: first } : {}),
+            ...(firstTo !== undefined && firstTo === to ? { to: firstTo } : {}),
           };
         }
         const failed =
           run.status === "paused" ? own.findLast((step) => step.status === "failed") : undefined;
         const current = own.findLast((step) => step.status === "running");
+        const currentStep = graph?.steps.find(
+          (each) => current !== undefined && each.id === graphStepOf(current.name),
+        );
         const going = run.endedAt === null && run.status !== "paused";
         const fired = firedOf(run.input);
         const item = fired === null ? null : itemOf(fired);
@@ -222,6 +236,7 @@ const make = Effect.gen(function* () {
           ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
           did,
           ...(going && current !== undefined ? { at: graphStepOf(current.name) } : {}),
+          ...(going && currentStep !== undefined ? { atType: currentStep.type } : {}),
           ...(failed === undefined
             ? {}
             : {

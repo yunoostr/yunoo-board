@@ -9358,10 +9358,16 @@
   "7595bc654b3737bb": "Show all the bots",
   "792e9a1c2cc46548": "Your apps",
   "44a25ff771dd55ce": "No step matches.",
+  "8418062393002da8": "It stopped here",
+  "3ba631dea5335b9c": "Going on now",
   "f01991c90d5e89b3": "The try stopped here",
   "9837760fcc366780": "The try went through it",
   "f534f0a31bee9139": "Something is missing",
   "e41ca0c0c13ad401": ["Goes on with “", ["name"], "”"],
+  "18e59ad8bd829de9": "The automation's steps",
+  "d14a69aabac45068": "Zoom out",
+  "ed87d2a3b152b0c5": "Zoom in",
+  "355f94a2de0a445f": "Fit it all",
   "79be67c8885af022": "Reconnect",
   "dcd97a85fbe92bb6": "Pull requests, issues",
   "b16cb59232fdf8b9": "Issues, comments",
@@ -9440,11 +9446,7 @@
   "be44a94543902b37": ["It is on, but its last run stopped: the step “", ["step"], "” failed."],
   "eef12c5005ac98a2": "A step of this automation comes from a newer version of Yunoo. Update Yunoo to change it.",
   "0c01d7ae0462c0a2": "This device can look at automations, not change them.",
-  "18e59ad8bd829de9": "The automation's steps",
   "beb5e887d05e6b3a": "Redo",
-  "d14a69aabac45068": "Zoom out",
-  "ed87d2a3b152b0c5": "Zoom in",
-  "355f94a2de0a445f": "Fit it all",
   "9dc22774232e58d9": "This automation could not be read.",
   "f65a5f58a1a1ca3d": "Try on another one",
   "665343455d971eda": "None suits what starts it yet.",
@@ -9454,6 +9456,7 @@
   "6d4958225c011d7d": "Try: nothing was written in your apps",
   "d6a2fed7345a37c6": "Do it for real",
   "ab8d20793d6873ff": "Close the try",
+  "1634284963571239": "History",
   "16919c4ea289b112": "Try",
   "f77d000c0710f066": "Turn on",
   "e20c131d6ea42c01": "Your changes do not run yet",
@@ -9473,6 +9476,18 @@
   "8e4fa05dd7fb18e3": "Turn it on and start them",
   "06e48a8df82c12a8": "See the run",
   "a45c6be041fc9a8d": "Nothing leads to these steps yet",
+  "b743e5dd20ee0dc0": "Finished",
+  "456b8387dd2ccfed": "Failed",
+  "9408a96bae574366": "The history could not be read.",
+  "b1e8f96532981e3d": [
+    "Of the starts that did not happen, only the latest ",
+    ["count"],
+    " are kept."
+  ],
+  "297f415036fbc412": "History",
+  "525d322b7d640dc7": "It has not started yet. Each time it does, it shows here with what it did.",
+  "72a60e13f5c8ce59": "Show older ones",
+  "5d6dcaba35aea90b": "Each time it started",
   "8d5bf9548766c607": [["name"], " has finished"],
   "b5152cef75404bae": "A step could not finish",
   "217e3cf1f7980d49": [["name"], " is waiting for your answer about ", ["item"]],
@@ -9485,6 +9500,64 @@
   "f188695fee2dba31": "Open the thread",
   "fb087026edfdd841": "Open the inbox",
   "7b0aa21dde485b57": "Open",
+  "1d940046a255ddc9": [["item"], ": ", ["result"]],
+  "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "3646c113ffaa8f74": "This run is no longer kept.",
+  "67a966484d97b659": "This run could not be read.",
+  "b5d56ba601af5621": "The automation",
+  "c769c9a30f8829e3": "The automation has changed since this run. These are its steps as they were then.",
+  "fc4bbe87a68a08d1": "This run was stopped before the end. What came next was not done.",
+  "c2f1a89bf7ee14a8": "stopped here",
+  "bc89262b027859b2": "running…",
+  "7a21a9d834c0c058": "waiting for your answer",
+  "51d072c6f7316423": "waiting before it goes on",
+  "7daf63ded7fae7a8": ["goes on ", ["when"]],
+  "a1812769763e4c69": "no answer in time",
+  "7b469159372dea1a": "approved",
+  "2a733a608975922c": "refused",
+  "742cca3e444307fc": "the wait is over",
+  "fd291d2517443b12": "nothing to write",
+  "f4e30e999cf333af": "This run did not go through this step",
+  "ca6e2f9c23654c64": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Failed ", ["when"]],
+        "other": ["Failed ", ["when"], ", after ", ["count"], " tries"]
+      }
+    ]
+  ],
+  "a3beb22cb87cecca": "The run was stopped during this step",
+  "f0109e2aa7ef87f9": ["Started ", ["when"]],
+  "3201bbb50ecc01f8": ["Started the run ", ["when"]],
+  "f3f829fca9b78db4": ["Done ", ["when"]],
+  "d01855eb7e6dd326": "What the run did here",
+  "16001dc86b606203": "What happened",
+  "931f0d79c386331b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "The step before it worked.",
+        "other": ["The ", ["count"], " steps before it worked."]
+      }
+    ]
+  ],
+  "1ebf9c09bfdb2e61": ["It tries again by itself ", ["when"], "."],
+  "cb923db587a27ee4": "What started it",
+  "677f72d5b862fa12": "The run went on with the “Yes” path.",
+  "76a1dd6e91d0a04e": "The run went on with the “No” path.",
+  "f291e929055ae865": "What the step was going to write",
+  "5cd730952c6d9e5a": ["What the step was going to write on ", ["item"]],
+  "72a918c86fc7580f": "Its question",
+  "0330ff042643b4eb": "What it wrote",
+  "c4793c9fdf53d2cf": ["What it wrote on ", ["item"]],
+  "4649cb138f375959": ["Open ", ["item"]],
+  "23bc2fffc7b65740": "Answer in the inbox",
+  "c1664f6687ef9819": "Answer in its thread",
+  "a787e50859c39b4f": "Open its thread",
+  "c10f2c8f6ac07e1c": "Resume or stop it in Workflows",
   "52b426c7d194dd00": "One I name",
   "699b36ab35fe13ff": "Its address",
   "32eb4273c43a5e00": "Choose…",
@@ -9684,6 +9757,165 @@
   "4a7c8b0443709dce": "No info matches.",
   "b64a8d1aec2d1534": "Examples taken from the last time.",
   "cfd7e6c7936126ba": "Insert an info",
+  "911942606f91a955": "the service",
+  "c4ffc10db2241eb9": [["service"], " to reconnect"],
+  "74f065be0e5153c2": [["service"], " is not answering"],
+  "2d749c6c8e11cbad": [["service"], " asks to wait"],
+  "40fc7281be218f43": "no app connected to the project",
+  "4e5d11053839eb30": "the project no longer exists",
+  "a0587e617106b132": "the issue or the pull request no longer exists",
+  "0fb02f578def3218": ["the state “", ["state"], "” no longer exists"],
+  "1644b974a74f0209": ["the workflow “", ["workflow"], "” was not found"],
+  "524a3cd508fb343b": [["service"], " lets this account read only"],
+  "73656ccc30e12da8": ["“", ["text"], "” is not a number"],
+  "027c6bb9809e0a84": "merge not approved",
+  "be21580d435dfaba": "new commits since the approval",
+  "7ff6a654dbb50430": "needs a newer version of Yunoo",
+  "b162f6aadb93cc58": "a step could not finish",
+  "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
+  "49659c12cef790e4": [["service"], " did not answer."],
+  "a32a0227bc5e882f": [["service"], " received too many requests and asks to wait."],
+  "7e759d098cf2d583": "The project of this step has no app connected for its issues or its pull requests.",
+  "617d0f07f5d4ff3e": "The project of this step is no longer in Yunoo.",
+  "16f853de956b832f": "The issue or the pull request was not found: it was deleted, or the account can no longer see it.",
+  "a360560945df531e": [
+    "The step moves the issue to “",
+    ["state"],
+    "”, and ",
+    ["service"],
+    " no longer has this state."
+  ],
+  "6ff4369b68fdbf8b": [
+    "The step starts the workflow “",
+    ["workflow"],
+    "”, and it is not on this computer."
+  ],
+  "e60c364bb5229858": ["The ", ["service"], " account can read there, not write."],
+  "34ed92a25c1d1ebe": ["The step compares numbers, and “", ["text"], "” is not one."],
+  "4d2b4f3dff0d6620": "No approval before this step showed which commit to merge: nothing was merged.",
+  "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
+  "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
+  "c1ca49535570474c": "The step could not finish.",
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "message sent",
+        "other": [["count"], " messages sent"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "workflow run",
+        "other": [["count"], " workflows run"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "comment posted",
+        "other": [["count"], " comments posted"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "issue filed",
+        "other": [["count"], " issues filed"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "state changed",
+  "ed1e91854f51f203": ["moved to ", ["state"]],
+  "371e27ce1822cfad": "priority set to Urgent",
+  "3b554ab3d09d2902": "priority set to High",
+  "8c4744b18bad99b8": "priority set to Medium",
+  "2784c966644accf4": "priority set to Low",
+  "91cfc912c6524714": "priority taken off",
+  "7c5809e1cc920dee": "priority changed",
+  "90496d8a34284b13": "labels changed",
+  "3cb6a17902e56c0d": "assigned",
+  "7694774f30bd06d2": "merged",
+  "c4e29c2e9cb5becc": "a bot is at work",
+  "e5edc6e20534ba24": "waiting for its turn",
+  "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
+  "4ec6ceda1d2dd6f9": "stopped before the end",
+  "0c0f7d6ebb1ecbaf": "ignored, it no longer suits what starts it",
+  "3f978d4b156da42c": "finished, nothing to write",
+  "347b078ab81da55d": "the project",
+  "b13c5303c7477c5b": "ignored, a run was still going on",
+  "64292ad79bfaa6d5": ["ignored, ", ["count"], " runs were already waiting"],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "the start kept during the pause was dropped",
+        "other": ["the ", ["count"], " starts kept during the pause were dropped"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["ignored, no longer in ", ["state"]],
+  "885cfc6369d5027b": ["ignored, no longer has the label ", ["label"]],
+  "e9469d554dcbd66d": ["ignored, not opened by ", ["author"]],
+  "d63a33bf64b7d4c3": ["ignored, no longer in the team ", ["team"]],
+  "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
+  "207d3770a3e6e292": "not started, it was paused first",
+  "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
+  "5fb54bb0fbd08277": ["paused by itself, it started ", ["count"], " times in an hour"],
+  "206d5eeed0191662": [
+    "paused by itself, your automations started ",
+    ["count"],
+    " times in an hour"
+  ],
+  "51a79cd943da43c5": "not started, Yunoo was off at that time",
+  "a568f6c960c97825": "not started, Yunoo was off for more than twelve hours",
+  "a9dcf87775524a46": [
+    "too many changes at once in ",
+    ["project"],
+    ", only the latest ",
+    ["count"],
+    " were read"
+  ],
+  "db8da7f38d5e950a": "not started, it failed for an hour",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " has too many labels to check that “",
+    ["label"],
+    "” still exists"
+  ],
+  "522e9e6851b87d1a": "ignored, an automation created it",
+  "d7b4e30a267122f7": "ignored, an automation made this change",
+  "e2cbeffeed572ad0": [
+    "the older issues of ",
+    ["project"],
+    " could not all be listed, they start nothing"
+  ],
+  "a2fd31b5a0e8fe24": [["project"], " could not be read yet"],
+  "e26bed9a34f43223": [["service"], " did not answer for ", ["project"]],
+  "9c568d78127faf6b": [["service"], " was not connected, so ", ["project"], " was not read"],
+  "fb5ee4e04655693f": [["service"], " asked to wait, so ", ["project"], " was not read"],
+  "102d10b6ff5a5ed4": [["project"], " has no app connected"],
+  "48560f12e066a594": "its project was not found",
+  "00e51da6c85eeb2a": "call refused, too many came at once",
+  "2ad0814846884156": "call refused, its signature is wrong",
+  "04e266066a888e92": "call refused, the automation was off",
+  "b4741376acbaa2d7": "call received, but the run could not start",
+  "da600724d396fe18": "ignored, the same call came again",
+  "9e84128fe4cc17dd": "not kept, too many starts were already waiting",
+  "cba7cfced7a91c18": "no run started, for a reason this version of Yunoo does not know",
+  "025929798267d83d": [["line"], " (", ["count"], " times)"],
   "b72e8f72cbb9e9b3": "Start",
   "048e76a0c75fd865": "Not chosen yet",
   "b7393f44d676a156": "By hand",
@@ -9747,7 +9979,6 @@
   "11e8df860bd4b920": "A try does not wait",
   "70f18a99d0c638f1": "Brief ready, bot not launched",
   "9aab07384bef70fa": "A try does not start it",
-  "37663e39bca47f43": [["item"], ": ", ["title"]],
   "1bc24e583bd63a62": "Message ready, not sent",
   "bd6eaff750112e8a": "Question ready, not asked; goes on as if approved",
   "7c6ff2565a0eebb7": "Issue ready, not filed",
@@ -13030,8 +13261,6 @@
       }
     ]
   ],
-  "2d749c6c8e11cbad": [["service"], " asks to wait"],
-  "74f065be0e5153c2": [["service"], " is not answering"],
   "5d63121e17e9f1be": [
     [
       "count",
@@ -22700,7 +22929,6 @@
   "3ef72248aecef948": ["took ", ["duration"]],
   "4de86ef104523c56": [["duration"], " so far"],
   "21e5f768537773a1": "What the run touched",
-  "16001dc86b606203": "What happened",
   "7ac83c5d3de4625e": [["names"], " and ", ["count"], " more"],
   "2b2b26d531b9208f": [["count"], " in parallel"],
   "d705a8ecb8581a52": "Asks you",

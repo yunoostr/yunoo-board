@@ -9513,10 +9513,16 @@
   "7595bc654b3737bb": "Mostrar todos os bots",
   "792e9a1c2cc46548": "Seus apps",
   "44a25ff771dd55ce": "Nenhuma etapa corresponde.",
+  "8418062393002da8": "Parou aqui",
+  "3ba631dea5335b9c": "Em andamento",
   "f01991c90d5e89b3": "O teste parou aqui",
   "9837760fcc366780": "O teste passou por aqui",
   "f534f0a31bee9139": "Falta algo",
   "e41ca0c0c13ad401": ["Continua com “", ["name"], "”"],
+  "18e59ad8bd829de9": "As etapas da automação",
+  "d14a69aabac45068": "Diminuir zoom",
+  "ed87d2a3b152b0c5": "Aumentar zoom",
+  "355f94a2de0a445f": "Enquadrar tudo",
   "79be67c8885af022": "Reconectar",
   "dcd97a85fbe92bb6": "PRs, issues",
   "b16cb59232fdf8b9": "Issues, comentários",
@@ -9599,11 +9605,7 @@
   "be44a94543902b37": ["Está ativa, mas a última execução parou: a etapa “", ["step"], "” falhou."],
   "eef12c5005ac98a2": "Uma etapa desta automação vem de uma versão mais recente do Yunoo. Atualize o Yunoo para alterá-la.",
   "0c01d7ae0462c0a2": "Este dispositivo pode ver as automações, não alterá-las.",
-  "18e59ad8bd829de9": "As etapas da automação",
   "beb5e887d05e6b3a": "Refazer",
-  "d14a69aabac45068": "Diminuir zoom",
-  "ed87d2a3b152b0c5": "Aumentar zoom",
-  "355f94a2de0a445f": "Enquadrar tudo",
   "9dc22774232e58d9": "Não foi possível ler esta automação.",
   "f65a5f58a1a1ca3d": "Testar em outro",
   "665343455d971eda": "Nenhum combina ainda com o que a inicia.",
@@ -9613,6 +9615,7 @@
   "6d4958225c011d7d": "Teste: nada foi escrito nos seus apps",
   "d6a2fed7345a37c6": "Fazer de verdade",
   "ab8d20793d6873ff": "Fechar o teste",
+  "1634284963571239": "Histórico",
   "16919c4ea289b112": "Testar",
   "f77d000c0710f066": "Ativar",
   "e20c131d6ea42c01": "Suas mudanças ainda não rodam",
@@ -9632,6 +9635,18 @@
   "8e4fa05dd7fb18e3": "Ativar e iniciá-los",
   "06e48a8df82c12a8": "Ver a execução",
   "a45c6be041fc9a8d": "Nada leva a estas etapas ainda",
+  "b743e5dd20ee0dc0": "Concluída",
+  "456b8387dd2ccfed": "Falhou",
+  "9408a96bae574366": "Não foi possível ler o histórico.",
+  "b1e8f96532981e3d": [
+    "Dos inícios que não aconteceram, só os últimos ",
+    ["count"],
+    " são guardados."
+  ],
+  "297f415036fbc412": "Histórico",
+  "525d322b7d640dc7": "Ela ainda não foi iniciada. Cada vez que isso acontecer, aparecerá aqui com o que ela fez.",
+  "72a60e13f5c8ce59": "Mostrar as mais antigas",
+  "5d6dcaba35aea90b": "Cada vez que ela foi iniciada",
   "8d5bf9548766c607": [["name"], " terminou"],
   "b5152cef75404bae": "Uma etapa não conseguiu terminar",
   "217e3cf1f7980d49": [["name"], " aguarda sua resposta sobre ", ["item"]],
@@ -9644,6 +9659,64 @@
   "f188695fee2dba31": "Abrir a thread",
   "fb087026edfdd841": "Abrir a caixa de entrada",
   "7b0aa21dde485b57": "Abrir",
+  "1d940046a255ddc9": [["item"], ": ", ["result"]],
+  "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "3646c113ffaa8f74": "Esta execução não está mais guardada.",
+  "67a966484d97b659": "Não foi possível ler esta execução.",
+  "b5d56ba601af5621": "A automação",
+  "c769c9a30f8829e3": "A automação mudou desde esta execução. Estas são as etapas como eram na época.",
+  "fc4bbe87a68a08d1": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
+  "c2f1a89bf7ee14a8": "interrompida aqui",
+  "bc89262b027859b2": "em andamento…",
+  "7a21a9d834c0c058": "aguarda sua resposta",
+  "51d072c6f7316423": "aguarda antes de continuar",
+  "7daf63ded7fae7a8": ["continua ", ["when"]],
+  "a1812769763e4c69": "sem resposta a tempo",
+  "7b469159372dea1a": "aprovado",
+  "2a733a608975922c": "recusado",
+  "742cca3e444307fc": "a espera acabou",
+  "fd291d2517443b12": "nada a escrever",
+  "f4e30e999cf333af": "Esta execução não passou por esta etapa",
+  "ca6e2f9c23654c64": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Falhou ", ["when"]],
+        "other": ["Falhou ", ["when"], ", após ", ["count"], " tentativas"]
+      }
+    ]
+  ],
+  "a3beb22cb87cecca": "A execução foi interrompida durante esta etapa",
+  "f0109e2aa7ef87f9": ["Começou ", ["when"]],
+  "3201bbb50ecc01f8": ["Iniciou a execução ", ["when"]],
+  "f3f829fca9b78db4": ["Feita ", ["when"]],
+  "d01855eb7e6dd326": "O que a execução fez aqui",
+  "16001dc86b606203": "O que aconteceu",
+  "931f0d79c386331b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "A etapa anterior funcionou.",
+        "other": ["As ", ["count"], " etapas anteriores funcionaram."]
+      }
+    ]
+  ],
+  "1ebf9c09bfdb2e61": ["Ela tenta de novo sozinha ", ["when"], "."],
+  "cb923db587a27ee4": "O que a iniciou",
+  "677f72d5b862fa12": "A execução seguiu pelo caminho “Sim”.",
+  "76a1dd6e91d0a04e": "A execução seguiu pelo caminho “Não”.",
+  "f291e929055ae865": "O que a etapa ia escrever",
+  "5cd730952c6d9e5a": ["O que a etapa ia escrever em ", ["item"]],
+  "72a918c86fc7580f": "A pergunta",
+  "0330ff042643b4eb": "O que ela escreveu",
+  "c4793c9fdf53d2cf": ["O que ela escreveu em ", ["item"]],
+  "4649cb138f375959": ["Abrir ", ["item"]],
+  "23bc2fffc7b65740": "Responder na caixa de entrada",
+  "c1664f6687ef9819": "Responder na conversa dela",
+  "a787e50859c39b4f": "Abrir a conversa dela",
+  "c10f2c8f6ac07e1c": "Retomar ou interromper em Workflows",
   "52b426c7d194dd00": "Um que eu nomeio",
   "699b36ab35fe13ff": "O endereço",
   "32eb4273c43a5e00": "Escolher…",
@@ -9843,6 +9916,165 @@
   "4a7c8b0443709dce": "Nenhuma informação corresponde.",
   "b64a8d1aec2d1534": "Exemplos tirados da última vez.",
   "cfd7e6c7936126ba": "Inserir uma informação",
+  "911942606f91a955": "o serviço",
+  "c4ffc10db2241eb9": [["service"], " precisa ser reconectado"],
+  "74f065be0e5153c2": [["service"], " não está respondendo"],
+  "2d749c6c8e11cbad": [["service"], " pede para esperar"],
+  "40fc7281be218f43": "nenhum app conectado ao projeto",
+  "4e5d11053839eb30": "o projeto não existe mais",
+  "a0587e617106b132": "a issue ou o pull request não existe mais",
+  "0fb02f578def3218": ["o estado “", ["state"], "” não existe mais"],
+  "1644b974a74f0209": ["o workflow “", ["workflow"], "” não foi encontrado"],
+  "524a3cd508fb343b": [["service"], " só deixa esta conta ler"],
+  "73656ccc30e12da8": ["“", ["text"], "” não é um número"],
+  "027c6bb9809e0a84": "merge não aprovado",
+  "be21580d435dfaba": "novos commits desde a aprovação",
+  "7ff6a654dbb50430": "precisa de uma versão mais nova do Yunoo",
+  "b162f6aadb93cc58": "uma etapa não pôde terminar",
+  "b3e4e57da36818d9": [["service"], " recusou a etapa: a conta não está mais conectada."],
+  "49659c12cef790e4": [["service"], " não respondeu."],
+  "a32a0227bc5e882f": [["service"], " recebeu solicitações demais e pede para aguardar."],
+  "7e759d098cf2d583": "O projeto desta etapa não tem nenhum app conectado para suas issues ou seus pull requests.",
+  "617d0f07f5d4ff3e": "O projeto desta etapa não está mais no Yunoo.",
+  "16f853de956b832f": "A issue ou o pull request não foi encontrado: foi excluído, ou a conta não consegue mais vê-lo.",
+  "a360560945df531e": [
+    "A etapa passa a issue para “",
+    ["state"],
+    "”, e ",
+    ["service"],
+    " não tem mais esse estado."
+  ],
+  "6ff4369b68fdbf8b": [
+    "A etapa inicia o workflow “",
+    ["workflow"],
+    "”, e ele não está neste computador."
+  ],
+  "e60c364bb5229858": ["A conta do ", ["service"], " pode ler ali, mas não escrever."],
+  "34ed92a25c1d1ebe": ["A etapa compara números, e “", ["text"], "” não é um."],
+  "4d2b4f3dff0d6620": "Nenhuma aprovação antes desta etapa mostrou qual commit mesclar: nada foi mesclado.",
+  "c6e6f211b77e274d": "Novos commits chegaram após a aprovação: nada foi mesclado.",
+  "3dec8ff0a7b1181a": "Esta etapa vem de uma versão mais nova do Yunoo.",
+  "c1ca49535570474c": "A etapa não pôde terminar.",
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "mensagem enviada",
+        "other": [["count"], " mensagens enviadas"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "workflow executado",
+        "other": [["count"], " workflows executados"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "comentário publicado",
+        "other": [["count"], " comentários publicados"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "issue criada",
+        "other": [["count"], " issues criadas"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "estado alterado",
+  "ed1e91854f51f203": ["passada para ", ["state"]],
+  "371e27ce1822cfad": "prioridade definida como Urgente",
+  "3b554ab3d09d2902": "prioridade definida como Alta",
+  "8c4744b18bad99b8": "prioridade definida como Média",
+  "2784c966644accf4": "prioridade definida como Baixa",
+  "91cfc912c6524714": "prioridade removida",
+  "7c5809e1cc920dee": "prioridade alterada",
+  "90496d8a34284b13": "rótulos alterados",
+  "3cb6a17902e56c0d": "responsável definido",
+  "7694774f30bd06d2": "mesclado",
+  "c4e29c2e9cb5becc": "um bot está trabalhando",
+  "e5edc6e20534ba24": "aguarda sua vez",
+  "5b48d414b9fa23be": [["problem"], ", tenta de novo ", ["when"]],
+  "4ec6ceda1d2dd6f9": "interrompida antes do fim",
+  "0c0f7d6ebb1ecbaf": "ignorado, não corresponde mais ao que a inicia",
+  "3f978d4b156da42c": "concluída, nada a escrever",
+  "347b078ab81da55d": "o projeto",
+  "b13c5303c7477c5b": "ignorado, uma execução ainda estava em andamento",
+  "64292ad79bfaa6d5": ["ignorado, ", ["count"], " execuções já estavam aguardando"],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "o início guardado durante a pausa foi descartado",
+        "other": ["os ", ["count"], " inícios guardados durante a pausa foram descartados"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["ignorado, não está mais em ", ["state"]],
+  "885cfc6369d5027b": ["ignorado, não tem mais o rótulo ", ["label"]],
+  "e9469d554dcbd66d": ["ignorado, não foi aberto por ", ["author"]],
+  "d63a33bf64b7d4c3": ["ignorado, não está mais na equipe ", ["team"]],
+  "26bdf82b119a691c": ["ignorado, não está mais atribuído a ", ["person"]],
+  "207d3770a3e6e292": "não iniciada, foi pausada antes",
+  "4189ee4e1669e5b6": "não foi possível parar uma execução em espera, ela ainda pode começar",
+  "5fb54bb0fbd08277": ["pausada sozinha, foi iniciada ", ["count"], " vezes em uma hora"],
+  "206d5eeed0191662": [
+    "pausada sozinha, suas automações foram iniciadas ",
+    ["count"],
+    " vezes em uma hora"
+  ],
+  "51a79cd943da43c5": "não iniciada, o Yunoo estava desligado naquele momento",
+  "a568f6c960c97825": "não iniciada, o Yunoo ficou desligado por mais de doze horas",
+  "a9dcf87775524a46": [
+    "mudanças demais de uma vez em ",
+    ["project"],
+    ", só as últimas ",
+    ["count"],
+    " foram lidas"
+  ],
+  "db8da7f38d5e950a": "não iniciada, falhou durante uma hora",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " tem rótulos demais para verificar se “",
+    ["label"],
+    "” ainda existe"
+  ],
+  "522e9e6851b87d1a": "ignorado, foi criado por uma automação",
+  "d7b4e30a267122f7": "ignorado, uma automação fez esta mudança",
+  "e2cbeffeed572ad0": [
+    "não foi possível listar todas as issues antigas de ",
+    ["project"],
+    ", elas não iniciam nada"
+  ],
+  "a2fd31b5a0e8fe24": ["ainda não foi possível ler ", ["project"]],
+  "e26bed9a34f43223": [["service"], " não respondeu para ", ["project"]],
+  "9c568d78127faf6b": [["service"], " não estava conectado, ", ["project"], " não foi lido"],
+  "fb5ee4e04655693f": [["service"], " pediu para aguardar, ", ["project"], " não foi lido"],
+  "102d10b6ff5a5ed4": [["project"], " não tem nenhum app conectado"],
+  "48560f12e066a594": "o projeto dela não foi encontrado",
+  "00e51da6c85eeb2a": "chamada recusada, muitas chegaram de uma vez",
+  "2ad0814846884156": "chamada recusada, a assinatura está errada",
+  "04e266066a888e92": "chamada recusada, a automação estava desligada",
+  "b4741376acbaa2d7": "chamada recebida, mas a execução não pôde começar",
+  "da600724d396fe18": "ignorada, a mesma chamada chegou de novo",
+  "9e84128fe4cc17dd": "não guardado, já havia inícios demais aguardando",
+  "cba7cfced7a91c18": "nenhuma execução iniciada, por um motivo que esta versão do Yunoo não conhece",
+  "025929798267d83d": [["line"], " (", ["count"], " vezes)"],
   "b72e8f72cbb9e9b3": "Início",
   "048e76a0c75fd865": "Ainda não escolhido",
   "b7393f44d676a156": "Manualmente",
@@ -9906,7 +10138,6 @@
   "11e8df860bd4b920": "Um teste não espera",
   "70f18a99d0c638f1": "Instruções prontas, bot não iniciado",
   "9aab07384bef70fa": "Um teste não o inicia",
-  "37663e39bca47f43": [["item"], ": ", ["title"]],
   "1bc24e583bd63a62": "Mensagem pronta, não enviada",
   "bd6eaff750112e8a": "Pergunta pronta, não feita; segue como se aprovada",
   "7c6ff2565a0eebb7": "Issue pronta, não criada",
@@ -13249,8 +13480,6 @@
       }
     ]
   ],
-  "2d749c6c8e11cbad": [["service"], " pede para esperar"],
-  "74f065be0e5153c2": [["service"], " não está respondendo"],
   "5d63121e17e9f1be": [
     [
       "count",
@@ -23013,7 +23242,6 @@
   "3ef72248aecef948": ["levou ", ["duration"]],
   "4de86ef104523c56": [["duration"], " até agora"],
   "21e5f768537773a1": "O que a execução tocou",
-  "16001dc86b606203": "O que aconteceu",
   "7ac83c5d3de4625e": [["names"], " e mais ", ["count"]],
   "2b2b26d531b9208f": [["count"], " em paralelo"],
   "d705a8ecb8581a52": "Pergunta a você",
