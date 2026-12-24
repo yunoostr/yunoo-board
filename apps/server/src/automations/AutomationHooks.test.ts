@@ -7,7 +7,6 @@ import {
   type AutomationCall,
   type AutomationGraph,
   type AutomationId,
-  AutomationId as AutomationIds,
   EnvironmentHttpApi,
   type ManagedPolicyDocument,
 } from "@yunoo/contracts";
@@ -511,16 +510,18 @@ describe("AutomationHooks", () => {
       const call = (name: string) => ({ headers: { "idempotency-key": name } });
       yield* Effect.gen(function* () {
         const id = yield* live({}, { whileRunning: "queue" });
-        next.push("fails");
-        assert.strictEqual(yield* send(id, call("a")), "error");
+        // The sender is told before it gives up waiting, those behind the first one included.
+        next.push(...Array.from({ length: 40 }, () => "notReady" as const));
+        const waiting = yield* Effect.forEach(["a", "b"], (name) =>
+          Effect.forkChild(send(id, call(name))),
+        );
+        yield* TestClock.adjust("8 seconds");
+        assert.deepStrictEqual(yield* Effect.forEach(waiting, Fiber.join), ["error", "error"]);
+        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 2 }]);
+        next.length = 0;
         assert.strictEqual(yield* send(id, call("a")), "accepted");
-
-        next.push(...Array.from({ length: 13 }, () => "notReady" as const));
-        const waiting = yield* Effect.forkChild(send(id, call("b")));
-        yield* TestClock.adjust("5 seconds");
-        assert.strictEqual(yield* Fiber.join(waiting), "error");
         // Ready a moment later, it takes the call without its sender noticing.
-        next.push("notReady", "notReady");
+        next.push("notReady", "fails", "notReady");
         const soon = yield* Effect.forkChild(send(id, call("b")));
         yield* TestClock.adjust("1 second");
         assert.strictEqual(yield* Fiber.join(soon), "accepted");
@@ -539,16 +540,25 @@ describe("AutomationHooks", () => {
         assert.strictEqual(yield* send(id, call("c")), "accepted");
         assert.lengthOf(started, 3);
 
-        // Stopped once the run was stored, before it was noted: sent again, it starts no other.
+        // The engine stops once the run is stored, before it says so: the call did start one.
         next.push("startsThenFails");
-        assert.strictEqual(yield* send(id, call("d")), "error");
+        assert.strictEqual(yield* send(id, call("d")), "accepted");
         assert.lengthOf(started, 4);
+        assert.notInclude(
+          (yield* history(id)).map(({ kind }) => kind),
+          "duplicate",
+        );
+        const all = yield* live({ ignoreDuplicates: false });
+        next.push("startsThenFails");
+        assert.strictEqual(yield* send(all), "accepted");
+        assert.lengthOf(started, 5);
+        assert.deepStrictEqual(yield* history(all), []);
       }).pipe(Effect.provide(server()));
       yield* Effect.gen(function* () {
-        const [{ id } = { id: AutomationIds.make("") }] = (yield* (yield* Automations.Automations)
-          .list).automations;
-        assert.strictEqual(yield* send(id, call("d")), "duplicate");
-        assert.lengthOf(started, 4);
+        const list = yield* (yield* Automations.Automations).list;
+        const answers = yield* Effect.forEach(list.automations, ({ id }) => send(id, call("d")));
+        assert.sameMembers(answers, ["duplicate", "accepted"]);
+        assert.lengthOf(started, 6);
       }).pipe(Effect.provide(server()));
     }),
   );

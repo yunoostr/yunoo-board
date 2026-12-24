@@ -202,6 +202,8 @@ const watchedOf = (trigger: AutomationGraph["trigger"]) =>
   trigger === null || trigger === undefined
     ? ""
     : `${trigger.type}:${"project" in trigger ? (trigger.project ?? "") : ""}`;
+/** How long a call waits for its start to go through: services give up after ten seconds. */
+const CALL_RETRIED_FOR = Duration.seconds(8);
 /** How long a start that fails is tried again before it is given up: a short outage loses none. */
 const RETRIES_FOR_MS = 60 * 60_000;
 /**
@@ -639,6 +641,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return automation;
   });
 
+  /** Whether a start under `key` made its run. One cleaned up since left its key in the receipts. */
+  const isStored = (id: AutomationId, key: string) =>
+    sql`
+      SELECT 1 FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(id)} AND idempotency_key = ${key}
+      UNION ALL
+      SELECT 1 FROM workflow_opened_run_receipts
+      WHERE workflow = ${Automations.workflowName(id)} AND idempotency_key = ${key}
+    `.pipe(
+      Effect.map((rows) => rows.length > 0),
+      Effect.mapError(storageFailed),
+    );
+
   /** A start by a trigger, unless what goes on already says otherwise. */
   const fireNow = Effect.fn("AutomationRuns.fire")(function* (
     version: Automations.RunnableVersion,
@@ -647,16 +662,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   ) {
     // Deleted since its version was read: it starts nothing.
     if (!(yield* exists(version.id))) return "gone" as const;
-    // Started already, by a sweep the server stopped before it noted the next time. A run the
-    // cleaning deleted since left its key in the receipts.
-    const started = yield* sql`
-      SELECT 1 FROM workflow_runs
-      WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
-      UNION ALL
-      SELECT 1 FROM workflow_opened_run_receipts
-      WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
-    `.pipe(Effect.mapError(storageFailed));
-    if (started.length > 0) return "already" as const;
+    // Started already, by a sweep the server stopped before it noted the next time.
+    if (yield* isStored(version.id, key)) return "already" as const;
     // A bot can make what starts its own automation again, by tools Yunoo does not see: past
     // this many starts in an hour, the automation pauses and says so, whatever made them.
     if (version.graph.steps.some((each) => each.type === "bot")) {
@@ -735,11 +742,23 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* noted(version.id, refused.kind, refused.reason);
       return refused.kind;
     }
-    yield* workflows.start(
-      Automations.workflowName(version.id),
-      { trigger },
-      { idempotencyKey: key, version: version.version },
-    );
+    yield* workflows
+      .start(
+        Automations.workflowName(version.id),
+        { trigger },
+        { idempotencyKey: key, version: version.version },
+      )
+      .pipe(
+        // Publishing can stop the engine once it stored the run, before it says so: the engine
+        // takes that run up again by itself, so the start did happen.
+        Effect.catchCause((cause) =>
+          Effect.flatMap(isStored(version.id, key), (stored) =>
+            stored
+              ? Effect.logWarning("A run was stored, and its start then failed", cause)
+              : Effect.failCause(cause),
+          ),
+        ),
+      );
     return "started" as const;
   });
 
@@ -749,13 +768,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     key: string,
   ) => lockOf(version.id).withPermits(1)(fireNow(version, trigger, key));
 
-  const startOnCallLocked = Effect.fnUntraced(function* ({
-    id,
-    version: checkedVersion,
-    call,
-    callKey,
-    sameFor,
-  }: Parameters<AutomationRuns["Service"]["startOnCall"]>[0]) {
+  const startOnCallLocked = Effect.fnUntraced(function* (
+    {
+      id,
+      version: checkedVersion,
+      call,
+      callKey,
+      sameFor,
+    }: Parameters<AutomationRuns["Service"]["startOnCall"]>[0],
+    giveUpAt: number,
+  ) {
     const version = (yield* automations.startingOn(["webhook"])).find((each) => each.id === id);
     if (version === undefined) return "paused" as const;
     if (version.version !== checkedVersion) {
@@ -780,13 +802,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (known?.started === 1) return "duplicate" as const;
       startKey = known?.startKey ?? startKey;
     }
-    // Published or restarted a moment ago, the engine may still be taking the version in.
+    // Published or restarted a moment ago, the engine may be stopping, or taking the version in.
+    // Under the same key, a start tried again never makes two runs.
     const outcome = yield* fireNow(version, call, startKey).pipe(
+      Effect.sandbox,
       Effect.retry({
-        times: 12,
         schedule: Schedule.spaced("250 millis"),
-        while: (error) => error._tag === "WorkflowNotRegisteredError",
+        while: (cause) =>
+          Option.getOrUndefined(Cause.findErrorOption(cause))?._tag === "WorkflowInputError"
+            ? Effect.succeed(false)
+            : Effect.map(DateTime.now, (at) => DateTime.toEpochMillis(at) < giveUpAt),
       }),
+      Effect.catch(Effect.failCause),
     );
     if (callKey !== null && outcome !== "queueFull" && outcome !== "gone") {
       yield* sql`
@@ -799,8 +826,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const startOnCall: AutomationRuns["Service"]["startOnCall"] = Effect.fn(
     "AutomationRuns.startOnCall",
   )(function* (input) {
+    // Counted from when the call came, so calls that wait for each other are all answered in time.
+    const giveUpAt = DateTime.toEpochMillis(
+      DateTime.addDuration(yield* DateTime.now, CALL_RETRIED_FOR),
+    );
     return yield* lockOf(input.id)
-      .withPermits(1)(startOnCallLocked(input))
+      .withPermits(1)(startOnCallLocked(input, giveUpAt))
       .pipe(Effect.catchTags({ SqlError: (cause) => Effect.fail(storageFailed(cause)) }));
   });
 
