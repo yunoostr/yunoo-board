@@ -94,14 +94,19 @@ for dir in /proc/[0-9]*; do
   fi
 done
 rm -rf "$HOME/${RUNS_DIR}/$run"*
-live() {
+# The runs still alive, noted once: by the name their processes carry, and their active scopes.
+live=$(
   for dir in /proc/[0-9]*; do
-    { tr "\\000" "\\n" <"$dir/environ"; } 2>/dev/null | grep -qx "YUNOO_BOT_RUN=$1" && return 0
+    { tr "\\000" "\\n" <"$dir/environ"; } 2>/dev/null | sed -n "s/^YUNOO_BOT_RUN=//p"
   done
-  return 1
-}
-find "$HOME/${RUNS_DIR}" -mindepth 1 -maxdepth 1 -type d -mmin +1 2>/dev/null | while read -r left; do
-  live "\${left##*/}" || rm -rf "$left"
+  [ "$2" = systemd ] && systemctl --user list-units --type=scope --state=active --no-legend --plain \\
+    "yunoo-bot-*" 2>/dev/null | cut -d" " -f1
+)
+for left in "$HOME/${RUNS_DIR}"/yunoo-bot-*.scope; do
+  name=\${left##*/}
+  case "$name" in *[!A-Za-z0-9.-]*) continue ;; esac
+  [ -d "$left" ] && [ -n "$(find "$left" -maxdepth 0 -mmin +1)" ] || continue
+  printf '%s\\n' "$live" | grep -qxF "$name" || rm -rf -- "$left"
 done
 exit 0
 `;
@@ -134,7 +139,7 @@ rule=${SUDO_RULE}
 done=""
 kept=""
 tmp=""
-trap 'rm -f "$tmp"' EXIT
+trap 'rm -f "$tmp" "$kept"' EXIT
 undo() {
   for step in $done; do
     case "$step" in
@@ -156,10 +161,14 @@ fail() {
 if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
   fail "There is no account named $owner. Name the account Yunoo runs under, as id -un prints it there."
 fi
-command -v flock >/dev/null 2>&1 || fail "This needs flock (from util-linux): install it, then try again."
-( : 9>/run/yunoo-protect.lock ) 2>/dev/null || fail "Could not open /run/yunoo-protect.lock to change protection."
-exec 9>/run/yunoo-protect.lock
-flock -n 9 || fail "Protection is changing from another command: try again when it ends."
+# Off still goes without flock: it only takes things away.
+if command -v flock >/dev/null 2>&1; then
+  ( : 9>/run/yunoo-protect.lock ) 2>/dev/null || fail "Could not open /run/yunoo-protect.lock to change protection."
+  exec 9>/run/yunoo-protect.lock
+  flock -n 9 || fail "Protection is changing from another command: try again when it ends."
+elif [ "$action" = on ]; then
+  fail "This needs flock (from util-linux): install it, then try again."
+fi
 wanted=$(printf '%s\\n' "Defaults>$account !requiretty, !use_pty, closefrom_override" "$owner ALL=($account) NOPASSWD: ALL")
 same=no
 if [ -e "$rule" ]; then
@@ -192,8 +201,9 @@ fi
 # The files kept from one owner's bots never go to another owner's.
 if [ -e "$home" ] && ! id -u "$account" >/dev/null 2>&1; then
   previous=$(cat "$homeowner" 2>/dev/null || true)
-  if [ "$previous" != "$owner" ]; then
-    fail "$home holds the files kept from \${previous:-another account}'s bots. Erase them with sudo yunoo protect --off --delete --user \${previous:-<account>}, or move them away, then try again."
+  # A home kept before owners were noted (no note) goes back to whoever turns protection on.
+  if [ -n "$previous" ] && [ "$previous" != "$owner" ]; then
+    fail "$home holds the files kept from $previous's bots. Erase them with sudo yunoo protect --off --delete --user $previous, or move them away, then try again."
   fi
 fi
 if ! getent group "$group" >/dev/null 2>&1; then
@@ -212,6 +222,8 @@ if ! id -u "$account" >/dev/null 2>&1; then
   # A home kept from an earlier activation goes to the new account.
   chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
 fi
+# A home made now starts a new note, whatever an older one said.
+case " $done " in *" home "*) rm -f "$homeowner" ;; esac
 if [ ! -e "$homeowner" ]; then
   printf '%s\\n' "$owner" >"$homeowner" || fail "Could not note whose bots $home serves."
   done="marker $done"

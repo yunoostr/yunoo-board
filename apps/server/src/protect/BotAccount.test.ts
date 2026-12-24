@@ -132,6 +132,17 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       assert.strictEqual(runs[0]?.command, "sudo");
       assert.include(runs[0]!.args, launch.unit);
       assert.isFalse(yield* account.stop(launch.unit));
+      // A file the bot names is read as the bots' account, and no further than asked.
+      runs.length = 0;
+      assert.strictEqual(yield* account.read("thread-1", "/srv/page.html", 10), "");
+      assert.deepStrictEqual(runs[0]?.args.slice(0, 5), [
+        "-n",
+        "-u",
+        "yunoo-bots",
+        "--",
+        "/bin/sh",
+      ]);
+      assert.deepStrictEqual(runs[0]?.args.slice(-2), ["/srv/page.html", "11"]);
     }).pipe(Effect.provide(layer(true))),
   );
 
@@ -144,6 +155,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         '--mcp-config={"mcpServers":{}}',
         "--mcp-config",
         "/home/anna/mcp.json",
+        '{"mcpServers":{"b":{}}}',
         // A user's own argument that looks like a mark stays as it is.
         "@yunoo-bot-file:1",
       ],
@@ -155,11 +167,13 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       `--mcp-config=@yunoo-bot-file:${unit}:2`,
       "--mcp-config",
       "/home/anna/mcp.json",
+      `@yunoo-bot-file:${unit}:3`,
       "@yunoo-bot-file:1",
     ]);
     assert.deepStrictEqual(moved.files, [
       '{"env":{"API_KEY":"secret-value"}}',
       '{"mcpServers":{}}',
+      '{"mcpServers":{"b":{}}}',
     ]);
     // More values than the launch has slots for: it must not start.
     assert.isUndefined(
@@ -171,9 +185,32 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     // Quoted for the launch script, which reads it from its input descriptor.
     assert.strictEqual(
       BotAccount.botInput({ NOTE: "it's" }, moved.files),
-      `yunoo_env_NOTE='it'\\''s'\nyunoo_file_1='{"env":{"API_KEY":"secret-value"}}'\nyunoo_file_2='{"mcpServers":{}}'\n`,
+      `yunoo_env_NOTE='it'\\''s'\nyunoo_file_1='{"env":{"API_KEY":"secret-value"}}'\nyunoo_file_2='{"mcpServers":{}}'\nyunoo_file_3='{"mcpServers":{"b":{}}}'\n`,
     );
   });
+
+  it.effect("knows each live session's account, and never drops a protected one early", () =>
+    Effect.gen(function* () {
+      const account = yield* BotAccount.BotAccount;
+      sudoWorks = true;
+      yield* account.prepare({ threadId: "bot", botThread: true, driver: "claudeAgent" });
+      // A later check that fails leaves the live agent protected.
+      sudoWorks = false;
+      yield* account
+        .prepare({ threadId: "bot", botThread: true, driver: "claudeAgent" })
+        .pipe(Effect.flip);
+      assert.isTrue(account.bound("bot"));
+      // A thread without a bot runs as the owner until its session ends.
+      yield* account.prepare({ threadId: "owner", botThread: false, driver: "codex" });
+      assert.isTrue(account.runsAsOwner("owner"));
+      assert.isFalse(account.runsAsOwner("bot"));
+      account.release("owner");
+      account.release("bot");
+      assert.isFalse(account.runsAsOwner("owner"));
+      assert.isFalse(account.bound("bot"));
+      sudoWorks = true;
+    }).pipe(Effect.provide(layer(true))),
+  );
 
   it.effect("fails a bot's task rather than run it as the owner", () =>
     Effect.gen(function* () {
@@ -237,7 +274,7 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       const head = (file: string) =>
         fs.readFileString(file).pipe(
           Effect.map((text) => (read.push(file), text.slice(0, 256))),
-          Effect.orElseSucceed(() => ""),
+          Effect.option,
         );
       const blockedFor = (file: string, env: NodeJS.ProcessEnv) => blockedForAgent(file, env, head);
       // Readable itself, but its interpreter lives in a home others can't enter.
@@ -246,6 +283,9 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       read.length = 0;
       assert.deepStrictEqual(yield* blockedFor(open, {}), Option.some(yield* fs.realPath(open)));
       assert.deepStrictEqual(read, []);
+      // An agent whose start can't be read is in the way, not let through.
+      const unreadable = yield* blockedForAgent(agent, {}, () => Effect.succeedNone);
+      assert.deepStrictEqual(unreadable, Option.some(yield* fs.realPath(agent)));
       yield* fs.writeFileString(agent, "binary");
       assert.deepStrictEqual(yield* blockedFor(agent, {}), Option.none());
       yield* fs.chmod(agent, 0o750);

@@ -57,6 +57,7 @@ import * as ServerHttp from "../http.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
@@ -441,6 +442,36 @@ it.effect("refuses preview tools to a client outside a thread before they run", 
       );
     expect(click.message).toContain("Tool 'preview_act' not found");
   }).pipe(Effect.provide(layerTest)),
+);
+
+const layerProtected = (bound: boolean) =>
+  McpHttpServer.layerBotToolGuard.pipe(
+    Layer.provideMerge(layerTest),
+    Layer.provide(
+      Layer.mock(BotAccount.BotAccount)({
+        bound: (id) => bound && id === threadId,
+        launch: () => undefined,
+        runsAsOwner: () => false,
+        release: () => {},
+      }),
+    ),
+  );
+
+it.effect.each([true, false])(
+  "refuses the browser to a bot under protection at the call, and only to it (bound: %s)",
+  (bound) =>
+    Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const outcome = yield* server.callTool({ name: "preview_status", arguments: {} }).pipe(
+        Effect.flip,
+        Effect.map((error) => error.message),
+        Effect.orElseSucceed(() => "ran"),
+        Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+      const refused = outcome.startsWith("Protection is on: preview_status is refused");
+      expect(refused).toBe(bound);
+    }).pipe(Effect.provide(layerProtected(bound))),
 );
 
 it.effect("advertises the compact input schema for every registered tool", () =>

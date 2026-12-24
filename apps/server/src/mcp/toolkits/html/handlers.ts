@@ -1,7 +1,9 @@
 import { OrchestratorMcpFailure } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import * as HtmlRender from "../../../htmlRender/HtmlRender.ts";
+import * as BotAccount from "../../../protect/BotAccount.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { loadCaller } from "../../threadAccess.ts";
@@ -27,6 +29,8 @@ const toFailure = (error: { readonly _tag: string; readonly message: string }) =
     message: error.message,
   });
 
+const MAX_BOT_PAGE_BYTES = 25 * 1024 * 1024;
+
 // The server reads the file, and each local image the page names, for the caller, so only a thread
 // that reads files without asking may pass a path or name a local image; a supervised thread
 // passes the HTML and image data its provider already let it read.
@@ -34,7 +38,31 @@ const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
   readonly html?: string | undefined;
   readonly path?: string | undefined;
 }) {
-  const { limits } = yield* loadCaller();
+  const { limits, scope } = yield* loadCaller();
+  // Every call gets it from the bot tool guard (McpHttpServer.layerBotToolGuard).
+  const botAccount = Option.getOrUndefined(yield* Effect.serviceOption(BotAccount.BotAccount));
+  const threadId = scope.thread?.threadId;
+  // A bot under protection: its file is read as the bots' account, and no local image as the owner.
+  if (botAccount !== undefined && threadId !== undefined && botAccount.bound(threadId)) {
+    if (input.html !== undefined && input.path === undefined) {
+      return { html: input.html, localImages: false };
+    }
+    if (input.path === undefined || input.html !== undefined) {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: "Pass exactly one of html or path.",
+      });
+    }
+    const html = yield* botAccount
+      .read(threadId, input.path, MAX_BOT_PAGE_BYTES)
+      .pipe(
+        Effect.mapError(
+          (error) =>
+            new OrchestratorMcpFailure({ code: "invalid_request", message: error.message }),
+        ),
+      );
+    return { html, localImages: false };
+  }
   const localImages = limits.runtimeMode === "full-access";
   if (input.html !== undefined && input.path === undefined) {
     return { html: input.html, localImages };
