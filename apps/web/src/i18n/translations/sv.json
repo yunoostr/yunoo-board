@@ -22534,5 +22534,78 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "513d48b2f902a622": [
+    "Skillen är sparad. Tråden för ",
+    ["name"],
+    " går inte att stoppa; spara igen för att stänga den."
+  ],
+  "42620beb66c1cf57": [
+    "Utkastet går inte att läsa: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5cec35d52431796e": [
+    "Be ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " att laga det"
+  ],
+  "eb98b40bb7961bc1": ["Bara för ", ["name"], "; i ", ["projects"], " gäller projektets"],
+  "fb4e257613563a85": ["Behåll en version av ", ["name"]],
+  "84e6f085381793bd": [
+    "Den du behåller ersätter de ",
+    ["count"],
+    " andra. Sedan kopieras varje ändring överallt."
+  ],
+  "15b5306273166ac3": "Version att behålla",
+  "e5456cc9a78aebd9": "Ändrad utanför Yunoo",
+  "8eefc9cc7ab6ce50": "Behåll den här ändringen",
+  "d5bab40c5eb6cda4": ["Behåll den från ", ["name"]],
+  "b61d14ff83cd34b6": ["Ersätta ", ["count"], " filer?"],
+  "2a8fa5962e9bbc32": ["Versionen från ", ["name"], " tar deras plats."],
+  "58a63a1cc9ae7752": ["Versionen från ", ["name"]],
+  "e8e37c0e775657c5": ["Lämnas som den är: en länk i mappen följs aldrig. ", ["path"]],
+  "059dd4542723e3cc": ["Lämnas som den är, Yunoo skriver inte där: ", ["path"]],
+  "37108de612d588e9": "Dess mapp finns inte längre: den lämnas som den är.",
+  "227c4315c8f80910": "Som innan Yunoo ersatte den.",
+  "1b2f92ca586cd4b1": ["Som den ", ["date"], "."],
+  "82d34b2e34641af9": "Kunde inte läsas.",
+  "942994e76e3edbd4": ["Kunde inte skriva: ", ["paths"]],
+  "556be7b7f8f4e997": ["Du läser versionen från ", ["name"], ". ”Redigera” ändrar den här."],
+  "12ee3d57e324f507": ["Den från ", ["name"]],
+  "c9dfe500348556bb": [", kopierad till ", ["names"]],
+  "7dfbf57ccae3b573": ["Gå tillbaka till de ", ["count"], " versionerna"],
+  "215435cfcc451fea": [
+    "Versionen från ",
+    ["name"],
+    " ändrades utanför Yunoo. Den är inte längre den du behöll."
+  ],
+  "0030b6c9bede520d": [
+    "Versionen från ",
+    ["name"],
+    " ändrades utanför Yunoo den ",
+    ["date"],
+    ". Den är inte längre den du behöll."
+  ],
+  "f19e9319e14f738a": "Ändrad",
+  "e2bb3b43072f2845": "Saknas",
+  "6b1564fc1e25cc72": [["count"], " filer ersatta."],
+  "e12c5ff9f97bcfea": "Git spårar filen i sitt projekt. Ersätt den ändå.",
+  "420661670bfaff51": "Yunoo sparar en kopia av de gamla filerna. Du kan gå tillbaka från skillens sida.",
+  "b7088cd1c566d9c9": "Ersätt",
+  "844b3f22f7bedfcc": "Gå tillbaka till de gamla versionerna?",
+  "70180cdfc0c16a6f": "Varje mapp får tillbaka det den innehöll första gången Yunoo ersatte den. Det den innehåller nu sparas först.",
+  "454bb336dd9f898e": "Gå tillbaka",
+  "d8025542307fbca0": "Behåll en version",
+  "4e8c2e4741dbb19b": "En version",
+  "f4c1469bffbf4509": "Uppdaterad överallt",
+  "20fd08879a3595e9": "En version har ändrats",
+  "603e5e3a4eca5bf6": "Återställ den behållna versionen",
+  "a42c3f8ae084f3f5": "Jämför",
+  "f510356291976f4f": "Ångra"
 }

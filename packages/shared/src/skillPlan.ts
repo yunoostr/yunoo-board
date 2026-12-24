@@ -183,5 +183,11 @@ export function planBotSkills(input: {
       }
     }
   }
-  return { prompt, ownBeaten, offNames, offPaths };
+  // Sorted, so a different order on disk does not read as a change and reload the thread.
+  return {
+    prompt,
+    ownBeaten,
+    offNames: [...new Set(offNames)].sort(),
+    offPaths: [...new Set(offPaths)].sort(),
+  };
 }
