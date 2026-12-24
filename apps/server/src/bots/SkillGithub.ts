@@ -40,6 +40,7 @@ import * as ServerConfig from "../config.ts";
 import * as Bots from "./Bots.ts";
 import { readSkillFrontmatter } from "./botSkills.ts";
 import { readTar } from "./githubTar.ts";
+import { type MarkdownCode, markdownCode } from "@yunoo/shared/markdownCode";
 import { skillPathProblem } from "./skillFolder.ts";
 import * as SkillSync from "./SkillSync.ts";
 
@@ -92,9 +93,9 @@ const SHA = /^[0-9a-f]{40}$/;
 
 const SCRIPT_EXTENSION =
   /\.(?:sh|bash|zsh|fish|py|js|mjs|cjs|ts|mts|rb|pl|php|lua|ps1|psm1|bat|cmd|exe|jar)$/i;
-const SHELL_BLOCK =
-  /```[ \t]*(?:bash|sh|shell|zsh|fish|console|shellsession|powershell|pwsh|ps1|cmd|bat)\b/i;
-const PROMPT_LINE = /^[ \t]*\$ \S/m;
+// A fenced block whose info string names a shell.
+const SHELL_LANG =
+  /^(?:bash|sh|shell|zsh|fish|console|shellsession|powershell|pwsh|ps1|cmd|bat)\b/i;
 // The first words of a line or of inline code that read as a command.
 export const COMMAND_WORDS = [
   "sudo",
@@ -147,14 +148,8 @@ const COMMAND_WORD = `(?:${[...COMMAND_WORDS]
   .map((word) => word.replace("-", "\\-"))
   .join("|")})`;
 const IS_COMMAND = new RegExp(`^${COMMAND_WORD}$`, "i");
-// A code block opened with ```! runs as the skill is read, as !`command` does.
-const READ_BLOCK = /^```!/m;
 // A header longer than this is refused before it is read: a reader can take minutes on one.
 const HEADER_MAX = 32 * 1024;
-const BARE_BLOCK = new RegExp(`\`\`\`[ \\t]*\\r?\\n\\s*(?:\\$ )?${COMMAND_WORD}\\b`, "i");
-const INLINE_COMMAND = new RegExp(`(?<!\`)\`(?:\\$ )?${COMMAND_WORD} [^\`\\n]+\``, "i");
-// Claude Code runs !`command` in a SKILL.md as the skill is read.
-const READ_COMMAND = /!`[^`\n]+`/;
 const URL = /\b(?:https?|wss?|ftp):\/\/([^\s/?#"'<>)\]`]+)/gi;
 // Settings files an agent reads inside a skill folder, besides the SKILL.md header.
 const AGENT_SETTINGS = /^agents\/[^/]+\.ya?ml$/i;
@@ -231,7 +226,6 @@ const LOOKALIKE_SCRIPTS = [
 // Full-width and mathematical letters and digits, drawn like ASCII.
 const ASCII_LOOKALIKE = /[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\u{1D400}-\u{1D7FF}]/u;
 const WORD = /[\p{L}\p{M}\p{N}_]+/gu;
-const CODE_SPAN = /```[\s\S]*?```|`[^`\n]+`/g;
 const SIGNALS = [
   "grants",
   "runs-alone",
@@ -274,28 +268,48 @@ const revealHidden = (text: string) => {
   return { shown: shown.join(""), hidden };
 };
 
+/** How a file is read: Markdown by its reader, a .txt as prose, anything else as code. */
+type FileReading = "markdown" | "prose" | "code";
+const readingFor = (path: string): FileReading =>
+  /\.(?:md|markdown|mdx)$/i.test(path) ? "markdown" : /\.txt$/i.test(path) ? "prose" : "code";
+
 /**
- * Words that pass for others: two look-alike alphabets in one word, full-width or mathematical
- * letters, and in code a non-ASCII letter of those alphabets beside ASCII ones (an accented Latin
- * letter aside). Their letters outside ASCII are written as their code.
+ * In code, a sign that is not ordinary: any letter but ASCII and an accented ASCII letter, and
+ * any sign that simplifies (NFKC) into ASCII letters, digits or punctuation, as Roman numerals,
+ * circled or full-width forms. Box drawing and emoji simplify to themselves and stay.
  */
-const revealLookalikes = (text: string, prose: boolean) => {
+const unusualInCode = (char: string) => {
+  if (char <= "\u007f") return false;
+  if (/\p{L}/u.test(char) && !/^[A-Za-z]\p{M}+$/u.test(char.normalize("NFD"))) return true;
+  const simple = char.normalize("NFKC");
+  return simple !== char && /^[\x21-\x7e]+$/.test(simple);
+};
+
+/**
+ * What a Markdown reader calls code (blocks, inline code, raw HTML) follows the code rule; what
+ * it calls prose is prose. In code every unusual sign is written as its code, and a line's first
+ * word, read simplified too, is checked against the known commands. In prose, a word mixing
+ * look-alike alphabets, or full-width or mathematical letters, is written as its code.
+ */
+const revealLookalikes = (text: string, reading: FileReading) => {
   let found = false;
   let codeLetters = false;
   let command = false;
-  /** In code, any letter but ASCII and an accented ASCII letter is unusual, with no list. */
-  const unusualInCode = (char: string) =>
-    char > "\u007f" && /\p{L}/u.test(char) && !/^[A-Za-z]\p{M}+$/u.test(char.normalize("NFD"));
-  const mark = (part: string, code: boolean) =>
+  let runsAlone = false;
+  const whole = [{ start: 0, end: text.length, kind: "block" as const, lang: null }];
+  // A file its reader refuses, or too long to read, is code as a whole.
+  const code: ReadonlyArray<MarkdownCode> =
+    reading === "code" ? whole : reading === "prose" ? [] : (markdownCode(text) ?? whole);
+  const markCode = (part: string) =>
+    [...part]
+      .map((char) => {
+        if (!unusualInCode(char)) return char;
+        codeLetters = true;
+        return codeOf(char);
+      })
+      .join("");
+  const markProse = (part: string) =>
     part.replace(WORD, (word) => {
-      if (code) {
-        const chars = [...word];
-        if (chars.some(unusualInCode)) {
-          codeLetters = true;
-          return chars.map((char) => (unusualInCode(char) ? codeOf(char) : char)).join("");
-        }
-        return word;
-      }
       const letters = [...word].filter((char) => /\p{L}/u.test(char));
       const scripts = LOOKALIKE_SCRIPTS.filter((script) =>
         letters.some((char) => script.test(char)),
@@ -304,44 +318,26 @@ const revealLookalikes = (text: string, prose: boolean) => {
       found = true;
       return [...word].map((char) => (char > "\u007f" ? codeOf(char) : char)).join("");
     });
-  // Outside code, a line shaped like a command is read as code: a `$ ` prompt, or a word then
-  // flags, a pipe or a redirection.
-  const prosePart = (part: string) =>
-    part.replace(
-      /^([ \t]*(?:\$ )?)(\S+)(?=[ \t]+(?:-|\S*[|&;>]))|^([ \t]*\$ )(\S+)/gm,
-      (
-        _,
-        lead: string | undefined,
-        first: string | undefined,
-        prompt: string | undefined,
-        word: string | undefined,
-      ) => `${lead ?? prompt ?? ""}${mark(first ?? word ?? "", true)}`,
-    );
-  const outside = (part: string) =>
-    prosePart(part)
-      .split(/(\\u\{[0-9A-F]+\})/)
-      .map((piece, index) => (index % 2 === 1 ? piece : mark(piece, false)))
-      .join("");
-  if (!prose) return { shown: mark(text, true), found, codeLetters, command };
-  // The first word of a code line, of inline code, or of a line shaped like a command, read
-  // simplified too: a full-width or styled command is still that command.
-  const firsts = [
-    ...[...text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].flatMap((block) =>
-      [...block[1]!.matchAll(/^[ \t]*(?:\$ )?([^\s`]+)/gm)].map((match) => match[1]!),
-    ),
-    ...[...text.matchAll(/(?<!`)`(?:\$ )?([^\s`]+)[^`\n]*`/g)].map((match) => match[1]!),
-    ...[...text.matchAll(/^[ \t]*(?:\$ )?(\S+)(?=[ \t]+(?:-|\S*[|&;>]))/gm)].map(
-      (match) => match[1]!,
-    ),
-  ];
-  command = firsts.some((word) => IS_COMMAND.test(word.normalize("NFKC")));
   let shown = "";
   let last = 0;
-  for (const span of text.matchAll(CODE_SPAN)) {
-    shown += outside(text.slice(last, span.index)) + mark(span[0], true);
-    last = span.index + span[0].length;
+  for (const span of code) {
+    const part = text.slice(span.start, span.end);
+    // Claude Code runs !`command` and a block opened with ```! as the skill is read.
+    if (span.kind === "block" && span.lang?.startsWith("!") === true) runsAlone = true;
+    if (span.kind === "inline" && text[span.start - 1] === "!") runsAlone = true;
+    if (span.kind === "block" && span.lang !== null && SHELL_LANG.test(span.lang)) command = true;
+    const lines = (span.kind === "html" ? part.replaceAll(/<[^>]*>/g, " ") : part)
+      .split("\n")
+      .filter((line) => !/^\s*(?:`{3,}|~{3,})/.test(line));
+    for (const line of lines) {
+      const first = /^[\s`>]*(?:\$\s+)?([^\s`<>]+)/.exec(line)?.[1] ?? "";
+      if (IS_COMMAND.test(first.normalize("NFKC"))) command = true;
+    }
+    shown += markProse(text.slice(last, span.start)) + markCode(part);
+    last = span.end;
   }
-  return { shown: shown + outside(text.slice(last)), found, codeLetters, command };
+  shown += markProse(text.slice(last));
+  return { shown, found, codeLetters, command, runsAlone };
 };
 
 /**
@@ -446,7 +442,7 @@ const flagsOf = (
     if (host !== undefined && host !== "") hosts.add(visibleAscii(host));
   }
   const name = path.split("/").at(-1) ?? path;
-  const prose = /\.(?:md|markdown|txt)$/i.test(path);
+  const reading = readingFor(path);
   const found = new Set<Signal>();
   let settings: ReadonlyArray<string> = [];
   if (body !== undefined && (path === SKILL_FILE || AGENT_SETTINGS.test(path))) {
@@ -476,12 +472,10 @@ const flagsOf = (
       settings = read.unknown;
     }
   }
-  if (body !== undefined && prose && (READ_COMMAND.test(body) || READ_BLOCK.test(body))) {
-    found.add("runs-alone");
-  }
   const revealed = body === undefined ? undefined : revealHidden(body);
   if (revealed?.hidden === true) found.add("hidden");
-  const lookalikes = revealed === undefined ? undefined : revealLookalikes(revealed.shown, prose);
+  const lookalikes = revealed === undefined ? undefined : revealLookalikes(revealed.shown, reading);
+  if (lookalikes?.runsAlone === true) found.add("runs-alone");
   if (lookalikes?.found === true) found.add("lookalike");
   if (lookalikes?.codeLetters === true) found.add("code-letters");
   if (lookalikes?.command === true) found.add("commands");
@@ -493,12 +487,6 @@ const flagsOf = (
     (body?.startsWith("#!") ?? false)
   ) {
     found.add("script");
-  }
-  if (
-    body !== undefined &&
-    [SHELL_BLOCK, PROMPT_LINE, BARE_BLOCK, INLINE_COMMAND].some((pattern) => pattern.test(body))
-  ) {
-    found.add("commands");
   }
   return {
     text: lookalikes?.shown ?? null,

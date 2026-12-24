@@ -210,7 +210,8 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
             [
               ["SKILL.md", ["grants", "commands"], ["docs.example.com"]],
               ["references/checklist.md", [], []],
-              ["scripts/fetch-schema.sh", ["script"], ["api.example.com"]],
+              // A script is code as a whole: its curl is a command.
+              ["scripts/fetch-schema.sh", ["script", "commands"], ["api.example.com"]],
             ],
           );
           assert.strictEqual(read.follows, "main");
@@ -615,9 +616,13 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
         const read = yield* github.preview("acme/twins");
         const file = (name: string) => read.files.find((entry) => entry.path === name)!;
         for (const index of disguised.keys()) {
-          for (const kind of ["block", "inline", "line"]) {
+          for (const kind of ["block", "inline"]) {
             const signals = file(`${kind}-${index}.md`).signals;
             assert.include(signals, "code-letters", `${kind} ${disguised[index]}`);
+          }
+          // A plain line of Markdown is prose: a word there mixing alphabets is said as such.
+          if (/[a-z]/.test(disguised[index]!)) {
+            assert.include(file(`line-${index}.md`).signals, "lookalike", disguised[index]);
           }
         }
         assert.notInclude(file("block-0.md").text ?? "", disguised[0]!);
@@ -645,6 +650,53 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
         // A huge header is refused before any reader sees it: read, it would outlast the test.
         const huge = yield* github.preview("acme/huge").pipe(Effect.flip);
         assert.strictEqual(huge._tag === "SkillGithubError" && huge.reason, "header-too-large");
+      }).pipe(Effect.provide(layerAt(home, state)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("reads code where a Markdown reader sees it, in every form CommonMark has", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-github-" });
+      // The same word, "сurl" with a Cyrillic с, in each kind of code.
+      const word = "\u0441url";
+      const forms: Record<string, string> = {
+        backticks: `\`\`\`\n${word} x\n\`\`\`\n`,
+        tildes: `~~~\n${word} x\n~~~\n`,
+        unclosed: `\`\`\`\n${word} x\n`,
+        indented: `Text.\n\n    ${word} x\n`,
+        pre: `<pre>\n${word} x\n</pre>\n`,
+        htmlCode: `Run <code>${word} x</code> now.\n`,
+        inline: `Run \`${word} x\` now.\n`,
+        doubleInline: `Run \`\` ${word} \`x\` \`\` now.\n`,
+      };
+      const files: Record<string, Entry> = {
+        "SKILL.md": { content: "---\nname: forms\ndescription: D.\n---\n" },
+        "signs.md": { content: "```\nⅫ ⓐ ！\n```\n" },
+        "drawing.md": { content: "```\n├── src 🚀\n└── test\n```\n" },
+        "prose.txt": { content: `Run ${word} x.\n` },
+        "big.md": { content: `${"[".repeat(400_000)}\nПривет\n` },
+      };
+      for (const [name, content] of Object.entries(forms)) files[`${name}.md`] = { content };
+      const state = {
+        downloads: 0,
+        limited: false,
+        repos: { "acme/forms": repoOf([{ sha: sha("a"), files }]) } as Record<string, Repo>,
+      };
+      yield* Effect.gen(function* () {
+        const github = yield* SkillGithub.SkillGithub;
+        const read = yield* github.preview("acme/forms");
+        const file = (name: string) => read.files.find((entry) => entry.path === name)!;
+        for (const name of Object.keys(forms)) {
+          assert.include(file(`${name}.md`).signals, "code-letters", name);
+          assert.notInclude(file(`${name}.md`).text ?? "", word, name);
+        }
+        // Signs that simplify into ASCII are unusual in code; a tree drawing and an emoji are not.
+        assert.deepStrictEqual(file("signs.md").signals, ["code-letters"]);
+        assert.deepStrictEqual(file("drawing.md").signals, []);
+        // A .txt is prose; a file too long to read is code as a whole, at once.
+        assert.notInclude(file("prose.txt").signals, "code-letters");
+        assert.include(file("big.md").signals, "code-letters");
       }).pipe(Effect.provide(layerAt(home, state)));
     }).pipe(Effect.scoped),
   );
