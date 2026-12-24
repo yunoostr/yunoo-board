@@ -36,11 +36,14 @@ const blockedPath = Effect.fn("protect.blockedPath")(function* (file: string) {
     : Option.some(real);
 });
 
-/** `head` reads the start of a file as the owner would, never more than its `#!` line needs. */
+/**
+ * `head` reads the start of a file as the owner would, never more than its `#!` line needs; a
+ * file it can't read is in the way.
+ */
 export const blockedFor = Effect.fn("protect.blockedFor")(function* (
   file: string,
   env: NodeJS.ProcessEnv,
-  head: (file: string) => Effect.Effect<string>,
+  head: (file: string) => Effect.Effect<Option.Option<string>>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const blocked = yield* blockedPath(file);
@@ -48,7 +51,9 @@ export const blockedFor = Effect.fn("protect.blockedFor")(function* (
   const real = yield* fs.realPath(file);
   if ((yield* fs.stat(real)).type !== "File") return Option.some(real);
   // `#!/usr/bin/env node` names a program found on the PATH; `#!/path/node` a file.
-  const start = yield* head(real);
+  const read = yield* head(real);
+  if (Option.isNone(read)) return Option.some(real);
+  const start = read.value;
   if (!start.startsWith("#!")) return Option.none<string>();
   const [interpreter, first] = start.slice(2).split("\n")[0]!.trim().split(/\s+/);
   const program =

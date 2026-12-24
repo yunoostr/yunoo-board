@@ -130,8 +130,10 @@ if [ "$mode" = plain ]; then
   # A rule from an earlier Yunoo is replaced; when a later step fails, it comes back as it was.
   printf '%s\n' "Defaults>yunoo-bots !requiretty, !use_pty" "owner ALL=(yunoo-bots) NOPASSWD: ALL" >/etc/sudoers.d/yunoo-protect
   cp /etc/sudoers.d/yunoo-protect /tmp/old-rule
+  temps=$(ls /tmp | grep -c '^tmp\.')
   sh /work/root.sh on owner >/dev/null 2>&1
   check "a failed replacement puts the earlier rule back" "[ $? -ne 0 ] && cmp -s /tmp/old-rule /etc/sudoers.d/yunoo-protect"
+  check "a failed replacement leaves no temporary file" "[ \"\$(ls /tmp | grep -c '^tmp\\.')\" -eq $temps ]"
   rm -f /usr/local/bin/loginctl && rmdir /run/systemd/system
   sh /work/root.sh on owner >/dev/null
   check "a later activation replaces the earlier rule" "grep -q closefrom_override /etc/sudoers.d/yunoo-protect"
@@ -144,7 +146,11 @@ fi
 
 # A run's files left without a process are deleted at the next stop, whichever server left them.
 su yunoo-bots -s /bin/sh -c "mkdir -p ~/.yunoo-runs/yunoo-bot-old-claude-1.scope ~/.yunoo-runs/yunoo-bot-new-claude-2.scope && touch -d '-5 minutes' ~/.yunoo-runs/yunoo-bot-old-claude-1.scope"
+launch yunoo-bot-live-claude-3.scope setsid
+su yunoo-bots -s /bin/sh -c "touch -d '-5 minutes' ~/.yunoo-runs/yunoo-bot-live-claude-3.scope"
 stop yunoo-bot-none-
+check "a stop keeps the files of a run still alive, however old" "[ -e /var/lib/yunoo-bots/.yunoo-runs/yunoo-bot-live-claude-3.scope/1 ]"
+stop yunoo-bot-live-
 check "a stop deletes files a run left behind" "[ ! -e /var/lib/yunoo-bots/.yunoo-runs/yunoo-bot-old-claude-1.scope ] && [ -e /var/lib/yunoo-bots/.yunoo-runs/yunoo-bot-new-claude-2.scope ]"
 
 # Off: every process of the account stops, its connections go, its other files stay.
@@ -165,15 +171,28 @@ check "off deletes nothing through the account's links" "[ -e /etc/trial-gh/gh/h
 check "off keeps the account's other files" "[ -e $home/keep ]"
 sh /work/root.sh on other >/tmp/other.out 2>&1
 check "another owner never gets those files" "[ $? -ne 0 ] && grep -q 'kept from owner' /tmp/other.out && ! id yunoo-bots >/dev/null 2>&1"
+# A home kept before owners were noted goes back to whoever turns protection on, and is noted.
+rm -f $home.owner
+sh /work/root.sh on owner >/dev/null
+check "a home kept without a note comes back, noted" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(cat $home.owner)\" = owner ]"
+sh /work/root.sh off owner >/dev/null
 sh /work/root.sh on owner >/dev/null
 check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bots ]"
+mv /usr/bin/flock /usr/bin/flock.away
 sh /work/root.sh off owner delete >/dev/null
+check "off goes without flock" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1"
+mv /usr/bin/flock.away /usr/bin/flock
 check "off with delete erases the account's files" "[ ! -e $home ] && [ ! -e $home.owner ]"
+# A home made again starts a new note, whatever an older one said.
+echo other >$home.owner
+sh /work/root.sh on owner >/dev/null
+check "a home made again is noted for its new owner" "[ \"\$(cat $home.owner)\" = owner ]"
+sh /work/root.sh off owner delete >/dev/null
 # An owner whose account was removed since: off still undoes the protection made for it.
 useradd -m gone && sh /work/root.sh on gone >/dev/null && userdel -r gone 2>/dev/null
 sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 52 || echo 42)
+expected=$([ "$mode" = plain ] && echo 57 || echo 46)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi
