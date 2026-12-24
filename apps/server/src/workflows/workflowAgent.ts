@@ -169,7 +169,7 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
       }
     });
     const result = yield* Effect.raceFirst(
-      resultOf(watch.quietMs).pipe(Effect.map(Option.some)),
+      resultOf(watch.quietMs).pipe(Effect.asSome),
       timeUp.pipe(Effect.as(Option.none<AgentResult>())),
     );
     if (Option.isSome(result)) return result.value;

@@ -34,6 +34,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
 import * as IssuesHandlers from "./handlers.ts";
 import { IssuesToolkit } from "./tools.ts";
+import { WorkflowCreations } from "../../../workflows/WorkflowForge.ts";
 
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
@@ -148,13 +149,36 @@ const projectLayer = Layer.mock(ProjectService.ProjectService)({
 const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (
   issues: ReadonlyArray<ThreadIssueLink> = [],
   issueLayer?: Layer.Layer<IssueService.IssueService>,
+  /** The caller's thread is a workflow's agent, and what workflows make is kept here. */
+  made?: Array<string>,
 ) {
   const links = yield* Ref.make<ReadonlyArray<ThreadIssueService.LinkThreadIssueInput>>([]);
   const layerDependencies = Layer.mergeAll(
     projectLayer,
     Layer.mock(Orchestrator.OrchestratorV2)({
-      getThreadShell: (id) => Effect.succeed(id === THREAD_ID ? makeThread(issues) : null),
+      getThreadShell: (id) =>
+        Effect.succeed(
+          id !== THREAD_ID
+            ? null
+            : made === undefined
+              ? makeThread(issues)
+              : {
+                  ...makeThread(issues),
+                  workflowRun: {
+                    environmentId: EnvironmentId.make("here"),
+                    runId: "run-1",
+                    workflow: "automation:a",
+                    step: "study",
+                  },
+                },
+        ),
     }),
+    made === undefined
+      ? Layer.empty
+      : Layer.succeed(
+          WorkflowCreations,
+          WorkflowCreations.of({ made: (url) => Effect.sync(() => void made.push(url)) }),
+        ),
     issueLayer ??
       Layer.mock(IssueService.IssueService)({
         detail: () => Effect.succeed(detail),
@@ -342,6 +366,30 @@ describe("issue toolkit handlers", () => {
       expect(unbound).toMatchObject({ _tag: "IssueOperationError", reason: "not-found" });
       expect(unbound.message).toContain("Use one of: ENG, OPS.");
       expect(yield* Ref.get(filedIn)).toEqual(["OPS", "ENG"]);
+    }),
+  );
+
+  it.effect("keeps an issue a workflow's agent opens, so it starts no automation", () =>
+    Effect.gen(function* () {
+      const made: Array<string> = [];
+      const issueLayer = Layer.mock(IssueService.IssueService)({
+        projectScope: (projectId) =>
+          Effect.succeed({
+            projectId,
+            tracker: GITHUB,
+            host: "github.com",
+            scope: "yunoostr/yunoo",
+          }),
+        create: () =>
+          Effect.succeed({
+            key: "8",
+            url: "https://github.com/yunoostr/Yunoo/issues/8",
+            displayKey: "#8",
+          }),
+      });
+      const harness = yield* makeHarness([], issueLayer, made);
+      yield* harness.call("create_issue", { title: "Found while triaging" });
+      expect(made).toEqual(["https://github.com/yunoostr/Yunoo/issues/8"]);
     }),
   );
 
