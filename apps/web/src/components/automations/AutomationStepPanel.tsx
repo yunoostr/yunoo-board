@@ -483,7 +483,9 @@ function TriggerFields(props: {
     <div className="flex flex-col gap-4">
       <Choice
         label={gt`What starts it`}
-        value={trigger?.type === "unsupported" ? undefined : trigger?.type}
+        value={
+          trigger?.type === "unsupported" || trigger?.type === "webhook" ? undefined : trigger?.type
+        }
         options={kinds}
         onChange={(type) => props.onChange(fresh(type))}
       />

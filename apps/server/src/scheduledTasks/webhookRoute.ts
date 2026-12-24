@@ -8,6 +8,7 @@ import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
+import * as AutomationHooks from "../automations/AutomationHooks.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -35,6 +36,8 @@ export const layer = HttpApiBuilder.group(
     const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
     const workflows = yield* Workflows.Workflows;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    // Absent in tests of the other hooks: an automation's address is then unknown.
+    const automationHooks = yield* Effect.serviceOption(AutomationHooks.AutomationHooks);
     /**
      * The endpoint is raw so the signature is checked over the exact body
      * bytes; the service checks the token and signature.
@@ -117,6 +120,43 @@ export const layer = HttpApiBuilder.group(
         return Option.isNone(started.success)
           ? json(404, { error: "hook_not_found" }, "not_found")
           : json(202, { runId: started.success.value.runId }, "accepted");
+      }
+      if (params.hookId.startsWith(AutomationHooks.HOOK_PREFIX)) {
+        const count = (outcome: string) =>
+          Metrics.increment(Metrics.webhookDeliveriesTotal, { outcome });
+        if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
+          yield* count("blocked_by_policy");
+          return json(403, { error: "blocked_by_policy" }, "blocked_by_policy");
+        }
+        // Answered only once the run is stored, so a sender that hears nothing may send again.
+        const outcome = Option.isNone(automationHooks)
+          ? "not_found"
+          : yield* automationHooks.value.deliver({
+              hookId: params.hookId,
+              token: params.token,
+              method: request.method,
+              query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
+              headers,
+              body: body.value,
+              bodyText: new TextDecoder().decode(body.value),
+            });
+        yield* count(outcome);
+        switch (outcome) {
+          case "accepted":
+          case "duplicate":
+            return json(202, { status: outcome }, outcome);
+          case "not_found":
+            return json(404, { error: "hook_not_found" }, outcome);
+          case "rejected_signature":
+            return json(401, { error: "invalid_signature" }, outcome);
+          case "disabled":
+            return json(409, { error: "hook_disabled" }, outcome);
+          case "rate_limited":
+          case "queue_full":
+            return json(429, { error: outcome }, outcome, { "retry-after": "60" });
+          case "error":
+            return json(503, { error: "try_again" }, outcome, { "retry-after": "60" });
+        }
       }
       const result = yield* scheduledTasks
         .triggerWebhook({

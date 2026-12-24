@@ -158,6 +158,7 @@ import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
+import * as AutomationHooks from "./automations/AutomationHooks.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
@@ -1960,6 +1961,7 @@ export const layerWsRpc = (
       const pushDevices = yield* PushDevices.PushDevices;
       const automations = yield* Automations.Automations;
       const automationRuns = yield* AutomationRuns.AutomationRuns;
+      const automationHooks = yield* AutomationHooks.AutomationHooks;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
@@ -3155,6 +3157,12 @@ export const layerWsRpc = (
         [WS_METHODS.automationsAnswer]: (input) =>
           Effect.flatMap(caller, (by) => automationRuns.answer(input, by)),
         [WS_METHODS.automationsInboxDone]: (input) => automationRuns.inboxDone(input),
+        [WS_METHODS.automationsEvents]: (input) => automationRuns.events(input),
+        [WS_METHODS.automationsHook]: (input) => automationHooks.address(input),
+        [WS_METHODS.automationsRotateHook]: (input) => automationHooks.rotate(input),
+        [WS_METHODS.automationsSetHookKey]: (input) => automationHooks.setKey(input),
+        [WS_METHODS.automationsWaitForCall]: (input) => automationHooks.waitForCall(input),
+        [WS_METHODS.automationsKeepExample]: (input) => automationHooks.keepExample(input),
         [WS_METHODS.botsList]: (_input) => bots.list,
         [WS_METHODS.botsGet]: (input) => bots.get(input.id),
         [WS_METHODS.botsOpenMainThread]: (input) =>

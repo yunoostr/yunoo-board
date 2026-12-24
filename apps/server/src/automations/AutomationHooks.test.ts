@@ -1,0 +1,809 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Node's HMAC is an independent oracle for the Effect implementation.
+import * as NodeCrypto from "node:crypto";
+
+import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import {
+  type AutomationCall,
+  type AutomationGraph,
+  type AutomationId,
+  AutomationId as AutomationIds,
+  EnvironmentHttpApi,
+  type ManagedPolicyDocument,
+} from "@yunoo/contracts";
+import { assert, describe, it } from "@effect/vitest";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Etag from "effect/http/Etag";
+import * as HttpPlatform from "effect/http/HttpPlatform";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
+import { TestClock } from "effect/testing";
+
+import { runMigrations } from "../persistence/Migrations.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as WebhookRoute from "../scheduledTasks/webhookRoute.ts";
+import { withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
+import * as Workflows from "../workflows/Workflows.ts";
+import * as AutomationHooks from "./AutomationHooks.ts";
+import * as AutomationInbox from "./AutomationInbox.ts";
+import * as AutomationRuns from "./AutomationRuns.ts";
+import * as Automations from "./Automations.ts";
+import { fakeTracker } from "./testing/fakeTracker.ts";
+
+const FORBIDS_WEBHOOKS: ManagedPolicyDocument = {
+  schemaVersion: 1,
+  organization: "Acme",
+  limits: { webhookTasks: false },
+};
+const KEY = "signing/key+of the=owner";
+
+/** One database, and as many servers started on it as a test restarts. */
+const setup = Effect.fnUntraced(function* () {
+  const started: Array<{ readonly key: string; readonly call: AutomationCall }> = [];
+  /** What the next starts do before one goes through. */
+  const next: Array<"notReady" | "fails" | "startsThenFails"> = [];
+  const database = yield* Layer.build(SqlitePersistence.layerMemory);
+  const sql = Context.get(database, SqlClient.SqlClient);
+  yield* runMigrations().pipe(Effect.provideContext(database));
+  const server = (
+    options: { readonly on?: boolean; readonly policy?: ManagedPolicyDocument } = {},
+  ) =>
+    AutomationHooks.layer.pipe(
+      Layer.provideMerge(AutomationRuns.layerTest),
+      Layer.provide(ManagedPolicy.layerTest(options.policy)),
+      Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
+      Layer.provide(
+        Layer.mock(Workflows.Workflows)({
+          start: (workflow, input, start) =>
+            Effect.gen(function* () {
+              const fate = next.shift();
+              if (fate === "notReady") {
+                return yield* new Workflows.WorkflowNotRegisteredError({ workflow });
+              }
+              if (fate === "fails") return yield* Effect.die(new Error("The engine stopped."));
+              const at = DateTime.formatIso(yield* DateTime.now);
+              const made = yield* sql`
+                INSERT INTO workflow_runs (
+                  run_id, workflow, version, engine_tag, idempotency_key, title, status,
+                  started_at, updated_at, ended_at
+                ) VALUES (
+                  ${start.idempotencyKey}, ${workflow}, ${start.version ?? 1}, 'tag',
+                  ${start.idempotencyKey}, ${start.idempotencyKey}, 'succeeded', ${at}, ${at}, ${at}
+                ) ON CONFLICT DO NOTHING RETURNING run_id
+              `.pipe(Effect.orDie);
+              if (made.length > 0) {
+                const { trigger } = input as { readonly trigger: AutomationCall };
+                started.push({ key: start.idempotencyKey, call: trigger });
+              }
+              if (fate === "startsThenFails") {
+                return yield* Effect.die(new Error("The server stopped."));
+              }
+              return { runId: start.idempotencyKey };
+            }),
+        }),
+      ),
+      Layer.provide(
+        Layer.mock(WorkflowDefinitions)({
+          read: Effect.succeed({
+            directory: "",
+            single: false,
+            files: [],
+            problems: [],
+            revision: 0,
+            problem: null,
+          }),
+        }),
+      ),
+      Layer.provide(Layer.succeed(WorkflowForge, fakeTracker().service)),
+      Layer.provideMerge(ServerSettings.layerTest({ automationsEnabled: options.on ?? true })),
+      Layer.provide(PlatformNodeCrypto.layer),
+      Layer.provideMerge(Layer.succeedContext(database)),
+    );
+  yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-24T09:00:00.000Z")));
+  return { started, next, sql, server };
+});
+
+type Trigger = Partial<Extract<AutomationGraph["trigger"], { readonly type: "webhook" }>>;
+
+const graphOn = (trigger: Trigger, graph: Partial<AutomationGraph> = {}): AutomationGraph => ({
+  trigger: { type: "webhook", ...trigger },
+  steps: [{ id: "tell", title: "", type: "notify", message: [{ text: "Bonjour" }] }],
+  links: [{ from: "trigger", to: "tell" }],
+  ...graph,
+});
+
+/** An automation on a call, published and turned on, with its key when it checks signatures. */
+const live = Effect.fnUntraced(function* (trigger: Trigger = {}, graph?: Partial<AutomationGraph>) {
+  const automations = yield* Automations.Automations;
+  const runs = yield* AutomationRuns.AutomationRuns;
+  const hooks = yield* AutomationHooks.AutomationHooks;
+  const { id } = yield* automations.create({ name: "Appel", graph: graphOn(trigger, graph) });
+  if (trigger.verifySignature === true) yield* hooks.setKey({ id, key: KEY });
+  yield* runs.publish({ id, baseVersion: null, revision: 0 }, false);
+  yield* runs.setEnabled({ id, enabled: true });
+  return id;
+});
+
+interface Sent {
+  readonly path?: string;
+  readonly headers?: Record<string, string>;
+  readonly query?: string;
+  readonly body?: string;
+}
+
+const send = Effect.fnUntraced(function* (id: AutomationId, sent: Sent = {}) {
+  const hooks = yield* AutomationHooks.AutomationHooks;
+  const [hookId = "", token = ""] = (sent.path ?? (yield* hooks.address({ id })).path)
+    .replace("/api/hooks/", "")
+    .split("/");
+  const bodyText = sent.body ?? '{"hello":"world"}';
+  return yield* hooks.deliver({
+    hookId,
+    token,
+    method: "POST",
+    query: sent.query ?? "",
+    headers: { "content-type": "application/json", ...sent.headers },
+    body: new TextEncoder().encode(bodyText),
+    bodyText,
+  });
+});
+
+const signed = (body: string, key = KEY) => ({
+  "x-hub-signature-256": `sha256=${NodeCrypto.createHmac("sha256", key).update(body).digest("hex")}`,
+});
+
+const history = Effect.fnUntraced(function* (id: AutomationId) {
+  const runs = yield* AutomationRuns.AutomationRuns;
+  return (yield* runs.events({ id })).events.map(({ kind, count }) => ({ kind, count }));
+});
+
+/** A screen that waits for a call: once this returns, it listens. */
+const listen = Effect.fnUntraced(function* (id: AutomationId) {
+  const hooks = yield* AutomationHooks.AutomationHooks;
+  const ready = yield* Deferred.make<void>();
+  const screen = yield* Effect.forkChild(
+    hooks.waitForCall({ id }).pipe(
+      Stream.tap(() => Deferred.succeed(ready, undefined)),
+      Stream.runCollect,
+    ),
+  );
+  yield* Deferred.await(ready);
+  return screen;
+});
+
+const heard = Effect.fnUntraced(function* (screen: Effect.Success<ReturnType<typeof listen>>) {
+  const last = (yield* Fiber.join(screen)).at(-1);
+  if (last?.kind !== "received") return last?.kind;
+  const { signature, outcome, callId } = last;
+  return { signature, outcome, kept: callId !== undefined };
+});
+
+/** Changes the draft of a published automation, and nothing of what is published. */
+const redraft = Effect.fnUntraced(function* (id: AutomationId, trigger: Trigger) {
+  const automations = yield* Automations.Automations;
+  const { draft } = yield* automations.find({ id });
+  yield* automations.updateDraft({ id, graph: graphOn(trigger), revision: draft.revision });
+});
+
+describe("AutomationHooks", () => {
+  it.effect("starts a run on what a call says, with its secrets nowhere but in their table", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        const { path, hasKey } = yield* hooks.address({ id });
+        assert.isTrue(hasKey);
+        const token = path.split("/").at(-1) ?? "";
+        const body = JSON.stringify({
+          action: "ping",
+          hook: { config: { url: `https://yunoo.test${path}` } },
+          note: KEY,
+        });
+        const headers = {
+          ...signed(body),
+          authorization: "Bearer of-the-caller",
+          cookie: "session=of-the-caller",
+          "x-api-key": "of-the-caller",
+          "x-github-event": "ping",
+          "x-github-delivery": "delivery-1",
+          referer: `https://yunoo.test${path}`,
+        };
+        const query = `ref=main&access_token=of-the-caller&again=${token}`;
+        assert.strictEqual(yield* send(id, { headers, query, body }), "accepted");
+        assert.deepStrictEqual(
+          started.map(({ call }) => call),
+          [
+            {
+              receivedAt: "2026-12-24T09:00:00.000Z",
+              method: "POST",
+              query: { ref: "main", access_token: "[redacted]", again: "[withheld]" },
+              headers: {
+                "content-type": "application/json",
+                "x-github-event": "ping",
+                "x-github-delivery": "delivery-1",
+                referer: `https://yunoo.test/api/hooks/auto-${id}/[withheld]`,
+              },
+              body: {
+                action: "ping",
+                hook: { config: { url: `https://yunoo.test/api/hooks/auto-${id}/[withheld]` } },
+                note: "[withheld]",
+              },
+            },
+          ],
+        );
+        yield* send(id, { headers: { ...headers, ...signed(body, "another") }, body });
+        yield* send(id, { headers, query, body });
+        const tables = yield* sql<{ readonly name: string }>`
+          SELECT name FROM sqlite_master WHERE type = 'table' AND name <> 'automation_hooks'
+        `;
+        for (const { name } of tables) {
+          const rows = JSON.stringify(yield* sql`SELECT * FROM ${sql(name)}`);
+          for (const secret of [token, KEY, "of-the-caller"]) assert.notInclude(rows, secret, name);
+        }
+        const refused = yield* Effect.flip(hooks.setKey({ id, key: null }));
+        for (const secret of [token, KEY]) assert.notInclude(JSON.stringify(refused), secret);
+        assert.strictEqual(
+          withoutWebhookUrlToken(`see ${path}`),
+          `see /api/hooks/auto-${id}/[withheld]`,
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("keeps the key out of a call that writes it another way", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* live({ verifySignature: true });
+        const form = { "content-type": "application/x-www-form-urlencoded" };
+        const escaped = KEY.replaceAll("/", "\\/");
+        const encoded = encodeURIComponent(KEY);
+        const letters = Array.from(
+          KEY,
+          (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+        ).join("");
+        const calls: ReadonlyArray<readonly [Sent, Pick<AutomationCall, "query" | "body">]> = [
+          [
+            { body: `{"note":"${escaped}","${escaped}":["${letters}"]}` },
+            { query: {}, body: { note: "[withheld]", "[withheld]": ["[withheld]"] } },
+          ],
+          [
+            { headers: form, body: `note=${encoded}&${encoded}=1` },
+            { query: {}, body: { note: "[withheld]", "[withheld]": "1" } },
+          ],
+          [
+            { headers: form, body: `payload=${encodeURIComponent(`{"note":"${escaped}"}`)}` },
+            { query: {}, body: { payload: '{"note":"[withheld]"}' } },
+          ],
+          [
+            { query: `note=${encoded}&${encoded}=1`, body: "{}" },
+            { query: { note: "[withheld]", "[withheld]": "1" }, body: {} },
+          ],
+          [
+            { headers: { "content-type": "text/plain" }, body: `see ${encoded} or ${escaped}` },
+            { query: {}, body: "see [withheld] or [withheld]" },
+          ],
+        ];
+        for (const [sent] of calls) {
+          const headers = { ...sent.headers, ...signed(sent.body ?? "") };
+          assert.strictEqual(yield* send(id, { ...sent, headers }), "accepted");
+        }
+        assert.deepStrictEqual(
+          started.map(({ call: { query, body } }) => ({ query, body })),
+          calls.map(([, expected]) => expected),
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("reads a form, a text and JSON nested without end", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* live();
+        const form = { "content-type": "application/x-www-form-urlencoded" };
+        yield* send(id, { headers: form, body: "state=open&name=Fix+it" });
+        yield* send(id, { headers: { "content-type": "text/plain" }, body: "hello" });
+        const endless = "[".repeat(200_000) + "]".repeat(200_000);
+        yield* send(id, { body: endless });
+        assert.deepStrictEqual(
+          started.map(({ call }) => call.body),
+          [{ state: "open", name: "Fix it" }, "hello", endless],
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("refuses a call signed wrong, or not at all, and says so once in the history", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* live({ verifySignature: true });
+        const body = '{"action":"opened"}';
+        assert.strictEqual(yield* send(id, { body }), "rejected_signature");
+        assert.strictEqual(
+          yield* send(id, { body, headers: signed(body, "another") }),
+          "rejected_signature",
+        );
+        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 2 }]);
+        // Should its key be gone all the same, nothing passes, a signature with no key included.
+        yield* sql`UPDATE automation_hooks SET signing_key = NULL`;
+        assert.strictEqual(
+          yield* send(id, { body, headers: signed(body, "") }),
+          "rejected_signature",
+        );
+        assert.lengthOf(started, 0);
+        // A signature its service puts in a header of its own.
+        const custom = yield* live({
+          verifySignature: true,
+          signature: { header: "X-Seal", encoding: "base64" },
+        });
+        const seal = NodeCrypto.createHmac("sha256", KEY).update(body).digest("base64");
+        assert.strictEqual(yield* send(custom, { body, headers: { "x-seal": seal } }), "accepted");
+        assert.notProperty(started[0]?.call.headers, "x-seal");
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("wants a key before it checks signatures, and keeps it while it does", () =>
+    Effect.gen(function* () {
+      const { server, sql } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const codes = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
+          Effect.map(Effect.flip(effect), (error) =>
+            "problems" in error ? JSON.stringify(error.problems) : error._tag,
+          );
+        const graph = graphOn({ verifySignature: true });
+        const { id } = yield* automations.create({ name: "Appel", graph });
+        const publish = runs.publish({ id, baseVersion: null, revision: 0 }, false);
+        assert.include(yield* codes(publish), '"code":"missingKey","step":"trigger"');
+        yield* hooks.setKey({ id, key: KEY });
+        yield* publish;
+        assert.include(yield* codes(hooks.setKey({ id, key: null })), "missingKey");
+        yield* sql`UPDATE automation_hooks SET signing_key = NULL`;
+        assert.include(yield* codes(runs.setEnabled({ id, enabled: true })), "missingKey");
+        assert.isFalse((yield* automations.find({ id })).enabled);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("tells a stranger the same of an address unknown, wrong, old, deleted or off", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      const [id, path] = yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const gone = yield* live();
+        const { path: goneTo } = yield* hooks.address({ id: gone });
+        yield* runs.delete({ id: gone });
+        assert.strictEqual(yield* send(gone, { path: goneTo }), "not_found");
+        const id = yield* live();
+        const { path: old } = yield* hooks.address({ id });
+        const { path } = yield* hooks.rotate({ id });
+        for (const each of [old, `/api/hooks/auto-${id}/wrong`, "/api/hooks/auto-none/wrong"]) {
+          assert.strictEqual(yield* send(id, { path: each }), "not_found");
+        }
+        assert.lengthOf(started, 0);
+        assert.deepStrictEqual(yield* history(id), []);
+        assert.strictEqual(yield* send(id, { path }), "accepted");
+        return [id, path] as const;
+      }).pipe(Effect.provide(server()));
+      yield* Effect.gen(function* () {
+        assert.strictEqual(yield* send(id, { path }), "not_found");
+      }).pipe(Effect.provide(server({ on: false })));
+      assert.lengthOf(started, 1);
+    }),
+  );
+
+  it.effect("starts nothing while paused or never turned on", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const draft = yield* automations.create({ name: "Brouillon", graph: graphOn({}) });
+        assert.strictEqual(yield* send(draft.id), "disabled");
+        const id = yield* live();
+        yield* runs.setEnabled({ id, enabled: false });
+        assert.strictEqual(yield* send(id), "disabled");
+        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 1 }]);
+        assert.lengthOf(started, 0);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("is not published or turned on where an organization forbids webhooks", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      const id = yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const made = yield* live();
+        yield* runs.setEnabled({ id: made, enabled: false });
+        return made;
+      }).pipe(Effect.provide(server()));
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const publish = runs.publish({ id, baseVersion: 1, revision: 0 }, false);
+        for (const each of [publish, runs.setEnabled({ id, enabled: true })]) {
+          assert.include(JSON.stringify(yield* Effect.flip(each)), "blockedByPolicy");
+        }
+      }).pipe(Effect.provide(server({ policy: FORBIDS_WEBHOOKS })));
+    }),
+  );
+
+  it.effect("starts once for a call sent twice, at once or after a restart", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      const named = { headers: { "x-github-delivery": "delivery-1" } };
+      const id = yield* Effect.gen(function* () {
+        const made = yield* live();
+        const answers = yield* Effect.all([send(made, named), send(made, named)], {
+          concurrency: "unbounded",
+        });
+        assert.sameMembers(answers, ["accepted", "duplicate"]);
+        return made;
+      }).pipe(Effect.provide(server()));
+      yield* Effect.gen(function* () {
+        yield* TestClock.adjust("6 days");
+        assert.strictEqual(yield* send(id, named), "duplicate");
+        assert.lengthOf(started, 1);
+        assert.deepStrictEqual(yield* history(id), [
+          { kind: "duplicate", count: 1 },
+          { kind: "duplicate", count: 1 },
+        ]);
+        // Another delivery that says the same is another call.
+        assert.strictEqual(
+          yield* send(id, { headers: { "x-github-delivery": "delivery-2" } }),
+          "accepted",
+        );
+        const stripe = (event: string, time: number) => ({
+          headers: { "stripe-signature": `t=${time},v1=00` },
+          body: JSON.stringify({ id: event, sent: time }),
+        });
+        assert.strictEqual(yield* send(id, stripe("evt_1", 1)), "accepted");
+        assert.strictEqual(yield* send(id, stripe("evt_1", 2)), "duplicate");
+        assert.strictEqual(yield* send(id, stripe("evt_2", 2)), "accepted");
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("takes the same words within two minutes as one call when it has no id", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* live();
+        assert.strictEqual(yield* send(id), "accepted");
+        assert.strictEqual(yield* send(id, { query: "button=2" }), "accepted");
+        yield* TestClock.adjust("119 seconds");
+        assert.strictEqual(yield* send(id), "duplicate");
+        yield* TestClock.adjust("2 seconds");
+        assert.strictEqual(yield* send(id), "accepted");
+        assert.lengthOf(started, 3);
+        const all = yield* live({ ignoreDuplicates: false });
+        const named = { headers: { "webhook-id": "msg-1" } };
+        assert.strictEqual(yield* send(all, named), "accepted");
+        assert.strictEqual(yield* send(all, named), "accepted");
+        assert.lengthOf(started, 5);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("lets a call through when it is sent again after a start that did not happen", () =>
+    Effect.gen(function* () {
+      const { next, server, sql, started } = yield* setup();
+      const call = (name: string) => ({ headers: { "idempotency-key": name } });
+      yield* Effect.gen(function* () {
+        const id = yield* live({}, { whileRunning: "queue" });
+        next.push("fails");
+        assert.strictEqual(yield* send(id, call("a")), "error");
+        assert.strictEqual(yield* send(id, call("a")), "accepted");
+
+        next.push(...Array.from({ length: 13 }, () => "notReady" as const));
+        const waiting = yield* Effect.forkChild(send(id, call("b")));
+        yield* TestClock.adjust("5 seconds");
+        assert.strictEqual(yield* Fiber.join(waiting), "error");
+        // Ready a moment later, it takes the call without its sender noticing.
+        next.push("notReady", "notReady");
+        const soon = yield* Effect.forkChild(send(id, call("b")));
+        yield* TestClock.adjust("1 second");
+        assert.strictEqual(yield* Fiber.join(soon), "accepted");
+
+        yield* sql`
+          INSERT INTO workflow_runs (
+            run_id, workflow, version, engine_tag, idempotency_key, title, status,
+            started_at, updated_at
+          )
+          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 21)
+          SELECT 'held-' || i, ${Automations.workflowName(id)}, 1, 'tag', 'held-' || i, 'held',
+            'waiting', '2026-12-24T09:00:00.000Z', '2026-12-24T09:00:00.000Z' FROM n
+        `;
+        assert.strictEqual(yield* send(id, call("c")), "queue_full");
+        yield* sql`DELETE FROM workflow_runs WHERE status = 'waiting'`;
+        assert.strictEqual(yield* send(id, call("c")), "accepted");
+        assert.lengthOf(started, 3);
+
+        // Stopped once the run was stored, before it was noted: sent again, it starts no other.
+        next.push("startsThenFails");
+        assert.strictEqual(yield* send(id, call("d")), "error");
+        assert.lengthOf(started, 4);
+      }).pipe(Effect.provide(server()));
+      yield* Effect.gen(function* () {
+        const [{ id } = { id: AutomationIds.make("") }] = (yield* (yield* Automations.Automations)
+          .list).automations;
+        assert.strictEqual(yield* send(id, call("d")), "duplicate");
+        assert.lengthOf(started, 4);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("takes sixty calls a minute, and a flood fills neither the history nor hides it", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live({ ignoreDuplicates: false });
+        const calls = (count: number, sent?: Sent) =>
+          Effect.forEach(Array.from({ length: count }), () => send(id, sent));
+        assert.deepStrictEqual(new Set(yield* calls(60)), new Set(["accepted"]));
+        assert.deepStrictEqual(yield* calls(3), ["rate_limited", "rate_limited", "rate_limited"]);
+        assert.lengthOf(started, 60);
+        assert.deepStrictEqual(yield* history(id), [{ kind: "refused", count: 1 }]);
+        yield* TestClock.adjust("61 seconds");
+        assert.strictEqual(yield* send(id), "accepted");
+
+        yield* sql`
+          INSERT INTO automation_events (automation_id, kind, reason, first_at, last_at, count)
+          VALUES (${id}, 'cancelled', 'Paused', '2026-12-24T09:00:00.000Z',
+            '2026-12-24T09:00:00.000Z', 1)
+        `;
+        for (let hour = 0; hour < 60; hour++) {
+          yield* TestClock.adjust("61 minutes");
+          yield* runs.noteCall(id, "refused", "The signature of the call is missing or wrong.");
+        }
+        const kept = yield* history(id);
+        assert.lengthOf(kept, 51);
+        assert.deepInclude(kept, { kind: "cancelled", count: 1 });
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("pauses an automation with a bot that calls start too often, and keeps the call", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const id = yield* live();
+        // A bot step asks for a bot this server knows, which is not what this is about.
+        const bot = { id: "tell", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Trie" }] };
+        yield* sql`
+          UPDATE automation_versions SET graph_json = json_set(graph_json, '$.steps',
+            json(${JSON.stringify([bot])}))
+        `;
+        for (let count = 0; count < 21; count++) {
+          assert.strictEqual(yield* send(id, { body: `{"n":${count}}` }), "accepted");
+        }
+        assert.lengthOf(started, 20);
+        assert.isFalse((yield* automations.find({ id })).enabled);
+        assert.strictEqual(yield* send(id), "disabled");
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const paused = (yield* runs.events({ id })).events.find(({ kind }) => kind === "cancelled");
+        assert.include(paused?.reason, "Calls that come meanwhile are refused.");
+        assert.notInclude(paused?.reason, "What comes meanwhile waits");
+        yield* TestClock.adjust("1 second");
+        yield* runs.setEnabled({ id, enabled: true, held: "start" });
+        assert.deepStrictEqual(started.at(-1)?.call.body, { n: 20 });
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("shows a call to every screen that waits on a draft, and keeps it as the example", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const { id } = yield* automations.create({
+          name: "Brouillon",
+          graph: graphOn({ verifySignature: true }),
+        });
+        yield* hooks.setKey({ id, key: KEY });
+        const { path } = yield* hooks.address({ id });
+        const screens = [yield* listen(id), yield* listen(id)];
+        const body = JSON.stringify({ title: "Bug", url: path, note: KEY });
+        // One call answers the wait: the one that comes with it finds nobody.
+        const sent = send(id, { body, headers: signed(body) });
+        const answers = yield* Effect.all([sent, sent], { concurrency: "unbounded" });
+        assert.sameMembers(answers, ["accepted", "disabled"]);
+        const [first, second] = yield* Effect.forEach(screens, (screen) => Fiber.join(screen));
+        assert.deepStrictEqual(first, second);
+        const [waits, received] = first ?? [];
+        assert.deepStrictEqual(waits, { kind: "waiting", until: "2026-12-24T09:02:00.000Z" });
+        if (received?.kind !== "received") return assert.fail("No call was shown.");
+        const { call, callId = "", signature, outcome } = received;
+        assert.deepStrictEqual([signature, outcome], ["verified", "shown"]);
+        const title = { title: "Bug", url: `/api/hooks/auto-${id}/[withheld]`, note: "[withheld]" };
+        assert.deepStrictEqual(call.body, title);
+        assert.deepStrictEqual(call.headers, { "content-type": "application/json" });
+        assert.lengthOf(started, 0);
+        assert.deepStrictEqual((yield* runs.examples({ id })).results, {});
+        const another = yield* Effect.flip(hooks.keepExample({ id, callId: "another" }));
+        assert.strictEqual(another._tag, "AutomationRunError");
+        yield* hooks.keepExample({ id, callId });
+        assert.deepStrictEqual((yield* runs.examples({ id })).results, { trigger: { ...call } });
+        const [row] = yield* sql<{ readonly example: string }>`
+          SELECT example_json AS example FROM automation_hooks
+        `;
+        for (const secret of [KEY, path, signed(body)["x-hub-signature-256"]]) {
+          assert.notInclude(row?.example, secret);
+        }
+        yield* runs.publish({ id, baseVersion: null, revision: 0 }, false);
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.runNow({ id }, "test");
+        assert.deepStrictEqual(
+          started.map((run) => run.call),
+          [call],
+        );
+        yield* TestClock.adjust("16 minutes");
+        assert.strictEqual(
+          (yield* Effect.flip(hooks.keepExample({ id, callId })))._tag,
+          "AutomationRunError",
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("stops listening when its screen closes, and after two minutes", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const { id } = yield* automations.create({ name: "Brouillon", graph: graphOn({}) });
+        yield* Fiber.interrupt(yield* listen(id));
+        assert.strictEqual(yield* send(id), "disabled");
+        const screen = yield* listen(id);
+        yield* TestClock.adjust("2 minutes");
+        assert.strictEqual(yield* heard(screen), "ended");
+        assert.strictEqual(yield* send(id), "disabled");
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("starts an active automation on the call a screen waits for, and no paused one", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live();
+        const active = yield* listen(id);
+        assert.strictEqual(yield* send(id), "accepted");
+        const unsigned = { signature: "notChecked", kept: true } as const;
+        assert.deepStrictEqual(yield* heard(active), { ...unsigned, outcome: "started" });
+        assert.lengthOf(started, 1);
+        const again = yield* listen(id);
+        assert.strictEqual(yield* send(id), "duplicate");
+        assert.deepStrictEqual(yield* heard(again), { ...unsigned, outcome: "duplicate" });
+        yield* runs.setEnabled({ id, enabled: false });
+        const paused = yield* listen(id);
+        assert.strictEqual(yield* send(id, { body: "{}" }), "accepted");
+        assert.deepStrictEqual(yield* heard(paused), { ...unsigned, outcome: "shown" });
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("starts by the published signature settings, and shows what the draft's say", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const open = yield* live();
+        yield* hooks.setKey({ id: open, key: KEY });
+        yield* redraft(open, { verifySignature: true });
+        const strictDraft = yield* listen(open);
+        assert.strictEqual(yield* send(open), "accepted");
+        assert.deepStrictEqual(yield* heard(strictDraft), {
+          signature: "invalid",
+          outcome: "started",
+          kept: false,
+        });
+        assert.lengthOf(started, 1);
+        const strict = yield* live({ verifySignature: true });
+        yield* redraft(strict, {});
+        const openDraft = yield* listen(strict);
+        assert.strictEqual(yield* send(strict), "rejected_signature");
+        assert.deepStrictEqual(yield* heard(openDraft), {
+          signature: "notChecked",
+          outcome: "refused",
+          kept: true,
+        });
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.live("answers over HTTP with no word of why an address is unknown", () =>
+    Effect.gen(function* () {
+      const received: Array<AutomationHooks.HookRequest> = [];
+      const handlerFor = (policy?: ManagedPolicyDocument) =>
+        HttpRouter.toWebHandler(
+          HttpApiBuilder.layer(
+            HttpApi.make("environment").add(EnvironmentHttpApi.groups.webhooks),
+          ).pipe(
+            Layer.provide(WebhookRoute.layer),
+            Layer.provide([
+              Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+              Layer.mock(Workflows.Workflows)({}),
+              Layer.mock(AutomationHooks.AutomationHooks)({
+                deliver: (request) =>
+                  Effect.sync(() => {
+                    received.push(request);
+                    return request.token as AutomationHooks.HookAnswer;
+                  }),
+              }),
+              ManagedPolicy.layerTest(policy),
+            ]),
+            Layer.provide(
+              HttpPlatform.layer.pipe(
+                Layer.provideMerge(NodeServices.layer),
+                Layer.provideMerge(Etag.layerWeak),
+              ),
+            ),
+          ),
+          { disableLogger: true },
+        );
+      const open = handlerFor();
+      const call = (handler: typeof open.handler, answer: string) =>
+        Effect.promise(async () => {
+          const response = await handler(
+            new Request(`http://env.local/api/hooks/auto-1/${answer}?a=1`, {
+              method: "POST",
+              body: "hello",
+              headers: { cookie: "yunoo_session=secret" },
+            }),
+          );
+          return [response.status, await response.json()];
+        });
+      const expected: Record<AutomationHooks.HookAnswer, readonly [number, object]> = {
+        accepted: [202, { status: "accepted" }],
+        duplicate: [202, { status: "duplicate" }],
+        not_found: [404, { error: "hook_not_found" }],
+        rejected_signature: [401, { error: "invalid_signature" }],
+        disabled: [409, { error: "hook_disabled" }],
+        rate_limited: [429, { error: "rate_limited" }],
+        queue_full: [429, { error: "queue_full" }],
+        error: [503, { error: "try_again" }],
+      };
+      for (const [answer, response] of Object.entries(expected)) {
+        assert.deepStrictEqual(yield* call(open.handler, answer), [...response]);
+      }
+      assert.include(received[0], { hookId: "auto-1", query: "a=1", bodyText: "hello" });
+      assert.notProperty(received[0]?.headers, "cookie");
+      const calls = received.length;
+      const managed = handlerFor(FORBIDS_WEBHOOKS);
+      assert.deepStrictEqual(yield* call(managed.handler, "accepted"), [
+        403,
+        { error: "blocked_by_policy" },
+      ]);
+      assert.lengthOf(received, calls);
+      yield* Effect.promise(() => Promise.all([open.dispose(), managed.dispose()]));
+    }),
+  );
+});

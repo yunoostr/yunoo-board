@@ -2,9 +2,13 @@ import {
   BotId,
   type Automation,
   type AutomationAnswerInput,
+  AutomationCall,
   AutomationAnswerClosedError,
   type AutomationDeleteInput,
   type AutomationDeleteResult,
+  type AutomationEvent,
+  type AutomationEventsInput,
+  type AutomationEventsResult,
   AutomationGraphError,
   type AutomationGraph,
   AutomationTrigger,
@@ -25,6 +29,7 @@ import {
   type AutomationSetEnabledInput,
   AutomationsDisabledError,
   AutomationStorageError,
+  managedPolicyDeniedMessage,
   whileRunningOf,
   ThreadId,
 } from "@yunoo/contracts";
@@ -59,9 +64,25 @@ import * as Automations from "./Automations.ts";
 import { itemAt, kindOf, suits, tryGraph, tryItems } from "./automationTry.ts";
 import { filterMismatch } from "./automationWorkflow.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { isProjectPath } from "../workflows/WorkflowAgents.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
+type CallError = AutomationRunError | AutomationStorageError | Workflows.WorkflowError;
+
+/**
+ * What a call did. `held`: it waits, the automation having paused for starting too often.
+ * `skipped`: a run was going on, and the automation skips a start then. `paused` and `gone`:
+ * turned off or deleted a moment ago.
+ */
+export type CallOutcome =
+  | "started"
+  | "held"
+  | "skipped"
+  | "queueFull"
+  | "duplicate"
+  | "paused"
+  | "gone";
 
 /**
  * What makes an automation's runs happen and what they wait on: its times and intervals, a start
@@ -97,6 +118,29 @@ export class AutomationRuns extends Context.Service<
     readonly delete: (
       input: AutomationDeleteInput,
     ) => Effect.Effect<AutomationDeleteResult, RunError>;
+    /**
+     * Starts the automation on a call, on the version the call was checked against. The same
+     * `callKey` again within `sameFor` starts nothing, unless the start before did not go through:
+     * it is then made under the key it had, so never twice.
+     */
+    readonly startOnCall: (input: {
+      readonly id: AutomationId;
+      readonly version: number;
+      readonly call: AutomationCall;
+      /** Null for one that is always new. */
+      readonly callKey: string | null;
+      readonly sameFor: Duration.Duration;
+    }) => Effect.Effect<CallOutcome, CallError>;
+    /** Notes a call that started nothing, one row an hour for as many as come. */
+    readonly noteCall: (
+      id: AutomationId,
+      kind: "refused" | "duplicate",
+      reason: string,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** The starts that did not happen and why, latest first. */
+    readonly events: (
+      input: AutomationEventsInput,
+    ) => Effect.Effect<AutomationEventsResult, Automations.AutomationError>;
     readonly answer: (
       input: AutomationAnswerInput,
       by: { readonly label: string; readonly sessionId: string },
@@ -124,6 +168,11 @@ const MISSED_AT_MOST = Duration.hours(12);
 export const QUEUED_AT_MOST = 20;
 /** Rows of starts that did not happen kept per automation. */
 const EVENTS_KEPT = 50;
+/**
+ * What anyone who holds the address can add rows of. They are kept apart from the others and
+ * gathered by the hour, so a burst of them neither fills the history nor pushes a pause out of it.
+ */
+const CALL_EVENTS = ["refused", "duplicate"] as const;
 /** How often a project is read for new issues or pull requests. */
 const LOOK_EVERY = Duration.minutes(1);
 /**
@@ -284,6 +333,9 @@ const Fired = Schema.Record(Schema.String, Schema.Json);
 const isFired = Schema.is(Fired);
 const isRunInputValue = Schema.is(AutomationRunInput);
 
+const isCall = Schema.is(AutomationCall);
+const decodeCall = Schema.decodeEffect(Schema.fromJsonString(AutomationCall));
+
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
@@ -294,6 +346,39 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const forge = yield* WorkflowForge;
   const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
   const bots = yield* Effect.serviceOption(Bots.Bots);
+  const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+
+  /** A call's trigger needs a policy that allows it, and a key when it checks signatures. */
+  const callProblems = Effect.fn("AutomationRuns.callProblems")(function* (
+    id: AutomationId,
+    graph: AutomationGraph,
+  ) {
+    const trigger = graph.trigger;
+    if (trigger?.type !== "webhook") return [];
+    const problems: Array<AutomationProblem> = [];
+    const organization = ManagedPolicy.deniedBy(managedPolicy, "webhookTasks");
+    if (organization !== undefined) {
+      problems.push({
+        code: "blockedByPolicy",
+        step: "trigger",
+        message: managedPolicyDeniedMessage(organization, "webhooks"),
+      });
+    }
+    if (trigger.verifySignature === true) {
+      const keyed = yield* sql`
+        SELECT 1 FROM automation_hooks WHERE automation_id = ${id} AND signing_key IS NOT NULL
+      `.pipe(Effect.mapError(readFailed));
+      if (keyed.length === 0) {
+        problems.push({
+          code: "missingKey",
+          step: "trigger",
+          detail: "key",
+          message: "Checking the signature of calls needs a secret key.",
+        });
+      }
+    }
+    return problems;
+  });
 
   /** A bot step names a bot of this server, and a project the bot works in. */
   const botProblems = Effect.fn("AutomationRuns.botProblems")(function* (graph: AutomationGraph) {
@@ -387,7 +472,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const updated = yield* sql`
           UPDATE automation_events SET last_at = ${now}, count = count + 1
           WHERE event_id = (
-            SELECT event_id FROM automation_events WHERE automation_id = ${id}
+            SELECT event_id FROM automation_events
+            WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)}
             ORDER BY event_id DESC LIMIT 1
           ) AND kind = ${kind} AND reason = ${reason}
           RETURNING event_id
@@ -398,14 +484,51 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           VALUES (${id}, ${kind}, ${reason}, ${now}, ${now}, 1)
         `;
         yield* sql`
-          DELETE FROM automation_events WHERE automation_id = ${id} AND event_id NOT IN (
-            SELECT event_id FROM automation_events WHERE automation_id = ${id}
+          DELETE FROM automation_events
+          WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)} AND event_id NOT IN (
+            SELECT event_id FROM automation_events
+            WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)}
             ORDER BY event_id DESC LIMIT ${EVENTS_KEPT}
           )
         `;
       }),
     );
   });
+
+  const noteCall: AutomationRuns["Service"]["noteCall"] = Effect.fn("AutomationRuns.noteCall")(
+    function* (id, kind, reason) {
+      const now = yield* DateTime.now;
+      const at = DateTime.formatIso(now);
+      const hourAgo = DateTime.formatIso(DateTime.subtract(now, { hours: 1 }));
+      yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const updated = yield* sql`
+              UPDATE automation_events SET last_at = ${at}, count = count + 1
+              WHERE automation_id = ${id} AND kind = ${kind} AND reason = ${reason}
+                AND first_at > ${hourAgo}
+              RETURNING event_id
+            `;
+            if (updated.length > 0) return;
+            // Nothing for an automation deleted meanwhile.
+            yield* sql`
+              INSERT INTO automation_events (automation_id, kind, reason, first_at, last_at, count)
+              SELECT ${id}, ${kind}, ${reason}, ${at}, ${at}, 1
+              WHERE EXISTS (SELECT 1 FROM automations WHERE automation_id = ${id})
+            `;
+            yield* sql`
+              DELETE FROM automation_events
+              WHERE automation_id = ${id} AND kind IN ${sql.in(CALL_EVENTS)} AND event_id NOT IN (
+                SELECT event_id FROM automation_events
+                WHERE automation_id = ${id} AND kind IN ${sql.in(CALL_EVENTS)}
+                ORDER BY event_id DESC LIMIT ${EVENTS_KEPT}
+              )
+            `;
+          }),
+        )
+        .pipe(Effect.mapError(storageFailed));
+    },
+  );
 
   /** Why what goes on now turns a new start down, or null when it may start. */
   const turnedDown = Effect.fn("AutomationRuns.turnedDown")(function* (
@@ -482,6 +605,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const setEnabled: AutomationRuns["Service"]["setEnabled"] = Effect.fn(
     "AutomationRuns.setEnabled",
   )(function* (input: AutomationSetEnabledInput) {
+    if (input.enabled) {
+      const { published } = yield* automations.find(input);
+      const problems = published === null ? [] : yield* callProblems(input.id, published);
+      if (problems.length > 0) return yield* new AutomationGraphError({ problems });
+    }
     const automation = yield* automations.setEnabled(input);
     if (input.enabled) {
       // Read at once, so what comes in from now on starts it.
@@ -516,13 +644,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     key: string,
   ) {
     // Deleted since its version was read: it starts nothing.
-    if (!(yield* exists(version.id))) return;
+    if (!(yield* exists(version.id))) return "gone" as const;
     // Started already, by a sweep the server stopped before it noted the next time.
     const started = yield* sql`
       SELECT 1 FROM workflow_runs
       WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
     `.pipe(Effect.mapError(storageFailed));
-    if (started.length > 0) return;
+    if (started.length > 0) return "already" as const;
     // A bot can make what starts its own automation again, by tools Yunoo does not see: past
     // this many starts in an hour, the automation pauses and says so, whatever made them.
     if (version.graph.steps.some((each) => each.type === "bot")) {
@@ -582,23 +710,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
         if (row.enabled === 0) return "held" as const;
         yield* setEnabled({ id: version.id, enabled: false }).pipe(Effect.ignore);
+        const meanwhile =
+          version.graph.trigger?.type === "webhook"
+            ? "The call that came then waits: turned back on, it starts on it, unless you drop it. Calls that come meanwhile are refused."
+            : "What comes meanwhile waits: turned back on, it starts it, unless you drop it.";
         yield* noted(
           version.id,
           "cancelled",
           row.count >= BOT_STARTS_PER_HOUR
-            ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`
-            : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`,
+            ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. ${meanwhile}`
+            : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. ${meanwhile}`,
         );
         return "held" as const;
       }
     }
     const refused = yield* turnedDown(version.id, version.graph);
-    if (refused !== null) return yield* noted(version.id, refused.kind, refused.reason);
+    if (refused !== null) {
+      yield* noted(version.id, refused.kind, refused.reason);
+      return refused.kind;
+    }
     yield* workflows.start(
       Automations.workflowName(version.id),
       { trigger },
       { idempotencyKey: key, version: version.version },
     );
+    return "started" as const;
   });
 
   const fire = (
@@ -606,6 +742,74 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     trigger: AutomationRunInput["trigger"],
     key: string,
   ) => lockOf(version.id).withPermits(1)(fireNow(version, trigger, key));
+
+  const startOnCallLocked = Effect.fnUntraced(function* ({
+    id,
+    version: checkedVersion,
+    call,
+    callKey,
+    sameFor,
+  }: Parameters<AutomationRuns["Service"]["startOnCall"]>[0]) {
+    const version = (yield* automations.startingOn(["webhook"])).find((each) => each.id === id);
+    if (version === undefined) return "paused" as const;
+    if (version.version !== checkedVersion) {
+      return yield* new AutomationRunError({
+        problem: "Another version was published while this call was checked.",
+      });
+    }
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    let startKey = `call:${id}:${yield* random.uuidV4()}`;
+    if (callKey !== null) {
+      yield* sql`DELETE FROM automation_hook_calls WHERE expires_at <= ${now}`;
+      // Written before the start, so one cut short is made again under the same key.
+      yield* sql`
+        INSERT INTO automation_hook_calls (automation_id, call_key, start_key, expires_at)
+        VALUES (${id}, ${callKey}, ${startKey}, ${now + Duration.toMillis(sameFor)})
+        ON CONFLICT DO NOTHING
+      `;
+      const [known] = yield* sql<{ readonly startKey: string; readonly started: number }>`
+        SELECT start_key AS "startKey", started FROM automation_hook_calls
+        WHERE automation_id = ${id} AND call_key = ${callKey}
+      `;
+      if (known?.started === 1) return "duplicate" as const;
+      startKey = known?.startKey ?? startKey;
+    }
+    // Published or restarted a moment ago, the engine may still be taking the version in.
+    const outcome = yield* fireNow(version, call, startKey).pipe(
+      Effect.retry({
+        times: 12,
+        schedule: Schedule.spaced("250 millis"),
+        while: (error) => error._tag === "WorkflowNotRegisteredError",
+      }),
+    );
+    if (callKey !== null && outcome !== "queueFull" && outcome !== "gone") {
+      yield* sql`
+        UPDATE automation_hook_calls SET started = 1
+        WHERE automation_id = ${id} AND call_key = ${callKey}
+      `;
+    }
+    return outcome === "already" ? "duplicate" : outcome;
+  });
+  const startOnCall: AutomationRuns["Service"]["startOnCall"] = Effect.fn(
+    "AutomationRuns.startOnCall",
+  )(function* (input) {
+    return yield* lockOf(input.id)
+      .withPermits(1)(startOnCallLocked(input))
+      .pipe(Effect.catchTags({ SqlError: (cause) => Effect.fail(storageFailed(cause)) }));
+  });
+
+  /** The call the owner kept as an example, else the one that last started the automation. */
+  const exampleCall = Effect.fn("AutomationRuns.exampleCall")(function* (
+    id: AutomationId,
+    last: AutomationRunInput["trigger"] | null,
+  ) {
+    const [row] = yield* sql<{ readonly example: string | null }>`
+      SELECT example_json AS "example" FROM automation_hooks WHERE automation_id = ${id}
+    `;
+    const example = row?.example ?? null;
+    if (example !== null) return yield* decodeCall(example);
+    return isCall(last) ? last : null;
+  }, Effect.mapError(readFailed));
 
   const setNext = (id: AutomationId, trigger: string, next: DateTime.Utc) =>
     sql`
@@ -1446,26 +1650,37 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // On an issue or a pull request, the one a try showed, read again now: it runs only if it
     // still suits what starts the automation, so what was shown is what is written.
     const trigger = (automation.published ?? automation.draft.graph).trigger;
+    const example =
+      trigger?.type === "webhook"
+        ? yield* exampleCall(input.id, (yield* lastRun(input.id))?.fired ?? null)
+        : null;
+    if (trigger?.type === "webhook" && example === null) {
+      return yield* new AutomationRunError({
+        problem: "No call was received yet: wait for one first, and it runs on that one.",
+      });
+    }
     const payload =
-      kindOf(trigger) === null
-        ? { trigger: { startedBy: by, startedAt: yield* nowIso } }
-        : yield* Effect.gen(function* () {
-            if (input.item === undefined) {
-              return yield* new AutomationRunError({
-                problem: "Choose the issue or pull request to run it on.",
-              });
-            }
-            const fired = yield* itemAt(trigger, input.item).pipe(
-              Effect.provideService(WorkflowForge, forge),
-              Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
-            );
-            if (fired === null) {
-              return yield* new AutomationRunError({
-                problem: "It no longer suits what starts the automation, so nothing was written.",
-              });
-            }
-            return fired;
-          });
+      example !== null
+        ? { trigger: example }
+        : kindOf(trigger) === null
+          ? { trigger: { startedBy: by, startedAt: yield* nowIso } }
+          : yield* Effect.gen(function* () {
+              if (input.item === undefined) {
+                return yield* new AutomationRunError({
+                  problem: "Choose the issue or pull request to run it on.",
+                });
+              }
+              const fired = yield* itemAt(trigger, input.item).pipe(
+                Effect.provideService(WorkflowForge, forge),
+                Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+              );
+              if (fired === null) {
+                return yield* new AutomationRunError({
+                  problem: "It no longer suits what starts the automation, so nothing was written.",
+                });
+              }
+              return fired;
+            });
     const key = `manual:${input.id}:${yield* random.uuidV4()}`;
     // Turned on or published a moment ago, the engine may still be taking the version in.
     return yield* workflows
@@ -1517,9 +1732,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const chosen =
           input.item !== undefined
             ? yield* itemAt(trigger, input.item)
-            : kindOf(trigger) === null
-              ? (last?.fired ?? null)
-              : (items[0] ?? null);
+            : trigger?.type === "webhook"
+              ? yield* exampleCall(input.id, last?.fired ?? null)
+              : kindOf(trigger) === null
+                ? (last?.fired ?? null)
+                : (items[0] ?? null);
         if (input.item !== undefined && chosen === null) {
           return yield* new WorkflowForgeError({
             reason: "This issue or pull request does not suit what starts the automation.",
@@ -1528,16 +1745,24 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         return yield* tryGraph(input.graph, chosen, items);
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
-        Effect.mapError((error) => new AutomationRunError({ problem: error.reason })),
+        Effect.catchTags({
+          WorkflowForgeError: (error) =>
+            Effect.fail(new AutomationRunError({ problem: error.reason })),
+        }),
       );
     }),
 
     examples: Effect.fn("AutomationRuns.examples")(function* (input) {
       yield* requireOn;
       const last = yield* lastRun(input.id);
-      if (last === null) return { results: {} };
       // An old run counts only if what started it still suits what starts the draft.
       const trigger = (yield* automations.find(input)).draft.graph.trigger;
+      const call =
+        trigger?.type === "webhook" ? yield* exampleCall(input.id, last?.fired ?? null) : null;
+      const kept = call === null ? {} : { trigger: call };
+      if (last === null || (trigger?.type === "webhook" && !isCall(last.fired))) {
+        return { results: kept };
+      }
       if (kindOf(trigger) !== null && (last.fired === null || !suits(trigger, last.fired))) {
         return { results: {} };
       }
@@ -1549,6 +1774,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         results: {
           ...Object.fromEntries(rows.map((row) => [row.name, row.result])),
           ...(last.fired === null ? {} : { trigger: last.fired }),
+          ...kept,
         },
       };
     }),
@@ -1559,12 +1785,27 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     setEnabled,
 
+    startOnCall,
+
+    noteCall,
+
+    events: Effect.fn("AutomationRuns.events")(function* (input) {
+      yield* automations.find(input);
+      const events = yield* sql<AutomationEvent>`
+        SELECT kind, reason, first_at AS "firstAt", last_at AS "lastAt", count
+        FROM automation_events WHERE automation_id = ${input.id}
+        ORDER BY last_at DESC, event_id DESC LIMIT ${EVENTS_KEPT * 2}
+      `.pipe(Effect.mapError(readFailed));
+      return { events };
+    }),
+
     publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode) {
       const automation = yield* automations.find(input);
       const problems = [
         ...serverProblems(automation.draft.graph, yield* workflowNames, mayRunCode),
         ...(yield* watchProblems(automation.draft.graph)),
         ...(yield* botProblems(automation.draft.graph)),
+        ...(yield* callProblems(input.id, automation.draft.graph)),
       ];
       if (problems.length > 0) return yield* new AutomationGraphError({ problems });
       const published = yield* automations.publish(input);

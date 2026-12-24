@@ -175,6 +175,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.automationsNames]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsExamples]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsInboxSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.automationsEvents]: AuthOrchestrationReadScope,
+  // Whoever holds an automation's address can start it.
+  [WS_METHODS.automationsHook]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsWaitForCall]: AuthOrchestrationOperateScope,
   [WS_METHODS.secretsAnswerRequest]: AuthOrchestrationOperateScope,
   // Delivery logs hold request bodies, so they need the same scope as the URL.
   [WS_METHODS.scheduledTasksListWebhookDeliveries]: AuthOrchestrationOperateScope,

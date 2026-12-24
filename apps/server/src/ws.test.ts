@@ -221,6 +221,7 @@ import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
+import * as AutomationHooks from "./automations/AutomationHooks.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
@@ -1701,6 +1702,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PushDevices.PushDevices)({}),
   Layer.mock(Automations.Automations)({}),
   Layer.mock(AutomationRuns.AutomationRuns)({}),
+  Layer.mock(AutomationHooks.AutomationHooks)({}),
   Layer.mock(BotMail.BotMail)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
