@@ -491,8 +491,10 @@ it("holds nothing against a step just added, then says under the field what it s
     .element(screen.getByRole("img", { name: "Something is missing" }))
     .not.toBeInTheDocument();
   const message = screen.getByRole("textbox", { name: "The message" });
-  await userEvent.fill(message, "x");
-  await userEvent.clear(message);
+  await userEvent.click(message);
+  await userEvent.keyboard("x");
+  await expect.element(message).toHaveTextContent("x");
+  await userEvent.keyboard("{Backspace}");
   await expect.element(screen.getByText("Still to fill in.")).toBeVisible();
 });
 
