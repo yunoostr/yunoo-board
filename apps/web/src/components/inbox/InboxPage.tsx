@@ -120,13 +120,18 @@ export function InboxPage() {
       : inboxPage(done, automations.done, at);
   // The request a link names, gone from what waits: shown as it ended, or said to be handled,
   // never another one in its place, with buttons that would answer it.
-  const linkedGone =
+  const linkedMissing =
     linked !== null &&
     selectedRef === linked &&
     tab === "needs-you" &&
-    loaded &&
-    automations.loaded &&
     !tabItems.some((entry) => isPageEntry(entry, linked));
+  // Its machine away, the request cannot be read: it is not said to be handled.
+  const linkedAway =
+    linkedMissing && linked !== null && !connectedIds.has(linked.environmentId)
+      ? (environments.find((environment) => environment.environmentId === linked.environmentId)
+          ?.label ?? linked.environmentId)
+      : null;
+  const linkedGone = linkedMissing && linkedAway === null && loaded && automations.loaded;
   const selected = linkedGone
     ? (inboxPage(done, automations.done, "doneAt").find((entry) => isPageEntry(entry, linked)) ??
       null)
@@ -279,7 +284,11 @@ export function InboxPage() {
           </ToggleGroup>
         </div>
         <DisconnectedEnvironments labels={disconnectedLabels} />
-        {shown === null && !linkedGone ? (
+        {linkedAway !== null ? (
+          <p role="status" className="p-6 text-sm text-muted-foreground">
+            {gt`${{ label: linkedAway }} is disconnected. This request opens once it reconnects.`}
+          </p>
+        ) : shown === null && !linkedGone ? (
           !loaded || !automations.loaded ? (
             <div className="flex flex-1 items-center justify-center">
               <Spinner size="lg" tone="muted" />

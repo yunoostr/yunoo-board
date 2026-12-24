@@ -1,6 +1,8 @@
 import {
   type Automation,
   AutomationConflictError,
+  AutomationGraphError,
+  type AutomationProblem,
   type AutomationGraph,
   AutomationId,
   type AutomationPublishInput,
@@ -35,6 +37,12 @@ const server = vi.hoisted(() => ({
   published: null as AutomationGraph | null,
   version: null as number | null,
   enabled: false,
+  /** Whether this device may change automations. */
+  mayWrite: true,
+  /** Set, the next publish is refused for these. */
+  refuse: null as ReadonlyArray<AutomationProblem> | null,
+  /** Set, the next save fails. */
+  failNext: false,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -53,6 +61,11 @@ const automation = (id = "a1"): Automation => ({
   published: server.published,
 });
 
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => server.mayWrite,
+}));
+
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand:
     (command: { readonly label: string }) =>
@@ -63,6 +76,11 @@ vi.mock("~/state/use-atom-command", () => ({
       if (command.label.endsWith(":read")) {
         await server.reads.get(call.input.id);
         return AsyncResult.success(automation(call.input.id));
+      }
+      if (command.label.endsWith(":publish") && server.refuse !== null) {
+        return AsyncResult.failure(
+          Cause.fail(new AutomationGraphError({ problems: server.refuse })),
+        );
       }
       if (command.label.endsWith(":publish")) {
         if (call.input.baseVersion !== server.version) {
@@ -81,6 +99,10 @@ vi.mock("~/state/use-atom-command", () => ({
       }
       if (!command.label.endsWith(":update-draft")) throw new Error(command.label);
       await server.held;
+      if (server.failNext) {
+        server.failNext = false;
+        return AsyncResult.failure(Cause.fail(new Error("offline")));
+      }
       server.saves.push(call.input.revision);
       if (call.input.revision !== server.revision) {
         return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "draft" })));
@@ -115,7 +137,7 @@ const leave = () => userEvent.click(page.getByRole("link", { name: "Automations"
 const pathOf = (screen: Screen) => screen.router?.state.location.pathname;
 
 const addNotify = async () => {
-  const adds = page.getByRole("button", { name: "Add a step here" });
+  const adds = page.getByRole("button", { name: /^Add a step/ });
   await userEvent.click(adds.last());
   await userEvent.click(page.getByRole("button", { name: "Notify me" }));
 };
@@ -129,6 +151,9 @@ const freshServer = () => {
   server.published = null;
   server.version = null;
   server.enabled = false;
+  server.mayWrite = true;
+  server.refuse = null;
+  server.failNext = false;
 };
 
 /** The app's confirm dialog, answered "stay" each time: what it was asked, in order. */
@@ -163,9 +188,9 @@ it("left and opened again at once while a save is slow, loses nothing and confli
   }
   await using second = await render(editor());
   // It opens once the save has its answer, on the step that save carried.
-  await expect.element(second.getByRole("button", { name: /Notify me/ })).not.toBeInTheDocument();
+  await expect.element(second.getByRole("button", { name: /^Notify me/ })).not.toBeInTheDocument();
   slow.resolve();
-  await expect.element(second.getByRole("button", { name: /Notify me/ })).toBeVisible();
+  await expect.element(second.getByRole("button", { name: /^Notify me/ })).toBeVisible();
   await addNotify();
   await vi.waitFor(() => expect(server.graph.steps).toHaveLength(2), { timeout: 3_000 });
   expect(server.saves).toEqual([1, 2]);
@@ -183,7 +208,7 @@ it("changed in another window, erases nothing and says so", async () => {
   await expect
     .element(screen.getByText("This automation was changed in another window."))
     .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /Notify me/ })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
   await vi.waitFor(() => expect(server.graph.steps).toHaveLength(1));
 });
@@ -260,4 +285,117 @@ it("kept after a refused Apply, turns on this window's version, not the other's"
   await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
   await vi.waitFor(() => expect(server.version).toBe(1));
   expect(server.published?.steps.map((step) => step.type)).toEqual(["notify"]);
+});
+
+const notify = { id: "tell", title: "Tell me", type: "notify", message: [{ text: "Hi" }] } as const;
+
+it("shows no change to apply when what runs has the same steps written in another order", async () => {
+  freshServer();
+  server.graph = {
+    trigger: { type: "manual" },
+    steps: [notify],
+    links: [{ from: "trigger", to: "tell" }],
+  };
+  server.published = {
+    links: [{ to: "tell", from: "trigger" }],
+    steps: [{ message: [{ text: "Hi" }], type: "notify", title: "Tell me", id: "tell" }],
+    trigger: { type: "manual" },
+  };
+  server.version = 1;
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("button", { name: /^Tell me/ })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Apply the changes" }))
+    .not.toBeInTheDocument();
+});
+
+it("with a step of a newer version, shows it all and changes nothing", async () => {
+  freshServer();
+  server.graph = {
+    trigger: { type: "manual" },
+    steps: [
+      {
+        id: "later",
+        title: "Later",
+        type: "unsupported",
+        original: { id: "later", title: "Later", type: "teleport" },
+      },
+    ],
+    links: [{ from: "trigger", to: "later" }],
+  };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/comes from a newer version of Yunoo/)).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: /^Add a step/ }).first())
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+});
+
+it("without the right to change automations, shows them and offers nothing to try again", async () => {
+  freshServer();
+  server.mayWrite = false;
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("This device can look at automations, not change them."))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: /^Add a step/ }).first())
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Turn on" })).not.toBeInTheDocument();
+});
+
+it("takes a step out with Delete only from the canvas, and says so with the focus after it", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  await addNotify();
+  await expect.element(page.getByText("“Notify me” added")).toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toHaveFocus();
+  // From the panel, the key is not the canvas's: the step stays.
+  (screen.getByRole("button", { name: "Close" }).element() as HTMLElement).focus();
+  await userEvent.keyboard("{Delete}");
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.keyboard("{Delete}");
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).not.toBeInTheDocument();
+  await expect.element(page.getByText("“Notify me” taken out")).toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /^When I start it/ })).toHaveFocus();
+  // Undone and done again, by its buttons.
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Redo" }));
+  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).not.toBeInTheDocument();
+});
+
+it("says why the server refused to apply, and marks the step", async () => {
+  freshServer();
+  server.refuse = [
+    { code: "unknownTimeZone", step: "trigger", detail: "timeZone", message: "Unknown zone." },
+  ];
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await expect.element(screen.getByText("This server does not know its time zone.")).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
+});
+
+it("after a save that failed, saves again from its Try again", async () => {
+  freshServer();
+  server.failNext = true;
+  await using screen = await render(editor());
+  await addNotify();
+  await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await vi.waitFor(() => expect(server.graph.steps).toHaveLength(1));
+  await expect.element(screen.getByText("The change was not saved.")).not.toBeInTheDocument();
+});
+
+it("left during a slow save, says it is saving", async () => {
+  freshServer();
+  const slow = Promise.withResolvers<void>();
+  server.held = slow.promise;
+  await using screen = await render(editor());
+  await addNotify();
+  await leave();
+  await expect.element(screen.getByText("Saving…")).toBeVisible();
+  slow.resolve();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
 });

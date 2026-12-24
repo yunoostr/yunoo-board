@@ -61,7 +61,12 @@ export function canvasTree(graph: AutomationGraph): {
     return { id, step, paths };
   };
   const root = build(AUTOMATION_TRIGGER_ID);
-  const loose = graph.steps.filter((step) => !drawn.has(step.id)).map((step) => build(step.id));
+  // Each chain once, from a step nothing leads to; a loop nothing leads to, from any of its steps.
+  const incoming = new Set(graph.links.map((link) => link.to));
+  const loose: Array<CanvasNode> = [];
+  for (const step of [...graph.steps.filter((each) => !incoming.has(each.id)), ...graph.steps]) {
+    if (!drawn.has(step.id)) loose.push(build(step.id));
+  }
   return { root, loose };
 }
 
@@ -134,3 +139,23 @@ export function removeStep(graph: AutomationGraph, id: string): AutomationGraph 
     links: links.filter((link) => !gone(link.from) && !gone(link.to)),
   };
 }
+
+/** Replaces one step with a changed copy, keeping its place. */
+export const updateStep = (graph: AutomationGraph, step: AutomationStep): AutomationGraph => ({
+  ...graph,
+  steps: graph.steps.map((each) => (each.id === step.id ? step : each)),
+});
+
+/** A value as text with each object's fields in one order, so the order they were set in is moot. */
+const canonical = (value: AutomationGraph | null) =>
+  JSON.stringify(value, (_key, field) =>
+    typeof field === "object" && field !== null && !Array.isArray(field)
+      ? Object.fromEntries(
+          Object.entries(field).toSorted(([left], [right]) => left.localeCompare(right)),
+        )
+      : field,
+  );
+
+/** Whether two graphs say the same, whatever order their fields were written in. */
+export const sameGraph = (left: AutomationGraph | null, right: AutomationGraph | null) =>
+  canonical(left) === canonical(right);

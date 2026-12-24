@@ -149,6 +149,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       stateNames: plain(trackers.issues.stateNames),
       labelNames: plain(trackers.issues.labelNames),
       servicesOf: plain(trackers.issues.servicesOf),
+      allServices: trackers.issues.allServices.pipe(
+        Effect.provideService(SqlClient.SafeIntegers, false),
+      ),
       read: plain(trackers.issues.read),
       comment: plain(trackers.issues.comment),
       setState: plain(trackers.issues.setState),

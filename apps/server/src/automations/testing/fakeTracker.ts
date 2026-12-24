@@ -275,6 +275,7 @@ export const fakeTracker = () => {
       stateNames: () => Effect.sync(() => can.states),
       labelNames: () => Effect.sync(() => can.labels),
       servicesOf: () => Effect.succeed({ issues: "linear", pullRequests: "github" }),
+      allServices: Effect.succeed({ "project-1": { issues: "linear", pullRequests: "github" } }),
       read: (address) =>
         Effect.suspend(() => {
           const issue = issueAt(address);
