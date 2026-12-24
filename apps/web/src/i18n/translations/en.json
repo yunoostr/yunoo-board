@@ -8873,6 +8873,10 @@
     },
     " on this computer."
   ],
+  "48822f0fe7142c88": [
+    "Yunoo cannot read its list of backups for this skill. Nothing was changed. Its folder: ",
+    ["folder"]
+  ],
   "d8bf792dddce9211": [
     ["name"],
     " changed its version since you read it. Read it again before keeping it."

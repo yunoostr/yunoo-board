@@ -9038,6 +9038,10 @@
     },
     " auf diesem Computer."
   ],
+  "48822f0fe7142c88": [
+    "Yunoo kann seine Liste der Sicherungen für diesen Skill nicht lesen. Nichts wurde geändert. Sein Ordner: ",
+    ["folder"]
+  ],
   "d8bf792dddce9211": [
     ["name"],
     " hat seine Version geändert, seit Sie sie gelesen haben. Lesen Sie sie erneut, bevor Sie sie behalten."

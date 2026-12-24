@@ -8987,6 +8987,10 @@
     },
     " en este ordenador."
   ],
+  "48822f0fe7142c88": [
+    "Yunoo no puede leer su lista de copias de seguridad de este skill. No se cambió nada. Su carpeta: ",
+    ["folder"]
+  ],
   "d8bf792dddce9211": [
     ["name"],
     " cambió su versión desde que la leyó. Vuelva a leerla antes de conservarla."

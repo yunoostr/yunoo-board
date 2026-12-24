@@ -8942,6 +8942,10 @@
     },
     " på den här datorn."
   ],
+  "48822f0fe7142c88": [
+    "Yunoo kan inte läsa sin lista över säkerhetskopior för den här skillen. Inget ändrades. Mappen: ",
+    ["folder"]
+  ],
   "d8bf792dddce9211": [
     ["name"],
     " har ändrat sin version sedan du läste den. Läs den igen innan du behåller den."

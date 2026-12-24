@@ -9029,6 +9029,10 @@
     },
     " sur cet ordinateur."
   ],
+  "48822f0fe7142c88": [
+    "Yunoo ne peut pas lire sa liste de sauvegardes pour ce skill. Rien n’a été changé. Son dossier : ",
+    ["folder"]
+  ],
   "d8bf792dddce9211": [
     ["name"],
     " a changé sa version depuis que vous l’avez lue. Relisez-la avant de la garder."
