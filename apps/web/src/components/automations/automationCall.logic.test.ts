@@ -1,7 +1,12 @@
-import type { AutomationCall } from "@yunoo/contracts";
+import type { AutomationCall, ServerAuthPolicy } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { callInfoName, callPaths, shownAddress } from "./automationCall.logic";
+import {
+  callInfoName,
+  callPaths,
+  onlyItsComputerCalls,
+  shownAddress,
+} from "./automationCall.logic";
 
 const call = (body: AutomationCall["body"], query: AutomationCall["query"] = {}) => ({
   receivedAt: "2026-12-24T15:42:00.000Z",
@@ -63,4 +68,45 @@ it("names a field in readable words", () => {
 it("never shows the whole address", () => {
   const shown = shownAddress("https://home.example:3773/api/hooks/auto-a1/not-a-real-address-wxyz");
   expect(shown).toBe("https://home.example:3773/…wxyz");
+});
+
+const LOOPBACK = "http://127.0.0.1:4100/";
+const access = (policy: ServerAuthPolicy, reachedBy: ReadonlyArray<"lan" | "tailnet"> = []) => ({
+  auth: {
+    policy,
+    bootstrapMethods: [],
+    sessionMethods: [],
+    sessionCookieName: "yunoo",
+  },
+  directEndpoints: reachedBy.map((kind) => ({ kind, httpBaseUrl: "http://server.example/" })),
+});
+
+it.each([
+  ["a browser on a server that listens to its computer alone", access("loopback-browser"), true],
+  ["the desktop app", access("desktop-managed-local"), true],
+  ["a server open to the network", access("remote-reachable", ["lan"]), false],
+  ["the desktop app with network access", access("remote-reachable"), false],
+  ["a server served over Tailscale", access("loopback-browser", ["tailnet"]), false],
+  ["the desktop app served over Tailscale", access("desktop-managed-local", ["tailnet"]), false],
+  [
+    "a server that does not say how it is reached",
+    { auth: access("loopback-browser").auth },
+    false,
+  ],
+  ["a server not heard from yet", null, false],
+])("promises that only its computer calls when the server does: %s", (_, config, expected) => {
+  expect(
+    onlyItsComputerCalls({ baseUrl: LOOPBACK, target: "PrimaryConnectionTarget", config }),
+  ).toBe(expected);
+});
+
+it("promises nothing over SSH, from another address, or before it is connected", () => {
+  const config = access("loopback-browser");
+  const target = "PrimaryConnectionTarget";
+  expect(onlyItsComputerCalls({ baseUrl: LOOPBACK, target: "SshConnectionTarget", config })).toBe(
+    false,
+  );
+  expect(onlyItsComputerCalls({ baseUrl: "https://home.example/", target, config })).toBe(false);
+  expect(onlyItsComputerCalls({ baseUrl: null, target, config })).toBe(false);
+  expect(onlyItsComputerCalls({ baseUrl: LOOPBACK, target: undefined, config })).toBe(false);
 });

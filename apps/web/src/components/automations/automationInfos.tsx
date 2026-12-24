@@ -10,7 +10,8 @@ import {
   isAutomationReferencePart,
   isAutomationTextPart,
 } from "@yunoo/contracts";
-import type * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { BracesIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
 import { createContext, type ElementType, type ReactNode, use, useEffect, useState } from "react";
@@ -152,12 +153,14 @@ export const InfoLooks = createContext<(reference: AutomationReference) => InfoC
   (reference) => ({ label: reference.path.join("."), Icon: "span", lost: false }),
 );
 
-const pathOf = (path: ReadonlyArray<string> | string | null | undefined): ReadonlyArray<string> =>
-  Array.isArray(path)
-    ? path.map(String)
-    : String(path ?? "")
-        .split(".")
-        .filter(Boolean);
+const isPath = Schema.is(Schema.Array(Schema.String));
+const pathOf = (path: NodeViewProps["node"]["attrs"][string]): ReadonlyArray<string> =>
+  isPath(path) ? path : [];
+
+/** The path as a copied info carries it: a name a service chose may hold any character. */
+const CopiedPath = Schema.fromJsonString(Schema.Array(Schema.String));
+const readCopiedPath = Schema.decodeUnknownOption(CopiedPath);
+const writeCopiedPath = Schema.encodeSync(CopiedPath);
 
 function InfoNodeView(props: NodeViewProps) {
   const lookOf = use(InfoLooks);
@@ -182,8 +185,9 @@ const InfoNode = Node.create({
       step: { default: "" },
       path: {
         default: [],
-        parseHTML: (element) => pathOf(element.getAttribute("data-path")),
-        renderHTML: (attributes) => ({ "data-path": pathOf(attributes.path).join(".") }),
+        parseHTML: (element) =>
+          Option.getOrElse(readCopiedPath(element.getAttribute("data-path")), () => []),
+        renderHTML: (attributes) => ({ "data-path": writeCopiedPath(pathOf(attributes.path)) }),
       },
     };
   },

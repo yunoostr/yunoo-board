@@ -1,8 +1,6 @@
 import {
   type Automation,
-  AUTOMATION_CALL_REASONS,
   type AutomationCallWait,
-  type AutomationEvent,
   type AutomationGraph,
   AutomationGraphError,
   AutomationId,
@@ -37,13 +35,15 @@ const server = vi.hoisted(() => ({
   heldStarts: 0,
   mayWrite: true,
   tokens: 1,
+  /** How the next change of address goes wrong: before it is made, or once it is. */
+  changeLost: null as "before" | "after" | null,
+  readsFail: false,
   hooksRead: 0,
   key: null as string | null,
   /** What waiting for a call says; null before the server answers. */
   wait: null as AutomationCallWait | null,
   waits: 0,
   waitFails: false,
-  events: [] as Array<AutomationEvent>,
   example: null as Schema.Json,
   kept: [] as Array<string>,
   copied: [] as Array<string>,
@@ -130,7 +130,6 @@ vi.mock(import("~/state/query"), async (original) => {
         });
       return { ...answer(server.wait, refresh), error: server.waitFails ? "closed" : null };
     }
-    if (label.includes("automations:events")) return answer({ events: server.events });
     if (label.includes("automations:examples")) {
       return answer({ results: server.example === null ? {} : { trigger: server.example } });
     }
@@ -164,9 +163,11 @@ vi.mock("~/state/use-atom-command", () => {
           return AsyncResult.success(automation());
         case "hook":
           server.hooksRead += 1;
+          if (server.readsFail) return AsyncResult.failure(Cause.die("closed"));
           return AsyncResult.success(hook());
         case "rotate-hook":
-          server.tokens += 1;
+          if (server.changeLost !== "before") server.tokens += 1;
+          if (server.changeLost !== null) return AsyncResult.failure(Cause.die("closed"));
           return AsyncResult.success(hook());
         case "set-hook-key":
           server.key = input.key ?? null;
@@ -211,12 +212,13 @@ const freshServer = (graph: AutomationGraph = CALLED) =>
     heldStarts: 0,
     mayWrite: true,
     tokens: 1,
+    changeLost: null,
+    readsFail: false,
     hooksRead: 0,
     key: null,
     wait: null,
     waits: 0,
     waitFails: false,
-    events: [],
     example: null,
     kept: [],
     copied: [],
@@ -303,45 +305,22 @@ it.each([
   await expect.element(screen.getByText(said)).toBeVisible();
 });
 
-it("a call signed wrong is refused, not kept, and stays in the list of calls", async () => {
+it("a call signed wrong is refused, and cannot be kept", async () => {
   freshServer();
   await using screen = await render(editor);
   await openTrigger();
-  await expect.element(screen.getByText("Calls that started nothing")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
   const { callId: _, ...call } = received({ signature: "invalid", outcome: "refused" }) as Extract<
     AutomationCallWait,
     { readonly kind: "received" }
   >;
-  server.set(() => {
-    server.wait = call;
-    server.events = [
-      {
-        kind: "refused",
-        reason: AUTOMATION_CALL_REASONS.badlySigned,
-        firstAt: "2026-12-24T15:42:00.000Z",
-        lastAt: "2026-12-24T15:42:00.000Z",
-        count: 2,
-      },
-      {
-        kind: "skipped",
-        reason: "A run was still going on.",
-        firstAt: "2026-12-24T15:42:00.000Z",
-        lastAt: "2026-12-24T15:42:00.000Z",
-        count: 1,
-      },
-    ];
-  });
+  server.set(() => (server.wait = call));
   await expect.element(screen.getByText("Wrong signature")).toBeVisible();
   await expect.element(screen.getByText(/^Refused: its signature/)).toBeVisible();
   await expect
     .element(screen.getByRole("button", { name: "Keep as the example" }))
     .not.toBeInTheDocument();
   await expect.element(screen.getByText(/^This call is too big/)).not.toBeInTheDocument();
-  const calls = screen.getByRole("region", { name: "Calls that started nothing" });
-  await expect.element(calls.getByText(/^Signature missing or wrong/)).toBeVisible();
-  await expect.element(calls.getByText("2 times")).toBeVisible();
-  expect(calls.element().querySelectorAll("li")).toHaveLength(1);
 });
 
 it("says that no call came or that it no longer listens, and waits again", async () => {
@@ -413,4 +392,80 @@ it("a device that may only look does not ask for the address", async () => {
   await expect.element(screen.getByText(/^This device cannot see the address/)).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Copy" })).not.toBeInTheDocument();
   expect(server.hooksRead).toBe(0);
+});
+
+const confirming = () => {
+  const unsubscribe = subscribeConfirmDialogHost(() => {
+    const state = readConfirmDialogState();
+    if (state.status === "confirming") queueMicrotask(() => respondToConfirmDialog(true));
+    else if (state.status === "closing") queueMicrotask(completeConfirmDialogClose);
+  });
+  return { [Symbol.dispose]: unsubscribe };
+};
+
+it.each([
+  ["was not made", "before" as const, /the old one still works/, 1],
+  ["was made", "after" as const, /^The address has changed/, 2],
+])(
+  "a change of address whose answer is lost is read again: it %s",
+  async (_, lost, said, token) => {
+    freshServer();
+    using _host = confirming();
+    await using screen = await render(editor);
+    await openTrigger();
+    await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+    server.changeLost = lost;
+    await userEvent.click(screen.getByRole("button", { name: "Change the address" }));
+    await expect.element(screen.getByText(said)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(server.copied).toEqual([
+      `https://home.example/api/hooks/auto-a1/not-a-real-address-${token}`,
+    ]);
+  },
+);
+
+it("never says the old address works while it cannot tell, and settles it once read", async () => {
+  freshServer();
+  using _host = confirming();
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+  server.changeLost = "after";
+  server.readsFail = true;
+  await userEvent.click(screen.getByRole("button", { name: "Change the address" }));
+  await expect.element(screen.getByText(/the address may have changed/)).toBeVisible();
+  await expect.element(screen.getByText(/the old one still works/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Copy" })).not.toBeInTheDocument();
+  server.readsFail = false;
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await expect.element(screen.getByText(/^The address has changed/)).toBeVisible();
+});
+
+it("says that signatures are checked only once the changes are applied", async () => {
+  freshServer();
+  Object.assign(server, { published: CALLED, enabled: true });
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+  const later = screen.getByText("Until you apply your changes, calls are not checked.");
+  await expect.element(later).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("switch", { name: "Check the signature of calls" }));
+  await expect.element(later).toBeVisible();
+});
+
+it("an info cut and pasted keeps its exact path, even with a dot in a name", async () => {
+  const ref = { step: "trigger", path: ["body", "customer.name"] };
+  freshServer({ ...CALLED, steps: [{ ...CALLED.steps[0]!, message: [{ ref }] } as never] });
+  await using screen = await render(editor);
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  const message = screen.getByRole("textbox", { name: "The message" });
+  await expect.element(message).toHaveTextContent("Customer.name");
+  await userEvent.click(message);
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await userEvent.cut();
+  await vi.waitFor(() => expect(JSON.stringify(server.graph?.steps[0])).not.toContain("ref"));
+  await userEvent.paste();
+  await vi.waitFor(() =>
+    expect(JSON.stringify(server.graph?.steps[0])).toContain(JSON.stringify({ ref })),
+  );
 });

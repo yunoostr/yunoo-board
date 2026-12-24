@@ -1,4 +1,6 @@
-import { AutomationCall } from "@yunoo/contracts";
+import { AutomationCall, type ServerConfig } from "@yunoo/contracts";
+import { isLocalLoopbackHost } from "@yunoo/shared/hostClassification";
+import type { ConnectionTarget } from "@yunoo/client-runtime/connection";
 import * as Schema from "effect/Schema";
 
 /** What a graph takes as the path of an info: a longer one would refuse the whole draft. */
@@ -50,3 +52,21 @@ export const shownAddress = (address: string) => {
   const { origin } = new URL(address);
   return `${origin}/…${address.slice(-4)}`;
 };
+
+/**
+ * Whether the server promises that only its own computer can call: it listens there alone, and
+ * neither the network nor this connection takes calls to it from elsewhere. Anything unknown is no
+ * promise.
+ */
+export const onlyItsComputerCalls = (props: {
+  readonly baseUrl: string | null;
+  readonly target: ConnectionTarget["_tag"] | undefined;
+  readonly config: Pick<ServerConfig, "auth" | "directEndpoints"> | null;
+}) =>
+  props.baseUrl !== null &&
+  isLocalLoopbackHost(new URL(props.baseUrl).hostname) &&
+  props.target !== undefined &&
+  props.target !== "SshConnectionTarget" &&
+  (props.config?.auth.policy === "loopback-browser" ||
+    props.config?.auth.policy === "desktop-managed-local") &&
+  props.config.directEndpoints?.length === 0;

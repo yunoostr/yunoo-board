@@ -1290,6 +1290,10 @@ function Editor(props: {
                       ? "waits"
                       : "shows",
               mayWrite,
+              checksNow:
+                published.graph?.trigger?.type === "webhook"
+                  ? published.graph.trigger.verifySignature === true
+                  : null,
               onKeySaved: () => {
                 setRefused(refused.filter((problem) => problem.code !== "missingKey"));
                 if (refused.some((problem) => problem.code === "missingKey")) setError(null);

@@ -1,5 +1,4 @@
 import {
-  AUTOMATION_CALL_REASONS,
   AUTOMATION_TRIGGER_ID,
   AutomationGraphError,
   type AutomationCallWait,
@@ -9,10 +8,16 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { isLocalLoopbackHost } from "@yunoo/shared/hostClassification";
 import * as Schema from "effect/Schema";
-import { msg, part, plural, useGT, useMessages } from "gt-react";
-import { CheckIcon, ChevronDownIcon, CopyIcon, PlayIcon, TriangleAlertIcon } from "lucide-react";
+import { msg, part, plural, useGT } from "gt-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  HistoryIcon,
+  PlayIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { type ReactNode, use, useEffect, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
@@ -24,13 +29,18 @@ import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { useEnvironmentPresentation } from "~/state/presentation";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatDayAwareTimestamp, formatShortTimestamp } from "~/timestampFormat";
+import { formatShortTimestamp } from "~/timestampFormat";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
-import { callInfoName, callPaths, shownAddress } from "./automationCall.logic";
+import {
+  callInfoName,
+  callPaths,
+  onlyItsComputerCalls,
+  shownAddress,
+} from "./automationCall.logic";
 import { Missing, StillToFill } from "./automationFields";
 import { exampleOf } from "./automationInfos";
 
@@ -44,12 +54,15 @@ export interface CalledAutomation {
   readonly onCall: "starts" | "waits" | "shows";
   /** Whether this device may change it, which reading its address asks too. */
   readonly mayWrite: boolean;
+  /** Whether the version already applied checks signatures; null while none is started by calls. */
+  readonly checksNow: boolean | null;
+  /** Opens the history, where the calls that started nothing are too. */
+  readonly onHistory: () => void;
   /** A key was saved: what was refused for want of one no longer is. */
   readonly onKeySaved: () => void;
 }
 
 const FIELDS_SHOWN = 6;
-const EVENTS_SHOWN = 5;
 const isRefusedGraph = Schema.is(AutomationGraphError);
 
 function Section(props: { readonly title: string; readonly children: ReactNode }) {
@@ -83,7 +96,7 @@ function useOutcomeText() {
       case "refused":
         return signature === "invalid"
           ? gt`Refused: its signature is missing or wrong. Check that the secret key is the one your service gives.`
-          : gt`Refused: the reason is below, with the calls that started nothing.`;
+          : gt`Refused: the history says why.`;
     }
   };
 }
@@ -298,53 +311,6 @@ function TryCall(props: {
   );
 }
 
-/** The calls turned away or received again, latest first: none of them made a run to look at. */
-function CallsThatStartedNothing(props: {
-  readonly environmentId: EnvironmentId;
-  readonly id: AutomationId;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const { data } = useEnvironmentQuery(
-    automationEnvironment.events({ environmentId: props.environmentId, input: { id: props.id } }),
-  );
-  const events = (data?.events ?? [])
-    .filter((event) => event.kind === "refused" || event.kind === "duplicate")
-    .slice(0, EVENTS_SHOWN);
-  const reasons = new Map<string, string>([
-    [AUTOMATION_CALL_REASONS.tooMany, gt`More than 60 calls in a minute`],
-    [AUTOMATION_CALL_REASONS.badlySigned, gt`Signature missing or wrong`],
-    [AUTOMATION_CALL_REASONS.off, gt`The automation was not on`],
-    [AUTOMATION_CALL_REASONS.notStarted, gt`The automation could not start`],
-    [AUTOMATION_CALL_REASONS.duplicate, gt`Same call received again`],
-    [AUTOMATION_CALL_REASONS.heldFull, gt`Too many calls were already waiting`],
-  ]);
-  if (events.length === 0) return null;
-  return (
-    <Section title={gt`Calls that started nothing`}>
-      <ul className="flex flex-col gap-1.5 text-sm">
-        {events.map((event) => (
-          <li key={`${event.kind} ${event.reason} ${event.firstAt}`} className="flex gap-3">
-            <span className="min-w-0 flex-1">
-              {reasons.get(event.reason) ?? event.reason}
-              {event.count > 1 ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  {gt`${plural({ count: event.count }, { one: part`${{ count: event.count }} time`, other: part`${{ count: event.count }} times` })}`}
-                </span>
-              ) : null}
-            </span>
-            <time dateTime={event.lastAt} className="shrink-0 text-muted-foreground">
-              {formatDayAwareTimestamp(event.lastAt, timestampFormat, undefined, undefined, m)}
-            </time>
-          </li>
-        ))}
-      </ul>
-    </Section>
-  );
-}
-
 /** The key calls are signed with: written here, never read back. */
 function KeyField(props: {
   readonly environmentId: EnvironmentId;
@@ -464,7 +430,7 @@ export function CallTriggerFields(props: {
   const readHook = useAtomCommand(automationEnvironment.hook, { reportFailure: false });
   const rotateHook = useAtomCommand(automationEnvironment.rotateHook, { reportFailure: false });
   const [hook, setHook] = useState<AutomationHook | "reading" | "failed">("reading");
-  const [changed, setChanged] = useState<"yes" | "failed" | null>(null);
+  const [changed, setChanged] = useState<"yes" | "no" | "unknown" | null>(null);
   const [changing, setChanging] = useState(false);
   const missing = use(Missing);
   const checks = trigger.verifySignature === true;
@@ -473,8 +439,9 @@ export function CallTriggerFields(props: {
   // Publishing refused for want of a key opens the options: the field that settles it is there.
   const open = missing.has("key") && known?.hasKey === false ? true : (opened ?? false);
   const baseUrl = useEnvironmentHttpBaseUrl(environmentId);
-  const machine =
-    useEnvironmentPresentation(environmentId).presentation?.entry.target.label ?? gt`This computer`;
+  const { presentation } = useEnvironmentPresentation(environmentId);
+  const target = presentation?.entry.target;
+  const machine = target?.label ?? gt`This computer`;
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "automation address",
@@ -485,9 +452,15 @@ export function CallTriggerFields(props: {
     onError: () => setCopyFailed(true),
   });
   const [copyFailed, setCopyFailed] = useState(false);
-  const askHook = useStableCallback(async () => {
+  /** The address before a change whose answer never came: the next one read says if it changed. */
+  const [doubted, setDoubted] = useState<string | null>(null);
+  const askHook = useStableCallback(async (before: string | null = doubted) => {
     const result = await readHook({ environmentId, input: { id } });
-    setHook(result._tag === "Success" ? result.value : "failed");
+    if (result._tag !== "Success") return setHook("failed");
+    setHook(result.value);
+    if (before === null) return;
+    setDoubted(null);
+    setChanged(result.value.path === before ? "no" : "yes");
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server for a secret no cache may keep
   useEffect(() => {
@@ -495,8 +468,12 @@ export function CallTriggerFields(props: {
   }, [mayWrite, askHook]);
 
   const address = known === null || baseUrl === null ? null : new URL(known.path, baseUrl).href;
-  const here = baseUrl !== null && isLocalLoopbackHost(new URL(baseUrl).hostname);
-  const change = async () => {
+  const here = onlyItsComputerCalls({
+    baseUrl,
+    target: target?._tag,
+    config: presentation?.serverConfig ?? null,
+  });
+  const change = async (before: string) => {
     const confirmed = await (requestConfirmDialog(
       [
         gt`Change the address?`,
@@ -507,10 +484,16 @@ export function CallTriggerFields(props: {
     if (!confirmed) return;
     setChanging(true);
     const result = await rotateHook({ environmentId, input: { id } });
+    if (result._tag === "Success") {
+      setHook(result.value);
+      setChanged("yes");
+    } else {
+      setHook("reading");
+      setDoubted(before);
+      setChanged("unknown");
+      await askHook(before);
+    }
     setChanging(false);
-    if (result._tag !== "Success") return setChanged("failed");
-    setHook(result.value);
-    setChanged("yes");
   };
 
   return (
@@ -566,17 +549,22 @@ export function CallTriggerFields(props: {
           <p role="status" className="text-xs text-muted-foreground">
             {changed === "yes"
               ? gt`The address has changed. Copy it and give it to your service.`
-              : gt`The address could not be changed: the old one still works.`}
+              : changed === "no"
+                ? gt`The address could not be changed: the old one still works.`
+                : gt`No answer came, so the address may have changed. Read it again before you use it.`}
           </p>
         )}
       </Section>
       {mayWrite ? <TryCall environmentId={environmentId} called={called} /> : null}
-      <CallsThatStartedNothing environmentId={environmentId} id={id} />
+      <Button variant="outline" size="sm" className="self-start" onClick={called.onHistory}>
+        <HistoryIcon />
+        {gt`See the history`}
+      </Button>
       <Section title={gt`Who can call it`}>
         <p className="text-sm text-muted-foreground">
           {here
-            ? gt`Only ${{ machine }} itself, with this address.`
-            : gt`Your devices only. An online service such as Stripe cannot reach it, unless you opened ${{ machine }} to the Internet yourself.`}
+            ? gt`Only ${{ machine }} itself, unless you opened it to others yourself.`
+            : gt`Any device that can reach ${{ machine }} and knows this address. An online service such as Stripe can only if ${{ machine }} is open to the Internet.`}
         </p>
       </Section>
       <Collapsible open={open} onOpenChange={setOpened}>
@@ -602,6 +590,13 @@ export function CallTriggerFields(props: {
               <p className="text-xs text-muted-foreground">
                 {gt`A call that your service did not sign with its secret key is refused. Works with GitHub, Stripe and the services that sign the same way.`}
               </p>
+              {called.checksNow === null || called.checksNow === checks ? null : (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {checks
+                    ? gt`Until you apply your changes, calls are not checked.`
+                    : gt`Until you apply your changes, calls are still checked.`}
+                </p>
+              )}
             </div>
             {known === null ? null : (
               <KeyField
@@ -631,7 +626,7 @@ export function CallTriggerFields(props: {
                 size="sm"
                 className="self-start"
                 disabled={changing}
-                onClick={() => void change()}
+                onClick={() => void change(known.path)}
               >
                 {gt`Change the address`}
               </Button>
