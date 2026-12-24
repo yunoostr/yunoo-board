@@ -1922,10 +1922,14 @@ export const layerWithOptions = (
                     providerSessionId: input.providerSessionId,
                     reason: input.reason,
                   });
-                  // Only once its agent has stopped does a thread lose the account it ran under.
+                  // Only once its agent has stopped does a thread lose the account it ran under; a
+                  // close that failed or ran late leaves it protected, its processes killed now.
                   if (Option.isSome(botAccount)) {
-                    for (const threadId of entry.attachedThreadIds)
-                      botAccount.value.release(threadId);
+                    const closed = Option.isSome(closeExit) && Exit.isSuccess(closeExit.value);
+                    for (const threadId of entry.attachedThreadIds) {
+                      if (closed) botAccount.value.release(threadId);
+                      else yield* botAccount.value.kill(threadId);
+                    }
                   }
                   const records = {
                     entry,
@@ -3847,10 +3851,12 @@ export const layerWithOptions = (
               const key = sessionKey(input.providerSessionId);
               const live = (yield* Ref.get(sessions)).get(key);
               if (live !== undefined) yield* releaseForLinkedEnvironments(live);
-              // A bot's session opened as the owner before protection: replaced once idle.
+              // A bot's session opened as the owner before protection: replaced once idle. A session
+              // shared with other threads stays theirs.
               if (
                 live !== undefined &&
                 !live.asBots &&
+                !live.supportsMultipleProviderThreads &&
                 live.busyTurns.size === 0 &&
                 input.runtimePolicy.botThread === true &&
                 Option.isSome(botAccount) &&

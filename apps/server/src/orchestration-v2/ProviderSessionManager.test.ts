@@ -5561,9 +5561,83 @@ it.effect("reopens a bot's idle session under the bots' account once protection 
       assert.deepStrictEqual(released, [threadId]);
     });
     yield* effect.pipe(
-      Effect.provide(layerTest({ state, idleTimeoutMs: 1000 }).pipe(Layer.provide(botAccount))),
+      Effect.provide(
+        layerTest({ state, idleTimeoutMs: 1000, capabilities: ExclusiveCapabilities }).pipe(
+          Layer.provide(botAccount),
+        ),
+      ),
     );
   }),
+);
+
+it.effect(
+  "keeps a session shared with the owner's threads when a protected bot's thread comes",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      let protectionOn = false;
+      const botAccount = Layer.mock(BotAccount.BotAccount)({
+        prepare: () => Effect.void,
+        bound: (threadId) => protectionOn && threadId.includes("bot"),
+        runsAsOwner: () => false,
+        release: () => {},
+        isOn: Effect.sync(() => protectionOn),
+        launch: () => undefined,
+      });
+      const effect = Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const projectId = yield* idAllocator.allocate.project({
+          fixtureName: "provider-session-manager-shared-protection",
+        });
+        const ownerThreadId = yield* idAllocator.allocate.thread({
+          fixtureName: "provider-session-manager-shared-owner",
+          projectId,
+        });
+        const botThreadId = yield* idAllocator.allocate.thread({
+          fixtureName: "provider-session-manager-shared-bot",
+          projectId,
+        });
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId: ownerThreadId,
+        });
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator, threadId: ownerThreadId, now }),
+            yield* makeThreadCreatedEvent({ idAllocator, threadId: botThreadId, now }),
+          ],
+        });
+        yield* manager.open({
+          threadId: ownerThreadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
+        protectionOn = true;
+        const refused = yield* manager
+          .open({
+            threadId: botThreadId,
+            providerSessionId,
+            modelSelection,
+            runtimePolicy: { ...runtimePolicy, botThread: true as const },
+          })
+          .pipe(Effect.flip);
+        assert.equal(refused._tag, "ProviderSessionOpenError");
+        // The owner's thread keeps its agent running.
+        assert.equal((yield* Ref.get(state)).closeCount, 0);
+        assert.equal((yield* Ref.get(state)).openCount, 1);
+      });
+      yield* effect.pipe(
+        Effect.provide(
+          layerTest({ state, idleTimeoutMs: 1000, capabilities: CodexCapabilities }).pipe(
+            Layer.provide(botAccount),
+          ),
+        ),
+      );
+    }),
 );
 
 it.effect.each(["missing", "file"] as const)(

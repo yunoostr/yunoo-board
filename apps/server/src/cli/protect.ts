@@ -344,7 +344,10 @@ export const protectCommand = Command.make("protect", {
       };
       yield* files.write(stateFile.value, protectStateJson(state));
       yield* Console.log(
-        `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
+        [
+          `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
+          `A bot already at work moves to ${BOTS_ACCOUNT} at its next turn, from a summary of its thread. To move it now, stop its thread in Yunoo, with what it started.`,
+        ].join("\n"),
       );
     }),
   ),

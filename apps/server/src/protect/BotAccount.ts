@@ -293,6 +293,11 @@ export const make = Effect.gen(function* () {
         });
       }
       accountByThread.set(threadId, state.value);
+      // Files a run left without a process (a crash, a killed agent) go now, not at the restart.
+      yield* asAccount(state.value, BOT_STOP_SCRIPT, [
+        `${prefix}none-`,
+        state.value.systemd ? "systemd" : "plain",
+      ]).pipe(Effect.forkDetach);
     }),
     bound: (threadId) => botsState(threadId) !== undefined,
     runsAsOwner: (threadId) => accountByThread.get(threadId) === "owner",
