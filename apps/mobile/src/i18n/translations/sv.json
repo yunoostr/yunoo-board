@@ -4700,6 +4700,7 @@
   "794853f6ca41f68e": "Ett steg misslyckades",
   "fad02ca165bc267f": "Kör sina egna steg",
   "a341e665c0919cf8": [["step"], " arbetar"],
+  "88682efee81ef2eb": [["step"], " väntar på ditt svar"],
   "fa8574804caba656": ["Sover vid ", ["step"]],
   "2f83677044ff3a39": ["Köar för ", ["pool"]],
   "9857884318f5d36c": ["Kör ", ["run"]],

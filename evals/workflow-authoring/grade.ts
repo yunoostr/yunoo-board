@@ -120,6 +120,13 @@ const world = Effect.fn("gradeWorkflow.world")(function* (
         ...agent(asked.get(turn.turnId)!),
       });
     }),
+    // Nothing here is a bot, and nobody is asked.
+    uses: Effect.fn("gradeWorkflow.agents.uses")(function* () {
+      return yield* Effect.succeed({ used: [], unused: [] });
+    }),
+    asked: Effect.fn("gradeWorkflow.agents.asked")(function* () {
+      return yield* Effect.succeed({ waitedMs: 0, waitingSince: null });
+    }),
     // Every turn here has already completed, so there is nothing to stop.
     interrupt: Effect.fn("gradeWorkflow.agents.interrupt")(function* () {
       return yield* Effect.succeed("ended" as const);

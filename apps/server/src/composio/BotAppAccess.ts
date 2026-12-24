@@ -59,6 +59,13 @@ export class BotAppAccess extends Context.Service<
     /** Writes the trace before the call, so a stop in the middle still leaves one. */
     readonly begin: (call: AppCall) => Effect.Effect<string, BotAppAccessError>;
     readonly finish: (callId: string, result: AppCallResult) => Effect.Effect<void>;
+    /** How many calls a thread made to each app, as the trace has them. */
+    readonly callsIn: (
+      threadId: ThreadId,
+    ) => Effect.Effect<
+      ReadonlyArray<{ readonly app: string; readonly count: number }>,
+      BotAppAccessError
+    >;
   }
 >()("yunoo/composio/BotAppAccess") {}
 
@@ -68,6 +75,9 @@ const Row = Schema.Struct({
   bot_created_at: Schema.String,
 });
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
+const decodeCalls = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ app: Schema.String, count: Schema.Number })),
+);
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -201,7 +211,12 @@ const make = Effect.gen(function* () {
       Effect.ignore,
     );
 
-  return BotAppAccess.of({ of, set, begin, finish });
+  const callsIn = (threadId: ThreadId) =>
+    sql`
+      SELECT app, COUNT(*) AS count FROM app_calls WHERE thread_id = ${threadId} GROUP BY app
+    `.pipe(Effect.flatMap(decodeCalls), Effect.mapError(failed));
+
+  return BotAppAccess.of({ of, set, begin, finish, callsIn });
 });
 
 export const layer = Layer.effect(BotAppAccess, make);

@@ -71,6 +71,16 @@ export const launchOnContinue = new WorkflowAgentError({
 export const isProjectPath = (project: string) =>
   project.startsWith("/") || isWindowsDrivePath(project);
 
+/** What a bot's thread used, counted from the thread, and what it did not use. */
+export interface AgentUsage {
+  readonly used: ReadonlyArray<{
+    readonly kind: "app" | "skill";
+    readonly name: string;
+    readonly count: number;
+  }>;
+  readonly unused: ReadonlyArray<{ readonly kind: "app" | "skill"; readonly name: string }>;
+}
+
 /** Where agent steps run. The server implements it with threads; tests stand in for it. */
 export class WorkflowAgents extends Context.Service<
   WorkflowAgents,
@@ -94,7 +104,32 @@ export class WorkflowAgents extends Context.Service<
       readonly issue?: IssueAddress | undefined;
       /** How a new thread starts. Refused with `thread`, which keeps how it started. */
       readonly launch?: AgentLaunch | undefined;
+      /**
+       * The bot whose task a new thread is: its model, effort and permissions, read at each start;
+       * `launch.runtimeMode` can only narrow them.
+       */
+      readonly bot?: string | undefined;
     }) => Effect.Effect<AgentTurn, WorkflowAgentError>;
+    /**
+     * The apps and skills a bot's thread used, counted from what happened in it, and those of
+     * the bot it did not use.
+     */
+    readonly uses: (
+      thread: { readonly threadId: string; readonly environment?: string | undefined },
+      bot: string,
+    ) => Effect.Effect<AgentUsage, WorkflowAgentError>;
+    /**
+     * How long the thread has waited for a person since `since` (epoch milliseconds), for an
+     * approval or an answer, two asked together counting once; and since when it has waited
+     * without a break, while it still does.
+     */
+    readonly asked: (
+      thread: { readonly threadId: string; readonly environment?: string | undefined },
+      since: number,
+    ) => Effect.Effect<
+      { readonly waitedMs: number; readonly waitingSince: number | null },
+      WorkflowAgentError
+    >;
     /**
      * Wait for the turn to end and return what it produced. With `quiet`, a turn that ended
      * without the output it owes is waited past: its agent may be waiting to be woken, and
