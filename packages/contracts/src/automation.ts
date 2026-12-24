@@ -456,6 +456,8 @@ const PROBLEM_CODES = [
   "cannotWatch",
   "triggerGivesNoItem",
   "badAnswer",
+  "unknownBot",
+  "notBotProject",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 

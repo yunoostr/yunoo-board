@@ -37,7 +37,8 @@ import {
   ProjectId,
   BotId,
   BotNotFoundError,
-  Bot,
+  type Bot,
+  BotDetails,
   ThreadId,
   TurnItemId,
   ProviderDriverKind,
@@ -5023,7 +5024,7 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 
-const decodeBot = Schema.decodeUnknownEffect(Bot);
+const decodeBot = Schema.decodeUnknownEffect(BotDetails);
 const deletedBotJson = {
   id: "arthur",
   name: "Arthur",
@@ -5036,6 +5037,8 @@ const deletedBotJson = {
   skills: [],
   createdAt: "2026-12-01T00:00:00.000Z",
   updatedAt: "2026-12-01T00:00:00.000Z",
+  instructions: "",
+  folder: "/unused/arthur",
 };
 const botsDeleteTags = [WS_METHODS.botsDelete] as const;
 const botsDeleteRpcs = WsRpcGroup.omit(
@@ -5069,7 +5072,7 @@ it.effect.each([
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(Bots.Bots)({
         skillDraftThread: () => Effect.succeed(null),
-        get: (id): Effect.Effect<Bot, BotNotFoundError> =>
+        get: (id) =>
           id === "arthur"
             ? decodeBot(deletedBotJson).pipe(Effect.orDie)
             : Effect.fail(new BotNotFoundError({ id })),

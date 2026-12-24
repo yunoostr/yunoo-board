@@ -217,7 +217,7 @@ const make = Effect.gen(function* () {
   /** Opens the bot's task the way the composer does, with the issue as its first message. */
   const start = Effect.fn("IssueWork.start")(function* (issue: YunooIssue, botId: BotId) {
     const bot = yield* bots.get(botId);
-    if (!bot.projects.includes(issue.projectId)) {
+    if (!Bots.worksIn(bot, issue.projectId)) {
       yield* bots.update({ id: bot.id, addProjects: [issue.projectId] });
     }
     const base = bot.model ?? (yield* modelFor(issue));

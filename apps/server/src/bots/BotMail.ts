@@ -404,7 +404,7 @@ const make = Effect.gen(function* () {
         ),
       )
       .pipe(Effect.mapError(storageError));
-    if (!recipient.projects.includes(projectId)) {
+    if (!Bots.worksIn(recipient, projectId)) {
       yield* bots
         .update({ id: recipient.id, addProjects: [projectId] })
         .pipe(Effect.ignoreCause({ log: true }));

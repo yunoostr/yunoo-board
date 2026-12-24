@@ -245,6 +245,12 @@ const make = Effect.gen(function* () {
       });
     }
     const projectId = yield* projectIdOf(project);
+    // Only in its own projects: a step cannot send it where a person did not.
+    if (!Bots.worksIn(bot, projectId)) {
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} does not work in this project. Add it to ${bot.name}'s projects, or pick one of them.`,
+      });
+    }
     // The project's default model only for a bot that has none of its own.
     const defaults = bot.model === null ? yield* projectDefaults(projectId) : undefined;
     const fallback =

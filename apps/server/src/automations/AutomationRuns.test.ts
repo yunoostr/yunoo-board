@@ -1,4 +1,11 @@
-import { type AutomationGraph, type AutomationId } from "@yunoo/contracts";
+import {
+  BotId,
+  BotNotFoundError,
+  ProjectId,
+  type AutomationGraph,
+  type AutomationId,
+  type BotDetails,
+} from "@yunoo/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -18,19 +25,24 @@ import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
+import * as Bots from "../bots/Bots.ts";
+import * as Option from "effect/Option";
 
 interface Started {
   readonly key: string;
   readonly trigger: unknown;
 }
 
-const setup = Effect.fnUntraced(function* (options: { readonly on?: boolean } = {}) {
+const setup = Effect.fnUntraced(function* (
+  options: { readonly on?: boolean; readonly bots?: Layer.Layer<Bots.Bots> } = {},
+) {
   const started: Array<Started> = [];
   /** Starts that fail before one goes through, as an engine busy restarting does. */
   const failing = { starts: 0 };
   const tracker = fakeTracker();
   const settings = ServerSettings.layerTest({ automationsEnabled: options.on ?? true });
   const layer = AutomationRuns.layerTest.pipe(
+    Layer.provide(options.bots ?? Layer.empty),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
     Layer.provide(
       Layer.mock(Workflows.Workflows)({
@@ -281,6 +293,64 @@ describe("AutomationRuns", () => {
           );
         }).pipe(Effect.provide(layer));
       }),
+  );
+
+  it.effect("refuses to publish a bot step for a bot gone, or a project not its own", () =>
+    Effect.gen(function* () {
+      const hugo: BotDetails = {
+        id: BotId.make("hugo"),
+        name: "Hugo",
+        role: "",
+        picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+        projects: [ProjectId.make("project-1")],
+        model: null,
+        effort: null,
+        permissions: "full-access",
+        skills: [],
+        mergesAlone: false,
+        createdAt: "2026-12-24T00:00:00.000Z",
+        updatedAt: "2026-12-24T00:00:00.000Z",
+        instructions: "",
+        folder: "/bots/hugo",
+      };
+      const { layer } = yield* setup({
+        bots: Layer.mock(Bots.Bots)({
+          get: (id) =>
+            id === "hugo" ? Effect.succeed(hugo) : Effect.fail(new BotNotFoundError({ id })),
+        }),
+      });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const codesFor = (bot: string, project: string) =>
+          Effect.gen(function* () {
+            const created = yield* automations.create({
+              name: "Tri",
+              graph: {
+                trigger: { type: "manual" },
+                steps: [
+                  { id: "sort", title: "", type: "bot", bot, project, brief: [{ text: "Trie" }] },
+                ],
+                links: [{ from: "trigger", to: "sort" }],
+              },
+            });
+            const refused = yield* runs
+              .publish({ id: created.id, baseVersion: null, revision: 0 }, false)
+              .pipe(Effect.flip, Effect.option);
+            return Option.match(refused, {
+              onNone: () => [],
+              onSome: (error) =>
+                error._tag === "AutomationGraphError"
+                  ? error.problems.map((each) => each.code)
+                  : [error._tag],
+            });
+          });
+        assert.deepStrictEqual(yield* codesFor("ghost", "project-1"), ["unknownBot"]);
+        assert.deepStrictEqual(yield* codesFor("hugo", "project-2"), ["notBotProject"]);
+        assert.deepStrictEqual(yield* codesFor("hugo", "project-1"), []);
+      }).pipe(Effect.provide(layer));
+    }),
   );
 
   it.effect("skips a missed time when told, and never runs what was missed while off", () =>

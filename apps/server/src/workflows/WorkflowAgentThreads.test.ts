@@ -96,7 +96,7 @@ const setup = (permissions: RuntimeMode) => {
   return { layer, launches, bot };
 };
 
-const start = (key: string, runtimeMode?: RuntimeMode) =>
+const start = (key: string, runtimeMode?: RuntimeMode, project?: string) =>
   Effect.flatMap(WorkflowAgents, (agents) =>
     agents.start({
       key,
@@ -105,7 +105,7 @@ const start = (key: string, runtimeMode?: RuntimeMode) =>
       prompt: "Study it.",
       outputSchema: undefined,
       model: undefined,
-      project: undefined,
+      project,
       environment: undefined,
       thread: undefined,
       bot: "hugo",
@@ -130,5 +130,17 @@ it.effect("starts a bot's job as its own task, never with more than its permissi
     yield* start("c", "full-access").pipe(Effect.provide(supervised.layer));
     assert.strictEqual(supervised.launches[0]?.runtimeMode, "approval-required");
     assert.strictEqual(supervised.launches[0]?.workspaceStrategy?.type, "worktree");
+  }),
+);
+
+it.effect("sends a bot only to its own projects", () =>
+  Effect.gen(function* () {
+    const { layer, launches } = setup("full-access");
+    const refused = yield* start("a", undefined, "project:bank").pipe(
+      Effect.provide(layer),
+      Effect.flip,
+    );
+    assert.include(refused.message, "Hugo does not work in this project");
+    assert.lengthOf(launches, 0);
   }),
 );

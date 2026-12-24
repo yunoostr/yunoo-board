@@ -180,7 +180,7 @@ const make = Effect.gen(function* () {
     actor.type === "owner"
       ? Effect.succeed(null)
       : bots.get(actor.botId).pipe(
-          Effect.map((bot) => ({ name: bot.name, projects: new Set(bot.projects) })),
+          Effect.map((bot) => ({ name: bot.name, projects: bot.projects })),
           Effect.mapError(() => refuse(`There is no bot ${actor.botId}.`)),
         );
 
@@ -189,7 +189,7 @@ const make = Effect.gen(function* () {
     projectId: ProjectId,
   ) {
     const bot = yield* reach(actor);
-    if (bot !== null && !bot.projects.has(projectId)) {
+    if (bot !== null && !Bots.worksIn(bot, projectId)) {
       return yield* refuse(`${bot.name} can only work on issues of its own projects.`);
     }
   });
@@ -252,7 +252,7 @@ const make = Effect.gen(function* () {
     );
     return found.filter(
       (issue) =>
-        (bot === null || bot.projects.has(issue.projectId)) &&
+        (bot === null || Bots.worksIn(bot, issue.projectId)) &&
         (input.status === undefined || input.status.includes(issue.status)) &&
         (input.priority === undefined || input.priority.includes(issue.priority)) &&
         (input.assignee === undefined || sameActor(input.assignee, issue.assignee)) &&

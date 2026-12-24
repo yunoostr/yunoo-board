@@ -1,4 +1,5 @@
 import {
+  BotId,
   type Automation,
   type AutomationAnswerInput,
   AutomationAnswerClosedError,
@@ -57,6 +58,8 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as Automations from "./Automations.ts";
 import { itemAt, kindOf, suits, tryGraph, tryItems } from "./automationTry.ts";
 import { filterMismatch } from "./automationWorkflow.ts";
+import * as Bots from "../bots/Bots.ts";
+import { isProjectPath } from "../workflows/WorkflowAgents.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
 
@@ -277,6 +280,37 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const definitions = yield* WorkflowDefinitions;
   const forge = yield* WorkflowForge;
   const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
+  const bots = yield* Effect.serviceOption(Bots.Bots);
+
+  /** A bot step names a bot of this server, and a project the bot works in. */
+  const botProblems = Effect.fn("AutomationRuns.botProblems")(function* (graph: AutomationGraph) {
+    const problems: Array<AutomationProblem> = [];
+    if (Option.isNone(bots)) return problems;
+    for (const each of graph.steps) {
+      if (each.type !== "bot" || each.bot === undefined) continue;
+      const bot = yield* bots.value.get(BotId.make(each.bot)).pipe(Effect.option);
+      if (Option.isNone(bot)) {
+        problems.push({
+          code: "unknownBot",
+          step: each.id,
+          detail: "bot",
+          message: "This bot no longer exists here.",
+        });
+        continue;
+      }
+      // A folder is checked when the step runs; an id is checked now.
+      const project = each.project;
+      if (project !== undefined && !isProjectPath(project) && !Bots.worksIn(bot.value, project)) {
+        problems.push({
+          code: "notBotProject",
+          step: each.id,
+          detail: "project",
+          message: `${bot.value.name} does not work in this project.`,
+        });
+      }
+    }
+    return problems;
+  });
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   // An automation's starts and its deletion take turns: a run cannot start between a deletion's
@@ -1468,6 +1502,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const problems = [
         ...serverProblems(automation.draft.graph, yield* workflowNames, mayRunCode),
         ...(yield* watchProblems(automation.draft.graph)),
+        ...(yield* botProblems(automation.draft.graph)),
       ];
       if (problems.length > 0) return yield* new AutomationGraphError({ problems });
       const published = yield* automations.publish(input);
