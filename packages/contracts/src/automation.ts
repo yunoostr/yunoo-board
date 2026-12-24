@@ -1699,9 +1699,10 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
   {
     problem: Schema.String,
     /**
-     * Why a run for real was refused: `tryNeeded`, `tryUsed` (it ran for real since that try),
-     * `tryForgotten` (the server started again since) or `noLongerSuits`. Read as text: a newer
-     * server may add one.
+     * Why a run for real did not start: `tryNeeded`, `tryUsed` (it ran for real since that try, or
+     * may have), `tryForgotten` (the server started again since), `noLongerSuits`, `callGone` (the
+     * call the try was on is no longer kept) or `startUnknown` (the engine did not say; the same
+     * try can run again and never writes twice). Read as text: a newer server may add one.
      */
     code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */

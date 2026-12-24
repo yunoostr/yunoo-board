@@ -7,6 +7,7 @@ import {
   type BotDetails,
 } from "@yunoo/contracts";
 import { assert, describe, it } from "@effect/vitest";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
@@ -102,7 +103,7 @@ const setup = Effect.fnUntraced(function* (
     ),
     Layer.provide(Layer.succeed(WorkflowForge, tracker.service)),
     Layer.provideMerge(settings),
-    Layer.provide(SecureRandom.layerWebCrypto),
+    Layer.provide(Layer.merge(SecureRandom.layerWebCrypto, Digest.layerWebCrypto)),
     Layer.provideMerge(Layer.succeedContext(database)),
   );
   return { started, failing, gate, tracker, layer };

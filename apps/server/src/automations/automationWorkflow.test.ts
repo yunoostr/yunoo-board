@@ -7,7 +7,6 @@ import {
   BotId,
   type AutomationGraph,
   type AutomationInboxList,
-  AutomationRunError,
   type AutomationValue,
   EnvironmentId,
   OrchestratorMcpFailure,
@@ -15,6 +14,7 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -57,7 +57,7 @@ import * as Automations from "./Automations.ts";
 import { tryGraph } from "./automationTry.ts";
 import { automationDefinition, botBrief } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, pullRequestOf, VIEWER } from "./testing/fakeTracker.ts";
-import { launch, triedRun } from "./testing/launch.ts";
+import { launch, refusedCode, triedRun } from "./testing/launch.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 
@@ -103,6 +103,7 @@ const harness = Effect.fnUntraced(function* (
       const server = AutomationRuns.layerTest.pipe(
         Layer.provide(threads),
         Layer.provide(ManagedPolicy.layerTest()),
+        Layer.provide(Digest.layerWebCrypto),
         Layer.provide(Layer.succeed(WorkflowForge, forge)),
         Layer.provideMerge(
           WorkflowEngine.layer(definitions).pipe(
@@ -1328,13 +1329,17 @@ const askedBy = Effect.fnUntraced(function* (
   graph: AutomationGraph,
   tracker = fakeTracker(),
   answers: Record<string, Schema.Json> = {},
+  /** Once the try is done, before the run. */
+  tried: Effect.Effect<void> = Effect.void,
 ) {
   const { boot, storage } = yield* harness(tracker.service, fakeBots([answers]).layer);
   const id = yield* automationWith(graph).pipe(Effect.provide(storage));
   return yield* boot(
     Effect.gen(function* () {
       const runs = yield* AutomationRuns.AutomationRuns;
-      yield* runs.runNow({ id }, "test");
+      const toRun = yield* triedRun({ id });
+      yield* tried;
+      yield* runs.runNow(toRun, "test");
       const list = yield* inboxWhen((each) => each.items.some((item) => item.kind === "approval"));
       const asked = list.items.find((item) => item.kind === "approval");
       return asked?.kind === "approval" ? asked : assert.fail("No approval was asked.");
@@ -1599,6 +1604,7 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
     const changes = [silent, silent, silent, shown.url, shown.url, shown.url].map((url, index) =>
       act(`s${index}`, text(url), { action: "setState", state: `State ${index}` }),
     );
+    let startedAt = 0;
     const asked = yield* askedBy(
       {
         trigger: { type: "manual" },
@@ -1610,9 +1616,14 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
         ],
       },
       slow,
+      {},
+      Effect.map(DateTime.now, (now) => {
+        startedAt = DateTime.toEpochMillis(now);
+        reads.length = 0;
+      }),
     );
     const askedAt = Date.parse(asked.createdAt);
-    assert.isBelow(askedAt - Date.parse("2026-12-23T09:00:00Z"), 30_000);
+    assert.isBelow(askedAt - startedAt, 30_000);
     assert.approximately(Date.parse(asked.deadline ?? "") - askedAt, 3_600_000, 1_000);
     assert.deepStrictEqual(reads.toSorted(), [silent, shown.url]);
     assert.deepStrictEqual(
@@ -1723,9 +1734,8 @@ it.effect("a bot's long sentence is cut once its secrets are withheld", () =>
     const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         const uses = (yield* workflows.get(runId)).steps.find((each) => each.name === "study/uses");
         assert.include(JSON.stringify(uses), "-".repeat(190));
@@ -2686,10 +2696,6 @@ it.effect("for real, a slow read of the item holds up no deletion of the automat
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
-const isRunError = Schema.is(AutomationRunError);
-const refusedCode = <A, E, R>(run: Effect.Effect<A, E, R>) =>
-  Effect.map(Effect.flip(run), (error) => (isRunError(error) ? error.code : undefined));
 
 it.effect("runs for real once for a try, and never without one", () =>
   Effect.gen(function* () {

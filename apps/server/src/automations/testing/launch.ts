@@ -1,6 +1,7 @@
 // A run for real in a test, as the app does it: a try first, then the run that try allows.
-import type { AutomationId } from "@yunoo/contracts";
+import { type AutomationId, AutomationRunError } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import * as AutomationRuns from "../AutomationRuns.ts";
 import * as Automations from "../Automations.ts";
@@ -22,3 +23,8 @@ export const launch = Effect.fnUntraced(function* (input: Parameters<typeof trie
   const runs = yield* AutomationRuns.AutomationRuns;
   return yield* runs.runNow(yield* triedRun(input), "test");
 });
+
+const isRunError = Schema.is(AutomationRunError);
+/** The code a run for real is refused with. */
+export const refusedCode = <A, E, R>(run: Effect.Effect<A, E, R>) =>
+  Effect.map(Effect.flip(run), (error) => (isRunError(error) ? error.code : undefined));

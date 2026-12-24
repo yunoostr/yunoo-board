@@ -37,12 +37,14 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -75,6 +77,16 @@ import { isProjectPath } from "../workflows/WorkflowAgents.ts";
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
 /** A run for real with all it needs: the try it does, and the version that try's person saw. */
 type TriedRun = Required<AutomationRunNowInput>;
+/** What a try was on, for the run for real it allows. */
+interface Try {
+  readonly automation: AutomationId;
+  /** The address of its issue or pull request, or the digest of its call; null for neither. */
+  readonly on: string | null;
+  /** The last run there was, whose call it may be on. */
+  readonly lastRun: string | null;
+  /** Another try of the same thing was run for real since, or may have been. */
+  used: boolean;
+}
 type CallError = AutomationRunError | AutomationStorageError | Workflows.WorkflowError;
 
 /**
@@ -445,10 +457,12 @@ const isRunInputValue = Schema.is(AutomationRunInput);
 
 const isCall = Schema.is(AutomationCall);
 const decodeCall = Schema.decodeEffect(Schema.fromJsonString(AutomationCall));
+const encodeCall = Schema.encodeEffect(Schema.fromJsonString(AutomationCall));
 
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
+  const digest = yield* Digest.Digest;
   const automations = yield* Automations.Automations;
   const inbox = yield* AutomationInbox.AutomationInbox;
   const workflows = yield* Workflows.Workflows;
@@ -551,16 +565,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   );
 
   /** The last run that went past its trigger, and what started it. */
+  const startedOn = (input: (typeof LastRunRow.Type)["input"]) =>
+    isRunInputValue(input) ? input.trigger : isFired(input) ? input : null;
+
   const lastRun = Effect.fn("AutomationRuns.lastRun")(function* (id: AutomationId) {
     const [row] = yield* sql`
       SELECT run_id AS "runId", input_json AS "input" FROM workflow_runs
       WHERE workflow = ${Automations.workflowName(id)} AND status NOT IN ('skipped', 'cancelled')
       ORDER BY started_at DESC LIMIT 1
     `.pipe(Effect.flatMap(decodeLastRun), Effect.mapError(readFailed));
-    if (row === undefined) return null;
-    const input = row.input;
-    const fired = isRunInputValue(input) ? input.trigger : isFired(input) ? input : null;
-    return { runId: row.runId, fired };
+    return row === undefined ? null : { runId: row.runId, fired: startedOn(row.input) };
   });
 
   /** What each step gave a run, by step id. */
@@ -1102,18 +1116,40 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
   });
 
-  /** The call the owner kept as an example, else the one that last started the automation. */
-  const exampleCall = Effect.fn("AutomationRuns.exampleCall")(function* (
-    id: AutomationId,
-    last: AutomationRunInput["trigger"] | null,
-  ) {
+  /** The call the owner kept as an example. */
+  const keptCall = Effect.fn("AutomationRuns.keptCall")(function* (id: AutomationId) {
     const [row] = yield* sql<{ readonly example: string | null }>`
       SELECT example_json AS "example" FROM automation_hooks WHERE automation_id = ${id}
     `;
     const example = row?.example ?? null;
-    if (example !== null) return yield* decodeCall(example);
-    return isCall(last) ? last : null;
+    return example === null ? null : yield* decodeCall(example);
   }, Effect.mapError(readFailed));
+
+  /** The call kept as an example, else the one that last started the automation. */
+  const exampleCall = Effect.fn("AutomationRuns.exampleCall")(function* (
+    id: AutomationId,
+    last: AutomationRunInput["trigger"] | null,
+  ) {
+    return (yield* keptCall(id)) ?? (isCall(last) ? last : null);
+  });
+
+  /** What tells a call from another, without keeping it: one can be a megabyte. */
+  const callDigest = Effect.fnUntraced(function* (call: AutomationCall) {
+    const text = new TextEncoder().encode(yield* encodeCall(call));
+    return Hex.encode(yield* digest.digest(Digest.sha256, text));
+  }, Effect.orDie);
+
+  /** The call a try was on, from where it was read; null once it is replaced or cleaned up. */
+  const triedCall = Effect.fn("AutomationRuns.triedCall")(function* (id: AutomationId, tried: Try) {
+    const kept = yield* keptCall(id);
+    if (kept !== null && (yield* callDigest(kept)) === tried.on) return kept;
+    const [row] = yield* sql`
+      SELECT run_id AS "runId", input_json AS "input" FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(id)} AND run_id = ${tried.lastRun}
+    `.pipe(Effect.flatMap(decodeLastRun), Effect.mapError(readFailed));
+    const call = row === undefined ? null : startedOn(row.input);
+    return isCall(call) && (yield* callDigest(call)) === tried.on ? call : null;
+  });
 
   const setNext = (id: AutomationId, trigger: string, next: DateTime.Utc) =>
     sql`
@@ -2066,21 +2102,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return names;
   });
 
-  // What each try was on, for the run for real it allows. In memory: after a restart, a try is to
-  // be made again.
-  const tries = new Map<
-    string,
-    { readonly automation: AutomationId; readonly url: string | null; used: boolean }
-  >();
-  const keepTry = Effect.fnUntraced(function* (automation: AutomationId, url: string | null) {
+  // In memory: after a restart, a try is to be made again.
+  const tries = new Map<string, Try>();
+  const keepTry = Effect.fnUntraced(function* (tried: Omit<Try, "used">) {
     const tryId = yield* random.uuidV4();
-    tries.set(tryId, { automation, url, used: false });
+    tries.set(tryId, { ...tried, used: false });
     const [oldest] = tries.keys();
     if (tries.size > TRIES_KEPT && oldest !== undefined) tries.delete(oldest);
     return tryId;
   });
   const runKeyOf = ({ id, tryId }: TriedRun) => `manual:${id}:${tryId}`;
-  /** The try a run for real goes by, unless its item was run for real since. */
+  /** The try a run for real goes by, unless what it was on was run for real since. */
   const tryOf = Effect.fnUntraced(function* (input: TriedRun) {
     const known = tries.get(input.tryId);
     if (known?.used === true || (yield* isStored(input.id, runKeyOf(input)))) {
@@ -2150,7 +2182,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   ) {
     const { automation, version } = yield* runnable(input);
     // Read again under the lock: the same try, or one of the same item, may just have run.
-    const { url } = yield* tryOf(input);
+    const tried = yield* tryOf(input);
     // By hand as by any trigger: a run going on can turn it down, and says why.
     const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
     if (refused !== null) {
@@ -2170,43 +2202,60 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         code: "noLongerSuits",
       });
     }
-    const example =
-      trigger?.type === "webhook"
-        ? yield* exampleCall(input.id, (yield* lastRun(input.id))?.fired ?? null)
-        : null;
-    if (trigger?.type === "webhook" && example === null) {
-      return yield* new AutomationRunError({
-        problem: "No call was received yet: wait for one first, and it runs on that one.",
-      });
+    const call = trigger?.type === "webhook" ? yield* triedCall(input.id, tried) : null;
+    if (trigger?.type === "webhook" && call === null) {
+      return yield* tried.on === null
+        ? new AutomationRunError({
+            problem: "No call was received yet: wait for one first, and it runs on that one.",
+          })
+        : new AutomationRunError({
+            problem:
+              "The call this try was on is no longer kept: nothing was written. Try it again.",
+            code: "callGone",
+          });
     }
     const payload =
-      example !== null
-        ? { trigger: example }
+      call !== null
+        ? { trigger: call }
         : (fired ?? { trigger: { startedBy: by, startedAt: yield* nowIso } });
     const key = runKeyOf(input);
-    const spent = [...tries.values()].filter(
-      (each) => !each.used && each.automation === input.id && each.url === url,
+    // The other tries of the same thing. This one needs no mark: under its key, a second start is
+    // the same run.
+    const others = [...tries.values()].filter(
+      (each) =>
+        each !== tried && !each.used && each.automation === input.id && each.on === tried.on,
     );
-    for (const each of spent) each.used = true;
-    // Turned on or published a moment ago, the engine may still be taking the version in.
+    for (const each of others) each.used = true;
     return yield* workflows
       .start(Automations.workflowName(input.id), payload, {
         idempotencyKey: key,
         version,
       })
       .pipe(
+        // Turned on or published a moment ago, the engine may still be taking the version in, or
+        // stop halfway.
+        Effect.sandbox,
         Effect.retry({
           times: 20,
           schedule: Schedule.spaced("250 millis"),
-          while: (error) => error._tag === "WorkflowNotRegisteredError",
+          while: (cause) =>
+            Option.getOrUndefined(Cause.findErrorOption(cause))?._tag !== "WorkflowInputError",
         }),
-        // Not started, it wrote nothing: the same try can still run.
-        Effect.tapError(() =>
-          Effect.map(isStored(input.id, key), (stored) => {
-            if (!stored) for (const each of spent) each.used = false;
-          }).pipe(Effect.ignore),
+        Effect.catch((cause) =>
+          Effect.gen(function* () {
+            const refused = Option.getOrUndefined(Cause.findErrorOption(cause));
+            if (refused === undefined) {
+              yield* Effect.logWarning("Whether a run for real started is not known", cause);
+              return yield* new AutomationRunError({
+                problem: "It may not have started. Run it again: a try never writes twice.",
+                code: "startUnknown",
+              });
+            }
+            // Refused, it wrote nothing: the other tries can still run too.
+            if (!(yield* isStored(input.id, key))) for (const each of others) each.used = false;
+            return yield* new AutomationRunError({ problem: refused.message });
+          }),
         ),
-        Effect.mapError((error) => new AutomationRunError({ problem: error.message })),
       );
   });
   const runNow = Effect.fn("AutomationRuns.runNow")(function* (
@@ -2222,8 +2271,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     const run: TriedRun = { id, tryId, version };
     const { automation } = yield* runnable(run);
-    const { url } = yield* tryOf(run);
-    const fired = yield* itemToRun((automation.published ?? automation.draft.graph).trigger, url);
+    const { on } = yield* tryOf(run);
+    const fired = yield* itemToRun((automation.published ?? automation.draft.graph).trigger, on);
     return yield* lockOf(id).withPermits(1)(runNowLocked(run, by, fired));
   });
 
@@ -2268,7 +2317,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
         const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered);
         const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
-        const tryId = yield* keepTry(input.id, typeof url === "string" ? url : null);
+        const tryId = yield* keepTry({
+          automation: input.id,
+          on: isCall(chosen)
+            ? yield* callDigest(chosen)
+            : kindOf(trigger) !== null && typeof url === "string"
+              ? url
+              : null,
+          lastRun: last?.runId ?? null,
+        });
         return { ...(yield* secrets).json(tried), tryId };
       }).pipe(
         Effect.provideService(WorkflowForge, forge),

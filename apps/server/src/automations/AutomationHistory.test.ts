@@ -10,6 +10,7 @@ import type {
   AutomationValue,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -189,6 +190,7 @@ const withAutomation = <A, E>(
       const forged = Layer.succeed(WorkflowForge, forge);
       const server = Layer.merge(AutomationRuns.layerTest, AutomationHistory.layer).pipe(
         Layer.provide(ManagedPolicy.layerTest()),
+        Layer.provide(Digest.layerWebCrypto),
         Layer.provide(forged),
         Layer.provideMerge(
           WorkflowEngine.layer([...definitions, refusing, asking, unreadable]).pipe(
