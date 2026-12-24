@@ -443,12 +443,20 @@ const make = Effect.gen(function* () {
         string,
         { readonly issues: string | null; readonly pullRequests: string | null }
       > = { ...(yield* forge.value.issues.allServices.pipe(Effect.orElseSucceed(() => ({})))) };
-      for (const project of named) {
-        if (project in services) continue;
-        const found = yield* forge.value.issues
-          .servicesOf(project)
-          .pipe(Effect.orElseSucceed(() => null));
-        if (found !== null) services[project] = found;
+      // Those the list left out, side by side and each given a moment, as the list's own.
+      const missing = [...named].filter((project) => !(project in services));
+      const found = yield* Effect.forEach(
+        missing,
+        (project) =>
+          forge.value.issues.servicesOf(project).pipe(
+            Effect.timeoutOption("2 seconds"),
+            Effect.map((each) => [project, Option.getOrNull(each)] as const),
+            Effect.orElseSucceed(() => [project, null] as const),
+          ),
+        { concurrency: 8 },
+      );
+      for (const [project, each] of found) {
+        if (each !== null) services[project] = each;
       }
       return { ...automation, services };
     }),
@@ -475,7 +483,10 @@ const make = Effect.gen(function* () {
       yield* transaction(
         Effect.gen(function* () {
           const row = yield* rowOf(input.id);
-          if (row.revision !== input.revision) {
+          // A name alone is not what runs: it neither waits for nor moves the draft's revision,
+          // so renaming in one window never makes another one's next save a conflict.
+          const graphChanged = json !== undefined;
+          if (graphChanged && row.revision !== input.revision) {
             return yield* new AutomationConflictError({ what: "draft" });
           }
           const now = yield* nowIso;
@@ -483,7 +494,7 @@ const make = Effect.gen(function* () {
             UPDATE automations SET
               name = ${input.name ?? row.name},
               draft_json = ${json ?? row.draft},
-              draft_revision = ${row.revision + 1},
+              draft_revision = ${graphChanged ? row.revision + 1 : row.revision},
               draft_updated_at = ${json === undefined ? row.draftUpdatedAt : now},
               updated_at = ${now}
             WHERE automation_id = ${input.id}

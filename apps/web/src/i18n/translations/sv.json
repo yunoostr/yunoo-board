@@ -9225,6 +9225,7 @@
   "45a897a92d9584fd": "Ändringarna kunde inte tillämpas.",
   "76583ee1ce18bcda": "Lämna ändå? Din senaste ändring kunde inte sparas.",
   "289ff57a344e4a9f": "Det nya namnet sparades inte.",
+  "e0dc937e9d3d1f60": ["Ta bort ”", ["name"], "”? En pågående körning skulle stoppas nu."],
   "f50e56546d8236b4": ["Ta bort ”", ["name"], "”? Körningen som pågår stoppas nu."],
   "772f75ad1bcdf277": ["Ta bort ”", ["name"], "”? Det går inte att ångra."],
   "7f3c04606cd293f4": "Den kunde inte tas bort.",

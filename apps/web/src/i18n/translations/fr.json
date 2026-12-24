@@ -9315,6 +9315,11 @@
   "45a897a92d9584fd": "Les changements n'ont pas pu être appliqués.",
   "76583ee1ce18bcda": "Partir quand même ? Votre dernière modification n'a pas pu être enregistrée.",
   "289ff57a344e4a9f": "Le nouveau nom n'a pas été enregistré.",
+  "e0dc937e9d3d1f60": [
+    "Supprimer « ",
+    ["name"],
+    " » ? Une exécution en cours s'arrêterait tout de suite."
+  ],
   "f50e56546d8236b4": [
     "Supprimer « ",
     ["name"],

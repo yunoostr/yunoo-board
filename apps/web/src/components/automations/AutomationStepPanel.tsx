@@ -314,15 +314,25 @@ function LabelsField(props: {
 }) {
   const gt = useGT();
   const [query, setQuery] = useState("");
+  /** What is typed by hand, kept as typed, commas and all, until it is left or Enter. */
+  const [typed, setTyped] = useState<string | null>(null);
   const options = props.options ?? [];
   const named = props.name === undefined ? {} : { name: props.name };
   if (options.length === 0) {
+    const split = () => {
+      if (typed !== null) props.onChange(names(typed));
+      setTyped(null);
+    };
     return (
       <Field label={props.label} {...named}>
         <Input
-          value={props.value.join(", ")}
+          value={typed ?? props.value.join(", ")}
           placeholder={props.placeholder}
-          onChange={(event) => props.onChange(names(event.target.value))}
+          onChange={(event) => setTyped(event.target.value)}
+          onBlur={split}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") split();
+          }}
         />
       </Field>
     );

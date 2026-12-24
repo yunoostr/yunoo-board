@@ -10201,6 +10201,7 @@
   "45a897a92d9584fd": "Nie udało się zastosować zmian.",
   "76583ee1ce18bcda": "Wyjść mimo to? Nie udało się zapisać ostatniej zmiany.",
   "289ff57a344e4a9f": "Nowa nazwa nie została zapisana.",
+  "e0dc937e9d3d1f60": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzymałoby się od razu."],
   "f50e56546d8236b4": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzyma się od razu."],
   "772f75ad1bcdf277": ["Usunąć „", ["name"], "”? Tego nie można cofnąć."],
   "7f3c04606cd293f4": "Nie udało się jej usunąć.",

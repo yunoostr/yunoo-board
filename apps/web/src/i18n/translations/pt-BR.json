@@ -9311,6 +9311,7 @@
   "45a897a92d9584fd": "Não foi possível aplicar as alterações.",
   "76583ee1ce18bcda": "Sair mesmo assim? Sua última alteração não pôde ser salva.",
   "289ff57a344e4a9f": "O novo nome não foi salvo.",
+  "e0dc937e9d3d1f60": ["Excluir “", ["name"], "”? Uma execução em andamento pararia agora."],
   "f50e56546d8236b4": ["Excluir “", ["name"], "”? A execução em andamento para agora."],
   "772f75ad1bcdf277": ["Excluir “", ["name"], "”? Isso não pode ser desfeito."],
   "7f3c04606cd293f4": "Não foi possível excluí-la.",

@@ -58,7 +58,7 @@ import {
   sameGraph,
   updateStep,
 } from "./automationCanvas.logic";
-import { afterSaves, draftSaver } from "./automationDraftSaves";
+import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { servicePresentation, useStepText } from "./automationStepText";
 
@@ -265,6 +265,7 @@ function Editor(props: {
             : null;
         },
       },
+      { answerWithinMs: ANSWER_WITHIN_MS },
     ),
   );
   /** What is on the canvas now, for the save made on leaving. */
@@ -314,6 +315,8 @@ function Editor(props: {
     if (isRefusedGraph(failure)) {
       // The server's own reasons, a time zone or a project it cannot watch among them.
       setRefused(failure.problems);
+      // Refused, every step counts as set: one just added stays marked until it is.
+      setFresh(new Set());
       return setError(
         [...new Set(failure.problems.map(problemText))].join(" ") ||
           gt`It cannot run like this yet.`,
@@ -363,26 +366,30 @@ function Editor(props: {
     if (next === "" || next === name) return;
     const before = name;
     setName(next);
-    const outcome = await saver.send(async (revision) => {
-      const result = await updateDraft({ environmentId, input: { id, revision, name: next } });
-      if (result._tag === "Success")
-        return { kind: "saved", revision: result.value.draft.revision };
-      return isConflict(squashAtomCommandFailure(result))
-        ? { kind: "conflict" }
-        : { kind: "failed" };
-    });
-    if (outcome === "failed") {
+    // A name alone moves no revision on the server: it goes straight away, conflict or not, and
+    // gives up after the same delay as a save.
+    const saved = await answeredWithin(
+      updateDraft({ environmentId, input: { id, revision: saver.revision(), name: next } }).then(
+        (result) => result._tag === "Success",
+      ),
+      ANSWER_WITHIN_MS,
+      false,
+    );
+    if (!saved) {
       setName(before);
       setError(gt`The new name was not saved.`);
     }
   };
   /** Asks first, saying which run it stops, then goes back to the list. */
   const removeAll = async () => {
-    const going = summary?.lastRun?.endedAt === null;
+    // Not read yet, the list cannot say whether a run is going on: the question says so.
+    const going = summary === undefined ? null : summary.lastRun?.endedAt === null;
     const confirmed = await (requestConfirmDialog(
-      going
-        ? gt`Delete “${{ name }}”? Its run going on stops now.`
-        : gt`Delete “${{ name }}”? This cannot be undone.`,
+      going === null
+        ? gt`Delete “${{ name }}”? A run going on would stop now.`
+        : going
+          ? gt`Delete “${{ name }}”? Its run going on stops now.`
+          : gt`Delete “${{ name }}”? This cannot be undone.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
@@ -585,7 +592,7 @@ function Editor(props: {
                   if (event.key === "Escape") setRenaming(false);
                 }}
               />
-            ) : readOnly ? (
+            ) : !mayWrite ? (
               <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
             ) : (
               <button
@@ -641,7 +648,8 @@ function Editor(props: {
               </MenuPopup>
             </Menu>
           )}
-          {readOnly ? null : (
+          {/* A newer version's step keeps the graph as it is, not the name nor deleting. */}
+          {!mayWrite ? null : (
             <Menu>
               <MenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={gt`More`} />}>
                 <EllipsisIcon />

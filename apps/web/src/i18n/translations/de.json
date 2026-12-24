@@ -9330,6 +9330,7 @@
   "45a897a92d9584fd": "Die Änderungen konnten nicht übernommen werden.",
   "76583ee1ce18bcda": "Trotzdem verlassen? Ihre letzte Änderung konnte nicht gespeichert werden.",
   "289ff57a344e4a9f": "Der neue Name wurde nicht gespeichert.",
+  "e0dc937e9d3d1f60": ["„", ["name"], "“ löschen? Ein laufender Durchlauf würde sofort stoppen."],
   "f50e56546d8236b4": ["„", ["name"], "“ löschen? Der laufende Durchlauf stoppt sofort."],
   "772f75ad1bcdf277": ["„", ["name"], "“ löschen? Das lässt sich nicht rückgängig machen."],
   "7f3c04606cd293f4": "Sie konnte nicht gelöscht werden.",

@@ -44,6 +44,8 @@ const server = vi.hoisted(() => ({
   /** Set, the next save fails. */
   failNext: false,
   names: [] as Array<string>,
+  /** Set, a name change waits for it. */
+  nameHeld: null as Promise<void> | null,
   deletedIds: [] as Array<string>,
 }));
 
@@ -67,6 +69,11 @@ const automation = (id = "a1"): Automation => ({
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScopeDenied: () => !server.mayWrite,
+}));
+
+vi.mock(import("./automationDraftSaves"), async (original) => ({
+  ...(await original()),
+  ANSWER_WITHIN_MS: 300,
 }));
 
 vi.mock("~/state/use-atom-command", () => ({
@@ -105,6 +112,12 @@ vi.mock("~/state/use-atom-command", () => ({
         return AsyncResult.success(automation());
       }
       if (!command.label.endsWith(":update-draft")) throw new Error(command.label);
+      // A name alone changes no revision, as the server does: it is not what a conflict guards.
+      if (call.input.graph === undefined && call.input.name !== undefined) {
+        await server.nameHeld;
+        server.names.push(call.input.name);
+        return AsyncResult.success(automation());
+      }
       await server.held;
       if (server.failNext) {
         server.failNext = false;
@@ -163,6 +176,7 @@ const freshServer = () => {
   server.refuse = null;
   server.failNext = false;
   server.names = [];
+  server.nameHeld = null;
   server.deletedIds = [];
 };
 
@@ -339,6 +353,8 @@ it("with a step of a newer version, shows it all and changes nothing", async () 
     .element(page.getByRole("button", { name: /^Add a step/ }).first())
     .not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  // Its name and deleting it are not the graph: they stay at hand.
+  await expect.element(screen.getByRole("button", { name: "More" })).toBeVisible();
 });
 
 it("without the right to change automations, shows them and offers nothing to try again", async () => {
@@ -461,7 +477,8 @@ it("renames from the breadcrumb and from its menu, at once, and deletes after as
   await userEvent.click(screen.getByRole("button", { name: "More" }));
   await userEvent.click(page.getByRole("menuitem", { name: "Delete" }));
   await vi.waitFor(() => expect(server.deletedIds).toEqual(["a1"]));
-  expect(host.asked).toEqual(["Delete “Point du lundi”? This cannot be undone."]);
+  // The list of runs is not read here: it does not claim nothing runs.
+  expect(host.asked).toEqual(["Delete “Point du lundi”? A run going on would stop now."]);
   await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
 });
 
@@ -564,4 +581,80 @@ it("says that no day chosen means every day", async () => {
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: /^Every day at/ }));
   await expect.element(screen.getByText("No day chosen: every day.")).toBeVisible();
+});
+
+it("keeps a new name made during another window's change, whichever version is kept", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  server.revision = 2;
+  await addNotify();
+  await expect
+    .element(screen.getByText("This automation was changed in another window."))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Rename “Rapport du lundi”" }));
+  await userEvent.fill(
+    screen.getByRole("textbox", { name: "Name of the automation" }),
+    "Point du lundi",
+  );
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
+  await vi.waitFor(() => expect(server.names).toEqual(["Point du lundi"]));
+});
+
+it("puts the old name back when a new one gets no answer, and still lets you leave", async () => {
+  freshServer();
+  server.nameHeld = new Promise(() => {});
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Rename “Rapport du lundi”" }));
+  await userEvent.fill(
+    screen.getByRole("textbox", { name: "Name of the automation" }),
+    "Point du lundi",
+  );
+  await userEvent.keyboard("{Enter}");
+  await expect.element(screen.getByText("The new name was not saved.")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Rename “Rapport du lundi”" }))
+    .toBeVisible();
+  await leave();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
+});
+
+it("keeps the commas of labels typed by hand, and splits them on leaving the field", async () => {
+  freshServer();
+  server.graph = step({
+    steps: [
+      {
+        id: "tag",
+        title: "",
+        type: "issue",
+        action: "replaceLabels",
+        project: "p",
+        issue: [{ text: "#1" }],
+      },
+    ],
+    links: [{ from: "trigger", to: "tag" }],
+  });
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Set the issue's labels/ }));
+  const labels = screen.getByRole("textbox", { name: "Its labels, in place of those it has" });
+  await userEvent.type(labels, "bug, ui");
+  await expect.element(labels).toHaveValue("bug, ui");
+  await userEvent.keyboard("{Tab}");
+  await vi.waitFor(() => expect(server.graph.steps[0]).toMatchObject({ labels: ["bug", "ui"] }));
+});
+
+it("refused, keeps a step just added marked until it is set", async () => {
+  freshServer();
+  server.refuse = [{ code: "required", step: "notify", detail: "message", message: "Empty." }];
+  await using screen = await render(editor());
+  await addNotify();
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
+  // Another change clears the server's answer; the step's own lack still shows.
+  await addNotify();
+  await expect
+    .element(
+      screen.getByRole("button", { name: /^Notify me In your inbox Something is missing/ }).first(),
+    )
+    .toBeVisible();
 });

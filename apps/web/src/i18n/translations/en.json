@@ -9161,6 +9161,7 @@
   "45a897a92d9584fd": "It could not be applied.",
   "76583ee1ce18bcda": "Leave anyway? Your last change could not be saved.",
   "289ff57a344e4a9f": "The new name was not saved.",
+  "e0dc937e9d3d1f60": ["Delete “", ["name"], "”? A run going on would stop now."],
   "f50e56546d8236b4": ["Delete “", ["name"], "”? Its run going on stops now."],
   "772f75ad1bcdf277": ["Delete “", ["name"], "”? This cannot be undone."],
   "7f3c04606cd293f4": "It could not be deleted.",

@@ -93,6 +93,23 @@ describe("Automations", () => {
     );
   });
 
+  it.effect("renames without a revision, so another window's next save is no conflict", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const created = yield* automations.create({ name: "Tri", graph: LINEAR });
+      const at = created.draft.revision;
+      const renamed = yield* automations.updateDraft({
+        id: created.id,
+        revision: at - 1,
+        name: "Tri des issues",
+      });
+      assert.strictEqual(renamed.name, "Tri des issues");
+      assert.strictEqual(renamed.draft.revision, at);
+      const saved = yield* automations.updateDraft({ id: created.id, revision: at, graph: LINEAR });
+      assert.strictEqual(saved.draft.revision, at + 1);
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
   it.effect("saves an incomplete draft, and refuses to publish it", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;
@@ -152,7 +169,7 @@ describe("Automations", () => {
       });
       assert.deepStrictEqual(edited.published, LINEAR);
       const stale = yield* failureTag(
-        automations.updateDraft({ id: created.id, revision: 0, name: "Autre" }),
+        automations.updateDraft({ id: created.id, revision: 0, graph: LINEAR }),
       );
       assert.strictEqual(stale, "AutomationConflictError");
 

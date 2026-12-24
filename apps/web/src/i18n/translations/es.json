@@ -9273,6 +9273,7 @@
   "45a897a92d9584fd": "No se pudieron aplicar los cambios.",
   "76583ee1ce18bcda": "¿Salir de todos modos? Tu último cambio no se pudo guardar.",
   "289ff57a344e4a9f": "El nuevo nombre no se guardó.",
+  "e0dc937e9d3d1f60": ["¿Eliminar «", ["name"], "»? Una ejecución en curso se detendría ahora."],
   "f50e56546d8236b4": ["¿Eliminar «", ["name"], "»? Su ejecución en curso se detiene ahora."],
   "772f75ad1bcdf277": ["¿Eliminar «", ["name"], "»? No se puede deshacer."],
   "7f3c04606cd293f4": "No se pudo eliminar.",
