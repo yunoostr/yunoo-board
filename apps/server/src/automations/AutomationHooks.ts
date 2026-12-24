@@ -37,7 +37,6 @@ import {
   webhookQuery,
   type WebhookRequest,
 } from "../scheduledTasks/webhookTemplate.ts";
-import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import {
   constantTimeEquals,
   verifyKnownSignature,
@@ -45,6 +44,7 @@ import {
 } from "../scheduledTasks/webhookVerification.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
+import { secretMask } from "./secretMask.ts";
 
 /** Addresses of automations name a hook that starts with this; no other hook's id does. */
 export const HOOK_PREFIX = "auto-";
@@ -145,9 +145,19 @@ const nestsTooDeep = (text: string) => {
   return false;
 };
 
+const maskedJson = (value: Schema.Json, masked: (text: string) => string): Schema.Json => {
+  if (typeof value === "string") return masked(value);
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) return value.map((each) => maskedJson(each, masked));
+  return Object.fromEntries(
+    Object.entries(value).map(([name, each]) => [masked(name), maskedJson(each, masked)]),
+  );
+};
+
 /**
  * A request as steps may read it. The address and the key are masked in what is left: GitHub's
- * ping, for one, gives the whole address back in its body.
+ * ping, for one, gives the whole address back in its body. They are masked again once the body and
+ * the query are decoded, which can bring them back.
  */
 const callOf = (
   request: HookRequest,
@@ -155,8 +165,7 @@ const callOf = (
   secrets: ReadonlyArray<string>,
   signatureHeaders: ReadonlyArray<string>,
 ): AutomationCall => {
-  const masked = (text: string) =>
-    secrets.reduce((rest, secret) => rest.replaceAll(secret, WITHHELD), text);
+  const masked = secretMask(secrets);
   const bodyText = masked(request.bodyText);
   const headers = Object.fromEntries(
     Object.entries(request.headers).flatMap(([name, value]) =>
@@ -169,9 +178,17 @@ const callOf = (
   return {
     receivedAt,
     method: request.method,
-    query: webhookQuery(masked(request.query)),
+    query: Object.fromEntries(
+      Object.entries(webhookQuery(masked(request.query))).map(([name, value]) => [
+        masked(name),
+        masked(value),
+      ]),
+    ),
     headers,
-    body: Option.getOrElse(body, () => bodyText),
+    body: Option.match(body, {
+      onNone: () => bodyText,
+      onSome: (value) => maskedJson(value, masked),
+    }),
   };
 };
 

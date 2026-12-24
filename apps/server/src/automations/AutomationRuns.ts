@@ -710,12 +710,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
         if (row.enabled === 0) return "held" as const;
         yield* setEnabled({ id: version.id, enabled: false }).pipe(Effect.ignore);
+        const meanwhile =
+          version.graph.trigger?.type === "webhook"
+            ? "The call that came then waits: turned back on, it starts on it, unless you drop it. Calls that come meanwhile are refused."
+            : "What comes meanwhile waits: turned back on, it starts it, unless you drop it.";
         yield* noted(
           version.id,
           "cancelled",
           row.count >= BOT_STARTS_PER_HOUR
-            ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`
-            : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. What comes meanwhile waits: turned back on, it starts it, unless you drop it.`,
+            ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. ${meanwhile}`
+            : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. ${meanwhile}`,
         );
         return "held" as const;
       }

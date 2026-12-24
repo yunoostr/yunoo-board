@@ -48,7 +48,7 @@ const FORBIDS_WEBHOOKS: ManagedPolicyDocument = {
   organization: "Acme",
   limits: { webhookTasks: false },
 };
-const KEY = "signing-key-of-the-owner";
+const KEY = "signing/key+of the=owner";
 
 /** One database, and as many servers started on it as a test restarts. */
 const setup = Effect.fnUntraced(function* () {
@@ -259,6 +259,52 @@ describe("AutomationHooks", () => {
         assert.strictEqual(
           withoutWebhookUrlToken(`see ${path}`),
           `see /api/hooks/auto-${id}/[withheld]`,
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("keeps the key out of a call that writes it another way", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* live({ verifySignature: true });
+        const form = { "content-type": "application/x-www-form-urlencoded" };
+        const escaped = KEY.replaceAll("/", "\\/");
+        const encoded = encodeURIComponent(KEY);
+        const letters = Array.from(
+          KEY,
+          (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+        ).join("");
+        const calls: ReadonlyArray<readonly [Sent, Pick<AutomationCall, "query" | "body">]> = [
+          [
+            { body: `{"note":"${escaped}","${escaped}":["${letters}"]}` },
+            { query: {}, body: { note: "[withheld]", "[withheld]": ["[withheld]"] } },
+          ],
+          [
+            { headers: form, body: `note=${encoded}&${encoded}=1` },
+            { query: {}, body: { note: "[withheld]", "[withheld]": "1" } },
+          ],
+          [
+            { headers: form, body: `payload=${encodeURIComponent(`{"note":"${escaped}"}`)}` },
+            { query: {}, body: { payload: '{"note":"[withheld]"}' } },
+          ],
+          [
+            { query: `note=${encoded}&${encoded}=1`, body: "{}" },
+            { query: { note: "[withheld]", "[withheld]": "1" }, body: {} },
+          ],
+          [
+            { headers: { "content-type": "text/plain" }, body: `see ${encoded} or ${escaped}` },
+            { query: {}, body: "see [withheld] or [withheld]" },
+          ],
+        ];
+        for (const [sent] of calls) {
+          const headers = { ...sent.headers, ...signed(sent.body ?? "") };
+          assert.strictEqual(yield* send(id, { ...sent, headers }), "accepted");
+        }
+        assert.deepStrictEqual(
+          started.map(({ call: { query, body } }) => ({ query, body })),
+          calls.map(([, expected]) => expected),
         );
       }).pipe(Effect.provide(server()));
     }),
@@ -557,6 +603,9 @@ describe("AutomationHooks", () => {
         assert.isFalse((yield* automations.find({ id })).enabled);
         assert.strictEqual(yield* send(id), "disabled");
         const runs = yield* AutomationRuns.AutomationRuns;
+        const paused = (yield* runs.events({ id })).events.find(({ kind }) => kind === "cancelled");
+        assert.include(paused?.reason, "Calls that come meanwhile are refused.");
+        assert.notInclude(paused?.reason, "What comes meanwhile waits");
         yield* TestClock.adjust("1 second");
         yield* runs.setEnabled({ id, enabled: true, held: "start" });
         assert.deepStrictEqual(started.at(-1)?.call.body, { n: 20 });
