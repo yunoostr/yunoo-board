@@ -119,6 +119,17 @@ export class WorkflowAgents extends Context.Service<
       bot: string,
     ) => Effect.Effect<AgentUsage, WorkflowAgentError>;
     /**
+     * How long the thread has waited for a person since `since` (epoch milliseconds), for an
+     * approval or an answer, and whether it waits for one now.
+     */
+    readonly asked: (
+      thread: { readonly threadId: string; readonly environment?: string | undefined },
+      since: number,
+    ) => Effect.Effect<
+      { readonly waitedMs: number; readonly waiting: boolean },
+      WorkflowAgentError
+    >;
+    /**
      * Wait for the turn to end and return what it produced. With `quiet`, a turn that ended
      * without the output it owes is waited past: its agent may be waiting to be woken, and
      * submits from a later turn. Only once the thread has done nothing for `quiet` is the turn

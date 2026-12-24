@@ -4889,6 +4889,7 @@
   "794853f6ca41f68e": "Krok nie powiódł się",
   "fad02ca165bc267f": "Uruchamia własne kroki",
   "a341e665c0919cf8": [["step"], " pracuje"],
+  "88682efee81ef2eb": [["step"], " czeka na Twoją odpowiedź"],
   "fa8574804caba656": ["Śpi na ", ["step"]],
   "2f83677044ff3a39": ["W kolejce dla ", ["pool"]],
   "9857884318f5d36c": ["Uruchamia ", ["run"]],

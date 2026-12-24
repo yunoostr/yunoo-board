@@ -123,10 +123,18 @@ export const TurnEnd = Schema.Union([
 ]);
 export type TurnEnd = typeof TurnEnd.Type;
 
-/** The turn's result, or its thread stopped when the step's time is up. */
-export const settleTurn = Effect.fn("workflow.agent.settle")(function* ({
-  agent: watch,
-}: TurnWatch): Effect.fn.Return<TurnEnd, never, WorkflowAgents> {
+// How often a watched turn is checked for a person it waits on.
+// ponytail: one projection read a minute per watched turn; an event from the thread if it adds up.
+const ASK_CHECK_MS = 60_000;
+
+/**
+ * The turn's result, or its thread stopped when the step's time is up. Time spent waiting for a
+ * person's answer does not count, and `onAsking` hears when that wait starts and ends.
+ */
+export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
+  { agent: watch }: TurnWatch,
+  onAsking: (asking: boolean) => Effect.Effect<void> = () => Effect.void,
+): Effect.fn.Return<TurnEnd, never, WorkflowAgents> {
   const agents = yield* WorkflowAgents;
   const { turn, startedAt } = watch;
   const threadOf = { threadId: turn.threadId, environment: turn.environment };
@@ -141,17 +149,31 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* ({
             ),
       );
   const settled = Effect.gen(function* () {
-    if (watch.timeoutMs === undefined || startedAt === undefined) {
-      return yield* resultOf(watch.quietMs);
-    }
-    const limit = Duration.millis(watch.timeoutMs);
-    const left = startedAt + watch.timeoutMs - (yield* Clock.currentTimeMillis);
-    if (left > 0) {
-      const result = yield* resultOf(watch.quietMs).pipe(
-        Effect.timeoutOption(Duration.millis(left)),
-      );
-      if (Option.isSome(result)) return result.value;
-    }
+    if (startedAt === undefined) return yield* resultOf(watch.quietMs);
+    const timeoutMs = watch.timeoutMs ?? Number.POSITIVE_INFINITY;
+    let asking = false;
+    const timeUp = Effect.gen(function* () {
+      while (true) {
+        const asked = yield* agents
+          .asked(threadOf, startedAt)
+          .pipe(Effect.orElseSucceed(() => ({ waitedMs: 0, waiting: false })));
+        if (asked.waiting !== asking) {
+          asking = asked.waiting;
+          yield* onAsking(asking);
+        }
+        const left = startedAt + timeoutMs + asked.waitedMs - (yield* Clock.currentTimeMillis);
+        if (!asked.waiting && left <= 0) return;
+        yield* Effect.sleep(
+          Duration.millis(asked.waiting ? ASK_CHECK_MS : Math.min(left, ASK_CHECK_MS)),
+        );
+      }
+    });
+    const result = yield* Effect.raceFirst(
+      resultOf(watch.quietMs).pipe(Effect.map(Option.some)),
+      timeUp.pipe(Effect.as(Option.none<AgentResult>())),
+    );
+    if (Option.isSome(result)) return result.value;
+    const limit = Duration.millis(timeoutMs);
     // A stop that still fails pauses the run, so resuming tries the stop again. A step that
     // returns its failure says the turn may still be running.
     const stopping = agents

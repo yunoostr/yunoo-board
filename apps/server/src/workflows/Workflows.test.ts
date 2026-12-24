@@ -17,6 +17,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import * as Clock from "effect/Clock";
 import * as TestClock from "effect/testing/TestClock";
 import { expect } from "vite-plus/test";
 
@@ -688,6 +689,7 @@ const fakeAgents = () => {
           };
         }),
       uses: () => Effect.succeed({ used: [], unused: [] }),
+      asked: () => Effect.succeed({ waitedMs: 0, waiting: false }),
       result: (started) => {
         const once = (keys: Set<string>) =>
           [...keys].some((key) => started.turnId.endsWith(`/${key}`) && keys.delete(key));
@@ -2092,6 +2094,7 @@ it.effect("honors the step deadline while a restarted agent turn is still runnin
       start: () => Effect.die("the agent already started"),
       // Waiting for the original follows its still-running restart continuation.
       uses: () => Effect.succeed({ used: [], unused: [] }),
+      asked: () => Effect.succeed({ waitedMs: 0, waiting: false }),
       result: () =>
         Effect.andThen(Deferred.succeed(waiting, undefined), Deferred.await(continuation)),
       // A stop by the original turn's ID sees that the original already ended.
@@ -2115,6 +2118,48 @@ it.effect("honors the step deadline while a restarted agent turn is still runnin
     yield* TestClock.adjust("2 minutes");
     const end = Option.getOrUndefined(yield* Fiber.join(settling));
     expect(end && "result" in end ? end.result.ending : undefined).toBe("stopped");
+  }),
+);
+
+it.effect("an agent waiting for a person's answer is not stopped, and says so", () =>
+  Effect.gen(function* () {
+    const startedAt = DateTime.toEpochMillis(yield* DateTime.now);
+    const finish = yield* Deferred.make<AgentResult>();
+    // A person is asked from minute 0 to minute 3; the step has a 2 minute limit.
+    const answeredAt = startedAt + 3 * 60_000;
+    const interrupted: Array<string> = [];
+    const said: Array<boolean> = [];
+    const agents = WorkflowAgents.of({
+      start: () => Effect.die("the agent already started"),
+      uses: () => Effect.succeed({ used: [], unused: [] }),
+      asked: () =>
+        Effect.map(Clock.currentTimeMillis, (now) => ({
+          waitedMs: Math.min(now, answeredAt) - startedAt,
+          waiting: now < answeredAt,
+        })),
+      result: () => Deferred.await(finish),
+      interrupt: (target) => Effect.sync(() => (interrupted.push(target.threadId), "stopped")),
+    });
+    const settling = yield* settleTurn(
+      {
+        agent: {
+          step: "write",
+          turn: { threadId: "thread-1", turnId: "turn-1" },
+          startedAt,
+          timeoutMs: 2 * 60_000,
+          owesOutput: false,
+          onFailure: "return",
+        },
+      },
+      (asking) => Effect.sync(() => said.push(asking)),
+    ).pipe(Effect.provideService(WorkflowAgents, agents), Effect.forkChild);
+    yield* TestClock.adjust("4 minutes");
+    // Three minutes waiting for the answer: the limit now falls at minute five.
+    assert.deepStrictEqual([interrupted, said], [[], [true, false]]);
+    yield* TestClock.adjust("2 minutes");
+    const end = yield* Fiber.join(settling);
+    assert.deepStrictEqual(interrupted, ["thread-1"]);
+    assert.strictEqual("result" in end ? end.result.ending : undefined, "stopped");
   }),
 );
 

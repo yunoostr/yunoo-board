@@ -552,6 +552,29 @@ const make = Effect.gen(function* () {
       }
     }),
     uses: usesOf,
+    asked: Effect.fn("WorkflowAgentThreads.asked")(function* (thread, since) {
+      if (elsewhere(thread.environment) !== undefined) return { waitedMs: 0, waiting: false };
+      const records = yield* threads
+        .getThreadRecords(ThreadId.make(thread.threadId), ["runtimeRequests"])
+        .pipe(Effect.mapError(failed("Could not read the thread")));
+      const now = yield* Clock.currentTimeMillis;
+      let waitedMs = 0;
+      let waiting = false;
+      // Approvals, questions and sign-ins wait for a person; a tool call the app answers does not.
+      for (const request of records.runtimeRequests) {
+        if (request.kind === "dynamic_tool_call") continue;
+        const pending = request.status === "pending";
+        if (pending) waiting = true;
+        const opened = Math.max(DateTime.toEpochMillis(request.createdAt), since);
+        const closed = pending
+          ? now
+          : request.resolvedAt === null
+            ? opened
+            : DateTime.toEpochMillis(request.resolvedAt);
+        waitedMs += Math.max(0, closed - opened);
+      }
+      return { waitedMs, waiting };
+    }),
     interrupt: Effect.fn("WorkflowAgentThreads.interrupt")(function* (target, options) {
       const environment = elsewhere(target.environment);
       if (environment !== undefined)
@@ -587,6 +610,7 @@ const make = Effect.gen(function* () {
       return yield* withoutRoutineSpans(agents.result(turn, options));
     }),
     uses: agents.uses,
+    asked: agents.asked,
     interrupt: Effect.fnUntraced(function* (target, options) {
       return yield* withoutRoutineSpans(agents.interrupt(target, options));
     }),
