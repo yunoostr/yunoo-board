@@ -6,8 +6,14 @@ passed=0
 pass() { echo "PASS $1"; passed=$((passed + 1)); }
 fail() { echo "FAIL $1"; }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
-# Whether any of the processes named is still alive.
-alive() { for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
+# Whether any of the processes named still runs; one dead but not yet reaped (state Z) doesn't.
+alive() {
+  for p in "$@"; do
+    state=$(sed 's/.*) //' "/proc/$p/stat" 2>/dev/null | cut -d' ' -f1)
+    [ -n "$state" ] && [ "$state" != Z ] && return 0
+  done
+  return 1
+}
 count() { pgrep -u yunoo-bots sleep 2>/dev/null | wc -l | tr -d ' '; }
 secret=FAKE-SECRET-7f3a91
 
@@ -59,7 +65,7 @@ printf "yunoo_env_FOO='bar'\nyunoo_file_1='%s'\n" "$secret" >/tmp/input && chown
 # $1 the run, $2 how the owner starts it (a command before sudo, or nothing).
 launch() {
   rm -f /tmp/agent-*
-  su owner -s /bin/sh -c "cd /tmp && FOO=owner TOKEN=leak DISPLAY=:0 XAUTHORITY=/home/owner/.Xauthority KRB5CCNAME=FILE:/tmp/krb $2 sudo -n -H -C 6 -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/launch.sh)\" yunoo-bot $1 $mode /usr/bin:/bin FOO /usr/local/bin/agent.sh @yunoo-bot-file-1 5</tmp/input >/tmp/launch.out 2>&1 &"
+  su owner -s /bin/sh -c "cd /tmp && FOO=owner TOKEN=leak DISPLAY=:0 XAUTHORITY=/home/owner/.Xauthority KRB5CCNAME=FILE:/tmp/krb $2 sudo -n -H -C 6 -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/launch.sh)\" yunoo-bot $1 $mode /usr/bin:/bin FOO /usr/local/bin/agent.sh @yunoo-bot-file:$1:1 5</tmp/input >/tmp/launch.out 2>&1 &"
   sleep 3
 }
 stop() {
@@ -121,8 +127,25 @@ if [ "$mode" = plain ]; then
   check "a failed reactivation exits non-zero" "[ $? -ne 0 ]"
   check "a failed reactivation keeps the account and its rule" "id yunoo-bots >/dev/null 2>&1 && [ -e /etc/sudoers.d/yunoo-protect ]"
   check "a failed reactivation keeps the owner's access" "su owner -s /bin/sh -c 'sudo -n -u yunoo-bots true'"
+  # A rule from an earlier Yunoo is replaced; when a later step fails, it comes back as it was.
+  printf '%s\n' "Defaults>yunoo-bots !requiretty, !use_pty" "owner ALL=(yunoo-bots) NOPASSWD: ALL" >/etc/sudoers.d/yunoo-protect
+  cp /etc/sudoers.d/yunoo-protect /tmp/old-rule
+  sh /work/root.sh on owner >/dev/null 2>&1
+  check "a failed replacement puts the earlier rule back" "[ $? -ne 0 ] && cmp -s /tmp/old-rule /etc/sudoers.d/yunoo-protect"
   rm -f /usr/local/bin/loginctl && rmdir /run/systemd/system
+  sh /work/root.sh on owner >/dev/null
+  check "a later activation replaces the earlier rule" "grep -q closefrom_override /etc/sudoers.d/yunoo-protect"
+  # Without flock, nothing changes and the message says what to install.
+  mv /usr/bin/flock /usr/bin/flock.away
+  sh /work/root.sh on owner >/tmp/flock.out 2>&1
+  check "without flock, the activation says what to install" "[ $? -ne 0 ] && grep -q 'needs flock' /tmp/flock.out"
+  mv /usr/bin/flock.away /usr/bin/flock
 fi
+
+# A run's files left without a process are deleted at the next stop, whichever server left them.
+su yunoo-bots -s /bin/sh -c "mkdir -p ~/.yunoo-runs/yunoo-bot-old-claude-1.scope ~/.yunoo-runs/yunoo-bot-new-claude-2.scope && touch -d '-5 minutes' ~/.yunoo-runs/yunoo-bot-old-claude-1.scope"
+stop yunoo-bot-none-
+check "a stop deletes files a run left behind" "[ ! -e /var/lib/yunoo-bots/.yunoo-runs/yunoo-bot-old-claude-1.scope ] && [ -e /var/lib/yunoo-bots/.yunoo-runs/yunoo-bot-new-claude-2.scope ]"
 
 # Off: every process of the account stops, its connections go, its other files stay.
 running=$(pgrep -u yunoo-bots | tr '\n' ' ')
@@ -131,18 +154,26 @@ su yunoo-bots -s /bin/sh -c "echo kept >$home/keep && mkdir -p $home/.claude $ho
 # A link the account made must not lead the deletion to another file.
 mkdir -p /etc/trial-gh/gh && echo root >/etc/trial-gh/gh/hosts.yml
 su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
-sh /work/root.sh off owner
+sh /work/root.sh off owner >/tmp/off.out
 check "off removes the account" "! id yunoo-bots >/dev/null 2>&1"
+check "off names the sign-in it could not remove" "grep -qx 'kept=$home/.config/gh/hosts.yml' /tmp/off.out && [ \"\$(grep -c '^kept=' /tmp/off.out)\" -eq 1 ]"
 check "off had bot processes to stop" "[ -n \"$running\" ]"
 check "off stops every bot process" "! alive $running"
 check "off removes the sudo rule" "[ ! -e /etc/sudoers.d/yunoo-protect ]"
 check "off signs the account out" "[ ! -e $home/.claude/.credentials.json ] && [ ! -e $home/.codex/auth.json ] && [ ! -e $home/.git-credentials ]"
 check "off deletes nothing through the account's links" "[ -e /etc/trial-gh/gh/hosts.yml ]"
 check "off keeps the account's other files" "[ -e $home/keep ]"
+sh /work/root.sh on other >/tmp/other.out 2>&1
+check "another owner never gets those files" "[ $? -ne 0 ] && grep -q 'kept from owner' /tmp/other.out && ! id yunoo-bots >/dev/null 2>&1"
 sh /work/root.sh on owner >/dev/null
 check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bots ]"
-sh /work/root.sh off owner delete
-check "off with delete erases the account's files" "[ ! -e $home ]"
-# An early exit must never pass for a success: every check has to have run.
-expected=$([ "$mode" = plain ] && echo 45 || echo 38)
+sh /work/root.sh off owner delete >/dev/null
+check "off with delete erases the account's files" "[ ! -e $home ] && [ ! -e $home.owner ]"
+# An owner whose account was removed since: off still undoes the protection made for it.
+useradd -m gone && sh /work/root.sh on gone >/dev/null && userdel -r gone 2>/dev/null
+sh /work/root.sh off gone delete >/dev/null
+check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
+# An early exit must never pass for a success: every check has to have run. These numbers change
+# with each check added or removed above, in either mode.
+expected=$([ "$mode" = plain ] && echo 52 || echo 42)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi
