@@ -8885,9 +8885,9 @@
     ]
   ],
   "513d48b2f902a622": [
-    "The skill is saved. The thread of ",
+    "Le skill est enregistré. Le fil de ",
     ["name"],
-    " would not stop; save again to close it."
+    " refuse de s’arrêter ; enregistrez à nouveau pour le fermer."
   ],
   "d1f7fb86eb6d81b8": [
     "Le fil de ",
@@ -8937,19 +8937,19 @@
     " écrit. Les champs se libèrent quand il a fini."
   ],
   "42620beb66c1cf57": [
-    "The draft does not read: ",
+    "Le brouillon ne se lit pas : ",
     {
       "i": 1,
       "v": "v"
     }
   ],
   "5cec35d52431796e": [
-    "Ask ",
+    "Demander à ",
     {
       "i": 1,
       "v": "v"
     },
-    " to fix it"
+    " de le réparer"
   ],
   "d4938db4bc24955d": [
     {
@@ -9022,69 +9022,68 @@
   ],
   "6128ccae7fbc6cc3": "Illisible",
   "55a2350866b32d05": "Pour tous, dans ce projet",
-  "eb98b40bb7961bc1": ["For ", ["name"], " only; in ", ["projects"], ", the project's"],
+  "eb98b40bb7961bc1": ["Pour ", ["name"], " seul ; dans ", ["projects"], ", celle du projet"],
   "19e8c98a8baf2158": ["Pour ", ["name"], " seulement"],
   "d8dc182543369c1c": "Pour vos bots sur Claude et Codex",
   "07aab033cff73fcd": "Pour vos bots sur Claude",
   "fe720d5ccc3e8538": "Pour vos bots sur Codex",
   "75783a481f848a1d": "Vos bots ne s’en servent pas",
-  "fb4e257613563a85": ["Keep one version of ", ["name"]],
+  "fb4e257613563a85": ["Garder une seule version de ", ["name"]],
   "84e6f085381793bd": [
-    "The one you keep replaces the ",
+    "Celle que vous gardez remplace les ",
     ["count"],
-    " others. Then a change is copied everywhere."
+    " autres. Ensuite, une modification se recopie partout."
   ],
-  "15b5306273166ac3": "Version to keep",
-  "e5456cc9a78aebd9": "Changed outside Yunoo",
-  "8eefc9cc7ab6ce50": "Keep this change",
-  "d5bab40c5eb6cda4": ["Keep the one from ", ["name"]],
-  "b61d14ff83cd34b6": ["Replace ", ["count"], " files?"],
-  "2a8fa5962e9bbc32": ["The version from ", ["name"], " takes their place."],
-  "58a63a1cc9ae7752": ["The version from ", ["name"]],
-  "e8e37c0e775657c5": ["Left as it is: a link in this folder is never followed. ", ["path"]],
-  "059dd4542723e3cc": ["Left as it is, Yunoo does not write there: ", ["path"]],
-  "37108de612d588e9": "Its folder no longer exists: it stays as it is.",
-  "227c4315c8f80910": "As it was before Yunoo replaced it.",
-  "1b2f92ca586cd4b1": ["As it was on ", ["date"], "."],
-  "82d34b2e34641af9": "Could not read.",
-  "942994e76e3edbd4": ["Could not write: ", ["paths"]],
+  "15b5306273166ac3": "Version à garder",
+  "e5456cc9a78aebd9": "Modifiée hors de Yunoo",
+  "8eefc9cc7ab6ce50": "Garder cette modification",
+  "d5bab40c5eb6cda4": ["Garder la version ", ["name"]],
+  "b61d14ff83cd34b6": ["Remplacer ", ["count"], " fichiers ?"],
+  "2a8fa5962e9bbc32": ["La version ", ["name"], " prend leur place."],
+  "58a63a1cc9ae7752": ["La version ", ["name"]],
+  "e8e37c0e775657c5": [
+    "Laissée telle quelle : un lien dans ce dossier n’est jamais suivi. ",
+    ["path"]
+  ],
+  "059dd4542723e3cc": ["Laissée telle quelle, Yunoo n’y écrit pas : ", ["path"]],
+  "37108de612d588e9": "Son dossier n’existe plus : il reste tel quel.",
+  "227c4315c8f80910": "Comme avant que Yunoo le remplace.",
+  "1b2f92ca586cd4b1": ["Comme le ", ["date"], "."],
+  "82d34b2e34641af9": "Lecture impossible.",
+  "942994e76e3edbd4": ["Écriture impossible : ", ["paths"]],
   "5be3111eddd2394b": [["count"], " versions, chacune à sa place"],
-  "556be7b7f8f4e997": [
-    "You are reading the version from ",
-    ["name"],
-    ". \"Modify\" changes this one."
-  ],
-  "12ee3d57e324f507": ["The one from ", ["name"]],
-  "c9dfe500348556bb": [", copied for ", ["names"]],
-  "7dfbf57ccae3b573": ["Go back to the ", ["count"], " versions"],
+  "556be7b7f8f4e997": ["Vous lisez la version ", ["name"], ". « Modifier » change celle-ci."],
+  "12ee3d57e324f507": ["La version ", ["name"]],
+  "c9dfe500348556bb": [", recopiée pour ", ["names"]],
+  "7dfbf57ccae3b573": ["Revenir aux ", ["count"], " versions"],
   "215435cfcc451fea": [
-    "The version from ",
+    "La version ",
     ["name"],
-    " changed outside Yunoo. It is no longer the one you kept."
+    " a été modifiée hors de Yunoo. Ce n’est plus celle que vous avez gardée."
   ],
   "0030b6c9bede520d": [
-    "The version from ",
+    "La version ",
     ["name"],
-    " changed outside Yunoo on ",
+    " a été modifiée hors de Yunoo le ",
     ["date"],
-    ". It is no longer the one you kept."
+    ". Ce n’est plus celle que vous avez gardée."
   ],
-  "f19e9319e14f738a": "Changed",
-  "e2bb3b43072f2845": "Missing",
-  "6b1564fc1e25cc72": [["count"], " files replaced."],
-  "e12c5ff9f97bcfea": "Git tracks this file in its project. Replace it anyway.",
-  "420661670bfaff51": "Yunoo keeps a copy of the old files. You can go back from the skill's page.",
-  "b7088cd1c566d9c9": "Replace",
-  "844b3f22f7bedfcc": "Go back to the old versions?",
-  "70180cdfc0c16a6f": "Each folder gets back what it held the first time Yunoo replaced it. What it holds now is backed up first.",
-  "454bb336dd9f898e": "Go back",
-  "d8025542307fbca0": "Keep one version",
-  "4e8c2e4741dbb19b": "One version",
-  "f4c1469bffbf4509": "Up to date everywhere",
-  "20fd08879a3595e9": "A version changed",
-  "603e5e3a4eca5bf6": "Put the kept version back",
-  "a42c3f8ae084f3f5": "Compare",
-  "f510356291976f4f": "Undo",
+  "f19e9319e14f738a": "Modifiée",
+  "e2bb3b43072f2845": "Absente",
+  "6b1564fc1e25cc72": [["count"], " fichiers remplacés."],
+  "e12c5ff9f97bcfea": "Git suit ce fichier dans son projet. Le remplacer quand même.",
+  "420661670bfaff51": "Yunoo garde une copie des anciens fichiers. Vous pouvez revenir en arrière depuis la page du skill.",
+  "b7088cd1c566d9c9": "Remplacer",
+  "844b3f22f7bedfcc": "Revenir aux anciennes versions ?",
+  "70180cdfc0c16a6f": "Chaque dossier retrouve ce qu’il contenait la première fois que Yunoo l’a remplacé. Ce qu’il contient maintenant est sauvegardé avant.",
+  "454bb336dd9f898e": "Revenir",
+  "d8025542307fbca0": "Garder une seule version",
+  "4e8c2e4741dbb19b": "Une seule version",
+  "f4c1469bffbf4509": "À jour partout",
+  "20fd08879a3595e9": "Une version a changé",
+  "603e5e3a4eca5bf6": "Remettre la version gardée",
+  "a42c3f8ae084f3f5": "Comparer",
+  "f510356291976f4f": "Annuler",
   "9e1ea18c875f3325": "Un skill qui écrit le changelog du vendredi à partir des PR fusionnées.",
   "4732ed44293b5652": "Créer un skill avec un bot",
   "ef2e1b194034e359": "Il vous pose ses questions, l’écrit sous vos yeux, puis vous l’essayez.",
@@ -9256,7 +9255,6 @@
   "d9f1c0bf64d2b1a0": "Attendre",
   "76fe679c98d24810": "Demander mon accord",
   "0c59ed9d7549eefc": "Me prévenir",
-  "127dc05b04e8a2f1": "Ajouter une étape ici",
   "f1e45105a1c43c7c": "Chercher une étape",
   "792e9a1c2cc46548": "Vos apps",
   "44a25ff771dd55ce": "Aucune étape ne correspond.",
@@ -9266,11 +9264,20 @@
   "8d237c21512045de": "Non",
   "dcd97a85fbe92bb6": "PR, tickets",
   "b16cb59232fdf8b9": "Tickets, commentaires",
-  "4271d2c01bc159a8": "Le changement n'a pas été enregistré. Réessayez.",
-  "8d594f307158ae7c": "Elle ne peut pas encore tourner ainsi : les étapes marquées d'un avertissement ont encore besoin de réglages.",
+  "7974a1ee63ea7f63": "Le changement n'a pas été enregistré.",
+  "4666ca4799f8c86f": "Elle ne peut pas encore tourner ainsi.",
+  "45a897a92d9584fd": "Les changements n'ont pas pu être appliqués.",
   "76583ee1ce18bcda": "Partir quand même ? Votre dernière modification n'a pas pu être enregistrée.",
+  "0c3762a6320dd162": ["« ", ["name"], " » ajoutée"],
+  "b174e466af306f96": ["« ", ["name"], " » retirée"],
+  "9dda7f717294f8d2": ["Ajouter une étape après « ", ["name"], " »"],
+  "9dd9256953274e02": ["Ajouter une étape sur le chemin « Oui » de « ", ["name"], " »"],
+  "83c3d51bd5425222": ["Ajouter une étape sur le chemin « Non » de « ", ["name"], " »"],
   "ee7c5973a5af3a62": "Fil d'Ariane de l'automatisation",
+  "eef12c5005ac98a2": "Une étape de cette automatisation vient d'une version plus récente de Yunoo. Mettez Yunoo à jour pour la modifier.",
+  "0c01d7ae0462c0a2": "Cet appareil peut consulter les automatisations, pas les modifier.",
   "18e59ad8bd829de9": "Les étapes de l'automatisation",
+  "beb5e887d05e6b3a": "Rétablir",
   "d14a69aabac45068": "Zoom arrière",
   "ed87d2a3b152b0c5": "Zoom avant",
   "355f94a2de0a445f": "Tout cadrer",
@@ -9366,6 +9373,13 @@
   "5391be570fc8c6f1": "Un réglage nécessaire est vide.",
   "8be783b7ab0ac33c": "Rien ne mène à cette étape.",
   "3ef0f2fbb154377e": "Ses deux chemins doivent mener à une étape ou à rien, pas à un simple lien.",
+  "d14860a637e874be": "Ce serveur ne connaît pas son fuseau horaire.",
+  "5ec039e41a963c25": "Aucun workflow de ce nom ne tourne sur ce serveur.",
+  "3bd1922c54179a2c": "Lancer un workflow demande l'accès au terminal de ce serveur.",
+  "84a72f27fe4473de": "Une fusion demande votre accord avant elle, sur chaque chemin.",
+  "444da840c888fa49": "Ce statut n'existe pas dans l'outil de tickets du projet.",
+  "4ddcc7e653c70682": "Yunoo ne peut pas encore suivre cela sur le service de ce projet.",
+  "5ea29d7e4ac2bbc2": "Il faut une version plus récente de Yunoo.",
   "ad5c83b638d8b5a2": "Elle ne peut pas encore être activée ainsi.",
   "c95dfa2abf7e58f8": "Réglages de l'étape",
   "e81e88b9f363a0fb": "Nom de l'étape",
@@ -12872,6 +12886,10 @@
   ],
   "ac3d04e35a4eb28b": "Fil d’Ariane de la boîte de réception",
   "8373cd2c1243842a": "Onglets de la boîte de réception",
+  "f70caa5a11e2ad22": [
+    ["label"],
+    " n'est pas connectée. Cette demande s'ouvrira dès qu'elle se reconnectera."
+  ],
   "696831f0c3ad11c7": [
     ["label"],
     " est déconnecté. Vous pourrez agir dessus dès qu'il sera reconnecté."

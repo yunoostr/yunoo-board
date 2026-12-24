@@ -666,7 +666,7 @@ function StepFields(props: {
 }
 
 /** What publishing it would be refused for, said as the panel's settings name it. */
-function useProblemText() {
+export function useProblemText() {
   const gt = useGT();
   return (problem: AutomationProblem) => {
     switch (problem.code) {
@@ -678,6 +678,20 @@ function useProblemText() {
         return gt`Nothing leads to this step.`;
       case "branchRequired":
         return gt`Both its paths need a step or nothing, not a plain link.`;
+      case "unknownTimeZone":
+        return gt`This server does not know its time zone.`;
+      case "unknownWorkflow":
+        return gt`No workflow of this name runs on this server.`;
+      case "needsTerminalAccess":
+        return gt`Starting a workflow needs terminal access to this server.`;
+      case "mergeNeedsApproval":
+        return gt`A merge needs your approval before it, on every path.`;
+      case "cannotWatch":
+        return problem.detail === "to"
+          ? gt`This state does not exist in the project's tracker.`
+          : gt`Yunoo cannot watch this project's service for this yet.`;
+      case "unsupported":
+        return gt`It needs a newer version of Yunoo.`;
       default:
         return gt`It cannot be turned on like this yet.`;
     }
@@ -692,6 +706,8 @@ export function AutomationStepPanel(props: {
   readonly selected: string;
   readonly title: string;
   readonly problems: ReadonlyArray<AutomationProblem>;
+  /** Shown, not changed: a newer version's step, or a device that may only look. */
+  readonly readOnly?: boolean;
   readonly onChangeTrigger: (trigger: AutomationTrigger) => void;
   readonly onChangeStep: (step: AutomationStep) => void;
   readonly onRemove: (id: string) => void;
@@ -725,39 +741,47 @@ export function AutomationStepPanel(props: {
             {problemText(problem)}
           </p>
         ))}
-        {step === null ? (
-          <TriggerFields
-            environmentId={props.environmentId}
-            services={props.services}
-            trigger={props.graph.trigger}
-            onChange={props.onChangeTrigger}
-          />
-        ) : (
-          <>
-            <Field label={gt`Name of the step`}>
-              <Input
-                value={step.title}
-                placeholder={props.title}
-                onChange={(event) => props.onChangeStep({ ...step, title: event.target.value })}
-              />
-            </Field>
-            <StepFields
+        {/* Read only, every setting is shown and none takes a change. */}
+        <fieldset
+          disabled={props.readOnly}
+          className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+        >
+          {step === null ? (
+            <TriggerFields
               environmentId={props.environmentId}
               services={props.services}
-              step={step}
-              onChange={props.onChangeStep}
+              trigger={props.graph.trigger}
+              onChange={props.onChangeTrigger}
             />
-            <Button
-              variant="ghost-destructive"
-              size="sm"
-              className="mt-2 self-start"
-              onClick={() => props.onRemove(step.id)}
-            >
-              <Trash2Icon />
-              {gt`Take this step out`}
-            </Button>
-          </>
-        )}
+          ) : (
+            <>
+              <Field label={gt`Name of the step`}>
+                <Input
+                  value={step.title}
+                  placeholder={props.title}
+                  onChange={(event) => props.onChangeStep({ ...step, title: event.target.value })}
+                />
+              </Field>
+              <StepFields
+                environmentId={props.environmentId}
+                services={props.services}
+                step={step}
+                onChange={props.onChangeStep}
+              />
+              {props.readOnly ? null : (
+                <Button
+                  variant="ghost-destructive"
+                  size="sm"
+                  className="mt-2 self-start"
+                  onClick={() => props.onRemove(step.id)}
+                >
+                  <Trash2Icon />
+                  {gt`Take this step out`}
+                </Button>
+              )}
+            </>
+          )}
+        </fieldset>
         {step === null ? (
           <p className="text-xs text-muted-foreground">
             {gt`What an automation creates or changes starts no automation. To chain two actions, put them in the same automation. A change made by a person or a bot starts it as usual.`}

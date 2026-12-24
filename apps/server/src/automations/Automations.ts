@@ -54,6 +54,8 @@ export class Automations extends Context.Service<
   {
     readonly list: Effect.Effect<AutomationListResult, AutomationError>;
     readonly get: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
+    /** As `get`, without the services of its projects: for what only needs its graphs. */
+    readonly find: (input: AutomationGetInput) => Effect.Effect<Automation, AutomationError>;
     readonly create: (input: AutomationCreateInput) => Effect.Effect<Automation, AutomationError>;
     /** Saves the draft made on `revision`. A graph the canvas cannot draw is refused. */
     readonly updateDraft: (
@@ -393,6 +395,11 @@ const make = Effect.gen(function* () {
         ),
       };
     }).pipe(Effect.withSpan("Automations.list")),
+
+    find: Effect.fn("Automations.find")(function* (input) {
+      yield* enabled;
+      return yield* read(input.id);
+    }),
 
     get: Effect.fn("Automations.get")(function* (input) {
       yield* enabled;

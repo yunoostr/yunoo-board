@@ -1,7 +1,13 @@
 import type { AutomationGraph, AutomationStep } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { canvasTree, freshStepId, insertStep, removeStep } from "./automationCanvas.logic";
+import {
+  canvasTree,
+  freshStepId,
+  insertStep,
+  removeStep,
+  sameGraph,
+} from "./automationCanvas.logic";
 
 const tell = (id: string): AutomationStep => ({ id, title: "", type: "notify", message: [] });
 const ask = (id: string): AutomationStep => ({ id, title: "", type: "approval", question: [] });
@@ -56,4 +62,29 @@ it("takes a branching step out with the path only it led to", () => {
     { from: "trigger", to: "yes" },
     { from: "yes", to: "after" },
   ]);
+});
+
+it("draws a chain nothing leads to once, from its first step", () => {
+  const { loose } = canvasTree({
+    trigger: { type: "manual" },
+    steps: [tell("second"), tell("first")],
+    links: [{ from: "first", to: "second" }],
+  });
+  expect(loose.map((node) => node.id)).toEqual(["first"]);
+  expect(loose[0]?.paths[0]?.kind).toBe("step");
+});
+
+it("finds two graphs the same whatever the order of their fields", () => {
+  const set: AutomationStep = { id: "s", title: "", type: "notify", message: [{ text: "Hi" }] };
+  const written: AutomationStep = { message: [{ text: "Hi" }], type: "notify", title: "", id: "s" };
+  const one = { trigger: { type: "manual" }, steps: [set], links: [] } satisfies AutomationGraph;
+  const other = {
+    links: [],
+    steps: [written],
+    trigger: { type: "manual" },
+  } satisfies AutomationGraph;
+  expect(sameGraph(one, other)).toBe(true);
+  expect(sameGraph(one, { ...other, steps: [{ ...written, title: "Other" }] })).toBe(false);
+  expect(sameGraph(null, null)).toBe(true);
+  expect(sameGraph(one, null)).toBe(false);
 });

@@ -9,16 +9,26 @@ import {
   type AutomationProblem,
   type AutomationStep,
   AutomationId,
+  AuthOrchestrationOperateScope,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, MaximizeIcon, MinusIcon, PlusIcon, WorkflowIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  MaximizeIcon,
+  MinusIcon,
+  PlusIcon,
+  Redo2Icon,
+  Undo2Icon,
+  WorkflowIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
+import { useEnvironmentScope } from "~/state/session";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -41,10 +51,11 @@ import {
   insertStep,
   type Place,
   removeStep,
+  sameGraph,
   updateStep,
 } from "./automationCanvas.logic";
 import { afterSaves, draftSaver } from "./automationDraftSaves";
-import { AutomationStepPanel } from "./AutomationStepPanel";
+import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { servicePresentation, useStepText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
@@ -52,6 +63,7 @@ const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const HISTORY_KEPT = 100;
+const onMac = isMacPlatform(navigator.platform);
 const draftKey = (environmentId: EnvironmentId, automationId: string) =>
   `${environmentId}/${automationId}`;
 
@@ -160,6 +172,16 @@ function Editor(props: {
   const [conflict, setConflict] = useState(false);
   /** The last save failed: leaving would lose the change, so it asks first. */
   const [unsent, setUnsent] = useState(false);
+  /** What the server gave for refusing to apply: said, and marked on their steps. */
+  const [refused, setRefused] = useState<ReadonlyArray<AutomationProblem>>([]);
+  /** Leaving waits for a save: it says so, so the link does not look dead. */
+  const [leaving, setLeaving] = useState(false);
+  /** What a screen reader hears after a step is added or taken out. */
+  const [announced, setAnnounced] = useState("");
+  /** The card that takes the focus once the canvas is drawn again under it. */
+  const focusing = useRef<string | null>(null);
+  const problemText = useProblemText();
+  const mayWrite = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canvas = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const text = useStepText(automation);
@@ -189,7 +211,13 @@ function Editor(props: {
         conflict: () => setConflict(true),
         failed: () => {
           setUnsent(true);
-          setError(gt`The change was not saved. Try again.`);
+          setError(gt`The change was not saved.`);
+        },
+        reread: async () => {
+          const fresh = await read({ environmentId, input: { id } });
+          return fresh._tag === "Success"
+            ? { graph: fresh.value.draft.graph, revision: fresh.value.draft.revision }
+            : null;
         },
       },
     ),
@@ -197,7 +225,16 @@ function Editor(props: {
   /** What is on the canvas now, for the save made on leaving. */
   const latest = useRef(graph);
 
+  // A step or trigger of a newer version is drawn but not changed: taking it out would drop the
+  // paths only that version knows. Without the right to change automations, nothing changes.
+  const newer =
+    graph.trigger?.type === "unsupported" ||
+    graph.steps.some((step) => step.type === "unsupported");
+  const readOnly = newer || !mayWrite;
+
   const change = (next: AutomationGraph) => {
+    if (readOnly) return;
+    setRefused([]);
     setHistory({ past: [...history.past, graph].slice(-HISTORY_KEPT), future: [] });
     setGraph(next);
   };
@@ -222,11 +259,15 @@ function Editor(props: {
       saver.block();
       return setConflict(true);
     }
-    setError(
-      isRefusedGraph(failure)
-        ? gt`It cannot run like this yet: the steps marked with a warning still need settings.`
-        : gt`The change was not saved. Try again.`,
-    );
+    if (isRefusedGraph(failure)) {
+      // The server's own reasons, a time zone or a project it cannot watch among them.
+      setRefused(failure.problems);
+      return setError(
+        [...new Set(failure.problems.map(problemText))].join(" ") ||
+          gt`It cannot run like this yet.`,
+      );
+    }
+    setError(gt`It could not be applied.`);
   };
 
   // The draft saves itself, a moment after the last change.
@@ -243,11 +284,17 @@ function Editor(props: {
   // Leaving waits for what is waiting to be saved, and asks only when it could not be: refused,
   // or kept back by a change made in another window. Closing the tab with a change waiting asks.
   useBlocker({
-    shouldBlockFn: async () =>
-      (await saver.save(latest.current)) !== "saved" &&
-      !(await (requestConfirmDialog(gt`Leave anyway? Your last change could not be saved.`, {
-        variant: "destructive",
-      }) ?? Promise.resolve(false))),
+    shouldBlockFn: async () => {
+      setLeaving(true);
+      const outcome = await saver.save(latest.current);
+      setLeaving(false);
+      return (
+        outcome !== "saved" &&
+        !(await (requestConfirmDialog(gt`Leave anyway? Your last change could not be saved.`, {
+          variant: "destructive",
+        }) ?? Promise.resolve(false)))
+      );
+    },
     enableBeforeUnload: () => conflict || unsent || graph !== saved,
   });
 
@@ -265,11 +312,25 @@ function Editor(props: {
     const step = choice.make(freshStepId(graph, choice.key));
     change(insertStep(graph, place, step));
     setSelected(step.id);
+    focusing.current = step.id;
+    setAnnounced(gt`“${{ name: choice.label }}” added`);
   };
   const remove = (stepId: string) => {
+    const step = graph.steps.find((each) => each.id === stepId);
     change(removeStep(graph, stepId));
     setSelected(null);
+    // The focus goes to the step that led to it, where the canvas goes on.
+    focusing.current =
+      graph.links.find((link) => link.to === stepId)?.from ?? AUTOMATION_TRIGGER_ID;
+    if (step !== undefined) setAnnounced(gt`“${{ name: text.step(step).name }}” taken out`);
   };
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the focus follows a step added or taken out, once it is drawn
+  useEffect(() => {
+    const target = focusing.current;
+    if (target === null) return;
+    focusing.current = null;
+    canvas.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(target)}"]`)?.focus();
+  });
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the window's keys: undo, redo, close the panel
   useEffect(() => {
@@ -277,15 +338,21 @@ function Editor(props: {
       const typing =
         event.target instanceof HTMLElement &&
         (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName));
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !typing) {
+      const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && key === "z" && !typing) {
         event.preventDefault();
         if (event.shiftKey) redo();
         else undo();
+      } else if (event.ctrlKey && !onMac && key === "y" && !typing) {
+        event.preventDefault();
+        redo();
       } else if (event.key === "Escape" && !typing) {
         setSelected(null);
       } else if (
         (event.key === "Delete" || event.key === "Backspace") &&
         !typing &&
+        // Only on the canvas: the same keys in the panel or the sidebar are someone else's.
+        canvas.current?.contains(document.activeElement) === true &&
         selected !== null &&
         selected !== AUTOMATION_TRIGGER_ID
       ) {
@@ -297,8 +364,7 @@ function Editor(props: {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const differs =
-    published.graph !== null && JSON.stringify(published.graph) !== JSON.stringify(graph);
+  const differs = published.graph !== null && !sameGraph(published.graph, graph);
   const apply = async (enable: boolean) => {
     if (busy) return;
     setBusy(true);
@@ -320,7 +386,7 @@ function Editor(props: {
     // What runs is what the server says it published, never what the editor supposes.
     setPublished(publishedOf(now));
     setBusy(false);
-    if (JSON.stringify(now.published) !== JSON.stringify(graph)) {
+    if (!sameGraph(now.published, graph)) {
       saver.block();
       return setConflict(true);
     }
@@ -358,10 +424,21 @@ function Editor(props: {
   const textOf = (node: CanvasNode) =>
     node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
   const nameOf = (step: AutomationStep) => text.step(step).name;
-  const flagged = new Set(problems.map((problem) => problem.step));
+  const flagged = new Set([...problems, ...refused].map((problem) => problem.step));
+  const stepName = (stepId: string) => {
+    const step = graph.steps.find((each) => each.id === stepId);
+    return step === undefined ? text.trigger(graph.trigger).name : nameOf(step);
+  };
   const canvasProps = {
     selected: open,
     problems: flagged,
+    readOnly,
+    afterName: (place: Place) =>
+      place.branch === undefined
+        ? gt`Add a step after “${{ name: stepName(place.from) }}”`
+        : place.branch === "yes"
+          ? gt`Add a step on the “Yes” path of “${{ name: stepName(place.from) }}”`
+          : gt`Add a step on the “No” path of “${{ name: stepName(place.from) }}”`,
     choices: [...appChoices, ...flowChoices],
     textOf,
     nameOf,
@@ -394,7 +471,13 @@ function Editor(props: {
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex items-center gap-2">
-          {published.version === null ? (
+          {leaving ? (
+            <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Spinner size="sm" tone="muted" />
+              <T>Saving…</T>
+            </span>
+          ) : null}
+          {readOnly ? null : published.version === null ? (
             <Button size="sm" disabled={busy || conflict} onClick={() => void apply(true)}>
               <T>Turn on</T>
             </Button>
@@ -409,7 +492,7 @@ function Editor(props: {
             </>
           ) : null}
           {/* It can be stopped at any time, changes waiting or not. */}
-          {published.version === null ? null : (
+          {published.version === null || !mayWrite ? null : (
             <Menu>
               <MenuTrigger render={<Button variant="ghost" size="sm" />}>
                 <span
@@ -444,10 +527,25 @@ function Editor(props: {
           </Button>
         </div>
       ) : error === null ? null : (
-        <p role="alert" className="border-b px-6 py-2 text-sm text-destructive-foreground">
-          {error}
-        </p>
+        <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-destructive-foreground">{error}</span>
+          {unsent ? (
+            <Button size="xs" variant="outline" onClick={() => void saver.save(graph)}>
+              <T>Try again</T>
+            </Button>
+          ) : null}
+        </div>
       )}
+      {readOnly ? (
+        <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
+          {newer
+            ? gt`A step of this automation comes from a newer version of Yunoo. Update Yunoo to change it.`
+            : gt`This device can look at automations, not change them.`}
+        </p>
+      ) : null}
+      <div aria-live="polite" className="sr-only">
+        {announced}
+      </div>
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
           <div
@@ -479,6 +577,29 @@ function Editor(props: {
             </div>
           </div>
           <div className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-lg border bg-background p-1 shadow-xs/5">
+            {readOnly ? null : (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={gt`Undo`}
+                  disabled={history.past.length === 0}
+                  onClick={undo}
+                >
+                  <Undo2Icon />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={gt`Redo`}
+                  disabled={history.future.length === 0}
+                  onClick={redo}
+                >
+                  <Redo2Icon />
+                </Button>
+                <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+              </>
+            )}
             <Button
               variant="ghost"
               size="icon-sm"
@@ -511,7 +632,8 @@ function Editor(props: {
             graph={graph}
             selected={open}
             title={selectedTitle}
-            problems={problems}
+            problems={[...problems, ...refused]}
+            readOnly={readOnly}
             onChangeTrigger={(trigger) => change({ ...graph, trigger })}
             onChangeStep={(step) => change(updateStep(graph, step))}
             onRemove={remove}

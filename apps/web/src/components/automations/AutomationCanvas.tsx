@@ -65,6 +65,8 @@ export function useFlowChoices(): ReadonlyArray<StepChoice> {
 /** The "+" that adds a step at a place: its menu searches the kinds of steps. */
 function AddStep(props: {
   readonly place: Place;
+  /** Says where it adds: after which step, on which path. */
+  readonly label: string;
   readonly choices: ReadonlyArray<StepChoice>;
   readonly onAdd: (place: Place, choice: StepChoice) => void;
   /** On a link it shows on hover and focus; at a path's end it always shows. */
@@ -110,7 +112,7 @@ function AddStep(props: {
         render={
           <button
             type="button"
-            aria-label={gt`Add a step here`}
+            aria-label={props.label}
             className={cn(
               "relative z-10 flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               props.onLink && !open && "opacity-0 group-hover/link:opacity-100",
@@ -148,6 +150,7 @@ function AddStep(props: {
 /** One card: its logo, its name, what it does, and whether something is missing. */
 function StepCard(props: {
   readonly text: StepText;
+  readonly id: string;
   readonly selected: boolean;
   readonly problem: boolean;
   readonly onSelect: () => void;
@@ -157,6 +160,7 @@ function StepCard(props: {
   return (
     <button
       type="button"
+      data-step={props.id}
       aria-pressed={props.selected}
       onClick={props.onSelect}
       className={cn(
@@ -195,6 +199,10 @@ const Line = (props: { readonly className?: string }) => (
 export interface CanvasProps {
   readonly selected: string | null;
   readonly problems: ReadonlySet<string>;
+  /** Nothing is added: no "+". */
+  readonly readOnly?: boolean;
+  /** What a "+" at this place says to a screen reader. */
+  readonly afterName: (place: Place) => string;
   readonly choices: ReadonlyArray<StepChoice>;
   readonly textOf: (node: CanvasNode) => StepText;
   readonly nameOf: (step: AutomationStep) => string;
@@ -210,7 +218,14 @@ function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
     return (
       <div className="flex flex-col items-center">
         <Line className="h-6" />
-        <AddStep place={path.place} choices={props.choices} onAdd={props.onAdd} />
+        {props.readOnly ? null : (
+          <AddStep
+            place={path.place}
+            label={props.afterName(path.place)}
+            choices={props.choices}
+            onAdd={props.onAdd}
+          />
+        )}
       </div>
     );
   }
@@ -229,7 +244,15 @@ function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
       {/* One unbroken line, the "+" over its middle. */}
       <div className="group/link relative flex h-14 flex-col items-center justify-center">
         <Line className="absolute inset-y-0" />
-        <AddStep place={path.place} choices={props.choices} onAdd={props.onAdd} onLink />
+        {props.readOnly ? null : (
+          <AddStep
+            place={path.place}
+            label={props.afterName(path.place)}
+            choices={props.choices}
+            onAdd={props.onAdd}
+            onLink
+          />
+        )}
       </div>
       <NodeView {...props} node={path.node} />
     </div>
@@ -275,6 +298,7 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
   return (
     <div className="flex flex-col items-center">
       <StepCard
+        id={node.id}
         text={props.textOf(node)}
         selected={props.selected === node.id}
         problem={props.problems.has(node.id)}
