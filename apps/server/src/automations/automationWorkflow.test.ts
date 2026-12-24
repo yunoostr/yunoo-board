@@ -1231,6 +1231,35 @@ it.effect("a bot step launches the bot capped by the step, and its answers go on
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("runs of a bot step side by side open three threads at most, the rest wait", () =>
+  Effect.gen(function* () {
+    const hold = yield* Deferred.make<void>();
+    const bots = fakeBots([{ missing: false, questions: "Aucune" }], hold);
+    const { boot, storage } = yield* harness(unavailable, bots.layer);
+    const id = yield* automationWith({ ...botGraph, whileRunning: "parallel" }).pipe(
+      Effect.provide(storage),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const started = yield* Effect.forEach([1, 2, 3, 4], () => runs.runNow({ id }, "test"));
+        const last = started.at(-1)!.runId;
+        const queued = yield* workflows.waitFor(last, (run) => run.status === "waiting");
+        assert.match(queued.detail ?? "", /^queue /);
+        yield* Effect.forEach(started.slice(0, 3), ({ runId }) =>
+          workflows.waitFor(runId, (run) => run.detail?.startsWith("queue ") !== true),
+        );
+        yield* Deferred.succeed(hold, undefined);
+        yield* Effect.forEach(started, ({ runId }) =>
+          workflows.waitFor(runId, (run) => run.status === "completed"),
+        );
+        assert.lengthOf(bots.started, 4);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a bot asked twice more for answers that do not fit pauses its run", () =>
   Effect.gen(function* () {
     const bots = fakeBots([{ missing: "peut-être" }]);
