@@ -199,7 +199,8 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   sudo rule that only lets the owner run commands as that account (never as root), and with
   systemd a manager for the account. A failed step undoes only what this run made, so a
   protection already on stays as it was; two activations at once don't overlap, and a second
-  owner on the same machine is refused. An administrator can do it for the account Yunoo runs
+  owner on the same machine is refused, and so is an activation for another owner while the
+  files kept from the first owner's bots are still there. An administrator can do it for the account Yunoo runs
   under (`--user`); the owner's own files are then read and written as the owner, never as
   root. It changes nothing unless the bots' account can reach Claude Code and Codex,
   interpreters included. The scripts it runs
@@ -212,7 +213,9 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   with an empty environment plus the variables Yunoo set for it and locale and terminal ones.
   No value travels on a command line or through sudo, which writes down both: the values come on
   descriptor 5, and inline `--settings` and `--mcp-config` become files only the bots' account
-  reads, deleted with the run. MCP configuration already goes over stdin (Claude) or JSON-RPC
+  reads, deleted with the run; a stop also deletes those any run left without a process.
+  The machine's network settings in the owner's environment (proxy, certificates) reach the bots
+  only when Yunoo sets them for the agent. MCP configuration already goes over stdin (Claude) or JSON-RPC
   (Codex). Other providers, and terminals or the browser of a bot's thread, are not moved: a
   bot's thread on another provider fails while protection is on.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
@@ -223,8 +226,9 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
 - **Turning it off** stops every process of the account, signs it out of Claude Code, Codex and
-  GitHub (as the account, so its links lead nowhere else), then removes the rule, the account and
-  its group. Its other files stay in `/var/lib/yunoo-bots` and come back with the next
+  GitHub (as the account, so its links lead nowhere else, and naming any sign-in it could not
+  remove), then removes the rule, the account and its group. It also works for an owner whose
+  account is gone. Its other files stay in `/var/lib/yunoo-bots` and come back with the next
   activation; `yunoo protect --off --delete` erases them.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
