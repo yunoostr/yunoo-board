@@ -17,7 +17,13 @@ import { T, useGT, useLocale, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { botEnvironment, useSkillContent, useSkillDrafts, useSkillSyncState } from "~/state/bots";
+import {
+  botEnvironment,
+  useSkillContent,
+  useSkillDrafts,
+  useSkillSyncBackups,
+  useSkillSyncState,
+} from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { ClaudeAI, OpenAI } from "../Icons";
@@ -329,9 +335,11 @@ function ConfirmReplace(props: {
                 key={copy.path}
                 className="border-b py-3 text-sm text-muted-foreground last:border-b-0"
               >
-                {copy.reason === "link"
-                  ? gt`Left as it is: a link in this folder is never followed. ${{ path: copy.path }}`
-                  : gt`Left as it is, Yunoo does not write there: ${{ path: copy.path }}`}
+                {copy.reason === "unreadable"
+                  ? gt`Left as it is: a file in this folder cannot be read. ${{ path: copy.path }}`
+                  : copy.reason === "link"
+                    ? gt`Left as it is: a link in this folder is never followed. ${{ path: copy.path }}`
+                    : gt`Left as it is, Yunoo does not write there: ${{ path: copy.path }}`}
               </li>
             ))}
           </ul>
@@ -410,6 +418,13 @@ function ConfirmRevert(props: {
   );
 }
 
+/** Past this, the page says how much room the backups take. */
+const BACKUPS_LARGE = 10 * 1024 * 1024;
+const formatBytes = (bytes: number) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
 const changedPaths = (sync: SkillSyncState) => [
   ...(sync.keptStatus === "synced" ? [] : [sync.kept]),
   ...sync.copies.filter((copy) => copy.status !== "synced").map((copy) => copy.path),
@@ -435,6 +450,8 @@ export function SkillVersions(props: {
   const shownRow = rowFor(rows, props.shown);
   const shownText = useSkillContent(props.environmentId, props.shown).data?.text ?? "";
   const sync = useSkillSyncState(props.environmentId, props.name).data;
+  const backups = useSkillSyncBackups(props.environmentId, props.name);
+  const prune = useAtomCommand(botEnvironment.skillSyncPrune, { reportFailure: false });
   const restore = useAtomCommand(botEnvironment.skillSyncRestore, { reportFailure: false });
   const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
   const [comparing, setComparing] = useState<string | null>(null);
@@ -636,6 +653,30 @@ export function SkillVersions(props: {
       {error === null ? null : (
         <p role="alert" className="mt-3 text-sm text-destructive-foreground">
           {error}
+        </p>
+      )}
+      {/* Said once they take real room; clearing keeps every original. */}
+      {(backups.data?.bytes ?? 0) < BACKUPS_LARGE || (backups.data?.oldBytes ?? 0) === 0 ? null : (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+          {gt`The backups of this skill take ${{ size: formatBytes(backups.data?.bytes ?? 0) }}.`}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={async () => {
+              const result = await prune({
+                environmentId: props.environmentId,
+                input: { name: props.name },
+              });
+              if (result._tag !== "Success") {
+                setError(
+                  thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`,
+                );
+              }
+              backups.refresh();
+            }}
+          >
+            {gt`Clear the old ones (${{ size: formatBytes(backups.data?.oldBytes ?? 0) }})`}
+          </Button>
         </p>
       )}
       {replaced === null ? null : (

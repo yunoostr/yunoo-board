@@ -9057,6 +9057,10 @@
   "d5bab40c5eb6cda4": ["Die von ", ["name"], " behalten"],
   "b61d14ff83cd34b6": [["count"], " Dateien ersetzen?"],
   "2a8fa5962e9bbc32": ["Die Version von ", ["name"], " tritt an ihre Stelle."],
+  "1d413f481734e2e7": [
+    "Bleibt unverändert: Eine Datei in diesem Ordner lässt sich nicht lesen. ",
+    ["path"]
+  ],
   "e8e37c0e775657c5": [
     "Bleibt unverändert: Einem Link in diesem Ordner wird nie gefolgt. ",
     ["path"]
@@ -9087,6 +9091,8 @@
   ],
   "f19e9319e14f738a": "Geändert",
   "e2bb3b43072f2845": "Fehlt",
+  "998a98e7de7eaee2": ["Die Sicherungen dieses Skills belegen ", ["size"], "."],
+  "9bd0f12a5ed2ac69": ["Alte löschen (", ["size"], ")"],
   "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
   "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
   "420661670bfaff51": "Yunoo behält eine Kopie der alten Dateien. Sie können sie auf der Seite des Skills wiederherstellen.",
@@ -22819,80 +22825,5 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
-  "513d48b2f902a622": [
-    "Der Skill ist gespeichert. Der Thread von ",
-    ["name"],
-    " lässt sich nicht stoppen; speichern Sie erneut, um ihn zu schließen."
-  ],
-  "42620beb66c1cf57": [
-    "Der Entwurf lässt sich nicht lesen: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "5cec35d52431796e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " bitten, ihn zu reparieren"
-  ],
-  "eb98b40bb7961bc1": [["name"], " allein; in ", ["projects"], " die des Projekts"],
-  "fb4e257613563a85": ["Nur eine Version von ", ["name"], " behalten"],
-  "84e6f085381793bd": [
-    "Die behaltene ersetzt die ",
-    ["count"],
-    " anderen. Danach wird jede Änderung überall übernommen."
-  ],
-  "15b5306273166ac3": "Zu behaltende Version",
-  "e5456cc9a78aebd9": "Außerhalb von Yunoo geändert",
-  "8eefc9cc7ab6ce50": "Diese Änderung behalten",
-  "d5bab40c5eb6cda4": ["Die von ", ["name"], " behalten"],
-  "b61d14ff83cd34b6": [["count"], " Dateien ersetzen?"],
-  "2a8fa5962e9bbc32": ["Die Version von ", ["name"], " tritt an ihre Stelle."],
-  "58a63a1cc9ae7752": ["Die Version von ", ["name"]],
-  "e8e37c0e775657c5": [
-    "Bleibt unverändert: Einem Link in diesem Ordner wird nie gefolgt. ",
-    ["path"]
-  ],
-  "059dd4542723e3cc": ["Bleibt unverändert, Yunoo schreibt dort nicht: ", ["path"]],
-  "37108de612d588e9": "Sein Ordner existiert nicht mehr: Er bleibt, wie er ist.",
-  "227c4315c8f80910": "Wie vor dem Ersetzen durch Yunoo.",
-  "1b2f92ca586cd4b1": ["Wie am ", ["date"], "."],
-  "82d34b2e34641af9": "Konnte nicht gelesen werden.",
-  "942994e76e3edbd4": ["Nicht schreibbar: ", ["paths"]],
-  "556be7b7f8f4e997": ["Sie lesen die Version von ", ["name"], ". „Bearbeiten“ ändert diese."],
-  "12ee3d57e324f507": ["Die von ", ["name"]],
-  "c9dfe500348556bb": [", kopiert für ", ["names"]],
-  "7dfbf57ccae3b573": ["Zurück zu den ", ["count"], " Versionen"],
-  "215435cfcc451fea": [
-    "Die Version von ",
-    ["name"],
-    " wurde außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
-  ],
-  "0030b6c9bede520d": [
-    "Die Version von ",
-    ["name"],
-    " wurde am ",
-    ["date"],
-    " außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
-  ],
-  "f19e9319e14f738a": "Geändert",
-  "e2bb3b43072f2845": "Fehlt",
-  "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
-  "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
-  "420661670bfaff51": "Yunoo behält eine Kopie der alten Dateien. Sie können sie auf der Seite des Skills wiederherstellen.",
-  "b7088cd1c566d9c9": "Ersetzen",
-  "844b3f22f7bedfcc": "Zu den alten Versionen zurück?",
-  "70180cdfc0c16a6f": "Jeder Ordner erhält zurück, was er beim ersten Ersetzen durch Yunoo enthielt. Sein jetziger Inhalt wird vorher gesichert.",
-  "454bb336dd9f898e": "Zurück",
-  "d8025542307fbca0": "Nur eine Version behalten",
-  "4e8c2e4741dbb19b": "Eine Version",
-  "f4c1469bffbf4509": "Überall aktuell",
-  "20fd08879a3595e9": "Eine Version hat sich geändert",
-  "603e5e3a4eca5bf6": "Behaltene Version wiederherstellen",
-  "a42c3f8ae084f3f5": "Vergleichen",
-  "f510356291976f4f": "Rückgängig"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
 }

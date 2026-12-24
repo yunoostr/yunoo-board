@@ -316,6 +316,15 @@ export function useSkillContent(environmentId: EnvironmentId | null, path: strin
   );
 }
 
+/** How much room a skill's backups take. */
+export function useSkillSyncBackups(environmentId: EnvironmentId | null, name: BotSkillName) {
+  return useEnvironmentQuery(
+    environmentId === null
+      ? null
+      : botEnvironment.skillSyncBackups({ environmentId, input: { name } }),
+  );
+}
+
 /** The version a skill keeps everywhere, if one was chosen. */
 export function useSkillSyncState(environmentId: EnvironmentId | null, name: BotSkillName) {
   return useEnvironmentQuery(
