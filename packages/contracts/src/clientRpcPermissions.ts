@@ -156,6 +156,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.automationsTry]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsAnswer]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsInboxDone]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsRotateHook]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsSetHookKey]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,

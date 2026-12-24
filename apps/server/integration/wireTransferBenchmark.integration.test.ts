@@ -121,6 +121,7 @@ import * as Bots from "../src/bots/Bots.ts";
 import * as Inbox from "../src/inbox/Inbox.ts";
 import * as PushDevices from "../src/push/PushDevices.ts";
 import * as Automations from "../src/automations/Automations.ts";
+import * as AutomationHooks from "../src/automations/AutomationHooks.ts";
 import * as AutomationRuns from "../src/automations/AutomationRuns.ts";
 import * as IssueWork from "../src/issues/IssueWork.ts";
 import * as BotMainThread from "../src/bots/BotMainThread.ts";
@@ -1081,6 +1082,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PushDevices.PushDevices)({}),
         Layer.mock(Automations.Automations)({}),
         Layer.mock(AutomationRuns.AutomationRuns)({}),
+        Layer.mock(AutomationHooks.AutomationHooks)({}),
         Layer.mock(BotMail.BotMail)({}),
         Layer.mock(YunooIssues.YunooIssues)({}),
         Layer.mock(IssueWork.IssueWork)({}),

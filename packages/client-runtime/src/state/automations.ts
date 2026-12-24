@@ -61,5 +61,22 @@ export function createAutomationEnvironmentAtoms<R, E>(
       label: "environment-data:automations:examples",
       tag: WS_METHODS.automationsExamples,
     }),
+    // Commands, not cached queries: the address is a secret, kept no longer than its screen.
+    hook: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:hook",
+      tag: WS_METHODS.automationsHook,
+    }),
+    rotateHook: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:rotate-hook",
+      tag: WS_METHODS.automationsRotateHook,
+    }),
+    setHookKey: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:set-hook-key",
+      tag: WS_METHODS.automationsSetHookKey,
+    }),
+    events: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:automations:events",
+      tag: WS_METHODS.automationsEvents,
+    }),
   };
 }

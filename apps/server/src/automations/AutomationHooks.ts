@@ -1,0 +1,412 @@
+import {
+  type AutomationCall,
+  type AutomationGraph,
+  AutomationGraphError,
+  type AutomationHook,
+  type AutomationHookInput,
+  AutomationId,
+  AutomationNotFoundError,
+  type AutomationSetHookKeyInput,
+  AutomationStorageError,
+} from "@yunoo/contracts";
+import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
+import * as Mac from "effect/crypto/Mac";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Base64Url from "effect/encoding/Base64Url";
+import * as Hex from "effect/encoding/Hex";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
+
+import * as ServerSettings from "../serverSettings.ts";
+import { type RateWindow, takeRateSlot } from "../scheduledTasks/webhookRateLimit.ts";
+import {
+  isCredentialName,
+  parseWebhookBody,
+  webhookQuery,
+  type WebhookRequest,
+} from "../scheduledTasks/webhookTemplate.ts";
+import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
+import {
+  constantTimeEquals,
+  verifyKnownSignature,
+  verifyWebhookSignature,
+} from "../scheduledTasks/webhookVerification.ts";
+import * as AutomationRuns from "./AutomationRuns.ts";
+import * as Automations from "./Automations.ts";
+
+/** Addresses of automations name a hook that starts with this; no other hook's id does. */
+export const HOOK_PREFIX = "auto-";
+
+export interface HookRequest extends Omit<WebhookRequest, "path"> {
+  readonly hookId: string;
+  readonly token: string;
+  /** The body as it came: what a signature signs. */
+  readonly body: Uint8Array;
+}
+
+/** What the caller is told. `not_found` never says why: unknown, wrong, deleted or off. */
+export type HookAnswer =
+  | "accepted"
+  | "duplicate"
+  | "not_found"
+  | "rejected_signature"
+  | "disabled"
+  | "rate_limited"
+  | "queue_full"
+  | "error";
+
+/**
+ * The addresses that start automations: each with its secret path, its signing key, and what a
+ * call to it does. Neither secret is in a graph, a run, the history or a log.
+ */
+export class AutomationHooks extends Context.Service<
+  AutomationHooks,
+  {
+    /** The address of an automation, made the first time. */
+    readonly address: (
+      input: AutomationHookInput,
+    ) => Effect.Effect<AutomationHook, Automations.AutomationError>;
+    /** Another address: the one before is unknown at once. */
+    readonly rotate: (
+      input: AutomationHookInput,
+    ) => Effect.Effect<AutomationHook, Automations.AutomationError>;
+    readonly setKey: (
+      input: AutomationSetHookKeyInput,
+    ) => Effect.Effect<AutomationHook, Automations.AutomationError>;
+    readonly deliver: (request: HookRequest) => Effect.Effect<HookAnswer>;
+  }
+>()("yunoo/automations/AutomationHooks") {}
+
+type CallTrigger = Extract<AutomationGraph["trigger"], { readonly type: "webhook" }>;
+
+/** As long as scheduled tasks remember a delivery its service names. */
+const SAME_ID_FOR = Duration.days(7);
+/** A call with no id is told by what it says: a button says the same each time, so not for long. */
+const SAME_CONTENT_FOR = Duration.minutes(2);
+/** Deeper than any service sends; past it, reading the body could run out of stack. */
+const NESTED_AT_MOST = 100;
+
+/** Ids services put on a call and keep when they send it again, the most precise first. */
+const DELIVERY_HEADERS = [
+  "idempotency-key",
+  "webhook-id",
+  "x-github-delivery",
+  "x-gitea-delivery",
+  "x-gitlab-event-uuid",
+  "linear-delivery",
+];
+
+const decodeJson = Schema.decodeUnknownOption(Schema.Json);
+const isJsonObject = Schema.is(Schema.Record(Schema.String, Schema.Json));
+
+const nestsTooDeep = (text: string) => {
+  let depth = 0;
+  let quoted = false;
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    if (quoted) {
+      if (char === "\\") at++;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "[" || char === "{") {
+      if (++depth > NESTED_AT_MOST) return true;
+    } else if (char === "]" || char === "}") depth--;
+  }
+  return false;
+};
+
+/**
+ * A request as steps may read it. The address and the key are masked in what is left: GitHub's
+ * ping, for one, gives the whole address back in its body.
+ */
+const callOf = (
+  request: HookRequest,
+  receivedAt: string,
+  secrets: ReadonlyArray<string>,
+  signatureHeaders: ReadonlyArray<string>,
+): AutomationCall => {
+  const masked = (text: string) =>
+    secrets.reduce((rest, secret) => rest.replaceAll(secret, WITHHELD), text);
+  const bodyText = masked(request.bodyText);
+  const headers = Object.fromEntries(
+    Object.entries(request.headers).flatMap(([name, value]) =>
+      isCredentialName(name) || signatureHeaders.includes(name) ? [] : [[name, masked(value)]],
+    ),
+  );
+  const body = nestsTooDeep(bodyText)
+    ? Option.none()
+    : decodeJson(parseWebhookBody({ headers: request.headers, bodyText }));
+  return {
+    receivedAt,
+    method: request.method,
+    query: webhookQuery(masked(request.query)),
+    headers,
+    body: Option.getOrElse(body, () => bodyText),
+  };
+};
+
+const readFailed = (cause: SqlError.SqlError) =>
+  new AutomationStorageError({ operation: "read", cause });
+const writeFailed = (cause: SqlError.SqlError) =>
+  new AutomationStorageError({ operation: "write", cause });
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const random = yield* SecureRandom.SecureRandom;
+  const digest = yield* Digest.Digest;
+  const mac = yield* Mac.Mac;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const automations = yield* Automations.Automations;
+  const runs = yield* AutomationRuns.AutomationRuns;
+
+  // In memory, as scheduled tasks count theirs. `arrivals` gives its place back once a call is
+  // found good, so it counts the bad ones; `accepted` counts the good ones.
+  // ponytail: two short lists per automation called since the server started, never dropped.
+  const arrivals = new Map<AutomationId, RateWindow>();
+  const accepted = new Map<AutomationId, RateWindow>();
+  const take = (
+    windows: Map<AutomationId, RateWindow>,
+    id: AutomationId,
+    place: { readonly at: number },
+  ) => {
+    const [slot, window] = takeRateSlot(windows.get(id), place.at, place);
+    windows.set(id, window);
+    return slot;
+  };
+
+  const newToken = random.randomBytes(32).pipe(Effect.map(Base64Url.encode), Effect.orDie);
+
+  const read = Effect.fn("AutomationHooks.read")(function* (id: AutomationId) {
+    const [row] = yield* sql<{
+      readonly hookId: string;
+      readonly token: string;
+      readonly hasKey: number;
+    }>`
+      SELECT hook_id AS "hookId", token, signing_key IS NOT NULL AS "hasKey"
+      FROM automation_hooks WHERE automation_id = ${id}
+    `.pipe(Effect.mapError(readFailed));
+    if (row === undefined) return yield* new AutomationNotFoundError({ id });
+    return {
+      path: `/api/hooks/${encodeURIComponent(row.hookId)}/${row.token}`,
+      hasKey: row.hasKey === 1,
+    } satisfies AutomationHook;
+  });
+
+  const ensure = Effect.fn("AutomationHooks.ensure")(function* (id: AutomationId) {
+    yield* sql`
+      INSERT INTO automation_hooks (automation_id, hook_id, token)
+      SELECT automation_id, ${`${HOOK_PREFIX}${id}`}, ${yield* newToken}
+      FROM automations WHERE automation_id = ${id}
+      ON CONFLICT DO NOTHING
+    `.pipe(Effect.mapError(writeFailed));
+  });
+
+  const address: AutomationHooks["Service"]["address"] = Effect.fn("AutomationHooks.address")(
+    function* (input) {
+      yield* automations.find(input);
+      yield* ensure(input.id);
+      return yield* read(input.id);
+    },
+  );
+
+  /** Whether a call is signed as `trigger` asks; one that needs no signature always is. */
+  const signedFor = Effect.fnUntraced(
+    function* (trigger: CallTrigger, key: string | null, request: HookRequest, nowMs: number) {
+      if (trigger.verifySignature !== true) return true;
+      if (key === null) return false;
+      const { headers, body } = request;
+      const signature = trigger.signature;
+      if (signature === undefined) {
+        return yield* verifyKnownSignature({ secret: key, headers, body, nowMs });
+      }
+      const encoding = signature.encoding;
+      if (encoding !== "hex" && encoding !== "base64") return false;
+      return yield* verifyWebhookSignature({
+        signature: { header: signature.header, encoding, prefix: signature.prefix ?? "" },
+        secret: key,
+        headers,
+        body,
+      });
+    },
+    Effect.provideService(Mac.Mac, mac),
+  );
+
+  const digestOf = Effect.fnUntraced(function* (parts: ReadonlyArray<string>, body: Uint8Array) {
+    const head = new TextEncoder().encode(`${JSON.stringify(parts)}\n`);
+    const whole = new Uint8Array(head.length + body.length);
+    whole.set(head);
+    whole.set(body, head.length);
+    return Hex.encode(yield* digest.digest(Digest.sha256, whole));
+  }, Effect.orDie);
+
+  /** What tells a call from another: the id its service gives it, else all it says. */
+  const sameness = Effect.fnUntraced(function* (request: HookRequest, body: Schema.Json) {
+    const named = DELIVERY_HEADERS.flatMap((header) => {
+      const value = request.headers[header]?.trim() ?? "";
+      return value === "" ? [] : [[header, value]];
+    })[0];
+    // Stripe names its event in the body only.
+    const event =
+      request.headers["stripe-signature"] !== undefined && isJsonObject(body) ? body["id"] : null;
+    const id = named ?? (typeof event === "string" && event !== "" ? ["stripe", event] : undefined);
+    return id === undefined
+      ? {
+          callKey: yield* digestOf([request.method, request.query], request.body),
+          sameFor: SAME_CONTENT_FOR,
+        }
+      : { callKey: yield* digestOf(id, new Uint8Array()), sameFor: SAME_ID_FOR };
+  });
+
+  const isOn = serverSettings.getSettings.pipe(
+    Effect.map((settings) => settings.automationsEnabled),
+    Effect.orElseSucceed(() => false),
+  );
+
+  const deliverKnown = Effect.fnUntraced(function* (
+    id: AutomationId,
+    key: string | null,
+    token: string,
+    request: HookRequest,
+  ) {
+    const now = yield* DateTime.now;
+    const place = { at: DateTime.toEpochMillis(now) };
+    const slot = take(arrivals, id, place);
+    const tooMany = runs.noteCall(id, "refused", "More than 60 calls came in a minute.");
+    if (slot !== "allowed") {
+      if (slot === "first_rejected") yield* tooMany;
+      return "rate_limited" as const;
+    }
+    const version = (yield* automations.startingOn(["webhook"])).find((each) => each.id === id);
+    const trigger = version?.graph.trigger;
+    if (version === undefined || trigger?.type !== "webhook") {
+      yield* runs.noteCall(id, "refused", "A call came while the automation was off.");
+      return "disabled" as const;
+    }
+    if (!(yield* signedFor(trigger, key, request, place.at))) {
+      yield* runs.noteCall(id, "refused", "The signature of the call is missing or wrong.");
+      return "rejected_signature" as const;
+    }
+    const window = arrivals.get(id);
+    if (window !== undefined) {
+      arrivals.set(id, {
+        ...window,
+        accepted: window.accepted.filter((entry) => entry !== place),
+      });
+    }
+    const good = take(accepted, id, place);
+    if (good !== "allowed") {
+      if (good === "first_rejected") yield* tooMany;
+      return "rate_limited" as const;
+    }
+    const call = callOf(
+      request,
+      DateTime.formatIso(now),
+      key === null ? [token] : [token, key],
+      trigger.signature === undefined ? [] : [trigger.signature.header.toLowerCase()],
+    );
+    const same =
+      trigger.ignoreDuplicates === false
+        ? { callKey: null, sameFor: SAME_CONTENT_FOR }
+        : yield* sameness(request, call.body);
+    const outcome = yield* runs
+      .startOnCall({ id, version: version.version, call, ...same })
+      .pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("A call did not start its automation", cause).pipe(
+            Effect.andThen(
+              runs.noteCall(id, "refused", "It could not start. The service may call again."),
+            ),
+            Effect.as("failed" as const),
+          ),
+        ),
+      );
+    switch (outcome) {
+      case "started":
+      case "held":
+      case "skipped":
+        return "accepted" as const;
+      case "duplicate":
+        yield* runs.noteCall(id, "duplicate", "The same call came again.");
+        return "duplicate" as const;
+      case "queueFull":
+        return "queue_full" as const;
+      case "paused":
+        return "disabled" as const;
+      case "gone":
+        return "not_found" as const;
+      case "failed":
+        return "error" as const;
+    }
+  });
+
+  return AutomationHooks.of({
+    address,
+
+    rotate: Effect.fn("AutomationHooks.rotate")(function* (input) {
+      yield* address(input);
+      yield* sql`
+        UPDATE automation_hooks SET token = ${yield* newToken} WHERE automation_id = ${input.id}
+      `.pipe(Effect.mapError(writeFailed));
+      return yield* read(input.id);
+    }),
+
+    setKey: Effect.fn("AutomationHooks.setKey")(function* (input) {
+      const { published } = yield* automations.find(input);
+      if (
+        input.key === null &&
+        published?.trigger?.type === "webhook" &&
+        published.trigger.verifySignature === true
+      ) {
+        return yield* new AutomationGraphError({
+          problems: [
+            {
+              code: "missingKey",
+              step: "trigger",
+              detail: "key",
+              message:
+                "The automation checks the signature of calls with this key. Turn that off and apply the change before taking the key away.",
+            },
+          ],
+        });
+      }
+      yield* ensure(input.id);
+      yield* sql`
+        UPDATE automation_hooks SET signing_key = ${input.key} WHERE automation_id = ${input.id}
+      `.pipe(Effect.mapError(writeFailed));
+      return yield* read(input.id);
+    }),
+
+    deliver: Effect.fn("AutomationHooks.deliver")(
+      function* (request) {
+        if (!(yield* isOn)) return "not_found";
+        const [row] = yield* sql<{
+          readonly id: AutomationId;
+          readonly token: string;
+          readonly key: string | null;
+        }>`
+          SELECT automation_id AS "id", token, signing_key AS "key"
+          FROM automation_hooks WHERE hook_id = ${request.hookId}
+        `;
+        // Compared all the same when there is none, so the time taken says nothing either.
+        const right = yield* constantTimeEquals(request.token, row?.token ?? "").pipe(
+          Effect.provideService(Digest.Digest, digest),
+        );
+        if (row === undefined || !right) return "not_found";
+        // Once known, a call goes to its end though its caller hangs up.
+        return yield* Effect.uninterruptible(deliverKnown(row.id, row.key, row.token, request));
+      },
+      Effect.catchCause((cause) =>
+        Effect.as(Effect.logWarning("A call to an automation failed", cause), "error" as const),
+      ),
+    ),
+  });
+});
+
+export const layer = Layer.effect(AutomationHooks, make);
