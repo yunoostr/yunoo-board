@@ -13236,14 +13236,46 @@
   ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
-  "e3207c0c853080c4": "wird vielleicht kommentiert",
-  "0c2ff0ecd02cb342": "wird kommentiert",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wird vielleicht kommentiert",
+        "other": ["bekommt vielleicht ", ["count"], " Kommentare"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "kommentiert",
+        "other": [["count"], " Kommentare hinzugefügt"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wird kommentiert",
+        "other": ["bekommt ", ["count"], " Kommentare"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "wird vielleicht zugewiesen",
+  "9d818c7dccf7e29b": [["name"], " zugewiesen"],
   "f3371f4fb640d105": ["wird ", ["name"], " zugewiesen"],
+  "ed1e91854f51f203": ["zu ", ["state"], " gewechselt"],
   "a2e6d8bfb02b98b1": ["wechselt zu ", ["state"]],
   "ecda106ca55dda7b": ["Priorität: ", ["priority"]],
-  "96465f8e57b8473a": "verliert seine Labels",
   "73328dd2612ccf16": ["Labels: ", ["labels"]],
+  "d5467d62619c287e": "Labels entfernt",
+  "96465f8e57b8473a": "verliert seine Labels",
+  "5e903ad8b646ff26": "geändert",
   "8c64acb67c8d85ce": "wird geändert",
   "a856af2f0fc30fe4": "Issues, die das ändert",
   "b463cedc21b0b33a": "Je nachdem, was danach kommt, können weitere Änderungen an Issues folgen.",
@@ -13454,6 +13486,7 @@
   "f0e3133bccf7e0fa": "Nichts wartet auf deine Entscheidung.",
   "05871c78886ca013": "Entscheidungen, die du triffst, erscheinen hier mit dem Ergebnis.",
   "3159c4f6f80940f4": "Posteingang",
+  "7934a79b6cf5cf3e": "Zurück zur Liste",
   "a4d08a11dcd58d02": "Diese Anfrage wurde bereits bearbeitet.",
   "9289a7073069737f": "Keine offenen Kommentare",
   "bcc9d5522b4692de": [
@@ -22939,7 +22972,6 @@
       "c": "Zurück zu den Läufen"
     }
   ],
-  "7934a79b6cf5cf3e": "Zurück zur Liste",
   "783e616cb0476c17": [
     "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen unter",
     " ",

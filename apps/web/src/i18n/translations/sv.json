@@ -13049,14 +13049,46 @@
   "60a8125f4f35579a": ["Du valde ”", ["choice"], "”. Automatiseringen tog den andra vägen."],
   "36fd2ec6ad168a2c": "Inget svar kom i tid. Automatiseringen fortsatte utan det.",
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
-  "e3207c0c853080c4": "kan få en kommentar",
-  "0c2ff0ecd02cb342": "får en kommentar",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "kan få en kommentar",
+        "other": ["kan få ", ["count"], " kommentarer"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "fick en kommentar",
+        "other": ["fick ", ["count"], " kommentarer"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "får en kommentar",
+        "other": ["får ", ["count"], " kommentarer"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "kan bli tilldelat",
+  "9d818c7dccf7e29b": ["tilldelades ", ["name"]],
   "f3371f4fb640d105": ["tilldelas ", ["name"]],
+  "ed1e91854f51f203": ["flyttades till ", ["state"]],
   "a2e6d8bfb02b98b1": ["flyttas till ", ["state"]],
   "ecda106ca55dda7b": ["prioritet: ", ["priority"]],
-  "96465f8e57b8473a": "förlorar sina etiketter",
   "73328dd2612ccf16": ["etiketter: ", ["labels"]],
+  "d5467d62619c287e": "förlorade sina etiketter",
+  "96465f8e57b8473a": "förlorar sina etiketter",
+  "5e903ad8b646ff26": "ändrades",
   "8c64acb67c8d85ce": "ändras",
   "a856af2f0fc30fe4": "Ärenden som detta ändrar",
   "b463cedc21b0b33a": "Fler ändringar av ärenden kan följa, beroende på vad som händer sedan.",
@@ -13251,6 +13283,7 @@
   "f0e3133bccf7e0fa": "Inget väntar på ditt beslut.",
   "05871c78886ca013": "Beslut du fattar visas här med vad du bestämde.",
   "3159c4f6f80940f4": "Inkorg",
+  "7934a79b6cf5cf3e": "Tillbaka till listan",
   "a4d08a11dcd58d02": "Den här begäran är redan hanterad.",
   "9289a7073069737f": "Inga olösta kommentarer",
   "bcc9d5522b4692de": [
@@ -22723,7 +22756,6 @@
       "c": "Tillbaka till körningarna"
     }
   ],
-  "7934a79b6cf5cf3e": "Tillbaka till listan",
   "783e616cb0476c17": [
     "Ett arbetsflöde knyter ihop agenter, kod, scheman och frågor till dig i en enda körning som överlever omstarter. Skriv ett under",
     " ",

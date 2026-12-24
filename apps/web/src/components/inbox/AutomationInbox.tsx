@@ -10,6 +10,7 @@ import {
   type AutomationInboxIssue,
   type AutomationInboxItem,
   EnvironmentId,
+  type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { plural, part as gtPart, useGT, useLocale } from "gt-react";
@@ -21,12 +22,15 @@ import { cn } from "~/lib/utils";
 import { formatDateTimeTimestamp } from "~/timestampFormat";
 import { useBotsOf } from "~/state/bots";
 import { automationInbox } from "~/state/inbox";
+import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
+import { botAnswers, questionParts } from "./approvalQuestion";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 
 function AutomationIcon(props: { readonly className: string }) {
@@ -82,19 +86,24 @@ function useRequestBot({ environmentId, item }: EnvironmentAutomationItem) {
   return useNamedBot(environmentId, item.kind === "approval" ? item.bot : undefined);
 }
 
-/** A question's first line is its title; what follows explains it. */
-function questionParts(question: string) {
-  const [title = "", ...rest] = question.trim().split("\n");
-  return { title, explanation: rest.join("\n").trim() };
+/** The run a request belongs to, read only when `needed`. */
+function useRequestRun({ environmentId, item }: EnvironmentAutomationItem, needed: boolean) {
+  return useEnvironmentQuery(
+    needed ? serverEnvironment.workflowRun({ environmentId, input: { runId: item.runId } }) : null,
+  ).data;
 }
 
+/** Whether a bot's answer may stand before the question: its run says which lines are the bot's. */
+const mayQuoteBot = (item: AutomationInboxItem) =>
+  item.kind === "approval" && item.bot !== undefined && item.question.trim().includes("\n");
+
 /** The line that names a request. */
-function useItemTitle(item: AutomationInboxItem) {
+function useItemTitle(item: AutomationInboxItem, run: WorkflowRunDetail | null) {
   const gt = useGT();
   const locale = useLocale();
   switch (item.kind) {
     case "approval":
-      return questionParts(item.question).title;
+      return questionParts(item.question, botAnswers(run)).title;
     case "message":
       return item.text;
     case "failure":
@@ -194,17 +203,34 @@ function FailureBody(props: { readonly item: AutomationInboxFailure }) {
   );
 }
 
-/** What an approval does to an issue, in a few words. */
-function useChangeText() {
+/** What an approval does to an issue, or did once `made`, in a few words. */
+function useChangeText(made: boolean) {
   const gt = useGT();
-  return ({ action, value = "", unsure }: AutomationInboxChange) => {
+  return ({ action, value = "", unsure, count }: CountedChange) => {
     switch (action) {
       case "comment":
-        return unsure ? gt`may get a comment` : gt`gets a comment`;
+        return unsure
+          ? gt`${plural(
+              { count },
+              { one: gtPart`may get a comment`, other: gtPart`may get ${{ count }} comments` },
+            )}`
+          : made
+            ? gt`${plural(
+                { count },
+                { one: gtPart`got a comment`, other: gtPart`got ${{ count }} comments` },
+              )}`
+            : gt`${plural(
+                { count },
+                { one: gtPart`gets a comment`, other: gtPart`gets ${{ count }} comments` },
+              )}`;
       case "replaceAssignees":
-        return unsure ? gt`may be assigned` : gt`assigned to ${{ name: value }}`;
+        return unsure
+          ? gt`may be assigned`
+          : made
+            ? gt`was assigned to ${{ name: value }}`
+            : gt`assigned to ${{ name: value }}`;
       case "setState":
-        return gt`moves to ${{ state: value }}`;
+        return made ? gt`moved to ${{ state: value }}` : gt`moves to ${{ state: value }}`;
       case "setPriority": {
         const priority =
           { urgent: gt`Urgent`, high: gt`High`, medium: gt`Medium`, low: gt`Low`, none: gt`None` }[
@@ -213,22 +239,47 @@ function useChangeText() {
         return gt`priority: ${{ priority }}`;
       }
       case "replaceLabels":
-        return value === "" ? gt`loses its labels` : gt`labels: ${{ labels: value }}`;
+        return value !== ""
+          ? gt`labels: ${{ labels: value }}`
+          : made
+            ? gt`lost its labels`
+            : gt`loses its labels`;
       default:
-        return gt`changes`;
+        return made ? gt`changed` : gt`changes`;
     }
   };
 }
+
+interface CountedChange extends AutomationInboxChange {
+  readonly count: number;
+}
+
+/** The changes of one issue, its comments told once with their number. */
+const countedChanges = (changes: ReadonlyArray<AutomationInboxChange>) => {
+  const counted: Array<CountedChange> = [];
+  for (const change of changes) {
+    const at = counted.findIndex(
+      (each) =>
+        change.action === "comment" && each.action === "comment" && each.unsure === change.unsure,
+    );
+    const same = counted[at];
+    if (same === undefined) counted.push({ ...change, count: 1 });
+    else counted[at] = { ...same, count: same.count + 1 };
+  }
+  return counted;
+};
 
 /** The issues an approval changes, with what it does to each. */
 function ChangedIssues(props: {
   readonly issues: ReadonlyArray<AutomationInboxIssue>;
   /** More may change, by what comes after. */
   readonly more: boolean;
+  /** The run made them all: they are told as done. */
+  readonly made: boolean;
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const changeText = useChangeText();
+  const changeText = useChangeText(props.made);
   if (props.issues.length === 0 && !props.more) return null;
   return (
     <div className="flex flex-col gap-2">
@@ -256,7 +307,7 @@ function ChangedIssues(props: {
                   </a>
                   <span className="text-muted-foreground wrap-anywhere">
                     {new Intl.ListFormat(locale, { type: "conjunction" }).format(
-                      issue.changes.map(changeText),
+                      countedChanges(issue.changes).map(changeText),
                     )}
                   </span>
                 </span>
@@ -327,7 +378,8 @@ export function AutomationInboxRow(props: {
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
   const waiting = item.kind === "approval" && item.outcome === null;
-  const title = useItemTitle(item);
+  // Only for what waits: a long list of ended ones would read as many runs.
+  const title = useItemTitle(item, useRequestRun(props.entry, waiting && mayQuoteBot(item)));
   const asker = useRequestBot(props.entry);
   const excerpt = props.done
     ? (outcome ?? "")
@@ -373,11 +425,15 @@ export function AutomationInboxRow(props: {
               <InboxAge createdAt={item.createdAt} />
             </span>
           </span>
-          <span className={cn("line-clamp-2", !props.done && waiting && "font-semibold")}>
+          <span
+            className={cn("line-clamp-2 wrap-anywhere", !props.done && waiting && "font-semibold")}
+          >
             {title}
           </span>
           {excerpt === "" ? null : (
-            <span className="line-clamp-2 text-xs text-muted-foreground">{excerpt}</span>
+            <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
+              {excerpt}
+            </span>
           )}
           {props.showEnvironment ? (
             <span className="flex items-center gap-2 text-xs">
@@ -401,9 +457,15 @@ export function AutomationInboxDetail(props: {
   const gt = useGT();
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
-  const title = useItemTitle(item);
+  const approved = item.kind === "approval" && item.outcome === "approved";
+  const run = useRequestRun(props.entry, mayQuoteBot(item) || approved);
+  const title = useItemTitle(item, run);
   const asker = useRequestBot(props.entry);
-  const explanation = item.kind === "approval" ? questionParts(item.question).explanation : "";
+  const explanation =
+    item.kind === "approval" ? questionParts(item.question, botAnswers(run)).explanation : "";
+  // A run that ended well did every step it was sure to do; one still going, stopped or gone from
+  // the server does not say so.
+  const made = approved && run?.run.status === "completed";
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
@@ -427,7 +489,7 @@ export function AutomationInboxDetail(props: {
     send(() => answer({ environmentId, input: { id: item.id, approve } }));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 scrollbar-gutter-both">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 scrollbar-gutter-both md:p-6">
       <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-5">
         <header className="flex flex-col gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
@@ -443,11 +505,12 @@ export function AutomationInboxDetail(props: {
               <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
             ) : null}
           </p>
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-lg font-semibold wrap-anywhere">{title}</h2>
+          {/* Set apart from what Yunoo says below: a bot, or a stranger it read, may have written it. */}
           {explanation === "" ? null : (
-            <p className="text-sm whitespace-pre-line text-muted-foreground wrap-anywhere">
+            <blockquote className="border-s-2 ps-3 text-sm whitespace-pre-line wrap-anywhere">
               {explanation}
-            </p>
+            </blockquote>
           )}
           {/* Two requests of one automation say which issue or pull request each is about. */}
           {item.kind === "failure" || item.about === undefined ? null : (
@@ -463,7 +526,7 @@ export function AutomationInboxDetail(props: {
           {item.kind === "failure" ? <FailureBody item={item} /> : null}
           {item.kind === "approval"
             ? (item.merges ?? []).map((merge) => (
-                <p key={merge.url} className="text-sm text-muted-foreground">
+                <p key={merge.url} className="text-sm text-muted-foreground wrap-anywhere">
                   {gt`Merges ${{ name: merge.name }} at commit ${{ commit: merge.headSha.slice(0, 7) }}, and no later one.`}
                 </p>
               ))
@@ -480,7 +543,7 @@ export function AutomationInboxDetail(props: {
               </p>
             ) : null
           ) : (
-            <p className="text-sm text-muted-foreground">{outcome}</p>
+            <p className="text-sm text-muted-foreground wrap-anywhere">{outcome}</p>
           )}
         </header>
         {/* One refused or left without an answer changed none of them. */}
@@ -488,6 +551,7 @@ export function AutomationInboxDetail(props: {
           <ChangedIssues
             issues={item.issues ?? []}
             more={item.outcome === null && item.mayChangeMore === true}
+            made={made}
           />
         ) : null}
         {item.kind === "approval" && item.outcome === null ? (

@@ -5,7 +5,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { Schema } from "effect";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
@@ -214,6 +214,14 @@ const seed = () => {
   store.hidden = [];
   store.items = [pr(1), pr(2), pr(3)];
   store.done = [pr(4, { doneAt: "2026-01-02T10:00:00.000Z", outcome: "merged" })];
+};
+
+const wide = () => page.viewport(1280, 800);
+await wide();
+/** A phone's window, until the test is over. */
+const narrow = async () => {
+  await page.viewport(390, 844);
+  return { [Symbol.asyncDispose]: wide };
 };
 
 const dots = (container: Element) => container.querySelectorAll(".bg-info").length;
@@ -527,6 +535,53 @@ describe("an automation's request", () => {
     ];
     await screen.rerender(<InboxPage />);
     await expect.element(screen.getByRole("heading", { name: "Message m3" })).toBeVisible();
+  });
+
+  it("shows the list, then one request with a way back, in a narrow window", async () => {
+    await using _narrow = await narrow();
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      message("m1", "2026-01-01T10:00:00.000Z"),
+      approval("VEL-1", "2026-01-01T09:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />);
+    const row = screen.getByTestId("inbox-automation-VEL-1");
+    await expect.element(row).toBeVisible();
+    await expect.element(screen.getByRole("heading")).not.toBeInTheDocument();
+    expect(row.element().getBoundingClientRect().width).toBeGreaterThan(350);
+
+    await userEvent.click(row);
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-1" })).toBeVisible();
+    await expect.element(row).not.toBeVisible();
+    // The message at the top of the list was never on screen: it is not read.
+    expect(store.putAway).toEqual([]);
+    const back = screen.getByRole("button", { name: "Back to the list" });
+    await expect.element(back).toHaveFocus();
+    await userEvent.click(back);
+    await expect.element(row).toHaveFocus();
+    await expect.element(screen.getByRole("heading")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("inbox-automation-m1"));
+    await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
+    await userEvent.click(back);
+    await expect.poll(() => store.putAway).toEqual(["m1"]);
+  });
+
+  it("opens the request a link names first in a narrow window", async () => {
+    await using _narrow = await narrow();
+    seed();
+    store.connected = true;
+    store.items = [];
+    store.automations = [
+      approval("VEL-55", "2026-01-01T10:00:00.000Z"),
+      approval("VEL-56", "2026-01-01T09:00:00.000Z"),
+    ];
+    await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-56" });
+    await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the list" }));
+    await expect.element(screen.getByTestId("inbox-automation-VEL-55")).toBeVisible();
   });
 
   it("counts on the tab what the icon counts: an approval and two messages", async () => {

@@ -1652,14 +1652,17 @@ it("previews a brief as its owner wrote it, with the values it was given", () =>
       new Map([["issue", { title: value }]]),
     );
   assert.strictEqual(
-    messagePreviewText(brief('Pay "now" & 1 < 2')),
+    messagePreviewText(brief('Pay "now" & 1 < 2'), true),
     'Read the issue Pay "now" & 1 < 2 and sort it.',
   );
   assert.strictEqual(
-    messagePreviewText(brief("word ".repeat(200)).slice(0, 500)),
+    messagePreviewText(brief("word ".repeat(200)).slice(0, 500), true),
     "Read the issue … and sort it.",
   );
-  assert.strictEqual(messagePreviewText(botBrief([{ text: "Sort it." }], new Map())), "Sort it.");
+  assert.strictEqual(
+    messagePreviewText(botBrief([{ text: "Sort it." }], new Map()), true),
+    "Sort it.",
+  );
 });
 
 it.effect("a bot step launches the bot capped by the step, and its answers go on", () =>

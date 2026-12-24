@@ -4,6 +4,7 @@ import {
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
 } from "@yunoo/contracts";
+import { AUTOMATION_PREFIX } from "../automations/Automations.ts";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
 import { messagePreviewText, projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
@@ -1464,6 +1465,7 @@ type ShellThreadRow = {
   readonly latest_user_authored_message_at: string | null;
   readonly latest_message_id: string | null;
   readonly latest_message_role: string | null;
+  readonly latest_message_created_by: string | null;
   readonly latest_message_text: string | null;
   readonly latest_message_updated_at: string | null;
   readonly has_actionable_proposed_plan: number;
@@ -2048,6 +2050,15 @@ const waitsOnUser = (
 const linkCardStillAsks = (item: OrchestrationV2TurnItem, movedOnAt: DateTime.Utc | null) =>
   movedOnAt === null || !DateTime.isGreaterThan(movedOnAt, item.startedAt ?? item.updatedAt);
 
+/** Whether a bot step of an automation sent this message to the thread it started. */
+const isBrief = (
+  thread: Pick<OrchestrationV2AppThread, "workflowRun">,
+  message: { readonly role: string | null; readonly createdBy: string | null },
+) =>
+  thread.workflowRun?.workflow.startsWith(AUTOMATION_PREFIX) === true &&
+  message.role === "user" &&
+  message.createdBy !== "user";
+
 /** The newest finished user or assistant message the transcript shows; mirrors the shell row query. */
 function latestVisibleMessageOf(
   projection: OrchestrationV2ThreadProjection,
@@ -2087,7 +2098,7 @@ function latestVisibleMessageOf(
   return {
     id: latest.id,
     role: latest.role,
-    text: messagePreviewText(head),
+    text: messagePreviewText(head, isBrief(projection.thread, latest)),
     updatedAt: latest.updatedAt,
   };
 }
@@ -10688,6 +10699,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ) AS latest_user_authored_message_at,
               latest_message.message_id AS latest_message_id,
               latest_message.role AS latest_message_role,
+              json_extract(latest_message.payload_json, '$.createdBy') AS latest_message_created_by,
               -- A row previews one line: the head of the text is enough.
               substr(
                 COALESCE(latest_message.search_text, json_extract(latest_message.payload_json, '$.text')),
@@ -11343,12 +11355,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       string,
       { readonly updatedAt: string; readonly text: string }
     >();
-    const messagePreview = (id: string, updatedAt: string, text: string) => {
+    const messagePreview = (id: string, updatedAt: string, text: string, brief: boolean) => {
       const cached = messagePreviews.get(id);
       if (cached?.updatedAt === updatedAt) return cached.text;
       // ponytail: dropped wholesale past the bound; an LRU if thread counts outgrow it.
       if (messagePreviews.size >= 8192) messagePreviews.clear();
-      const preview = messagePreviewText(text);
+      const preview = messagePreviewText(text, brief);
       messagePreviews.set(id, { updatedAt, text: preview });
       return preview;
     };
@@ -11543,6 +11555,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     row.latest_message_id,
                     row.latest_message_updated_at,
                     row.latest_message_text ?? "",
+                    isBrief(thread, {
+                      role: row.latest_message_role,
+                      createdBy: row.latest_message_created_by,
+                    }),
                   ),
                   updatedAt: DateTime.makeUnsafe(row.latest_message_updated_at),
                 },
