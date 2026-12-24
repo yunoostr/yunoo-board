@@ -520,8 +520,12 @@ it.effect("a state the tracker no longer has pauses the run with its name", () =
 );
 
 /** One step on the issue a run is started by hand for. */
+// A step on the item that started the run needs a trigger that brings one of its kind.
 const onIssue = (each: AutomationGraph["steps"][number]): AutomationGraph => ({
-  trigger: { type: "manual" },
+  trigger:
+    each.type === "pullRequest"
+      ? { type: "pullRequestOpened", project: "project-1" }
+      : { type: "issueOpened", project: "project-1" },
   steps: [each],
   links: [{ from: "trigger", to: each.id }],
 });
@@ -1023,7 +1027,7 @@ it.effect("a pull request comment is posted once after a cut", () =>
 );
 
 const mergeAfterApproval: AutomationGraph = {
-  trigger: { type: "manual" },
+  trigger: { type: "pullRequestOpened", project: "project-1" },
   steps: [
     { id: "ok", title: "", type: "approval", question: text("Fusionner ?") },
     {

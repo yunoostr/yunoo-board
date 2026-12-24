@@ -92,6 +92,27 @@ export function draftSaver(
       );
       return done;
     },
+    /**
+     * Another change of the draft, as its name: sent in the same line as the saves, on the
+     * revision the last one gave, so neither goes on an old one.
+     */
+    send: (other: (revision: number) => Promise<SaveOutcome>): Promise<SaveOutcome["kind"]> => {
+      const done = afterSaves(key).then(async () => {
+        if (conflicted) return "conflict" as const;
+        const outcome = await other(revision).catch((): SaveOutcome => ({ kind: "failed" }));
+        if (outcome.kind === "saved") revision = outcome.revision;
+        else if (outcome.kind === "conflict") {
+          conflicted = true;
+          on.conflict();
+        }
+        return outcome.kind;
+      });
+      queues.set(
+        key,
+        done.then(() => undefined),
+      );
+      return done;
+    },
     /** Another window changed it, as a refused Apply finds: nothing is sent until one is chosen. */
     block: () => {
       conflicted = true;

@@ -462,6 +462,8 @@ import {
   AutomationInboxSubscribeInput,
   AutomationRunNowInput,
   AutomationRunNowResult,
+  AutomationNamesInput,
+  AutomationNames,
   AutomationGetInput,
   AutomationListInput,
   AutomationListResult,
@@ -780,6 +782,7 @@ export const WS_METHODS = {
   automationsSetEnabled: "automations.setEnabled",
   automationsDelete: "automations.delete",
   automationsRunNow: "automations.runNow",
+  automationsNames: "automations.names",
   automationsInboxSubscribe: "automations.inboxSubscribe",
   automationsAnswer: "automations.answer",
   automationsInboxDone: "automations.inboxDone",
@@ -2795,6 +2798,13 @@ const WsAutomationsDeleteRpc = Rpc.make(WS_METHODS.automationsDelete, {
   error: AutomationRpcError,
 });
 
+/** A project's states and labels, read from its tracker, for the editor's lists. */
+const WsAutomationsNamesRpc = Rpc.make(WS_METHODS.automationsNames, {
+  payload: AutomationNamesInput,
+  success: AutomationNames,
+  error: AutomationRpcError,
+});
+
 /** Starts a run of the published version now, as its owner. */
 const WsAutomationsRunNowRpc = Rpc.make(WS_METHODS.automationsRunNow, {
   payload: AutomationRunNowInput,
@@ -3345,6 +3355,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsSetEnabledRpc,
   WsAutomationsDeleteRpc,
   WsAutomationsRunNowRpc,
+  WsAutomationsNamesRpc,
   WsAutomationsInboxSubscribeRpc,
   WsAutomationsAnswerRpc,
   WsAutomationsInboxDoneRpc,

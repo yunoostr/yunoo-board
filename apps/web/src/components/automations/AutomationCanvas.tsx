@@ -25,6 +25,8 @@ export interface StepChoice {
   readonly Icon: ElementType<{ className?: string }>;
   readonly section: "apps" | "flow";
   readonly make: (id: string) => AutomationStep;
+  /** Instead of adding a step, as "Reconnect" for an account that no longer answers. */
+  readonly instead?: () => void;
 }
 
 /** The steps any automation can add: two paths, a wait, an approval, a message. */
@@ -93,7 +95,8 @@ function AddStep(props: {
             onClick={() => {
               setOpen(false);
               setQuery("");
-              props.onAdd(props.place, choice);
+              if (choice.instead !== undefined) choice.instead();
+              else props.onAdd(props.place, choice);
             }}
           >
             <choice.Icon className="size-4 shrink-0 text-muted-foreground" />

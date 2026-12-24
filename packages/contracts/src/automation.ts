@@ -385,6 +385,7 @@ const PROBLEM_CODES = [
   "needsTerminalAccess",
   "mergeNeedsApproval",
   "cannotWatch",
+  "triggerGivesNoItem",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -747,6 +748,31 @@ export const automationProblems = (
     for (const [field, empty] of requiredOf(step)) {
       if (empty) add("required", step.id, `"${named(step.id)}" needs ${field}.`, field);
     }
+    // "The one that started it" needs a trigger that brings an item of that kind.
+    const target =
+      step.type === "issue"
+        ? step.issue
+        : step.type === "pullRequest"
+          ? step.pullRequest
+          : undefined;
+    const brings =
+      graph.trigger?.type === "pullRequestOpened"
+        ? "pullRequest"
+        : graph.trigger?.type === "issueOpened" || graph.trigger?.type === "issueChanged"
+          ? "issue"
+          : null;
+    if (
+      (step.type === "issue" || step.type === "pullRequest") &&
+      referencesOf(target).some((reference) => reference.step === TRIGGER_ID) &&
+      brings !== step.type
+    ) {
+      add(
+        "triggerGivesNoItem",
+        step.id,
+        `"${named(step.id)}" acts on what started the run, which is not ${step.type === "issue" ? "an issue" : "a pull request"}.`,
+        step.type,
+      );
+    }
     for (const reference of valuesOf(step).flatMap(referencesOf)) {
       if (!exists(reference.step)) {
         add(
@@ -905,6 +931,17 @@ export const AutomationDeleteResult = Schema.Struct({
   stoppedRuns: NonNegativeInt,
 });
 export type AutomationDeleteResult = typeof AutomationDeleteResult.Type;
+
+/** A project's workflow states and labels, for the editor to offer them in a list. */
+export const AutomationNamesInput = Schema.Struct({ project: Schema.String });
+export type AutomationNamesInput = typeof AutomationNamesInput.Type;
+
+export const AutomationNames = Schema.Struct({
+  /** Null when the tracker could not say them: the setting is then typed. */
+  states: Schema.NullOr(Schema.Array(Schema.String)),
+  labels: Schema.NullOr(Schema.Array(Schema.String)),
+});
+export type AutomationNames = typeof AutomationNames.Type;
 
 export const AutomationRunNowInput = Schema.Struct({ id: AutomationId });
 export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;

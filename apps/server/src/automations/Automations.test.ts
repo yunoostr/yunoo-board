@@ -7,6 +7,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as Automations from "./Automations.ts";
 
 const layerWith = (automationsEnabled: boolean) =>
@@ -59,6 +60,38 @@ describe("Automations", () => {
       );
     }).pipe(Effect.provide(layerWith(true))),
   );
+
+  it.effect("finds an automation without asking for any project's services", () => {
+    const asked: Array<string> = [];
+    const forge = WorkflowForge.of({
+      ...unavailable,
+      issues: {
+        ...unavailable.issues,
+        servicesOf: (project) =>
+          Effect.sync(() => {
+            asked.push(project);
+            return { issues: "linear", pullRequests: "github" };
+          }),
+        allServices: Effect.sync(() => {
+          asked.push("*");
+          return {};
+        }),
+      },
+    });
+    return Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const created = yield* automations.create({
+        name: "Tri des issues",
+        graph: { ...LINEAR, trigger: { type: "issueOpened", project: "atelier" } },
+      });
+      yield* automations.find({ id: created.id });
+      assert.deepStrictEqual(asked, []);
+      yield* automations.get({ id: created.id });
+      assert.isAbove(asked.length, 0);
+    }).pipe(
+      Effect.provide(layerWith(true).pipe(Layer.provide(Layer.succeed(WorkflowForge, forge)))),
+    );
+  });
 
   it.effect("saves an incomplete draft, and refuses to publish it", () =>
     Effect.gen(function* () {
