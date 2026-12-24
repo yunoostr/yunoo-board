@@ -279,11 +279,19 @@ export const protectCommand = Command.make("protect", {
         if (Option.isSome(stateFile)) yield* files.remove(stateFile.value);
         const out = yield* runAsRoot(target.root, "off", target.owner, flags.delete);
         const kept = [...out.matchAll(/^kept=(.+)$/gm)].map((match) => match[1]!);
+        const unpushed = [...out.matchAll(/^unpushed=(.+):(\d+)$/gm)].map(
+          (match) => `${match[1]} (${match[2]} commit${match[2] === "1" ? "" : "s"})`,
+        );
         return yield* Console.log(
           [
             `Protection is off: bots run under ${target.owner} again.`,
             ...(flags.delete
-              ? [`Their account and its files in ${BOTS_HOME} are gone.`]
+              ? [
+                  `Their account and its files in ${BOTS_HOME} are gone.`,
+                  ...(unpushed.length === 0
+                    ? []
+                    : [`These copies held work not pushed anywhere: ${unpushed.join(", ")}.`]),
+                ]
               : [
                   kept.length === 0
                     ? "Their account is signed out of Claude Code, Codex and GitHub."

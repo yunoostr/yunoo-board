@@ -19,7 +19,7 @@ secret=FAKE-SECRET-7f3a91
 
 # The mounted folder may be readable by root only: the owner reads the scripts from a copy, as the
 # server hands them over in its arguments rather than from a file.
-mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /opt/trial/
+mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /work/copy.sh /work/worktree.sh /opt/trial/
 chmod 755 /opt/trial && chmod 644 /opt/trial/*
 id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
 id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
@@ -153,6 +153,32 @@ check "a stop keeps the files of a run still alive, however old" "[ -e /var/lib/
 stop yunoo-bot-live-
 check "a stop deletes files a run left behind" "[ ! -e /var/lib/yunoo-bots/.yunoo-runs/yunoo-bot-old-claude-1.scope ] && [ -e /var/lib/yunoo-bots/.yunoo-runs/yunoo-bot-new-claude-2.scope ]"
 
+# The bots' own copy of a repository of the owner's: branches only, never the owner's folder.
+repo=/home/owner/repo
+su owner -s /bin/sh -c "git init -q -b main $repo && cd $repo && git -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m one && git checkout -q -b feature && git -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m two && git checkout -q main && echo SECRET=1 >.env && echo draft >notes.txt && git add notes.txt && git stash -q"
+state() { (find $repo -printf '%p %m %U %s\n' | sort; su owner -s /bin/sh -c "git -C $repo config --list --local") | sha256sum; }
+copy=/var/lib/yunoo-bots/work/demo.git
+bring() {
+  su owner -s /bin/sh -c "git -C $repo bundle create -q /var/lib/yunoo-bots-inbox/b.bundle --branches --tags && sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/copy.sh)\" yunoo-copy /var/lib/yunoo-bots-inbox/b.bundle $copy https://example.invalid/demo.git"
+}
+bring
+check "the bots' copy has the owner's branches" "su yunoo-bots -s /bin/sh -c 'git -C $copy rev-parse -q --verify refs/remotes/owner/main && git -C $copy rev-parse -q --verify refs/remotes/owner/feature' >/dev/null"
+check "the copy is the bots' alone" "[ \"\$(stat -c '%U %a' $copy)\" = 'yunoo-bots 700' ]"
+check "the copy holds no untracked file and no stash" "! su yunoo-bots -s /bin/sh -c 'git -C $copy log --all --format=%H -- .env; git -C $copy rev-parse -q --verify refs/stash' | grep -q ."
+check "the bundle is gone" "[ -z \"\$(ls -A /var/lib/yunoo-bots-inbox)\" ]"
+check "the copy pushes where the owner's repository does" "[ \"\$(su yunoo-bots -s /bin/sh -c 'git -C $copy remote get-url origin')\" = https://example.invalid/demo.git ]"
+su owner -s /bin/sh -c "cd $repo && git -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m three"
+# From here, only the bots act: the owner's folder must not change.
+before=$(state)
+bring
+check "the next task brings the owner's new commits" "[ \"\$(su yunoo-bots -s /bin/sh -c 'git -C $copy rev-parse refs/remotes/owner/main')\" = \"\$(su owner -s /bin/sh -c 'git -C $repo rev-parse main')\" ]"
+su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/worktree.sh)\" yunoo-worktree $copy /var/lib/yunoo-bots/work/demo-tasks/t1 yunoo/t1 main"
+check "a task's worktree starts from the owner's branch" "su yunoo-bots -s /bin/sh -c 'git -C /var/lib/yunoo-bots/work/demo-tasks/t1 log --format=%s -1' | grep -qx three && [ ! -e /var/lib/yunoo-bots/work/demo-tasks/t1/.env ]"
+su yunoo-bots -s /bin/sh -c "cd /var/lib/yunoo-bots/work/demo-tasks/t1 && git -c user.name=b -c user.email=b@example.invalid commit -q --allow-empty -m bot"
+check "a worktree outside the bots' work folder is refused" "! su owner -s /bin/sh -c \"sudo -n -u yunoo-bots -- /bin/sh -c \\\"\\\$(cat /opt/trial/worktree.sh)\\\" yunoo-worktree $copy /tmp/elsewhere yunoo/t2 main\" 2>/dev/null"
+check "the bots can't write in the owner's repository" "! su yunoo-bots -s /bin/sh -c 'touch $repo/x' 2>/dev/null"
+check "the owner's folder is unchanged: files, modes, config" "[ \"\$(state)\" = \"$before\" ]"
+
 # Off: every process of the account stops, its connections go, its other files stay.
 running=$(pgrep -u yunoo-bots | tr '\n' ' ')
 home=/var/lib/yunoo-bots
@@ -179,10 +205,11 @@ sh /work/root.sh off owner >/dev/null
 sh /work/root.sh on owner >/dev/null
 check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bots ]"
 mv /usr/bin/flock /usr/bin/flock.away
-sh /work/root.sh off owner delete >/dev/null
+sh /work/root.sh off owner delete >/tmp/delete.out
 check "off goes without flock" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1"
 mv /usr/bin/flock.away /usr/bin/flock
-check "off with delete erases the account's files" "[ ! -e $home ] && [ ! -e $home.owner ]"
+check "off with delete says which copy held work not pushed" "grep -qx 'unpushed=/var/lib/yunoo-bots/work/demo.git:1' /tmp/delete.out"
+check "off with delete erases the account's files and the inbox" "[ ! -e $home ] && [ ! -e $home.owner ] && [ ! -e /var/lib/yunoo-bots-inbox ]"
 # A home made again starts a new note, whatever an older one said.
 echo other >$home.owner
 sh /work/root.sh on owner >/dev/null
@@ -194,5 +221,5 @@ sh /work/root.sh off gone delete >/dev/null
 check "off works for an owner whose account is gone" "[ $? -eq 0 ] && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 # An early exit must never pass for a success: every check has to have run. These numbers change
 # with each check added or removed above, in either mode.
-expected=$([ "$mode" = plain ] && echo 57 || echo 46)
+expected=$([ "$mode" = plain ] && echo 68 || echo 57)
 if [ "$passed" -eq "$expected" ]; then echo "DONE $mode $passed"; else echo "FAIL $passed of $expected checks passed in $mode"; fi

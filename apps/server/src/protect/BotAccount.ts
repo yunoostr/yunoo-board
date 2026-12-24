@@ -17,8 +17,12 @@ import {
   BOT_FILE_SLOTS,
   BOT_INPUT_FD,
   BOT_LAUNCH_SCRIPT,
+  BOT_COPY_SCRIPT,
   BOT_STOP_SCRIPT,
+  BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
+  BOTS_INBOX,
+  BOTS_WORK,
 } from "./scripts.ts";
 
 /** In the server's state folder: present while protection is on. */
@@ -100,6 +104,21 @@ export class BotAccount extends Context.Service<
     readonly stop: (unit: string) => Effect.Effect<boolean>;
     /** Kills the thread's run under the bots' account. False when it has none. */
     readonly kill: (threadId: string) => Effect.Effect<boolean>;
+    /**
+     * The bots' copy of a repository of the owner's, made the first time and brought up to date
+     * after: its branches and tags only, handed over as a bundle. Returns the copy's path.
+     */
+    readonly refreshCopy: (input: {
+      readonly repository: string;
+      readonly name: string;
+    }) => Effect.Effect<string, BotAccountError>;
+    /** A task's worktree of the bots' copy, on a new branch from the owner's `base`. */
+    readonly addWorktree: (input: {
+      readonly copy: string;
+      readonly path: string;
+      readonly branch: string;
+      readonly base: string;
+    }) => Effect.Effect<void, BotAccountError>;
     /** A file a bot's thread names, read as the bots' account, at most `maxBytes`. */
     readonly read: (
       threadId: string,
@@ -352,6 +371,51 @@ export const make = Effect.gen(function* () {
       };
     },
     stop,
+    refreshCopy: Effect.fn("BotAccount.refreshCopy")(function* ({ repository, name }) {
+      const state = yield* readState;
+      if (Option.isNone(state)) {
+        return yield* new BotAccountError({ reason: "Protection is off." });
+      }
+      const copy = path.join(BOTS_WORK, `${name.replace(/[^A-Za-z0-9_-]/g, "-")}.git`);
+      const asOwner = (args: ReadonlyArray<string>) =>
+        runner
+          .run({ command: "git", args: ["-C", repository, ...args], timeout: "5 minutes" })
+          .pipe(Effect.option);
+      const origin = yield* asOwner(["remote", "get-url", "origin"]);
+      // Branches and tags only: untracked files and the stash stay in the owner's folder.
+      const bundle = path.join(BOTS_INBOX, `${NodeCrypto.randomUUID()}.bundle`);
+      const made = yield* asOwner(["bundle", "create", "-q", bundle, "--branches", "--tags"]);
+      if (Option.isNone(made) || made.value.code !== 0) {
+        return yield* new BotAccountError({
+          reason: `The branches of ${repository} could not be handed to the bots.`,
+        });
+      }
+      const copied = yield* asAccount(state.value, BOT_COPY_SCRIPT, [
+        bundle,
+        copy,
+        Option.isSome(origin) && origin.value.code === 0 ? origin.value.stdout.trim() : "",
+      ]);
+      // The script removes the bundle; one it never got to goes here.
+      yield* fs.remove(bundle, { force: true }).pipe(Effect.ignore);
+      if (Option.isNone(copied) || copied.value.code !== 0) {
+        return yield* new BotAccountError({
+          reason: `The bots' copy of ${repository} could not be brought up to date.`,
+        });
+      }
+      return copy;
+    }),
+    addWorktree: Effect.fn("BotAccount.addWorktree")(function* ({ copy, path: at, branch, base }) {
+      const state = yield* readState;
+      if (Option.isNone(state)) {
+        return yield* new BotAccountError({ reason: "Protection is off." });
+      }
+      const added = yield* asAccount(state.value, BOT_WORKTREE_SCRIPT, [copy, at, branch, base]);
+      if (Option.isNone(added) || added.value.code !== 0) {
+        return yield* new BotAccountError({
+          reason: `The bots' worktree at ${at} could not be made.`,
+        });
+      }
+    }),
     read: Effect.fn("BotAccount.read")(function* (threadId, file, maxBytes) {
       const state = botsState(threadId);
       if (state === undefined) {

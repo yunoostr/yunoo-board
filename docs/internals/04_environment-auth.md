@@ -223,6 +223,17 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   and writes to bots' threads only (not one whose live session still runs as the owner), stays in
   this environment, and can't have Yunoo run git where bots write, use the browser or devices, or
   change settings. A test fails when a tool has no rule.
+- **The bots' copies** ([`scripts.ts`](../../apps/server/src/protect/scripts.ts),
+  `BotAccount.refreshCopy`): the owner's project folder stays where it is, untouched. The bots
+  work on a copy of its repository of their own, in `/var/lib/yunoo-bots/work`: Yunoo bundles the
+  owner's branches and tags (never untracked files or the stash) into
+  `/var/lib/yunoo-bots-inbox`, the owner's and closed to all but the bots' group, and the bots'
+  account clones or fetches it as `owner/*`. A task's worktree starts from the owner's branch
+  there. The bots never write in the owner's `.git`, and git's own refusal to act in another
+  account's repository stays: nothing is added to `safe.directory`. `--off` keeps the copies;
+  `--off --delete` says which held work not pushed, then erases them. Nothing starts a bot's
+  task in its copy yet: that waits until git that Yunoo runs in these folders runs as the bots'
+  account.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its

@@ -189,6 +189,30 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     );
   });
 
+  it.effect("hands the owner's branches to the bots' own copy, never the owner's folder", () =>
+    Effect.gen(function* () {
+      sudoWorks = true;
+      const account = yield* BotAccount.BotAccount;
+      runs.length = 0;
+      const copy = yield* account.refreshCopy({ repository: "/home/anna/app", name: "proj/../x" });
+      assert.strictEqual(copy, "/var/lib/yunoo-bots/work/proj----x.git");
+      // As the owner: where it pushes, and a bundle of branches and tags in the inbox.
+      assert.deepStrictEqual(runs[0]?.args, [
+        "-C",
+        "/home/anna/app",
+        "remote",
+        "get-url",
+        "origin",
+      ]);
+      const bundle = runs[1]?.args[5] ?? "";
+      assert.match(bundle, /^\/var\/lib\/yunoo-bots-inbox\/[0-9a-f-]+\.bundle$/);
+      assert.deepStrictEqual(runs[1]?.args.slice(6), ["--branches", "--tags"]);
+      // As the bots' account: the copy script, with the bundle and the copy.
+      assert.deepStrictEqual(runs[2]?.args.slice(0, 4), ["-n", "-H", "-u", "yunoo-bots"]);
+      assert.deepStrictEqual(runs[2]?.args.slice(-3), [bundle, copy, ""]);
+    }).pipe(Effect.provide(layer(true))),
+  );
+
   it.effect("knows each live session's account, and never drops a protected one early", () =>
     Effect.gen(function* () {
       const account = yield* BotAccount.BotAccount;
