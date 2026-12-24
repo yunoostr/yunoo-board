@@ -2,19 +2,22 @@ name: Protect on Linux
 
 # Checks, in throwaway Debian containers with and without systemd, what turning protection on
 # holds: the bots' account and its sudo rule, agents started and stopped under that account, and
-# turning it off. Runs when the scripts or the trial change.
+# turning it off. Then runs the real `yunoo protect` command on the throwaway runner. Runs when
+# protection's code or the trial change.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - apps/server/src/protect/scripts.ts
+      - apps/server/src/protect/**
+      - apps/server/src/cli/protect.ts
       - apps/server/scripts/protect-scripts.ts
       - scripts/protect-trial/**
       - .github/workflows/protect-linux.yml
   pull_request:
     paths:
-      - apps/server/src/protect/scripts.ts
+      - apps/server/src/protect/**
+      - apps/server/src/cli/protect.ts
       - apps/server/scripts/protect-scripts.ts
       - scripts/protect-trial/**
       - .github/workflows/protect-linux.yml
@@ -49,3 +52,22 @@ jobs:
 
       - name: Run the trial
         run: sh scripts/protect-trial/run.sh
+
+  cli:
+    name: CLI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter yunoo...
+          restore-pnpm-store: "false"
+          save-pnpm-store: "false"
+
+      # As root on the runner, which is thrown away after the job.
+      - name: Run the CLI trial
+        run: sudo sh scripts/protect-trial/cli.sh "$PWD" "$(command -v node)"

@@ -232,4 +232,5 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   activation; `yunoo protect --off --delete` erases them.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
-containers, with and without systemd, in its own CI workflow.
+containers, with and without systemd, in its own CI workflow, which also runs the real
+`yunoo protect` command on the throwaway runner.

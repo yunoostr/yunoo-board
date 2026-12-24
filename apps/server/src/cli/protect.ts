@@ -131,7 +131,7 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
     /** The start of a regular file, for its `#!` line; never more. */
     head: (file: string) =>
       target.root
-        ? asOwner('head -c 256 -- "$1"', [file]).pipe(Effect.orElseSucceed(() => ""))
+        ? asOwner('head -c 256 -- "$1"', [file]).pipe(Effect.option)
         : Effect.scoped(
             fs.open(file).pipe(
               Effect.flatMap((handle) => handle.readAlloc(256)),
@@ -139,7 +139,7 @@ const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target
                 Option.isSome(bytes) ? new TextDecoder().decode(bytes.value) : "",
               ),
             ),
-          ).pipe(Effect.orElseSucceed(() => "")),
+          ).pipe(Effect.option),
     read: (file: string) =>
       target.root
         ? asOwner('cat -- "$1"', [file]).pipe(Effect.option)

@@ -104,26 +104,41 @@ export class BotAccount extends Context.Service<
 >()("yunoo/protect/BotAccount") {}
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-// Flags whose value Claude Code also reads from a file: the value can hold the user's secrets.
-const FILE_FLAGS = new Set(["--settings", "--mcp-config"]);
+// Flags whose values Claude Code also reads from files, and how many each takes: they can hold
+// the user's secrets.
+const FILE_FLAGS = new Map([
+  ["--settings", "one"],
+  ["--mcp-config", "many"],
+]);
 
 /**
- * A bot's agent arguments with the inline values of FILE_FLAGS (`--flag {…}` or `--flag={…}`)
- * taken out, for files only the bots' account reads: a command line shows to every account and
- * goes to sudo's log. Undefined when they outnumber the launch's slots: it must not start.
+ * A bot's agent arguments with the inline values of FILE_FLAGS (`--flag {…}`, `--flag={…}`, or
+ * each of `--mcp-config`'s values) taken out, for files only the bots' account reads: a command
+ * line shows to every account and goes to sudo's log. Undefined when they outnumber the slots.
  */
 export const valuesAsFiles = (args: ReadonlyArray<string>, unit: string) => {
   const files: Array<string> = [];
-  const mark = () => `${BOT_FILE_ARG}${unit}:${files.length}`;
-  const out = args.map((arg, index) => {
+  const asFile = (value: string) => {
+    files.push(value);
+    return `${BOT_FILE_ARG}${unit}:${files.length}`;
+  };
+  const inline = (value: string) => value.trimStart().startsWith("{");
+  let taking: string | undefined;
+  const out = args.map((arg) => {
     const joined = /^(--[a-z-]+)=(.*)$/s.exec(arg);
-    const [flag, value, head] =
-      joined === null ? [args[index - 1], arg, ""] : [joined[1], joined[2]!, `${joined[1]}=`];
-    if (flag === undefined || !FILE_FLAGS.has(flag) || !value.trimStart().startsWith("{")) {
+    if (joined !== null) {
+      taking = undefined;
+      return FILE_FLAGS.has(joined[1]!) && inline(joined[2]!)
+        ? `${joined[1]}=${asFile(joined[2]!)}`
+        : arg;
+    }
+    if (arg.startsWith("-")) {
+      taking = FILE_FLAGS.has(arg) ? arg : undefined;
       return arg;
     }
-    files.push(value);
-    return `${head}${mark()}`;
+    const flag = taking;
+    if (FILE_FLAGS.get(flag ?? "") !== "many") taking = undefined;
+    return flag !== undefined && inline(arg) ? asFile(arg) : arg;
   });
   return files.length > BOT_FILE_SLOTS ? undefined : { args: out, files };
 };
