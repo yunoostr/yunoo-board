@@ -40,7 +40,11 @@ import * as ServerConfig from "../config.ts";
 import * as Bots from "./Bots.ts";
 import { readSkillFrontmatter } from "./botSkills.ts";
 import { readTar } from "./githubTar.ts";
-import { type MarkdownCode, markdownCode } from "@yunoo/shared/markdownCode";
+import {
+  MARKDOWN_CODE_MAX_CHARS,
+  type MarkdownCode,
+  markdownCode,
+} from "@yunoo/shared/markdownCode";
 import { skillPathProblem } from "./skillFolder.ts";
 import * as SkillSync from "./SkillSync.ts";
 
@@ -148,6 +152,12 @@ const COMMAND_WORD = `(?:${[...COMMAND_WORDS]
   .map((word) => word.replace("-", "\\-"))
   .join("|")})`;
 const IS_COMMAND = new RegExp(`^${COMMAND_WORD}$`, "i");
+// Read by the Markdown reader for one preview at most; past it, files are code as a whole.
+const MARKDOWN_READ_MAX = 64_000;
+// Claude Code runs !`command`, and a block opened with ```!, as a skill is read. Searched in the
+// raw text: where an agent stops reading code is not known, so a comment or a block counts too.
+const READ_COMMAND = /!`+[^`\n]+`/;
+const READ_BLOCK = /^[ \t>]*(?:`{3,}|~{3,})[ \t]*!/m;
 // A header longer than this is refused before it is read: a reader can take minutes on one.
 const HEADER_MAX = 32 * 1024;
 const URL = /\b(?:https?|wss?|ftp):\/\/([^\s/?#"'<>)\]`]+)/gi;
@@ -291,15 +301,19 @@ const unusualInCode = (char: string) => {
  * word, read simplified too, is checked against the known commands. In prose, a word mixing
  * look-alike alphabets, or full-width or mathematical letters, is written as its code.
  */
-const revealLookalikes = (text: string, reading: FileReading) => {
+const revealLookalikes = (text: string, reading: FileReading, markdown: { left: number }) => {
   let found = false;
   let codeLetters = false;
   let command = false;
-  let runsAlone = false;
   const whole = [{ start: 0, end: text.length, kind: "block" as const, lang: null }];
-  // A file its reader refuses, or too long to read, is code as a whole.
+  const read = () => {
+    if (text.length > MARKDOWN_CODE_MAX_CHARS || text.length > markdown.left) return null;
+    markdown.left -= text.length;
+    return markdownCode(text);
+  };
+  // A file its reader refuses, too long to read, or past what a preview reads is code whole.
   const code: ReadonlyArray<MarkdownCode> =
-    reading === "code" ? whole : reading === "prose" ? [] : (markdownCode(text) ?? whole);
+    reading === "code" ? whole : reading === "prose" ? [] : (read() ?? whole);
   const markCode = (part: string) =>
     [...part]
       .map((char) => {
@@ -322,9 +336,6 @@ const revealLookalikes = (text: string, reading: FileReading) => {
   let last = 0;
   for (const span of code) {
     const part = text.slice(span.start, span.end);
-    // Claude Code runs !`command` and a block opened with ```! as the skill is read.
-    if (span.kind === "block" && span.lang?.startsWith("!") === true) runsAlone = true;
-    if (span.kind === "inline" && text[span.start - 1] === "!") runsAlone = true;
     if (span.kind === "block" && span.lang !== null && SHELL_LANG.test(span.lang)) command = true;
     const lines = (span.kind === "html" ? part.replaceAll(/<[^>]*>/g, " ") : part)
       .split("\n")
@@ -337,7 +348,7 @@ const revealLookalikes = (text: string, reading: FileReading) => {
     last = span.end;
   }
   shown += markProse(text.slice(last));
-  return { shown, found, codeLetters, command, runsAlone };
+  return { shown, found, codeLetters, command };
 };
 
 /**
@@ -429,6 +440,8 @@ const flagsOf = (
   path: string,
   mode: number,
   bytes: Uint8Array,
+  /** What is left to read with the Markdown reader for this preview. */
+  markdown: { left: number },
   /** For SKILL.md: the name the skill list reads in its header. */
   listedName?: string,
 ) => {
@@ -474,8 +487,15 @@ const flagsOf = (
   }
   const revealed = body === undefined ? undefined : revealHidden(body);
   if (revealed?.hidden === true) found.add("hidden");
-  const lookalikes = revealed === undefined ? undefined : revealLookalikes(revealed.shown, reading);
-  if (lookalikes?.runsAlone === true) found.add("runs-alone");
+  const lookalikes =
+    revealed === undefined ? undefined : revealLookalikes(revealed.shown, reading, markdown);
+  if (
+    body !== undefined &&
+    (path === SKILL_FILE || reading === "markdown") &&
+    (READ_COMMAND.test(body) || READ_BLOCK.test(body))
+  ) {
+    found.add("runs-alone");
+  }
   if (lookalikes?.found === true) found.add("lookalike");
   if (lookalikes?.codeLetters === true) found.add("code-letters");
   if (lookalikes?.command === true) found.add("commands");
@@ -784,6 +804,23 @@ const make = Effect.gen(function* () {
     const header = readSkillFrontmatter(skillText);
     const name = header.name?.trim() ?? "";
     const id = yield* random.uuidV4().pipe(Effect.orDie);
+    const markdown = { left: MARKDOWN_READ_MAX };
+    const flagged = yield* Effect.forEach(
+      files.toSorted((left, right) =>
+        left.path === SKILL_FILE
+          ? -1
+          : right.path === SKILL_FILE
+            ? 1
+            : left.path.localeCompare(right.path),
+      ),
+      // The server gets its turn between two files.
+      (file) =>
+        Effect.as(Effect.yieldNow, {
+          path: visibleAscii(file.path),
+          size: file.bytes.length,
+          ...flagsOf(file.path, file.mode, file.bytes, markdown, name),
+        }),
+    );
     const preview: SkillGithubPreview = {
       id,
       owner: source.owner,
@@ -792,19 +829,7 @@ const make = Effect.gen(function* () {
       path: visibleAscii(folder),
       name: visibleAscii(name),
       description: revealHidden(header.description?.trim() ?? "").shown,
-      files: files
-        .toSorted((left, right) =>
-          left.path === SKILL_FILE
-            ? -1
-            : right.path === SKILL_FILE
-              ? 1
-              : left.path.localeCompare(right.path),
-        )
-        .map((file) => ({
-          path: visibleAscii(file.path),
-          size: file.bytes.length,
-          ...flagsOf(file.path, file.mode, file.bytes, name),
-        })),
+      files: flagged,
       candidates: [],
       refs: [],
       follows: source.follows,

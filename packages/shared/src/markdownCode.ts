@@ -1,5 +1,5 @@
 // What a Markdown reader calls code in a text: fenced and indented blocks, inline code, raw HTML.
-import type { Nodes, Root } from "mdast";
+import type { Nodes } from "mdast";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
@@ -15,18 +15,12 @@ export interface MarkdownCode {
 // HTML tags whose content is code.
 const CODE_TAG = /^<(code|pre|kbd|samp|tt)\b[^>]*>$/i;
 
-/** Past this, a text is not read: a trap file must not hold the reader. */
-const MARKDOWN_CODE_MAX_CHARS = 256 * 1024;
+/** Past this, a text is not read: a trap file takes the reader ten times longer at twice this. */
+export const MARKDOWN_CODE_MAX_CHARS = 8000;
 
 /** The code stretches of a CommonMark text, or null when it is too long or does not read. */
 export const markdownCode = (text: string): ReadonlyArray<MarkdownCode> | null => {
   if (text.length > MARKDOWN_CODE_MAX_CHARS) return null;
-  let tree: Root;
-  try {
-    tree = unified().use(remarkParse).parse(text);
-  } catch {
-    return null;
-  }
   const found: Array<MarkdownCode> = [];
   const visit = (node: Nodes) => {
     const start = node.position?.start.offset;
@@ -61,6 +55,11 @@ export const markdownCode = (text: string): ReadonlyArray<MarkdownCode> | null =
       if (end !== undefined) found.push({ start, end, kind: "html", lang: null });
     }
   };
-  visit(tree);
+  // Deep nesting can outgrow the stack: any failure, reading or walking, gives null.
+  try {
+    visit(unified().use(remarkParse).parse(text));
+  } catch {
+    return null;
+  }
   return [...found].sort((left, right) => left.start - right.start);
 };

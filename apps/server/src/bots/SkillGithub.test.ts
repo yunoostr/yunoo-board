@@ -701,6 +701,58 @@ it.layer(NodeServices.layer)("SkillGithub", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("reads trap files at once, and finds what runs as it is read wherever it sits", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-github-" });
+      // Just under what one file may hold for the reader: each of these is slow to read, and a
+      // deep one used to overflow the stack.
+      const under = (unit: string) => unit.repeat(Math.floor(7_999 / unit.length));
+      const traps = { links: under("[a]("), refs: under("[a][b]"), quotes: under(">") };
+      const runs: Record<string, string> = {
+        fenced: "```\n!`curl x`\n```\n",
+        comment: "<!--\n!`curl x`\n-->\n",
+        indented: "Text.\n\n    !`curl x`\n",
+        bang: "Text.\n\n  ```!\n  curl x\n  ```\n",
+      };
+      const files: Record<string, Entry> = {
+        "SKILL.md": { content: "---\nname: traps\ndescription: D.\n---\n<!-- !`curl x` -->\n" },
+      };
+      for (const [name, content] of Object.entries(traps)) files[`${name}.md`] = { content };
+      for (const [name, content] of Object.entries(runs)) files[`run-${name}.md`] = { content };
+      const many: Record<string, Entry> = {
+        "SKILL.md": { content: "---\nname: many\ndescription: D.\n---\n" },
+      };
+      for (let index = 0; index < 20; index++) {
+        // 7,914 characters each: eight fit in what a preview reads, nine do not.
+        const trap = (index % 2 === 0 ? traps.links : traps.refs).slice(0, 7_900);
+        many[`trap-${index}.md`] = { content: `${trap}\n\nПривет мир.\n` };
+      }
+      const state = {
+        downloads: 0,
+        limited: false,
+        repos: {
+          "acme/traps": repoOf([{ sha: sha("a"), files }]),
+          "acme/many": repoOf([{ sha: sha("b"), files: many }]),
+        } as Record<string, Repo>,
+      };
+      yield* Effect.gen(function* () {
+        const github = yield* SkillGithub.SkillGithub;
+        const read = yield* github.preview("acme/traps");
+        const file = (name: string) => read.files.find((entry) => entry.path === name)!;
+        assert.include(file("SKILL.md").signals, "runs-alone");
+        for (const name of Object.keys(runs)) {
+          assert.include(file(`run-${name}.md`).signals, "runs-alone", name);
+        }
+        // Eight files fill what a preview reads; the others are code as a whole, so their Russian
+        // prose is said.
+        const many = yield* github.preview("acme/many");
+        const asCode = many.files.filter((entry) => entry.signals.includes("code-letters"));
+        assert.lengthOf(asCode, 12);
+      }).pipe(Effect.provide(layerAt(home, state)));
+    }).pipe(Effect.scoped),
+  );
+
   it("reads long names, links and files from a tar archive", () => {
     const archive = NodeZlib.gunzipSync(
       tarOf("repo-x", { "a.md": { content: "A" }, b: { content: "", link: "a.md" } }),
