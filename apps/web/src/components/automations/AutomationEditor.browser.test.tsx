@@ -19,7 +19,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { render, type Screen } from "../../../test/render";
+import { fakeTimers, render, type Screen } from "../../../test/render";
 import {
   completeConfirmDialogClose,
   readConfirmDialogState,
@@ -439,12 +439,17 @@ it("says why the server refused to apply, and marks the step", async () => {
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
 });
 
-it("after a save that failed, saves again from its Try again", async () => {
+it("after a save that failed, waits for its Try again and saves again", async () => {
   freshServer();
   server.failNext = true;
+  using _timers = fakeTimers();
   await using screen = await render(editor());
   await addNotify();
+  await vi.advanceTimersByTimeAsync(500);
   await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+  // Well past the autosave delay, nothing was sent again behind the button.
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(server.graph.steps).toHaveLength(0);
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   await vi.waitFor(() => expect(server.graph.steps).toHaveLength(1));
   await expect.element(screen.getByText("The change was not saved.")).not.toBeInTheDocument();

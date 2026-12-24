@@ -343,14 +343,15 @@ function Editor(props: {
     setError(gt`It could not be applied.`);
   };
 
-  // The draft saves itself, a moment after the last change.
+  // The draft saves itself, a moment after the last change. A save that failed waits for the
+  // next change or for its Try again: retried on its own, it would race the button.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that saves the draft to the server
   useEffect(() => {
     latest.current = graph;
     if (graph === saved) return;
     const timer = setTimeout(() => void saver.save(graph), SAVE_AFTER_MS);
     return () => clearTimeout(timer);
-  });
+  }, [graph, saved, saver]);
   // Leaving the page sends what is waiting at once; an editor opened again waits for its answer.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the editor goes away
   useEffect(
