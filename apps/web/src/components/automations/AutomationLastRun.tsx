@@ -142,13 +142,19 @@ export function AutomationLastRun(props: {
       (reference) => reference.kind !== "url" && reference.steps.some((name) => ranAs(step, name)),
     );
     const item = touched === undefined ? on : itemName(touched);
-    const action = stepAction(step, item);
-    if (action === null) return [];
     const status = ran.some((each) => each.status === "failed")
       ? ("failed" as const)
       : ran.some((each) => each.status === "running")
         ? ("running" as const)
         : ("done" as const);
+    const name = step.type === "bot" ? (botOf(props.bots, step)?.name ?? gt`A bot`) : null;
+    const action =
+      name === null || status === "running"
+        ? stepAction(step, item)
+        : status === "failed"
+          ? gt`${{ name }} could not finish`
+          : gt`${{ name }} has finished`;
+    if (action === null) return [];
     const inbox = step.type === "notify" || step.type === "approval";
     const thread =
       step.type === "bot"

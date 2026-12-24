@@ -1566,6 +1566,7 @@ it("shows what the bot answered and used the last time, with its thread", async 
   published(onIssue([study]));
   server.runDetail = botRan("completed");
   await using screen = await render(editor());
+  await expect.element(screen.getByRole("listitem").getByText("Hugo has finished")).toBeVisible();
   await expect
     .element(screen.getByRole("img", { name: "used 2 times the last time" }))
     .toBeVisible();
@@ -1664,7 +1665,9 @@ it("says a bot could not finish, on its card and above", async () => {
     steps: ran.steps.map((step) => ({ ...step, status: "failed" as const })),
   };
   await using screen = await render(editor());
-  await expect.element(screen.getByRole("status").getByText("Hugo could not finish")).toBeVisible();
+  const last = screen.getByRole("status");
+  await expect.element(last.getByText("Hugo could not finish").first()).toBeVisible();
+  await expect.element(last.getByRole("listitem").getByText("Hugo could not finish")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: /Hugo could not finish/ })).toBeVisible();
   await expect.element(screen.getByText(/^Running/)).not.toBeInTheDocument();
 });
