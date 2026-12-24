@@ -124,6 +124,11 @@ export class Workflows extends Context.Service<
     readonly resume: (runId: string) => Effect.Effect<void, WorkflowError>;
     readonly cancel: (runId: string, reason?: string) => Effect.Effect<void, WorkflowError>;
     /**
+     * Cancel a run only while it waits for its workflow's `concurrency` to let it in: true once it
+     * is cancelled. One that was let in, or that waits for nobody, goes on and gives false.
+     */
+    readonly cancelQueued: (runId: string, reason: string) => Effect.Effect<boolean, WorkflowError>;
+    /**
      * End a run's open question unanswered, as its timeout would: its `ask` returns `None` and the
      * run goes on. `not_open` when the question was answered, timed out or never asked.
      */
@@ -228,6 +233,7 @@ export const disabled = Workflows.of({
   answer: refuse,
   resume: refuse,
   cancel: refuse,
+  cancelQueued: refuse,
   withdraw: refuse,
   get: Effect.fn("Workflows.get")(function* (runId) {
     return yield* new WorkflowRunNotFoundError({ runId });
@@ -288,6 +294,7 @@ export const off = Workflows.of({
   answer: refuseOff,
   resume: refuseOff,
   cancel: refuseOff,
+  cancelQueued: refuseOff,
   withdraw: refuseOff,
   get: refuseOff,
   list: refuseOff,

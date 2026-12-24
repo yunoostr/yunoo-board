@@ -246,19 +246,28 @@ export function mapValues(
 }
 
 /**
- * The first step of a try that uses what a bot answered in the last run, by its place, and that
- * bot's step; null when none does.
+ * Where what a try shows stops being sure, by its place, and the step it hangs on; null when all of
+ * it is. A try starts no bot and no workflow: a step that uses what one gives goes by the last run
+ * at best, and one that reads after it may find what it changed. `answers`: it hangs on what a bot
+ * answers; `does`: on what the step does.
  */
 export function firstGuess(graph: AutomationGraph, trial: AutomationTryResult) {
-  const reused = new Set(
-    trial.steps.filter((tried) => tried.lastAnswers === true).map((tried) => tried.step),
-  );
+  const reused = new Set<string>();
+  let acted: string | null = null;
   for (const [at, tried] of trial.steps.entries()) {
     const step = graph.steps.find((each) => each.id === tried.step);
-    const bot = (step === undefined ? [] : automationStepValues(step))
+    if (step === undefined) continue;
+    const used = automationStepValues(step)
       .flatMap((value) => value ?? [])
       .find((part) => isAutomationReferencePart(part) && reused.has(part.ref.step));
-    if (bot !== undefined && isAutomationReferencePart(bot)) return { at, bot: bot.ref.step };
+    if (used !== undefined && isAutomationReferencePart(used)) {
+      const bot = graph.steps.some((each) => each.id === used.ref.step && each.type === "bot");
+      return { at, step: used.ref.step, by: bot ? ("answers" as const) : ("does" as const) };
+    }
+    const reads = tried.outcome === "read" && at < trial.steps.length - 1;
+    if (reads && acted !== null) return { at, step: acted, by: "does" as const };
+    if (tried.lastAnswers === true || step.type === "workflow") reused.add(step.id);
+    if (step.type === "bot" || step.type === "workflow") acted = step.id;
   }
   return null;
 }

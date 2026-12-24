@@ -1422,9 +1422,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     row: WorkflowStore.RunRow,
     reason: string | undefined,
     stopNow: boolean,
+    onlyQueued = false,
   ) {
     const runId = row.run_id;
-    if (row.ended_at !== null || cancelling.has(runId)) return;
+    if (row.ended_at !== null || cancelling.has(runId)) return false;
     const engine = byTag.get(row.engine_tag);
     cancelling.add(runId);
     const cancelled = yield* Effect.gen(function* () {
@@ -1435,7 +1436,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // midway: the engine would go on with a cancelled run, or its parent wait forever.
       const endedNow = yield* Effect.uninterruptible(
         Effect.gen(function* () {
-          if (!(yield* store.runEnded(runId, "cancelled", reason ?? null, null))) return false;
+          if (!(yield* store.runEnded(runId, "cancelled", reason ?? null, null, onlyQueued))) {
+            return false;
+          }
           if (engine !== undefined) yield* withEngine(engine.interrupt(runId));
           yield* ended(runId);
           yield* placesFreed;
@@ -1445,7 +1448,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       if (endedNow && stopNow) yield* stopSteps(runId);
       return endedNow;
     }).pipe(Effect.ensuring(Effect.sync(() => cancelling.delete(runId))));
-    if (!cancelled || !stopNow) return;
+    if (!cancelled || !stopNow) return cancelled;
     // What this run invoked was part of it.
     yield* Effect.forEach(
       yield* store.children(runId, "unfinished"),
@@ -1456,10 +1459,22 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     // can take minutes; it goes on by itself, and the sweep finishes one that is cut short.
     const cleanup = yield* Effect.forkIn(endCancelled({ ...row, detail: reason ?? null }), scope);
     yield* Fiber.join(cleanup).pipe(Effect.timeoutOption(CANCEL_WAITS));
+    return true;
   });
   const cancel: Workflows["Service"]["cancel"] = Effect.fn("Workflows.cancel")(
     function* (runId, reason) {
       yield* cancelRun(yield* requireRun(runId), reason, true);
+    },
+  );
+  const cancelQueued: Workflows["Service"]["cancelQueued"] = Effect.fn("Workflows.cancelQueued")(
+    function* (runId, reason) {
+      const row = yield* requireRun(runId);
+      // Asked again after a try that was cut short once the run had ended.
+      if (row.ended_at !== null) return row.status === "cancelled" && row.detail === reason;
+      const definition = definitionByTag.get(row.engine_tag);
+      // Nothing holds it back, so it can begin at any moment.
+      if (definition !== undefined && definition.concurrency === undefined) return false;
+      return yield* cancelRun(row, reason, true, true);
     },
   );
 
@@ -1535,6 +1550,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     answer,
     resume,
     cancel,
+    cancelQueued,
     withdraw,
     get: Effect.fn("Workflows.get")(function* (runId) {
       const row = yield* requireRun(runId);

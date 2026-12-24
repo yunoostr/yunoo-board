@@ -481,6 +481,65 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("paused, an automation stops the runs its engine has not queued yet", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith(waitingForApproval("queue")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const first = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(first.runId, (run) => run.detail === "ok");
+        const later = [yield* runs.runNow({ id }, "test"), yield* runs.runNow({ id }, "test")];
+        yield* runs.setEnabled({ id, enabled: false });
+        for (const { runId } of later) {
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+        }
+        assert.strictEqual((yield* workflows.get(first.runId)).run.status, "waiting");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("paused, an automation that waits for no run cuts none of those under way", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith({
+      trigger: { type: "manual" },
+      steps: [
+        { id: "tell", title: "", type: "notify", message: text("Parti") },
+        { id: "ok", title: "", type: "approval", question: text("On y va ?") },
+      ],
+      links: [
+        { from: "trigger", to: "tell" },
+        { from: "tell", to: "ok" },
+      ],
+      whileRunning: "parallel",
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const under = yield* Effect.forEach(Array.from({ length: 8 }), () =>
+          runs.runNow({ id }, "test"),
+        );
+        yield* runs.setEnabled({ id, enabled: false });
+        for (const { runId } of under) {
+          const run = yield* workflows.waitFor(
+            runId,
+            (now) => now.detail === "ok" || now.endedAt !== null,
+          );
+          assert.strictEqual(run.status, "waiting");
+        }
+        assert.lengthOf(messages(yield* inboxWhen(() => true)), 8);
+        const sql = yield* SqlClient.SqlClient;
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_events`, 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a start by hand follows what a run going on says, and says why it is turned down", () =>
   Effect.gen(function* () {
     const { boot, storage } = yield* harness();
@@ -1265,6 +1324,306 @@ const botGraph: AutomationGraph = {
     { from: "study", to: "ask" },
   ],
 };
+
+/** The approval a run of `graph` opens, with what the bot answered before it. */
+const askedBy = Effect.fnUntraced(function* (
+  graph: AutomationGraph,
+  tracker = fakeTracker(),
+  answers: Record<string, Schema.Json> = {},
+) {
+  const { boot, storage } = yield* harness(tracker.service, fakeBots([answers]).layer);
+  const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+  return yield* boot(
+    Effect.gen(function* () {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      yield* runs.runNow({ id }, "test");
+      const list = yield* inboxWhen((each) => each.items.some((item) => item.kind === "approval"));
+      const asked = list.items.find((item) => item.kind === "approval");
+      return asked?.kind === "approval" ? asked : assert.fail("No approval was asked.");
+    }),
+  );
+});
+
+const act = (
+  id: string,
+  issue: AutomationValue,
+  extra: Partial<Extract<AutomationGraph["steps"][number], { readonly type: "issue" }>>,
+) => ({ id, title: "", type: "issue" as const, project: "project-1", issue, ...extra });
+
+const duplicates = (steps: AutomationGraph["steps"], links: AutomationGraph["links"]) => ({
+  trigger: { type: "manual" as const },
+  steps: [
+    {
+      id: "study",
+      title: "",
+      type: "bot" as const,
+      bot: "hugo",
+      environment: "mac",
+      brief: text("Find its twin"),
+      answers: [
+        { key: "twin", label: "Its twin", kind: "text" as const },
+        { key: "say", label: "What to say", kind: "text" as const, mayBeEmpty: true },
+      ],
+    },
+    { id: "ok", title: "", type: "approval" as const, question: text("Close it?") },
+    ...steps,
+  ],
+  links: [{ from: "trigger", to: "study" }, { from: "study", to: "ok" }, ...links],
+});
+const twinOf = [{ ref: { step: "study", path: ["answers", "twin"] } }];
+
+it.effect("an approval names the bot before it and the issues it changes", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const [first, second] = ["41", "55"].map((key) =>
+      issueOf({ key, createdAt: "2026-12-20T09:00:00Z", title: `Title ${key}` }),
+    );
+    tracker.issues.push(first!, second!);
+    const graph = duplicates(
+      [
+        act("close", twinOf, { action: "setState", state: "Done" }),
+        act("tell", twinOf, { action: "comment", body: text("A twin") }),
+        act("quiet", twinOf, {
+          action: "comment",
+          body: [{ ref: { step: "study", path: ["answers", "say"] } }],
+        }),
+        act("sort", text(first!.url), { action: "replaceLabels", labels: ["Bug", "iOS"] }),
+        act("kept", text(first!.url), { action: "comment", body: text("Not this one") }),
+      ],
+      [
+        { from: "ok", to: "close", branch: "yes" },
+        { from: "close", to: "tell" },
+        { from: "tell", to: "quiet" },
+        { from: "quiet", to: "sort" },
+        { from: "ok", to: "kept", branch: "no" },
+      ],
+    );
+    const asked = yield* askedBy(graph, tracker, { twin: second!.url, say: null });
+    assert.deepStrictEqual(asked.bot, { id: "hugo", environment: "mac" });
+    assert.deepStrictEqual(asked.issues, [
+      {
+        tracker: "linear",
+        name: "VEL-55",
+        title: "Title 55",
+        url: second!.url,
+        changes: [{ action: "setState", value: "Done" }, { action: "comment" }],
+      },
+      {
+        tracker: "linear",
+        name: "VEL-41",
+        title: "Title 41",
+        url: first!.url,
+        changes: [{ action: "replaceLabels", value: "Bug, iOS" }],
+      },
+    ]);
+    assert.isUndefined(asked.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval holds for sure nothing that goes by what comes after it", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "55", createdAt: "2026-12-20T09:00:00Z", title: "Title 55" });
+    tracker.issues.push(shown);
+    const read = act("read", text(shown.url), { action: "read" });
+    const after = (path: string) => [{ ref: { step: "read", path: [path] } }];
+    const graph = (steps: AutomationGraph["steps"], links: AutomationGraph["links"]) => ({
+      trigger: { type: "manual" as const },
+      steps: [
+        { id: "ok", title: "", type: "approval" as const, question: text("Go on?") },
+        { id: "study", title: "", type: "bot" as const, bot: "hugo", brief: text("Tidy it") },
+        read,
+        ...steps,
+      ],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: "study", branch: "yes" as const },
+        { from: "study", to: "read" },
+        ...links,
+      ],
+    });
+    const unsure = yield* askedBy(
+      graph(
+        [
+          act("tell", text(shown.url), { action: "comment", body: after("title") }),
+          act("other", after("url"), { action: "setState", state: "Done" }),
+        ],
+        [
+          { from: "read", to: "tell" },
+          { from: "tell", to: "other" },
+        ],
+      ),
+      tracker,
+    );
+    assert.isUndefined(unsure.bot);
+    assert.deepStrictEqual(
+      unsure.issues?.map((issue) => issue.changes),
+      [[{ action: "comment", unsure: true }]],
+    );
+    assert.isTrue(unsure.mayChangeMore);
+
+    const chosen = yield* askedBy(
+      graph(
+        [
+          {
+            id: "urgent",
+            title: "",
+            type: "condition",
+            rules: [{ left: after("title"), operator: "contains", right: text("Title") }],
+          },
+          act("close", text(shown.url), { action: "setState", state: "Done" }),
+        ],
+        [
+          { from: "read", to: "urgent" },
+          { from: "urgent", to: "close", branch: "yes" },
+        ],
+      ),
+      tracker,
+    );
+    assert.isUndefined(chosen.issues);
+    assert.isTrue(chosen.mayChangeMore);
+
+    const unread = yield* askedBy(
+      graph(
+        [act("close", text("https://linear.app/gone"), { action: "setState", state: "Done" })],
+        [{ from: "read", to: "close" }],
+      ),
+      tracker,
+    );
+    assert.isUndefined(unread.issues);
+    assert.isTrue(unread.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const hugoWorks = {
+  id: "work",
+  title: "",
+  type: "bot" as const,
+  bot: "hugo",
+  environment: "mac",
+  brief: text("Tidy it"),
+};
+const deploys = {
+  id: "deploy",
+  title: "",
+  type: "workflow" as const,
+  workflow: "deploy",
+  payload: text("{}"),
+};
+const asks = { id: "ok", title: "", type: "approval" as const, question: text("Go on?") };
+const HUGO = { id: "hugo", environment: "mac" };
+
+it.effect.each([
+  { name: "a bot alone", work: hugoWorks, said: { bots: [HUGO], workflows: undefined } },
+  { name: "a workflow alone", work: deploys, said: { bots: undefined, workflows: ["deploy"] } },
+])("an approval says $name may run after it", ({ work, said }) =>
+  Effect.gen(function* () {
+    const asked = yield* askedBy({
+      trigger: { type: "manual" },
+      steps: [asks, work],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: work.id, branch: "yes" },
+      ],
+    });
+    assert.deepStrictEqual(asked.botsAfter, said.bots);
+    assert.deepStrictEqual(asked.workflowsAfter, said.workflows);
+    assert.isUndefined(asked.issues);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  { name: "a bot", work: hugoWorks, said: { bots: [HUGO], workflows: undefined } },
+  { name: "a workflow", work: deploys, said: { bots: undefined, workflows: ["deploy"] } },
+])("an approval says $name may run further on, behind a condition", ({ work, said }) =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "55", createdAt: "2026-12-20T09:00:00Z", title: "Title 55" });
+    tracker.issues.push(shown);
+    const graph = (yes: "yes" | "no"): AutomationGraph => ({
+      trigger: { type: "manual" },
+      steps: [
+        asks,
+        act("tell", text(shown.url), { action: "comment", body: text("Done") }),
+        {
+          id: "urgent",
+          title: "",
+          type: "condition",
+          rules: [{ left: text("a"), operator: "equals", right: text("b") }],
+        },
+        work,
+        { ...work, id: "again" },
+      ],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: "tell", branch: yes },
+        { from: "tell", to: "urgent" },
+        { from: "urgent", to: work.id, branch: "yes" },
+        { from: work.id, to: "again" },
+      ],
+    });
+    const asked = yield* askedBy(graph("yes"), tracker);
+    assert.deepStrictEqual(asked.botsAfter, said.bots);
+    assert.deepStrictEqual(asked.workflowsAfter, said.workflows);
+    assert.lengthOf(asked.issues ?? [], 1);
+    // On the way of a refusal, the approval lets none of it happen.
+    const refusing = yield* askedBy(graph("no"), tracker);
+    assert.isUndefined(refusing.botsAfter);
+    assert.isUndefined(refusing.workflowsAfter);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval is asked in seconds when a tracker takes minutes to answer", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "55", createdAt: "2026-12-20T09:00:00Z", title: "Title 55" });
+    tracker.issues.push(shown);
+    const late = issueOf({ key: "1", createdAt: "2026-12-20T09:00:00Z", title: "Title 1" });
+    tracker.issues.push(late);
+    const silent = late.url;
+    const reads: Array<string> = [];
+    const slow = {
+      ...tracker,
+      service: WorkflowForge.of({
+        ...tracker.service,
+        issues: {
+          ...tracker.service.issues,
+          read: (address) => {
+            const url = "url" in address ? address.url : address.key;
+            reads.push(url);
+            const read = tracker.service.issues.read(address);
+            return url === silent ? Effect.delay(read, "1 minute") : read;
+          },
+        },
+      }),
+    };
+    yield* at("2026-12-23T09:00:00Z");
+    const changes = [silent, silent, silent, shown.url, shown.url, shown.url].map((url, index) =>
+      act(`s${index}`, text(url), { action: "setState", state: `State ${index}` }),
+    );
+    const asked = yield* askedBy(
+      {
+        trigger: { type: "manual" },
+        steps: [{ ...asks, timeout: { amount: 1, unit: "hours" } }, ...changes],
+        links: [
+          { from: "trigger", to: "ok" },
+          { from: "ok", to: "s0", branch: "yes" },
+          ...[1, 2, 3, 4, 5].map((index) => ({ from: `s${index - 1}`, to: `s${index}` })),
+        ],
+      },
+      slow,
+    );
+    const askedAt = Date.parse(asked.createdAt);
+    assert.isBelow(askedAt - Date.parse("2026-12-23T09:00:00Z"), 30_000);
+    assert.approximately(Date.parse(asked.deadline ?? "") - askedAt, 3_600_000, 1_000);
+    assert.deepStrictEqual(reads.toSorted(), [silent, shown.url]);
+    assert.deepStrictEqual(
+      asked.issues?.map((issue) => [issue.name, issue.changes.map((change) => change.value)]),
+      [["VEL-55", ["State 3", "State 4", "State 5"]]],
+    );
+    assert.isTrue(asked.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
 
 it("gives outside text to a bot as data, never as its instructions", () => {
   const brief = botBrief(
