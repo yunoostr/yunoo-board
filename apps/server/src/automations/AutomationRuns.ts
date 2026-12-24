@@ -24,6 +24,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -36,7 +37,7 @@ import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
-import { type Issue, type PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { Issue, type PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -211,6 +212,7 @@ const jsonObjectOf = Schema.decodeUnknownOption(Schema.Record(Schema.String, Sch
 const TriggerJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));
 const triggerOf = Schema.decodeUnknownOption(TriggerJson);
 const encodeFired = Schema.encodeEffect(TriggerJson);
+const issueOf = Schema.decodeUnknownOption(Issue);
 
 interface Watched {
   /** New issues or pull requests read by creation; changed issues read by their last change. */
@@ -552,20 +554,39 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       FROM automation_retries WHERE automation_id = ${version.id}
     `.pipe(Effect.mapError(storageFailed));
     const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const forget = (key: string) =>
+      sql`
+        DELETE FROM automation_retries
+        WHERE automation_id = ${version.id} AND start_key = ${key}
+      `.pipe(Effect.mapError(storageFailed));
+    // One line for a read, however many starts fail again: a long outage writes no more.
+    let failedAgain = 0;
+    let lastCause: Cause.Cause<unknown> | undefined;
     for (const retry of kept) {
       const trigger = Option.getOrElse(triggerOf(retry.trigger), () => ({ url: retry.url }));
+      // A version published since may no longer start on it.
+      if (!(yield* stillStarts(version, trigger))) {
+        yield* forget(retry.key);
+        yield* noted(
+          version.id,
+          "skipped",
+          `${retry.url} no longer matches the automation since it changed: it starts none.`,
+        );
+        continue;
+      }
       const started = yield* fire(version, trigger, retry.key).pipe(
         Effect.as(true),
         Effect.catchCause((cause) =>
-          Effect.as(Effect.logWarning("An item did not start its automation", cause), false),
+          Effect.sync(() => {
+            failedAgain++;
+            lastCause = cause;
+            return false;
+          }),
         ),
       );
       const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
       if (!started && failingFor < RETRIES_FOR_MS) continue;
-      yield* sql`
-        DELETE FROM automation_retries
-        WHERE automation_id = ${version.id} AND start_key = ${retry.key}
-      `.pipe(Effect.mapError(storageFailed));
+      yield* forget(retry.key);
       if (!started) {
         yield* noted(
           version.id,
@@ -574,6 +595,25 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         );
       }
     }
+    if (failedAgain > 0) {
+      yield* Effect.logWarning(`${failedAgain} starts failed again`, lastCause);
+    }
+  });
+
+  /** Whether the version that runs now still starts on what an older read gave it. */
+  const stillStarts = Effect.fn("AutomationRuns.stillStarts")(function* (
+    version: Automations.RunnableVersion,
+    fired: Readonly<Record<string, Schema.Json>>,
+  ) {
+    const trigger = version.graph.trigger;
+    if (trigger === undefined || trigger === null) return false;
+    if (trigger.type !== "issueChanged") return filterMismatch(trigger, fired) === null;
+    const issue = issueOf(fired);
+    if (Option.isNone(issue)) return false;
+    const names =
+      trigger.change === "state" &&
+      (yield* namesOf("states", trigger.project ?? "", false)) !== null;
+    return matchesTarget(trigger, issue.value, names);
   });
 
   /** A project's states or labels, kept a few minutes: two more reads a minute otherwise. */
@@ -730,7 +770,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     let states = stateTriggers ? yield* namesOf("states", watched.project, false) : null;
     let labels = labelTriggers ? yield* namesOf("labels", watched.project, false) : null;
     let freshNames = false;
-    const tracker = issues[0]?.tracker ?? "";
+    // Known before any issue is read, so a label's case is compared as its tracker does.
+    const tracker =
+      issues[0]?.tracker ??
+      (labelTriggers
+        ? ((yield* forge.issues.servicesOf(watched.project).pipe(
+            Effect.map((services) => services.issues),
+            Effect.orElseSucceed(() => null),
+          )) ?? "")
+        : "");
     for (const version of watched.versions) {
       const trigger = version.graph.trigger;
       if (trigger?.type !== "issueChanged") continue;

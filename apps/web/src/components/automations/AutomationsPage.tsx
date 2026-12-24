@@ -124,17 +124,18 @@ function StepApps(props: {
 /** Its state in words, so it reads without its colour; a button instead when it waits on you. */
 function AutomationState(props: {
   readonly automation: AutomationSummary;
-  readonly waiting: boolean;
+  /** How many approvals it waits on; the oldest opens first. */
+  readonly waiting: number;
   readonly onReply: () => void;
   readonly onReconnect: () => void;
   readonly onSee: () => void;
 }) {
   const gt = useGT();
   const { automation } = props;
-  if (props.waiting) {
+  if (props.waiting > 0) {
     return (
       <Button variant="outline" size="sm" onClick={props.onReply}>
-        <T>Reply</T>
+        {props.waiting === 1 ? gt`Reply` : gt`Reply (${{ count: props.waiting }})`}
       </Button>
     );
   }
@@ -433,6 +434,12 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
             return (
               <CatalogRow
                 key={keyOf(entry)}
+                onOpen={() =>
+                  void navigate({
+                    to: "/automations/$environmentId/$automationId",
+                    params: { environmentId, automationId: automation.id },
+                  })
+                }
                 icon={
                   <TriggerIcon trigger={automation.trigger} service={automation.triggerService} />
                 }
@@ -452,7 +459,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                     <span className="flex min-w-24 shrink-0 justify-end">
                       <AutomationState
                         automation={automation}
-                        waiting={approval !== undefined}
+                        waiting={approval?.count ?? 0}
                         onReply={() =>
                           void navigate({
                             to: "/inbox",
@@ -508,11 +515,13 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
           onChange: setShow,
         }}
         controls={
-          <MachineFilter
-            environments={environments.map((id) => ({ id, label: labelOf(id) }))}
-            shown={machines}
-            onChange={setMachines}
-          />
+          <>
+            <MachineFilter
+              environments={environments.map((id) => ({ id, label: labelOf(id) }))}
+              shown={machines}
+              onChange={setMachines}
+            />
+          </>
         }
       />
       {body}

@@ -2,7 +2,7 @@ import { type AutomationSummary, type EnvironmentId, WS_METHODS } from "@yunoo/c
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
 /** An automation with the environment it runs on: ids are unique within one. */
 export interface EnvironmentAutomation {
@@ -19,6 +19,27 @@ export function createAutomationEnvironmentAtoms<R, E>(
       label: "environment-data:automations:list",
       tag: WS_METHODS.automationsList,
       refreshIntervalMs: 30_000,
+    }),
+    // A command, not a cached query: the editor always opens on what the server has now.
+    read: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:read",
+      tag: WS_METHODS.automationsGet,
+    }),
+    create: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:create",
+      tag: WS_METHODS.automationsCreate,
+    }),
+    updateDraft: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:update-draft",
+      tag: WS_METHODS.automationsUpdateDraft,
+    }),
+    publish: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:publish",
+      tag: WS_METHODS.automationsPublish,
+    }),
+    setEnabled: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:set-enabled",
+      tag: WS_METHODS.automationsSetEnabled,
     }),
   };
 }
