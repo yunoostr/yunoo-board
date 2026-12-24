@@ -584,6 +584,8 @@ export const SkillSyncBackups = Schema.Struct({
   count: Schema.Number,
   /** The old ones, which clearing removes. */
   oldCount: Schema.Number,
+  /** The folder of a list of originals or a state that is there but does not read. */
+  unreadable: Schema.NullOr(Schema.String),
   /** What clearing the old ones frees: never an original, nor the version every folder gets. */
   oldBytes: Schema.Number,
 });

@@ -8989,6 +8989,10 @@
     ". It is no longer the one you kept."
   ],
   "e2bb3b43072f2845": "Missing",
+  "198834377654b9f7": [
+    "Yunoo cannot read its list of backups for this skill: it changes nothing here, and an edit is not copied to the other folders. Its folder: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["The backups of this skill take ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Clear the old ones (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -8997,6 +9001,10 @@
     " in all: the copies Yunoo made of each folder before replacing it, with any change made by hand there before. They cannot be brought back."
   ],
   "6b1564fc1e25cc72": [["count"], " files replaced."],
+  "970b49221c3336da": [
+    "The proposal stays until every folder has it. Could not write: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "Git tracks this file in its project. Replace it anyway.",
   "420661670bfaff51": "Yunoo keeps a copy of the old files. You can go back from the skill's page.",
   "2d6ec1dec77bd190": "Read it again",

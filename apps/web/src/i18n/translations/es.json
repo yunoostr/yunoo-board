@@ -9106,6 +9106,10 @@
     ". Ya no es la que conservaste."
   ],
   "e2bb3b43072f2845": "Falta",
+  "198834377654b9f7": [
+    "Yunoo no puede leer su lista de copias de seguridad de este skill: no cambia nada aquí y un cambio no se copia a las otras carpetas. Su carpeta: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Las copias de este skill ocupan ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Borrar las antiguas (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -9114,6 +9118,10 @@
     " en total: las copias que Yunoo hizo de cada carpeta antes de reemplazarla, con cualquier cambio hecho a mano antes. No se podrán recuperar."
   ],
   "6b1564fc1e25cc72": [["count"], " archivos sustituidos."],
+  "970b49221c3336da": [
+    "La propuesta se queda hasta que todas las carpetas la tengan. No se pudo escribir: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "Git sigue este archivo en su proyecto. Sustituirlo de todos modos.",
   "420661670bfaff51": "Yunoo guarda una copia de los archivos anteriores. Puedes volver atrás desde la página del skill.",
   "2d6ec1dec77bd190": "Volver a leerla",

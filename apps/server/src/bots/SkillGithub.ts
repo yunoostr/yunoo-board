@@ -15,6 +15,7 @@ import {
   type SkillGithubPreview,
   type SkillGithubUpdate,
   type SkillSaveResult,
+  type SkillSyncRecordsError,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -43,7 +44,8 @@ type GithubError =
   | BotFileInvalidError
   | BotSettingsDecisionError
   | BotSkillRejectedError
-  | BotStorageError;
+  | BotStorageError
+  | SkillSyncRecordsError;
 
 /**
  * Skills read from public GitHub repositories. A reading resolves one commit, downloads its

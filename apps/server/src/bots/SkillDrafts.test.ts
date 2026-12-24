@@ -13,6 +13,7 @@ import {
   type ServerProvider,
   type SkillDraft,
 } from "@yunoo/contracts";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -49,7 +50,7 @@ const provider = (id: string, driver: string): ServerProvider => ({
 });
 
 /** One bot on `instance`, its drafts in memory, and the threads launched and commands sent. */
-function setup(instance: string, refuseStop = false) {
+function setup(instance: string, refuseStop = false, baseDir?: string) {
   const bot: BotDetails = {
     id: hugo,
     name: "Hugo",
@@ -99,6 +100,7 @@ function setup(instance: string, refuseStop = false) {
               return { draft, folder: `/bots/hugo/skill-drafts/${id}` };
             }),
           skillDraft: ({ id }) => known(id),
+          skillDrafts: Effect.sync(() => [...drafts.values()]),
           setSkillDraftTrial: ({ id }, trial) =>
             Effect.flatMap(known(id), ({ trial: _old, ...draft }) =>
               Effect.sync(() => {
@@ -197,7 +199,9 @@ function setup(instance: string, refuseStop = false) {
         SecureRandom.layerWebCrypto,
       ),
     ),
-    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-skill-drafts-" })),
+    Layer.provideMerge(
+      ServerConfig.layerTest(process.cwd(), baseDir ?? { prefix: "yunoo-skill-drafts-" }),
+    ),
     Layer.provideMerge(NodeServices.layer),
   );
   return { layer, drafts, launches, commands, seeded, versions, answering };
@@ -343,6 +347,14 @@ it.effect("brings a skill's versions together in a draft, from the first one", (
       yield* fs.readFileString(path.join(copies, "2", "scripts", "locks.sh")),
       "echo locks",
     );
+    // Read-only for the bot (Windows keeps a folder's own mode).
+    const writable = yield* fs.writeFileString(path.join(copies, "2", "SKILL.md"), "x").pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+    if ((yield* HostProcess.Platform) !== "win32" && (yield* HostProcess.Username) !== "root") {
+      assert.isFalse(writable);
+    }
     assert.strictEqual(test.launches[0]?.runtimeMode, "auto-accept-edits");
     // Kept only once the bot is done answering.
     test.answering.add(draft.threadId);
@@ -355,3 +367,21 @@ it.effect("brings a skill's versions together in a draft, from the first one", (
     assert.isFalse(yield* fs.exists(copies));
   }).pipe(Effect.provide(test.layer));
 });
+
+it.effect("removes at start the copies a stop left without their draft", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-drafts-" });
+    const { attachmentsDir } = yield* ServerConfig.ServerConfig.pipe(
+      Effect.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
+    );
+    const orphan = path.join(attachmentsDir, "skill-merge", "gone", "1");
+    yield* fs.makeDirectory(orphan, { recursive: true });
+    yield* fs.writeFileString(path.join(orphan, "SKILL.md"), "Left behind");
+    if ((yield* HostProcess.Platform) !== "win32") yield* fs.chmod(orphan, 0o555);
+    const test = setup("claude", false, baseDir);
+    yield* SkillDrafts.SkillDrafts.pipe(Effect.provide(test.layer));
+    assert.isFalse(yield* fs.exists(path.join(attachmentsDir, "skill-merge", "gone")));
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

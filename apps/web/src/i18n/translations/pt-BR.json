@@ -9144,6 +9144,10 @@
     ". Já não é a que você manteve."
   ],
   "e2bb3b43072f2845": "Ausente",
+  "198834377654b9f7": [
+    "O Yunoo não consegue ler a lista de backups deste skill: não muda nada aqui, e uma edição não é copiada para as outras pastas. A pasta: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Os backups deste skill ocupam ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Apagar as antigas (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -9152,6 +9156,10 @@
     " no total: as cópias que o Yunoo fez de cada pasta antes de substituí-la, com qualquer mudança feita à mão antes. Não será possível recuperá-los."
   ],
   "6b1564fc1e25cc72": [["count"], " arquivos substituídos."],
+  "970b49221c3336da": [
+    "A proposta fica até que todas as pastas a tenham. Não foi possível escrever: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "O Git acompanha este arquivo no projeto. Substituir mesmo assim.",
   "420661670bfaff51": "O Yunoo guarda uma cópia dos arquivos antigos. Você pode voltar atrás pela página do skill.",
   "2d6ec1dec77bd190": "Ler de novo",

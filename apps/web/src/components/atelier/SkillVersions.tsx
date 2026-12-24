@@ -528,6 +528,8 @@ export function SkillVersions(props: {
   // Bumped to read the bot's proposal again from the start.
   const [reading, setReading] = useState(0);
   const [pruning, setPruning] = useState(false);
+  // Why a bot's proposal is still open after keeping it.
+  const [stays, setStays] = useState<string | null>(null);
   // A version a bot proposed and that is not kept yet.
   const proposed = (useSkillDrafts(props.environmentId).data ?? []).find(
     (draft) => draft.merge?.name === props.name,
@@ -725,6 +727,12 @@ export function SkillVersions(props: {
   return (
     <section>
       {body}
+      {/* Said by itself: no keep, "Go back" or edit reaches the copies until the list reads. */}
+      {(backups.data?.unreadable ?? null) === null ? null : (
+        <p role="status" className="mt-3 text-sm text-warning-foreground">
+          {gt`Yunoo cannot read its list of backups for this skill: it changes nothing here, and an edit is not copied to the other folders. Its folder: ${{ folder: backups.data?.unreadable ?? "" }}`}
+        </p>
+      )}
       {error === null ? null : (
         <p role="alert" className="mt-3 text-sm text-destructive-foreground">
           {error}
@@ -844,13 +852,17 @@ export function SkillVersions(props: {
       ) : merging === null ? null : (
         <MergeProposal
           key={reading}
+          notice={stays}
           environmentId={props.environmentId}
           draft={merging}
           bot={props.bots.get(merging.botId)}
           base={shownText}
           others={rows.length - 1}
           versionNames={new Map(rows.map((row) => [row.version.path, row.name]))}
-          onClose={() => setMerging(null)}
+          onClose={() => {
+            setMerging(null);
+            setStays(null);
+          }}
           onKeep={async (draftToken) => {
             if (shownRow === undefined) return null;
             const result = await planOf({
@@ -900,14 +912,20 @@ export function SkillVersions(props: {
             setReading((count) => count + 1);
           }}
           onDone={(result) => {
-            // Every folder written, the server lets the proposal and its thread go.
-            if (keeping.from !== undefined) setMerging(null);
             setKeeping(null);
             setReplaced(result.replaced.length);
-            if (result.failed.length > 0) {
-              setError(
-                gt`Could not write: ${{ paths: result.failed.map((copy) => copy.path).join(", ") }}`,
-              );
+            const paths = result.failed.map((copy) => copy.path).join(", ");
+            // Every folder written, the server lets the proposal and its thread go; otherwise it
+            // stays open, saying why.
+            if (keeping.from !== undefined) {
+              if (result.failed.length === 0) setMerging(null);
+              else {
+                setStays(
+                  gt`The proposal stays until every folder has it. Could not write: ${{ paths }}`,
+                );
+              }
+            } else if (result.failed.length > 0) {
+              setError(gt`Could not write: ${{ paths }}`);
             }
           }}
         />

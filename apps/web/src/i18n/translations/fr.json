@@ -9144,6 +9144,10 @@
     ". Ce n’est plus celle que vous avez gardée."
   ],
   "e2bb3b43072f2845": "Absente",
+  "198834377654b9f7": [
+    "Yunoo ne peut pas lire sa liste de sauvegardes pour ce skill : il ne change rien ici, et une modification n’est pas recopiée dans les autres dossiers. Son dossier : ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Les sauvegardes de ce skill prennent ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Effacer les anciennes (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -9152,6 +9156,10 @@
     " en tout : les copies que Yunoo a faites de chaque dossier avant de le remplacer, avec toute modification faite à la main avant. Elles ne pourront pas être récupérées."
   ],
   "6b1564fc1e25cc72": [["count"], " fichiers remplacés."],
+  "970b49221c3336da": [
+    "La proposition reste tant que tous les dossiers ne l’ont pas. Écriture impossible : ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "Git suit ce fichier dans son projet. Le remplacer quand même.",
   "420661670bfaff51": "Yunoo garde une copie des anciens fichiers. Vous pouvez revenir en arrière depuis la page du skill.",
   "2d6ec1dec77bd190": "La relire",

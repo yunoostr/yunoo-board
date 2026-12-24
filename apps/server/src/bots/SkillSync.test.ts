@@ -624,11 +624,14 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
           assert.include(refused.message, records);
         }
         assert.strictEqual(yield* fs.readFileString(list), cut);
+        // The page says so by itself, through what it reads of the backups.
+        assert.strictEqual((yield* sync.backups({ name: review })).unreadable, records);
         assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "By hand");
         assert.strictEqual((yield* fs.readDirectory(path.join(records, "backups"))).length, count);
         assert.isTrue(yield* fs.exists(path.join(records, "state.json")));
         // Read again, "go back" brings both originals back.
         yield* fs.writeFileString(list, whole);
+        assert.isNull((yield* sync.backups({ name: review })).unreadable);
         const reverted = yield* sync.revert({ name: review });
         assert.deepStrictEqual(reverted.failed, []);
         assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Shared");

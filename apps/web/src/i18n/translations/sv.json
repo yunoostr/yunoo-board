@@ -9054,6 +9054,10 @@
     ". Den är inte längre den du behöll."
   ],
   "e2bb3b43072f2845": "Saknas",
+  "198834377654b9f7": [
+    "Yunoo kan inte läsa sin lista över säkerhetskopior för den här skillen: inget ändras här, och en ändring kopieras inte till de andra mapparna. Mappen: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Säkerhetskopiorna av den här skillen tar ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Rensa de gamla (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -9062,6 +9066,10 @@
     " totalt: kopiorna Yunoo gjorde av varje mapp innan den ersattes, med ändringar som gjorts för hand där innan. De går inte att få tillbaka."
   ],
   "6b1564fc1e25cc72": [["count"], " filer ersatta."],
+  "970b49221c3336da": [
+    "Förslaget finns kvar tills alla mappar har det. Kunde inte skriva: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "Git spårar filen i sitt projekt. Ersätt den ändå.",
   "420661670bfaff51": "Yunoo sparar en kopia av de gamla filerna. Du kan gå tillbaka från skillens sida.",
   "2d6ec1dec77bd190": "Läs den igen",

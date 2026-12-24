@@ -9163,6 +9163,10 @@
     " außerhalb von Yunoo geändert. Es ist nicht mehr die behaltene."
   ],
   "e2bb3b43072f2845": "Fehlt",
+  "198834377654b9f7": [
+    "Yunoo kann seine Liste der Sicherungen für diesen Skill nicht lesen: Es ändert hier nichts, und eine Änderung wird nicht in die anderen Ordner kopiert. Sein Ordner: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Die Sicherungen dieses Skills belegen ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Alte löschen (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -9171,6 +9175,10 @@
     ": die Kopien, die Yunoo von jedem Ordner vor dem Ersetzen gemacht hat, samt Änderungen, die dort vorher von Hand gemacht wurden. Sie lassen sich nicht wiederherstellen."
   ],
   "6b1564fc1e25cc72": [["count"], " Dateien ersetzt."],
+  "970b49221c3336da": [
+    "Der Vorschlag bleibt, bis alle Ordner ihn haben. Konnte nicht schreiben: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "Git verfolgt diese Datei in ihrem Projekt. Trotzdem ersetzen.",
   "420661670bfaff51": "Yunoo behält eine Kopie der alten Dateien. Sie können sie auf der Seite des Skills wiederherstellen.",
   "2d6ec1dec77bd190": "Erneut lesen",

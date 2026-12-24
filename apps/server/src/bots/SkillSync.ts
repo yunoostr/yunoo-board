@@ -16,6 +16,7 @@ import {
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -129,6 +130,8 @@ const BackupMeta = Schema.Struct({
 type BackupMeta = typeof BackupMeta.Type;
 const decodeBackupMeta = Schema.decodeUnknownOption(Schema.fromJsonString(BackupMeta));
 const encodeBackupMeta = Schema.encodeEffect(Schema.fromJsonString(BackupMeta));
+const isRejected = Schema.is(BotSkillRejectedError);
+const isRecordsError = Schema.is(SkillSyncRecordsError);
 const encodeOriginals = Schema.encodeEffect(Schema.fromJsonString(Originals));
 
 const make = Effect.gen(function* () {
@@ -534,12 +537,22 @@ const make = Effect.gen(function* () {
         // Already the source: nothing is replaced, so no original is taken.
         if (!(yield* wouldChange(backupFiles(name, state.source), dir))) return false;
         yield* beforeReplace(name, dir);
+        // Checked again right before writing: a folder on the way may have become a link.
+        if (yield* leadsElsewhere(dir)) {
+          return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+        }
         yield* mirror(backupFiles(name, state.source), dir);
         yield* confirmOriginal(name, dir);
         return true;
       }).pipe(Effect.exit);
       if (outcome._tag === "Failure") {
-        failed.push({ path: folder.path, reason: "cannot-write" });
+        // The list read again right before the folder no longer reads: everything stops here.
+        const records = Cause.findErrorOption(outcome.cause).pipe(Option.filter(isRecordsError));
+        if (Option.isSome(records)) return yield* records.value;
+        const throughLink = Cause.findErrorOption(outcome.cause).pipe(
+          Option.exists((error) => isRejected(error) && error.reason === "unsafe-link"),
+        );
+        failed.push({ path: folder.path, reason: throughLink ? "link" : "cannot-write" });
         // Written to before it failed, its original stands for good; untouched, it is none: the
         // folder may change by hand before the next try, and that change is what goes back.
         // A list that no longer reads is left as it is.
@@ -844,6 +857,7 @@ const make = Effect.gen(function* () {
                 return "same" as const;
               // What is there now is kept as well, before the original goes back.
               yield* backupOf(name, dir);
+              if (yield* leadsElsewhere(dir)) return "link" as const;
               const there = yield* lstat(dir);
               if (Option.isNone(there)) {
                 yield* fs.makeDirectory(path.dirname(dir), { recursive: true });
@@ -1001,13 +1015,18 @@ const make = Effect.gen(function* () {
       .filter((entry) => !entry.stays)
       .reduce((total, entry) => total + entry.bytes, 0),
     oldCount: sizes.filter((entry) => !entry.stays).length,
+    unreadable: null,
   });
   const backups: SkillSync["Service"]["backups"] = Effect.fn("SkillSync.backups")(function* ({
     name,
   }) {
-    // Records that do not read: every backup counts as one to keep.
-    const kept = yield* stayingBackups(name).pipe(Effect.orElseSucceed(() => null));
-    return summary(yield* backupSizes(name, kept));
+    // Records that do not read: every backup counts as one to keep, and the page says so.
+    const read = yield* Effect.exit(stayingBackups(name));
+    const broken = read._tag === "Failure" ? Cause.findErrorOption(read.cause) : Option.none();
+    return {
+      ...summary(yield* backupSizes(name, read._tag === "Success" ? read.value : null)),
+      unreadable: Option.isSome(broken) ? broken.value.folder : null,
+    };
   });
   const prune: SkillSync["Service"]["prune"] = Effect.fn("SkillSync.prune")(function* ({ name }) {
     return yield* lock.withPermits(1)(

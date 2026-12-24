@@ -10030,6 +10030,10 @@
     "). To już nie ta, którą zachowano."
   ],
   "e2bb3b43072f2845": "Brak",
+  "198834377654b9f7": [
+    "Yunoo nie może odczytać listy kopii zapasowych tego skilla: niczego tu nie zmienia, a zmiana nie jest kopiowana do innych folderów. Jego folder: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Kopie zapasowe tego skilla zajmują ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Usuń stare (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -10038,6 +10042,10 @@
     ": kopie, które Yunoo zrobił z każdego folderu przed jego zastąpieniem, wraz ze zmianami wprowadzonymi tam wcześniej ręcznie. Nie da się ich odzyskać."
   ],
   "6b1564fc1e25cc72": ["Zastąpione pliki: ", ["count"], "."],
+  "970b49221c3336da": [
+    "Propozycja zostaje, dopóki nie trafi do wszystkich folderów. Nie udało się zapisać: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "Git śledzi ten plik w projekcie. Zastąp mimo to.",
   "420661670bfaff51": "Yunoo zachowuje kopię starych plików. Możesz je przywrócić na stronie skilla.",
   "2d6ec1dec77bd190": "Przeczytaj ponownie",

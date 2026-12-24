@@ -151,9 +151,33 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   // Read-only copies of the versions a merging thread reads: in the attachments folder, which
   // every agent reads without asking, and apart from the real folders.
-  const mergeCopies = (id: string) => path.join(config.attachmentsDir, "skill-merge", id);
+  const mergeRoot = path.join(config.attachmentsDir, "skill-merge");
+  const mergeCopies = (id: string) => path.join(mergeRoot, id);
+  /** Read-only for the bot, files and folders; writable again only to be removed. */
+  const setReadOnly = Effect.fn("SkillDrafts.setReadOnly")(function* (
+    root: string,
+    readOnly: boolean,
+  ) {
+    const entries = yield* fs.readDirectory(root, { recursive: true });
+    for (const entry of ["", ...entries]) {
+      const full = path.join(root, entry);
+      const directory = (yield* fs.stat(full)).type === "Directory";
+      yield* fs.chmod(full, directory ? (readOnly ? 0o555 : 0o755) : readOnly ? 0o444 : 0o644);
+    }
+  });
   const removeMergeCopies = (id: string) =>
-    fs.remove(mergeCopies(id), { recursive: true }).pipe(Effect.ignore);
+    setReadOnly(mergeCopies(id), false).pipe(
+      Effect.ignore,
+      Effect.andThen(fs.remove(mergeCopies(id), { recursive: true })),
+      Effect.ignore,
+    );
+  // Copies a stop left without their draft go at start.
+  yield* Effect.gen(function* () {
+    const ids = new Set((yield* bots.skillDrafts).map((draft) => draft.id));
+    for (const id of yield* fs.readDirectory(mergeRoot)) {
+      if (!ids.has(id)) yield* removeMergeCopies(id);
+    }
+  }).pipe(Effect.ignoreCause);
 
   const failed = (reason: string) => () => new SkillDraftThreadError({ reason });
   const uuid = random.uuidV4().pipe(Effect.mapError(failed("no id")));
@@ -270,6 +294,7 @@ const make = Effect.gen(function* () {
             ? fs.writeFile(target, Buffer.from(file.content, "base64"))
             : fs.writeFileString(target, file.content);
         }
+        yield* setReadOnly(folder, true);
         return {
           label: versionLabel(version),
           text,
