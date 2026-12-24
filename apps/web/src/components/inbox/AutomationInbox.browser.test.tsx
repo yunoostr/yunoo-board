@@ -1,9 +1,33 @@
-import { AutomationId, type AutomationInboxItem, type EnvironmentId } from "@yunoo/contracts";
-import { expect, it } from "vite-plus/test";
+import {
+  AutomationId,
+  type AutomationInboxItem,
+  type Bot,
+  type EnvironmentId,
+} from "@yunoo/contracts";
+import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render } from "../../../test/render";
 import { AutomationInboxDetail, AutomationInboxRow } from "./AutomationInbox";
+
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  // Kiki lives on this machine, Hugo on the Mac it is linked to.
+  useBotsOf: (environmentId) => ({
+    environmentId,
+    loaded: true,
+    bots:
+      environmentId === null
+        ? []
+        : [
+            {
+              id: environmentId === "mac" ? "hugo" : "kiki",
+              name: environmentId === "mac" ? "Hugo" : "Kiki",
+              picture: { kind: "yunoo", color: "#8b5cf6", accessory: "glasses" },
+            } as Bot,
+          ],
+  }),
+}));
 
 const environmentId = "env" as EnvironmentId;
 const approval = (extra: Partial<AutomationInboxItem> = {}): AutomationInboxItem =>
@@ -41,6 +65,116 @@ it("lists an approval with its automation and says it waits", async () => {
   await expect
     .element(screen.getByText("The automation waits for your approval to go on."))
     .toBeVisible();
+});
+
+const Row = (props: { readonly item: AutomationInboxItem }) => (
+  <ul>
+    <AutomationInboxRow
+      entry={{ environmentId, item: props.item }}
+      done={false}
+      showEnvironment={false}
+      selected={false}
+      onOpen={() => {}}
+    />
+  </ul>
+);
+const Detail = (props: { readonly item: AutomationInboxItem }) => (
+  <AutomationInboxDetail
+    entry={{ environmentId, item: props.item }}
+    showEnvironment={false}
+    closed={false}
+    onSent={() => {}}
+  />
+);
+
+it("says which bot waits, here or on a linked machine, and the automation once it is deleted", async () => {
+  await using screen = await render(<Row item={approval({ bot: { id: "kiki" } })} />);
+  await expect.element(screen.getByText("Kiki waits for your approval to go on.")).toBeVisible();
+  await screen.rerender(<Row item={approval({ bot: { id: "hugo", environment: "mac" } })} />);
+  await expect.element(screen.getByText("Hugo waits for your approval to go on.")).toBeVisible();
+  await screen.rerender(<Row item={approval({ bot: { id: "gone" } })} />);
+  await expect
+    .element(screen.getByText("The automation waits for your approval to go on."))
+    .toBeVisible();
+  await screen.rerender(<Detail item={approval({ bot: { id: "kiki" } })} />);
+  await expect.element(screen.getByText("Kiki", { exact: true })).toBeVisible();
+});
+
+it("titles an approval with the first line of its question, and explains it with the rest", async () => {
+  const item = approval({ question: "Fermer VEL-55 ?\n\nLes deux décrivent le même bug." });
+  await using screen = await render(<Row item={item} />);
+  await expect.element(screen.getByText("Fermer VEL-55 ?", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Les deux décrivent le même bug.")).not.toBeInTheDocument();
+  await screen.rerender(<Detail item={item} />);
+  await expect.element(screen.getByRole("heading", { name: "Fermer VEL-55 ?" })).toBeVisible();
+  await expect.element(screen.getByText("Les deux décrivent le même bug.")).toBeVisible();
+});
+
+it("lists the issues an approval changes, and holds nothing unknown for sure", async () => {
+  const issues = [
+    {
+      tracker: "linear",
+      name: "VEL-55",
+      title: "Calendrier décalé sur iOS",
+      url: "https://linear.app/a/issue/VEL-55",
+      changes: [{ action: "setState", value: "Done" }, { action: "comment" }],
+    },
+    {
+      tracker: "github",
+      name: "#41",
+      title: "Le calendrier saute un jour",
+      url: "https://github.com/a/b/issues/41",
+      changes: [{ action: "comment", unsure: true as const }],
+    },
+  ];
+  await using screen = await render(<Detail item={approval({ issues, mayChangeMore: true })} />);
+  const rows = screen.getByRole("list", { name: "Issues this changes" }).getByRole("listitem");
+  await expect
+    .element(rows.nth(0))
+    .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoves to Done and gets a comment");
+  await expect
+    .element(rows.nth(1))
+    .toHaveTextContent("#41Le calendrier saute un jourmay get a comment");
+  await expect
+    .element(screen.getByText("More changes to issues may follow, depending on what comes next."))
+    .toBeVisible();
+  // Refused, it changed none of them.
+  await screen.rerender(
+    <Detail item={approval({ issues, outcome: "refused", doneAt: "2026-12-23T11:00:00.000Z" })} />,
+  );
+  await expect.element(rows).not.toBeInTheDocument();
+});
+
+it("says which bot or workflow may run after an approval, with no issue to list", async () => {
+  await using screen = await render(
+    <Detail
+      item={approval({
+        botsAfter: [{ id: "hugo", environment: "mac" }, { id: "gone" }],
+        workflowsAfter: ["deploy"],
+      })}
+    />,
+  );
+  const hugo = screen.getByText("After that, Hugo may get to work and change other things.");
+  await expect.element(hugo).toBeVisible();
+  await expect
+    .element(screen.getByText("After that, a bot may get to work and change other things."))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("After that, the workflow deploy may run and change other things."))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("list", { name: "Issues this changes" }))
+    .not.toBeInTheDocument();
+  await screen.rerender(
+    <Detail
+      item={approval({
+        botsAfter: [{ id: "hugo", environment: "mac" }],
+        outcome: "refused",
+        doneAt: "2026-12-23T11:00:00.000Z",
+      })}
+    />,
+  );
+  await expect.element(hugo).not.toBeInTheDocument();
 });
 
 it("offers the approval's own two choices, or plain ones when it names none", async () => {

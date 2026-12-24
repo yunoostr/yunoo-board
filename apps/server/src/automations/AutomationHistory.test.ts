@@ -666,6 +666,76 @@ it.effect("a secret of the server is in nothing a run shows or keeps of what it 
   );
 });
 
+it.effect(
+  "a request to approve withholds what it names, and what it approves uses the real text",
+  () => {
+    const tracker = tracked();
+    tracker.can.states = ["Triage", SECRET];
+    return withAutomation(
+      {
+        trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+        steps: [
+          { id: "ok", title: "", type: "approval", question: text("On continue ?") },
+          {
+            id: "move",
+            title: "",
+            type: "issue",
+            action: "setState",
+            project: "project-1",
+            issue: fromTrigger("url"),
+            state: SECRET,
+          },
+          { id: "next", title: "", type: "workflow", workflow: `sort-${SECRET}` },
+          { id: "study", title: "", type: "bot", bot: `hugo-${SECRET}`, brief: text("Trie") },
+        ],
+        links: [
+          { from: "trigger", to: "ok" },
+          { from: "ok", to: "move", branch: "yes" },
+          { from: "move", to: "next" },
+          { from: "next", to: "study" },
+        ],
+      },
+      tracker.service,
+      Effect.fnUntraced(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const sql = yield* SqlClient.SqlClient;
+        const runId = yield* openedIssue(tracker, `Ma clé ${SECRET}`);
+        yield* workflows.waitFor(runId, (run) => run.detail === "ok");
+        const asked = Effect.map(inboxNow, (items) =>
+          items.find((item) => item.kind === "approval"),
+        );
+        const named = {
+          issues: [
+            {
+              tracker: "linear",
+              name: "VEL-1",
+              title: `Ma clé ${WITHHELD}`,
+              url: "https://linear.app/atelier/issue/VEL-1",
+              changes: [{ action: "setState", value: WITHHELD }],
+            },
+          ],
+          botsAfter: [{ id: `hugo-${WITHHELD}` }],
+          workflowsAfter: [`sort-${WITHHELD}`],
+        };
+        const item = yield* asked;
+        assert.deepInclude(item, named);
+        const kept = yield* sql`SELECT body_json FROM automation_inbox`;
+        assert.include(JSON.stringify(kept), WITHHELD);
+        assert.notInclude(JSON.stringify(kept), SECRET);
+
+        // As a server from before kept it.
+        yield* sql`UPDATE automation_inbox SET body_json = replace(body_json, ${WITHHELD}, ${SECRET})`;
+        assert.deepStrictEqual(yield* asked, item);
+
+        yield* runs.answer({ id: item!.id, approve: true }, { label: "test", sessionId: "test" });
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.deepStrictEqual(tracker.states, [SECRET]);
+      }),
+    );
+  },
+);
+
 it.effect("a comment left empty is not told as written", () => {
   const tracker = tracked();
   return withAutomation(

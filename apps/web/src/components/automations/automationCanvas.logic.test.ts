@@ -3,6 +3,7 @@ import { expect, it } from "vite-plus/test";
 
 import {
   canvasTree,
+  firstGuess,
   freshStepId,
   insertStep,
   removeStep,
@@ -87,4 +88,31 @@ it("finds two graphs the same whatever the order of their fields", () => {
   expect(sameGraph(one, { ...other, steps: [{ ...written, title: "Other" }] })).toBe(false);
   expect(sameGraph(null, null)).toBe(true);
   expect(sameGraph(one, null)).toBe(false);
+});
+
+it("holds a try for sure until a step uses what a workflow gives, or reads after one", () => {
+  const steps: ReadonlyArray<AutomationStep> = [
+    { id: "tidy", title: "", type: "workflow", workflow: "tidy" },
+    { ...tell("fixed"), type: "notify", message: [{ text: "Hi" }] },
+    { id: "read", title: "", type: "issue", action: "read" },
+    {
+      id: "uses",
+      title: "",
+      type: "notify",
+      message: [{ ref: { step: "tidy", path: ["value"] } }],
+    },
+  ];
+  const guess = (...ids: ReadonlyArray<string>) =>
+    firstGuess(
+      { trigger: { type: "manual" }, steps, links: [] },
+      {
+        on: null,
+        steps: ids.map((step) => ({ step, outcome: step === "read" ? "read" : "held" })),
+      },
+    );
+  expect(guess("read", "tidy", "fixed")).toBeNull();
+  expect(guess("tidy", "fixed", "uses")).toEqual({ at: 2, step: "tidy", by: "does" });
+  expect(guess("tidy", "read", "fixed")).toEqual({ at: 1, step: "tidy", by: "does" });
+  // Nothing comes after the read: there is nothing to doubt.
+  expect(guess("tidy", "read")).toBeNull();
 });
