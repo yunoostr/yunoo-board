@@ -9607,7 +9607,7 @@
   "e2879f006ebefa6f": "Elle s'est arrêtée ici.",
   "11e8df860bd4b920": "Un essai n'attend pas",
   "9aab07384bef70fa": "Un essai ne le lance pas",
-  "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "37663e39bca47f43": [["item"], " : ", ["title"]],
   "1bc24e583bd63a62": "Message prêt, pas envoyé",
   "bd6eaff750112e8a": "Question prête, pas posée ; la suite comme si vous aviez accepté",
   "7c6ff2565a0eebb7": "Ticket prêt, pas créé",

@@ -26,6 +26,7 @@ export function useInfoNames() {
   const names = new Map<string, string>([
     ["title", gt`Title`],
     ["body", gt`Description`],
+    ["description", gt`Description`],
     ["displayKey", gt`Identifier`],
     ["url", gt`Link`],
     ["author.login", gt`Author`],
