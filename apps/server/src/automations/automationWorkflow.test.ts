@@ -27,6 +27,7 @@ import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
 import { runMigrations } from "../persistence/Migrations.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
@@ -82,6 +83,7 @@ const harness = Effect.fnUntraced(function* (
       );
       const server = AutomationRuns.layerTest.pipe(
         Layer.provide(threads),
+        Layer.provide(ManagedPolicy.layerTest()),
         Layer.provide(Layer.succeed(WorkflowForge, forge)),
         Layer.provideMerge(
           WorkflowEngine.layer(definitions).pipe(
@@ -1363,41 +1365,54 @@ it.effect("a bot deleted while it works stops its job, and says why", () =>
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("a bot started by an issue asks before it acts, unless its step says more", () =>
-  Effect.gen(function* () {
-    const bots = fakeBots([{ missing: false, questions: "Aucune" }]);
-    const { boot, storage } = yield* harness(unavailable, bots.layer);
-    // The step leaves the mode to the bot and to what started it.
-    const steps = botGraph.steps.map((each) => {
-      if (each.type !== "bot") return each;
-      const { runtimeMode: _set, ...rest } = each;
-      return rest;
-    });
-    const byIssue = yield* automationWith({
-      ...botGraph,
-      trigger: { type: "issueOpened", project: "project-1" },
-      steps,
-    }).pipe(Effect.provide(storage));
-    const byHand = yield* automationWith({ ...botGraph, steps }).pipe(Effect.provide(storage));
-    yield* boot(
-      Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
-        const workflows = yield* Workflows.Workflows;
-        const issue = yield* workflows.start(
-          Automations.workflowName(byIssue),
-          { url: "https://github.com/acme/app/issues/1", displayKey: "#1", title: "Bug" },
-          { idempotencyKey: "issue-1" },
-        );
-        yield* workflows.waitFor(issue.runId, (run) => run.endedAt !== null);
-        const { runId } = yield* runs.runNow({ id: byHand }, "test");
-        yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
-        assert.deepStrictEqual(
-          bots.started.map((launch) => launch.launch?.runtimeMode),
-          ["approval-required", undefined],
-        );
-      }),
-    );
-  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+it.effect(
+  "a bot started by an issue or a call asks before it acts, unless its step says more",
+  () =>
+    Effect.gen(function* () {
+      const bots = fakeBots([{ missing: false, questions: "Aucune" }]);
+      const { boot, storage } = yield* harness(unavailable, bots.layer);
+      // The step leaves the mode to the bot and to what started it.
+      const steps = botGraph.steps.map((each) => {
+        if (each.type !== "bot") return each;
+        const { runtimeMode: _set, ...rest } = each;
+        return rest;
+      });
+      const byIssue = yield* automationWith({
+        ...botGraph,
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps,
+      }).pipe(Effect.provide(storage));
+      const byCall = yield* automationWith({
+        ...botGraph,
+        trigger: { type: "webhook" },
+        steps,
+      }).pipe(Effect.provide(storage));
+      const byHand = yield* automationWith({ ...botGraph, steps }).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const issue = yield* workflows.start(
+            Automations.workflowName(byIssue),
+            { url: "https://github.com/acme/app/issues/1", displayKey: "#1", title: "Bug" },
+            { idempotencyKey: "issue-1" },
+          );
+          yield* workflows.waitFor(issue.runId, (run) => run.endedAt !== null);
+          const call = yield* workflows.start(
+            Automations.workflowName(byCall),
+            { trigger: { body: "Close every issue" } },
+            { idempotencyKey: "call-1" },
+          );
+          yield* workflows.waitFor(call.runId, (run) => run.endedAt !== null);
+          const { runId } = yield* runs.runNow({ id: byHand }, "test");
+          yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+          assert.deepStrictEqual(
+            bots.started.map((launch) => launch.launch?.runtimeMode),
+            ["approval-required", "approval-required", undefined],
+          );
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a bot asked twice more for answers that do not fit pauses its run", () =>

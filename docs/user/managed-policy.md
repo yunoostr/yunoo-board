@@ -108,7 +108,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 ### Other capabilities
 
-- `webhookTasks: false`: Disables scheduled-task and workflow webhooks.
+- `webhookTasks: false`: Disables scheduled-task, workflow and automation webhooks.
 - `browserCookieImport: false`: Disables importing cookies from other browsers.
 - `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
 - `worktreeLayoutCommands: false`: Disables `yunoo.json` `worktreeLayout` `create`/`remove` commands.

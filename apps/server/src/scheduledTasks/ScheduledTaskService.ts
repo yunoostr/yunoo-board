@@ -89,6 +89,11 @@ import {
   dedupeError,
 } from "./webhookDedupe.ts";
 import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookFilter.ts";
+import {
+  type RateWindow,
+  takeRateSlot as takeSlot,
+  WEBHOOK_RATE_LIMIT_PER_MINUTE,
+} from "./webhookRateLimit.ts";
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
 import { routineSpan } from "@yunoo/shared/observability";
 
@@ -119,8 +124,6 @@ const loggedWebhookPrompt = (prompt: string) =>
       : WEBHOOK_DELIVERY_LOG_PROMPT_LIMIT,
   );
 const WEBHOOK_MAX_QUEUED_PER_TASK = 20;
-// Tunnel and Tailscale hostnames are public, so a leaked hook URL can be flooded.
-const WEBHOOK_RATE_LIMIT_PER_MINUTE = 60;
 const LEGACY_DELIVERY_OUTCOMES: ReadonlySet<string> = new Set([
   "accepted",
   "dispatch_failed",
@@ -134,11 +137,6 @@ class WebhookDeliverySkipped extends Schema.TaggedError<WebhookDeliverySkipped>(
   "WebhookDeliverySkipped",
   { reason: Schema.String },
 ) {}
-
-interface RateWindow {
-  readonly accepted: ReadonlyArray<{ readonly at: number }>;
-  readonly rejectedLogged: boolean;
-}
 
 export interface WebhookTriggerRequest extends WebhookRequest {
   readonly hookId: string;
@@ -2302,19 +2300,8 @@ export const layer = Layer.effect(
           "allowed" | "first_rejected" | "rejected",
           ReadonlyMap<ScheduledTaskId, RateWindow>,
         ] => {
-          const current = windows.get(id);
-          const recent = (current?.accepted ?? []).filter((entry) => nowMs - entry.at < 60_000);
-          if (recent.length >= WEBHOOK_RATE_LIMIT_PER_MINUTE) {
-            const first = current?.rejectedLogged !== true;
-            return [
-              first ? "first_rejected" : "rejected",
-              new Map(windows).set(id, { accepted: recent, rejectedLogged: true }),
-            ];
-          }
-          return [
-            "allowed",
-            new Map(windows).set(id, { accepted: [...recent, reservation], rejectedLogged: false }),
-          ];
+          const [slot, window] = takeSlot(windows.get(id), nowMs, reservation);
+          return [slot, new Map(windows).set(id, window)];
         },
       );
 

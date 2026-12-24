@@ -468,6 +468,13 @@ import {
   AutomationTryResult,
   AutomationExamplesInput,
   AutomationExamples,
+  AutomationCallWait,
+  AutomationEventsInput,
+  AutomationKeepExampleInput,
+  AutomationEventsResult,
+  AutomationHook,
+  AutomationHookInput,
+  AutomationSetHookKeyInput,
   AutomationGetInput,
   AutomationListInput,
   AutomationListResult,
@@ -798,6 +805,12 @@ export const WS_METHODS = {
   automationsInboxSubscribe: "automations.inboxSubscribe",
   automationsAnswer: "automations.answer",
   automationsInboxDone: "automations.inboxDone",
+  automationsHook: "automations.hook",
+  automationsRotateHook: "automations.rotateHook",
+  automationsSetHookKey: "automations.setHookKey",
+  automationsEvents: "automations.events",
+  automationsWaitForCall: "automations.waitForCall",
+  automationsKeepExample: "automations.keepExample",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2864,6 +2877,49 @@ const WsAutomationsInboxDoneRpc = Rpc.make(WS_METHODS.automationsInboxDone, {
   error: AutomationRpcError,
 });
 
+/** The address a call starts an automation at, made the first time it is asked for. */
+const WsAutomationsHookRpc = Rpc.make(WS_METHODS.automationsHook, {
+  payload: AutomationHookInput,
+  success: AutomationHook,
+  error: AutomationRpcError,
+});
+
+/** A new address: the one before answers as an unknown one at once. */
+const WsAutomationsRotateHookRpc = Rpc.make(WS_METHODS.automationsRotateHook, {
+  payload: AutomationHookInput,
+  success: AutomationHook,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsSetHookKeyRpc = Rpc.make(WS_METHODS.automationsSetHookKey, {
+  payload: AutomationSetHookKeyInput,
+  success: AutomationHook,
+  error: AutomationRpcError,
+});
+
+/**
+ * Listens for one call for two minutes, on a draft too. It is not taken up again after the
+ * connection drops: whoever waits asks again.
+ */
+const WsAutomationsWaitForCallRpc = Rpc.make(WS_METHODS.automationsWaitForCall, {
+  payload: AutomationHookInput,
+  success: AutomationCallWait,
+  error: AutomationRpcError,
+  stream: true,
+});
+
+/** Keeps a call just received as the example whose fields later steps insert. */
+const WsAutomationsKeepExampleRpc = Rpc.make(WS_METHODS.automationsKeepExample, {
+  payload: AutomationKeepExampleInput,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsEventsRpc = Rpc.make(WS_METHODS.automationsEvents, {
+  payload: AutomationEventsInput,
+  success: AutomationEventsResult,
+  error: AutomationRpcError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -3443,6 +3499,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsInboxSubscribeRpc,
   WsAutomationsAnswerRpc,
   WsAutomationsInboxDoneRpc,
+  WsAutomationsHookRpc,
+  WsAutomationsRotateHookRpc,
+  WsAutomationsSetHookKeyRpc,
+  WsAutomationsEventsRpc,
+  WsAutomationsWaitForCallRpc,
+  WsAutomationsKeepExampleRpc,
   WsScheduledTasksSubscribeRpc,
   WsBotsListRpc,
   WsBotsGetRpc,

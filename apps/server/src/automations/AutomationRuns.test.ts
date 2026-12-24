@@ -20,6 +20,7 @@ import { TestClock } from "effect/testing";
 
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -55,6 +56,7 @@ const setup = Effect.fnUntraced(function* (
   const settings = ServerSettings.layerTest({ automationsEnabled: options.on ?? true });
   const layer = AutomationRuns.layerTest.pipe(
     Layer.provide(options.bots ?? Layer.empty),
+    Layer.provide(ManagedPolicy.layerTest()),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
     Layer.provide(
       Layer.mock(Workflows.Workflows)({
