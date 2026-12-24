@@ -185,16 +185,23 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
 
   const step = (value: AutomationStep): StepText => {
     switch (value.type) {
+      // Named, a card still says what it does and where, whatever its name says.
       case "notify":
         return {
           name: named(value, gt`Notify me`),
-          line: valueText(value.message) || gt`In your inbox`,
+          line:
+            value.title.trim() === ""
+              ? valueText(value.message) || gt`Message in your inbox`
+              : gt`Message in your inbox`,
           ...plain(InboxIcon),
         };
       case "approval":
         return {
           name: named(value, gt`Ask for my approval`),
-          line: valueText(value.question) || gt`In your inbox`,
+          line:
+            value.title.trim() === ""
+              ? valueText(value.question) || gt`Question in your inbox`
+              : gt`Question in your inbox`,
           ...plain(UserCheckIcon),
         };
       case "condition":
@@ -207,16 +214,20 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
       case "wait": {
         const amount = value.duration?.amount ?? 1;
         const unit = value.duration?.unit ?? "hours";
+        const waits = gt`Wait ${{ duration: duration(amount, unit) }}`;
         return {
-          name: named(value, gt`Wait ${{ duration: duration(amount, unit) }}`),
-          line: gt`Then goes on`,
+          name: named(value, waits),
+          line: value.title.trim() === "" ? gt`Then goes on` : waits,
           ...plain(HourglassIcon),
         };
       }
       case "workflow":
         return {
           name: named(value, gt`Run a workflow`),
-          line: value.workflow ?? "",
+          line:
+            value.title.trim() === ""
+              ? (value.workflow ?? "")
+              : gt`Runs the workflow ${{ workflow: value.workflow ?? "…" }}`,
           ...plain(CodeIcon),
         };
       case "issue": {
@@ -289,6 +300,61 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
 }
 
 /** What a step did in a try, in one line; null where its usual line says it. */
+/**
+ * What a step does, as an action on its item: "Comments on YB-498", "Message in your inbox".
+ * Said in the confirmation of a run for real and in what a run did; null for a step that only
+ * decides or waits.
+ */
+export function useStepAction() {
+  const gt = useGT();
+  return (step: AutomationStep, item: string | null): string | null => {
+    const issue = item ?? gt`the issue`;
+    const pullRequest = item ?? gt`the pull request`;
+    switch (step.type) {
+      case "notify":
+        return gt`Message in your inbox`;
+      case "approval":
+        return gt`Question in your inbox`;
+      case "workflow":
+        return gt`Runs the workflow ${{ workflow: step.workflow ?? "…" }}`;
+      case "issue":
+        switch (step.action) {
+          case "read":
+            return gt`Reads ${{ item: issue }}`;
+          case "comment":
+            return gt`Comments on ${{ item: issue }}`;
+          case "setState":
+            return gt`Moves ${{ item: issue }} to ${{ state: step.state ?? "…" }}`;
+          case "setPriority":
+            return gt`Sets the priority of ${{ item: issue }}`;
+          case "replaceLabels":
+            return gt`Sets the labels of ${{ item: issue }}`;
+          case "replaceAssignees":
+            return gt`Assigns ${{ item: issue }}`;
+          case "create":
+            return gt`Files an issue`;
+          default:
+            return null;
+        }
+      case "pullRequest":
+        switch (step.action) {
+          case "read":
+            return gt`Reads ${{ item: pullRequest }}`;
+          case "comment":
+            return gt`Comments on ${{ item: pullRequest }}`;
+          case "label":
+            return gt`Labels ${{ item: pullRequest }}`;
+          case "merge":
+            return gt`Merges ${{ item: pullRequest }}`;
+          default:
+            return null;
+        }
+      default:
+        return null;
+    }
+  };
+}
+
 export function useTryText() {
   const gt = useGT();
   return (step: AutomationStep | null, tried: AutomationTryStep, on: string | null) => {

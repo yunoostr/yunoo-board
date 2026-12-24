@@ -210,6 +210,7 @@ function ValueField(props: {
   readonly name?: string;
   readonly value: AutomationValue | undefined;
   readonly multiline?: boolean;
+  readonly placeholder?: string;
   readonly onChange: (value: AutomationValue) => void;
 }) {
   const groups = use(InfoGroups);
@@ -219,6 +220,7 @@ function ValueField(props: {
         label={props.label}
         value={props.value}
         {...(props.multiline === undefined ? {} : { multiline: props.multiline })}
+        {...(props.placeholder === undefined ? {} : { placeholder: props.placeholder })}
         groups={groups}
         onChange={props.onChange}
       />
@@ -646,13 +648,19 @@ function StepFields(props: {
   switch (step.type) {
     case "notify":
       return (
-        <ValueField
-          label={gt`The message`}
-          name="message"
-          multiline
-          value={step.message}
-          onChange={(message) => props.onChange({ ...step, message })}
-        />
+        <>
+          <ValueField
+            label={gt`The message`}
+            name="message"
+            multiline
+            placeholder={gt`A new issue to look at`}
+            value={step.message}
+            onChange={(message) => props.onChange({ ...step, message })}
+          />
+          <p className="text-xs text-muted-foreground">
+            {gt`The message arrives in your inbox, in Yunoo. It is sent nowhere else.`}
+          </p>
+        </>
       );
     case "approval":
       return (

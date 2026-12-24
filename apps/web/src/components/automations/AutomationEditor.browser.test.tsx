@@ -13,6 +13,7 @@ import {
   type AutomationSetEnabledInput,
   type AutomationUpdateDraftInput,
   type EnvironmentId,
+  type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { useState } from "react";
@@ -63,6 +64,8 @@ const server = vi.hoisted(() => ({
   /** The item each try and each run for real was asked on. */
   tried: [] as Array<string | undefined>,
   ran: [] as Array<string | undefined>,
+  /** The automation's newest run, as the live list and the run's own read give it. */
+  runDetail: null as WorkflowRunDetail | null,
   /** Set, a run for real waits for it. */
   runHeld: null as Promise<void> | null,
 }));
@@ -119,10 +122,20 @@ vi.mock(import("~/state/query"), async (original) => {
   // The list of automations answers from `server.list`; every other query as it is.
   const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
     const view = real.useEnvironmentQuery(atom, resolve);
-    const listed = String(atom?.label?.[0] ?? "").includes("automations:list");
-    return listed && server.list !== null
-      ? { ...view, data: server.list as typeof view.data }
-      : view;
+    const label = String(atom?.label?.[0] ?? "");
+    if (label.includes("automations:list") && server.list !== null) {
+      return { ...view, data: server.list as typeof view.data };
+    }
+    if (label.includes("workflows:live") && server.runDetail !== null) {
+      return {
+        ...view,
+        data: { workflows: [], runs: [server.runDetail.run], questions: [] } as typeof view.data,
+      };
+    }
+    if (label.includes("workflows:run") && server.runDetail !== null) {
+      return { ...view, data: server.runDetail as typeof view.data };
+    }
+    return view;
   };
   return { ...real, useEnvironmentQuery };
 });
@@ -237,7 +250,7 @@ const pathOf = (screen: Screen) => screen.router?.state.location.pathname;
 const addNotify = async () => {
   const adds = page.getByRole("button", { name: /^Add a step/ });
   await userEvent.click(adds.last());
-  await userEvent.click(page.getByRole("button", { name: "Notify me" }));
+  await userEvent.click(page.getByRole("button", { name: "Notify me in Yunoo" }));
 };
 
 const freshServer = () => {
@@ -263,6 +276,7 @@ const freshServer = () => {
   server.tried = [];
   server.ran = [];
   server.runHeld = null;
+  server.runDetail = null;
   connection.ids = ["mac" as EnvironmentId];
 };
 
@@ -460,7 +474,7 @@ it("takes a step out with Delete only from the canvas, and says so with the focu
   freshServer();
   await using screen = await render(editor());
   await addNotify();
-  await expect.element(page.getByText("“Notify me” added")).toBeInTheDocument();
+  await expect.element(page.getByText("“Notify me in Yunoo” added")).toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toHaveFocus();
   // From the panel, the key is not the canvas's: the step stays.
   (screen.getByRole("button", { name: "Close" }).element() as HTMLElement).focus();
@@ -756,7 +770,9 @@ it("refused, keeps a step just added marked until it is set", async () => {
   await addNotify();
   await expect
     .element(
-      screen.getByRole("button", { name: /^Notify me In your inbox Something is missing/ }).first(),
+      screen
+        .getByRole("button", { name: /^Notify me Message in your inbox Something is missing/ })
+        .first(),
     )
     .toBeVisible();
 });
@@ -1086,4 +1102,158 @@ it("does nothing for real once another window published again, and says so", asy
     )
     .toBeVisible();
   expect(server.ran).toEqual([]);
+});
+
+const ranOn = (endedAt: string | null): WorkflowRunDetail => {
+  const subject = {
+    kind: "issue",
+    key: '["linear","linear.app","vel","VEL-52"]',
+    address: {},
+    title: "Paid twice",
+    url: "https://linear.app/t/issue/VEL-52",
+  };
+  const step = (name: string, status: "running" | "completed") => ({
+    name,
+    kind: "step" as const,
+    status,
+    attempts: 1,
+    detail: null,
+    threadId: null,
+    environmentId: null,
+    result: null,
+    said: null,
+    startedAt: "2026-12-24T11:57:00.000Z",
+    endedAt: status === "running" ? null : "2026-12-24T11:57:01.000Z",
+  });
+  return {
+    run: {
+      runId: "run-1",
+      workflow: "automation:a1",
+      version: 1,
+      title: "",
+      status: endedAt === null ? "running" : "completed",
+      detail: null,
+      result: null,
+      pauses: 0,
+      retired: false,
+      resumesAt: null,
+      parentRunId: null,
+      parentStep: null,
+      subject,
+      startedAt: "2026-12-24T11:57:00.000Z",
+      updatedAt: "2026-12-24T11:57:01.000Z",
+      endedAt,
+    },
+    steps: [
+      step("tell", "completed"),
+      step("say/comment", endedAt === null ? "running" : "completed"),
+    ],
+    references: [{ ...subject, state: null, steps: ["say/comment"], origin: "trigger" }],
+  };
+};
+
+const toldAndSaid = () =>
+  onIssue([
+    {
+      id: "tell",
+      title: "Linear qui commente le ticket",
+      type: "notify",
+      message: [{ text: "Hi" }],
+    },
+    {
+      id: "say",
+      title: "",
+      type: "issue",
+      action: "comment",
+      project: "p",
+      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      body: [{ text: "Seen" }],
+    },
+  ]);
+
+it("says at the top where its last run ran and what each step did, with links", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.runDetail = ranOn("2026-12-24T11:57:01.000Z");
+  // A moment after it ended, on a fixed clock.
+  vi.setSystemTime(new Date("2026-12-24T11:57:20.000Z"));
+  using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
+  await expect.element(screen.getByText("Comments on VEL-52")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open", exact: true }))
+    .toHaveAttribute("href", "https://linear.app/t/issue/VEL-52");
+  await expect.element(screen.getByRole("link", { name: "Open the inbox" })).toBeVisible();
+});
+
+it("says a run is going on while it does", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.runDetail = ranOn(null);
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Running on VEL-52…")).toBeVisible();
+});
+
+it("keeps under a step's chosen name what it really does and where", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByRole("button", { name: /^Linear qui commente le ticket Message in your inbox/ }),
+    )
+    .toBeVisible();
+});
+
+it("says in the confirmation what each step does, on which item", async () => {
+  freshServer();
+  server.graph = toldAndSaid();
+  server.published = server.graph;
+  server.version = 1;
+  server.enabled = true;
+  server.trial = {
+    ...twoIssues,
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "tell", outcome: "held", text: "Hi" },
+      { step: "say", outcome: "held", text: "Seen" },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]).toContain("• Message in your inbox: Hi");
+  expect(host.asked[0]).toContain("• Comments on VEL-52: Seen");
+});
+
+it("shows an example of a message, and inserts an info from a button under the field", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [] }]);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }).first());
+  await expect
+    .element(screen.getByRole("textbox", { name: "The message" }))
+    .toHaveAttribute("aria-placeholder", "A new issue to look at");
+  await expect.element(screen.getByText("A new issue to look at")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Insert an info" })).toBeVisible();
+  await expect
+    .element(
+      screen.getByText("The message arrives in your inbox, in Yunoo. It is sent nowhere else."),
+    )
+    .toBeVisible();
+});
+
+it("says Add a step under the last step", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Add a step", { exact: true })).toBeVisible();
 });

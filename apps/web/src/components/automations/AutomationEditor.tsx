@@ -4,6 +4,7 @@ import {
   AUTOMATION_ISSUE_ACTIONS,
   AUTOMATION_PULL_REQUEST_ACTIONS,
   AUTOMATION_TRIGGER_ID,
+  isAutomationReferencePart,
   type Automation,
   AutomationConflictError,
   type AutomationGraph,
@@ -70,7 +71,8 @@ import {
 } from "./automationCanvas.logic";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
-import { servicePresentation, useStepText, useTryText } from "./automationStepText";
+import { AutomationLastRun } from "./AutomationLastRun";
+import { servicePresentation, useStepAction, useStepText, useTryText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const SAVE_AFTER_MS = 500;
@@ -86,6 +88,12 @@ const TYPING_MS = 1000;
 const onMac = isMacPlatform(navigator.platform);
 const draftKey = (environmentId: EnvironmentId, automationId: string) =>
   `${environmentId}/${automationId}`;
+
+/** Whether a step acts on the issue or pull request that started the run. */
+const onTrigger = (step: AutomationStep) =>
+  (step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : [])?.some(
+    (part) => isAutomationReferencePart(part) && part.ref.step === AUTOMATION_TRIGGER_ID,
+  ) === true;
 
 /** What started the run, to name the issue or the pull request a new step acts on. */
 const FROM_TRIGGER = [{ ref: { step: AUTOMATION_TRIGGER_ID, path: ["url"] } }];
@@ -324,6 +332,7 @@ function Editor(props: {
   const content = useRef<HTMLDivElement>(null);
   const text = useStepText(automation);
   const tryText = useTryText();
+  const stepAction = useStepAction();
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
@@ -500,6 +509,8 @@ function Editor(props: {
   // confirmation that names the item and then each write.
   /** One run for real at a time: a second click while it asks or sends does nothing. */
   const runningForReal = useRef(false);
+  /** The run started here for real, shown before the live list has it. */
+  const [started, setStarted] = useState<string | null>(null);
   const [sendingForReal, setSendingForReal] = useState(false);
   const runForReal = async () => {
     if (runningForReal.current) return;
@@ -550,9 +561,10 @@ function Editor(props: {
         return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
       }
       if (tried.outcome !== "held") return [];
-      const said = (tried.text ?? "").replace(/\s+/g, " ").trim();
-      const line = tryText(step, tried, trial.on) ?? "";
-      return [`• ${name}: ${line}${said === "" ? "" : ` (${said.slice(0, 120)})`}`];
+      // The action on its item, then what it writes: "Comments on YB-498: …".
+      const action = stepAction(step, onTrigger(step) ? trial.on : null) ?? name;
+      const said = (tried.text ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+      return [`• ${said === "" ? action : gt`${{ action }}: ${{ text: said }}`}`];
     });
     const confirmed = await (requestConfirmDialog(
       [
@@ -574,7 +586,11 @@ function Editor(props: {
         ...(trial.url === undefined ? {} : { item: trial.url }),
       },
     });
-    if (result._tag === "Success") return setTrial(null);
+    if (result._tag === "Success") {
+      // What it does then shows at the top, as it happens.
+      setStarted(result.value.runId);
+      return setTrial(null);
+    }
     const failure = squashAtomCommandFailure(result);
     setError(
       isRunError(failure) && failure.problem.includes("no longer suits")
@@ -991,6 +1007,14 @@ function Editor(props: {
           )}
         </div>
       ) : null}
+      {published.version === null || published.graph === null ? null : (
+        <AutomationLastRun
+          environmentId={environmentId}
+          automationId={automation.id}
+          graph={published.graph}
+          started={started}
+        />
+      )}
       {readOnly ? (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
           {newer

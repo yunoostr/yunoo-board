@@ -1,0 +1,172 @@
+import { Link } from "@tanstack/react-router";
+import type {
+  AutomationGraph,
+  AutomationStep,
+  EnvironmentId,
+  WorkflowRunSubject,
+} from "@yunoo/contracts";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { T, useGT, useLocale } from "gt-react";
+import { CheckIcon, LoaderCircleIcon, XIcon } from "lucide-react";
+
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
+import { useStepAction } from "./automationStepText";
+
+const issueKey = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.String, Schema.String])),
+);
+const pullRequestKey = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.Number])),
+);
+
+/** How people name an issue or a pull request a run touched: "YB-498", "me/app#7". */
+const itemName = (subject: Pick<WorkflowRunSubject, "kind" | "key" | "title">) => {
+  if (subject.kind === "pullRequest") {
+    return Option.match(pullRequestKey(subject.key), {
+      onNone: () => subject.title,
+      onSome: ([, repository, number]) => `${repository}#${number}`,
+    });
+  }
+  return Option.match(issueKey(subject.key), {
+    onNone: () => subject.title,
+    // A repository's issue is a number in it; a tracker's has its own key, such as "YB-498".
+    onSome: ([, , scope, key]) => (/^\d+$/.test(key) ? `${scope}#${key}` : key),
+  });
+};
+
+const ranAs = (step: AutomationStep, name: string) =>
+  name === step.id || name.startsWith(`${step.id}/`);
+
+/**
+ * What the automation's newest run did, at the top of its editor and as it happens: where it ran,
+ * then each step that wrote, with a link to what it wrote. A stopped run has its own banner.
+ */
+export function AutomationLastRun(props: {
+  readonly environmentId: EnvironmentId;
+  readonly automationId: string;
+  /** The graph that runs. */
+  readonly graph: AutomationGraph;
+  /** A run started here a moment ago, before the live list has it. */
+  readonly started: string | null;
+}) {
+  const gt = useGT();
+  const locale = useLocale();
+  const stepAction = useStepAction();
+  // "2026-12-24T11:57", in UTC: the minute it is now, which draws it again each minute.
+  const now = Date.parse(`${useNowMinute()}Z`);
+  const live = useEnvironmentQuery(
+    serverEnvironment.workflowsLive({ environmentId: props.environmentId, input: {} }),
+  ).data;
+  const runs = (live?.runs ?? []).filter(
+    (run) => run.workflow === `automation:${props.automationId}` && run.status !== "skipped",
+  );
+  const newest = runs.reduce<(typeof runs)[number] | undefined>(
+    (latest, run) => (latest === undefined || run.startedAt > latest.startedAt ? run : latest),
+    undefined,
+  );
+  const runId =
+    props.started !== null && !runs.some((run) => run.runId === props.started)
+      ? props.started
+      : (newest?.runId ?? null);
+  const detail = useEnvironmentQuery(
+    runId === null
+      ? null
+      : serverEnvironment.workflowRun({ environmentId: props.environmentId, input: { runId } }),
+  ).data;
+  if (detail === undefined || detail === null || detail.run.status === "stopped") return null;
+  const { run } = detail;
+  const going = run.endedAt === null;
+  const on = run.subject === undefined ? null : itemName(run.subject);
+  const ago = (() => {
+    const minutes = Math.max(
+      0,
+      Math.floor((now - Date.parse(run.endedAt ?? run.startedAt)) / 60_000),
+    );
+    const say = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    if (minutes < 1) return gt`just now`;
+    if (minutes < 60) return say.format(-minutes, "minute");
+    if (minutes < 24 * 60) return say.format(-Math.round(minutes / 60), "hour");
+    return say.format(-Math.round(minutes / (24 * 60)), "day");
+  })();
+  const lines = props.graph.steps.flatMap((step) => {
+    const ran = detail.steps.filter((each) => ranAs(step, each.name));
+    if (ran.length === 0) return [];
+    const touched = detail.references.find(
+      (reference) => reference.kind !== "url" && reference.steps.some((name) => ranAs(step, name)),
+    );
+    const item = touched === undefined ? on : itemName(touched);
+    const action = stepAction(step, item);
+    if (action === null) return [];
+    const status = ran.some((each) => each.status === "failed")
+      ? ("failed" as const)
+      : ran.some((each) => each.status === "running")
+        ? ("running" as const)
+        : ("done" as const);
+    const inbox = step.type === "notify" || step.type === "approval";
+    return [{ id: step.id, action, status, inbox, url: touched?.url ?? null }];
+  });
+  return (
+    <div role="status" className="flex flex-col gap-1.5 border-b px-6 py-2 text-sm">
+      <div className="flex items-center gap-2">
+        {going ? (
+          <LoaderCircleIcon aria-hidden className="size-4 shrink-0 animate-spin" />
+        ) : (
+          <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
+        )}
+        <span className="min-w-0 flex-1 font-medium">
+          {going
+            ? on === null
+              ? gt`Running…`
+              : gt`Running on ${{ item: on }}…`
+            : on === null
+              ? gt`Ran ${{ when: ago }}`
+              : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
+        </span>
+        <Link
+          to="/workflows"
+          search={{ env: props.environmentId, run: run.runId }}
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
+          <T>See the run</T>
+        </Link>
+      </div>
+      {lines.length === 0 ? null : (
+        <ul className="flex flex-col gap-1 ps-6">
+          {lines.map((line) => (
+            <li key={line.id} className="flex items-center gap-2 text-muted-foreground">
+              {line.status === "failed" ? (
+                <XIcon aria-hidden className="size-3.5 shrink-0 text-destructive-foreground" />
+              ) : line.status === "running" ? (
+                <LoaderCircleIcon aria-hidden className="size-3.5 shrink-0 animate-spin" />
+              ) : (
+                <CheckIcon aria-hidden className="size-3.5 shrink-0" />
+              )}
+              <span className="min-w-0 truncate">{line.action}</span>
+              {line.inbox ? (
+                <Link
+                  to="/inbox"
+                  search={{ env: props.environmentId }}
+                  className="shrink-0 text-xs underline underline-offset-2 hover:text-foreground"
+                >
+                  {gt`Open the inbox`}
+                </Link>
+              ) : line.url === null ? null : (
+                <a
+                  href={line.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 text-xs underline underline-offset-2 hover:text-foreground"
+                >
+                  {gt`Open`}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
