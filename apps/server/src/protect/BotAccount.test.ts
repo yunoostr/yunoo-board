@@ -221,6 +221,48 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
     assert.match(BotAccount.copyPath("p1"), /^\/var\/lib\/yunoo-bots\/work\/p1-[0-9a-f]{12}\.git$/);
   });
 
+  it.effect("runs a command as the bots' account in their folders only", () =>
+    Effect.gen(function* () {
+      const account = yield* BotAccount.BotAccount;
+      const inTheirs = yield* account.asBotsCommand({
+        command: "git",
+        args: ["status"],
+        cwd: "/var/lib/yunoo-bots/work/p1-abc.git",
+        env: { GIT_OPTIONAL_LOCKS: "0", HOME: "/home/owner", API_KEY: "kept-out" },
+      });
+      assert.deepStrictEqual(
+        Option.map(inTheirs, ({ command, cwd }) => ({ command, cwd })),
+        Option.some({ command: "sudo", cwd: "/" }),
+      );
+      assert.deepStrictEqual(
+        Option.map(inTheirs, ({ args }) => args.slice(-4)),
+        Option.some([
+          "/var/lib/yunoo-bots/work/p1-abc.git",
+          "GIT_OPTIONAL_LOCKS=0",
+          "git",
+          "status",
+        ]),
+      );
+      // Yunoo pushes nothing from there, and says what to do instead.
+      const push = yield* account.asBotsCommand({
+        command: "git",
+        args: ["-c", "core.hooksPath=/dev/null", "push", "origin", "main"],
+        cwd: "/var/lib/yunoo-bots/work/p1-abc.git",
+      });
+      assert.deepStrictEqual(
+        Option.map(push, ({ command, args }) => [command, args.at(-1)]),
+        Option.some(["/bin/sh", BotAccount.BOTS_PUSH_REFUSED]),
+      );
+      // The owner's own folders stay the owner's.
+      const inOwners = yield* account.asBotsCommand({
+        command: "git",
+        args: ["status"],
+        cwd: process.cwd(),
+      });
+      assert.isTrue(Option.isNone(inOwners));
+    }).pipe(Effect.provide(layer(true))),
+  );
+
   it.effect("knows each live session's account, and never drops a protected one early", () =>
     Effect.gen(function* () {
       const account = yield* BotAccount.BotAccount;

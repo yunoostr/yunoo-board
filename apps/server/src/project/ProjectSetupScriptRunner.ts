@@ -20,6 +20,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { inBotsHome } from "../protect/scripts.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ProjectService from "./ProjectService.ts";
@@ -54,17 +55,16 @@ export interface ProjectSetupScriptOutputLine {
 }
 
 /**
- * A thread a link below full access started does not run this project's setup
- * script: the script is the user's own code, and such a link only grants yunoo's
- * tools (see `mcp/linkOrigin.ts`).
+ * The project's setup script is the user's own code, so it doesn't run for a thread a link
+ * below full access started (see `mcp/linkOrigin.ts`), nor in the protected bots' folders.
  */
-export interface ProjectSetupScriptRunnerResultSkippedForLink {
-  readonly status: "skipped-for-link";
+export interface ProjectSetupScriptRunnerResultSkipped {
+  readonly status: "skipped";
 }
 
 export type ProjectSetupScriptRunnerResult =
   | ProjectSetupScriptRunnerResultNoScript
-  | ProjectSetupScriptRunnerResultSkippedForLink
+  | ProjectSetupScriptRunnerResultSkipped
   | ProjectSetupScriptRunnerResultStarted;
 
 export interface ProjectSetupScriptRunnerInput {
@@ -462,7 +462,8 @@ export const make = Effect.gen(function* () {
       ),
     );
     if (thread?.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin))
-      return { status: "skipped-for-link" } as const;
+      return { status: "skipped" } as const;
+    if (inBotsHome(input.worktreePath)) return { status: "skipped" } as const;
     const suppliedProject = input.project;
     const projectById =
       suppliedProject ??

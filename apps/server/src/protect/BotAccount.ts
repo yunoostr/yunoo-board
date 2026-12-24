@@ -20,11 +20,13 @@ import {
   BOT_FILE_SLOTS,
   BOT_INPUT_FD,
   BOT_LAUNCH_SCRIPT,
+  BOT_RUN_SCRIPT,
   BOT_COPY_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
   BOTS_WORK,
+  inBotsHome,
 } from "./scripts.ts";
 
 /** In the server's state folder: present while protection is on. */
@@ -128,6 +130,23 @@ export class BotAccount extends Context.Service<
       readonly branch: string;
       readonly base: string;
     }) => Effect.Effect<void, BotAccountError>;
+    /**
+     * A command for a folder the bots write in, rewritten to run as their account; none for any
+     * other folder or with protection off. Decided on the folder's real path: one the owner can't
+     * resolve, being closed to it, counts as theirs.
+     */
+    readonly asBotsCommand: (input: {
+      readonly command: string;
+      readonly args: ReadonlyArray<string>;
+      readonly cwd: string;
+      readonly env?: Readonly<Record<string, string | undefined>>;
+    }) => Effect.Effect<
+      Option.Option<{
+        readonly command: string;
+        readonly args: ReadonlyArray<string>;
+        readonly cwd: string;
+      }>
+    >;
     /** A file a bot's thread names, read as the bots' account, at most `maxBytes`. */
     readonly read: (
       threadId: string,
@@ -196,6 +215,19 @@ export const withoutCredentials = (url: string) => {
 };
 const isSha = (value: string) => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
 /** A project's copy: keyed by its id, so two projects never share one. */
+export const BOTS_PUSH_REFUSED =
+  "Yunoo doesn't push from the protected bots' copy. Ask the bot to push from its thread, signed in as itself.";
+
+/** The git command an argument list runs, past git's own options. */
+const gitSubcommand = (args: ReadonlyArray<string>) => {
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index] ?? "";
+    if (["-c", "-C", "--git-dir", "--work-tree", "--namespace"].includes(arg)) index++;
+    else if (!arg.startsWith("-")) return arg;
+  }
+  return undefined;
+};
+
 export const copyPath = (projectId: string) =>
   `${BOTS_WORK}/${projectId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 48)}-${NodeCrypto.createHash("sha256").update(projectId).digest("hex").slice(0, 12)}.git`;
 
@@ -564,6 +596,37 @@ export const make = Effect.gen(function* () {
       yield* fs.makeDirectory(path.dirname(sentFile), { recursive: true }).pipe(Effect.ignore);
       yield* fs.writeFileString(sentFile, `${tips.join("\n")}\n`).pipe(Effect.ignore);
       return copy;
+    }),
+    asBotsCommand: Effect.fn("BotAccount.asBotsCommand")(function* ({ command, args, cwd, env }) {
+      if (platform !== "linux") return Option.none();
+      const state = yield* readState.pipe(Effect.orElseSucceed(() => Option.none()));
+      if (Option.isNone(state)) return Option.none();
+      const real = yield* fs.realPath(cwd).pipe(Effect.option);
+      // Unresolvable: theirs when it lies in their folder, or the owner can't even reach it.
+      const theirs = Option.isSome(real)
+        ? inBotsHome(real.value)
+        : inBotsHome(path.resolve(cwd)) ||
+          (yield* fs.access(path.dirname(path.resolve(cwd))).pipe(
+            Effect.as(false),
+            Effect.orElseSucceed(() => true),
+          ));
+      if (!theirs) return Option.none();
+      if (command === "git" && gitSubcommand(args) === "push") {
+        return Option.some({
+          command: "/bin/sh",
+          args: ["-c", 'printf "%s\\n" "$1" >&2; exit 1', "yunoo", BOTS_PUSH_REFUSED],
+          cwd: "/",
+        });
+      }
+      // Only git's settings and the language pass, as `NAME=value` for env(1): no secret.
+      const passed = Object.entries(env ?? {}).flatMap(([name, value]) =>
+        value !== undefined && /^(GIT_\w+|LC_ALL|LANGUAGE)$/.test(name) ? [`${name}=${value}`] : [],
+      );
+      return Option.some({
+        command: "sudo",
+        args: asAccountArgs(state.value, BOT_RUN_SCRIPT, [cwd, ...passed, command, ...args]),
+        cwd: "/",
+      });
     }),
     addWorktree: Effect.fn("BotAccount.addWorktree")(function* ({ copy, path: at, branch, base }) {
       const state = yield* readState;

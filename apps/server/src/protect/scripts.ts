@@ -8,6 +8,8 @@ const BOTS_GROUP = "yunoo-work";
 export const BOTS_HOME = "/var/lib/yunoo-bots";
 /** Where the bots keep their own copies of the owner's repositories; theirs alone. */
 export const BOTS_WORK = `${BOTS_HOME}/work`;
+export const inBotsHome = (folder: string) =>
+  folder === BOTS_HOME || folder.startsWith(`${BOTS_HOME}/`);
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
 const RUNS_DIR = ".yunoo-runs";
 /**
@@ -163,6 +165,20 @@ else
   git -C "$copy" remote remove origin 2>/dev/null
 fi
 exit 0
+`;
+
+/**
+ * As the bots' account: runs `$2...` in the folder `$1`, which is theirs, without a terminal and
+ * with an empty environment but for English messages (Yunoo reads git's in English).
+ */
+export const BOT_RUN_SCRIPT = `dir="$1"
+shift
+if ( : </dev/tty ) 2>/dev/null; then
+  echo "A bot's command can't run with a terminal." >&2
+  exit 1
+fi
+cd "$dir" || exit 1
+exec env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/local/bin:/usr/bin:/bin LANGUAGE=C LC_ALL=C "$@"
 `;
 
 /**
