@@ -191,6 +191,9 @@ const answersOf = (answers: ReadonlyArray<AutomationBotAnswer>) =>
     ),
   });
 
+/** Runs of one automation with a bot step that work at once; the others wait their turn. */
+const BOT_RUNS_AT_ONCE = 3;
+
 // A sentence the bot gives stays a sentence.
 const WHY_MAX = 200;
 
@@ -870,7 +873,12 @@ export const automationDefinition = (input: {
       // A run started by hand or at a time gives its trigger; one started by an issue or a pull
       // request is that item.
       payload: Schema.Union([AutomationRunInput, Schema.Record(Schema.String, Schema.Json)]),
-      ...(whileRunning === "parallel" ? {} : { concurrency: 1 }),
+      // Many items at once never open as many bot threads: the rest wait their turn.
+      ...(whileRunning !== "parallel"
+        ? { concurrency: 1 }
+        : graph.steps.some((each) => each.type === "bot")
+          ? { concurrency: BOT_RUNS_AT_ONCE }
+          : {}),
       // An approval nobody can answer any more leaves the inbox's "For you".
       onEnd: (_payload, end) =>
         inbox

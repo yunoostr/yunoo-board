@@ -154,6 +154,59 @@ describe("AutomationRuns", () => {
     }),
   );
 
+  it.effect("pauses an automation with a bot step that starts too often, and says so", () =>
+    Effect.gen(function* () {
+      const { started, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T07:00:00.000Z");
+        const created = yield* automations.create({
+          name: "Tri",
+          graph: {
+            trigger: daily,
+            steps: [
+              { id: "sort", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Trie" }] },
+            ],
+            links: [{ from: "trigger", to: "sort" }],
+          },
+        });
+        yield* automations.publish({ id: created.id, baseVersion: null, revision: 0 });
+        yield* automations.setEnabled({ id: created.id, enabled: true });
+        yield* runs.sweep;
+        // Starts in the hour before, as a bot making what starts it again would leave.
+        const startsBefore = (day: string, count: number) =>
+          Effect.forEach(
+            Array.from({ length: count }, (_, index) => `${day}-${index}`),
+            (key) =>
+              sql`
+              INSERT INTO workflow_runs (
+                run_id, workflow, version, engine_tag, idempotency_key, title, status,
+                started_at, updated_at, ended_at
+              ) VALUES (
+                ${key}, ${Automations.workflowName(created.id)}, 1, 'tag', ${key}, 'loop',
+                'succeeded', ${`${day}T07:30:00.000Z`}, ${`${day}T07:30:00.000Z`},
+                ${`${day}T07:31:00.000Z`}
+              )
+            `,
+          );
+        yield* startsBefore("2026-12-23", 19);
+        yield* at("2026-12-23T08:00:20.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 1);
+        yield* startsBefore("2026-12-24", 20);
+        yield* at("2026-12-24T08:00:20.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(started, 1);
+        const after = yield* automations.find({ id: created.id });
+        assert.isFalse(after.enabled);
+        assert.deepStrictEqual(yield* events, [{ kind: "cancelled", count: 1 }]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("skips a missed time when told, and never runs what was missed while off", () =>
     Effect.gen(function* () {
       const { started, layer } = yield* setup();

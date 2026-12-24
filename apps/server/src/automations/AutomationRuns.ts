@@ -116,6 +116,8 @@ const READS_PER_SWEEP = 6;
 const PAGE_SIZE = 100;
 /** Pages one read goes through at most; past them, what is older is said to be missed. */
 const PAGES_AT_MOST = 10;
+/** Starts in an hour past which an automation with a bot step pauses: a bot may loop it. */
+const BOT_STARTS_PER_HOUR = 20;
 /** How long a start that fails is tried again before it is given up: a short outage loses none. */
 const RETRIES_FOR_MS = 60 * 60_000;
 /**
@@ -311,6 +313,35 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return null;
   });
 
+  const setEnabled: AutomationRuns["Service"]["setEnabled"] = Effect.fn(
+    "AutomationRuns.setEnabled",
+  )(function* (input: AutomationSetEnabledInput) {
+    const automation = yield* automations.setEnabled(input);
+    if (input.enabled) {
+      // Read at once, so what comes in from now on starts it.
+      yield* startWatching(input.id).pipe(Effect.ignore);
+      return automation;
+    }
+    // Turned on again, it reads its project anew: what came in while paused starts nothing.
+    yield* inbox.forgetWatch(input.id);
+    yield* inbox.forgetIssues(input.id);
+    // Paused, it starts nothing more: the runs waiting their turn are stopped, and say so. The
+    // one going on goes to its end.
+    const queued = yield* sql`
+      SELECT DISTINCT run_id AS "runId" FROM workflow_pool_places
+      WHERE pool = ${Automations.workflowName(input.id)} AND state = 'queued'
+    `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
+    for (const { runId } of queued) {
+      yield* workflows.cancel(runId, "The automation was paused before this run started.").pipe(
+        Effect.andThen(noted(input.id, "cancelled", "Paused before it started.")),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
+        ),
+      );
+    }
+    return automation;
+  });
+
   /** A start by a trigger, unless what goes on already says otherwise. */
   const fire = Effect.fn("AutomationRuns.fire")(function* (
     version: Automations.RunnableVersion,
@@ -323,6 +354,24 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
     `.pipe(Effect.mapError(storageFailed));
     if (started.length > 0) return;
+    // A bot can make what starts its own automation again, by tools Yunoo does not see: past
+    // this many starts in an hour, the automation pauses and says so, whatever made them.
+    if (version.graph.steps.some((each) => each.type === "bot")) {
+      const since = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { hours: 1 }));
+      const lastHour = yield* sql<{ readonly count: number }>`
+        SELECT COUNT(*) AS count FROM workflow_runs
+        WHERE workflow = ${Automations.workflowName(version.id)} AND started_at >= ${since}
+      `.pipe(Effect.mapError(storageFailed));
+      if ((lastHour[0]?.count ?? 0) >= BOT_STARTS_PER_HOUR) {
+        yield* setEnabled({ id: version.id, enabled: false }).pipe(Effect.ignore);
+        yield* noted(
+          version.id,
+          "cancelled",
+          `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. Turn it back on once you have checked.`,
+        );
+        return;
+      }
+    }
     const refused = yield* turnedDown(version.id, version.graph);
     if (refused !== null) return yield* noted(version.id, refused.kind, refused.reason);
     yield* workflows.start(
@@ -1180,32 +1229,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         );
     }),
 
-    setEnabled: Effect.fn("AutomationRuns.setEnabled")(function* (input) {
-      const automation = yield* automations.setEnabled(input);
-      if (input.enabled) {
-        // Read at once, so what comes in from now on starts it.
-        yield* startWatching(input.id).pipe(Effect.ignore);
-        return automation;
-      }
-      // Turned on again, it reads its project anew: what came in while paused starts nothing.
-      yield* inbox.forgetWatch(input.id);
-      yield* inbox.forgetIssues(input.id);
-      // Paused, it starts nothing more: the runs waiting their turn are stopped, and say so. The
-      // one going on goes to its end.
-      const queued = yield* sql`
-        SELECT DISTINCT run_id AS "runId" FROM workflow_pool_places
-        WHERE pool = ${Automations.workflowName(input.id)} AND state = 'queued'
-      `.pipe(Effect.flatMap(decodeRunRows), Effect.mapError(storageFailed));
-      for (const { runId } of queued) {
-        yield* workflows.cancel(runId, "The automation was paused before this run started.").pipe(
-          Effect.andThen(noted(input.id, "cancelled", "Paused before it started.")),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("A waiting run of a paused automation was not stopped", cause),
-          ),
-        );
-      }
-      return automation;
-    }),
+    setEnabled,
 
     publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode) {
       const automation = yield* automations.find(input);
