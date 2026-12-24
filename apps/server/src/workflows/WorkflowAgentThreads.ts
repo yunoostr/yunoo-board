@@ -371,6 +371,23 @@ const make = Effect.gen(function* () {
         reason: `Thread ${launched.threadId} started without a turn for its first message.`,
       });
     }
+    // Deleted while its thread started: the deletion stopped the threads it saw, not this one.
+    const still = yield* bots.value.get(bot.id).pipe(Effect.option);
+    if (Option.isNone(still)) {
+      yield* threads
+        .interruptThread({
+          projectId,
+          threadId: launched.threadId,
+          commandId: CommandId.make(`workflow:interrupt:${id}:deleted`),
+          reason: `${bot.name} was deleted`,
+          runId: run.id,
+          followRestart: true,
+        })
+        .pipe(Effect.ignoreCause({ log: true }));
+      return yield* new WorkflowAgentError({
+        reason: `${bot.name} was deleted, so its job stopped.`,
+      });
+    }
     yield* showIssue(input.issue, launched.threadId);
     return { threadId: launched.threadId, turnId: run.id };
   });

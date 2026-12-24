@@ -5,6 +5,7 @@ import {
   type OrchestrationV2RuntimeRequest,
   RuntimeRequestId,
   type BotDetails,
+  BotNotFoundError,
   BotId,
   EnvironmentId,
   ProjectId,
@@ -47,7 +48,7 @@ const claude: ServerProvider = {
 };
 
 /** One bot with `permissions`, and the threads launched for it. */
-const setup = (permissions: RuntimeMode) => {
+const setup = (permissions: RuntimeMode, deletedOnLaunch = false) => {
   const bot: BotDetails = {
     id: BotId.make("hugo"),
     name: "Hugo",
@@ -65,6 +66,7 @@ const setup = (permissions: RuntimeMode) => {
     folder: "/bots/hugo",
   };
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
+  const stopped: Array<string> = [];
   const layer = WorkflowAgentThreads.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -81,7 +83,13 @@ const setup = (permissions: RuntimeMode) => {
               };
             }),
         }),
-        Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          interruptThread: (input) =>
+            Effect.sync(() => {
+              stopped.push(input.threadId);
+              return { type: "interrupt_requested" } as const;
+            }),
+        }),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(PeerLinks.PeerLinks)({}),
@@ -90,14 +98,19 @@ const setup = (permissions: RuntimeMode) => {
         Layer.mock(ServerEnvironment.ServerEnvironment)({
           getEnvironmentId: Effect.succeed(EnvironmentId.make("here")),
         }),
-        Layer.mock(Bots.Bots)({ get: () => Effect.succeed(bot) }),
+        Layer.mock(Bots.Bots)({
+          get: (id) =>
+            deletedOnLaunch && launches.length > 0
+              ? Effect.fail(new BotNotFoundError({ id }))
+              : Effect.succeed(bot),
+        }),
         Layer.succeed(WorkflowForge, unavailableForge),
         ServerSettings.layerTest(),
         NodeCrypto.layer,
       ),
     ),
   );
-  return { layer, launches, bot };
+  return { layer, launches, stopped, bot };
 };
 
 const start = (key: string, runtimeMode?: RuntimeMode, project?: string) =>
@@ -203,3 +216,13 @@ it("counts a skill of the bot only when its file is opened, never when it is nam
   );
   assert.deepStrictEqual(Object.fromEntries(used), { research: 2, release: 1 });
 });
+
+it.effect("stops a bot's thread when the bot is deleted while it starts", () =>
+  Effect.gen(function* () {
+    const { layer, launches, stopped } = setup("full-access", true);
+    const refused = yield* start("a").pipe(Effect.provide(layer), Effect.flip);
+    assert.include(refused.message, "Hugo was deleted, so its job stopped.");
+    assert.lengthOf(launches, 1);
+    assert.deepStrictEqual(stopped, [launches[0]?.threadId]);
+  }),
+);
