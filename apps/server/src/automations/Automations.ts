@@ -398,7 +398,26 @@ const make = Effect.gen(function* () {
 
     find: Effect.fn("Automations.find")(function* (input) {
       yield* enabled;
-      return yield* read(input.id);
+      const automation = yield* read(input.id);
+      if (Option.isNone(forge)) return automation;
+      const graph = automation.draft.graph;
+      const named = new Set(
+        [
+          graph.trigger !== null && "project" in graph.trigger ? graph.trigger.project : undefined,
+          ...graph.steps.map((step) => ("project" in step ? step.project : undefined)),
+        ].flatMap((project) => (typeof project === "string" && project !== "" ? [project] : [])),
+      );
+      const services: Record<
+        string,
+        { readonly issues: string | null; readonly pullRequests: string | null }
+      > = {};
+      for (const project of named) {
+        const found = yield* forge.value.issues
+          .servicesOf(project)
+          .pipe(Effect.orElseSucceed(() => null));
+        if (found !== null) services[project] = found;
+      }
+      return { ...automation, services };
     }),
 
     get: Effect.fn("Automations.get")(function* (input) {
