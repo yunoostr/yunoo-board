@@ -14,6 +14,7 @@ import {
 import { assert, describe, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -23,6 +24,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
 import { runMigrations } from "../persistence/Migrations.ts";
@@ -166,6 +168,34 @@ const signed = (body: string, key = KEY) => ({
 const history = Effect.fnUntraced(function* (id: AutomationId) {
   const runs = yield* AutomationRuns.AutomationRuns;
   return (yield* runs.events({ id })).events.map(({ kind, count }) => ({ kind, count }));
+});
+
+/** A screen that waits for a call: once this returns, it listens. */
+const listen = Effect.fnUntraced(function* (id: AutomationId) {
+  const hooks = yield* AutomationHooks.AutomationHooks;
+  const ready = yield* Deferred.make<void>();
+  const screen = yield* Effect.forkChild(
+    hooks.waitForCall({ id }).pipe(
+      Stream.tap(() => Deferred.succeed(ready, undefined)),
+      Stream.runCollect,
+    ),
+  );
+  yield* Deferred.await(ready);
+  return screen;
+});
+
+const heard = Effect.fnUntraced(function* (screen: Effect.Success<ReturnType<typeof listen>>) {
+  const last = (yield* Fiber.join(screen)).at(-1);
+  if (last?.kind !== "received") return last?.kind;
+  const { signature, outcome, callId } = last;
+  return { signature, outcome, kept: callId !== undefined };
+});
+
+/** Changes the draft of a published automation, and nothing of what is published. */
+const redraft = Effect.fnUntraced(function* (id: AutomationId, trigger: Trigger) {
+  const automations = yield* Automations.Automations;
+  const { draft } = yield* automations.find({ id });
+  yield* automations.updateDraft({ id, graph: graphOn(trigger), revision: draft.revision });
 });
 
 describe("AutomationHooks", () => {
@@ -530,6 +560,132 @@ describe("AutomationHooks", () => {
         yield* TestClock.adjust("1 second");
         yield* runs.setEnabled({ id, enabled: true, held: "start" });
         assert.deepStrictEqual(started.at(-1)?.call.body, { n: 20 });
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("shows a call to every screen that waits on a draft, and keeps it as the example", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const { id } = yield* automations.create({
+          name: "Brouillon",
+          graph: graphOn({ verifySignature: true }),
+        });
+        yield* hooks.setKey({ id, key: KEY });
+        const { path } = yield* hooks.address({ id });
+        const screens = [yield* listen(id), yield* listen(id)];
+        const body = JSON.stringify({ title: "Bug", url: path, note: KEY });
+        // One call answers the wait: the one that comes with it finds nobody.
+        const sent = send(id, { body, headers: signed(body) });
+        const answers = yield* Effect.all([sent, sent], { concurrency: "unbounded" });
+        assert.sameMembers(answers, ["accepted", "disabled"]);
+        const [first, second] = yield* Effect.forEach(screens, (screen) => Fiber.join(screen));
+        assert.deepStrictEqual(first, second);
+        const [waits, received] = first ?? [];
+        assert.deepStrictEqual(waits, { kind: "waiting", until: "2026-12-24T09:02:00.000Z" });
+        if (received?.kind !== "received") return assert.fail("No call was shown.");
+        const { call, callId = "", signature, outcome } = received;
+        assert.deepStrictEqual([signature, outcome], ["verified", "shown"]);
+        const title = { title: "Bug", url: `/api/hooks/auto-${id}/[withheld]`, note: "[withheld]" };
+        assert.deepStrictEqual(call.body, title);
+        assert.deepStrictEqual(call.headers, { "content-type": "application/json" });
+        assert.lengthOf(started, 0);
+        assert.deepStrictEqual((yield* runs.examples({ id })).results, {});
+        const another = yield* Effect.flip(hooks.keepExample({ id, callId: "another" }));
+        assert.strictEqual(another._tag, "AutomationRunError");
+        yield* hooks.keepExample({ id, callId });
+        assert.deepStrictEqual((yield* runs.examples({ id })).results, { trigger: { ...call } });
+        const [row] = yield* sql<{ readonly example: string }>`
+          SELECT example_json AS example FROM automation_hooks
+        `;
+        for (const secret of [KEY, path, signed(body)["x-hub-signature-256"]]) {
+          assert.notInclude(row?.example, secret);
+        }
+        yield* runs.publish({ id, baseVersion: null, revision: 0 }, false);
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.runNow({ id }, "test");
+        assert.deepStrictEqual(
+          started.map((run) => run.call),
+          [call],
+        );
+        yield* TestClock.adjust("16 minutes");
+        assert.strictEqual(
+          (yield* Effect.flip(hooks.keepExample({ id, callId })))._tag,
+          "AutomationRunError",
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("stops listening when its screen closes, and after two minutes", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const { id } = yield* automations.create({ name: "Brouillon", graph: graphOn({}) });
+        yield* Fiber.interrupt(yield* listen(id));
+        assert.strictEqual(yield* send(id), "disabled");
+        const screen = yield* listen(id);
+        yield* TestClock.adjust("2 minutes");
+        assert.strictEqual(yield* heard(screen), "ended");
+        assert.strictEqual(yield* send(id), "disabled");
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("starts an active automation on the call a screen waits for, and no paused one", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live();
+        const active = yield* listen(id);
+        assert.strictEqual(yield* send(id), "accepted");
+        const unsigned = { signature: "notChecked", kept: true } as const;
+        assert.deepStrictEqual(yield* heard(active), { ...unsigned, outcome: "started" });
+        assert.lengthOf(started, 1);
+        const again = yield* listen(id);
+        assert.strictEqual(yield* send(id), "duplicate");
+        assert.deepStrictEqual(yield* heard(again), { ...unsigned, outcome: "duplicate" });
+        yield* runs.setEnabled({ id, enabled: false });
+        const paused = yield* listen(id);
+        assert.strictEqual(yield* send(id, { body: "{}" }), "accepted");
+        assert.deepStrictEqual(yield* heard(paused), { ...unsigned, outcome: "shown" });
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("starts by the published signature settings, and shows what the draft's say", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const open = yield* live();
+        yield* hooks.setKey({ id: open, key: KEY });
+        yield* redraft(open, { verifySignature: true });
+        const strictDraft = yield* listen(open);
+        assert.strictEqual(yield* send(open), "accepted");
+        assert.deepStrictEqual(yield* heard(strictDraft), {
+          signature: "invalid",
+          outcome: "started",
+          kept: false,
+        });
+        assert.lengthOf(started, 1);
+        const strict = yield* live({ verifySignature: true });
+        yield* redraft(strict, {});
+        const openDraft = yield* listen(strict);
+        assert.strictEqual(yield* send(strict), "rejected_signature");
+        assert.deepStrictEqual(yield* heard(openDraft), {
+          signature: "notChecked",
+          outcome: "refused",
+          kept: true,
+        });
+        assert.lengthOf(started, 1);
       }).pipe(Effect.provide(server()));
     }),
   );

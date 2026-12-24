@@ -2,7 +2,12 @@ import { type AutomationSummary, type EnvironmentId, WS_METHODS } from "@yunoo/c
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import { type EnvironmentRpcInput, runStream } from "../rpc/client.ts";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentSubscriptionAtomFamily,
+} from "./runtime.ts";
 
 /** An automation with the environment it runs on: ids are unique within one. */
 export interface EnvironmentAutomation {
@@ -73,6 +78,17 @@ export function createAutomationEnvironmentAtoms<R, E>(
     setHookKey: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:set-hook-key",
       tag: WS_METHODS.automationsSetHookKey,
+    }),
+    // Listens while its screen is open, and for one call: a new connection does not ask again.
+    waitForCall: createEnvironmentSubscriptionAtomFamily(runtime, {
+      label: "environment-data:automations:wait-for-call",
+      subscribe: (input: EnvironmentRpcInput<typeof WS_METHODS.automationsWaitForCall>) =>
+        runStream(WS_METHODS.automationsWaitForCall, input),
+      idleTtlMs: 0,
+    }),
+    keepExample: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:keep-example",
+      tag: WS_METHODS.automationsKeepExample,
     }),
     events: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:events",

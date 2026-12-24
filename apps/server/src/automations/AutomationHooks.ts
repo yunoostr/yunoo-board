@@ -1,11 +1,14 @@
 import {
-  type AutomationCall,
+  AutomationCall,
+  type AutomationCallWait,
   type AutomationGraph,
   AutomationGraphError,
   type AutomationHook,
   type AutomationHookInput,
   AutomationId,
   AutomationNotFoundError,
+  type AutomationKeepExampleInput,
+  AutomationRunError,
   type AutomationSetHookKeyInput,
   AutomationStorageError,
 } from "@yunoo/contracts";
@@ -14,6 +17,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
@@ -21,6 +25,7 @@ import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
@@ -81,15 +86,32 @@ export class AutomationHooks extends Context.Service<
       input: AutomationSetHookKeyInput,
     ) => Effect.Effect<AutomationHook, Automations.AutomationError>;
     readonly deliver: (request: HookRequest) => Effect.Effect<HookAnswer>;
+    /**
+     * Listens for one call, for as long as the stream is read and two minutes at most. It works
+     * on a draft never published; an active automation starts on the call as on any other.
+     */
+    readonly waitForCall: (
+      input: AutomationHookInput,
+    ) => Stream.Stream<AutomationCallWait, Automations.AutomationError>;
+    /** Keeps a call that a wait showed as the example its fields are inserted from. */
+    readonly keepExample: (
+      input: AutomationKeepExampleInput,
+    ) => Effect.Effect<void, Automations.AutomationError | AutomationRunError>;
   }
 >()("yunoo/automations/AutomationHooks") {}
 
+type Received = Extract<AutomationCallWait, { readonly kind: "received" }>;
 type CallTrigger = Extract<AutomationGraph["trigger"], { readonly type: "webhook" }>;
 
 /** As long as scheduled tasks remember a delivery its service names. */
 const SAME_ID_FOR = Duration.days(7);
 /** A call with no id is told by what it says: a button says the same each time, so not for long. */
 const SAME_CONTENT_FOR = Duration.minutes(2);
+const WAIT_FOR = Duration.minutes(2);
+/** How long a call a wait showed can still be kept as the example. */
+const KEEPABLE_FOR = Duration.minutes(15);
+/** An example is read each time its automation is edited or tried. */
+const EXAMPLE_AT_MOST = 256 * 1024;
 /** Deeper than any service sends; past it, reading the body could run out of stack. */
 const NESTED_AT_MOST = 100;
 
@@ -104,6 +126,7 @@ const DELIVERY_HEADERS = [
 ];
 
 const decodeJson = Schema.decodeUnknownOption(Schema.Json);
+const encodeCall = Schema.encodeEffect(Schema.fromJsonString(AutomationCall));
 const isJsonObject = Schema.is(Schema.Record(Schema.String, Schema.Json));
 
 const nestsTooDeep = (text: string) => {
@@ -181,6 +204,31 @@ const make = Effect.gen(function* () {
     return slot;
   };
 
+  /** The screens that wait for a call. The first one that comes takes them all. */
+  const waiting = new Map<AutomationId, Set<Deferred.Deferred<Received>>>();
+  /** The last call a wait showed, until it is kept as the example or too old. */
+  const shown = new Map<
+    AutomationId,
+    { readonly callId: string; readonly json: string; readonly until: number }
+  >();
+
+  const show = Effect.fnUntraced(function* (
+    id: AutomationId,
+    screens: ReadonlySet<Deferred.Deferred<Received>>,
+    received: Omit<Received, "kind" | "callId">,
+    nowMs: number,
+  ) {
+    for (const [each, { until }] of shown) if (until <= nowMs) shown.delete(each);
+    const json = yield* encodeCall(received.call).pipe(Effect.orDie);
+    const keepable = received.signature !== "invalid" && json.length <= EXAMPLE_AT_MOST;
+    const callId = yield* random.uuidV4().pipe(Effect.orDie);
+    if (keepable) {
+      shown.set(id, { callId, json, until: nowMs + Duration.toMillis(KEEPABLE_FOR) });
+    }
+    const event: Received = { kind: "received", ...received, ...(keepable ? { callId } : {}) };
+    yield* Effect.forEach(screens, (screen) => Deferred.succeed(screen, event));
+  });
+
   const newToken = random.randomBytes(32).pipe(Effect.map(Base64Url.encode), Effect.orDie);
 
   const read = Effect.fn("AutomationHooks.read")(function* (id: AutomationId) {
@@ -239,7 +287,8 @@ const make = Effect.gen(function* () {
   );
 
   const digestOf = Effect.fnUntraced(function* (parts: ReadonlyArray<string>, body: Uint8Array) {
-    const head = new TextEncoder().encode(`${JSON.stringify(parts)}\n`);
+    // None of them holds a line break: they come from a request line or a header.
+    const head = new TextEncoder().encode(`${parts.join("\n")}\n`);
     const whole = new Uint8Array(head.length + body.length);
     whole.set(head);
     whole.set(body, head.length);
@@ -279,18 +328,55 @@ const make = Effect.gen(function* () {
     const place = { at: DateTime.toEpochMillis(now) };
     const slot = take(arrivals, id, place);
     const tooMany = runs.noteCall(id, "refused", "More than 60 calls came in a minute.");
+    const badlySigned = runs.noteCall(
+      id,
+      "refused",
+      "The signature of the call is missing or wrong.",
+    );
     if (slot !== "allowed") {
       if (slot === "first_rejected") yield* tooMany;
       return "rate_limited" as const;
     }
     const version = (yield* automations.startingOn(["webhook"])).find((each) => each.id === id);
-    const trigger = version?.graph.trigger;
-    if (version === undefined || trigger?.type !== "webhook") {
-      yield* runs.noteCall(id, "refused", "A call came while the automation was off.");
-      return "disabled" as const;
+    const published = version?.graph.trigger;
+    const draft = (yield* automations.find({ id })).draft.graph.trigger;
+    const onScreen: CallTrigger = draft?.type === "webhook" ? draft : { type: "webhook" };
+    const call = callOf(
+      request,
+      DateTime.formatIso(now),
+      key === null ? [token] : [token, key],
+      [published, onScreen].flatMap((each) =>
+        each?.type === "webhook" && each.signature !== undefined
+          ? [each.signature.header.toLowerCase()]
+          : [],
+      ),
+    );
+    // Taken before anything is waited for, so one call and no other answers these screens.
+    const screens = waiting.get(id);
+    waiting.delete(id);
+    const tell = Effect.fnUntraced(function* (outcome: Received["outcome"]) {
+      if (screens === undefined) return;
+      const good = yield* signedFor(onScreen, key, request, place.at);
+      const signature =
+        onScreen.verifySignature !== true ? "notChecked" : good ? "verified" : "invalid";
+      yield* show(id, screens, { call, signature, outcome }, place.at);
+    });
+    if (version === undefined || published?.type !== "webhook") {
+      if (screens === undefined) {
+        yield* runs.noteCall(id, "refused", "A call came while the automation was off.");
+        return "disabled" as const;
+      }
+      if (yield* signedFor(onScreen, key, request, place.at)) {
+        yield* tell("shown");
+        return "accepted" as const;
+      }
+      yield* tell("refused");
+      yield* badlySigned;
+      return "rejected_signature" as const;
     }
-    if (!(yield* signedFor(trigger, key, request, place.at))) {
-      yield* runs.noteCall(id, "refused", "The signature of the call is missing or wrong.");
+    if (!(yield* signedFor(published, key, request, place.at))) {
+      yield* tell("refused");
+      yield* badlySigned;
       return "rejected_signature" as const;
     }
     const window = arrivals.get(id);
@@ -303,16 +389,11 @@ const make = Effect.gen(function* () {
     const good = take(accepted, id, place);
     if (good !== "allowed") {
       if (good === "first_rejected") yield* tooMany;
+      yield* tell("refused");
       return "rate_limited" as const;
     }
-    const call = callOf(
-      request,
-      DateTime.formatIso(now),
-      key === null ? [token] : [token, key],
-      trigger.signature === undefined ? [] : [trigger.signature.header.toLowerCase()],
-    );
     const same =
-      trigger.ignoreDuplicates === false
+      published.ignoreDuplicates === false
         ? { callKey: null, sameFor: SAME_CONTENT_FOR }
         : yield* sameness(request, call.body);
     const outcome = yield* runs
@@ -327,6 +408,7 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
+    yield* tell(outcome === "paused" || outcome === "gone" ? "refused" : outcome);
     switch (outcome) {
       case "started":
       case "held":
@@ -381,6 +463,50 @@ const make = Effect.gen(function* () {
         UPDATE automation_hooks SET signing_key = ${input.key} WHERE automation_id = ${input.id}
       `.pipe(Effect.mapError(writeFailed));
       return yield* read(input.id);
+    }),
+
+    waitForCall: (input) =>
+      Stream.unwrap(
+        Effect.gen(function* () {
+          yield* address(input);
+          const heard = yield* Deferred.make<Received>();
+          yield* Effect.acquireRelease(
+            Effect.sync(() => {
+              waiting.set(input.id, (waiting.get(input.id) ?? new Set()).add(heard));
+            }),
+            () =>
+              Effect.sync(() => {
+                const screens = waiting.get(input.id);
+                screens?.delete(heard);
+                if (screens?.size === 0) waiting.delete(input.id);
+              }),
+          );
+          const until = DateTime.formatIso(DateTime.addDuration(yield* DateTime.now, WAIT_FOR));
+          const waits: AutomationCallWait = { kind: "waiting", until };
+          return Stream.concat(
+            Stream.succeed(waits),
+            Stream.fromEffect(
+              Deferred.await(heard).pipe(
+                Effect.timeoutOption(WAIT_FOR),
+                Effect.map(Option.getOrElse((): AutomationCallWait => ({ kind: "ended" }))),
+              ),
+            ),
+          );
+        }),
+      ),
+
+    keepExample: Effect.fn("AutomationHooks.keepExample")(function* (input) {
+      yield* automations.find(input);
+      const last = shown.get(input.id);
+      const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+      if (last === undefined || last.callId !== input.callId || last.until <= nowMs) {
+        return yield* new AutomationRunError({
+          problem: "This call is no longer at hand. Wait for another one to keep it.",
+        });
+      }
+      yield* sql`
+        UPDATE automation_hooks SET example_json = ${last.json} WHERE automation_id = ${input.id}
+      `.pipe(Effect.mapError(writeFailed));
     }),
 
     deliver: Effect.fn("AutomationHooks.deliver")(

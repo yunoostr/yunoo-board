@@ -468,7 +468,9 @@ import {
   AutomationTryResult,
   AutomationExamplesInput,
   AutomationExamples,
+  AutomationCallWait,
   AutomationEventsInput,
+  AutomationKeepExampleInput,
   AutomationEventsResult,
   AutomationHook,
   AutomationHookInput,
@@ -807,6 +809,8 @@ export const WS_METHODS = {
   automationsRotateHook: "automations.rotateHook",
   automationsSetHookKey: "automations.setHookKey",
   automationsEvents: "automations.events",
+  automationsWaitForCall: "automations.waitForCall",
+  automationsKeepExample: "automations.keepExample",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2893,6 +2897,23 @@ const WsAutomationsSetHookKeyRpc = Rpc.make(WS_METHODS.automationsSetHookKey, {
   error: AutomationRpcError,
 });
 
+/**
+ * Listens for one call for two minutes, on a draft too. It is not taken up again after the
+ * connection drops: whoever waits asks again.
+ */
+const WsAutomationsWaitForCallRpc = Rpc.make(WS_METHODS.automationsWaitForCall, {
+  payload: AutomationHookInput,
+  success: AutomationCallWait,
+  error: AutomationRpcError,
+  stream: true,
+});
+
+/** Keeps a call just received as the example whose fields later steps insert. */
+const WsAutomationsKeepExampleRpc = Rpc.make(WS_METHODS.automationsKeepExample, {
+  payload: AutomationKeepExampleInput,
+  error: AutomationRpcError,
+});
+
 const WsAutomationsEventsRpc = Rpc.make(WS_METHODS.automationsEvents, {
   payload: AutomationEventsInput,
   success: AutomationEventsResult,
@@ -3482,6 +3503,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsRotateHookRpc,
   WsAutomationsSetHookKeyRpc,
   WsAutomationsEventsRpc,
+  WsAutomationsWaitForCallRpc,
+  WsAutomationsKeepExampleRpc,
   WsScheduledTasksSubscribeRpc,
   WsBotsListRpc,
   WsBotsGetRpc,

@@ -1208,6 +1208,41 @@ export type AutomationHook = typeof AutomationHook.Type;
 export const AutomationHookInput = Schema.Struct({ id: AutomationId });
 export type AutomationHookInput = typeof AutomationHookInput.Type;
 
+/** What waiting for one call says: that it waits, then the call, or that none came. */
+export const AutomationCallWait = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("waiting"), until: IsoDateTime }),
+  Schema.Struct({
+    kind: Schema.Literal("received"),
+    call: AutomationCall,
+    /** By the draft's settings: those on the screen that waits. */
+    signature: Schema.Literals(["verified", "invalid", "notChecked"]),
+    /**
+     * What the call did. An active automation runs its published version on it as on any other;
+     * `shown` is a call to one that is not active, which starts nothing.
+     */
+    outcome: Schema.Literals([
+      "started",
+      "shown",
+      "held",
+      "skipped",
+      "duplicate",
+      "refused",
+      "queueFull",
+      "failed",
+    ]),
+    /** Names the call to `automations.keepExample`. Absent for one that cannot be kept. */
+    callId: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  Schema.Struct({ kind: Schema.Literal("ended") }),
+]);
+export type AutomationCallWait = typeof AutomationCallWait.Type;
+
+export const AutomationKeepExampleInput = Schema.Struct({
+  id: AutomationId,
+  callId: TrimmedNonEmptyString,
+});
+export type AutomationKeepExampleInput = typeof AutomationKeepExampleInput.Type;
+
 export const AutomationSetHookKeyInput = Schema.Struct({
   id: AutomationId,
   /** Null takes it away, refused while the published version checks signatures. */

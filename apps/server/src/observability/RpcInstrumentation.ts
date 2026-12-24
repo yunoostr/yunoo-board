@@ -141,6 +141,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.automationsRotateHook]: "automations",
   [WS_METHODS.automationsSetHookKey]: "automations",
   [WS_METHODS.automationsEvents]: "automations",
+  [WS_METHODS.automationsWaitForCall]: "automations",
+  [WS_METHODS.automationsKeepExample]: "automations",
   [WS_METHODS.scheduledTasksSubscribe]: "scheduledTasks",
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",

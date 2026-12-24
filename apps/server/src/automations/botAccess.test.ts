@@ -38,6 +38,8 @@ const CHANGES = [
   WS_METHODS.automationsHook,
   WS_METHODS.automationsRotateHook,
   WS_METHODS.automationsSetHookKey,
+  WS_METHODS.automationsWaitForCall,
+  WS_METHODS.automationsKeepExample,
 ];
 
 const bearer = (token: string) =>
