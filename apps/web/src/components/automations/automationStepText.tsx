@@ -1,0 +1,271 @@
+import {
+  type Automation,
+  type AutomationStep,
+  type AutomationTrigger,
+  type AutomationValue,
+  isAutomationTextPart,
+} from "@yunoo/contracts";
+import { useGT, useLocale } from "gt-react";
+import {
+  ClockIcon,
+  CodeIcon,
+  HourglassIcon,
+  InboxIcon,
+  PlayIcon,
+  RepeatIcon,
+  SplitIcon,
+  UserCheckIcon,
+  WorkflowIcon,
+} from "lucide-react";
+import type { ElementType } from "react";
+
+import { useProjects } from "~/state/entities";
+import { issueTrackerPresentation, IssueGlyph } from "../issue/issuePresentation";
+import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+
+/** What a card shows: its name, one line of what it does, and its logo or icon. */
+export interface StepText {
+  readonly name: string;
+  readonly line: string;
+  readonly Icon: ElementType<{ className?: string }>;
+  /** A service's logo, drawn in the text's colour; a plain icon is muted. */
+  readonly logo: boolean;
+}
+
+/** A setting as one line: its text, with what an earlier step gives in brackets. */
+const valueText = (value: AutomationValue | undefined) =>
+  (value ?? [])
+    .map((part) => (isAutomationTextPart(part) ? part.text : `[${part.ref.path.join(".")}]`))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** The hour as people say it: "9 h", "9:30" in French; "9 AM" in English. */
+function useClockTime() {
+  const locale = useLocale();
+  return (time: string) => {
+    const [hours = "0", minutes = "0"] = time.split(":");
+    const at = new Date(2000, 0, 3, Number(hours), Number(minutes));
+    return new Intl.DateTimeFormat(locale, {
+      hour: "numeric",
+      ...(at.getMinutes() === 0 ? {} : { minute: "2-digit" }),
+    })
+      .formatToParts(at)
+      .map((part) => (part.type === "hour" ? String(Number(part.value)) : part.value))
+      .join("");
+  };
+}
+
+/** The names, the lines and the logos of an automation's trigger and steps. */
+export function useStepText(automation: Pick<Automation, "services"> | null) {
+  const gt = useGT();
+  const locale = useLocale();
+  const clock = useClockTime();
+  const projects = useProjects();
+  const projectName = (project: string | undefined) =>
+    projects.find((each) => each.id === project)?.title ?? project ?? "";
+  const service = (project: string | undefined, kind: "issues" | "pullRequests") => {
+    const found = project === undefined ? undefined : automation?.services?.[project]?.[kind];
+    return found === undefined || found === null ? null : issueTrackerPresentation(found);
+  };
+  const where = (project: string | undefined, kind: "issues" | "pullRequests") => {
+    const presentation = service(project, kind);
+    const name = projectName(project);
+    return presentation === null
+      ? name
+      : name === ""
+        ? presentation.providerName
+        : `${presentation.providerName}, ${name}`;
+  };
+  const weekday = (day: number) =>
+    new Intl.DateTimeFormat(locale, { weekday: "long" }).format(new Date(2000, 0, 2 + day));
+  const list = (names: ReadonlyArray<string>) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+  const plain = (Icon: StepText["Icon"]) => ({ Icon, logo: false });
+  // "1 heure", "2 heures": the locale's own words and plural for a length of time.
+  const duration = (amount: number, unit: string) =>
+    new Intl.NumberFormat(locale, {
+      style: "unit",
+      unit: unit === "minutes" ? "minute" : unit === "days" ? "day" : "hour",
+      unitDisplay: "long",
+    }).format(amount);
+  const logoOf = (
+    project: string | undefined,
+    kind: "issues" | "pullRequests",
+    fallback: StepText["Icon"],
+  ) => {
+    const presentation = service(project, kind);
+    return presentation === null ? plain(fallback) : { Icon: presentation.Icon, logo: true };
+  };
+
+  const trigger = (value: AutomationTrigger | null): StepText => {
+    if (value === null) {
+      return {
+        name: gt`Choose what starts it`,
+        line: gt`Nothing starts it yet`,
+        ...plain(PlayIcon),
+      };
+    }
+    switch (value.type) {
+      case "manual":
+        return { name: gt`When I start it`, line: gt`By hand`, ...plain(PlayIcon) };
+      case "time": {
+        const days = value.weekdays ?? [];
+        const at = clock(value.time ?? "09:00");
+        const zone = (value.timeZone ?? "").split("/").at(-1)?.replaceAll("_", " ") ?? "";
+        return {
+          name:
+            days.length === 0 || days.length === 7
+              ? gt`Every day at ${{ time: at }}`
+              : gt`Every ${{ days: list(days.map(weekday)) }} at ${{ time: at }}`,
+          line: zone === "" ? gt`This computer's time` : gt`${{ zone }} time`,
+          ...plain(ClockIcon),
+        };
+      }
+      case "interval":
+        return {
+          name: gt`Every ${{ duration: duration(value.everyMinutes ?? 60, "minutes") }}`,
+          line: gt`Over and over`,
+          ...plain(RepeatIcon),
+        };
+      case "issueOpened":
+        return {
+          name: gt`A new issue`,
+          line: where(value.project, "issues"),
+          ...logoOf(value.project, "issues", IssueGlyph.issue),
+        };
+      case "issueChanged": {
+        const to = value.to ?? "…";
+        return {
+          name:
+            value.change === "label"
+              ? gt`An issue gets the label ${{ to }}`
+              : value.change === "assignee"
+                ? gt`An issue is assigned to ${{ to }}`
+                : gt`An issue moves to ${{ to }}`,
+          line: where(value.project, "issues"),
+          ...logoOf(value.project, "issues", IssueGlyph.issue),
+        };
+      }
+      case "pullRequestOpened":
+        return {
+          name: gt`A new pull request`,
+          line: where(value.project, "pullRequests"),
+          ...logoOf(value.project, "pullRequests", PullRequestGlyph.pullRequest),
+        };
+      default:
+        return {
+          name: gt`A trigger of a newer version`,
+          line: gt`Update Yunoo to change it`,
+          ...plain(WorkflowIcon),
+        };
+    }
+  };
+
+  const named = (step: AutomationStep, fallback: string) =>
+    step.title.trim() === "" ? fallback : step.title;
+
+  const step = (value: AutomationStep): StepText => {
+    switch (value.type) {
+      case "notify":
+        return {
+          name: named(value, gt`Notify me`),
+          line: valueText(value.message) || gt`In your inbox`,
+          ...plain(InboxIcon),
+        };
+      case "approval":
+        return {
+          name: named(value, gt`Ask for my approval`),
+          line: valueText(value.question) || gt`In your inbox`,
+          ...plain(UserCheckIcon),
+        };
+      case "condition":
+        return {
+          name: named(value, gt`Two paths`),
+          line:
+            value.rules.length <= 1 ? gt`By a rule` : gt`By ${{ count: value.rules.length }} rules`,
+          ...plain(SplitIcon),
+        };
+      case "wait": {
+        const amount = value.duration?.amount ?? 1;
+        const unit = value.duration?.unit ?? "hours";
+        return {
+          name: named(value, gt`Wait ${{ duration: duration(amount, unit) }}`),
+          line: gt`Then goes on`,
+          ...plain(HourglassIcon),
+        };
+      }
+      case "workflow":
+        return {
+          name: named(value, gt`Run a workflow`),
+          line: value.workflow ?? "",
+          ...plain(CodeIcon),
+        };
+      case "issue": {
+        const fallback = {
+          read: gt`Read the issue`,
+          comment: gt`Comment on the issue`,
+          setState: gt`Move the issue to ${{ state: value.state ?? "…" }}`,
+          setPriority: gt`Set the issue's priority`,
+          replaceLabels: gt`Set the issue's labels`,
+          replaceAssignees: gt`Assign the issue`,
+          create: gt`File an issue`,
+        }[value.action ?? "read"];
+        // Named, its line says what it does there: "Linear, comments on the issue".
+        const does = {
+          read: gt`reads the issue`,
+          comment: gt`comments on the issue`,
+          setState: gt`moves it to ${{ state: value.state ?? "…" }}`,
+          setPriority: gt`sets its priority`,
+          replaceLabels: gt`sets its labels`,
+          replaceAssignees: gt`assigns it`,
+          create: gt`files an issue`,
+        }[value.action ?? "read"];
+        const at = service(value.project, "issues")?.providerName;
+        return {
+          name: named(value, fallback ?? gt`Act on an issue`),
+          line:
+            value.title.trim() === "" || does === undefined
+              ? where(value.project, "issues")
+              : at === undefined
+                ? does
+                : `${at}, ${does}`,
+          ...logoOf(value.project, "issues", IssueGlyph.issue),
+        };
+      }
+      case "pullRequest": {
+        const fallback = {
+          read: gt`Read the pull request`,
+          comment: gt`Comment on the pull request`,
+          label: gt`Label the pull request`,
+          merge: gt`Merge the pull request`,
+        }[value.action ?? "read"];
+        const does = {
+          read: gt`reads the pull request`,
+          comment: gt`comments on the pull request`,
+          label: gt`labels it`,
+          merge: gt`merges it`,
+        }[value.action ?? "read"];
+        const at = service(value.project, "pullRequests")?.providerName;
+        return {
+          name: named(value, fallback ?? gt`Act on a pull request`),
+          line:
+            value.title.trim() === "" || does === undefined
+              ? where(value.project, "pullRequests")
+              : at === undefined
+                ? does
+                : `${at}, ${does}`,
+          ...logoOf(value.project, "pullRequests", PullRequestGlyph.pullRequest),
+        };
+      }
+      default:
+        return {
+          name: named(value, gt`A step of a newer version`),
+          line: gt`Update Yunoo to change it`,
+          ...plain(WorkflowIcon),
+        };
+    }
+  };
+
+  return { trigger, step };
+}

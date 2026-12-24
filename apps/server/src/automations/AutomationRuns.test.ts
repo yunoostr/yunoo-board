@@ -924,6 +924,43 @@ describe("an issue that changes", () => {
     }),
   );
 
+  it.effect("drops a start waiting to be tried again once a new version no longer matches it", () =>
+    Effect.gen(function* () {
+      const { started, failing, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(
+          moved("1", "2026-12-20T00:00:00.000Z", "2026-12-20T00:00:00.000Z", "Backlog"),
+        );
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues[0] = moved("1", "2026-12-20T00:00:00.000Z", "2026-12-23T09:01:10.000Z");
+        failing.starts = 1;
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 0);
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 1);
+        // Published again, it now waits for Todo: the issue in triage starts nothing.
+        const current = yield* automations.get({ id });
+        yield* automations.updateDraft({
+          id,
+          revision: current.draft.revision,
+          graph: { ...current.draft.graph, trigger: changedTo("Todo") },
+        });
+        const draft = yield* automations.get({ id });
+        yield* automations.publish({
+          id,
+          baseVersion: draft.publishedVersion,
+          revision: draft.draft.revision,
+        });
+        yield* sweepFor("2026-12-23T09:03:00.000Z", 1);
+        assert.lengthOf(started, 0);
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("gives up a start only after an hour of failing, and says so", () =>
     Effect.gen(function* () {
       const { started, failing, tracker, layer } = yield* setup();

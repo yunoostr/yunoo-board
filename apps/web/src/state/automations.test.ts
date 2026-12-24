@@ -23,11 +23,11 @@ const stopped = {
   detail: null,
 };
 
-it("counts only what is fixed on the page, and nothing paused", () => {
+it("counts only what the inbox does not, and nothing paused", () => {
   expect(needsOwner(entry({ lastRun: stopped }))).toBe(true);
-  expect(needsOwner(entry({ problem: "disconnected" }))).toBe(true);
-  expect(needsOwner(entry({ problem: "missingLabel" }))).toBe(true);
-  // A service that does not answer comes back by itself; a paused one waits on nobody.
+  // The inbox has an item for each of these: the dot does not count them a second time.
+  expect(needsOwner(entry({ problem: "disconnected" }))).toBe(false);
+  expect(needsOwner(entry({ problem: "missingLabel" }))).toBe(false);
   expect(needsOwner(entry({ problem: "unavailable" }))).toBe(false);
   expect(needsOwner(entry({ watching: false }))).toBe(false);
   expect(needsOwner(entry({ enabled: false, lastRun: stopped }))).toBe(false);

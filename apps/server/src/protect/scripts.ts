@@ -1,0 +1,242 @@
+// The shell scripts protection runs, as root and as the bots' account. No imports: the Linux
+// trial (scripts/protect-trial) writes them out with plain node.
+
+/** The account bots run under, and the group it shares projects through. */
+export const BOTS_ACCOUNT = "yunoo-bots";
+const BOTS_GROUP = "yunoo-work";
+/** Where the bots' account keeps its files; kept when protection goes off, so nothing is lost. */
+export const BOTS_HOME = "/var/lib/yunoo-bots";
+/** Under the bots' home: each run's files, such as settings that hold secrets. */
+const RUNS_DIR = ".yunoo-runs";
+/**
+ * Ends an argument the launch script turns into a file of the bots' account, as
+ * `<BOT_FILE_ARG><run>:<slot>`: the run's random name keeps a user's own argument from matching.
+ */
+export const BOT_FILE_ARG = "@yunoo-bot-file:";
+export const BOT_FILE_SLOTS = 3;
+/**
+ * The descriptor the server writes the agent's variables and file values to, as `yunoo_env_NAME=`
+ * and `yunoo_file_N=` shell assignments: sudo writes down its arguments and the variables it
+ * passes, never what a descriptor carries. `sudo -C` keeps it open.
+ */
+export const BOT_INPUT_FD = 5;
+
+/**
+ * As the bots' account, from sudo: `$1` the run, `$2` systemd or plain, `$3` the PATH, `$4` the
+ * variables the agent gets, valued on BOT_INPUT_FD; no terminal, no other variable. A systemd run
+ * is a scope a stop empties; a plain one marks each process with the run's name.
+ */
+export const BOT_LAUNCH_SCRIPT = `umask 002
+run="$1"
+mode="$2"
+PATH="$3"
+names="$4"
+shift 4
+if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
+  eval "$(cat <&${BOT_INPUT_FD})"
+  exec ${BOT_INPUT_FD}<&-
+fi
+if ( : </dev/tty ) 2>/dev/null; then
+  echo "A bot's agent can't start with a terminal." >&2
+  exit 1
+fi
+files="$HOME/${RUNS_DIR}/$run"
+mark="${BOT_FILE_ARG}$run:"
+count=$#
+for arg do
+  shift
+  case "$arg" in
+    *"$mark"[1-${BOT_FILE_SLOTS}])
+      slot=\${arg##*"$mark"}
+      eval "value=\\\${yunoo_file_$slot-}"
+      (umask 077 && mkdir -p "$files" && printf '%s' "$value" >"$files/$slot") || exit 1
+      arg="\${arg%"$mark$slot"}$files/$slot"
+      ;;
+  esac
+  set -- "$@" "$arg"
+done
+shell=/bin/sh
+[ -x /bin/bash ] && shell=/bin/bash
+set -- "$@" "HOME=$HOME" "USER=$(id -un)" "LOGNAME=$(id -un)" "SHELL=$shell" "PATH=$PATH" "YUNOO_BOT_RUN=$run"
+for name in $names; do
+  case "$name" in '' | [0-9]* | *[!A-Za-z0-9_]*) continue ;; esac
+  eval "isset=\\\${yunoo_env_$name+x}"
+  [ -n "$isset" ] && eval "set -- \\"\\$@\\" \\"$name=\\\${yunoo_env_$name}\\""
+done
+if [ "$mode" = systemd ]; then
+  set -- "$@" "XDG_RUNTIME_DIR=/run/user/$(id -u)" systemd-run --user --scope --quiet --collect \\
+    --property=TimeoutStopSec=10s --unit="$run" --
+fi
+while [ "$count" -gt 0 ]; do
+  arg="$1"
+  shift
+  set -- "$@" "$arg"
+  count=$((count - 1))
+done
+exec env -i "$@"
+`;
+
+/**
+ * As the bots' account: kills the runs whose name starts with `$1` (scopes, then marked
+ * processes) and deletes their files, and those of any run older than a minute with no process
+ * left, whichever server started it.
+ */
+export const BOT_STOP_SCRIPT = `run="$1"
+case "$run" in '' | */* | .*) exit 2 ;; esac
+if [ "$2" = systemd ]; then
+  XDG_RUNTIME_DIR="/run/user/$(id -u)"; export XDG_RUNTIME_DIR
+  systemctl --user kill --signal=SIGKILL -- "$run*" 2>/dev/null
+  systemctl --user stop -- "$run*" 2>/dev/null
+fi
+for dir in /proc/[0-9]*; do
+  if { tr "\\000" "\\n" <"$dir/environ"; } 2>/dev/null | grep -q "^YUNOO_BOT_RUN=$run"; then
+    kill -KILL "\${dir#/proc/}" 2>/dev/null
+  fi
+done
+rm -rf "$HOME/${RUNS_DIR}/$run"*
+live() {
+  for dir in /proc/[0-9]*; do
+    { tr "\\000" "\\n" <"$dir/environ"; } 2>/dev/null | grep -qx "YUNOO_BOT_RUN=$1" && return 0
+  done
+  return 1
+}
+find "$HOME/${RUNS_DIR}" -mindepth 1 -maxdepth 1 -type d -mmin +1 2>/dev/null | while read -r left; do
+  live "\${left##*/}" || rm -rf "$left"
+done
+exit 0
+`;
+
+const SUDO_RULE = "/etc/sudoers.d/yunoo-protect";
+/** Whose bots' files the kept home holds; outside the home, which the bots' account controls. */
+const HOME_OWNER = `${BOTS_HOME}.owner`;
+/** Sign-ins the bots' account may hold, removed when protection goes off. */
+const SIGN_INS = [
+  ".claude/.credentials.json",
+  ".codex/auth.json",
+  ".config/gh/hosts.yml",
+  ".git-credentials",
+];
+
+/**
+ * As root, `$1` on or off, `$2` the owner, `$3` `delete` to erase the bots' files on off. A failure
+ * undoes only this run's steps; on prints `systemd=yes|no`. Off prints `kept=<file>` for each
+ * sign-in it could not remove. Never touches the owner's files.
+ */
+export const ROOT_SCRIPT = `set -u
+action="$1"
+owner="$2"
+erase="\${3-}"
+account=${BOTS_ACCOUNT}
+group=${BOTS_GROUP}
+home=${BOTS_HOME}
+homeowner=${HOME_OWNER}
+rule=${SUDO_RULE}
+done=""
+kept=""
+tmp=""
+trap 'rm -f "$tmp"' EXIT
+undo() {
+  for step in $done; do
+    case "$step" in
+      linger) loginctl disable-linger "$account" 2>/dev/null ;;
+      rule) if [ -n "$kept" ]; then mv -f "$kept" "$rule"; else rm -f "$rule"; fi ;;
+      marker) rm -f "$homeowner" ;;
+      user) userdel "$account" 2>/dev/null ;;
+      home) rm -rf "$home" ;;
+      group) groupdel "$group" 2>/dev/null ;;
+    esac
+  done
+}
+fail() {
+  echo "$1" >&2
+  undo
+  exit 1
+}
+[ "$(id -u)" = 0 ] || fail "This needs administrator rights."
+if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
+  fail "There is no account named $owner. Name the account Yunoo runs under, as id -un prints it there."
+fi
+command -v flock >/dev/null 2>&1 || fail "This needs flock (from util-linux): install it, then try again."
+( : 9>/run/yunoo-protect.lock ) 2>/dev/null || fail "Could not open /run/yunoo-protect.lock to change protection."
+exec 9>/run/yunoo-protect.lock
+flock -n 9 || fail "Protection is changing from another command: try again when it ends."
+wanted=$(printf '%s\\n' "Defaults>$account !requiretty, !use_pty, closefrom_override" "$owner ALL=($account) NOPASSWD: ALL")
+same=no
+if [ -e "$rule" ]; then
+  other=$(sed -n 's/^\\([^ ]*\\) ALL=.*/\\1/p' "$rule" | head -n 1)
+  if [ "$other" != "$owner" ]; then
+    fail "Protection is on for \${other:-another account} on this machine. Turn it off first: as that account, or with sudo yunoo protect --off --user \${other:-<account>}."
+  fi
+  [ "$(cat "$rule")" = "$wanted" ] && same=yes
+fi
+if [ "$action" = off ]; then
+  if id -u "$account" >/dev/null 2>&1; then
+    pkill -KILL -u "$account" 2>/dev/null
+    # As the account, so a link it made can't point a deletion elsewhere.
+    for file in ${SIGN_INS.join(" ")}; do
+      runuser -u "$account" -- rm -f -- "$home/$file" 2>/dev/null
+      runuser -u "$account" -- test -e "$home/$file" 2>/dev/null && echo "kept=$home/$file"
+    done
+    runuser -u "$account" -- rm -rf -- "$home/.yunoo-runs" 2>/dev/null
+    if command -v loginctl >/dev/null 2>&1; then
+      loginctl disable-linger "$account" 2>/dev/null
+      loginctl terminate-user "$account" 2>/dev/null
+    fi
+    userdel "$account" || fail "Could not remove the account $account."
+  fi
+  rm -f "$rule"
+  if getent group "$group" >/dev/null 2>&1; then groupdel "$group" 2>/dev/null; fi
+  if [ "$erase" = delete ]; then rm -rf "$home" "$homeowner"; fi
+  exit 0
+fi
+# The files kept from one owner's bots never go to another owner's.
+if [ -e "$home" ] && ! id -u "$account" >/dev/null 2>&1; then
+  previous=$(cat "$homeowner" 2>/dev/null || true)
+  if [ "$previous" != "$owner" ]; then
+    fail "$home holds the files kept from \${previous:-another account}'s bots. Erase them with sudo yunoo protect --off --delete --user \${previous:-<account>}, or move them away, then try again."
+  fi
+fi
+if ! getent group "$group" >/dev/null 2>&1; then
+  groupadd --system "$group" || fail "Could not create the group $group."
+  done="group $done"
+fi
+if ! id -u "$account" >/dev/null 2>&1; then
+  if [ ! -d "$home" ]; then
+    mkdir -p "$home" || fail "Could not create $home."
+    done="home $done"
+  fi
+  nologin=$(command -v nologin || echo /usr/sbin/nologin)
+  useradd --system --gid "$group" --home-dir "$home" --no-create-home --shell "$nologin" "$account" \\
+    || fail "Could not create the account $account."
+  done="user $done"
+  # A home kept from an earlier activation goes to the new account.
+  chown -R "$account:$group" "$home" && chmod 700 "$home" || fail "Could not give $home to $account."
+fi
+if [ ! -e "$homeowner" ]; then
+  printf '%s\\n' "$owner" >"$homeowner" || fail "Could not note whose bots $home serves."
+  done="marker $done"
+fi
+if [ "$same" = no ]; then
+  # A rule from an earlier Yunoo comes back if this one can't go in.
+  if [ -e "$rule" ]; then
+    kept=$(mktemp) && cp -p "$rule" "$kept" || fail "Could not keep the current sudo rule."
+  fi
+  tmp=$(mktemp) || fail "Could not write the sudo rule."
+  printf '%s\\n' "$wanted" >"$tmp"
+  visudo -cf "$tmp" >/dev/null || fail "The sudo rule did not pass visudo."
+  install -m 0440 -o root -g root "$tmp" "$rule" || fail "Could not install the sudo rule."
+  done="rule $done"
+fi
+systemd=no
+if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
+  if [ ! -e "/var/lib/systemd/linger/$account" ]; then
+    loginctl enable-linger "$account" || fail "Could not start a systemd manager for $account."
+    done="linger $done"
+  fi
+  # Lingering starts the manager in the background: the first bot must not wait for it.
+  systemctl start "user@$(id -u "$account").service" 2>/dev/null
+  systemd=yes
+fi
+[ -z "$kept" ] || rm -f "$kept"
+echo "systemd=$systemd"
+`;

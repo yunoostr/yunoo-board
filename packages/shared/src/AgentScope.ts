@@ -60,6 +60,11 @@ export interface AgentScopeCommand {
   readonly unit?: string | undefined;
   /** The POSIX shell that runs the launch script; hosts without /bin/sh resolve another. */
   readonly shell?: string | undefined;
+  /**
+   * Set when the command starts the agent under the bots' account (protection on): the variables
+   * it gets, which the spawn writes on the launch's input descriptor.
+   */
+  readonly bot?: { readonly env: Readonly<Record<string, string>> } | undefined;
 }
 
 export const AgentScope = Context.Reference<AgentScopeShape>("@yunoo/shared/AgentScope", {

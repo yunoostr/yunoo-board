@@ -396,6 +396,7 @@ export const layerFromProjectStore: Layer.Layer<
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
           ...(bot === undefined ? {} : { bot }),
+          ...(botId === undefined ? {} : { botThread: true as const }),
         });
       }),
     });

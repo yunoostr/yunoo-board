@@ -1,5 +1,6 @@
 import { doctorCommand } from "./cli/doctor.ts";
 import { policyCommand } from "./cli/policy.ts";
+import { protectCommand } from "./cli/protect.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -84,6 +85,7 @@ export const makeCli = () =>
       traceCommand,
       doctorCommand,
       policyCommand,
+      protectCommand,
       triageCommand,
     ]),
   );
