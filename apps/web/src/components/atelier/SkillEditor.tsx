@@ -15,7 +15,7 @@ import {
   SkillDraftThreadError,
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
-import { part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
 import { CodeIcon, EyeIcon, FileTextIcon, FolderIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -45,6 +45,7 @@ import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { Textarea } from "../ui/textarea";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { formatBytes } from "./skillPresentation";
 import { SimpleThread, SKILL_CHAT_FORM } from "./SimpleThread";
 
 const isThreadError = Schema.is(SkillDraftThreadError);
@@ -473,6 +474,7 @@ function useBotDraft(
   bot: Bot | undefined,
 ) {
   const gt = useGT();
+  const locale = useLocale();
   const m = useMessages();
   const [session, setSession] = useState(withBot?.draft ?? null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -654,7 +656,7 @@ function useBotDraft(
             <li key={file.path} className="flex items-center gap-3">
               <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.path}</span>
               <span className="shrink-0 text-xs text-muted-foreground">
-                {gt`${{ size: Math.ceil(file.size / 1024) }} KB`}
+                {formatBytes(file.size, locale)}
               </span>
               <Button
                 size="sm"

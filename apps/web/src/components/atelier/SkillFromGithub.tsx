@@ -28,7 +28,8 @@ import {
 } from "../ui/dialog";
 import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { BotsStep } from "./SkillEditor";
-import { ConfirmRevert, formatBytes } from "./SkillVersions";
+import { formatBytes } from "./skillPresentation";
+import { ConfirmRevert } from "./SkillVersions";
 
 const isGithubError = Schema.is(SkillGithubError);
 const isChangedHere = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
@@ -122,6 +123,7 @@ function FileText(props: { readonly text: string }) {
  */
 function GithubReview(props: { readonly preview: SkillGithubPreview }) {
   const gt = useGT();
+  const locale = useLocale();
   const [open, setOpen] = useState<string | null>(null);
   const { preview } = props;
   const withSignal = (signal: SkillGithubPreview["files"][number]["signals"][number]) =>
@@ -129,19 +131,16 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
   const grants = withSignal("grants");
   const runsAlone = withSignal("runs-alone");
   const labelOf = (file: SkillGithubPreview["files"][number]) => {
-    const [first] = file.signals;
+    // Rights and commands run by themselves are said once, at the top.
+    const [first] = file.signals.filter((signal) => signal !== "grants" && signal !== "runs-alone");
     if (file.change === "removed") return { warn: false, text: gt`Taken out` };
     if (file.text === null) {
       return {
         warn: true,
-        text: gt`Yunoo cannot show this file: ${{ type: file.type === "" ? "?" : file.type }}, ${{ size: formatBytes(file.size) }}`,
+        text: gt`Yunoo cannot show this file: ${{ type: file.type === "" ? "?" : file.type }}, ${{ size: formatBytes(file.size, locale) }}`,
       };
     }
     switch (first) {
-      case "grants":
-        return { warn: true, text: gt`Gives the bot rights` };
-      case "runs-alone":
-        return { warn: true, text: gt`Runs commands by itself` };
       case "hidden":
         return { warn: true, text: gt`Contains hidden characters` };
       case "script":
@@ -164,10 +163,7 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
         {`github.com/${preview.owner}/${preview.repo}${preview.path === "" ? "" : `/${preview.path}`} @ ${preview.commit}`}
       </p>
       {grants.length === 0 && runsAlone.length === 0 ? null : (
-        <div
-          role="alert"
-          className="flex flex-col gap-1 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
-        >
+        <div role="alert" className="flex flex-col gap-1 text-sm">
           {grants.length === 0 ? null : (
             <p>
               <span className="font-medium text-warning-foreground">

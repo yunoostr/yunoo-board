@@ -172,3 +172,19 @@ export function SkillRow(props: {
     />
   );
 }
+
+/** A size in the app's language: « 12 ko » in French, « 12 kB » in English. */
+export const formatBytes = (bytes: number, locale: string) =>
+  bytes >= 1024 * 1024
+    ? new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit: "megabyte",
+        unitDisplay: "short",
+        maximumFractionDigits: 1,
+      }).format(bytes / (1024 * 1024))
+    : new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit: "kilobyte",
+        unitDisplay: "short",
+        maximumFractionDigits: 0,
+      }).format(Math.max(1, Math.round(bytes / 1024)));

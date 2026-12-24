@@ -8858,8 +8858,6 @@
   "a4ce80147269e9a7": "This skill changed here since you read the update. Nothing was replaced.",
   "c4de09a187612623": "Taken out",
   "b4691d49952dfc7d": ["Yunoo cannot show this file: ", ["type"], ", ", ["size"]],
-  "70f17299a3b6ebe5": "Gives the bot rights",
-  "3132d8e2ae40885e": "Runs commands by itself",
   "01126715964efa0e": "Contains hidden characters",
   "ec723f1442301b2b": "A script the bot could run",
   "16031bdd52403fdd": "Commands for the bot to run",

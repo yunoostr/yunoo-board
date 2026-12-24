@@ -43,7 +43,7 @@ import {
 } from "../ui/dialog";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { MergeProposal } from "./MergeProposal";
-import { fileVersions, useSourceLabels } from "./skillPresentation";
+import { fileVersions, formatBytes, useSourceLabels } from "./skillPresentation";
 import { SkillWithBot } from "./SkillWithBot";
 
 /** One version as the page names it: whose it is, who gets it, its picture. */
@@ -488,11 +488,6 @@ export function ConfirmRevert(props: {
 
 /** Past this, the page says how much room the backups take. */
 const BACKUPS_LARGE = 10 * 1024 * 1024;
-export const formatBytes = (bytes: number) =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-
 const changedPaths = (sync: SkillSyncState) => [
   ...(sync.keptStatus === "synced" ? [] : [sync.kept]),
   ...sync.copies.filter((copy) => copy.status !== "synced").map((copy) => copy.path),
@@ -741,9 +736,9 @@ export function SkillVersions(props: {
       {/* Said once they take real room; clearing keeps every original. */}
       {(backups.data?.bytes ?? 0) < BACKUPS_LARGE || (backups.data?.oldBytes ?? 0) === 0 ? null : (
         <p className="mt-3 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-          {gt`The backups of this skill take ${{ size: formatBytes(backups.data?.bytes ?? 0) }}.`}
+          {gt`The backups of this skill take ${{ size: formatBytes(backups.data?.bytes ?? 0, locale) }}.`}
           <Button size="sm" variant="ghost" onClick={() => setPruning(true)}>
-            {gt`Clear the old ones (${{ size: formatBytes(backups.data?.oldBytes ?? 0) }})`}
+            {gt`Clear the old ones (${{ size: formatBytes(backups.data?.oldBytes ?? 0, locale) }})`}
           </Button>
         </p>
       )}
@@ -755,7 +750,7 @@ export function SkillVersions(props: {
                 <T>Clear the old backups?</T>
               </DialogTitle>
               <DialogDescription>
-                {gt`This removes the old backups, ${{ size: formatBytes(backups.data.oldBytes) }} in all: the copies Yunoo made of each folder before replacing it, with any change made by hand there before. They cannot be brought back.`}
+                {gt`This removes the old backups, ${{ size: formatBytes(backups.data.oldBytes, locale) }} in all: the copies Yunoo made of each folder before replacing it, with any change made by hand there before. They cannot be brought back.`}
               </DialogDescription>
             </DialogHeader>
             <DialogPanel>
