@@ -35,10 +35,12 @@ check "status says the owner can start bots" "printf '%s' \"\$out\" | grep -q 'T
 # The bots' copy of a repository of the owner's, as a task brings it, given one send $1 ms.
 repo=/home/trialowner/repo
 as_shell() { setpriv --reuid trialowner --regid trialowner --init-groups env HOME=/home/trialowner PATH=/usr/local/bin:/usr/bin:/bin sh -c "$1"; }
-copy() { as_shell "/usr/local/bin/node apps/server/scripts/protect-copy-trial.ts /home/trialowner/.yunoo $repo $1" 2>&1; }
-as_shell "git init -q $repo && git -C $repo -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m one"
+server() { as_shell "/usr/local/bin/node apps/server/scripts/protect-trial-server.ts $1 /home/trialowner/.yunoo $2" 2>&1; }
+copy() { server copy "$repo $1"; }
+as_shell "git init -q -b main $repo && git -C $repo -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m one"
 out=$(copy 60000)
 check "a task's send brings the owner's branches to the bots' copy" "printf '%s' \"\$out\" | grep -q '^ok /var/lib/yunoo-bots/work/'"
+work=${out#ok }
 # A send that hangs on both sides: the owner's newest commit is a pipe nobody writes to, and the
 # bots' processes are frozen, so they don't end when the owner's side does.
 as_shell "git -C $repo -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m two"
@@ -46,11 +48,12 @@ object=$(as_shell "git -C $repo rev-parse HEAD" | sed 's|^\(..\)|\1/|')
 as_shell "rm -f $repo/.git/objects/$object && mkfifo $repo/.git/objects/$object"
 rm -f /tmp/copy.out
 copy 3000 >/tmp/copy.out &
-for _ in $(seq 1 50); do
-  bots=$(pgrep -u yunoo-bots | tr '\n' ' ')
-  [ -n "$bots" ] && break
+# Once the send's git runs on the bots' side: before it, the server's start tidies as them too.
+for _ in $(seq 1 100); do
+  pgrep -u yunoo-bots -x git >/dev/null && break
   sleep 0.1
 done
+bots=$(pgrep -u yunoo-bots | tr '\n' ' ')
 [ -n "$bots" ] && kill -STOP $bots
 # Not waited for: processes left behind would hold its output open, and the checks say so.
 for _ in $(seq 1 300); do
@@ -62,6 +65,18 @@ out=$(cat /tmp/copy.out)
 took=$(printf '%s' "$out" | sed -n 's/^failed \([0-9]*\) .*/\1/p')
 check "a send past its time fails, and nothing is sent again" "printf '%s' \"\$out\" | grep -q 'took too long' && [ \"\${took:-99999}\" -lt 6000 ]"
 check "and leaves no process behind, the owner's or the bots'" "! pgrep -u yunoo-bots >/dev/null && ! pgrep -u trialowner -x git >/dev/null"
+# Git that Yunoo runs in the bots' folders runs as them: settings there that start a program (a
+# file system monitor, hooks) never start it as the owner. Each start notes who ran it.
+tree=/var/lib/yunoo-bots/work/trial-tasks/t1
+rm -rf /tmp/who && mkdir -m 1777 /tmp/who
+runuser -u yunoo-bots -- sh -c "mkdir -p ~/hooks && printf '#!/bin/sh\nid -un >\"\$(mktemp /tmp/who/XXXXXX)\"\n' >~/hooks/who && chmod 755 ~/hooks/who && for hook in pre-commit post-checkout; do cp ~/hooks/who ~/hooks/\$hook; done && git -C $work config core.hooksPath ~/hooks && git -C $work config core.fsmonitor ~/hooks/who"
+ran() { rm -f /tmp/who/*; server git "$1" >/dev/null; [ -n "$(ls /tmp/who)" ] && [ "$(cat /tmp/who/* | sort -u)" = yunoo-bots ]; }
+check "a worktree Yunoo adds there starts the copy's programs as the bots only" "ran '$work --git-dir=. worktree add -q -b t1 $tree refs/remotes/owner/main'"
+check "so does a status" "ran '$tree status --porcelain'"
+check "a diff" "ran '$tree diff'"
+check "and a commit" "ran '$tree -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m bot'"
+check "Yunoo pushes nothing from there, and says what to do" "server git '$tree push origin t1' | grep -q 'Ask the bot to push'"
+runuser -u yunoo-bots -- sh -c "git -C $work worktree remove --force $tree && git -C $work branch -q -D t1"
 out=$(yunoo --off --user trialowner)
 check "off turns it off and signs the bots out" "printf '%s' \"\$out\" | grep -q 'signed out' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 out=$(as_owner status)
@@ -74,4 +89,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 12 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 12 checks passed"; exit 1; fi
+if [ "$passed" -eq 17 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 17 checks passed"; exit 1; fi
