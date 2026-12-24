@@ -320,7 +320,15 @@ export const fakeTracker = () => {
             ...issue,
             ...(change.labels === undefined
               ? {}
-              : { labels: change.labels.map((name) => ({ name, color: null })) }),
+              : {
+                  // As GitHub does: a label written in another case is the one that exists.
+                  labels: change.labels.map((name) => ({
+                    name:
+                      can.labels?.find((known) => known.toLowerCase() === name.toLowerCase()) ??
+                      name,
+                    color: null,
+                  })),
+                }),
             ...(change.assignees === undefined
               ? {}
               : {

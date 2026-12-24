@@ -25,6 +25,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
@@ -32,6 +33,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 export type AutomationError =
@@ -119,6 +121,20 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       updatedAt: fields.updatedAt,
       watching: Schema.NullOr(Schema.Number),
       problem: Schema.NullOr(Schema.String),
+      pausedAt: Schema.NullOr(Schema.String),
+      trigger: Schema.NullOr(Schema.String),
+      steps: Schema.fromJsonString(Schema.Array(Schema.String)),
+      nextRunAt: Schema.NullOr(Schema.String),
+      runStatus: Schema.NullOr(Schema.String),
+      runStartedAt: Schema.NullOr(Schema.String),
+      runEndedAt: Schema.NullOr(Schema.String),
+      runDetail: Schema.NullOr(Schema.String),
+      runId: Schema.NullOr(Schema.String),
+      runFailedStep: Schema.NullOr(Schema.String),
+      triggerProject: Schema.NullOr(Schema.String),
+      stepProjects: Schema.fromJsonString(
+        Schema.Array(Schema.Struct({ type: Schema.String, project: Schema.String })),
+      ),
     })),
   ),
 );
@@ -161,6 +177,8 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  // Absent in tests that list without trackers: the list then shows no service logos.
+  const forge = yield* Effect.serviceOption(WorkflowForge);
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const changed = yield* PubSub.unbounded<void>();
   // ponytail: grows with the versions read in this process; a few graphs each, never pruned.
@@ -233,34 +251,146 @@ const make = Effect.gen(function* () {
   return Automations.of({
     list: Effect.gen(function* () {
       yield* enabled;
-      // A summary needs no graph: those are read one automation at a time.
+      // A summary sends no graph, only what a list shows of the one that runs, else the draft.
       const rows = yield* sql`
+        WITH g AS (
+          SELECT a.*, COALESCE(v.graph_json, a.draft_json) AS graph
+          FROM automations a
+          LEFT JOIN automation_versions v
+            ON v.automation_id = a.automation_id AND v.version = a.published_version
+        )
         SELECT
-          a.automation_id AS "id",
-          a.name,
-          a.enabled,
-          a.published_version AS "publishedVersion",
-          a.created_at AS "createdAt",
-          a.updated_at AS "updatedAt",
+          g.automation_id AS "id",
+          g.name,
+          g.enabled,
+          g.published_version AS "publishedVersion",
+          g.created_at AS "createdAt",
+          g.updated_at AS "updatedAt",
+          g.paused_at AS "pausedAt",
+          json_extract(g.graph, '$.trigger.type') AS "trigger",
+          (
+            SELECT json_group_array(kind) FROM (
+              SELECT json_extract(step.value, '$.type') AS kind, MIN(step.key) AS place
+              FROM json_each(g.graph, '$.steps') step
+              WHERE kind IS NOT NULL
+              GROUP BY kind ORDER BY place
+            )
+          ) AS "steps",
+          s.next_at AS "nextRunAt",
+          r.status AS "runStatus",
+          r.started_at AS "runStartedAt",
+          r.ended_at AS "runEndedAt",
+          r.detail AS "runDetail",
+          r.run_id AS "runId",
+          -- The step it stopped on, by the title the graph gives it: an engine step named
+          -- "close/intent" belongs to the step "close".
+          (
+            SELECT json_extract(st.value, '$.title') FROM json_each(g.graph, '$.steps') st
+            WHERE json_extract(st.value, '$.id') = (
+              SELECT CASE WHEN instr(ws.name, '/') > 0
+                THEN substr(ws.name, 1, instr(ws.name, '/') - 1) ELSE ws.name END
+              FROM workflow_steps ws
+              WHERE ws.run_id = r.run_id AND ws.status = 'failed'
+              ORDER BY ws.ended_at DESC LIMIT 1
+            )
+          ) AS "runFailedStep",
+          json_extract(g.graph, '$.trigger.project') AS "triggerProject",
+          (
+            SELECT json_group_array(json_object(
+              'type', json_extract(st.value, '$.type'),
+              'project', json_extract(st.value, '$.project')
+            ))
+            FROM json_each(g.graph, '$.steps') st
+            WHERE json_extract(st.value, '$.type') IN ('issue', 'pullRequest')
+              AND json_extract(st.value, '$.project') IS NOT NULL
+          ) AS "stepProjects",
           CASE
-            WHEN json_extract(v.graph_json, '$.trigger.type')
-              IN ('issueOpened', 'issueChanged', 'pullRequestOpened')
-            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = a.automation_id)
+            WHEN g.published_version IS NOT NULL
+              AND json_extract(g.graph, '$.trigger.type')
+                IN ('issueOpened', 'issueChanged', 'pullRequestOpened')
+            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = g.automation_id)
           END AS "watching",
           f.failure AS "problem"
-        FROM automations a
-        LEFT JOIN automation_versions v
-          ON v.automation_id = a.automation_id AND v.version = a.published_version
-        LEFT JOIN automation_failures f ON f.automation_id = a.automation_id
-        ORDER BY a.created_at, a.automation_id
+        FROM g
+        LEFT JOIN automation_schedules s ON s.automation_id = g.automation_id
+        LEFT JOIN automation_failures f ON f.automation_id = g.automation_id
+        -- ponytail: no index on (workflow, started_at), so each row scans the runs; add one
+        -- with the engine's migrations if the list gets slow.
+        LEFT JOIN workflow_runs r ON r.run_id = (
+          SELECT run_id FROM workflow_runs
+          WHERE workflow = ${AUTOMATION_PREFIX} || g.automation_id AND status != 'skipped'
+          ORDER BY started_at DESC LIMIT 1
+        )
+        ORDER BY g.created_at, g.automation_id
       `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
+      // Read once per project from its settings, so a list shows each service's logo.
+      const services = new Map<
+        string,
+        { readonly issues: string | null; readonly pullRequests: string | null }
+      >();
+      if (Option.isSome(forge)) {
+        const projects = new Set(
+          rows.flatMap((row) => [
+            ...(row.triggerProject === null ? [] : [row.triggerProject]),
+            ...row.stepProjects.map((step) => step.project),
+          ]),
+        );
+        for (const project of projects) {
+          const found = yield* forge.value.issues
+            .servicesOf(project)
+            .pipe(Effect.orElseSucceed(() => ({ issues: null, pullRequests: null })));
+          services.set(project, found);
+        }
+      }
+      const serviceOf = (project: string | null, type: string) => {
+        const found = project === null ? undefined : services.get(project);
+        return (
+          (type === "pullRequest" || type === "pullRequestOpened"
+            ? found?.pullRequests
+            : found?.issues) ?? null
+        );
+      };
       return {
-        automations: rows.map(({ watching, problem, ...row }) => ({
-          ...row,
-          enabled: row.enabled === 1,
-          ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
-          ...(problem === null ? {} : { problem }),
-        })),
+        automations: rows.map(
+          ({
+            runStatus,
+            runStartedAt,
+            runEndedAt,
+            runDetail,
+            runId,
+            runFailedStep,
+            triggerProject,
+            stepProjects,
+            watching,
+            problem,
+            ...row
+          }) => {
+            const triggerService =
+              row.trigger === null ? null : serviceOf(triggerProject, row.trigger);
+            const stepServices = [
+              ...new Set(stepProjects.flatMap((step) => serviceOf(step.project, step.type) ?? [])),
+            ];
+            return {
+              ...row,
+              enabled: row.enabled === 1,
+              lastRun:
+                runStatus === null || runStartedAt === null
+                  ? null
+                  : {
+                      status: runStatus,
+                      startedAt: runStartedAt,
+                      endedAt: runEndedAt,
+                      detail: runDetail,
+                      ...(runId === null ? {} : { runId }),
+                      ...(runFailedStep === null ? {} : { failedStep: runFailedStep }),
+                    },
+              ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
+              ...(problem === null ? {} : { problem }),
+              ...(triggerService === null ? {} : { triggerService }),
+              ...(stepServices.length === 0 ? {} : { stepServices }),
+            };
+          },
+        ),
       };
     }).pipe(Effect.withSpan("Automations.list")),
 
@@ -349,7 +479,10 @@ const make = Effect.gen(function* () {
       yield* transaction(
         Effect.andThen(
           sql`
-            UPDATE automations SET enabled = ${input.enabled ? 1 : 0}, updated_at = ${now}
+            UPDATE automations SET
+              enabled = ${input.enabled ? 1 : 0},
+              updated_at = ${now},
+              paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`}
             WHERE automation_id = ${input.id}
           `,
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,

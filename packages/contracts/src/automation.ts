@@ -772,6 +772,21 @@ export const AutomationName = TrimmedNonEmptyString.check(
 /** A published version: it never changes. */
 export const AutomationVersionNumber = PositiveInt;
 
+/** How an automation's latest run went. */
+export const AutomationLastRun = Schema.Struct({
+  /** The engine's status; "stopped" is a run that failed. Read as text: a newer one may come. */
+  status: Schema.String,
+  startedAt: IsoDateTime,
+  endedAt: Schema.NullOr(IsoDateTime),
+  /** What it waits on, or why it stopped. */
+  detail: Schema.NullOr(Schema.String),
+  /** The run, to open it. */
+  runId: Schema.optionalKey(Schema.String),
+  /** The title of the step it stopped on; empty when that step has none. */
+  failedStep: Schema.optionalKey(Schema.String),
+});
+export type AutomationLastRun = typeof AutomationLastRun.Type;
+
 export const AutomationSummary = Schema.Struct({
   id: AutomationId,
   name: AutomationName,
@@ -791,6 +806,20 @@ export const AutomationSummary = Schema.Struct({
    * read as text. Absent while all is well.
    */
   problem: Schema.optionalKey(Schema.String),
+  // What a list shows of it; a server older than these leaves them out.
+  /** The type of what starts the version that runs, else the draft's. */
+  trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** The types of its steps, each once, in the order of the graph. */
+  steps: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** The service its trigger watches, by kind (`linear`, `github`), when the server can tell. */
+  triggerService: Schema.optionalKey(Schema.String),
+  /** The services its issue and pull request steps act on, each once, by kind. */
+  stepServices: Schema.optionalKey(Schema.Array(Schema.String)),
+  lastRun: Schema.optionalKey(Schema.NullOr(AutomationLastRun)),
+  /** When its time or interval starts it next, while it is on. */
+  nextRunAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
+  /** When it was paused, while it is. */
+  pausedAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 

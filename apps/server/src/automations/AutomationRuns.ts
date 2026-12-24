@@ -111,6 +111,13 @@ const READS_PER_SWEEP = 6;
 const PAGE_SIZE = 100;
 /** Pages one read goes through at most; past them, what is older is said to be missed. */
 const PAGES_AT_MOST = 10;
+/** How long a start that fails is tried again before it is given up: a short outage loses none. */
+const RETRIES_FOR_MS = 60 * 60_000;
+/**
+ * How long a project's states and labels are kept between reads. One renamed meanwhile is caught
+ * all the same: an issue about to leave what matches has them read again first.
+ */
+const NAMES_KEPT_MS = 5 * 60_000;
 /**
  * How long what runs and workflows made is kept, so it starts nothing: long past every read that
  * could take it for new. ponytail: a change months later to an issue a run made can start an
@@ -200,6 +207,10 @@ const RunRow = Schema.Struct({ runId: Schema.String });
 const decodeRunRows = Schema.decodeUnknownEffect(Schema.Array(RunRow));
 
 const jsonObjectOf = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
+/** What a start that failed was given, kept as text to be tried again. */
+const TriggerJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));
+const triggerOf = Schema.decodeUnknownOption(TriggerJson);
+const encodeFired = Schema.encodeEffect(TriggerJson);
 
 interface Watched {
   /** New issues or pull requests read by creation; changed issues read by their last change. */
@@ -438,13 +449,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     switch (trigger.change) {
       case "state":
         return (
-          AutomationInbox.changeValue("state", issue.state, names) ===
-          AutomationInbox.changeValue("state", to, names)
+          AutomationInbox.changeValue("state", issue.state, names, issue.tracker) ===
+          AutomationInbox.changeValue("state", to, names, issue.tracker)
         );
       case "label":
-        return issue.labels.some((label) => label.name === to);
-      case "assignee":
-        return issue.assignees.some((assignee) => assignee.login === to);
+      case "assignee": {
+        const field = trigger.change;
+        const key = (value: string) =>
+          AutomationInbox.changeValue(field, value, names, issue.tracker);
+        const carried =
+          field === "label"
+            ? issue.labels.map((label) => label.name)
+            : issue.assignees.map((assignee) => assignee.login);
+        return carried.some((value) => key(value) === key(to));
+      }
       default:
         return false;
     }
@@ -500,6 +518,87 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       ),
     );
 
+  /**
+   * Starts a run on an item. One that fails is kept to be tried again at each read, and the items
+   * after it start meanwhile.
+   */
+  const tryStart = Effect.fn("AutomationRuns.tryStart")(function* (
+    version: Automations.RunnableVersion,
+    item: Issue | PullRequest,
+    key: string,
+  ) {
+    if (yield* startOn(version, item, key)) return;
+    const trigger = yield* encodeFired(
+      Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
+    ).pipe(Effect.mapError(storageFailed));
+    yield* sql`
+      INSERT INTO automation_retries (automation_id, start_key, url, trigger_json, failed_since)
+      VALUES (${version.id}, ${key}, ${item.url}, ${trigger}, ${yield* nowIso})
+      ON CONFLICT DO NOTHING
+    `.pipe(Effect.mapError(storageFailed));
+  });
+
+  /** Tries again the starts that failed; one still failing after an hour is given up, and said. */
+  const retryStarts = Effect.fn("AutomationRuns.retryStarts")(function* (
+    version: Automations.RunnableVersion,
+  ) {
+    const kept = yield* sql<{
+      readonly key: string;
+      readonly url: string;
+      readonly trigger: string;
+      readonly since: string;
+    }>`
+      SELECT start_key AS "key", url, trigger_json AS "trigger", failed_since AS "since"
+      FROM automation_retries WHERE automation_id = ${version.id}
+    `.pipe(Effect.mapError(storageFailed));
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    for (const retry of kept) {
+      const trigger = Option.getOrElse(triggerOf(retry.trigger), () => ({ url: retry.url }));
+      const started = yield* fire(version, trigger, retry.key).pipe(
+        Effect.as(true),
+        Effect.catchCause((cause) =>
+          Effect.as(Effect.logWarning("An item did not start its automation", cause), false),
+        ),
+      );
+      const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
+      if (!started && failingFor < RETRIES_FOR_MS) continue;
+      yield* sql`
+        DELETE FROM automation_retries
+        WHERE automation_id = ${version.id} AND start_key = ${retry.key}
+      `.pipe(Effect.mapError(storageFailed));
+      if (!started) {
+        yield* noted(
+          version.id,
+          "missed",
+          `It could not start on ${retry.url} for an hour, so it gave up on it.`,
+        );
+      }
+    }
+  });
+
+  /** A project's states or labels, kept a few minutes: two more reads a minute otherwise. */
+  const namesKept = new Map<
+    string,
+    { readonly at: number; readonly names: ReadonlyArray<string> | null }
+  >();
+  const namesOf = Effect.fn("AutomationRuns.namesOf")(function* (
+    kind: "states" | "labels",
+    project: string,
+    fresh: boolean,
+  ) {
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const kept = namesKept.get(`${kind}:${project}`);
+    if (!fresh && kept !== undefined && now - kept.at < NAMES_KEPT_MS) return kept.names;
+    const names = yield* kind === "states"
+      ? forge.issues.stateNames(project)
+      : forge.issues.labelNames(project);
+    namesKept.set(`${kind}:${project}`, { at: now, names });
+    return names;
+  });
+
+  /** The automations already told that their label cannot be checked. */
+  const toldUnchecked = new Set<AutomationId>();
+
   /** For new issues or pull requests: what was created after each automation's marker. */
   const lookAtNew = Effect.fn("AutomationRuns.lookAtNew")(function* (watched: Watched) {
     const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
@@ -539,8 +638,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               "skipped",
               `An automation created ${item.url}: it starts none.`,
             );
-          } else if (!(yield* startOn(version, item, `opened:${version.id}:${item.url}`))) {
-            break;
+          } else {
+            yield* tryStart(version, item, `opened:${version.id}:${item.url}`);
           }
         }
         if (item.createdAt > at) {
@@ -628,21 +727,60 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       (version) =>
         version.graph.trigger?.type === "issueChanged" && version.graph.trigger.change === "label",
     );
-    const states = stateTriggers ? yield* forge.issues.stateNames(watched.project) : null;
-    const labels = labelTriggers ? yield* forge.issues.labelNames(watched.project) : null;
+    let states = stateTriggers ? yield* namesOf("states", watched.project, false) : null;
+    let labels = labelTriggers ? yield* namesOf("labels", watched.project, false) : null;
+    let freshNames = false;
+    const tracker = issues[0]?.tracker ?? "";
     for (const version of watched.versions) {
       const trigger = version.graph.trigger;
       if (trigger?.type !== "issueChanged") continue;
       const field = fieldOf(trigger);
       const to = trigger.to ?? "";
       if (field === null) continue;
+      const names = states !== null;
+      const marker = markers.get(version.id);
+      const matching =
+        marker === undefined
+          ? undefined
+          : ((yield* inbox.matching(version.id)) ?? {
+              urls: new Set<string>(),
+              complete: false,
+              at: marker.at,
+            });
+      // An issue about to leave what matches may be one whose state or label was just renamed:
+      // the names kept a few minutes are read again first.
+      const leaving =
+        marker !== undefined &&
+        matching !== undefined &&
+        after(issues, marker, updatedAt).some(
+          (item) => matching.urls.has(item.url) && !matchesTarget(trigger, item, names),
+        );
+      if (leaving && !freshNames && field !== "assignee") {
+        freshNames = true;
+        if (stateTriggers) states = yield* namesOf("states", watched.project, true);
+        if (labelTriggers) labels = yield* namesOf("labels", watched.project, true);
+      }
+      const key = (value: string) => AutomationInbox.changeValue(field, value, names, tracker);
       // A state or label gone from the tracker would match nothing, silently: it is said instead.
       // Nothing is looked at meanwhile, so its return starts none of the issues that carry it.
       const gone =
         field === "state"
           ? states !== null && !states.includes(to)
-          : field === "label" && labels !== null && !labels.includes(to);
+          : field === "label" && labels !== null && !labels.some((label) => key(label) === key(to));
+      if (field === "label" && labels === null && !toldUnchecked.has(version.id)) {
+        toldUnchecked.add(version.id);
+        yield* noted(
+          version.id,
+          "missed",
+          `Yunoo cannot check that the label "${to}" still exists: ${watched.project} has more labels than it can read.`,
+        );
+      }
+      if (field === "label" && labels !== null) toldUnchecked.delete(version.id);
       if (gone) {
+        // It reads on from here once the label or state is back, so the others' reads do not
+        // reach further and further back for it.
+        const mark = markerOf(issues, updatedAt);
+        if (marker !== undefined && mark.at > marker.at) yield* inbox.setMarker(version.id, mark);
         yield* inbox.watchFailed({
           account: targetAccount(version.id),
           service: watched.service ?? "",
@@ -656,10 +794,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         continue;
       }
       if (field !== "assignee") yield* inbox.targetFound(version.id);
-      const names = states !== null;
-      const value = AutomationInbox.changeValue(field, to, names);
-      const marker = markers.get(version.id);
-      if (marker === undefined) {
+      if (marker === undefined || matching === undefined) {
         const start = yield* startingSet(watched.project, trigger, names);
         if (!start.complete) {
           yield* noted(
@@ -674,16 +809,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         continue;
       }
       if (!complete) yield* notedIncomplete(version.id, watched, items.length);
-      const matching = (yield* inbox.matching(version.id)) ?? {
-        urls: new Set<string>(),
-        complete: false,
-        at: marker.at,
-      };
       const set = new Set(matching.urls);
       let at = marker.at;
       let ids = [...marker.ids];
       for (const item of after(issues, marker, updatedAt)) {
         const now = matchesTarget(trigger, item, names);
+        const value = AutomationInbox.changeValue(field, to, names, item.tracker);
         const traced = traces.has(AutomationInbox.changeKey(item.url, field, value));
         if (!now) {
           if (set.delete(item.url)) yield* inbox.matches(version.id, item.url, false);
@@ -704,13 +835,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               "skipped",
               `An automation created ${item.url}: it starts none.`,
             );
-          } else if (
-            startKnown &&
-            !(yield* startOn(version, item, `changed:${version.id}:${item.url}:${item.updatedAt}`))
-          ) {
-            break;
+          } else if (startKnown) {
+            // A start that fails is tried again from its own list: it matches all the same.
+            yield* tryStart(version, item, `changed:${version.id}:${item.url}:${item.updatedAt}`);
           }
-          // Noted only once its start is, so a start that failed is tried again.
           set.add(item.url);
           yield* inbox.matches(version.id, item.url, true);
         }
@@ -727,7 +855,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   const lookAt = (watched: Watched) =>
-    watched.kind === "changes" ? lookAtChanges(watched) : lookAtNew(watched);
+    Effect.forEach(watched.versions, retryStarts, { discard: true }).pipe(
+      Effect.andThen(watched.kind === "changes" ? lookAtChanges(watched) : lookAtNew(watched)),
+    );
 
   /** What an automation that starts on new or changed items watches: the same keeps its mark. */
   const watchedBy = (trigger: AutomationGraph["trigger"] | undefined) =>

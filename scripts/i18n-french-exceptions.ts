@@ -92,6 +92,7 @@ const jargon = [
 const sameInFrench = [
   "accent",
   "action",
+  "active",
   "alias",
   "argument",
   "audio",

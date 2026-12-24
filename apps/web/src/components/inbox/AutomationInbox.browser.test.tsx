@@ -102,7 +102,10 @@ it("says how an approval ended, without its choices", async () => {
   await expect.element(screen.getByRole("button", { name: "Approve" })).not.toBeInTheDocument();
 });
 
-const failure = (trouble: string, automations: ReadonlyArray<string>): AutomationInboxItem => ({
+const failure = (
+  trouble: string,
+  automations: ReadonlyArray<string>,
+): Extract<AutomationInboxItem, { kind: "failure" }> => ({
   id: "watch:linear:acme",
   automationId: AutomationId.make("auto-1"),
   automationName: automations[0] ?? "",
@@ -137,7 +140,7 @@ it("names every automation a disconnected account holds, and offers to reconnect
       ),
     )
     .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Reconnect Linear" })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Put away" })).toBeVisible();
 });
 
@@ -157,10 +160,27 @@ it("says a service that asks to wait is tried again, with nothing to reconnect",
   await expect
     .element(
       screen.getByText(
-        "“Tri des issues en triage” ne peut pas voir les issues dans atelier-velo pour l'instant. Yunoo réessaie tout seul.",
+        "« Tri des issues en triage » ne peut pas voir les tickets dans atelier-velo pour l'instant. Yunoo réessaie tout seul.",
       ),
     )
     .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Ranger" })).toBeVisible();
   expect(screen.container.querySelectorAll("button")).toHaveLength(1);
+});
+
+it("offers to edit an automation whose state is gone", async () => {
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: { ...failure("missingState", ["Tri"]), gone: "Triage" } }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(
+      screen.getByRole("heading", { name: "The state “Triage” no longer exists in atelier-velo" }),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Edit the automation" })).toBeVisible();
 });
