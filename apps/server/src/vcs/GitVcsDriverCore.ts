@@ -2598,6 +2598,20 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             Effect.orElseSucceed(() => undefined),
           );
 
+    // In a bots' folder, git answered as them: a root or repository it names outside their
+    // folders is never taken for a place of the owner's, and the folder counts as none.
+    const opens = (command: string, folder: string) =>
+      opensBotsFolder({ command, args: [], cwd: folder }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
+    if (
+      (yield* opens("git", cwd)) &&
+      (!(yield* opens("cat", gitCommonDir)) ||
+        (worktreeRoot !== null && !(yield* opens("cat", worktreeRoot))))
+    ) {
+      return null;
+    }
     return {
       gitCommonDir,
       worktreeRoot,
