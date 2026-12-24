@@ -25,6 +25,10 @@ export function createAutomationEnvironmentAtoms<R, E>(
       label: "environment-command:automations:read",
       tag: WS_METHODS.automationsGet,
     }),
+    names: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:automations:names",
+      tag: WS_METHODS.automationsNames,
+    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:create",
       tag: WS_METHODS.automationsCreate,
@@ -36,6 +40,10 @@ export function createAutomationEnvironmentAtoms<R, E>(
     publish: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:publish",
       tag: WS_METHODS.automationsPublish,
+    }),
+    delete: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:delete",
+      tag: WS_METHODS.automationsDelete,
     }),
     setEnabled: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:set-enabled",

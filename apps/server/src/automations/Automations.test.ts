@@ -7,6 +7,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as Automations from "./Automations.ts";
 
 const layerWith = (automationsEnabled: boolean) =>
@@ -57,6 +58,55 @@ describe("Automations", () => {
         listed.map((automation) => automation.name),
         ["Tri des issues"],
       );
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
+  it.effect("finds an automation without asking for any project's services", () => {
+    const asked: Array<string> = [];
+    const forge = WorkflowForge.of({
+      ...unavailable,
+      issues: {
+        ...unavailable.issues,
+        servicesOf: (project) =>
+          Effect.sync(() => {
+            asked.push(project);
+            return { issues: "linear", pullRequests: "github" };
+          }),
+        allServices: Effect.sync(() => {
+          asked.push("*");
+          return {};
+        }),
+      },
+    });
+    return Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const created = yield* automations.create({
+        name: "Tri des issues",
+        graph: { ...LINEAR, trigger: { type: "issueOpened", project: "atelier" } },
+      });
+      yield* automations.find({ id: created.id });
+      assert.deepStrictEqual(asked, []);
+      yield* automations.get({ id: created.id });
+      assert.isAbove(asked.length, 0);
+    }).pipe(
+      Effect.provide(layerWith(true).pipe(Layer.provide(Layer.succeed(WorkflowForge, forge)))),
+    );
+  });
+
+  it.effect("renames without a revision, so another window's next save is no conflict", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const created = yield* automations.create({ name: "Tri", graph: LINEAR });
+      const at = created.draft.revision;
+      const renamed = yield* automations.updateDraft({
+        id: created.id,
+        revision: at - 1,
+        name: "Tri des issues",
+      });
+      assert.strictEqual(renamed.name, "Tri des issues");
+      assert.strictEqual(renamed.draft.revision, at);
+      const saved = yield* automations.updateDraft({ id: created.id, revision: at, graph: LINEAR });
+      assert.strictEqual(saved.draft.revision, at + 1);
     }).pipe(Effect.provide(layerWith(true))),
   );
 
@@ -119,7 +169,7 @@ describe("Automations", () => {
       });
       assert.deepStrictEqual(edited.published, LINEAR);
       const stale = yield* failureTag(
-        automations.updateDraft({ id: created.id, revision: 0, name: "Autre" }),
+        automations.updateDraft({ id: created.id, revision: 0, graph: LINEAR }),
       );
       assert.strictEqual(stale, "AutomationConflictError");
 
