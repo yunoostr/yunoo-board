@@ -25,10 +25,8 @@ import { part, plural, T, useGT } from "gt-react";
 import {
   ChevronDownIcon,
   EllipsisIcon,
-  MaximizeIcon,
-  MinusIcon,
+  HistoryIcon,
   PlayIcon,
-  PlusIcon,
   Redo2Icon,
   Undo2Icon,
   WorkflowIcon,
@@ -58,7 +56,13 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { NodeView, type StepChoice, useBotChoices, useFlowChoices } from "./AutomationCanvas";
+import {
+  CanvasView,
+  NodeView,
+  type StepChoice,
+  useBotChoices,
+  useFlowChoices,
+} from "./AutomationCanvas";
 import {
   type CanvasNode,
   canvasTree,
@@ -73,10 +77,10 @@ import {
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
+import { AutomationHistory } from "./AutomationHistory";
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
 import { servicePresentation, useStepAction, useStepText, useTryText } from "./automationStepText";
 
-const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
@@ -271,9 +275,11 @@ function Editor(props: {
   readonly environmentId: EnvironmentId;
   readonly automation: Automation;
   readonly onReload: () => void;
+  readonly showHistory: boolean;
+  readonly onHistory: (open: boolean) => void;
 }) {
   const gt = useGT();
-  const { environmentId, automation } = props;
+  const { environmentId, automation, showHistory } = props;
   const updateDraft = useAtomCommand(automationEnvironment.updateDraft, { reportFailure: false });
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
@@ -299,7 +305,6 @@ function Editor(props: {
   const [selected, setSelected] = useState<string | null>(
     automation.draft.graph.trigger === null ? AUTOMATION_TRIGGER_ID : null,
   );
-  const [zoom, setZoom] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Changed in another window: nothing more is saved until one version is chosen. */
@@ -346,7 +351,6 @@ function Editor(props: {
   /** Deleted: nothing more is saved, and leaving asks nothing. */
   const deleted = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
   const bots = useStepBots(
     environmentId,
     graph.steps.some((step) => step.type === "bot" && step.bot !== undefined),
@@ -724,6 +728,7 @@ function Editor(props: {
     change(insertStep(graph, place, step));
     setFresh(new Set([...fresh, step.id]));
     setSelected(step.id);
+    if (showHistory) props.onHistory(false);
     focusing.current = step.id;
     setAnnounced(gt`“${{ name: choice.label }}” added`);
   };
@@ -761,6 +766,7 @@ function Editor(props: {
         redo();
       } else if (event.key === "Escape" && !typing) {
         setSelected(null);
+        if (showHistory) props.onHistory(false);
       } else if (
         (event.key === "Delete" || event.key === "Backspace") &&
         !typing &&
@@ -824,23 +830,6 @@ function Editor(props: {
     listed.refresh();
   };
 
-  const fit = () => {
-    const box = canvas.current;
-    const inner = content.current;
-    if (box === null || inner === null) return;
-    const scale = Math.min(
-      1,
-      box.clientWidth / (inner.scrollWidth / zoom),
-      box.clientHeight / (inner.scrollHeight / zoom),
-    );
-    setZoom(Math.max(ZOOMS[0], Math.round(scale * 100) / 100));
-  };
-  const zoomBy = (by: 1 | -1) => {
-    const at = ZOOMS.findIndex((each) => each >= zoom - 0.001);
-    const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (at === -1 ? 4 : at) + by))];
-    if (next !== undefined) setZoom(next);
-  };
-
   // A step undone or taken out closes its panel.
   const open =
     selected === AUTOMATION_TRIGGER_ID || graph.steps.some((step) => step.id === selected)
@@ -872,7 +861,7 @@ function Editor(props: {
   );
   const flagged = new Set([...shown, ...refused].map((problem) => problem.step));
   const canvasProps = {
-    selected: open,
+    selected: showHistory ? null : open,
     problems: flagged,
     readOnly,
     ...(trial === null
@@ -894,7 +883,10 @@ function Editor(props: {
     runOf,
     textOf,
     nameOf,
-    onSelect: setSelected,
+    onSelect: (stepId: string) => {
+      setSelected(stepId);
+      if (showHistory) props.onHistory(false);
+    },
     onAdd: add,
   };
   const openStep = graph.steps.find((step) => step.id === open);
@@ -909,10 +901,13 @@ function Editor(props: {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       <WorkspacePageHeader electron={isElectron} className="relative bg-background">
         <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
-          <WorkspaceBreadcrumbItem className="gap-1.5">
-            <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-            <Link to="/automations" className="hover:text-foreground">
-              <WorkspaceBreadcrumbText>
+          <WorkspaceBreadcrumbItem className="max-md:shrink-0">
+            <Link
+              to="/automations"
+              className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
+            >
+              <WorkflowIcon aria-hidden className="size-4 shrink-0" />
+              <WorkspaceBreadcrumbText className="max-md:sr-only">
                 <T>Automations</T>
               </WorkspaceBreadcrumbText>
             </Link>
@@ -955,7 +950,7 @@ function Editor(props: {
             </>
           )}
         </WorkspaceBreadcrumb>
-        <div className="ms-auto flex min-w-0 items-center gap-2">
+        <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
           {trial !== null ? (
             <>
               <span
@@ -992,7 +987,20 @@ function Editor(props: {
                 <T>Close the try</T>
               </Button>
             </>
-          ) : !mayWrite ? null : (
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={showHistory}
+              onClick={() => props.onHistory(!showHistory)}
+            >
+              <HistoryIcon />
+              <span className="max-lg:sr-only">
+                <T>History</T>
+              </span>
+            </Button>
+          )}
+          {trial !== null || !mayWrite ? null : (
             <>
               {/* Started by hand and on: started from here, as it says. */}
               {published.enabled && published.graph?.trigger?.type === "manual" ? (
@@ -1008,7 +1016,9 @@ function Editor(props: {
                 onClick={() => void startTry()}
               >
                 {trying ? <Spinner /> : <PlayIcon />}
-                <T>Try</T>
+                <span className="max-md:sr-only">
+                  <T>Try</T>
+                </span>
               </Button>
             </>
           )}
@@ -1169,8 +1179,12 @@ function Editor(props: {
               variant="outline"
               onClick={() =>
                 void navigate({
-                  to: "/workflows",
-                  search: { env: environmentId, run: summary.lastRun?.runId },
+                  to: "/automations/$environmentId/$automationId/runs/$runId",
+                  params: {
+                    environmentId,
+                    automationId: automation.id,
+                    runId: summary.lastRun?.runId ?? "",
+                  },
                 })
               }
             >
@@ -1182,6 +1196,7 @@ function Editor(props: {
       {published.version === null || published.graph === null ? null : (
         <AutomationLastRun
           environmentId={environmentId}
+          automationId={automation.id}
           graph={published.graph}
           bots={bots}
           detail={newestRun}
@@ -1197,38 +1212,11 @@ function Editor(props: {
       <div aria-live="polite" className="sr-only">
         {announced}
       </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1">
-          <div
-            ref={canvas}
-            aria-label={gt`The automation's steps`}
-            role="region"
-            className="absolute inset-0 overflow-auto"
-            style={{
-              backgroundImage: "radial-gradient(var(--color-border) 1px, transparent 1px)",
-              backgroundSize: "20px 20px",
-            }}
-          >
-            <div
-              ref={content}
-              className="flex min-w-full flex-col items-center gap-12 p-16"
-              style={{ zoom }}
-            >
-              <NodeView {...canvasProps} node={root} />
-              {loose.length === 0 ? null : (
-                <div className="flex flex-col items-center gap-6">
-                  <p className="text-sm text-muted-foreground">
-                    <T>Nothing leads to these steps yet</T>
-                  </p>
-                  {loose.map((node) => (
-                    <NodeView key={node.id} {...canvasProps} node={node} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-lg border bg-background p-1 shadow-xs/5">
-            {readOnly ? null : (
+      <div className="relative flex min-h-0 flex-1">
+        <CanvasView
+          canvas={canvas}
+          tools={
+            readOnly ? null : (
               <>
                 <Button
                   variant="ghost"
@@ -1248,35 +1236,30 @@ function Editor(props: {
                 >
                   <Redo2Icon />
                 </Button>
-                <span aria-hidden className="mx-1 h-4 w-px bg-border" />
               </>
-            )}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={gt`Zoom out`}
-              onClick={() => zoomBy(-1)}
-            >
-              <MinusIcon />
-            </Button>
-            <span className="w-12 text-center text-sm tabular-nums">
-              {Math.round(zoom * 100)} %
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={gt`Zoom in`}
-              onClick={() => zoomBy(1)}
-            >
-              <PlusIcon />
-            </Button>
-            <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-            <Button variant="ghost" size="icon-sm" aria-label={gt`Fit it all`} onClick={fit}>
-              <MaximizeIcon />
-            </Button>
-          </div>
-        </div>
-        {open === null ? null : (
+            )
+          }
+        >
+          <NodeView {...canvasProps} node={root} />
+          {loose.length === 0 ? null : (
+            <div className="flex flex-col items-center gap-6">
+              <p className="text-sm text-muted-foreground">
+                <T>Nothing leads to these steps yet</T>
+              </p>
+              {loose.map((node) => (
+                <NodeView key={node.id} {...canvasProps} node={node} />
+              ))}
+            </div>
+          )}
+        </CanvasView>
+        {showHistory ? (
+          <AutomationHistory
+            environmentId={environmentId}
+            automationId={automation.id}
+            onClose={() => props.onHistory(false)}
+          />
+        ) : null}
+        {open === null || showHistory ? null : (
           <AutomationStepPanel
             environmentId={environmentId}
             called={{
@@ -1294,6 +1277,7 @@ function Editor(props: {
                 published.graph?.trigger?.type === "webhook"
                   ? published.graph.trigger.verifySignature === true
                   : null,
+              onHistory: () => props.onHistory(true),
               onKeySaved: () => {
                 setRefused(refused.filter((problem) => problem.code !== "missingKey"));
                 if (refused.some((problem) => problem.code === "missingKey")) setError(null);
@@ -1327,19 +1311,21 @@ function Editor(props: {
   );
 }
 
-/** The canvas of one automation of one machine: another one starts over, never shown as this one. */
-export function AutomationEditor(props: {
+interface EditorPageProps {
   readonly environmentId: EnvironmentId;
   readonly automationId: string;
-}) {
+  /** The history beside the canvas, which the page's address keeps. */
+  readonly showHistory: boolean;
+  readonly onHistory: (open: boolean) => void;
+}
+
+/** The canvas of one automation of one machine: another one starts over, never shown as this one. */
+export function AutomationEditor(props: EditorPageProps) {
   return <OpenedEditor key={draftKey(props.environmentId, props.automationId)} {...props} />;
 }
 
 /** The canvas of one automation, opened on what its server has now. */
-function OpenedEditor(props: {
-  readonly environmentId: EnvironmentId;
-  readonly automationId: string;
-}) {
+function OpenedEditor(props: EditorPageProps) {
   const gt = useGT();
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
   const [opened, setOpened] = useState<{
@@ -1406,6 +1392,8 @@ function OpenedEditor(props: {
           environmentId={props.environmentId}
           automation={opened.automation}
           onReload={reload}
+          showHistory={props.showHistory}
+          onHistory={props.onHistory}
         />
       )}
     </SidebarInset>

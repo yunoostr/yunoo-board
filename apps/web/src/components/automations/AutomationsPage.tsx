@@ -559,8 +559,12 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                         }
                         onSee={() =>
                           void navigate({
-                            to: "/workflows",
-                            search: { env: environmentId, run: automation.lastRun?.runId },
+                            to: "/automations/$environmentId/$automationId/runs/$runId",
+                            params: {
+                              environmentId,
+                              automationId: automation.id,
+                              runId: automation.lastRun?.runId ?? "",
+                            },
                           })
                         }
                       />

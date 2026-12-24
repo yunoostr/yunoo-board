@@ -10,8 +10,12 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { automationEntriesAtom } from "./inbox";
 import { environmentPresentations, environmentSummaries } from "./presentation";
 import { environmentQueryDataAtom } from "./query";
+import { serverEnvironment } from "./server";
 
-export const automationEnvironment = createAutomationEnvironmentAtoms(connectionAtomRuntime);
+export const automationEnvironment = createAutomationEnvironmentAtoms(
+  connectionAtomRuntime,
+  serverEnvironment.workflowsLive,
+);
 
 /** Every automation of each connected server that has them on in Labs. */
 const automationsAtom = Atom.make((get) => {

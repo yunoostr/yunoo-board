@@ -10,6 +10,7 @@ import {
 import * as Cause from "effect/Cause";
 import type * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
+import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -103,24 +104,21 @@ vi.mock(import("~/hooks/useCopyToClipboard"), async (original) => ({
 vi.mock(import("~/state/query"), async (original) => {
   const real = await original();
   const { useSyncExternalStore } = await import("react");
-  const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
-    useSyncExternalStore(
-      (listener) => {
-        server.listeners.add(listener);
-        return () => server.listeners.delete(listener);
-      },
-      () => server.version,
-    );
-    const label = String(atom?.label?.[0] ?? "");
-    const answer = (data: object | null, refresh = () => server.set(() => {})) => ({
-      data: data as never,
-      dataUpdatedAt: 0,
-      error: null,
-      failure: null,
-      isPending: false,
-      isSuccess: data !== null,
-      refresh,
-    });
+  const subscribe = (listener: () => void) => {
+    server.listeners.add(listener);
+    return () => server.listeners.delete(listener);
+  };
+  const answer = (data: object | null, refresh = () => server.set(() => {})) => ({
+    data: data as never,
+    dataUpdatedAt: 0,
+    error: null,
+    failure: null,
+    isPending: false,
+    isSuccess: data !== null,
+    refresh,
+  });
+  /** What the server says at this `version` of it; null for a query it does not stand in for. */
+  const answerTo = (label: string, _version: number) => {
     if (label.includes("automations:wait-for-call")) {
       const refresh = () =>
         server.set(() => {
@@ -139,7 +137,13 @@ vi.mock(import("~/state/query"), async (original) => {
         services: {},
       } as object as AutomationListResult);
     }
-    return real.useEnvironmentQuery(atom, resolve);
+    return null;
+  };
+  const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
+    const version = useSyncExternalStore(subscribe, () => server.version);
+    const answered = answerTo(String(atom?.label?.[0] ?? ""), version);
+    const view = real.useEnvironmentQuery(answered === null ? atom : null, resolve);
+    return answered ?? view;
   };
   return { ...real, useEnvironmentQuery };
 });
@@ -223,9 +227,18 @@ const freshServer = (graph: AutomationGraph = CALLED) =>
     kept: [],
     copied: [],
   });
-const editor = (
-  <AutomationEditor environmentId={"mac" as EnvironmentId} automationId={AutomationId.make("a1")} />
-);
+function RoutedEditor() {
+  const [showHistory, setShowHistory] = useState(false);
+  return (
+    <AutomationEditor
+      environmentId={"mac" as EnvironmentId}
+      automationId="a1"
+      showHistory={showHistory}
+      onHistory={setShowHistory}
+    />
+  );
+}
+const editor = <RoutedEditor />;
 const openTrigger = () =>
   userEvent.click(page.getByRole("button", { name: /^When a service calls it/ }));
 const received = (
@@ -468,4 +481,15 @@ it("an info cut and pasted keeps its exact path, even with a dot in a name", asy
   await vi.waitFor(() =>
     expect(JSON.stringify(server.graph?.steps[0])).toContain(JSON.stringify({ ref })),
   );
+});
+
+it("sends to the history for a call refused for another reason", async () => {
+  freshServer();
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  server.set(() => (server.wait = received({ outcome: "refused" })));
+  await expect.element(screen.getByText("Refused: the history says why.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "See the history" }));
+  await expect.element(screen.getByRole("complementary", { name: "History" })).toBeVisible();
 });

@@ -1,5 +1,11 @@
-import { type AutomationSummary, type EnvironmentId, WS_METHODS } from "@yunoo/contracts";
-import type { Atom } from "effect/reactivity";
+import {
+  type AutomationSummary,
+  type EnvironmentId,
+  type WorkflowRunsSnapshot,
+  WS_METHODS,
+} from "@yunoo/contracts";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { type EnvironmentRpcInput, runStream } from "../rpc/client.ts";
@@ -15,9 +21,23 @@ export interface EnvironmentAutomation {
   readonly automation: AutomationSummary;
 }
 
-/** The automations of each environment, read again every half minute for how their runs went. */
-export function createAutomationEnvironmentAtoms<R, E>(
+/** The runs of one automation and when each last moved, as text: it changes when one does. */
+const automationRunsKey = (snapshot: WorkflowRunsSnapshot | undefined, id: string) =>
+  (snapshot?.runs ?? [])
+    .filter((run) => run.workflow === `automation:${id}`)
+    .map((run) => `${run.runId}@${run.updatedAt}`)
+    .join(" ");
+
+/**
+ * The automations of each environment, read again every half minute for how their runs went.
+ * `workflowsLive` is the live list of runs, which says when a history changed.
+ */
+export function createAutomationEnvironmentAtoms<R, E, EL>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+  workflowsLive: (target: {
+    readonly environmentId: EnvironmentId;
+    readonly input: Record<string, never>;
+  }) => Atom.Atom<AsyncResult.AsyncResult<WorkflowRunsSnapshot, EL>>,
 ) {
   return {
     list: createEnvironmentRpcQueryAtomFamily(runtime, {
@@ -98,6 +118,14 @@ export function createAutomationEnvironmentAtoms<R, E>(
     history: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:history",
       tag: WS_METHODS.automationsHistory,
+      // A start that did not happen is no run: the interval brings those.
+      refreshIntervalMs: 30_000,
+      refreshTrigger: ({ environmentId, input }) => {
+        const live = workflowsLive({ environmentId, input: {} });
+        return Atom.make((get) =>
+          automationRunsKey(Option.getOrUndefined(AsyncResult.value(get(live))), input.id),
+        );
+      },
     }),
     run: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:run",

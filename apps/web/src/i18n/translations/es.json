@@ -9473,7 +9473,7 @@
   "47d7f193b950c669": "No ha iniciado nada: ya hay demasiadas en espera.",
   "5c82dcea3f1f1f04": "La automatización no pudo iniciarse.",
   "c1601e550cdcd217": "Rechazada: su firma falta o es incorrecta. Comprueba que la clave secreta es la que da tu servicio.",
-  "652833ac5cfcfcf3": "Rechazada: el motivo está más abajo, con las llamadas que no iniciaron nada.",
+  "110b8110bf97301c": "Rechazada: el historial dice por qué.",
   "c3152f56e03436c9": ["Llamada recibida a las ", ["time"]],
   "c2d340e55aa43caf": "Firma comprobada",
   "dbed597ca0ec406d": "Firma incorrecta",
@@ -9504,23 +9504,6 @@
   "a68a54406d7d4ee6": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí. La automatización está en pausa, así que la llamada espera con las demás.",
   "1d9ef16d355b9ebc": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí y no inicia nada.",
   "69499123eb9a57a7": "Esperar una llamada",
-  "2c8f03acaaf66203": "Más de 60 llamadas en un minuto",
-  "e499028c0d998365": "Firma ausente o incorrecta",
-  "3a02f7c15b90f927": "La automatización no estaba activa",
-  "39f37b6e4ba907ac": "La automatización no pudo iniciarse",
-  "c6b57d6aa3e319a9": "La misma llamada recibida otra vez",
-  "eb6c04cc9ba9a9d8": "Ya había demasiadas llamadas en espera",
-  "12ee068892639e5b": "Llamadas que no iniciaron nada",
-  "311da8a79477a8cf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " vez"],
-        "other": [["count"], " veces"]
-      }
-    ]
-  ],
   "acce5a4bdcdabaaf": "La automatización activa aún comprueba las llamadas con esta clave: aplica antes tus cambios.",
   "bec3ce5b274c15ea": "La clave no se guardó. Vuelve a intentarlo.",
   "fe9ce31d81944caa": "Aún hay una clave secreta guardada.",
@@ -9541,15 +9524,21 @@
   "c0d8a8d35995533f": "La dirección no se copió: tu navegador lo rechazó.",
   "e3a08b14007e4032": "La dirección ha cambiado. Cópiala y dásela a tu servicio.",
   "e50155092537f825": "No se pudo cambiar la dirección: la antigua sigue funcionando.",
+  "ebe12b67a3f1cf1d": "No llegó ninguna respuesta: puede que la dirección haya cambiado. Vuelve a leerla antes de usarla.",
+  "20c7e620f7cf1a0a": "Ver el historial",
   "cb7e75c7e0948966": "Quién puede llamarla",
-  "7c5ee8fd498854d8": ["Solo ", ["machine"], ", con esta dirección."],
-  "0158f2df60abebd6": [
-    "Solo tus dispositivos. Un servicio en línea como Stripe no puede llegar a ella, salvo que tú hayas abierto ",
+  "0834350e8d537dbb": ["Solo ", ["machine"], ", salvo que tú lo hayas abierto a otros."],
+  "85a32be52607042e": [
+    "Cualquier dispositivo que pueda llegar a ",
     ["machine"],
-    " a Internet."
+    " y conozca esta dirección. Un servicio en línea como Stripe solo puede si ",
+    ["machine"],
+    " está abierto a Internet."
   ],
   "e7d61f5b80a27460": "Comprobar la firma de las llamadas",
   "d0ec0ce15c9ecdf7": "Se rechaza una llamada que tu servicio no haya firmado con su clave secreta. Funciona con GitHub, Stripe y los servicios que firman igual.",
+  "dea11b383a64a7fb": "Hasta que apliques tus cambios, las llamadas no se comprueban.",
+  "7722c14ec6e17f96": "Hasta que apliques tus cambios, las llamadas se siguen comprobando.",
   "04e27bd1d893015f": "Ignorar una llamada recibida dos veces",
   "3db924ad1f25318b": "Límite",
   "1edc4c99d071ca67": "60 llamadas por minuto",
@@ -9566,10 +9555,16 @@
   "7595bc654b3737bb": "Mostrar todos los bots",
   "792e9a1c2cc46548": "Tus apps",
   "44a25ff771dd55ce": "Ningún paso coincide.",
+  "8418062393002da8": "Se detuvo aquí",
+  "3ba631dea5335b9c": "En curso",
   "f01991c90d5e89b3": "La prueba se detuvo aquí",
   "9837760fcc366780": "La prueba pasó por aquí",
   "f534f0a31bee9139": "Falta algo",
   "e41ca0c0c13ad401": ["Sigue con «", ["name"], "»"],
+  "18e59ad8bd829de9": "Los pasos de la automatización",
+  "d14a69aabac45068": "Alejar",
+  "ed87d2a3b152b0c5": "Acercar",
+  "355f94a2de0a445f": "Encajar todo",
   "79be67c8885af022": "Volver a conectar",
   "dcd97a85fbe92bb6": "PR, incidencias",
   "b16cb59232fdf8b9": "Incidencias, comentarios",
@@ -9652,11 +9647,7 @@
   ],
   "eef12c5005ac98a2": "Un paso de esta automatización viene de una versión más reciente de Yunoo. Actualiza Yunoo para cambiarla.",
   "0c01d7ae0462c0a2": "Este dispositivo puede ver las automatizaciones, no cambiarlas.",
-  "18e59ad8bd829de9": "Los pasos de la automatización",
   "beb5e887d05e6b3a": "Rehacer",
-  "d14a69aabac45068": "Alejar",
-  "ed87d2a3b152b0c5": "Acercar",
-  "355f94a2de0a445f": "Encajar todo",
   "9dc22774232e58d9": "No se pudo leer esta automatización.",
   "f65a5f58a1a1ca3d": "Probar con otro",
   "665343455d971eda": "Ninguno encaja aún con lo que la inicia.",
@@ -9666,6 +9657,7 @@
   "6d4958225c011d7d": "Prueba: no se escribió nada en tus apps",
   "d6a2fed7345a37c6": "Hacerlo de verdad",
   "ab8d20793d6873ff": "Cerrar la prueba",
+  "1634284963571239": "Historial",
   "16919c4ea289b112": "Probar",
   "f77d000c0710f066": "Activar",
   "e20c131d6ea42c01": "Tus cambios aún no se ejecutan",
@@ -9685,6 +9677,18 @@
   "8e4fa05dd7fb18e3": "Activar e iniciarlos",
   "06e48a8df82c12a8": "Ver la ejecución",
   "a45c6be041fc9a8d": "Aún nada lleva a estos pasos",
+  "b743e5dd20ee0dc0": "Terminada",
+  "456b8387dd2ccfed": "Falló",
+  "9408a96bae574366": "No se pudo leer el historial.",
+  "b1e8f96532981e3d": [
+    "De los inicios que no ocurrieron, solo se guardan los últimos ",
+    ["count"],
+    "."
+  ],
+  "297f415036fbc412": "Historial",
+  "525d322b7d640dc7": "Todavía no se ha iniciado. Cada vez que lo haga, aparecerá aquí con lo que hizo.",
+  "72a60e13f5c8ce59": "Mostrar las anteriores",
+  "5d6dcaba35aea90b": "Cada vez que se inició",
   "8d5bf9548766c607": [["name"], " ha terminado"],
   "b5152cef75404bae": "Un paso no pudo terminar",
   "217e3cf1f7980d49": [["name"], " espera tu respuesta sobre ", ["item"]],
@@ -9697,6 +9701,65 @@
   "f188695fee2dba31": "Abrir el hilo",
   "fb087026edfdd841": "Abrir la bandeja de entrada",
   "7b0aa21dde485b57": "Abrir",
+  "1d940046a255ddc9": [["item"], ": ", ["result"]],
+  "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "3646c113ffaa8f74": "Esta ejecución ya no se guarda.",
+  "67a966484d97b659": "No se pudo leer esta ejecución.",
+  "b5d56ba601af5621": "La automatización",
+  "c769c9a30f8829e3": "La automatización ha cambiado desde esta ejecución. Estos son sus pasos tal como eran.",
+  "fc4bbe87a68a08d1": "Esta ejecución se detuvo antes del final. Lo que seguía no se hizo.",
+  "3785a60dfb00e03a": "Esta ejecución se ha parado antes del final.",
+  "c2f1a89bf7ee14a8": "detenida aquí",
+  "bc89262b027859b2": "en curso…",
+  "7a21a9d834c0c058": "espera tu respuesta",
+  "51d072c6f7316423": "espera antes de continuar",
+  "7daf63ded7fae7a8": ["continúa ", ["when"]],
+  "a1812769763e4c69": "sin respuesta a tiempo",
+  "7b469159372dea1a": "aprobado",
+  "2a733a608975922c": "rechazado",
+  "742cca3e444307fc": "la espera ha terminado",
+  "fd291d2517443b12": "nada que escribir",
+  "f4e30e999cf333af": "Esta ejecución no pasó por este paso",
+  "ca6e2f9c23654c64": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Falló ", ["when"]],
+        "other": ["Falló ", ["when"], ", después de ", ["count"], " intentos"]
+      }
+    ]
+  ],
+  "a3beb22cb87cecca": "La ejecución se detuvo durante este paso",
+  "f0109e2aa7ef87f9": ["Empezó ", ["when"]],
+  "3201bbb50ecc01f8": ["Inició la ejecución ", ["when"]],
+  "f3f829fca9b78db4": ["Hecho ", ["when"]],
+  "d01855eb7e6dd326": "Lo que hizo la ejecución aquí",
+  "16001dc86b606203": "Qué ocurrió",
+  "931f0d79c386331b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "El paso anterior funcionó.",
+        "other": ["Los ", ["count"], " pasos anteriores funcionaron."]
+      }
+    ]
+  ],
+  "1ebf9c09bfdb2e61": ["Vuelve a intentarlo por sí sola ", ["when"], "."],
+  "cb923db587a27ee4": "Lo que la inició",
+  "677f72d5b862fa12": "La ejecución siguió por el camino “Sí”.",
+  "76a1dd6e91d0a04e": "La ejecución siguió por el camino “No”.",
+  "f291e929055ae865": "Lo que el paso iba a escribir",
+  "5cd730952c6d9e5a": ["Lo que el paso iba a escribir en ", ["item"]],
+  "72a918c86fc7580f": "Su pregunta",
+  "0330ff042643b4eb": "Lo que escribió",
+  "c4793c9fdf53d2cf": ["Lo que escribió en ", ["item"]],
+  "4649cb138f375959": ["Abrir ", ["item"]],
+  "23bc2fffc7b65740": "Responder en la bandeja de entrada",
+  "c1664f6687ef9819": "Responder en su hilo",
+  "a787e50859c39b4f": "Abrir su hilo",
+  "c10f2c8f6ac07e1c": "Reanudarla o detenerla en Flujos de trabajo",
   "52b426c7d194dd00": "Una que nombro",
   "699b36ab35fe13ff": "Su dirección",
   "32eb4273c43a5e00": "Elegir…",
@@ -9900,6 +9963,176 @@
   "37fb316d49c6654e": "Guarda una llamada como ejemplo, en los ajustes de lo que la inicia: lo que traiga se mostrará aquí.",
   "b64a8d1aec2d1534": "Ejemplos tomados de la última vez.",
   "cfd7e6c7936126ba": "Insertar un dato",
+  "911942606f91a955": "el servicio",
+  "c4ffc10db2241eb9": [["service"], " por reconectar"],
+  "74f065be0e5153c2": [["service"], " no responde"],
+  "2d749c6c8e11cbad": [["service"], " pide esperar"],
+  "40fc7281be218f43": "ninguna app conectada al proyecto",
+  "4e5d11053839eb30": "el proyecto ya no existe",
+  "a0587e617106b132": "la incidencia o la pull request ya no existe",
+  "0fb02f578def3218": ["el estado “", ["state"], "” ya no existe"],
+  "1644b974a74f0209": ["no se encontró el flujo de trabajo “", ["workflow"], "”"],
+  "524a3cd508fb343b": [["service"], " solo deja leer a esta cuenta"],
+  "73656ccc30e12da8": ["“", ["text"], "” no es un número"],
+  "027c6bb9809e0a84": "fusión no aprobada",
+  "be21580d435dfaba": "nuevos commits desde la aprobación",
+  "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
+  "b162f6aadb93cc58": "un paso no pudo terminar",
+  "b3e4e57da36818d9": [["service"], " rechazó el paso: su cuenta ya no está conectada."],
+  "49659c12cef790e4": [["service"], " no respondió."],
+  "a32a0227bc5e882f": [["service"], " recibió demasiadas solicitudes y pide esperar."],
+  "7e759d098cf2d583": "El proyecto de este paso no tiene ninguna app conectada para sus incidencias o sus pull requests.",
+  "617d0f07f5d4ff3e": "El proyecto de este paso ya no está en Yunoo.",
+  "16f853de956b832f": "No se encontró la incidencia o la pull request: se eliminó o la cuenta ya no puede verla.",
+  "a360560945df531e": [
+    "El paso pasa la incidencia a “",
+    ["state"],
+    "”, y ",
+    ["service"],
+    " ya no tiene ese estado."
+  ],
+  "6ff4369b68fdbf8b": [
+    "El paso inicia el flujo de trabajo “",
+    ["workflow"],
+    "”, y no está en este ordenador."
+  ],
+  "e60c364bb5229858": ["La cuenta de ", ["service"], " puede leer ahí, pero no escribir."],
+  "34ed92a25c1d1ebe": ["El paso compara números, y “", ["text"], "” no lo es."],
+  "4d2b4f3dff0d6620": "Ninguna aprobación antes de este paso mostró qué commit fusionar: no se fusionó nada.",
+  "c6e6f211b77e274d": "Llegaron nuevos commits después de la aprobación: no se fusionó nada.",
+  "3dec8ff0a7b1181a": "Este paso viene de una versión más reciente de Yunoo.",
+  "c1ca49535570474c": "El paso no pudo terminar.",
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "mensaje enviado",
+        "other": [["count"], " mensajes enviados"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "flujo de trabajo ejecutado",
+        "other": [["count"], " flujos de trabajo ejecutados"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "comentario publicado",
+        "other": [["count"], " comentarios publicados"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "incidencia creada",
+        "other": [["count"], " incidencias creadas"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "estado cambiado",
+  "ed1e91854f51f203": ["pasada a ", ["state"]],
+  "371e27ce1822cfad": "prioridad puesta en Urgente",
+  "3b554ab3d09d2902": "prioridad puesta en Alta",
+  "8c4744b18bad99b8": "prioridad puesta en Media",
+  "2784c966644accf4": "prioridad puesta en Baja",
+  "91cfc912c6524714": "prioridad quitada",
+  "7c5809e1cc920dee": "prioridad cambiada",
+  "90496d8a34284b13": "etiquetas cambiadas",
+  "3cb6a17902e56c0d": "asignada",
+  "7694774f30bd06d2": "fusionada",
+  "3f978d4b156da42c": "terminada, nada que escribir",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "un bot ha trabajado",
+        "other": "varios bots han trabajado"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " ha trabajado"],
+  "c4e29c2e9cb5becc": "un bot está trabajando",
+  "e5edc6e20534ba24": "espera su turno",
+  "4ec6ceda1d2dd6f9": "detenida antes del final",
+  "5b48d414b9fa23be": [["problem"], ", vuelve a intentarlo ", ["when"]],
+  "0c0f7d6ebb1ecbaf": "ignorada, ya no corresponde a lo que la inicia",
+  "41859eab166b6f39": "en un estado que esta versión de Yunoo no conoce",
+  "347b078ab81da55d": "el proyecto",
+  "b13c5303c7477c5b": "ignorada, aún había una ejecución en curso",
+  "64292ad79bfaa6d5": ["ignorada, ya había ", ["count"], " ejecuciones en espera"],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "se descartó el inicio guardado durante la pausa",
+        "other": ["se descartaron los ", ["count"], " inicios guardados durante la pausa"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["ignorada, ya no está en ", ["state"]],
+  "885cfc6369d5027b": ["ignorada, ya no tiene la etiqueta ", ["label"]],
+  "e9469d554dcbd66d": ["ignorada, no la abrió ", ["author"]],
+  "d63a33bf64b7d4c3": ["ignorada, ya no está en el equipo ", ["team"]],
+  "26bdf82b119a691c": ["ignorada, ya no está asignada a ", ["person"]],
+  "207d3770a3e6e292": "no se inició, se pausó antes",
+  "4189ee4e1669e5b6": "no se pudo detener una ejecución en espera, aún puede empezar",
+  "5fb54bb0fbd08277": ["se pausó sola, se inició ", ["count"], " veces en una hora"],
+  "206d5eeed0191662": [
+    "se pausó sola, tus automatizaciones se iniciaron ",
+    ["count"],
+    " veces en una hora"
+  ],
+  "51a79cd943da43c5": "no se inició, Yunoo estaba apagado en ese momento",
+  "a568f6c960c97825": "no se inició, Yunoo estuvo apagado más de doce horas",
+  "a9dcf87775524a46": [
+    "demasiados cambios a la vez en ",
+    ["project"],
+    ", solo se leyeron los últimos ",
+    ["count"]
+  ],
+  "db8da7f38d5e950a": "no se inició, falló durante una hora",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " tiene demasiadas etiquetas para comprobar que “",
+    ["label"],
+    "” aún existe"
+  ],
+  "522e9e6851b87d1a": "ignorada, la creó una automatización",
+  "d7b4e30a267122f7": "ignorado, este cambio lo hizo una automatización",
+  "e2cbeffeed572ad0": [
+    "no se pudieron listar todas las incidencias antiguas de ",
+    ["project"],
+    ", no inician nada"
+  ],
+  "a2fd31b5a0e8fe24": ["aún no se pudo leer ", ["project"]],
+  "e26bed9a34f43223": [["service"], " no respondió para ", ["project"]],
+  "9c568d78127faf6b": [["service"], " no estaba conectado, no se leyó ", ["project"]],
+  "fb5ee4e04655693f": [["service"], " pidió esperar, no se leyó ", ["project"]],
+  "102d10b6ff5a5ed4": [["project"], " no tiene ninguna app conectada"],
+  "48560f12e066a594": "no se encontró su proyecto",
+  "00e51da6c85eeb2a": "llamada rechazada, llegaron demasiadas a la vez",
+  "2ad0814846884156": "llamada rechazada, su firma no es correcta",
+  "04e266066a888e92": "llamada rechazada, la automatización estaba desactivada",
+  "b4741376acbaa2d7": "llamada recibida, pero la ejecución no pudo empezar",
+  "da600724d396fe18": "ignorada, la misma llamada volvió a llegar",
+  "9e84128fe4cc17dd": "no guardado, ya había demasiados inicios en espera",
+  "cba7cfced7a91c18": "no se inició ninguna ejecución, por un motivo que esta versión de Yunoo no conoce",
+  "025929798267d83d": [["line"], " (", ["count"], " veces)"],
   "b72e8f72cbb9e9b3": "Inicio",
   "048e76a0c75fd865": "Aún sin elegir",
   "b7393f44d676a156": "A mano",
@@ -9964,7 +10197,6 @@
   "11e8df860bd4b920": "Una prueba no espera",
   "70f18a99d0c638f1": "Instrucciones listas, bot no iniciado",
   "9aab07384bef70fa": "Una prueba no lo inicia",
-  "37663e39bca47f43": [["item"], ": ", ["title"]],
   "1bc24e583bd63a62": "Mensaje listo, no enviado",
   "bd6eaff750112e8a": "Pregunta lista, no hecha; sigue como si aprobaras",
   "7c6ff2565a0eebb7": "Incidencia lista, no creada",
@@ -13310,8 +13542,6 @@
       }
     ]
   ],
-  "2d749c6c8e11cbad": [["service"], " pide esperar"],
-  "74f065be0e5153c2": [["service"], " no responde"],
   "5d63121e17e9f1be": [
     [
       "count",
@@ -23103,7 +23333,6 @@
   "3ef72248aecef948": ["tardó ", ["duration"]],
   "4de86ef104523c56": [["duration"], " hasta ahora"],
   "21e5f768537773a1": "Lo que tocó la ejecución",
-  "16001dc86b606203": "Qué ocurrió",
   "7ac83c5d3de4625e": [["names"], " y ", ["count"], " más"],
   "2b2b26d531b9208f": [["count"], " en paralelo"],
   "d705a8ecb8581a52": "Te pregunta",
