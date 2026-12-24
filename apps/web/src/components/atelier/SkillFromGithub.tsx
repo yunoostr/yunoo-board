@@ -7,7 +7,6 @@ import {
   type EnvironmentId,
   SkillGithubError,
   type SkillGithubPreview,
-  type SkillSyncRevertPlan,
 } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -29,7 +28,6 @@ import {
 import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { BotsStep } from "./SkillEditor";
 import { formatBytes } from "./skillPresentation";
-import { ConfirmRevert } from "./SkillVersions";
 
 const isGithubError = Schema.is(SkillGithubError);
 const isChangedHere = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
@@ -69,6 +67,8 @@ function useGithubProblem() {
             return gt`${{ file }} is a hidden file, which a skill cannot hold. Nothing was installed.`;
           case "windows-name":
             return gt`${{ file }} has a name Windows refuses. Nothing was installed.`;
+          case "normalized":
+            return gt`${{ file }} has the same name as another file once its letters are written the same way. Nothing was installed.`;
           case "case":
             return gt`${{ file }} differs from another file only by its capitals, which is one file on macOS and Windows. Nothing was installed.`;
           case "encoding":
@@ -85,6 +85,10 @@ function useGithubProblem() {
         return gt`A skill with this name is already in the library.`;
       case "changed-here":
         return gt`This skill changed here since you read the update. Nothing was replaced.`;
+      case "renamed":
+        return gt`The new version has another name. Nothing was replaced.`;
+      case "no-backup":
+        return gt`The copy of the version before is gone. Nothing was changed.`;
     }
   };
 }
@@ -131,8 +135,6 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
   const grants = withSignal("grants");
   const runsAlone = withSignal("runs-alone");
   const labelOf = (file: SkillGithubPreview["files"][number]) => {
-    // Rights and commands run by themselves are said once, at the top.
-    const [first] = file.signals.filter((signal) => signal !== "grants" && signal !== "runs-alone");
     if (file.change === "removed") return { warn: false, text: gt`Taken out` };
     if (file.text === null) {
       return {
@@ -140,20 +142,31 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
         text: gt`Yunoo cannot show this file: ${{ type: file.type === "" ? "?" : file.type }}, ${{ size: formatBytes(file.size, locale) }}`,
       };
     }
-    switch (first) {
-      case "hidden":
-        return { warn: true, text: gt`Contains hidden characters` };
-      case "script":
-        return { warn: true, text: gt`A script the bot could run` };
-      case "commands":
-        return { warn: true, text: gt`Commands for the bot to run` };
-      default:
-        return file.addresses.length > 0
-          ? { warn: false, text: gt`Names ${{ hosts: file.addresses.join(", ") }}` }
-          : file.path === "SKILL.md"
-            ? { warn: false, text: gt`The instructions` }
-            : { warn: false, text: gt`A file the bot reads` };
-    }
+    // Every alert of the file; rights and commands run by themselves are said once, at the top.
+    const alerts = file.signals.flatMap((signal) => {
+      switch (signal) {
+        case "unknown-setting":
+          return [gt`Settings Yunoo does not know: ${{ names: file.settings.join(", ") }}`];
+        case "odd-header":
+          return [gt`A header that does not read as expected`];
+        case "hidden":
+          return [gt`Contains hidden characters`];
+        case "lookalike":
+          return [gt`Letters that pass for others`];
+        case "script":
+          return [gt`A script the bot could run`];
+        case "commands":
+          return [gt`Commands for the bot to run`];
+        default:
+          return [];
+      }
+    });
+    if (alerts.length > 0) return { warn: true, text: alerts.join(" · ") };
+    return file.addresses.length > 0
+      ? { warn: false, text: gt`Names ${{ hosts: file.addresses.join(", ") }}` }
+      : file.path === "SKILL.md"
+        ? { warn: false, text: gt`The instructions` }
+        : { warn: false, text: gt`A file the bot reads` };
   };
   return (
     <div className="flex flex-col gap-4">
@@ -231,6 +244,11 @@ function GithubReview(props: { readonly preview: SkillGithubPreview }) {
           );
         })}
       </ul>
+      {preview.skipped.length === 0 ? null : (
+        <p className="text-sm text-muted-foreground">
+          {gt`Not copied: ${{ files: preview.skipped.join(", ") }}`}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         <T>Read each file: Yunoo cannot tell whether a skill is safe.</T>
       </p>
@@ -445,10 +463,8 @@ export function SkillGithubUpdates(props: {
   const update = query.data;
   const readUpdate = useAtomCommand(botEnvironment.githubUpdatePreview, { reportFailure: false });
   const install = useAtomCommand(botEnvironment.githubInstall, { reportFailure: false });
-  const revertPlanOf = useAtomCommand(botEnvironment.skillSyncRevertPlan, { reportFailure: false });
-  const revert = useAtomCommand(botEnvironment.skillSyncRevert, { reportFailure: false });
+  const goBack = useAtomCommand(botEnvironment.githubGoBack, { reportFailure: false });
   const [preview, setPreview] = useState<SkillGithubPreview | null>(null);
-  const [reverting, setReverting] = useState<SkillSyncRevertPlan | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const problemOf = useGithubProblem();
@@ -487,12 +503,15 @@ export function SkillGithubUpdates(props: {
             disabled={pending}
             onClick={async () => {
               setProblem(null);
-              const result = await revertPlanOf({
+              setPending(true);
+              // What is there now is backed up first.
+              const result = await goBack({
                 environmentId: props.environmentId,
                 input: { name: props.name },
               });
-              if (result._tag === "Success") setReverting(result.value);
-              else failed(result);
+              setPending(false);
+              if (result._tag !== "Success") failed(result);
+              query.refresh();
             }}
           >
             <T>Go back to the version before</T>
@@ -528,21 +547,6 @@ export function SkillGithubUpdates(props: {
           </Button>
         </div>
       )}
-      {reverting === null ? null : (
-        <ConfirmRevert
-          plan={reverting}
-          onBack={() => setReverting(null)}
-          onRevert={async () => {
-            setReverting(null);
-            const result = await revert({
-              environmentId: props.environmentId,
-              input: { name: props.name },
-            });
-            if (result._tag !== "Success") failed(result);
-            query.refresh();
-          }}
-        />
-      )}
       {problem === null ? null : (
         <p role="alert" className="text-sm text-destructive-foreground">
           {problem}
@@ -558,6 +562,11 @@ export function SkillGithubUpdates(props: {
               )}
             </DialogHeader>
             <DialogPanel>
+              {preview.renamed === null ? null : (
+                <p className="mb-4 text-sm text-warning-foreground">
+                  {gt`This version is named ${{ name: preview.name }}, not ${{ old: preview.renamed }}: Yunoo does not put it in place of ${{ old2: preview.renamed }}.`}
+                </p>
+              )}
               <GithubReview preview={preview} />
               <p className="mt-4 text-sm text-muted-foreground">
                 <T>Yunoo keeps a copy of the old files before it replaces them.</T>
@@ -568,7 +577,7 @@ export function SkillGithubUpdates(props: {
                 <T>Not now</T>
               </Button>
               <Button
-                disabled={pending}
+                disabled={pending || preview.renamed !== null}
                 onClick={async () => {
                   setPending(true);
                   const result = await install({

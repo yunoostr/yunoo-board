@@ -9018,6 +9018,10 @@
     ["file"],
     " hat einen Namen, den Windows ablehnt. Nichts wurde installiert."
   ],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " hat denselben Namen wie eine andere Datei, sobald die Buchstaben gleich geschrieben sind. Nichts wurde installiert."
+  ],
   "1269bfc6fa0b5260": [
     ["file"],
     " unterscheidet sich von einer anderen Datei nur durch Großbuchstaben, was unter macOS und Windows eine Datei ist. Nichts wurde installiert."
@@ -9032,9 +9036,14 @@
   "b940766eb8a010a6": "Diese Lesung ist zu alt. Lesen Sie das Repository erneut.",
   "88cb0a602c35ad8e": "Ein Skill mit diesem Namen ist bereits in der Bibliothek.",
   "a4ce80147269e9a7": "Dieser Skill hat sich hier geändert, seit Sie das Update gelesen haben. Nichts wurde ersetzt.",
+  "484c97aef6b3e592": "Die neue Version hat einen anderen Namen. Nichts wurde ersetzt.",
+  "d2f2efabecd9449e": "Die Kopie der vorherigen Version ist weg. Nichts wurde geändert.",
   "c4de09a187612623": "Entfernt",
   "b4691d49952dfc7d": ["Yunoo kann diese Datei nicht anzeigen: ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Einstellungen, die Yunoo nicht kennt: ", ["names"]],
+  "e5d811dd4e68af2f": "Ein Header, der sich nicht wie erwartet liest",
   "01126715964efa0e": "Enthält versteckte Zeichen",
+  "c4b25ec9f319c32d": "Buchstaben, die sich als andere ausgeben",
   "ec723f1442301b2b": "Ein Skript, das der Bot ausführen kann",
   "16031bdd52403fdd": "Befehle, die der Bot ausführen soll",
   "0225c4d790ac3bb0": ["Nennt ", ["hosts"]],
@@ -9042,7 +9051,17 @@
   "e56837afd39a7255": "Eine Datei, die der Bot liest",
   "0475363ab0dea4b0": "Neu",
   "f19e9319e14f738a": "Geändert",
+  "3f64cfffd3e23776": ["Nicht kopiert: ", ["files"]],
   "159f5c5e20239875": ["Die neue Version von ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "Diese Version heißt ",
+    ["name"],
+    ", nicht ",
+    ["old"],
+    ": Yunoo setzt sie nicht an die Stelle von ",
+    ["old2"],
+    "."
+  ],
   "039c54578d852088": [
     "Weiterlesen (",
     {

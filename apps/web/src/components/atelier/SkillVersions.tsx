@@ -430,7 +430,7 @@ function ConfirmReplace(props: {
 }
 
 /** Says, before anything moves, which original each folder gets back, and from when. */
-export function ConfirmRevert(props: {
+function ConfirmRevert(props: {
   readonly plan: SkillSyncRevertPlan;
   readonly onBack: () => void;
   readonly onRevert: () => void;

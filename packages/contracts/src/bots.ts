@@ -411,11 +411,24 @@ export const SkillGithubFile = Schema.Struct({
   /** For a file that is not text: its extension, upper case, or empty. */
   type: Schema.String,
   /**
-   * What a bot could do with it: `grants` gives it rights from the header, `runs-alone` runs
-   * commands by itself (hooks, commands run as the file is read), `hidden` holds hidden
-   * characters, `script` could be run, `commands` shows commands to run.
+   * What a bot could do with it, or what Yunoo does not recognize as ordinary: rights, commands
+   * run by themselves, unknown settings, an odd header, hidden characters, look-alike letters, a
+   * script, commands to run.
    */
-  signals: Schema.Array(Schema.Literals(["grants", "runs-alone", "hidden", "script", "commands"])),
+  signals: Schema.Array(
+    Schema.Literals([
+      "grants",
+      "runs-alone",
+      "unknown-setting",
+      "odd-header",
+      "hidden",
+      "lookalike",
+      "script",
+      "commands",
+    ]),
+  ),
+  /** For `unknown-setting`: the settings' names. */
+  settings: Schema.Array(Schema.String),
   /** The hosts the file names: said, not an alert. */
   addresses: Schema.Array(Schema.String),
   /** For an update: how the file differs from the installed one. */
@@ -443,6 +456,10 @@ export const SkillGithubPreview = Schema.Struct({
   refs: Schema.Array(Schema.String),
   /** The branch updates follow; null when read at a tag or a commit, which never update. */
   follows: Schema.NullOr(Schema.String),
+  /** Hidden files of the folder (`.github`, `.gitignore`), not copied. */
+  skipped: Schema.Array(Schema.String),
+  /** For an update whose skill has another name: the installed name, which it never replaces. */
+  renamed: Schema.NullOr(Schema.String),
 });
 export type SkillGithubPreview = typeof SkillGithubPreview.Type;
 
@@ -483,6 +500,8 @@ export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("Sk
     "expired",
     "exists",
     "changed-here",
+    "renamed",
+    "no-backup",
   ]),
   /** For `rate-limited`: when GitHub takes questions again. */
   retryAt: Schema.optional(Schema.String),
@@ -490,7 +509,15 @@ export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("Sk
   file: Schema.optional(Schema.String),
   /** For `unsafe-path`: why. */
   why: Schema.optional(
-    Schema.Literals(["link", "outside", "hidden", "windows-name", "case", "encoding"]),
+    Schema.Literals([
+      "link",
+      "outside",
+      "hidden",
+      "windows-name",
+      "case",
+      "normalized",
+      "encoding",
+    ]),
   ),
 }) {
   override get message(): string {
@@ -517,6 +544,10 @@ export class SkillGithubError extends Schema.TaggedError<SkillGithubError>()("Sk
         return "A skill with this name is already in the library.";
       case "changed-here":
         return "This skill changed here since it was installed. Nothing was replaced.";
+      case "renamed":
+        return "The new version has another name. Nothing was replaced.";
+      case "no-backup":
+        return "The copy of the version before is gone. Nothing was changed.";
     }
   }
 }

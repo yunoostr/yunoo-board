@@ -34,6 +34,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { parse as parseYaml } from "yaml";
 
 import * as ServerConfig from "../config.ts";
 import * as Bots from "./Bots.ts";
@@ -72,6 +73,8 @@ export class SkillGithub extends Context.Service<
     readonly update: (name: string) => Effect.Effect<SkillGithubUpdate | null, GithubError>;
     /** The newer commit of an installed skill, read for review, each file marked against it. */
     readonly updatePreview: (name: string) => Effect.Effect<SkillGithubPreview, GithubError>;
+    /** Brings back the version before the last update, from its backup. */
+    readonly goBack: (name: string) => Effect.Effect<void, GithubError>;
   }
 >()("yunoo/bots/SkillGithub") {}
 
@@ -100,7 +103,29 @@ const INLINE_COMMAND = new RegExp(`(?<!\`)\`(?:\\$ )?${COMMAND_WORD} [^\`\\n]+\`
 // Claude Code runs !`command` in a SKILL.md as the skill is read.
 const READ_COMMAND = /!`[^`\n]+`/;
 const URL = /\b(?:https?|wss?|ftp):\/\/([^\s/?#"'<>)\]`]+)/gi;
-// Header keys that give a bot rights, or run commands by themselves, in the agents Yunoo runs.
+// Settings files an agent reads inside a skill folder, besides the SKILL.md header.
+const AGENT_SETTINGS = /^agents\/[^/]+\.ya?ml$/i;
+/**
+ * The keys Yunoo knows, without dashes, underscores or capitals. Any other key is said, by name:
+ * what Yunoo does not recognize as ordinary is shown.
+ */
+const ORDINARY_KEYS = new Set([
+  "name",
+  "description",
+  "license",
+  "version",
+  "metadata",
+  "author",
+  "authors",
+  "tags",
+  "keywords",
+  "homepage",
+  "repository",
+  "compatibility",
+  "argumenthint",
+  "whentouse",
+  "interface",
+]);
 const GRANT_KEYS = new Set([
   "allowedtools",
   "tools",
@@ -109,44 +134,159 @@ const GRANT_KEYS = new Set([
   "mcpservers",
   "sandbox",
   "approvalpolicy",
+  "dependencies",
+  "policy",
 ]);
 const RUN_KEYS = new Set(["hooks", "command", "commands"]);
+// Names of documents that are never run, unless executable or starting with `#!`.
+const DOCUMENT_NAME =
+  /^(?:licen[cs]e|readme|notice|copying|authors|changelog|changes|contributors|contributing|patents|version|history|codeowners|security|maintainers)$/i;
 /**
- * Characters a reader cannot see: controls (tab and line ends aside), format characters (zero
- * width, writing direction, tags), private use, and every space but the plain one.
+ * Characters that do not show: default ignorable ones (zero width, joiners, writing direction,
+ * variation selectors, tags, fillers), controls (tab and line ends aside), private use, every
+ * space but the plain one, and blanks drawn as letters or symbols.
  */
-const HIDDEN = /(?![\t\n\r ])[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\p{Zs}]/gu;
-const PICTURE_BEFORE =
-  /\p{Extended_Pictographic}(?:\u{FE0F}|\u{1F3FB}|\u{1F3FC}|\u{1F3FD}|\u{1F3FE}|\u{1F3FF})?$/u;
-const PICTURE_AFTER = /^\p{Extended_Pictographic}/u;
-const SIGNALS = ["grants", "runs-alone", "hidden", "script", "commands"] as const;
+const UNSEEN =
+  /(?![\t\n\r ])[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Co}\p{Zl}\p{Zp}\p{Zs}\u2800\u3164\uFFA0\u115F\u1160]/u;
+// Scripts whose letters need a joiner between two of their own letters.
+const JOINING_SCRIPTS = [
+  /\p{Script=Arabic}/u,
+  /\p{Script=Syriac}/u,
+  /\p{Script=Devanagari}/u,
+  /\p{Script=Bengali}/u,
+  /\p{Script=Gurmukhi}/u,
+  /\p{Script=Gujarati}/u,
+  /\p{Script=Oriya}/u,
+  /\p{Script=Tamil}/u,
+  /\p{Script=Telugu}/u,
+  /\p{Script=Kannada}/u,
+  /\p{Script=Malayalam}/u,
+  /\p{Script=Sinhala}/u,
+  /\p{Script=Khmer}/u,
+  /\p{Script=Myanmar}/u,
+  /\p{Script=Tibetan}/u,
+];
+// Alphabets whose letters look alike: a word mixing two of them is not ordinary.
+const LOOKALIKE_SCRIPTS = [
+  /\p{Script=Latin}/u,
+  /\p{Script=Cyrillic}/u,
+  /\p{Script=Greek}/u,
+  /\p{Script=Armenian}/u,
+  /\p{Script=Cherokee}/u,
+  /\p{Script=Coptic}/u,
+];
+// Full-width and mathematical letters and digits, drawn like ASCII.
+const ASCII_LOOKALIKE = /[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\u{1D400}-\u{1D7FF}]/u;
+const WORD = /[\p{L}\p{M}\p{N}_]+/gu;
+const CODE_SPAN = /```[\s\S]*?```|`[^`\n]+`/g;
+const SIGNALS = [
+  "grants",
+  "runs-alone",
+  "unknown-setting",
+  "odd-header",
+  "hidden",
+  "lookalike",
+  "script",
+  "commands",
+] as const;
+type Signal = (typeof SIGNALS)[number];
+const codeOf = (char: string) => `\\u{${char.codePointAt(0)!.toString(16).toUpperCase()}}`;
 
-/** Each hidden character written as its code; a joiner inside an emoji stays, as it shows. */
+/** Each character that does not show written as its code; an emoji, and a joiner a script needs, stay. */
 const revealHidden = (text: string) => {
+  const chars = [...text];
   let hidden = false;
-  const shown = text.replace(HIDDEN, (char, offset: number) => {
-    if (
-      char === "\u200D" &&
-      PICTURE_BEFORE.test(text.slice(Math.max(0, offset - 3), offset)) &&
-      PICTURE_AFTER.test(text.slice(offset + 1, offset + 3))
-    ) {
-      return char;
-    }
+  const shown = chars.map((char, index) => {
+    if (!UNSEEN.test(char)) return char;
+    const before = chars[index - 1] ?? "";
+    const after = chars[index + 1] ?? "";
+    const code = char.codePointAt(0)!;
+    const emojiSelector = (code === 0xfe0e || code === 0xfe0f) && /\p{Emoji}/u.test(before);
+    const emojiJoiner =
+      code === 0x200d &&
+      /\p{Extended_Pictographic}|\uFE0F|[\u{1F3FB}-\u{1F3FF}]/u.test(before) &&
+      /\p{Extended_Pictographic}/u.test(after);
+    const scriptJoiner =
+      (code === 0x200c || code === 0x200d) &&
+      /[\p{L}\p{M}]/u.test(before) &&
+      /\p{L}/u.test(after) &&
+      JOINING_SCRIPTS.some((script) => script.test(before) && script.test(after));
+    if (emojiSelector || emojiJoiner || scriptJoiner) return char;
     hidden = true;
-    return `\\u{${char.codePointAt(0)!.toString(16).toUpperCase()}}`;
+    return codeOf(char);
   });
-  return { shown, hidden };
+  return { shown: shown.join(""), hidden };
 };
 
-/** The top-level keys of a SKILL.md header, lower case, without dashes or underscores. */
-const headerKeys = (text: string) => {
-  const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
-  return [...header.matchAll(/^([A-Za-z_][\w.-]*)[ \t]*:/gm)].map((match) =>
-    match[1]!.toLowerCase().replace(/[-_]/g, ""),
-  );
+/**
+ * Words that pass for others: two look-alike alphabets in one word, full-width or mathematical
+ * letters, and in code a non-ASCII letter of those alphabets beside ASCII ones (an accented Latin
+ * letter aside). Their letters outside ASCII are written as their code.
+ */
+const revealLookalikes = (text: string, prose: boolean) => {
+  let found = false;
+  const mark = (part: string, code: boolean) =>
+    part.replace(WORD, (word) => {
+      const letters = [...word].filter((char) => /\p{L}/u.test(char));
+      const scripts = LOOKALIKE_SCRIPTS.filter((script) =>
+        letters.some((char) => script.test(char)),
+      );
+      const oddInCode =
+        code &&
+        letters.some((char) => /[A-Za-z]/.test(char)) &&
+        letters.some(
+          (char) =>
+            char > "\u007f" &&
+            LOOKALIKE_SCRIPTS.some((script) => script.test(char)) &&
+            !/^[A-Za-z]/.test(char.normalize("NFD")),
+        );
+      if (scripts.length < 2 && !oddInCode && !ASCII_LOOKALIKE.test(word)) return word;
+      found = true;
+      return [...word].map((char) => (char > "\u007f" ? codeOf(char) : char)).join("");
+    });
+  if (!prose) return { shown: mark(text, true), found };
+  let shown = "";
+  let last = 0;
+  for (const span of text.matchAll(CODE_SPAN)) {
+    shown += mark(text.slice(last, span.index), false) + mark(span[0], true);
+    last = span.index + span[0].length;
+  }
+  return { shown: shown + mark(text.slice(last), false), found };
+};
+
+/**
+ * A header's top-level keys read by the YAML reader, merges applied, against those Yunoo knows.
+ * One the reader refuses, or whose name it reads otherwise than the skill list does, is odd.
+ */
+const settingsOf = (yaml: string, listedName: string | undefined) => {
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(yaml, { merge: true });
+  } catch {
+    return { odd: true, grants: false, runs: false, unknown: [] };
+  }
+  const fields = decodeFields(parsed);
+  if (Option.isNone(fields)) return { odd: true, grants: false, runs: false, unknown: [] };
+  const keys = Object.keys(fields.value);
+  const plain = (key: string) => key.toLowerCase().replace(/[-_]/g, "");
+  const name = fields.value["name"];
+  return {
+    odd: listedName !== undefined && (typeof name === "string" ? name.trim() : "") !== listedName,
+    grants: keys.some((key) => GRANT_KEYS.has(plain(key))),
+    runs: keys.some((key) => RUN_KEYS.has(plain(key))),
+    unknown: keys
+      .filter((key) => {
+        const known = plain(key);
+        return !ORDINARY_KEYS.has(known) && !GRANT_KEYS.has(known) && !RUN_KEYS.has(known);
+      })
+      .map(visibleAscii)
+      .toSorted(),
+  };
 };
 
 const isSkillName = Schema.is(BotSkillName);
+// Decoding: a header or a settings file is any YAML mapping.
+const decodeFields = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown));
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
 const utf8 = (bytes: Uint8Array) => {
   try {
@@ -209,34 +349,49 @@ const flagsOf = (path: string, mode: number, bytes: Uint8Array) => {
       .replace(/^[^@]*@/, "");
     if (host !== undefined && host !== "") hosts.add(visibleAscii(host));
   }
-  const revealed = body === undefined ? undefined : revealHidden(body);
   const name = path.split("/").at(-1) ?? path;
-  const keys = path === SKILL_FILE && body !== undefined ? headerKeys(body) : [];
-  const prose = body !== undefined && /\.(?:md|markdown|txt)$/i.test(path);
-  const found = new Set<(typeof SIGNALS)[number]>();
-  if (keys.some((key) => GRANT_KEYS.has(key))) found.add("grants");
-  if (keys.some((key) => RUN_KEYS.has(key)) || (prose && READ_COMMAND.test(body))) {
-    found.add("runs-alone");
+  const prose = /\.(?:md|markdown|txt)$/i.test(path);
+  const found = new Set<Signal>();
+  let settings: ReadonlyArray<string> = [];
+  if (body !== undefined && (path === SKILL_FILE || AGENT_SETTINGS.test(path))) {
+    const header = path === SKILL_FILE ? /^---\r?\n([\s\S]*?)\r?\n---/.exec(body)?.[1] : body;
+    if (header !== undefined) {
+      const read = settingsOf(
+        header,
+        path === SKILL_FILE ? (readSkillFrontmatter(body).name?.trim() ?? "") : undefined,
+      );
+      if (read.grants) found.add("grants");
+      if (read.runs) found.add("runs-alone");
+      if (read.unknown.length > 0) found.add("unknown-setting");
+      if (read.odd) found.add("odd-header");
+      settings = read.unknown;
+    }
   }
+  if (body !== undefined && prose && READ_COMMAND.test(body)) found.add("runs-alone");
+  const revealed = body === undefined ? undefined : revealHidden(body);
   if (revealed?.hidden === true) found.add("hidden");
+  const lookalikes = revealed === undefined ? undefined : revealLookalikes(revealed.shown, prose);
+  if (lookalikes?.found === true) found.add("lookalike");
+  const extension = name.includes(".");
   if (
     (mode & 0o111) !== 0 ||
     SCRIPT_EXTENSION.test(name) ||
-    !name.includes(".") ||
+    (!extension && !DOCUMENT_NAME.test(name)) ||
     (body?.startsWith("#!") ?? false)
   ) {
     found.add("script");
   }
   if (
-    prose &&
+    body !== undefined &&
     [SHELL_BLOCK, PROMPT_LINE, BARE_BLOCK, INLINE_COMMAND].some((pattern) => pattern.test(body))
   ) {
     found.add("commands");
   }
   return {
-    text: revealed?.shown ?? null,
+    text: lookalikes?.shown ?? null,
     type: body === undefined ? (/\.([A-Za-z0-9]{1,8})$/.exec(name)?.[1]?.toUpperCase() ?? "") : "",
     signals: SIGNALS.filter((signal) => found.has(signal)),
+    settings,
     addresses: [...hosts].toSorted().slice(0, 20),
   };
 };
@@ -253,13 +408,15 @@ const Installed = Schema.Struct({
   follows: Schema.NullOr(Schema.String),
   /** The installed SKILL.md. */
   file: Schema.String,
-  /** The installed files' content, to tell a skill edited here from one left as installed. */
+  /** Everything the installed folder holds, hidden files and links too, as Yunoo left it. */
   print: Schema.String,
   checkedAt: Schema.NullOr(Schema.String),
   newer: Schema.NullOr(Schema.String),
   replaced: Schema.Boolean,
-  /** The commit before the last update. */
-  updatedFrom: Schema.NullOr(Schema.String),
+  /** The version before the last update: its commit, its backup and its print. */
+  previous: Schema.NullOr(
+    Schema.Struct({ commit: Schema.String, backup: Schema.String, print: Schema.String }),
+  ),
 });
 type Installed = typeof Installed.Type;
 const decodeInstalled = Schema.decodeUnknownOption(Schema.fromJsonString(Installed));
@@ -483,6 +640,8 @@ const make = Effect.gen(function* () {
       readonly mode: number;
     }> = [];
     const seen = new Set<string>();
+    const sameOnceNormal = new Set<string>();
+    const skipped: Array<string> = [];
     let total = 0;
     for (const entry of inside) {
       const relative = entry.path.slice(prefix.length).replace(/\/$/, "");
@@ -493,10 +652,20 @@ const make = Effect.gen(function* () {
       if (entry.kind !== "file") return yield* refuse("link");
       if (relative.includes("\uFFFD")) return yield* refuse("encoding");
       const problem = skillPathProblem(relative);
+      // A hidden file (`.github`, `.gitignore`) is left out, and named.
+      if (problem === "hidden") {
+        skipped.push(visibleAscii(relative));
+        continue;
+      }
       if (problem !== null) return yield* refuse(problem);
-      // Two names that differ by case are one file on macOS and Windows.
+      // Two names that differ by case, or only in how their letters are encoded, are one file
+      // on macOS and Windows.
       if (seen.has(relative.toLowerCase())) return yield* refuse("case");
+      if (sameOnceNormal.has(relative.normalize("NFC").toLowerCase())) {
+        return yield* refuse("normalized");
+      }
       seen.add(relative.toLowerCase());
+      sameOnceNormal.add(relative.normalize("NFC").toLowerCase());
       total += entry.data.length;
       files.push({ path: relative, bytes: entry.data, mode: entry.mode });
     }
@@ -533,6 +702,8 @@ const make = Effect.gen(function* () {
       candidates: [],
       refs: [],
       follows: source.follows,
+      skipped: skipped.toSorted(),
+      renamed: null,
     };
     // A name no skill can have is said as such.
     if (!isSkillName(name)) return yield* new BotSkillRejectedError({ reason: "invalid-name" });
@@ -560,6 +731,8 @@ const make = Effect.gen(function* () {
     candidates: [],
     refs: [],
     follows: null,
+    skipped: [],
+    renamed: null,
   });
 
   const preview: SkillGithub["Service"]["preview"] = (address, ref) =>
@@ -604,19 +777,25 @@ const make = Effect.gen(function* () {
     return Buffer.from(yield* digest.digest(Digest.sha256, Buffer.concat(parts))).toString("hex");
   });
 
-  /** The installed folder's visible files, as they are now. */
+  /** Everything the installed folder holds now: files, hidden ones too, and links as links. */
   const installedFiles = Effect.fn("SkillGithub.installedFiles")(function* (file: string) {
     const dir = path.dirname(file);
     const found: Array<{ readonly path: string; readonly bytes: Uint8Array }> = [];
     for (const entry of (yield* fs.readDirectory(dir, { recursive: true })).toSorted()) {
       const relative = entry.split(path.sep).join("/");
-      if (relative.split("/").some((part) => part.startsWith("."))) continue;
-      const info = yield* fs.lstat(path.join(dir, entry));
-      if (info.type === "File")
-        found.push({ path: relative, bytes: yield* fs.readFile(path.join(dir, entry)) });
+      const full = path.join(dir, entry);
+      const info = yield* fs.lstat(full);
+      if (info.type === "File") found.push({ path: relative, bytes: yield* fs.readFile(full) });
+      else if (info.type === "SymbolicLink") {
+        found.push({ path: `${relative}\0link`, bytes: Buffer.from(yield* fs.readLink(full)) });
+      }
     }
     return found;
   });
+  const printNow = (file: string) =>
+    Effect.flatMap(installedFiles(file).pipe(Effect.orElseSucceed(() => [])), (files) =>
+      printOf(files),
+    );
 
   const readRecord = (name: string) =>
     fs.readFileString(recordFile(name)).pipe(
@@ -650,15 +829,20 @@ const make = Effect.gen(function* () {
     const { preview: read, files, source } = kept;
     const name = read.name;
     if (!isSkillName(name)) return yield* fail("no-skill");
+    // Another name in the new version: never installed over the old one.
+    if (kept.update !== undefined && name !== kept.update.name) return yield* fail("renamed");
     const before = kept.update === undefined ? Option.none() : yield* readRecord(name);
+    let backup: string | null = null;
     if (kept.update !== undefined) {
-      // Changed here since the update was reviewed: nothing is replaced.
-      const current = yield* installedFiles(kept.update.file).pipe(Effect.orElseSucceed(() => []));
-      if (Option.isNone(before) || (yield* printOf(current)) !== before.value.print) {
-        return yield* fail("changed-here");
-      }
-      // Backed up as a keep is, so "go back" brings it back.
-      yield* sync.beforeWrite(name, kept.update.file);
+      const file = kept.update.file;
+      // Changed here since it was installed, hidden files and links counted: nothing replaced.
+      const unchanged = Effect.map(printNow(file), (now) =>
+        Option.exists(before, (found) => found.print === now),
+      );
+      if (!(yield* unchanged)) return yield* fail("changed-here");
+      // Backed up as a keep is, so "go back" brings this version back; then checked again.
+      backup = yield* sync.beforeWrite(name, file);
+      if (!(yield* unchanged)) return yield* fail("changed-here");
     }
     // What was reviewed, to the byte, through the one way skills are written.
     const asFiles = files.map((file) => ({
@@ -696,14 +880,42 @@ const make = Effect.gen(function* () {
       commit: source.commit,
       follows: source.follows,
       file: saved.path,
-      print: yield* printOf(files),
+      print: yield* printNow(saved.path),
       checkedAt: DateTime.formatIso(yield* DateTime.now),
       newer: null,
       replaced: false,
-      updatedFrom: Option.match(before, { onNone: () => null, onSome: (found) => found.commit }),
+      previous: Option.match(before, {
+        onNone: () => null,
+        onSome: (found) =>
+          backup === null ? null : { commit: found.commit, backup, print: found.print },
+      }),
     });
     return saved;
   });
+
+  /** Brings back the version before the last update, from its backup. */
+  const goBack: SkillGithub["Service"]["goBack"] = Effect.fn("SkillGithub.goBack")(
+    function* (name) {
+      const found = yield* readRecord(name);
+      if (Option.isNone(found) || found.value.previous === null) return yield* fail("no-backup");
+      const record = found.value;
+      const previous = found.value.previous;
+      if (!isSkillName(name)) return yield* fail("no-skill");
+      if (!(yield* sync.restoreBackup(name, previous.backup, record.file))) {
+        return yield* fail("no-backup");
+      }
+      // A skill kept in one version gets it back everywhere, each copy backed up.
+      yield* sync.afterEdit(record.file);
+      yield* writeRecord(name, {
+        ...record,
+        commit: previous.commit,
+        print: yield* printNow(record.file),
+        previous: null,
+        newer: null,
+        checkedAt: null,
+      });
+    },
+  );
 
   const update: SkillGithub["Service"]["update"] = Effect.fn("SkillGithub.update")(
     function* (name) {
@@ -718,14 +930,15 @@ const make = Effect.gen(function* () {
         newer,
         follows: record.follows,
         replaced,
-        updatedFrom: record.updatedFrom,
+        updatedFrom: record.previous?.commit ?? null,
       });
       // From a tag or a commit, or a repository that is no longer the same: nothing to follow.
       if (record.follows === null || record.replaced) return answer(null);
       // Edited here: GitHub's version would replace the edit, so no update is offered.
-      const now = yield* installedFiles(record.file).pipe(Effect.orElseSucceed(() => []));
-      // Gone back or edited since: neither an update nor a way back from it is offered.
-      if ((yield* printOf(now)) !== record.print) return { ...answer(null), updatedFrom: null };
+      // Edited since: neither an update nor a way back from it is offered.
+      if ((yield* printNow(record.file)) !== record.print) {
+        return { ...answer(null), updatedFrom: null };
+      }
       const checkedAt =
         record.checkedAt === null
           ? 0
@@ -778,12 +991,16 @@ const make = Effect.gen(function* () {
           };
           const entries = yield* archiveOf(record.owner, record.repo, state.newer);
           const read = yield* readingOf(source, entries, record.path);
-          const installed = yield* installedFiles(record.file).pipe(Effect.orElseSucceed(() => []));
+          // The files Yunoo installed; a hidden file or a link there means it changed here.
+          const installed = (yield* installedFiles(record.file).pipe(
+            Effect.orElseSucceed(() => []),
+          )).filter((file) => skillPathProblem(file.path) === null);
           const byPath = new Map(installed.map((file) => [file.path, file.bytes]));
           const kept = new Set(read.files.map((file) => file.path));
           const removed = installed.filter((file) => !kept.has(file.path));
           const preview: SkillGithubPreview = {
             ...read.preview,
+            renamed: read.preview.name === name ? null : name,
             files: [
               ...read.preview.files.map((file) => {
                 const before = byPath.get(file.path);
@@ -804,6 +1021,7 @@ const make = Effect.gen(function* () {
                 text: null,
                 type: "",
                 signals: [],
+                settings: [],
                 addresses: [],
                 change: "removed" as const,
               })),
@@ -820,7 +1038,7 @@ const make = Effect.gen(function* () {
       )
       .pipe(Effect.withSpan("SkillGithub.updatePreview"));
 
-  return SkillGithub.of({ preview, install, update, updatePreview });
+  return SkillGithub.of({ preview, install, update, updatePreview, goBack });
 });
 
 export const layer = Layer.effect(SkillGithub, make);

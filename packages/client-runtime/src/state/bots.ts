@@ -257,6 +257,11 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsGithubUpdatePreview,
       concurrency,
     }),
+    githubGoBack: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:github-go-back",
+      tag: WS_METHODS.botsGithubGoBack,
+      concurrency,
+    }),
     /** Where a skill came from on GitHub and whether its folder moved on, asked once a day. */
     githubUpdate: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:github-update",

@@ -8846,6 +8846,10 @@
     " is a hidden file, which a skill cannot hold. Nothing was installed."
   ],
   "304aad28c4df772d": [["file"], " has a name Windows refuses. Nothing was installed."],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " has the same name as another file once its letters are written the same way. Nothing was installed."
+  ],
   "1269bfc6fa0b5260": [
     ["file"],
     " differs from another file only by its capitals, which is one file on macOS and Windows. Nothing was installed."
@@ -8856,9 +8860,14 @@
   "b940766eb8a010a6": "This reading is too old. Read the repository again.",
   "88cb0a602c35ad8e": "A skill with this name is already in the library.",
   "a4ce80147269e9a7": "This skill changed here since you read the update. Nothing was replaced.",
+  "484c97aef6b3e592": "The new version has another name. Nothing was replaced.",
+  "d2f2efabecd9449e": "The copy of the version before is gone. Nothing was changed.",
   "c4de09a187612623": "Taken out",
   "b4691d49952dfc7d": ["Yunoo cannot show this file: ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Settings Yunoo does not know: ", ["names"]],
+  "e5d811dd4e68af2f": "A header that does not read as expected",
   "01126715964efa0e": "Contains hidden characters",
+  "c4b25ec9f319c32d": "Letters that pass for others",
   "ec723f1442301b2b": "A script the bot could run",
   "16031bdd52403fdd": "Commands for the bot to run",
   "0225c4d790ac3bb0": ["Names ", ["hosts"]],
@@ -8866,7 +8875,17 @@
   "e56837afd39a7255": "A file the bot reads",
   "0475363ab0dea4b0": "New",
   "f19e9319e14f738a": "Changed",
+  "3f64cfffd3e23776": ["Not copied: ", ["files"]],
   "159f5c5e20239875": ["The new version of ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "This version is named ",
+    ["name"],
+    ", not ",
+    ["old"],
+    ": Yunoo does not put it in place of ",
+    ["old2"],
+    "."
+  ],
   "039c54578d852088": [
     "Read on (",
     {

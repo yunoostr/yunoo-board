@@ -817,6 +817,7 @@ export const WS_METHODS = {
   botsGithubInstall: "bots.githubInstall",
   botsGithubUpdate: "bots.githubUpdate",
   botsGithubUpdatePreview: "bots.githubUpdatePreview",
+  botsGithubGoBack: "bots.githubGoBack",
   botsReadSkillDraft: "bots.readSkillDraft",
   botsWriteSkillDraft: "bots.writeSkillDraft",
   botsDiscardSkillDraft: "bots.discardSkillDraft",
@@ -2977,6 +2978,12 @@ const WsBotsGithubUpdatePreviewRpc = Rpc.make(WS_METHODS.botsGithubUpdatePreview
   error: BotRpcError,
 });
 
+const WsBotsGithubGoBackRpc = Rpc.make(WS_METHODS.botsGithubGoBack, {
+  payload: SkillSyncStateInput,
+  success: Schema.Void,
+  error: BotRpcError,
+});
+
 const WsBotsReadSkillDraftRpc = Rpc.make(WS_METHODS.botsReadSkillDraft, {
   payload: SkillDraftRef,
   success: SkillFiles,
@@ -3422,6 +3429,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsGithubInstallRpc,
   WsBotsGithubUpdateRpc,
   WsBotsGithubUpdatePreviewRpc,
+  WsBotsGithubGoBackRpc,
   WsBotsReadSkillDraftRpc,
   WsBotsWriteSkillDraftRpc,
   WsBotsDiscardSkillDraftRpc,

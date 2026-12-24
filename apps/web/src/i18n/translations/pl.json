@@ -9894,6 +9894,10 @@
     " to plik ukryty, którego skill nie może zawierać. Nic nie zainstalowano."
   ],
   "304aad28c4df772d": [["file"], " ma nazwę, której Windows nie przyjmuje. Nic nie zainstalowano."],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " ma tę samą nazwę co inny plik, gdy litery zapisze się tak samo. Nic nie zainstalowano."
+  ],
   "1269bfc6fa0b5260": [
     ["file"],
     " różni się od innego pliku tylko wielkością liter, co w macOS i Windows jest jednym plikiem. Nic nie zainstalowano."
@@ -9904,9 +9908,14 @@
   "b940766eb8a010a6": "Ten odczyt jest za stary. Przeczytaj repozytorium ponownie.",
   "88cb0a602c35ad8e": "Skill o tej nazwie jest już w bibliotece.",
   "a4ce80147269e9a7": "Ten skill zmienił się tutaj od przeczytania aktualizacji. Niczego nie zastąpiono.",
+  "484c97aef6b3e592": "Nowa wersja ma inną nazwę. Niczego nie zastąpiono.",
+  "d2f2efabecd9449e": "Kopii poprzedniej wersji już nie ma. Nic nie zmieniono.",
   "c4de09a187612623": "Usunięty",
   "b4691d49952dfc7d": ["Yunoo nie może pokazać tego pliku: ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Ustawienia, których Yunoo nie zna: ", ["names"]],
+  "e5d811dd4e68af2f": "Nagłówek, który nie czyta się zgodnie z oczekiwaniami",
   "01126715964efa0e": "Zawiera ukryte znaki",
+  "c4b25ec9f319c32d": "Litery udające inne",
   "ec723f1442301b2b": "Skrypt, który bot może uruchomić",
   "16031bdd52403fdd": "Polecenia do uruchomienia przez bota",
   "0225c4d790ac3bb0": ["Wspomina ", ["hosts"]],
@@ -9914,7 +9923,17 @@
   "e56837afd39a7255": "Plik, który bot przeczyta",
   "0475363ab0dea4b0": "Nowy",
   "f19e9319e14f738a": "Zmieniona",
+  "3f64cfffd3e23776": ["Nieskopiowane: ", ["files"]],
   "159f5c5e20239875": ["Nowa wersja: ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "Ta wersja nazywa się ",
+    ["name"],
+    ", nie ",
+    ["old"],
+    ": Yunoo nie wstawia jej w miejsce ",
+    ["old2"],
+    "."
+  ],
   "039c54578d852088": [
     "Czytaj dalej (",
     {

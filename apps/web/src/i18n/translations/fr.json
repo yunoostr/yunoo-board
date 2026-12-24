@@ -9002,6 +9002,10 @@
     " est un fichier caché, qu’un skill ne peut pas contenir. Rien n’a été installé."
   ],
   "304aad28c4df772d": [["file"], " a un nom que Windows refuse. Rien n’a été installé."],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " a le même nom qu’un autre fichier une fois ses lettres écrites de la même façon. Rien n’a été installé."
+  ],
   "1269bfc6fa0b5260": [
     ["file"],
     " ne diffère d’un autre fichier que par ses majuscules, ce qui fait un seul fichier sous macOS et Windows. Rien n’a été installé."
@@ -9016,9 +9020,14 @@
   "b940766eb8a010a6": "Cette lecture est trop ancienne. Relisez le dépôt.",
   "88cb0a602c35ad8e": "Un skill de ce nom est déjà dans la bibliothèque.",
   "a4ce80147269e9a7": "Ce skill a changé ici depuis que vous avez lu la mise à jour. Rien n’a été remplacé.",
+  "484c97aef6b3e592": "La nouvelle version a un autre nom. Rien n’a été remplacé.",
+  "d2f2efabecd9449e": "La copie de la version d’avant n’existe plus. Rien n’a été changé.",
   "c4de09a187612623": "Retiré",
   "b4691d49952dfc7d": ["Yunoo ne peut pas montrer ce fichier : ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Réglages que Yunoo ne connaît pas : ", ["names"]],
+  "e5d811dd4e68af2f": "Un en-tête qui ne se lit pas comme prévu",
   "01126715964efa0e": "Contient des caractères cachés",
+  "c4b25ec9f319c32d": "Des lettres qui se font passer pour d’autres",
   "ec723f1442301b2b": "Un script que le bot pourra lancer",
   "16031bdd52403fdd": "Des commandes que le bot lancera",
   "0225c4d790ac3bb0": ["Mentionne ", ["hosts"]],
@@ -9026,7 +9035,17 @@
   "e56837afd39a7255": "Un fichier que le bot lira",
   "0475363ab0dea4b0": "Nouveau",
   "f19e9319e14f738a": "Modifiée",
+  "3f64cfffd3e23776": ["Pas copiés : ", ["files"]],
   "159f5c5e20239875": ["La nouvelle version de ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "Cette version s’appelle ",
+    ["name"],
+    ", pas ",
+    ["old"],
+    " : Yunoo ne la met pas à la place de ",
+    ["old2"],
+    "."
+  ],
   "039c54578d852088": [
     "Lire la suite (",
     {

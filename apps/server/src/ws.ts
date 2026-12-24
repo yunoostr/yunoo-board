@@ -3187,6 +3187,7 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.botsGithubUpdate]: (input) => skillGithub.update(input.name),
         [WS_METHODS.botsGithubUpdatePreview]: (input) => skillGithub.updatePreview(input.name),
+        [WS_METHODS.botsGithubGoBack]: (input) => skillGithub.goBack(input.name),
         [WS_METHODS.botsMergeSkill]: (input) =>
           Effect.flatMap(allProjectRoots, (projectRoots) =>
             skillDrafts.merge({ ...input, projectRoots }),

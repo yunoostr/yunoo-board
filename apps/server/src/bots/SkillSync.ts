@@ -86,9 +86,18 @@ export class SkillSync extends Context.Service<
      * Before Yunoo writes a skill's folder for another reason (an update from GitHub): its backup
      * and its original, as a keep takes them, so "go back" brings it back. Refused through a link.
      */
-    readonly beforeWrite: (name: string, file: string) => Effect.Effect<void, SyncError>;
+    readonly beforeWrite: (name: string, file: string) => Effect.Effect<string | null, SyncError>;
     /** Once that folder is written, its original stands. */
     readonly afterWrite: (name: string, file: string) => Effect.Effect<void, SyncError>;
+    /**
+     * Puts one backup back over a skill's folder, to the byte, after backing up what is there.
+     * False when that backup is gone. Refused through a link.
+     */
+    readonly restoreBackup: (
+      name: string,
+      id: string,
+      file: string,
+    ) => Effect.Effect<boolean, SyncError>;
   }
 >()("yunoo/bots/SkillSync") {}
 
@@ -1061,6 +1070,31 @@ const make = Effect.gen(function* () {
               return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
             }
             yield* beforeReplace(name, dir);
+            return yield* backupOf(name, dir);
+          }),
+        ),
+      );
+    },
+  );
+  const restoreBackup: SkillSync["Service"]["restoreBackup"] = Effect.fn("SkillSync.restoreBackup")(
+    function* (name, id, file) {
+      return yield* lock.withPermits(1)(
+        writing(
+          Effect.gen(function* () {
+            const meta = yield* readMeta(name, id);
+            const backup = yield* exactPrint(backupFiles(name, id)).pipe(
+              Effect.orElseSucceed(() => "missing"),
+            );
+            if (Option.isNone(meta) || backup !== meta.value.print) return false;
+            const dir = yield* real(path.dirname(file));
+            if ((yield* leadsElsewhere(dir)) || (yield* hasLink(dir))) {
+              return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+            }
+            yield* backupOf(name, dir);
+            yield* emptyFolder(dir);
+            yield* copyExact(backupFiles(name, id), dir);
+            yield* bots.notifyLibraryChanged;
+            return true;
           }),
         ),
       );
@@ -1077,6 +1111,7 @@ const make = Effect.gen(function* () {
   return SkillSync.of({
     beforeWrite,
     afterWrite,
+    restoreBackup,
     plan,
     apply,
     state,

@@ -8915,6 +8915,10 @@
     " är en dold fil, som en skill inte kan innehålla. Inget installerades."
   ],
   "304aad28c4df772d": [["file"], " har ett namn som Windows inte godtar. Inget installerades."],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " har samma namn som en annan fil när bokstäverna skrivs på samma sätt. Inget installerades."
+  ],
   "1269bfc6fa0b5260": [
     ["file"],
     " skiljer sig från en annan fil bara i versaler, vilket är en och samma fil på macOS och Windows. Inget installerades."
@@ -8925,9 +8929,14 @@
   "b940766eb8a010a6": "Den här läsningen är för gammal. Läs repot igen.",
   "88cb0a602c35ad8e": "En skill med det här namnet finns redan i biblioteket.",
   "a4ce80147269e9a7": "Den här skillen ändrades här sedan du läste uppdateringen. Inget ersattes.",
+  "484c97aef6b3e592": "Den nya versionen har ett annat namn. Inget ersattes.",
+  "d2f2efabecd9449e": "Kopian av versionen innan finns inte längre. Inget ändrades.",
   "c4de09a187612623": "Borttagen",
   "b4691d49952dfc7d": ["Yunoo kan inte visa den här filen: ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Inställningar som Yunoo inte känner till: ", ["names"]],
+  "e5d811dd4e68af2f": "En rubrik som inte läses som väntat",
   "01126715964efa0e": "Innehåller dolda tecken",
+  "c4b25ec9f319c32d": "Bokstäver som utger sig för att vara andra",
   "ec723f1442301b2b": "Ett skript som boten kan köra",
   "16031bdd52403fdd": "Kommandon som boten ska köra",
   "0225c4d790ac3bb0": ["Nämner ", ["hosts"]],
@@ -8935,7 +8944,17 @@
   "e56837afd39a7255": "En fil som boten läser",
   "0475363ab0dea4b0": "Ny",
   "f19e9319e14f738a": "Ändrad",
+  "3f64cfffd3e23776": ["Inte kopierade: ", ["files"]],
   "159f5c5e20239875": ["Den nya versionen av ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "Den här versionen heter ",
+    ["name"],
+    ", inte ",
+    ["old"],
+    ": Yunoo sätter den inte i stället för ",
+    ["old2"],
+    "."
+  ],
   "039c54578d852088": [
     "Läs vidare (",
     {

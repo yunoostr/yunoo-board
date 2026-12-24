@@ -160,6 +160,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botsGithubInstall]: "bots",
   [WS_METHODS.botsGithubUpdate]: "bots",
   [WS_METHODS.botsGithubUpdatePreview]: "bots",
+  [WS_METHODS.botsGithubGoBack]: "bots",
   [WS_METHODS.botsReadSkillDraft]: "bots",
   [WS_METHODS.botsWriteSkillDraft]: "bots",
   [WS_METHODS.botsDiscardSkillDraft]: "bots",

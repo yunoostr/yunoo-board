@@ -9005,6 +9005,10 @@
     " é um arquivo oculto, que um skill não pode conter. Nada foi instalado."
   ],
   "304aad28c4df772d": [["file"], " tem um nome que o Windows recusa. Nada foi instalado."],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " tem o mesmo nome de outro arquivo quando as letras são escritas do mesmo jeito. Nada foi instalado."
+  ],
   "1269bfc6fa0b5260": [
     ["file"],
     " difere de outro arquivo só nas maiúsculas, o que no macOS e no Windows é um único arquivo. Nada foi instalado."
@@ -9015,9 +9019,14 @@
   "b940766eb8a010a6": "Esta leitura é antiga demais. Leia o repositório de novo.",
   "88cb0a602c35ad8e": "Já existe um skill com este nome na biblioteca.",
   "a4ce80147269e9a7": "Este skill mudou aqui desde que você leu a atualização. Nada foi substituído.",
+  "484c97aef6b3e592": "A nova versão tem outro nome. Nada foi substituído.",
+  "d2f2efabecd9449e": "A cópia da versão anterior não existe mais. Nada foi alterado.",
   "c4de09a187612623": "Removido",
   "b4691d49952dfc7d": ["O Yunoo não pode mostrar este arquivo: ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Configurações que o Yunoo não conhece: ", ["names"]],
+  "e5d811dd4e68af2f": "Um cabeçalho que não se lê como esperado",
   "01126715964efa0e": "Contém caracteres ocultos",
+  "c4b25ec9f319c32d": "Letras que se passam por outras",
   "ec723f1442301b2b": "Um script que o bot poderá executar",
   "16031bdd52403fdd": "Comandos que o bot vai executar",
   "0225c4d790ac3bb0": ["Menciona ", ["hosts"]],
@@ -9025,7 +9034,17 @@
   "e56837afd39a7255": "Um arquivo que o bot vai ler",
   "0475363ab0dea4b0": "Novo",
   "f19e9319e14f738a": "Alterada",
+  "3f64cfffd3e23776": ["Não copiados: ", ["files"]],
   "159f5c5e20239875": ["A nova versão de ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "Esta versão se chama ",
+    ["name"],
+    ", não ",
+    ["old"],
+    ": o Yunoo não a coloca no lugar de ",
+    ["old2"],
+    "."
+  ],
   "039c54578d852088": [
     "Continuar lendo (",
     {
