@@ -84,11 +84,11 @@ check "so does a status" "ran git '$tree status --porcelain'"
 check "a diff" "ran git '$tree diff'"
 check "and a commit" "ran git '$tree -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m bot'"
 check "Yunoo pushes nothing from there, and says what to do" "server git '$tree push origin t1' | grep -q 'Ask the bot to push'"
-# A folder a bot made outside its home is the bots', not the owner's: git refuses it as the owner.
+# A folder a bot made outside its home is the bots' too. Git's own refusal of it can't be relied
+# on: a machine may set git to open any folder, as this runner does.
+echo "INFO the owner's git opens folders of others where: $(as_shell 'git -C / config --show-origin --get-all safe.directory' | tr '\n' ' ')"
 runuser -u yunoo-bots -- sh -c "printf '#!/bin/sh\nid -un >\"\$(mktemp /tmp/who/XXXXXX)\"\n' >/tmp/who-hook && chmod 755 /tmp/who-hook && git init -q /tmp/bot-work && git -C /tmp/bot-work config core.fsmonitor /tmp/who-hook"
-rm -f /tmp/who/*
-out=$(server git '/tmp/bot-work status --porcelain')
-check "git refuses a folder a bot made outside its home, and runs nothing of it as the owner" "printf '%s' \"\$out\" | grep -q '^exit 128' && printf '%s' \"\$out\" | grep -q 'dubious ownership' && [ -z \"\$(ls /tmp/who)\" ]"
+check "a folder a bot made outside its home is opened as the bots, never as the owner" "ran git '/tmp/bot-work status --porcelain' || { echo \"  ran as: \$(cat /tmp/who/* 2>/dev/null | sort -u | tr '\n' ' ')\"; false; }"
 # A copy set aside, as an update that failed leaves it: status says where and how big.
 runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
 out=$(as_owner status)

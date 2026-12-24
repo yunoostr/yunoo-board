@@ -1,3 +1,4 @@
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -46,7 +47,7 @@ const gitOpens = (
 };
 
 /**
- * Whether a command opens a folder of the bots': its folder, and for git what `-C`,
+ * Whether a command opens a folder of the bots' (in their home, or theirs elsewhere): its folder, and for git what `-C`,
  * `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE` or a `.git` file name. Decided on real
  * paths; for one that doesn't resolve, on its nearest folder that does: in their home, or closed
  * to the owner.
@@ -59,9 +60,31 @@ export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (i
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const ownerId = yield* HostProcess.UserId;
+  // A folder the bots' account owns is theirs wherever it is: a machine's git may be set to open
+  // any folder, and then it would run their programs as the owner.
+  const botsId = Effect.cached(
+    fs.readFileString("/etc/passwd").pipe(
+      Effect.map((passwd) => {
+        const line = passwd.split("\n").find((entry) => entry.startsWith(`${BOTS_ACCOUNT}:`));
+        const id = line === undefined ? NaN : Number(line.split(":")[2]);
+        return Number.isInteger(id) ? Option.some(id) : Option.none<number>();
+      }),
+      Effect.orElseSucceed(() => Option.none<number>()),
+    ),
+  );
+  const lookUpBotsId = yield* botsId;
+  const ownedByBots = Effect.fn("protect.ownedByBots")(function* (real: string) {
+    const info = yield* fs.stat(real).pipe(Effect.option);
+    if (Option.isNone(info) || Option.isNone(info.value.uid)) return false;
+    const uid = info.value.uid.value;
+    if (uid === ownerId) return false;
+    const bots = yield* lookUpBotsId;
+    return Option.isSome(bots) && bots.value === uid;
+  });
   const theirs = Effect.fn("protect.theirs")(function* (folder: string) {
     const real = yield* fs.realPath(folder).pipe(Effect.option);
-    if (Option.isSome(real)) return inBotsHome(real.value);
+    if (Option.isSome(real)) return inBotsHome(real.value) || (yield* ownedByBots(real.value));
     if (inBotsHome(path.resolve(folder))) return true;
     for (let dir = path.dirname(path.resolve(folder)); ; dir = path.dirname(dir)) {
       const found = yield* fs.realPath(dir).pipe(Effect.option);
