@@ -1103,3 +1103,26 @@ it.effect("a merge takes the commit the owner approved, and refuses once more ca
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+it.effect("a run that starts while its automation is deleted is stopped too", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith({
+      trigger: { type: "manual" },
+      steps: [{ id: "ok", title: "", type: "approval", question: text("On continue ?") }],
+      links: [{ from: "trigger", to: "ok" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        // A start and the deletion at the same moment: whichever comes first, nothing is left.
+        yield* Effect.all([runs.runNow({ id }, "test").pipe(Effect.ignore), runs.delete({ id })], {
+          concurrency: "unbounded",
+        });
+        const left = (yield* workflows.list()).filter((run) => run.endedAt === null);
+        assert.deepStrictEqual(left, []);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
