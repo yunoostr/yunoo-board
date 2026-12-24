@@ -49,5 +49,17 @@ export function createAutomationEnvironmentAtoms<R, E>(
       label: "environment-command:automations:set-enabled",
       tag: WS_METHODS.automationsSetEnabled,
     }),
+    runNow: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:run-now",
+      tag: WS_METHODS.automationsRunNow,
+    }),
+    tryIt: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:try",
+      tag: WS_METHODS.automationsTry,
+    }),
+    examples: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:automations:examples",
+      tag: WS_METHODS.automationsExamples,
+    }),
   };
 }
