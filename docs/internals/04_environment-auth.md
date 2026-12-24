@@ -256,8 +256,7 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
 - **Programs Yunoo runs in the bots' folders** ([`botsCommand.ts`](../../apps/server/src/protect/botsCommand.ts),
   asked by `VcsProcess` and by the git driver's own spawn): a command runs as the bots' account
   when a folder it opens is theirs, on real paths: in their home or owned by their account
-  anywhere else (a machine's git may be set to open any folder). It looks at where it starts, and for git what `-C`,
-  `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE` and a `.git` file name. A path that
+  anywhere else (a machine's git may be set to open any folder). It looks at where it starts, and for git at every parent of it and of what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR` and `GIT_WORK_TREE` name, up to the root, and at what a `.git` file names. A path that
   doesn't resolve is decided on its nearest folder that does. Whether protection is on doesn't
   matter: there a command never runs as the owner, and without protection sudo refuses it. It
   gets an empty environment but git's settings and the language, and no terminal, so a

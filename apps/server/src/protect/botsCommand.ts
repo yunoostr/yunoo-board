@@ -48,9 +48,9 @@ const gitOpens = (
 
 /**
  * Whether a command opens a folder of the bots', in their home or owned by their account
- * elsewhere: where it starts, and for git what `-C`, `--git-dir`, `--work-tree`, `GIT_DIR`,
- * `GIT_WORK_TREE` and the first `.git` up the way name. Decided on real paths; for one that
- * doesn't resolve, on its nearest folder that does.
+ * elsewhere: where it starts, and for git any parent of it or of what `-C`, `--git-dir`,
+ * `--work-tree`, `GIT_DIR` and `GIT_WORK_TREE` name, and what a `.git` file names. Decided on
+ * real paths; for one that doesn't resolve, on its nearest folder that does.
  */
 export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (input: {
   readonly command: string;
@@ -92,12 +92,30 @@ export const opensBotsFolder = Effect.fn("protect.opensBotsFolder")(function* (i
       if (dir === path.dirname(dir)) return false;
     }
   });
+  // Git may open any folder above: a parent of theirs, at any height, makes it theirs.
+  const theirsOrAbove = Effect.fn("protect.theirsOrAbove")(function* (folder: string) {
+    let dir = path.resolve(folder);
+    for (;;) {
+      const found = yield* fs.realPath(dir).pipe(Effect.option);
+      if (Option.isSome(found)) {
+        dir = found.value;
+        break;
+      }
+      if (inBotsHome(dir)) return true;
+      if (dir === path.dirname(dir)) return false;
+      dir = path.dirname(dir);
+    }
+    for (; ; dir = path.dirname(dir)) {
+      if (inBotsHome(dir) || (yield* ownedByBots(dir))) return true;
+      if (dir === path.dirname(dir)) return false;
+    }
+  });
   const git = isGit(input.command, path.basename);
   const opens = git
     ? gitOpens(input.cwd, input.args, input.env ?? {}, (from, to) => path.resolve(from, to))
     : { dir: input.cwd, named: [], subcommand: undefined };
   for (const folder of [input.cwd, opens.dir, ...opens.named]) {
-    if (yield* theirs(folder)) return true;
+    if (yield* git ? theirsOrAbove(folder) : theirs(folder)) return true;
   }
   if (!git) return false;
   // The repository git finds from there: the folder holding the first `.git` up the way, that

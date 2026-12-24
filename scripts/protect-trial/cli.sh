@@ -94,6 +94,14 @@ runuser -u yunoo-bots -- sh -c "git init -q /tmp/bot-up && git -C /tmp/bot-up co
 as_shell "mkdir /tmp/bot-up/owners"
 check "a folder of the owner's inside a repository the bots made is opened as the bots" "ran git '/tmp/bot-up/owners status --porcelain' || { echo \"  ran as: \$(cat /tmp/who/* 2>/dev/null | sort -u | tr '\n' ' ')\"; false; }"
 rm -rf /tmp/bot-up
+# Same with a bare repository the bots made, which git would take for a repository: Yunoo's own
+# git refuses a bare repository it only finds (safe.bareRepository), as either account.
+runuser -u yunoo-bots -- sh -c "git init -q --bare /tmp/bot-bare.git && git -C /tmp/bot-bare.git config core.fsmonitor /tmp/who-hook && chmod 1777 /tmp/bot-bare.git"
+as_shell "mkdir /tmp/bot-bare.git/owners"
+rm -f /tmp/who/*
+out=$(server git '/tmp/bot-bare.git/owners status')
+check "a bare repository the bots made around a folder of the owner's runs nothing as the owner" "printf '%s' \"\$out\" | grep -q 'cannot use bare repository' && ! cat /tmp/who/* 2>/dev/null | grep -qx trialowner"
+rm -rf /tmp/bot-bare.git
 # A copy set aside, as an update that failed leaves it: status says where and how big.
 runuser -u yunoo-bots -- sh -c "mkdir ${work%.git}-aside-2026-12-24T00-00-00-000Z.git && head -c 3000000 /dev/zero >${work%.git}-aside-2026-12-24T00-00-00-000Z.git/kept"
 out=$(as_owner status)
@@ -112,4 +120,4 @@ out=$(yunoo --off --delete --user trialgone)
 check "off works for an owner whose account is gone" "printf '%s' \"\$out\" | grep -q 'Protection is off' && [ ! -e /etc/sudoers.d/yunoo-protect ]"
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 20 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 20 checks passed"; exit 1; fi
+if [ "$passed" -eq 21 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 21 checks passed"; exit 1; fi
