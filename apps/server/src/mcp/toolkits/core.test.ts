@@ -52,6 +52,7 @@ import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as BotAccount from "../../protect/BotAccount.ts";
 import * as McpHttpServer from "../McpHttpServer.ts";
 import * as McpInvocationContext from "../McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "../McpToolAccess.testkit.ts";
@@ -189,6 +190,34 @@ it("bounds public command rejections and redacts internal dispatch causes", () =
 
 const fullAccessThreadId = ThreadId.make("mcp-core-full-access-thread");
 
+const layerHtml = McpHttpServer.layerHtmlToolkit.pipe(
+  Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+  Layer.provide(McpProviderSessions.layer),
+  Layer.provide(ThreadViewers.layer),
+  Layer.provide(PreviewBrowser.layer),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-mcp-html-render-" })),
+  Layer.provide(
+    DocumentText.layer.pipe(
+      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    ),
+  ),
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(
+    Layer.mock(ThreadManagement.ThreadManagementService)({
+      getThreadShell: (id) =>
+        Effect.succeed({
+          id,
+          deletedAt: null,
+          archivedAt: null,
+          activeRunId: RunId.make("mcp-core-run"),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          runtimeMode: id === fullAccessThreadId ? "full-access" : "approval-required",
+          interactionMode: "default",
+        } as OrchestrationV2ThreadShell),
+    }),
+  ),
+);
+
 it.effect("returns an HTML render reference that Codex and Claude tool rows both carry", () =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
@@ -264,32 +293,44 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
     expect(yield* withLocalImage("html_render", fullAccess, localImagePages[0]!)).toContain(
       "could not be read: /yunoo-missing-dir/private.png",
     );
+  }).pipe(Effect.provide(layerHtml)),
+);
+
+it.effect("reads a protected bot's page as the bots' account, and no local image", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const protectedScope = { ...scope, thread: { ...scope.thread!, threadId: fullAccessThreadId } };
+    const call = (args: Record<string, unknown>) =>
+      server
+        .callTool({ name: "html_render", arguments: { ...args, title: "Page", height: 240 } })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, protectedScope),
+          Effect.provideService(McpSchema.McpServerClient, client),
+          Effect.map((result) => JSON.stringify(result.content)),
+        );
+    expect(yield* call({ path: "/home/anna/page.html" })).toContain(
+      "/home/anna/page.html can't be read as yunoo-bots",
+    );
+    expect(yield* call({ html: '<img src="/home/anna/private.png">' })).toContain(
+      "Only full-access threads may pass a local image path",
+    );
   }).pipe(
     Effect.provide(
-      McpHttpServer.layerHtmlToolkit.pipe(
-        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(McpProviderSessions.layer),
-        Layer.provide(ThreadViewers.layer),
-        Layer.provide(PreviewBrowser.layer),
-        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-mcp-html-render-" })),
-        Layer.provide(
-          DocumentText.layer.pipe(
-            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-          ),
-        ),
-        Layer.provide(FetchHttpClient.layer),
+      McpHttpServer.layerBotToolGuard.pipe(
+        Layer.provideMerge(layerHtml),
         Layer.provide(
           Layer.mock(ThreadManagement.ThreadManagementService)({
-            getThreadShell: (id) =>
-              Effect.succeed({
-                id,
-                deletedAt: null,
-                archivedAt: null,
-                activeRunId: RunId.make("mcp-core-run"),
-                providerInstanceId: ProviderInstanceId.make("codex"),
-                runtimeMode: id === fullAccessThreadId ? "full-access" : "approval-required",
-                interactionMode: "default",
-              } as OrchestrationV2ThreadShell),
+            getThreadShell: () => Effect.succeed(null),
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(BotAccount.BotAccount)({
+            bound: (id) => id === fullAccessThreadId,
+            launch: () => undefined,
+            read: (_threadId, file) =>
+              Effect.fail(
+                new BotAccount.BotAccountError({ reason: `${file} can't be read as yunoo-bots.` }),
+              ),
           }),
         ),
       ),

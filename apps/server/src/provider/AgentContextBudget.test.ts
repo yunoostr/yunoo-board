@@ -23,6 +23,7 @@ import { McpSignIn } from "../mcpApps/McpSignIn.ts";
 import { TaskFolders } from "../workspace/TaskFolders.ts";
 import { WorkspaceFolders } from "../workspace/WorkspaceFolders.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import { BOT_TOOLS } from "../protect/botTools.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { PreviewAutomationBroker } from "../mcp/PreviewAutomationBroker.ts";
 import {
@@ -168,6 +169,20 @@ it.effect(
         ["send_to_user", { "anthropic/alwaysLoad": true }],
       ]);
     }).pipe(Effect.provide(layerAdvertisedTools)),
+);
+
+// Protection is closed by default: a tool added without a rule is refused to protected bots.
+it.effect("every advertised tool has a rule for bots under protection", () =>
+  Effect.gen(function* () {
+    const mcp = yield* McpServer.McpServer;
+    const registered = mcp.tools.map(({ tool }) => tool.name);
+    expect(registered.filter((name) => BOT_TOOLS[name] === undefined)).toEqual([]);
+    // tool_search and tool_call come with layerToolSearch, outside this set.
+    const stale = Object.keys(BOT_TOOLS).filter(
+      (name) => !registered.includes(name) && name !== "tool_search" && name !== "tool_call",
+    );
+    expect(stale).toEqual([]);
+  }).pipe(Effect.provide(layerAdvertisedTools)),
 );
 
 // CI rejects a PR that raises any value above main's agentContextBudget.json, so growth

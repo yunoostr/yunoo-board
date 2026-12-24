@@ -42,6 +42,8 @@ import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
+import { botToolRefusal } from "../protect/botTools.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
@@ -1662,6 +1664,52 @@ const layerDeferredListing = McpServer.visibility(
   { global: true },
 );
 
+/**
+ * A bot under protection calls only the tools `BOT_TOOLS` allows, checked at the call, so
+ * `tool_call` and a stale list change nothing. Without protection, nothing changes.
+ */
+export const layerBotToolGuard = McpServer.middleware<{ provides: BotAccount.BotAccount }>()(
+  Effect.gen(function* () {
+    // Required: a server built without it must fail, not run its bots unchecked.
+    const botAccount = yield* BotAccount.BotAccount;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const isBotThread = (threadId: string) =>
+      threads.getThreadShell(ThreadId.make(threadId)).pipe(
+        Effect.map((shell) => shell?.botId !== undefined || shell?.originBot !== undefined),
+        Effect.orElseSucceed(() => false),
+      );
+    return (
+      effect: Effect.Effect<
+        McpServer.MiddlewareSuccess,
+        McpSchema.McpErrorBase,
+        BotAccount.BotAccount
+      >,
+      { method, target, payload }: McpServer.MiddlewareOptions,
+    ) =>
+      Effect.gen(function* () {
+        // Handlers that act on a bot's behalf, such as the HTML tools, read it from here.
+        const inner = Effect.provideService(effect, BotAccount.BotAccount, botAccount);
+        if (method !== "tools/call") return yield* inner;
+        const scope = Option.getOrUndefined(
+          yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+        );
+        const threadId = scope?.thread?.threadId;
+        if (scope === undefined || threadId === undefined || !botAccount.bound(threadId)) {
+          return yield* inner;
+        }
+        const refusal = yield* botToolRefusal({
+          tool: target,
+          args: Predicate.hasProperty(payload, "arguments") ? payload.arguments : undefined,
+          environmentId: scope.environmentId,
+          isBotThread,
+        });
+        if (refusal === undefined) return yield* inner;
+        return yield* new McpSchema.Forbidden({ message: refusal });
+      });
+  }),
+  { global: true },
+);
+
 /** Outside layerTools: the clients its budget measures never list `tool_search` or `tool_call`. */
 export const layerToolSearch = Layer.mergeAll(
   toolkitRegistration(ToolSearchToolkit, ToolSearchHandlers.layer),
@@ -1731,5 +1779,5 @@ export const layerMilestoneEvents = Layer.effectDiscard(
 );
 
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents),
+  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents, layerBotToolGuard),
 );

@@ -132,6 +132,20 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       assert.strictEqual(runs[0]?.command, "sudo");
       assert.include(runs[0]!.args, launch.unit);
       assert.isFalse(yield* account.stop(launch.unit));
+      // A file the bot names is read as the bots' account, and no further than asked.
+      runs.length = 0;
+      assert.strictEqual(yield* account.read("thread-1", "/srv/page.html", 10), "");
+      assert.deepStrictEqual(runs[0]?.args, [
+        "-n",
+        "-u",
+        "yunoo-bots",
+        "--",
+        "head",
+        "-c",
+        "11",
+        "--",
+        "/srv/page.html",
+      ]);
     }).pipe(Effect.provide(layer(true))),
   );
 

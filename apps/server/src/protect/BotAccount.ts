@@ -94,6 +94,12 @@ export class BotAccount extends Context.Service<
     readonly stop: (unit: string) => Effect.Effect<boolean>;
     /** Kills the thread's run under the bots' account. False when it has none. */
     readonly kill: (threadId: string) => Effect.Effect<boolean>;
+    /** A file a bot's thread names, read as the bots' account, at most `maxBytes`. */
+    readonly read: (
+      threadId: string,
+      path: string,
+      maxBytes: number,
+    ) => Effect.Effect<string, BotAccountError>;
   }
 >()("yunoo/protect/BotAccount") {}
 
@@ -307,6 +313,30 @@ export const make = Effect.gen(function* () {
       };
     },
     stop,
+    read: Effect.fn("BotAccount.read")(function* (threadId, file, maxBytes) {
+      const state = accountByThread.get(threadId);
+      if (state === undefined) {
+        return yield* new BotAccountError({
+          reason: "This thread doesn't run as the bots' account.",
+        });
+      }
+      const result = yield* runner
+        .run({
+          command: "sudo",
+          args: ["-n", "-u", state.account, "--", "head", "-c", String(maxBytes + 1), "--", file],
+          timeout: "30 seconds",
+          maxOutputBytes: maxBytes + 1,
+          outputMode: "truncate",
+        })
+        .pipe(Effect.option);
+      if (Option.isNone(result) || result.value.code !== 0) {
+        return yield* new BotAccountError({ reason: `${file} can't be read as ${state.account}.` });
+      }
+      if (result.value.stdoutTruncated || result.value.stdout.length > maxBytes) {
+        return yield* new BotAccountError({ reason: `${file} is larger than ${maxBytes} bytes.` });
+      }
+      return result.value.stdout;
+    }),
     kill: Effect.fn("BotAccount.kill")(function* (threadId) {
       const unit = runByThread.get(threadId);
       if (unit === undefined) return false;
