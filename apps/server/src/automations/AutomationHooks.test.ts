@@ -43,6 +43,7 @@ import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker } from "./testing/fakeTracker.ts";
+import { launch } from "./testing/launch.ts";
 
 const FORBIDS_WEBHOOKS: ManagedPolicyDocument = {
   schemaVersion: 1,
@@ -684,6 +685,32 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect.each([
+    { name: "comments", step: { type: "issue", action: "comment" }, pauses: true },
+    { name: "starts a workflow", step: { type: "workflow", workflow: "deploy" }, pauses: true },
+    { name: "only reads", step: { type: "issue", action: "read" }, pauses: false },
+  ])("one that $name pauses past twenty starts in an hour: $pauses", ({ step, pauses }) =>
+    Effect.gen(function* () {
+      const { server, sql } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const id = yield* live();
+        const steps = JSON.stringify([{ id: "tell", title: "", project: "project-1", ...step }]);
+        yield* sql`
+          UPDATE automation_versions SET graph_json = json_set(graph_json, '$.steps', json(${steps}))
+        `;
+        for (let count = 0; count < 20; count++) yield* send(id, numbered(count));
+        assert.isTrue((yield* automations.find({ id })).enabled);
+        assert.strictEqual(yield* send(id, numbered(20)), "accepted");
+        assert.strictEqual((yield* automations.find({ id })).enabled, !pauses);
+        assert.deepStrictEqual(
+          yield* causes(id),
+          pauses ? [{ code: "tooManyWrites", count: 20 }] : [],
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   it.effect("keeps the calls that come once it paused by itself, each for one start", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
@@ -1043,7 +1070,7 @@ describe("AutomationHooks", () => {
         }
         yield* runs.publish({ id, baseVersion: null, revision: 0 }, false);
         yield* runs.setEnabled({ id, enabled: true });
-        yield* runs.runNow({ id }, "test");
+        yield* launch({ id });
         assert.deepStrictEqual(
           started.map((run) => run.call),
           [call],

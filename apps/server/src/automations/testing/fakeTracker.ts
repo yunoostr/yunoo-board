@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
+  type ForgeTrouble,
   type Issue,
   type IssueAddress,
   type IssueQuery,
@@ -204,7 +205,7 @@ export const fakeTracker = () => {
   /** On, reads fail with this, as a disconnected account or a reached limit does. */
   const failing = {
     reads: null as string | null,
-    trouble: "disconnected" as "disconnected" | "unavailable" | "waiting",
+    trouble: "disconnected" as ForgeTrouble,
   };
   /** Services that answer their first page, then fail on the ones after it. */
   const failsPastFirst = new Set<string>();
@@ -350,7 +351,7 @@ export const fakeTracker = () => {
             author: viewer,
             body,
             createdAt: yield* now,
-            url: null,
+            url: `${issue.url}#comment-${comments.length + 1}`,
           });
           issueComments.set(issue.url, comments);
           yield* written;
@@ -456,7 +457,7 @@ export const fakeTracker = () => {
             author: viewer,
             body,
             createdAt: yield* now,
-            url: null,
+            url: `${pullRequest.url}#issuecomment-${comments.length + 1}`,
             path: null,
             reviewState: null,
           });

@@ -44,6 +44,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf } from "./testing/fakeTracker.ts";
+import { launch, triedRun } from "./testing/launch.ts";
 
 const SECRET = "planted-9f27c1d4e8b05a63";
 const OTHER_SECRET = "planted-41d7a90be2c6385f";
@@ -464,7 +465,7 @@ it.effect("the history comes page by page, and a run keeps the version it was ma
       const automations = yield* Automations.Automations;
       const sql = yield* SqlClient.SqlClient;
       for (let count = 0; count < 4; count++) {
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
       }
       yield* runs.noteCall(id, "refused", "Wrong signature.", "badSignature");
@@ -948,6 +949,7 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
           return error;
         });
       const one = "https://linear.app/atelier/issue/VEL-1";
+      const toRun = yield* triedRun({ id, item: one });
       const told = {
         automationsList: JSON.stringify(yield* automations.list),
         automationsHistory: JSON.stringify(yield* pageOf(id)),
@@ -959,9 +961,7 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
         automationsTryRefused: JSON.stringify(
           yield* refusedRead(runs.tryIt({ id, graph, item: one })),
         ),
-        automationsRunNowRefused: JSON.stringify(
-          yield* refusedRead(runs.runNow({ id, item: one }, "test")),
-        ),
+        automationsRunNowRefused: JSON.stringify(yield* refusedRead(runs.runNow(toRun, "test"))),
         automationsInbox: JSON.stringify(yield* inboxNow),
         workflowsGet: JSON.stringify(yield* workflows.get(runId)),
         workflowsList: JSON.stringify(yield* workflows.list()),

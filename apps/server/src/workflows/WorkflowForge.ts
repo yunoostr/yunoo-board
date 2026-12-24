@@ -46,7 +46,13 @@ import { isProjectPath } from "./WorkflowAgents.ts";
 import type { ReferenceInput } from "./WorkflowStore.ts";
 
 /** Why a tracker or a host could not be read, as a person would put it. */
-export const ForgeTrouble = Schema.Literals(["disconnected", "unavailable", "waiting"]);
+export const ForgeTrouble = Schema.Literals([
+  "disconnected",
+  /** The tool it is read through is not installed on this machine. */
+  "missingTool",
+  "unavailable",
+  "waiting",
+]);
 export type ForgeTrouble = typeof ForgeTrouble.Type;
 
 export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()(
@@ -454,22 +460,24 @@ const isIssueUnavailable = Schema.is(IssueUnavailableError);
  * A call that failed. A host or tracker that is not signed in, or whose tool is missing, says so
  * with its service, so the person is told in their language rather than in the server's words.
  */
-const forgeFailure = (reason: string, cause: object) => {
-  const disconnected =
-    (isPullRequestUnavailable(cause) &&
-      (cause.reason === "cli-missing" || cause.reason === "cli-unauthenticated")) ||
-    (isIssueUnavailable(cause) &&
-      (cause.reason === "tool-missing" || cause.reason === "unauthenticated"));
+const forgeFailure = (said: string, cause: object) => {
+  const reason = isPullRequestUnavailable(cause) || isIssueUnavailable(cause) ? cause.reason : null;
+  const trouble =
+    reason === "cli-missing" || reason === "tool-missing"
+      ? "missingTool"
+      : reason === "cli-unauthenticated" || reason === "unauthenticated"
+        ? "disconnected"
+        : undefined;
   const service = isPullRequestUnavailable(cause)
     ? cause.provider
     : isIssueUnavailable(cause)
       ? cause.tracker
       : undefined;
   return new WorkflowForgeError({
-    reason,
+    reason: said,
     cause,
-    ...(disconnected ? { trouble: "disconnected" as const } : {}),
-    ...(disconnected && service !== undefined ? { service } : {}),
+    ...(trouble === undefined ? {} : { trouble }),
+    ...(trouble === undefined || service === undefined ? {} : { service }),
   });
 };
 
@@ -625,13 +633,13 @@ export const layer = Layer.effect(
           reason: `Could not list pull requests: ${problem.message}`,
           cause: problem,
           trouble:
-            problem.reason === "unauthenticated" ||
-            problem.reason === "forbidden" ||
             problem.reason === "missing-tool"
-              ? "disconnected"
-              : problem.reason === "rate-limited"
-                ? "waiting"
-                : "unavailable",
+              ? "missingTool"
+              : problem.reason === "unauthenticated" || problem.reason === "forbidden"
+                ? "disconnected"
+                : problem.reason === "rate-limited"
+                  ? "waiting"
+                  : "unavailable",
           ...(provider === undefined ? {} : { service: provider.kind, account: provider.host }),
           project: problem.projectTitle,
         });
@@ -674,11 +682,13 @@ export const layer = Layer.effect(
           reason: `Could not list issues: ${problem.message}`,
           cause: problem,
           trouble:
-            problem.reason === "unauthenticated" || problem.reason === "missing-tool"
-              ? "disconnected"
-              : problem.reason === "rate-limited"
-                ? "waiting"
-                : "unavailable",
+            problem.reason === "missing-tool"
+              ? "missingTool"
+              : problem.reason === "unauthenticated"
+                ? "disconnected"
+                : problem.reason === "rate-limited"
+                  ? "waiting"
+                  : "unavailable",
           ...(service === undefined ? {} : { service }),
           ...(service === undefined
             ? {}

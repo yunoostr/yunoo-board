@@ -207,11 +207,23 @@ it.effect("fails a listing where no tracker answered", () =>
   }).pipe(Effect.provide(listing(["github", "linear"]))),
 );
 
-it.effect("says a host that is not signed in is not connected, and which one", () =>
+it.effect("says the tool a tracker is read through is missing, not that it is disconnected", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.trouble, "missingTool");
+    assert.strictEqual(failed.service, "github");
+  }).pipe(Effect.provide(listing(["github", "linear"], "missing-tool"))),
+);
+
+it.effect.each([
+  { reason: "cli-unauthenticated", trouble: "disconnected" },
+  { reason: "cli-missing", trouble: "missingTool" },
+] as const)("says why a host cannot be read, and which one ($reason)", ({ reason, trouble }) =>
   Effect.gen(function* () {
     const { pullRequests } = yield* WorkflowForge.WorkflowForge;
     const failed = yield* Effect.flip(pullRequests.listPage({ project: "/home/me/app" }));
-    assert.strictEqual(failed.trouble, "disconnected");
+    assert.strictEqual(failed.trouble, trouble);
     assert.strictEqual(failed.service, "github");
   }).pipe(
     Effect.provide(
@@ -223,7 +235,7 @@ it.effect("says a host that is not signed in is not connected, and which one", (
               list: () =>
                 Effect.fail(
                   new PullRequestUnavailableError({
-                    reason: "cli-unauthenticated",
+                    reason,
                     provider: SourceControlProviderKind.make("github"),
                   }),
                 ),

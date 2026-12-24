@@ -131,7 +131,7 @@ const setUp = () => {
 
 /** The item a try takes by default: the first that suits. */
 const triedOn = (...args: Parameters<typeof tryItems>) =>
-  Effect.map(tryItems(...args), (items) => items[0] ?? null);
+  Effect.map(tryItems(...args), ({ items }) => items[0] ?? null);
 
 const graphOf = (step: AutomationStep): AutomationGraph => ({
   trigger: { type: "issueOpened", project: "project-1" },
@@ -226,7 +226,12 @@ describe("a try", () => {
       assert.strictEqual(tried.on, "VEL-52");
       assert.deepStrictEqual(tried.steps, [
         { step: "trigger", outcome: "read", text: "Paid twice" },
-        { step: "ask", outcome: "held", text: "About Paid twice: bug, payment" },
+        {
+          step: "ask",
+          outcome: "held",
+          text: "About Paid twice: bug, payment",
+          on: { name: "VEL-52", title: "Paid twice", url: tried.url ?? "none" },
+        },
       ]);
     }),
   );
@@ -329,6 +334,25 @@ describe("a try", () => {
       assert.strictEqual(viewerReviewRequested, false);
       assert.strictEqual(known["host"], "github.com");
       assert.deepStrictEqual(read, known);
+    }),
+  );
+
+  it.effect("offers the last run's item first, as it is now, and not once it no longer suits", () =>
+    Effect.gen(function* () {
+      const { fake, forge } = setUp();
+      const older = pullRequestOf({ number: 3, createdAt: "2026-11-01T09:00:00.000Z" });
+      fake.pullRequests.push(older);
+      const trigger = { type: "pullRequestOpened", project: "project-1" } as const;
+      const offered = (last: Parameters<typeof tryItems>[1]) =>
+        Effect.map(tryItems(trigger, last), ({ items }) =>
+          items.map((each) => each["number"]),
+        ).pipe(Effect.provideService(WorkflowForge, forge));
+      const last = yield* itemAt(trigger, older.url).pipe(
+        Effect.provideService(WorkflowForge, forge),
+      );
+      assert.deepStrictEqual(yield* offered(last), [3, 7]);
+      fake.pullRequests[1] = { ...older, state: "merged" };
+      assert.deepStrictEqual(yield* offered(last), [7]);
     }),
   );
 

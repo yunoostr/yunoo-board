@@ -59,6 +59,11 @@ const actionOf = (
     : Object.entries(PULL_REQUEST_ACTIONS).find(([name]) => name === action)?.[1];
 };
 
+/** Whether a step can change something outside Yunoo: a workflow's code can write anywhere. */
+export const writesOutside = (each: AutomationStep) =>
+  each.type === "workflow" ||
+  ((each.type === "issue" || each.type === "pullRequest") && actionOf(each) === "writes");
+
 /** What a step that writes would write, as its settings say it on this run. */
 const heldText = (
   each: Extract<AutomationStep, { readonly type: "issue" | "pullRequest" }>,
@@ -93,10 +98,31 @@ interface Done {
   readonly result: Schema.Json;
 }
 
+/** What a step would write on, as people name it; by its address alone when it cannot be read. */
+const writtenOn = Effect.fnUntraced(function* (
+  each: Extract<AutomationStep, { readonly type: "issue" | "pullRequest" }>,
+  results: ReadonlyMap<string, Schema.Json>,
+  fired: typeof Fired.Type | null,
+) {
+  const address = addressOf(each, results);
+  if (each.action === "create" || address.url === "") return null;
+  if (fired !== null && fired["url"] === address.url) return itemOf(fired);
+  const forge = yield* WorkflowForge;
+  const detail = yield* (
+    each.type === "issue"
+      ? Effect.map(forge.issues.read(address), jsonOfDetail)
+      : Effect.map(forge.pullRequests.read(address), jsonOfDetail)
+  ).pipe(Effect.orElseSucceed(() => null));
+  return (
+    (isFired(detail) ? itemOf(detail) : null) ?? { name: address.url, url: address.url, title: "" }
+  );
+});
+
 const tryStep = Effect.fnUntraced(function* (
   each: AutomationStep,
   results: ReadonlyMap<string, Schema.Json>,
   answered: Schema.Json | undefined,
+  fired: typeof Fired.Type | null,
 ): Effect.fn.Return<Done, string, WorkflowForge> {
   const step = each.id;
   switch (each.type) {
@@ -138,7 +164,16 @@ const tryStep = Effect.fnUntraced(function* (
         return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
       }
       if (does === "writes") {
-        return { shown: { step, outcome: "held", text: heldText(each, results) }, result: null };
+        const on = yield* writtenOn(each, results, fired);
+        return {
+          shown: {
+            step,
+            outcome: "held",
+            text: heldText(each, results),
+            ...(on === null ? {} : { on }),
+          },
+          result: null,
+        };
       }
       const forge = yield* WorkflowForge;
       const address = addressOf(each, results);
@@ -235,49 +270,6 @@ export const kindOf = (trigger: AutomationTrigger | null) =>
       ? ("issue" as const)
       : null;
 
-/**
- * What a try can run on, newest first: the item of the last run first when it still suits, then
- * those the project has that suit. An issue change asks the tracker only for issues that already
- * are what it waits for: never the newest of a tracker shared with other work.
- */
-export const tryItems = Effect.fnUntraced(function* (
-  trigger: AutomationTrigger | null,
-  last: typeof Fired.Type | null,
-) {
-  const kind = kindOf(trigger);
-  if (trigger === null || kind === null) return [];
-  const forge = yield* WorkflowForge;
-  const project =
-    "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
-  const to = trigger.type === "issueChanged" ? (trigger.to ?? "") : "";
-  const listed =
-    trigger.type === "issueChanged"
-      ? yield* forge.issues.list({
-          project,
-          state: "all",
-          sort: "updated",
-          limit: 20,
-          ...(trigger.change === "label"
-            ? { labels: [to] }
-            : trigger.change === "assignee"
-              ? { assignee: to }
-              : { stateName: to }),
-        })
-      : kind === "issue"
-        ? yield* forge.issues.list({ project, sort: "created", limit: 20 })
-        : yield* forge.pullRequests.list({ project, sort: "created", limit: 20 });
-  const found = [
-    ...(last !== null && suits(trigger, last) ? [last] : []),
-    ...listed.flatMap((item) => {
-      const fired = firedOf(item, kind);
-      return fired !== null && suits(trigger, fired) ? [fired] : [];
-    }),
-  ];
-  return found.filter(
-    (item, at) => found.findIndex((other) => other["url"] === item["url"]) === at,
-  );
-});
-
 /** A pull request read at `url` as the listing gives it: open, with the host its address names. */
 const listedAs = (read: PullRequestDetail, url: string) => {
   const host = sourceControlDefinitions.parseChangeRequestUrl(url)?.link.host;
@@ -302,6 +294,59 @@ export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | 
   return fired !== null && suits(trigger, fired) ? fired : null;
 });
 
+/**
+ * What a try can run on, newest first: the item of the last run first when it still suits, as it is
+ * now, then those the project has that suit. `unanswered` are the services that gave none, being
+ * down. An issue change asks the tracker only for issues that already
+ * are what it waits for: never the newest of a tracker shared with other work.
+ */
+export const tryItems = Effect.fnUntraced(function* (
+  trigger: AutomationTrigger | null,
+  last: typeof Fired.Type | null,
+) {
+  const kind = kindOf(trigger);
+  if (trigger === null || kind === null) return { items: [], unanswered: [] };
+  const forge = yield* WorkflowForge;
+  const project =
+    "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
+  const to = trigger.type === "issueChanged" ? (trigger.to ?? "") : "";
+  const page =
+    trigger.type === "issueChanged"
+      ? yield* forge.issues.listPage({
+          project,
+          state: "all",
+          sort: "updated",
+          limit: 20,
+          ...(trigger.change === "label"
+            ? { labels: [to] }
+            : trigger.change === "assignee"
+              ? { assignee: to }
+              : { stateName: to }),
+        })
+      : kind === "issue"
+        ? yield* forge.issues.listPage({ project, sort: "created", limit: 20 })
+        : yield* forge.pullRequests.listPage({ project, sort: "created", limit: 20 });
+  const entries: ReadonlyArray<object> = page.entries;
+  const listed = entries.flatMap((item) => {
+    const fired = firedOf(item, kind);
+    return fired !== null && suits(trigger, fired) ? [fired] : [];
+  });
+  const lastUrl = last !== null && suits(trigger, last) ? last["url"] : undefined;
+  // Closed or changed since, it would be refused for real: what is listed is what it is now.
+  const again =
+    typeof lastUrl !== "string"
+      ? null
+      : (listed.find((item) => item["url"] === lastUrl) ??
+        (yield* itemAt(trigger, lastUrl).pipe(Effect.orElseSucceed(() => null))));
+  return {
+    items: [
+      ...(again === null ? [] : [again]),
+      ...listed.filter((item) => again === null || item["url"] !== again["url"]),
+    ],
+    unanswered: ("unanswered" in page ? page.unanswered : undefined) ?? [],
+  };
+});
+
 /** The items a try shows to choose from, as people name them. */
 const listedItems = (items: ReadonlyArray<typeof Fired.Type>) =>
   items.flatMap((item) => itemOf(item) ?? []);
@@ -314,6 +359,8 @@ export const tryGraph = Effect.fnUntraced(function* (
   items: ReadonlyArray<typeof Fired.Type> = [],
   /** What each bot's step gave the last run, by step id: a try launches no bot. */
   answered: Readonly<Record<string, Schema.Json>> = {},
+  /** The services that did not say what they have. */
+  unanswered: ReadonlyArray<string> = [],
 ) {
   const steps = new Map(graph.steps.map((each) => [each.id, each] as const));
   const next = (from: string, branch?: "yes" | "no") =>
@@ -351,7 +398,7 @@ export const tryGraph = Effect.fnUntraced(function* (
       shown.push({ step: each.id, outcome: "skipped", needs: awaited });
       break;
     }
-    const done = yield* tryStep(each, results, answered[each.id]).pipe(Effect.result);
+    const done = yield* tryStep(each, results, answered[each.id], fired).pipe(Effect.result);
     if (done._tag === "Failure") {
       shown.push({ step: each.id, outcome: "failed", text: done.failure, ...said });
       break;
@@ -366,6 +413,7 @@ export const tryGraph = Effect.fnUntraced(function* (
     on: fired === null ? null : nameOf(fired),
     ...(typeof url === "string" ? { url } : {}),
     ...(kindOf(graph.trigger) === null ? {} : { items: listedItems(items) }),
+    ...(unanswered.length === 0 ? {} : { unanswered }),
     steps: shown,
   } satisfies AutomationTryResult;
 });

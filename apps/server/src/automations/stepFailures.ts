@@ -18,6 +18,8 @@ import { WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 export type StepFailureCode =
   /** The account of `service` is not connected, or no longer. */
   | "disconnected"
+  /** The tool `service` is read through is not installed on this machine. */
+  | "missingTool"
   /** The service, or this server, did not answer. */
   | "unavailable"
   /** The service asks to wait. */
@@ -62,7 +64,12 @@ const causeOf = (error: WorkflowForgeError): Cause => {
     const on = cause.tracker === undefined ? at : { ...at, service: cause.tracker };
     return {
       ...on,
-      code: cause.reason === "tracker-unsupported" ? "notConnected" : "disconnected",
+      code:
+        cause.reason === "tracker-unsupported"
+          ? "notConnected"
+          : cause.reason === "tool-missing"
+            ? "missingTool"
+            : "disconnected",
     };
   }
   if (isPullRequestUnavailable(cause)) {
@@ -70,9 +77,11 @@ const causeOf = (error: WorkflowForgeError): Cause => {
     return {
       ...on,
       code:
-        cause.reason === "cli-missing" || cause.reason === "cli-unauthenticated"
-          ? "disconnected"
-          : "notConnected",
+        cause.reason === "cli-missing"
+          ? "missingTool"
+          : cause.reason === "cli-unauthenticated"
+            ? "disconnected"
+            : "notConnected",
     };
   }
   if (isIssueOperation(cause)) {
@@ -121,8 +130,10 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
       ...known.failure,
       ...(writes === undefined || writes.trim() === "" ? {} : { writes }),
     },
-    // Trying again changes nothing until a person reconnects the account.
-    ...(known.failure.code === "disconnected" ? { held: true } : {}),
+    // Trying again changes nothing until a person reconnects the account or installs the tool.
+    ...(known.failure.code === "disconnected" || known.failure.code === "missingTool"
+      ? { held: true }
+      : {}),
   });
 };
 

@@ -65,7 +65,7 @@ import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
-import { itemAt, kindOf, suits, tryGraph, tryItems } from "./automationTry.ts";
+import { itemAt, kindOf, suits, tryGraph, tryItems, writesOutside } from "./automationTry.ts";
 import { filterMismatch, itemOf, type Mismatch } from "./automationWorkflow.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Bots from "../bots/Bots.ts";
@@ -73,6 +73,8 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { isProjectPath } from "../workflows/WorkflowAgents.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
+/** A run for real with all it needs: the try it does, and the version that try's person saw. */
+type TriedRun = Required<AutomationRunNowInput>;
 type CallError = AutomationRunError | AutomationStorageError | Workflows.WorkflowError;
 
 /**
@@ -131,6 +133,8 @@ type EventCode =
   /** Paused after `count` starts in an hour, its own or those of every automation here. */
   | "tooManyStarts"
   | "tooManyStartsHere"
+  /** The same as `tooManyStarts`, for one with no bot that writes in an app. */
+  | "tooManyWrites"
   /** The server was off at that time. */
   | "skippedWhileOff"
   | "offTooLong"
@@ -149,6 +153,7 @@ type EventCode =
   | "notWatchedYet"
   | "unavailable"
   | "disconnected"
+  | "missingTool"
   | "waiting"
   | "notConnected"
   | "missingProject";
@@ -255,10 +260,12 @@ const READS_PER_SWEEP = 6;
 const PAGE_SIZE = 100;
 /** Pages one read goes through at most; past them, what is older is said to be missed. */
 const PAGES_AT_MOST = 10;
-/** Starts in an hour past which an automation with a bot step pauses: a bot may loop it. */
-const BOT_STARTS_PER_HOUR = 20;
+/** Starts in an hour past which an automation that writes, or has a bot, pauses: it may loop. */
+const STARTS_PER_HOUR = 20;
 /** The same for every automation with a bot step on this machine together. */
 const BOT_STARTS_PER_HOUR_HERE = 60;
+/** Tries kept for a run for real; past them, the oldest is to be made again. */
+const TRIES_KEPT = 500;
 /** Starts kept for one paused automation at most; past them, a call is refused, the rest missed. */
 const HELD_AT_MOST = 200;
 /** What they may take in the database together: one call can be a megabyte. */
@@ -921,9 +928,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (!(yield* exists(version.id))) return "gone" as const;
     // Started already, by a sweep the server stopped before it noted the next time.
     if (yield* isStored(version.id, key)) return "already" as const;
-    // A bot can make what starts its own automation again, by tools Yunoo does not see: past
-    // this many starts in an hour, the automation pauses and says so, whatever made them.
-    if (version.graph.steps.some((each) => each.type === "bot")) {
+    // A bot can make what starts its own automation again, by tools Yunoo does not see, and what
+    // an automation writes can come back through another service: past this many starts in an
+    // hour, the automation pauses and says so, whatever made them.
+    const withBot = version.graph.steps.some((each) => each.type === "bot");
+    if (withBot || version.graph.steps.some(writesOutside)) {
       const hourAgo = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { hours: 1 }));
       // Turned back on, it counts afresh: what started before it was checked does not pause it.
       const lastHour = yield* sql<{
@@ -952,7 +961,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const row = lastHour[0];
       const tooMany =
         row !== undefined &&
-        (row.count >= BOT_STARTS_PER_HOUR || row.machine >= BOT_STARTS_PER_HOUR_HERE);
+        (row.count >= STARTS_PER_HOUR || (withBot && row.machine >= BOT_STARTS_PER_HOUR_HERE));
       if (row !== undefined && (tooMany || row.enabled === 0)) {
         // Kept, never lost: turned back on, it starts what came meanwhile, or the person drops it.
         const outcome = yield* hold(version, trigger, key);
@@ -975,11 +984,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         yield* noted(
           version.id,
           "cancelled",
-          row.count >= BOT_STARTS_PER_HOUR
-            ? `Paused: it started ${BOT_STARTS_PER_HOUR} times in an hour, and one of its steps is a bot that may be starting it again. ${meanwhile}`
+          row.count >= STARTS_PER_HOUR
+            ? `Paused: it started ${STARTS_PER_HOUR} times in an hour, and ${withBot ? "one of its steps is a bot that may be starting it again" : "it writes in an app"}. ${meanwhile}`
             : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. ${meanwhile}`,
-          row.count >= BOT_STARTS_PER_HOUR
-            ? { code: "tooManyStarts", count: BOT_STARTS_PER_HOUR }
+          row.count >= STARTS_PER_HOUR
+            ? { code: withBot ? "tooManyStarts" : "tooManyWrites", count: STARTS_PER_HOUR }
             : { code: "tooManyStartsHere", count: BOT_STARTS_PER_HOUR_HERE },
         );
         return outcome;
@@ -2057,14 +2066,45 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return names;
   });
 
-  /** A run of the published version now, unless what goes on says otherwise. */
+  // What each try was on, for the run for real it allows. In memory: after a restart, a try is to
+  // be made again.
+  const tries = new Map<
+    string,
+    { readonly automation: AutomationId; readonly url: string | null; used: boolean }
+  >();
+  const keepTry = Effect.fnUntraced(function* (automation: AutomationId, url: string | null) {
+    const tryId = yield* random.uuidV4();
+    tries.set(tryId, { automation, url, used: false });
+    const [oldest] = tries.keys();
+    if (tries.size > TRIES_KEPT && oldest !== undefined) tries.delete(oldest);
+    return tryId;
+  });
+  const runKeyOf = ({ id, tryId }: TriedRun) => `manual:${id}:${tryId}`;
+  /** The try a run for real goes by, unless its item was run for real since. */
+  const tryOf = Effect.fnUntraced(function* (input: TriedRun) {
+    const known = tries.get(input.tryId);
+    if (known?.used === true || (yield* isStored(input.id, runKeyOf(input)))) {
+      return yield* new AutomationRunError({
+        problem: "It was run for real since this try. Try it again to run it once more.",
+        code: "tryUsed",
+      });
+    }
+    if (known === undefined || known.automation !== input.id) {
+      return yield* new AutomationRunError({
+        problem: "This try is no longer known here, so nothing was written. Try it again.",
+        code: "tryForgotten",
+      });
+    }
+    return known;
+  });
+
   /** On, and still the version the person saw: published again meanwhile, it is a conflict. */
-  const runnable = Effect.fnUntraced(function* (input: AutomationRunNowInput) {
+  const runnable = Effect.fnUntraced(function* (input: TriedRun) {
     const automation = yield* automations.find(input);
     if (!automation.enabled || automation.publishedVersion === null) {
       return yield* new AutomationPausedError({ id: input.id });
     }
-    if (input.version !== undefined && input.version !== automation.publishedVersion) {
+    if (input.version !== automation.publishedVersion) {
       return yield* new AutomationConflictError({ what: "version" });
     }
     return { automation, version: automation.publishedVersion };
@@ -2076,16 +2116,23 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       Effect.fail(
         new AutomationRunError({
           problem: mask.text(error.reason),
-          ...(error.trouble === undefined ? {} : { trouble: error.trouble }),
+          ...(error.trouble === undefined
+            ? {}
+            : error.trouble === "missingTool"
+              ? { trouble: "disconnected" as const, toolMissing: true as const }
+              : { trouble: error.trouble }),
           ...(error.service === undefined ? {} : { service: error.service }),
         }),
       ),
     );
 
   /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
-  const itemToRun = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, item?: string) {
+  const itemToRun = Effect.fnUntraced(function* (
+    trigger: AutomationTrigger | null,
+    item: string | null,
+  ) {
     if (kindOf(trigger) === null) return null;
-    if (item === undefined) {
+    if (item === null) {
       return yield* new AutomationRunError({
         problem: "Choose the issue or pull request to run it on.",
       });
@@ -2097,11 +2144,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   const runNowLocked = Effect.fnUntraced(function* (
-    input: AutomationRunNowInput,
+    input: TriedRun,
     by: string,
     fired: { readonly [key: string]: Schema.Json } | null,
   ) {
     const { automation, version } = yield* runnable(input);
+    // Read again under the lock: the same try, or one of the same item, may just have run.
+    const { url } = yield* tryOf(input);
     // By hand as by any trigger: a run going on can turn it down, and says why.
     const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
     if (refused !== null) {
@@ -2118,6 +2167,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (kindOf(trigger) !== null && (fired === null || !suits(trigger, fired))) {
       return yield* new AutomationRunError({
         problem: "It no longer suits what starts the automation, so nothing was written.",
+        code: "noLongerSuits",
       });
     }
     const example =
@@ -2133,7 +2183,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       example !== null
         ? { trigger: example }
         : (fired ?? { trigger: { startedBy: by, startedAt: yield* nowIso } });
-    const key = `manual:${input.id}:${yield* random.uuidV4()}`;
+    const key = runKeyOf(input);
+    const spent = [...tries.values()].filter(
+      (each) => !each.used && each.automation === input.id && each.url === url,
+    );
+    for (const each of spent) each.used = true;
     // Turned on or published a moment ago, the engine may still be taking the version in.
     return yield* workflows
       .start(Automations.workflowName(input.id), payload, {
@@ -2146,6 +2200,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           schedule: Schedule.spaced("250 millis"),
           while: (error) => error._tag === "WorkflowNotRegisteredError",
         }),
+        // Not started, it wrote nothing: the same try can still run.
+        Effect.tapError(() =>
+          Effect.map(isStored(input.id, key), (stored) => {
+            if (!stored) for (const each of spent) each.used = false;
+          }).pipe(Effect.ignore),
+        ),
         Effect.mapError((error) => new AutomationRunError({ problem: error.message })),
       );
   });
@@ -2153,12 +2213,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     input: AutomationRunNowInput,
     by: string,
   ) {
-    const { automation } = yield* runnable(input);
-    const fired = yield* itemToRun(
-      (automation.published ?? automation.draft.graph).trigger,
-      input.item,
-    );
-    return yield* lockOf(input.id).withPermits(1)(runNowLocked(input, by, fired));
+    const { id, tryId, version } = input;
+    if (tryId === undefined || version === undefined) {
+      return yield* new AutomationRunError({
+        problem: "Try it first: a run for real does what a try showed.",
+        code: "tryNeeded",
+      });
+    }
+    const run: TriedRun = { id, tryId, version };
+    const { automation } = yield* runnable(run);
+    const { url } = yield* tryOf(run);
+    const fired = yield* itemToRun((automation.published ?? automation.draft.graph).trigger, url);
+    return yield* lockOf(id).withPermits(1)(runNowLocked(run, by, fired));
   });
 
   /** Stops the runs that are not over, then deletes the automation. */
@@ -2184,7 +2250,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const answered = last === null ? {} : yield* resultsOf(last.runId);
       const trigger = input.graph.trigger;
       return yield* Effect.gen(function* () {
-        const items = yield* tryItems(trigger, last?.fired ?? null);
+        const { items, unanswered } = yield* tryItems(trigger, last?.fired ?? null);
         // The one asked for, read now; else the newest that suits, the last run's first. A trigger
         // with no item is tried on what last started it, its time or the person who did.
         const chosen =
@@ -2200,8 +2266,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             reason: "This issue or pull request does not suit what starts the automation.",
           });
         }
-        const tried = yield* tryGraph(input.graph, chosen, items, answered);
-        return (yield* secrets).json(tried);
+        const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered);
+        const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
+        const tryId = yield* keepTry(input.id, typeof url === "string" ? url : null);
+        return { ...(yield* secrets).json(tried), tryId };
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
         Effect.catchTags({ WorkflowForgeError: unread }),

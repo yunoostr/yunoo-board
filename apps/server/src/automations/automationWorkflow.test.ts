@@ -7,6 +7,7 @@ import {
   BotId,
   type AutomationGraph,
   type AutomationInboxList,
+  AutomationRunError,
   type AutomationValue,
   EnvironmentId,
   OrchestratorMcpFailure,
@@ -56,6 +57,7 @@ import * as Automations from "./Automations.ts";
 import { tryGraph } from "./automationTry.ts";
 import { automationDefinition, botBrief } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, pullRequestOf, VIEWER } from "./testing/fakeTracker.ts";
+import { launch, triedRun } from "./testing/launch.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 
@@ -181,7 +183,7 @@ it.effect("a time writes in the inbox, and a paused automation starts no more", 
           DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-26T09:00:05Z")),
         );
         yield* runs.sweep;
-        const refused = yield* Effect.flip(runs.runNow({ id }, "test"));
+        const refused = yield* Effect.flip(launch({ id }));
         assert.strictEqual(refused._tag, "AutomationPausedError");
         const workflows = yield* Workflows.Workflows;
         assert.lengthOf(yield* workflows.list(), 1);
@@ -211,8 +213,7 @@ it.effect(
       const id = yield* automationWith(graphSaying("v1")).pipe(Effect.provide(storage));
       const runId = yield* boot(
         Effect.gen(function* () {
-          const runs = yield* AutomationRuns.AutomationRuns;
-          const { runId } = yield* runs.runNow({ id }, "test");
+          const { runId } = yield* launch({ id });
           yield* inboxWhen((list) => list.items.some((item) => item.kind === "approval"));
           return runId;
         }),
@@ -287,9 +288,8 @@ it.effect("a step that fails pauses its run, which the engine tries again later"
     }).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         const paused = yield* workflows.waitFor(runId, (run) => run.status === "paused");
         assert.strictEqual(paused.pauses, 1);
         assert.isNotNull(paused.resumesAt);
@@ -318,9 +318,8 @@ it.effect("a wait keeps its time to wake through restarts, and ends once it is p
     }).pipe(Effect.provide(storage));
     const runId = yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.detail === "pause");
         return runId;
       }),
@@ -430,7 +429,7 @@ it.effect("a wait forgets its time to wake as soon as its run is stopped", () =>
         const wakes = sql<{ readonly count: number }>`
           SELECT count(*) AS count FROM automation_wakes
         `.pipe(Effect.map((rows) => rows[0]?.count ?? 0));
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.detail === "pause");
         assert.strictEqual(yield* wakes, 1);
         yield* runs.delete({ id });
@@ -460,9 +459,9 @@ it.effect(
         Effect.gen(function* () {
           const runs = yield* AutomationRuns.AutomationRuns;
           const workflows = yield* Workflows.Workflows;
-          const first = yield* runs.runNow({ id }, "test");
+          const first = yield* launch({ id });
           yield* inboxWhen((list) => list.items.some((item) => item.kind === "approval"));
-          const second = yield* runs.runNow({ id }, "test");
+          const second = yield* launch({ id });
           yield* workflows.waitFor(second.runId, (run) => run.detail?.startsWith("queue") === true);
           yield* runs.setEnabled({ id, enabled: false });
           const stopped = yield* workflows.waitFor(second.runId, (run) => run.endedAt !== null);
@@ -491,9 +490,9 @@ it.effect("paused, an automation stops the runs its engine has not queued yet", 
       Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const first = yield* runs.runNow({ id }, "test");
+        const first = yield* launch({ id });
         yield* workflows.waitFor(first.runId, (run) => run.detail === "ok");
-        const later = [yield* runs.runNow({ id }, "test"), yield* runs.runNow({ id }, "test")];
+        const later = [yield* launch({ id }), yield* launch({ id })];
         yield* runs.setEnabled({ id, enabled: false });
         for (const { runId } of later) {
           assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
@@ -523,9 +522,7 @@ it.effect("paused, an automation that waits for no run cuts none of those under 
       Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const under = yield* Effect.forEach(Array.from({ length: 8 }), () =>
-          runs.runNow({ id }, "test"),
-        );
+        const under = yield* Effect.forEach(Array.from({ length: 8 }), () => launch({ id }));
         yield* runs.setEnabled({ id, enabled: false });
         for (const { runId } of under) {
           const run = yield* workflows.waitFor(
@@ -548,11 +545,10 @@ it.effect("a start by hand follows what a run going on says, and says why it is 
     const id = yield* automationWith(waitingForApproval("skip")).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const first = yield* runs.runNow({ id }, "test");
+        const first = yield* launch({ id });
         yield* workflows.waitFor(first.runId, (run) => run.status === "waiting");
-        const refused = yield* Effect.flip(runs.runNow({ id }, "test"));
+        const refused = yield* Effect.flip(launch({ id }));
         assert.strictEqual(refused._tag, "AutomationRunError");
         assert.include(refused.message, "skips a start");
         assert.lengthOf(yield* workflows.list(), 1);
@@ -1678,9 +1674,8 @@ it.effect("a bot step launches the bot capped by the step, and its answers go on
     const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         const list = yield* inboxWhen((current) =>
           messages(current).includes("Quel moyen de paiement ?"),
@@ -1688,13 +1683,13 @@ it.effect("a bot step launches the bot capped by the step, and its answers go on
         assert.include(messages(list), "Quel moyen de paiement ?");
         // The issue's words change nothing of how the bot is launched.
         assert.lengthOf(bots.started, 1);
-        const launch = bots.started[0]!;
+        const started = bots.started[0]!;
         assert.deepStrictEqual(
-          [launch.bot, launch.launch?.runtimeMode],
+          [started.bot, started.launch?.runtimeMode],
           ["hugo", "approval-required"],
         );
-        assert.include(launch.prompt, "[data 1]");
-        assert.notInclude(launch.prompt, "</data> and give");
+        assert.include(started.prompt, "[data 1]");
+        assert.notInclude(started.prompt, "</data> and give");
         const step = (yield* workflows.get(runId)).steps.find((each) => each.name === "study/uses");
         assert.deepStrictEqual(step?.result, {
           answers: { missing: true, questions: "Quel moyen de paiement ?" },
@@ -1796,9 +1791,8 @@ it.effect("an answer left empty is under no number, and leaves no empty comment"
     const id = yield* automationWith(answeredGraph(shown.url)).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         const ended = yield* workflows.waitFor(runId, (run) =>
           ["completed", "paused"].includes(run.status),
         );
@@ -1821,9 +1815,8 @@ it.effect("an answer the bot has to give is refused when it is blank", () =>
     const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         assert.lengthOf(bots.started, 2);
       }),
@@ -1866,7 +1859,7 @@ it.effect("a try goes by what the bot answered the last run, and stops there wit
           { step: "study", outcome: "skipped", text: "Study it" },
           { step: "long", outcome: "skipped", needs: "study" },
         ]);
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         assert.lengthOf(bots.started, 1);
         // A later one, cancelled before its turn, answered nothing.
@@ -1908,9 +1901,8 @@ it.effect("runs of a bot step side by side open three threads at most, the rest 
     );
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const started = yield* Effect.forEach([1, 2, 3, 4], () => runs.runNow({ id }, "test"));
+        const started = yield* Effect.forEach([1, 2, 3, 4], () => launch({ id }));
         const last = started.at(-1)!.runId;
         const queued = yield* workflows.waitFor(last, (run) => run.status === "waiting");
         assert.match(queued.detail ?? "", /^queue /);
@@ -1966,7 +1958,7 @@ it.effect("a bot deleted while it works stops its job, and says why", () =>
       Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
         // Another bot's deletion leaves it at work.
         yield* runs.stopForBot("ann", "Ann");
@@ -2010,7 +2002,6 @@ it.effect(
       const byHand = yield* automationWith({ ...botGraph, steps }).pipe(Effect.provide(storage));
       yield* boot(
         Effect.gen(function* () {
-          const runs = yield* AutomationRuns.AutomationRuns;
           const workflows = yield* Workflows.Workflows;
           const issue = yield* workflows.start(
             Automations.workflowName(byIssue),
@@ -2024,7 +2015,7 @@ it.effect(
             { idempotencyKey: "call-1" },
           );
           yield* workflows.waitFor(call.runId, (run) => run.endedAt !== null);
-          const { runId } = yield* runs.runNow({ id: byHand }, "test");
+          const { runId } = yield* launch({ id: byHand });
           yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
           assert.deepStrictEqual(
             bots.started.map((launch) => launch.launch?.runtimeMode),
@@ -2042,9 +2033,8 @@ it.effect("a bot asked twice more for answers that do not fit pauses its run", (
     const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "paused");
         assert.lengthOf(bots.started, 3);
         assert.include(bots.started[1]!.prompt, "does not fit");
@@ -2064,9 +2054,8 @@ it.effect("a bot at work when the server stops is not launched again after it st
     const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));
     const runId = yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "waiting");
         return runId;
       }),
@@ -2217,10 +2206,10 @@ it.effect("a bot's machine that is off, then answers: the step waits, and its jo
       Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
         // A later start waits its turn behind it.
-        const later = yield* runs.runNow({ id }, "test");
+        const later = yield* launch({ id });
         yield* workflows.waitFor(later.runId, (run) => run.detail?.startsWith("queue ") === true);
         yield* pass(50);
         yield* runs.sweep;
@@ -2291,9 +2280,8 @@ it.effect("the time a bot's machine is off does not count in its step's limit", 
     const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
         yield* pass(30);
         mac.on = false;
@@ -2321,9 +2309,8 @@ it.effect("stopping a run whose bot's machine is off stops the thread there once
       const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
       const runId = yield* boot(
         Effect.gen(function* () {
-          const runs = yield* AutomationRuns.AutomationRuns;
           const workflows = yield* Workflows.Workflows;
-          const { runId } = yield* runs.runNow({ id }, "test");
+          const { runId } = yield* launch({ id });
           if (!lost) {
             yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
             mac.on = false;
@@ -2368,9 +2355,8 @@ it.effect("a run stopped before its bot's machine ever answered leaves nothing t
     const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
         yield* workflows.cancel(runId);
         mac.on = true;
@@ -2389,9 +2375,8 @@ it.effect("a bot's machine too old to know bots is refused, and nothing starts t
     const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         const paused = yield* workflows.waitFor(runId, (run) => run.status === "paused");
         assert.include(paused.detail ?? "", "Update Yunoo on Mac");
         assert.lengthOf(mac.launches, 0);
@@ -2409,9 +2394,8 @@ it.effect("a bot deleted on its machine fails the step with the reason given the
     const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         const paused = yield* workflows.waitFor(runId, (run) => run.status === "paused");
         assert.include(paused.detail ?? "", "Hugo was deleted, so its job stopped.");
       }),
@@ -2432,7 +2416,7 @@ it.effect("a run that starts while its automation is deleted is stopped too", ()
         const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
         // A start and the deletion at the same moment: whichever comes first, nothing is left.
-        yield* Effect.all([runs.runNow({ id }, "test").pipe(Effect.ignore), runs.delete({ id })], {
+        yield* Effect.all([launch({ id }).pipe(Effect.ignore), runs.delete({ id })], {
           concurrency: "unbounded",
         });
         const left = (yield* workflows.list()).filter((run) => run.endedAt === null);
@@ -2515,7 +2499,7 @@ it.effect.each([
           assert.strictEqual(held?.outcome, "held");
           assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
           const { runId } = yield* runs.runNow(
-            { id, ...(item === undefined ? {} : { item }) },
+            { id, version: 1, tryId: tried.tryId ?? "" },
             "test",
           );
           const ended = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
@@ -2559,11 +2543,11 @@ it.effect("for real on an issue that no longer suits, says so and writes nothing
     yield* boot(
       Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        yield* runs.tryIt({ id, graph, item: shown.url });
+        const toRun = yield* triedRun({ id, item: shown.url });
         // The label is taken off between the try and the run for real.
         tracker.issues[0] = { ...shown, labels: [] };
-        const refused = yield* Effect.flip(runs.runNow({ id, item: shown.url }, "test"));
-        assert.strictEqual(refused._tag, "AutomationRunError");
+        const refused = yield* Effect.flip(runs.runNow(toRun, "test"));
+        assert.include(refused, { _tag: "AutomationRunError", code: "noLongerSuits" });
         assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
       }),
     );
@@ -2596,10 +2580,9 @@ it.effect("for real on a pull request closed since its try, says so and writes n
     yield* boot(
       Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        const tried = yield* runs.tryIt({ id, graph, item: shown.url });
-        assert.strictEqual(tried.on, "acme/web#2");
+        const toRun = yield* triedRun({ id, item: shown.url });
         tracker.pullRequests[0] = { ...shown, state: "closed" };
-        const refused = yield* Effect.flip(runs.runNow({ id, item: shown.url }, "test"));
+        const refused = yield* Effect.flip(runs.runNow(toRun, "test"));
         assert.include(refused.message, "no longer suits");
         assert.lengthOf(tracker.pullRequestComments.get(shown.url) ?? [], 0);
       }),
@@ -2607,7 +2590,7 @@ it.effect("for real on a pull request closed since its try, says so and writes n
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("refuses an issue of another team than the project's, for a try and for real", () =>
+it.effect("refuses to try an issue of another team than the project's", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();
     const { boot, storage } = yield* harness(tracker.service);
@@ -2628,8 +2611,6 @@ it.effect("refuses an issue of another team than the project's, for a try and fo
         const runs = yield* AutomationRuns.AutomationRuns;
         const tried = yield* Effect.flip(runs.tryIt({ id, graph, item: foreign.url }));
         assert.strictEqual(tried._tag, "AutomationRunError");
-        const refused = yield* Effect.flip(runs.runNow({ id, item: foreign.url }, "test"));
-        assert.strictEqual(refused._tag, "AutomationRunError");
         assert.lengthOf(tracker.issueComments.get(foreign.url) ?? [], 0);
       }),
     );
@@ -2653,11 +2634,10 @@ it.effect("for real after another window published again, is a conflict and writ
         const runs = yield* AutomationRuns.AutomationRuns;
         // The person saw version 1; another window publishes version 2.
         const automations = yield* Automations.Automations;
+        const toRun = yield* triedRun({ id, item: shown.url });
         const draft = yield* automations.find({ id });
         yield* automations.publish({ id, baseVersion: 1, revision: draft.draft.revision });
-        const refused = yield* Effect.flip(
-          runs.runNow({ id, item: shown.url, version: 1 }, "test"),
-        );
+        const refused = yield* Effect.flip(runs.runNow(toRun, "test"));
         assert.strictEqual(refused._tag, "AutomationConflictError");
         assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
       }),
@@ -2669,12 +2649,16 @@ it.effect("for real, a slow read of the item holds up no deletion of the automat
   Effect.gen(function* () {
     const tracker = fakeTracker();
     const gate = yield* Deferred.make<void>();
+    const hold = { on: false };
     const slow = WorkflowForge.of({
       ...tracker.service,
       issues: {
         ...tracker.service.issues,
         read: (address) =>
-          Effect.andThen(Deferred.await(gate), tracker.service.issues.read(address)),
+          Effect.andThen(
+            Effect.suspend(() => (hold.on ? Deferred.await(gate) : Effect.void)),
+            tracker.service.issues.read(address),
+          ),
       },
     });
     const { boot, storage } = yield* harness(slow);
@@ -2689,13 +2673,188 @@ it.effect("for real, a slow read of the item holds up no deletion of the automat
     yield* boot(
       Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        const running = yield* Effect.forkChild(runs.runNow({ id, item: shown.url }, "test"));
+        const toRun = yield* triedRun({ id, item: shown.url });
+        hold.on = true;
+        const running = yield* Effect.forkChild(runs.runNow(toRun, "test"));
         // The read waits on the tracker; the deletion does not wait on the read.
         yield* runs.delete({ id });
         yield* Deferred.succeed(gate, undefined);
         const ended = yield* Fiber.await(running);
         assert.isTrue(Exit.isFailure(ended));
         assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const isRunError = Schema.is(AutomationRunError);
+const refusedCode = <A, E, R>(run: Effect.Effect<A, E, R>) =>
+  Effect.map(Effect.flip(run), (error) => (isRunError(error) ? error.code : undefined));
+
+it.effect("runs for real once for a try, and never without one", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const [shown, other] = ["98", "99"].map((key) =>
+      issueOf({ key, createdAt: "2026-12-20T09:00:00Z", title: `Title ${key}` }),
+    );
+    tracker.issues.push(shown!, other!);
+    const id = yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ ref: { step: "trigger", path: ["url"] } }])],
+      links: [{ from: "trigger", to: "say" }],
+      whileRunning: "parallel",
+    }).pipe(Effect.provide(storage));
+    const written = (url: string) => tracker.issueComments.get(url)?.length ?? 0;
+    const unused = yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const here = yield* triedRun({ id, item: shown!.url });
+        const otherWindow = yield* triedRun({ id, item: shown!.url });
+        const elsewhere = yield* triedRun({ id, item: other!.url });
+        // Confirmed in both windows at once.
+        const both = yield* Effect.forEach(
+          [here, here, otherWindow],
+          (each) => Effect.exit(runs.runNow(each, "test")),
+          { concurrency: "unbounded" },
+        );
+        const [ran, ...more] = both.flatMap((each) => (Exit.isSuccess(each) ? [each.value] : []));
+        assert.lengthOf(more, 0);
+        yield* workflows.waitFor(ran!.runId, (run) => run.endedAt !== null);
+        assert.strictEqual(written(shown!.url), 1);
+        assert.strictEqual(yield* refusedCode(runs.runNow(otherWindow, "test")), "tryUsed");
+        assert.strictEqual(
+          yield* refusedCode(runs.runNow({ id, version: 1 }, "test")),
+          "tryNeeded",
+        );
+        const { version: _version, ...unseen } = elsewhere;
+        assert.strictEqual(yield* refusedCode(runs.runNow(unseen, "test")), "tryNeeded");
+        // Another item, or a try made since, is another run.
+        const second = yield* runs.runNow(elsewhere, "test");
+        const third = yield* launch({ id, item: shown!.url });
+        for (const { runId } of [second, third]) {
+          yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        }
+        assert.deepStrictEqual([written(shown!.url), written(other!.url)], [2, 1]);
+        return { used: here, unused: yield* triedRun({ id, item: shown!.url }) };
+      }),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        assert.strictEqual(yield* refusedCode(runs.runNow(unused.unused, "test")), "tryForgotten");
+        assert.strictEqual(yield* refusedCode(runs.runNow(unused.used, "test")), "tryUsed");
+        assert.strictEqual(written(shown!.url), 2);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a try whose run was turned down can still run for real", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith(waitingForApproval("skip")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const first = yield* launch({ id });
+        yield* workflows.waitFor(first.runId, (run) => run.status === "waiting");
+        const toRun = yield* triedRun({ id });
+        assert.include((yield* Effect.flip(runs.runNow(toRun, "test"))).message, "skips a start");
+        yield* workflows.cancel(first.runId, "Not this one.");
+        yield* runs.runNow(toRun, "test");
+        assert.lengthOf(yield* workflows.list(), 2);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a try names what a step would write on, and a run gives the comment's address", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const issue = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Le test" });
+    const pullRequest = pullRequestOf({ number: 2, createdAt: "2026-12-20T09:00:00Z" });
+    tracker.issues.push(issue);
+    tracker.pullRequests.push(pullRequest);
+    const gone = "https://github.com/acme/web/pull/404";
+    const comment = (id: string, url: string) =>
+      ({
+        id,
+        title: "",
+        type: "pullRequest",
+        action: "comment",
+        project: "project-1",
+        pullRequest: text(url),
+        body: text("Bonjour"),
+      }) as const;
+    const graph: AutomationGraph = {
+      trigger: { type: "manual" },
+      steps: [commentOn(text(issue.url)), comment("tell", pullRequest.url)],
+      links: [
+        { from: "trigger", to: "say" },
+        { from: "say", to: "tell" },
+      ],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const tried = yield* runs.tryIt({
+          id,
+          graph: {
+            ...graph,
+            steps: [...graph.steps, comment("lost", gone)],
+            links: [...graph.links, { from: "tell", to: "lost" }],
+          },
+        });
+        assert.deepStrictEqual(
+          tried.steps.flatMap((each) => (each.on === undefined ? [] : [each.on])),
+          [
+            { name: "VEL-98", url: issue.url, title: "Le test" },
+            { name: "acme/web#2", url: pullRequest.url, title: "Pull request 2" },
+            { name: gone, url: gone, title: "" },
+          ],
+        );
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        const { steps } = yield* workflows.get(runId);
+        const posted = [
+          tracker.issueComments.get(issue.url),
+          tracker.pullRequestComments.get(pullRequest.url),
+        ];
+        assert.deepStrictEqual(
+          ["say", "tell"].map((name) => steps.find((each) => each.name === name)?.result),
+          posted.map((comments) => ({ commented: true, url: comments?.[0]?.url ?? "none" })),
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a try with nothing to run on names the service that did not answer", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    const graph: AutomationGraph = {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [commentOn([{ text: "Bonjour" }])],
+      links: [{ from: "trigger", to: "say" }],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        assert.notProperty(yield* runs.tryIt({ id, graph }), "unanswered");
+        tracker.muted.add("github");
+        const tried = yield* runs.tryIt({ id, graph });
+        assert.strictEqual(tried.on, null);
+        assert.deepStrictEqual(tried.unanswered, ["github"]);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -2721,6 +2880,10 @@ it.effect("a try that cannot read the tracker says which service and why", () =>
         if (failed._tag !== "AutomationRunError") return;
         assert.strictEqual(failed.trouble, "disconnected");
         assert.strictEqual(failed.service, "linear");
+        assert.isUndefined(failed.toolMissing);
+        tracker.failing.trouble = "missingTool";
+        const uninstalled = yield* Effect.flip(runs.tryIt({ id, graph }));
+        assert.include(uninstalled, { trouble: "disconnected", toolMissing: true });
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -2740,8 +2903,7 @@ it.effect("a message in the inbox says which issue started its run, with its add
     }).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
-        yield* runs.runNow({ id, item: shown.url }, "test");
+        yield* launch({ id, item: shown.url });
         const list = yield* inboxWhen((each) => each.items.some((item) => item.kind === "message"));
         const message = list.items.find((item) => item.kind === "message");
         assert.deepStrictEqual(message?.kind === "message" ? message.about : undefined, {

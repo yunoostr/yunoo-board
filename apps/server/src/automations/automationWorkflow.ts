@@ -505,6 +505,12 @@ const writesNothing = (
 
 const sameText = (left: string, right: string) => left.trim() === right.trim();
 
+/** What a step that commented gives: with the comment's own address, where the tracker says it. */
+const commentedAt = (posted: string | null, addresses: ReadonlyMap<string, string | null>) => {
+  const url = posted === null ? null : (addresses.get(posted) ?? null);
+  return { commented: true, ...(url === null ? {} : { url }) };
+};
+
 const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writing) {
   const { results } = writing;
   const forge = yield* WorkflowForge;
@@ -514,6 +520,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
     case "read":
       return jsonOfDetail(yield* forge.issues.read(address));
     case "comment": {
+      const addresses = new Map<string, string | null>();
       const ours = (intent: Intent) =>
         Effect.map(forge.issues.read(address), (detail) =>
           since(detail.comments, intent)
@@ -523,12 +530,15 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
                 comment.author?.login === detail.viewer &&
                 sameText(comment.body, intent.body),
             )
-            .map((comment) => comment.id),
+            .map((comment) => {
+              addresses.set(comment.id, comment.url);
+              return comment.id;
+            }),
         );
-      yield* writeOnce(writing, each.id, ours, (intent) =>
+      const posted = yield* writeOnce(writing, each.id, ours, (intent) =>
         Effect.as(forge.issues.comment(address, intent.body), null),
       );
-      return { commented: true };
+      return commentedAt(posted, addresses);
     }
     case "setState": {
       const state = each.state ?? "";
@@ -668,6 +678,7 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
     case "read":
       return jsonOfDetail(yield* forge.pullRequests.read(address));
     case "comment": {
+      const addresses = new Map<string, string | null>();
       const ours = (intent: Intent) =>
         Effect.map(forge.pullRequests.comments(address), (read) =>
           since(read.comments, intent)
@@ -677,12 +688,15 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
                 comment.author?.login === read.viewer &&
                 sameText(comment.body, intent.body),
             )
-            .map((comment) => comment.id),
+            .map((comment) => {
+              addresses.set(comment.id, comment.url);
+              return comment.id;
+            }),
         );
-      yield* writeOnce(writing, each.id, ours, (intent) =>
+      const posted = yield* writeOnce(writing, each.id, ours, (intent) =>
         Effect.as(forge.pullRequests.comment(address, intent.body), null),
       );
-      return { commented: true };
+      return commentedAt(posted, addresses);
     }
     case "label":
       yield* forge.pullRequests.label(address, each.labels ?? []);
