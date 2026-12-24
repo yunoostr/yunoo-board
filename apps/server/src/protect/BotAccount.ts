@@ -9,6 +9,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -18,10 +21,10 @@ import {
   BOT_INPUT_FD,
   BOT_LAUNCH_SCRIPT,
   BOT_COPY_SCRIPT,
+  BOT_KNOWN_SCRIPT,
   BOT_STOP_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
-  BOTS_INBOX,
   BOTS_WORK,
 } from "./scripts.ts";
 
@@ -81,6 +84,7 @@ export class BotAccount extends Context.Service<
      */
     readonly prepare: (input: {
       readonly threadId: string;
+      readonly providerSessionId: string;
       readonly botThread: boolean;
       readonly driver: string;
     }) => Effect.Effect<void, BotAccountError>;
@@ -88,8 +92,11 @@ export class BotAccount extends Context.Service<
     readonly bound: (threadId: string) => boolean;
     /** Whether the thread's live session runs under the owner's account. */
     readonly runsAsOwner: (threadId: string) => boolean;
-    /** After the thread's session has closed: it has no account until its next session. */
-    readonly release: (threadId: string) => void;
+    /**
+     * After a session closed, or with `threadId`, after that thread left it: what ran there has
+     * no account any more. A thread already on another session keeps that one's.
+     */
+    readonly release: (providerSessionId: string, threadId?: string) => void;
     /** Whether protection is on for this server now. */
     readonly isOn: Effect.Effect<boolean>;
     /** The agent's launch under the bots' account, or undefined when it runs as the owner. */
@@ -110,7 +117,8 @@ export class BotAccount extends Context.Service<
      */
     readonly refreshCopy: (input: {
       readonly repository: string;
-      readonly name: string;
+      /** The project's id: two projects never share a copy, whatever their folders' names. */
+      readonly projectId: string;
     }) => Effect.Effect<string, BotAccountError>;
     /** A task's worktree of the bots' copy, on a new branch from the owner's `base`. */
     readonly addWorktree: (input: {
@@ -168,6 +176,26 @@ export const valuesAsFiles = (args: ReadonlyArray<string>, unit: string) => {
   return files.length > BOT_FILE_SLOTS ? undefined : { args: out, files };
 };
 
+/**
+ * Where a repository pushes, without any user name or token: it goes to the bots' copy, which
+ * every bot reads. An address in scp form (`git@host:path`) names no secret and stays.
+ */
+export const withoutCredentials = (url: string) => {
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.username = "";
+    parsed.password = "";
+    return parsed.toString();
+  } catch {
+    return "";
+  }
+};
+const isSha = (value: string) => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
+/** A project's copy: keyed by its id, so two projects never share one. */
+export const copyPath = (projectId: string) =>
+  `${BOTS_WORK}/${projectId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 48)}-${NodeCrypto.createHash("sha256").update(projectId).digest("hex").slice(0, 12)}.git`;
+
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 /** What the spawn writes on BOT_INPUT_FD for the launch script: the variables, then the files. */
 export const botInput = (
@@ -215,6 +243,22 @@ export const make = Effect.gen(function* () {
     }),
   );
 
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  // As a launch, keeping the descriptor values come on.
+  const asAccountArgs = (state: ProtectState, script: string, args: ReadonlyArray<string>) => [
+    "-n",
+    "-H",
+    "-C",
+    String(BOT_INPUT_FD + 1),
+    "-u",
+    state.account,
+    "--",
+    "/bin/sh",
+    "-c",
+    script,
+    "yunoo-bot",
+    ...args,
+  ];
   const asAccount = (state: ProtectState, script: string, args: ReadonlyArray<string>) =>
     runner
       .run({
@@ -253,11 +297,20 @@ export const make = Effect.gen(function* () {
     }
   }
 
-  // Each thread with a live session: the bots' account it runs under, or the owner's.
-  const accountByThread = new Map<string, ProtectState | "owner">();
+  // Each live session's account, the bots' or the owner's, and each thread's current session.
+  const accountBySession = new Map<string, ProtectState | "owner">();
+  const sessionByThread = new Map<string, string>();
+  const accountOf = (threadId: string) => {
+    const session = sessionByThread.get(threadId);
+    return session === undefined ? undefined : accountBySession.get(session);
+  };
   const botsState = (threadId: string) => {
-    const account = accountByThread.get(threadId);
+    const account = accountOf(threadId);
     return account === undefined || account === "owner" ? undefined : account;
+  };
+  const settle = (threadId: string, session: string, account: ProtectState | "owner") => {
+    accountBySession.set(session, account);
+    sessionByThread.set(threadId, session);
   };
   const runs = new Map<string, ProtectState>();
   const runByThread = new Map<string, string>();
@@ -278,10 +331,15 @@ export const make = Effect.gen(function* () {
 
   return BotAccount.of({
     // The thread keeps its account until the new one is known, never unprotected in between.
-    prepare: Effect.fn("BotAccount.prepare")(function* ({ threadId, botThread, driver }) {
+    prepare: Effect.fn("BotAccount.prepare")(function* ({
+      threadId,
+      providerSessionId,
+      botThread,
+      driver,
+    }) {
       const state = !botThread || platform !== "linux" ? Option.none() : yield* readState;
       if (Option.isNone(state)) {
-        accountByThread.set(threadId, "owner");
+        settle(threadId, providerSessionId, "owner");
         return;
       }
       if (!BOT_DRIVERS.has(driver)) {
@@ -311,7 +369,7 @@ export const make = Effect.gen(function* () {
           reason: `Protection is on, but this bot's task can't start as ${state.value.account}. Run \`yunoo protect status\`.`,
         });
       }
-      accountByThread.set(threadId, state.value);
+      settle(threadId, providerSessionId, state.value);
       // Files a run left without a process (a crash, a killed agent) go now, not at the restart.
       yield* asAccount(state.value, BOT_STOP_SCRIPT, [
         `${prefix}none-`,
@@ -319,8 +377,15 @@ export const make = Effect.gen(function* () {
       ]).pipe(Effect.forkDetach);
     }),
     bound: (threadId) => botsState(threadId) !== undefined,
-    runsAsOwner: (threadId) => accountByThread.get(threadId) === "owner",
-    release: (threadId) => void accountByThread.delete(threadId),
+    runsAsOwner: (threadId) => accountOf(threadId) === "owner",
+    release: (session, threadId) => {
+      for (const [thread, current] of sessionByThread) {
+        if (current === session && (threadId === undefined || thread === threadId)) {
+          sessionByThread.delete(thread);
+        }
+      }
+      if (threadId === undefined) accountBySession.delete(session);
+    },
     isOn: readState.pipe(
       Effect.map(Option.isSome),
       Effect.orElseSucceed(() => true),
@@ -371,36 +436,100 @@ export const make = Effect.gen(function* () {
       };
     },
     stop,
-    refreshCopy: Effect.fn("BotAccount.refreshCopy")(function* ({ repository, name }) {
+    refreshCopy: Effect.fn("BotAccount.refreshCopy")(function* ({ repository, projectId }) {
       const state = yield* readState;
       if (Option.isNone(state)) {
         return yield* new BotAccountError({ reason: "Protection is off." });
       }
-      const copy = path.join(BOTS_WORK, `${name.replace(/[^A-Za-z0-9_-]/g, "-")}.git`);
-      const asOwner = (args: ReadonlyArray<string>) =>
+      const copy = copyPath(projectId);
+      const failed = (why: string) =>
+        new BotAccountError({ reason: `The bots' copy of ${repository} ${why}.` });
+      const asOwner = (args: ReadonlyArray<string>, stdin?: string) =>
         runner
-          .run({ command: "git", args: ["-C", repository, ...args], timeout: "5 minutes" })
+          .run({
+            command: "git",
+            args: ["-C", repository, ...args],
+            timeout: "1 minute",
+            ...(stdin === undefined ? {} : { stdin }),
+          })
           .pipe(Effect.option);
-      const origin = yield* asOwner(["remote", "get-url", "origin"]);
-      // Branches and tags only: untracked files and the stash stay in the owner's folder.
-      const bundle = path.join(BOTS_INBOX, `${NodeCrypto.randomUUID()}.bundle`);
-      const made = yield* asOwner(["bundle", "create", "-q", bundle, "--branches", "--tags"]);
-      if (Option.isNone(made) || made.value.code !== 0) {
-        return yield* new BotAccountError({
-          reason: `The branches of ${repository} could not be handed to the bots.`,
-        });
-      }
-      const copied = yield* asAccount(state.value, BOT_COPY_SCRIPT, [
-        bundle,
-        copy,
-        Option.isSome(origin) && origin.value.code === 0 ? origin.value.stdout.trim() : "",
+      // The owner's branches and tags, and where the copy pushes, without any credential in it.
+      const refs = yield* asOwner([
+        "for-each-ref",
+        "--format=%(objectname) %(refname)",
+        "refs/heads/",
+        "refs/tags/",
       ]);
-      // The script removes the bundle; one it never got to goes here.
-      yield* fs.remove(bundle, { force: true }).pipe(Effect.ignore);
-      if (Option.isNone(copied) || copied.value.code !== 0) {
-        return yield* new BotAccountError({
-          reason: `The bots' copy of ${repository} could not be brought up to date.`,
-        });
+      if (Option.isNone(refs) || refs.value.code !== 0) {
+        return yield* failed("could not read the owner's branches");
+      }
+      // A partial clone lacks objects the copy needs; it would fail halfway.
+      const partial = yield* asOwner(["config", "--get", "extensions.partialClone"]);
+      if (Option.isSome(partial) && partial.value.code === 0) {
+        return yield* failed(
+          "can't be made from a partial clone: fetch its missing objects first (git fetch --refetch)",
+        );
+      }
+      const origin = yield* asOwner(["remote", "get-url", "origin"]);
+      // What the copy has already: only the objects past it travel, all of them after a rewrite.
+      const known = yield* asAccount(state.value, BOT_KNOWN_SCRIPT, [copy]);
+      const knownShas = Option.isSome(known) ? known.value.stdout.split(/\s+/).filter(Boolean) : [];
+      const present =
+        knownShas.length === 0
+          ? []
+          : yield* asOwner(["cat-file", "--batch-check=%(objectname)"], knownShas.join("\n")).pipe(
+              Effect.map((result) =>
+                Option.isSome(result) ? result.value.stdout.split(/\s+/).filter(isSha) : [],
+              ),
+            );
+      const tips = refs.value.stdout
+        .split("\n")
+        .map((line) => line.split(" ")[0] ?? "")
+        .filter(isSha);
+      const revisions = [...tips, ...present.map((sha) => `^${sha}`)].join("\n") + "\n";
+      const input = botInput({}, []).concat(
+        `yunoo_refs=${shellQuote(refs.value.stdout.trim())}\n`,
+        `yunoo_origin=${shellQuote(
+          Option.isSome(origin) && origin.value.code === 0
+            ? withoutCredentials(origin.value.stdout.trim())
+            : "",
+        )}\n`,
+      );
+      const code = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const pack = ChildProcess.make(
+            "git",
+            [
+              "-C",
+              repository,
+              "pack-objects",
+              "--stdout",
+              "--revs",
+              "--thin",
+              "--delta-base-offset",
+              "-q",
+            ],
+            { stdin: Stream.make(new TextEncoder().encode(revisions)), detached: false },
+          );
+          const receive = ChildProcess.make(
+            "sudo",
+            asAccountArgs(state.value, BOT_COPY_SCRIPT, [copy]),
+            {
+              additionalFds: {
+                [`fd${BOT_INPUT_FD}` as const]: {
+                  type: "input" as const,
+                  stream: Stream.make(new TextEncoder().encode(input)),
+                },
+              },
+              detached: false,
+            },
+          );
+          const handle = yield* spawner.spawn(pack.pipe(ChildProcess.pipeTo(receive)));
+          return yield* handle.exitCode;
+        }),
+      ).pipe(Effect.option);
+      if (Option.isNone(code) || code.value !== 0) {
+        return yield* failed("could not be brought up to date");
       }
       return copy;
     }),

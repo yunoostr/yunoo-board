@@ -8,11 +8,6 @@ const BOTS_GROUP = "yunoo-work";
 export const BOTS_HOME = "/var/lib/yunoo-bots";
 /** Where the bots keep their own copies of the owner's repositories; theirs alone. */
 export const BOTS_WORK = `${BOTS_HOME}/work`;
-/**
- * Where the owner hands a repository's branches to the bots, as a bundle: the owner's, in the
- * bots' group, closed to everyone else.
- */
-export const BOTS_INBOX = "/var/lib/yunoo-bots-inbox";
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
 const RUNS_DIR = ".yunoo-runs";
 /**
@@ -119,28 +114,49 @@ exit 0
 `;
 
 /**
- * As the bots' account: `$1` a bundle of the owner's branches and tags (never untracked files or
- * the stash), `$2` the bots' copy of that repository under BOTS_WORK, `$3` where the copy pushes
- * (may be empty). Makes the copy the first time, then brings the owner's branches in as
- * `owner/*`. The bundle is removed either way.
+ * As the bots' account, one update at a time per copy: `$1` the bots' copy of a repository under
+ * BOTS_WORK. Stdin carries a pack of the owner's objects the copy lacks; BOT_INPUT_FD carries
+ * `yunoo_refs`, the owner's branches and tags (`<sha> <ref>` lines), and `yunoo_origin`, where
+ * the copy pushes. The owner's branches land in `owner/*` only, never as the copy's branches.
  */
 export const BOT_COPY_SCRIPT = `umask 077
-bundle="$1"
-copy="$2"
-origin="$3"
-trap 'rm -f "$bundle"' EXIT
+copy="$1"
 case "$copy" in *..*) exit 2 ;; "${BOTS_WORK}"/*.git) ;; *) echo "Not a bots' copy: $copy" >&2; exit 2 ;; esac
-if [ ! -e "$copy" ]; then
-  git clone --quiet --bare "$bundle" "$copy" || exit 1
+yunoo_refs=""
+yunoo_origin=""
+if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
+  eval "$(cat <&${BOT_INPUT_FD})"
+  exec ${BOT_INPUT_FD}<&-
 fi
-git -C "$copy" fetch --quiet --prune --no-tags "$bundle" "+refs/heads/*:refs/remotes/owner/*" || exit 1
-git -C "$copy" fetch --quiet "$bundle" "+refs/tags/*:refs/tags/*" 2>/dev/null
-if [ -n "$origin" ]; then
-  git -C "$copy" remote set-url origin "$origin" 2>/dev/null || git -C "$copy" remote add origin "$origin"
-else
-  git -C "$copy" remote remove origin 2>/dev/null
+exec 8>"$copy.lock" && flock 8 || exit 1
+[ -d "$copy" ] || git init -q --bare "$copy" || exit 1
+git -C "$copy" index-pack --stdin --fix-thin >/dev/null || exit 1
+listed=""
+while read -r sha ref; do
+  case "$ref" in
+    refs/heads/*) target="refs/remotes/owner/\${ref#refs/heads/}" ;;
+    refs/tags/*) target="$ref" ;;
+    *) continue ;;
+  esac
+  git -C "$copy" update-ref "$target" "$sha" || exit 1
+  listed="$listed $target"
+done <<EOF
+$yunoo_refs
+EOF
+# A branch the owner deleted goes from owner/* too.
+git -C "$copy" for-each-ref --format="%(refname)" refs/remotes/owner/ | while read -r ref; do
+  case " $listed " in *" $ref "*) ;; *) git -C "$copy" update-ref -d "$ref" ;; esac
+done
+if [ -n "$yunoo_origin" ]; then
+  git -C "$copy" remote set-url origin "$yunoo_origin" 2>/dev/null ||
+    git -C "$copy" remote add origin "$yunoo_origin" || exit 1
 fi
 exit 0
+`;
+
+/** As the bots' account: what the copy `$1` has of the owner's already, one sha a line. */
+export const BOT_KNOWN_SCRIPT = `[ -d "$1" ] || exit 0
+exec git -C "$1" for-each-ref --format="%(objectname)" refs/remotes/owner/ refs/tags/
 `;
 
 /**
@@ -180,7 +196,6 @@ account=${BOTS_ACCOUNT}
 group=${BOTS_GROUP}
 home=${BOTS_HOME}
 homeowner=${HOME_OWNER}
-inbox=${BOTS_INBOX}
 rule=${SUDO_RULE}
 done=""
 kept=""
@@ -192,7 +207,6 @@ undo() {
       linger) loginctl disable-linger "$account" 2>/dev/null ;;
       rule) if [ -n "$kept" ]; then mv -f "$kept" "$rule"; else rm -f "$rule"; fi ;;
       marker) rm -f "$homeowner" ;;
-      inbox) rm -rf "$inbox" ;;
       user) userdel "$account" 2>/dev/null ;;
       home) rm -rf "$home" ;;
       group) groupdel "$group" 2>/dev/null ;;
@@ -205,6 +219,32 @@ fail() {
   exit 1
 }
 [ "$(id -u)" = 0 ] || fail "This needs administrator rights."
+# Work in the bots' copies not pushed anywhere, read as the bots' id even once the account is
+# gone: commits, work off any branch, changed files and stashes. It changes nothing.
+if [ "$action" = count ]; then
+  [ -d "$home/work" ] || exit 0
+  uid=$(stat -c %u "$home") && gid=$(stat -c %g "$home") || exit 1
+  as_bots() { setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"; }
+  for copy in "$home/work"/*.git; do
+    [ -f "$copy/HEAD" ] || continue
+    commits=$(as_bots git -C "$copy" log --branches --not --remotes --oneline 2>/dev/null | wc -l)
+    stashes=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null | wc -l)
+    loose=0
+    changed=0
+    for tree in $(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'); do
+      [ "$tree" = "$copy" ] && continue
+      count=$(as_bots git -C "$tree" log HEAD --not --branches --remotes --oneline 2>/dev/null | wc -l)
+      loose=$((loose + count))
+      count=$(as_bots git -C "$tree" status --porcelain 2>/dev/null | wc -l)
+      changed=$((changed + count))
+    done
+    if [ $((commits + loose + changed + stashes)) -gt 0 ]; then
+      name=$(printf '%s' "\${copy##*/}" | tr -d '\\000-\\037\\177')
+      printf 'unpushed=%s\\t%s\\t%s\\t%s\\t%s\\n' "$name" "$commits" "$loose" "$changed" "$stashes"
+    fi
+  done
+  exit 0
+fi
 if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
   fail "There is no account named $owner. Name the account Yunoo runs under, as id -un prints it there."
 fi
@@ -234,15 +274,6 @@ if [ "$action" = off ]; then
       runuser -u "$account" -- test -e "$home/$file" 2>/dev/null && echo "kept=$home/$file"
     done
     runuser -u "$account" -- rm -rf -- "$home/.yunoo-runs" 2>/dev/null
-    # Before erasing the bots' copies, say which hold commits not pushed anywhere.
-    if [ "$erase" = delete ]; then
-      for repo in "$home/work"/*/; do
-        [ -f "\${repo}HEAD" ] || continue
-        count=$(runuser -u "$account" -- git -C "$repo" log --branches --not --remotes --oneline \\
-          2>/dev/null | wc -l)
-        [ "$count" -gt 0 ] && echo "unpushed=\${repo%/}:$count"
-      done
-    fi
     if command -v loginctl >/dev/null 2>&1; then
       loginctl disable-linger "$account" 2>/dev/null
       loginctl terminate-user "$account" 2>/dev/null
@@ -251,7 +282,6 @@ if [ "$action" = off ]; then
   fi
   rm -f "$rule"
   if getent group "$group" >/dev/null 2>&1; then groupdel "$group" 2>/dev/null; fi
-  rm -rf "$inbox"
   if [ "$erase" = delete ]; then rm -rf "$home" "$homeowner"; fi
   exit 0
 fi
@@ -287,10 +317,6 @@ if [ ! -e "$homeowner" ]; then
 fi
 if [ ! -d "$home/work" ]; then
   runuser -u "$account" -- mkdir -m 700 "$home/work" || fail "Could not make the bots' work folder."
-fi
-if [ ! -d "$inbox" ]; then
-  install -d -o "$owner" -g "$group" -m 2770 "$inbox" || fail "Could not make $inbox."
-  done="inbox $done"
 fi
 if [ "$same" = no ]; then
   # A rule from an earlier Yunoo comes back if this one can't go in.

@@ -98,8 +98,8 @@ export interface IdAllocatorV2Allocate {
   readonly providerSession: (input: {
     readonly providerInstanceId: ProviderInstanceId;
     readonly threadId: ThreadId;
-    /** The session's agent runs under the bots' account (protection on). */
-    readonly asBots?: boolean | undefined;
+    /** The session's agent runs under the bots' account (protection on); never left out. */
+    readonly asBots: boolean;
   }) => Effect.Effect<ProviderSessionId, IdAllocatorV2Error>;
   readonly runtimeRequest: (input: {
     readonly driver: ProviderDriverKind;
@@ -135,7 +135,7 @@ export interface IdAllocatorV2Derive {
   readonly providerSession: (input: {
     readonly providerInstanceId: ProviderInstanceId;
     /** A session shared by the threads that run under the bots' account (protection on). */
-    readonly asBots?: boolean | undefined;
+    readonly asBots: boolean;
   }) => ProviderSessionId;
   readonly delegatedTaskNode: (input: { readonly commandId: CommandId }) => NodeId;
   readonly delegatedTaskThread: (input: { readonly commandId: CommandId }) => ThreadId;

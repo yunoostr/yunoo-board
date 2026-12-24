@@ -225,15 +225,21 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
   change settings. A test fails when a tool has no rule.
 - **The bots' copies** ([`scripts.ts`](../../apps/server/src/protect/scripts.ts),
   `BotAccount.refreshCopy`): the owner's project folder stays where it is, untouched. The bots
-  work on a copy of its repository of their own, in `/var/lib/yunoo-bots/work`: Yunoo bundles the
-  owner's branches and tags (never untracked files or the stash) into
-  `/var/lib/yunoo-bots-inbox`, the owner's and closed to all but the bots' group, and the bots'
-  account clones or fetches it as `owner/*`. A task's worktree starts from the owner's branch
-  there. The bots never write in the owner's `.git`, and git's own refusal to act in another
-  account's repository stays: nothing is added to `safe.directory`. `--off` keeps the copies;
-  `--off --delete` says which held work not pushed, then erases them. Nothing starts a bot's
-  task in its copy yet: that waits until git that Yunoo runs in these folders runs as the bots'
-  account.
+  work on a copy of its repository of their own, in `/var/lib/yunoo-bots/work`, keyed by the
+  project's id. Yunoo streams the objects the copy lacks (`git pack-objects`, owner side, into
+  `git index-pack`, bots' side), so a first copy of a large repository takes a while (Yunoo's:
+  1.25 GB in about 16 seconds to pack) and an update without news almost nothing. The owner's
+  branches and tags and the push address, with any credential taken out, come on the launch's
+  input descriptor, never in arguments. They land in `owner/*` only, never as the copy's own
+  branches, and the copy tracks `origin`, so a bot's push counts as pushed. Never sent: untracked
+  files, the stash, a submodule's contents (the copy keeps its pointer), Git LFS files (their
+  pointers come, not the files). A partial clone is refused with what to fetch. A task's worktree
+  starts from the owner's branch. The bots never write in the owner's `.git`, and git's refusal
+  to act in another account's repository stays. `--off` keeps the copies; `--off --delete`
+  first counts, as the bots' id even once the account is gone, the commits on no remote, work
+  off any branch, changed files and stashes, and erases them only after a yes in a terminal or
+  `--yes`. Nothing starts a bot's task in its copy yet: that waits until git that Yunoo runs in
+  these folders runs as the bots' account.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its

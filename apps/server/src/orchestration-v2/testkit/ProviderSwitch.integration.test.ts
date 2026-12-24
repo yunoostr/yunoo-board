@@ -52,7 +52,9 @@ import {
   canReuseCodexContextUsage,
 } from "../Adapters/CodexAdapterV2.ts";
 import { AcpProviderCapabilitiesV2 } from "@yunoo/provider-acp/server/adapter";
+import * as BotAccount from "../../protect/BotAccount.ts";
 import * as EventSink from "../EventSink.ts";
+import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as Orchestrator from "../Orchestrator.ts";
 import { projectThreadProjectionForWire } from "../WireProjection.ts";
 import { userFacingDispatchErrorMessage } from "../UserFacingErrors.ts";
@@ -6092,6 +6094,123 @@ describe("orchestration v2 provider switching", () => {
               },
             },
             registry,
+          ),
+        ),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  // Protection decides which account a bot's session runs under; its id says which.
+  const protectionLayer = (protection: { on: boolean }) =>
+    Layer.mock(BotAccount.BotAccount)({
+      bound: () => protection.on,
+      runsAsOwner: () => false,
+      release: () => {},
+      isOn: Effect.sync(() => protection.on),
+      launch: () => undefined,
+      prepare: () => Effect.void,
+    });
+  const accountNotice = (projection: OrchestrationV2ThreadProjection) =>
+    projection.turnItems.filter(
+      (item) => item.type === "handoff" && (item.title ?? "").includes("under another account"),
+    );
+
+  it.live.each([
+    ["moves a bot's thread to the bots' account once, from a summary", "account"],
+    ["keeps a protected bot's session through a model change, saying nothing", "model"],
+  ] as const)("%s", ([, change]) =>
+    Effect.gen(function* () {
+      const name = `protected-${change}`;
+      const cwd = yield* checkpointWorkspace(name);
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const protection = { on: change === "model" };
+      const otherModel: ModelSelection = { ...CLAUDE_MODEL_SELECTION, model: "claude-opus-4-6" };
+      const registry = ProviderAdapterRegistry.layerFromAdapters([
+        {
+          ...makeTestAdapter({
+            instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+            driver: CLAUDE_DRIVER,
+            capabilities: ClaudeProviderCapabilitiesV2,
+            modelSelection: CLAUDE_MODEL_SELECTION,
+            responseByRunOrdinal: { 1: "The blue notebook is on the top shelf." },
+            capturedTurns,
+          }),
+          planSelectionTransition: () => Effect.succeed({ type: "restart_session" as const }),
+        },
+      ]);
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const send = (text: string, modelSelection = CLAUDE_MODEL_SELECTION) =>
+          orchestrator
+            .dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make(`command:${text}`),
+              threadId,
+              messageId: MessageId.make(`message:${text}`),
+              createdBy: "user",
+              creationSource: "web",
+              text,
+              attachments: [],
+              modelSelection,
+              dispatchMode: { type: "start_immediately" },
+            })
+            .pipe(
+              Effect.andThen(waitForIdle(threadId)),
+              Effect.tap(() => worker.drain()),
+            );
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create"),
+          threadId,
+          projectId,
+          createdBy: "user",
+          creationSource: "web",
+          title: name,
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: cwd,
+          botId: BotId.make("arthur"),
+        });
+        yield* worker.drain().pipe(Effect.forkScoped);
+        const first = yield* send("Where did I leave the blue notebook?");
+        if (change === "account") protection.on = true;
+        if (change === "model") {
+          // A model change that restarts the provider session.
+          yield* orchestrator.dispatch({
+            type: "thread.model-selection.set",
+            commandId: CommandId.make("select"),
+            threadId,
+            modelSelection: otherModel,
+          });
+          yield* worker.drain();
+        }
+        const second = yield* send(
+          "Is it still there?",
+          change === "model" ? otherModel : CLAUDE_MODEL_SELECTION,
+        );
+        const third = yield* send("And the red one?");
+        const turns = yield* Ref.get(capturedTurns);
+        if (change === "account") {
+          // One notice, at the move, and the next turn carries on where the summary left.
+          assert.lengthOf(accountNotice(second), 1);
+          assert.lengthOf(accountNotice(third), 1);
+          assert.notEqual(turns.at(1)?.providerThreadId, turns.at(0)?.providerThreadId);
+          assert.include(turns.at(1)?.text ?? "", "The blue notebook is on the top shelf.");
+        } else {
+          // The same native session and no notice: the account never changed.
+          assert.lengthOf(accountNotice(third), 0);
+          assert.equal(turns.at(1)?.providerThreadId, turns.at(0)?.providerThreadId);
+        }
+        const sessions = third.providerThreads.map((thread) => thread.providerSessionId);
+        assert.isTrue(sessions.some((id) => id !== null && IdAllocator.isBotsProviderSession(id)));
+        assert.isDefined(first);
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry({ name }, registry).pipe(
+            Layer.provide(protectionLayer(protection)),
           ),
         ),
       );

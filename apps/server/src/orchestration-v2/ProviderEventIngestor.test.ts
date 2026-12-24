@@ -236,6 +236,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
       const threadEvent = yield* threadCreatedEvent(now);
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: threadEvent.threadId,
       });
@@ -318,6 +319,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const threadId = threadEvent.threadId;
       yield* eventSink.write({ events: [threadEvent] });
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -380,6 +382,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const threadEvent = yield* threadCreatedEvent(now);
       const threadId = threadEvent.threadId;
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId,
       });
@@ -628,6 +631,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const currentRunId = RunId.make("run:provider-event-inherited:current");
       const itemId = TurnItemId.make("turn-item:provider-event-inherited");
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: threadEvent.threadId,
       });
@@ -743,6 +747,7 @@ layer("ProviderEventIngestorV2", (it) => {
         const threadEvent = yield* threadCreatedEvent(now);
         const threadId = threadEvent.threadId;
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -937,6 +942,7 @@ layer("ProviderEventIngestorV2", (it) => {
         const threadEvent = yield* threadCreatedEvent(now);
         const threadId = threadEvent.threadId;
         const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId,
         });
@@ -1105,6 +1111,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
       const threadEvent = yield* threadCreatedEvent(now);
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: threadEvent.threadId,
       });
@@ -1181,6 +1188,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
       const threadEvent = yield* threadCreatedEvent(now);
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: threadEvent.threadId,
       });
@@ -1271,6 +1279,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
       const threadEvent = yield* threadCreatedEvent(now);
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: threadEvent.threadId,
       });
@@ -1371,6 +1380,7 @@ layer("ProviderEventIngestorV2", (it) => {
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
       const threadEvent = yield* threadCreatedEvent(now);
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: threadEvent.threadId,
       });
@@ -1470,6 +1480,7 @@ layer("ProviderEventIngestorV2", (it) => {
         },
       };
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: rootEvent.threadId,
       });
@@ -1602,6 +1613,7 @@ layer("ProviderEventIngestorV2", (it) => {
           }),
         );
         const providerSessionId = yield* ids.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId: parent.id,
         });
@@ -1699,6 +1711,7 @@ layer("ProviderEventIngestorV2", (it) => {
         );
         const stored = yield* ingestor.ingestNormalized({
           providerSessionId: yield* ids.allocate.providerSession({
+            asBots: false,
             providerInstanceId: modelSelection.instanceId,
             threadId: root.threadId,
           }),
@@ -1740,6 +1753,7 @@ layer("ProviderEventIngestorV2", (it) => {
         nativeThreadId: "workflow-member-metadata",
       });
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: rootEvent.threadId,
       });
@@ -1832,6 +1846,7 @@ layer("ProviderEventIngestorV2", (it) => {
         events: [{ ...rootEvent, payload: { ...rootEvent.payload, modelSelection: saved } }],
       });
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: rootEvent.threadId,
       });
@@ -1880,6 +1895,7 @@ layer("ProviderEventIngestorV2", (it) => {
         nativeThreadId: "native-late-model-subagent",
       });
       const providerSessionId = yield* idAllocator.allocate.providerSession({
+        asBots: false,
         providerInstanceId: modelSelection.instanceId,
         threadId: rootEvent.threadId,
       });
@@ -2014,6 +2030,7 @@ const ingestCompletedProviderTurn = (
     const exit = yield* ingestor
       .ingestNormalized({
         providerSessionId: yield* idAllocator.allocate.providerSession({
+          asBots: false,
           providerInstanceId: modelSelection.instanceId,
           threadId: threadEvent.threadId,
         }),

@@ -3304,6 +3304,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             createdAt: now,
           })
           .pipe(mapQueuedStartError));
+      // Protection changed while the message waited: its session was planned for the other
+      // account. Sent again, it starts from a summary under the right one.
+      if (
+        queuedProviderThread.providerSessionId !== null &&
+        IdAllocator.isBotsProviderSession(queuedProviderThread.providerSessionId) !==
+          (yield* runsAsBots(projection.thread))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId,
+          commandType: "message.dispatch",
+          cause: "Protection changed while this message waited, so it didn't start. Send it again.",
+        });
+      }
       const providerSessionId =
         (!canResumeAcrossInstances &&
         queuedProviderThread.providerSessionId !== null &&
@@ -7574,10 +7587,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       restartSessionTransition = { type: "detach" };
     } else if (requiresProviderSessionRestart) {
       const nextProviderSessionId = yield* mapDispatchError(input.command)(
-        idAllocator.allocate.providerSession({
-          providerInstanceId: input.modelSelection.instanceId,
-          threadId: input.command.threadId,
-        }),
+        runsAsBots(input.projection.thread).pipe(
+          Effect.flatMap((asBots) =>
+            idAllocator.allocate.providerSession({
+              providerInstanceId: input.modelSelection.instanceId,
+              threadId: input.command.threadId,
+              asBots,
+            }),
+          ),
+        ),
       );
       restartProviderThread = {
         ...providerThread,
@@ -9266,6 +9284,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           session.status !== "error",
       ),
       ...(freshContext ? sessionsReleasedByFreshContext(projection, activeProviderThread) : []),
+      // A thread that changed account leaves its old session now, so its close later can't touch
+      // the account of the new one.
+      ...(accountHandoff
+        ? projection.providerSessions.filter(
+            (session) =>
+              session.id === activeProviderThread?.providerSessionId &&
+              session.status !== "stopped" &&
+              session.status !== "error",
+          )
+        : []),
     ]);
     const sessionsToDetach: Array<OrchestrationV2ProviderSession> = [];
     for (const detaching of releasableSessions) {

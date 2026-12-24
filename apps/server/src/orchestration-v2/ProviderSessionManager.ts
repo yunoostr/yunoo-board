@@ -626,6 +626,7 @@ export const layerWithOptions = (
         yield* botAccount.value
           .prepare({
             threadId: input.threadId,
+            providerSessionId: input.providerSessionId,
             botThread: input.runtimePolicy.botThread === true,
             driver,
           })
@@ -1926,9 +1927,11 @@ export const layerWithOptions = (
                   // close that failed or ran late leaves it protected, its processes killed now.
                   if (Option.isSome(botAccount)) {
                     const closed = Option.isSome(closeExit) && Exit.isSuccess(closeExit.value);
-                    for (const threadId of entry.attachedThreadIds) {
-                      if (closed) botAccount.value.release(threadId);
-                      else yield* botAccount.value.kill(threadId);
+                    if (closed) botAccount.value.release(input.providerSessionId);
+                    else {
+                      for (const threadId of entry.attachedThreadIds) {
+                        yield* botAccount.value.kill(threadId);
+                      }
                     }
                   }
                   const records = {
@@ -4332,6 +4335,10 @@ export const layerWithOptions = (
                 updated,
               ] as const;
             }).pipe(Effect.tap(revokeDetached), Effect.uninterruptible);
+            // The thread left this session: its account there goes, not the one it moved to.
+            if (Option.isSome(detachResult) && Option.isSome(botAccount)) {
+              botAccount.value.release(input.providerSessionId, input.threadId);
+            }
             if (Option.isSome(detachResult)) {
               yield* Effect.forEach(detachResult.value.idleUnloadFibers, cancelIdleFiber, {
                 discard: true,
