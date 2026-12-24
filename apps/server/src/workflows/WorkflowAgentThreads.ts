@@ -27,6 +27,8 @@ import * as Schema from "effect/Schema";
 
 import { OrchestratorCommandRejectedError } from "../orchestration-v2/Orchestrator.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as BotAppAccess from "../composio/BotAppAccess.ts";
+import * as ComposioClient from "../composio/ComposioClient.ts";
 import { botLaunch } from "../bots/botTask.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
@@ -68,6 +70,27 @@ const refusalOf = (cause: unknown): string | undefined =>
       ? refusalOf(cause.cause)
       : undefined;
 
+const decodeJson = Schema.decodeUnknownOption(Schema.Json);
+// A skill opened by reading its SKILL.md, by any tool or command.
+const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md/g;
+/** Every text in a tool's input. */
+const textsIn = (value: Schema.Json | undefined): ReadonlyArray<string> =>
+  typeof value === "string"
+    ? [value]
+    : Array.isArray(value)
+      ? value.flatMap(textsIn)
+      : typeof value === "object" && value !== null
+        ? Object.values(value).flatMap(textsIn)
+        : [];
+const skillsOpened = (texts: ReadonlyArray<string>) =>
+  texts.flatMap((text) => [...text.matchAll(SKILL_FILE_PATH)].map((match) => match[1]!));
+/** The skill Claude's Skill tool was called with. */
+const skillNamed = (input: Schema.Json | undefined) => {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
+  const named = input["skill"] ?? input["command"];
+  return typeof named === "string" && named.trim() !== "" ? named.trim() : undefined;
+};
+
 const failed = (reason: string) => (cause: unknown) =>
   new WorkflowAgentError({
     reason: `${reason}: ${refusalOf(cause) ?? (cause instanceof Error ? cause.message : String(cause))}`,
@@ -85,6 +108,8 @@ const make = Effect.gen(function* () {
   const creations = yield* Effect.serviceOption(WorkflowCreations);
   const threadIssues = yield* ThreadIssueService.ThreadIssueService;
   const bots = yield* Effect.serviceOption(Bots.Bots);
+  const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
+  const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
   const scope = yield* Effect.scope;
   // The step records its turn only once `start` returns, so a slow or down tracker must not
   // hold that up or cost the step its agent.
@@ -279,6 +304,71 @@ const make = Effect.gen(function* () {
     return { threadId: launched.threadId, turnId: run.id };
   });
 
+  /**
+   * What a bot's thread used, counted from what happened in it: its app calls as the app trace
+   * holds them, and its skills as its tool calls opened them. Never from what the bot says.
+   */
+  const usesOf = Effect.fn("WorkflowAgentThreads.uses")(function* (
+    thread: { readonly threadId: string; readonly environment?: string | undefined },
+    botName: string,
+  ) {
+    if (elsewhere(thread.environment) !== undefined) return { used: [], unused: [] };
+    const threadId = ThreadId.make(thread.threadId);
+    const records = yield* threads
+      .getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["dynamic_tool", "command_execution"],
+      })
+      .pipe(Effect.mapError(failed("Could not read the thread")));
+    const skills = new Map<string, number>();
+    const count = (name: string) => skills.set(name, (skills.get(name) ?? 0) + 1);
+    for (const item of records.turnItems) {
+      if (item.type === "dynamic_tool") {
+        const input = Option.getOrUndefined(decodeJson(item.input));
+        const named = item.toolName === "Skill" ? skillNamed(input) : undefined;
+        if (named !== undefined) count(named);
+        else for (const name of skillsOpened(textsIn(input))) count(name);
+      } else if (item.type === "command_execution") {
+        for (const name of skillsOpened([item.command])) count(name);
+      }
+    }
+    const apps = Option.isNone(appAccess)
+      ? []
+      : yield* appAccess.value
+          .callsIn(threadId)
+          .pipe(Effect.mapError(failed("Could not read the app calls")));
+    const bot = Option.isNone(bots)
+      ? undefined
+      : yield* bots.value
+          .get(BotId.make(botName))
+          .pipe(Effect.option, Effect.map(Option.getOrUndefined));
+    // The apps it may use: its accounts, by the app they are on.
+    const mine =
+      bot === undefined || Option.isNone(appAccess) || Option.isNone(composio)
+        ? []
+        : yield* Effect.gen(function* () {
+            const rights = yield* appAccess.value.of(bot.id);
+            const { accounts } = yield* composio.value.accounts;
+            return [
+              ...new Set(accounts.filter((account) => rights.has(account.id)).map((a) => a.app)),
+            ];
+          }).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const used = [
+      ...apps.map((call) => ({ kind: "app" as const, name: call.app, count: call.count })),
+      ...[...skills].map(([name, times]) => ({ kind: "skill" as const, name, count: times })),
+    ];
+    return {
+      used,
+      unused: [
+        ...mine
+          .filter((app) => !apps.some((call) => call.app === app))
+          .map((name) => ({ kind: "app" as const, name })),
+        ...(bot?.skills ?? [])
+          .filter((name) => !skills.has(name))
+          .map((name) => ({ kind: "skill" as const, name })),
+      ],
+    };
+  });
+
   const agents = WorkflowAgents.of({
     start: Effect.fn("WorkflowAgentThreads.start")(function* (input) {
       const id = yield* idOf(input.key);
@@ -459,6 +549,7 @@ const make = Effect.gen(function* () {
         };
       }
     }),
+    uses: usesOf,
     interrupt: Effect.fn("WorkflowAgentThreads.interrupt")(function* (target, options) {
       const environment = elsewhere(target.environment);
       if (environment !== undefined)
@@ -493,6 +584,7 @@ const make = Effect.gen(function* () {
     result: Effect.fnUntraced(function* (turn, options) {
       return yield* withoutRoutineSpans(agents.result(turn, options));
     }),
+    uses: agents.uses,
     interrupt: Effect.fnUntraced(function* (target, options) {
       return yield* withoutRoutineSpans(agents.interrupt(target, options));
     }),
