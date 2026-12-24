@@ -3,7 +3,7 @@ import {
   type EnvironmentAutomation,
   createAutomationEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/automations";
-import type { EnvironmentId } from "@yunoo/contracts";
+import type { AutomationProjectServices, EnvironmentId } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -19,6 +19,8 @@ const automationsAtom = Atom.make((get) => {
   const configs = get(environmentPresentations.serverConfigsAtom);
   const entries: Array<EnvironmentAutomation> = [];
   const environments: Array<EnvironmentId> = [];
+  /** Each server's projects and their services, for templates before any automation uses them. */
+  const services = new Map<EnvironmentId, AutomationProjectServices>();
   let loaded = true;
   for (const environmentId of connected) {
     if (configs.get(environmentId)?.settings.automationsEnabled !== true) continue;
@@ -26,11 +28,12 @@ const automationsAtom = Atom.make((get) => {
     const list = automationEnvironment.list({ environmentId, input: {} });
     const state = get(environmentQueryDataAtom(list));
     if (state === null && get(list)._tag === "Initial") loaded = false;
+    if (state?.services !== undefined) services.set(environmentId, state.services);
     entries.push(
       ...(state?.automations ?? []).map((automation) => ({ environmentId, automation })),
     );
   }
-  return { entries, environments, loaded };
+  return { entries, environments, services, loaded };
 }).pipe(Atom.withLabel("web-automations"));
 
 /** The approvals an automation waits on: the oldest, to open it, and how many there are. */

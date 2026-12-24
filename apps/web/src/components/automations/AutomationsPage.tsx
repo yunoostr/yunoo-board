@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
-import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
+import type { AutomationGraph, AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT, useLocale } from "gt-react";
 import {
   ChevronDownIcon,
@@ -24,6 +24,7 @@ import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { servicePresentation } from "./automationStepText";
+import { AutomationTemplates } from "./automationTemplates";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -375,22 +376,31 @@ function MachineFilter(props: {
   );
 }
 
-/** "Create": an automation built by hand, on the machine chosen when there are several. */
-function CreateMenu(props: {
-  readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
-}) {
+/** Creates a draft, empty or from a template, and opens it. */
+function useCreate() {
   const gt = useGT();
   const navigate = useNavigate();
   const create = useAtomCommand(automationEnvironment.create);
-  if (props.environments.length === 0) return null;
-  const build = async (environmentId: EnvironmentId) => {
-    const result = await create({ environmentId, input: { name: gt`New automation` } });
+  return async (environmentId: EnvironmentId, from?: { name: string; graph: AutomationGraph }) => {
+    const result = await create({
+      environmentId,
+      input: from === undefined ? { name: gt`New automation` } : from,
+    });
     if (result._tag !== "Success") return;
     void navigate({
       to: "/automations/$environmentId/$automationId",
       params: { environmentId, automationId: result.value.id },
     });
   };
+}
+
+/** "Create": an automation built by hand, on the machine chosen when there are several. */
+function CreateMenu(props: {
+  readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
+}) {
+  const gt = useGT();
+  const build = useCreate();
+  if (props.environments.length === 0) return null;
   return (
     <Menu>
       <MenuTrigger render={<Button />}>
@@ -428,7 +438,10 @@ function AutomationsBreadcrumb() {
 export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { entries, environments, loaded, waiting } = useAutomations();
+  const { entries, environments, services, loaded, waiting } = useAutomations();
+  const build = useCreate();
+  // ponytail: templates and the empty card go to the first server; a choice when several matters.
+  const home = environments[0];
   const { environments: known } = useEnvironments();
   const line = useAutomationLine();
   const [show, setShow] = useState<Show>("all");
@@ -461,10 +474,34 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         <T>Reading the automations…</T>
       </p>
     );
+  } else if (entries.length === 0) {
+    body = (
+      <div className="flex items-center gap-4 rounded-xl border px-5 py-4">
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg border text-muted-foreground"
+        >
+          <WorkflowIcon className="size-5" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-medium">
+            <T>Nothing runs yet</T>
+          </span>
+          <span className="text-sm text-muted-foreground">
+            <T>Start from a template below, or build your own step by step.</T>
+          </span>
+        </span>
+        {home === undefined ? null : (
+          <Button variant="outline" onClick={() => void build(home)}>
+            <T>Build it myself</T>
+          </Button>
+        )}
+      </div>
+    );
   } else if (shown.length === 0) {
     body = (
       <p className="px-2 text-sm text-muted-foreground">
-        {entries.length === 0 ? <T>No automation yet.</T> : <T>No automation matches.</T>}
+        <T>No automation matches.</T>
       </p>
     );
   } else {
@@ -569,6 +606,13 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         }
       />
       {body}
+      {home === undefined || !loaded ? null : (
+        <AutomationTemplates
+          environmentId={home}
+          services={services.get(home) ?? {}}
+          onOpen={(name, graph) => void build(home, { name, graph })}
+        />
+      )}
     </CatalogPage>
   );
 }

@@ -358,7 +358,11 @@ const make = Effect.gen(function* () {
             : found?.issues) ?? null
         );
       };
+      const projectServices = Option.isSome(forge)
+        ? yield* forge.value.issues.allServices.pipe(Effect.orElseSucceed(() => ({})))
+        : {};
       return {
+        services: projectServices,
         automations: rows.map(
           ({
             runStatus,

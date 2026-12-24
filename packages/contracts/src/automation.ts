@@ -871,6 +871,16 @@ export const AutomationDraft = Schema.Struct({
 });
 export type AutomationDraft = typeof AutomationDraft.Type;
 
+/** The services of a server's projects, by project and kind (`linear`, `github`). */
+export const AutomationProjectServices = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    issues: Schema.NullOr(Schema.String),
+    pullRequests: Schema.NullOr(Schema.String),
+  }),
+);
+export type AutomationProjectServices = typeof AutomationProjectServices.Type;
+
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
@@ -880,15 +890,7 @@ export const Automation = Schema.Struct({
    * The services of the server's projects, and of those its draft names, by kind (`linear`,
    * `github`): the apps it can use, and their logos. A project with none is left out.
    */
-  services: Schema.optionalKey(
-    Schema.Record(
-      Schema.String,
-      Schema.Struct({
-        issues: Schema.NullOr(Schema.String),
-        pullRequests: Schema.NullOr(Schema.String),
-      }),
-    ),
-  ),
+  services: Schema.optionalKey(AutomationProjectServices),
 });
 export type Automation = typeof Automation.Type;
 
@@ -904,7 +906,11 @@ export type AutomationGetInput = typeof AutomationGetInput.Type;
 export const AutomationListInput = Schema.Struct({});
 export type AutomationListInput = typeof AutomationListInput.Type;
 
-export const AutomationListResult = Schema.Struct({ automations: Schema.Array(AutomationSummary) });
+export const AutomationListResult = Schema.Struct({
+  automations: Schema.Array(AutomationSummary),
+  /** Every project's services: what a template can use before any automation does. */
+  services: Schema.optionalKey(AutomationProjectServices),
+});
 export type AutomationListResult = typeof AutomationListResult.Type;
 
 export const AutomationUpdateDraftInput = Schema.Struct({
