@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AUTOMATION_TRIGGER_ID,
@@ -13,21 +13,14 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import {
-  ChevronDownIcon,
-  MaximizeIcon,
-  MinusIcon,
-  PlayIcon,
-  PlusIcon,
-  WorkflowIcon,
-} from "lucide-react";
+import { ChevronDownIcon, MaximizeIcon, MinusIcon, PlusIcon, WorkflowIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
-import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { issueTrackerPresentation, IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -51,6 +44,7 @@ import {
   type Place,
   removeStep,
 } from "./automationCanvas.logic";
+import { afterSaves, draftSaver } from "./automationDraftSaves";
 import { useStepText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
@@ -58,6 +52,8 @@ const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const HISTORY_KEPT = 100;
+const draftKey = (environmentId: EnvironmentId, automationId: string) =>
+  `${environmentId}/${automationId}`;
 
 /** What started the run, to name the issue or the pull request a new step acts on. */
 const FROM_TRIGGER = [{ ref: { step: AUTOMATION_TRIGGER_ID, path: ["url"] } }];
@@ -136,10 +132,9 @@ function Editor(props: {
   const updateDraft = useAtomCommand(automationEnvironment.updateDraft, { reportFailure: false });
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
-  const runNow = useAtomCommand(automationEnvironment.runNow);
+  const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
-  const [revision, setRevision] = useState(automation.draft.revision);
   const [problems, setProblems] = useState<ReadonlyArray<AutomationProblem>>(
     automation.draft.problems,
   );
@@ -155,12 +150,46 @@ function Editor(props: {
   const [zoom, setZoom] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Changed in another window: nothing more is saved until one version is chosen. */
+  const [conflict, setConflict] = useState(false);
+  /** The last save failed: leaving would lose the change, so it asks first. */
+  const [unsent, setUnsent] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const text = useStepText(automation);
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(automation, graph);
   const id = AutomationId.make(automation.id);
+  const [saver] = useState(() =>
+    draftSaver(
+      draftKey(environmentId, automation.id),
+      { graph: automation.draft.graph, revision: automation.draft.revision },
+      async (next, revision) => {
+        const result = await updateDraft({ environmentId, input: { id, revision, graph: next } });
+        if (result._tag === "Success") {
+          setProblems(result.value.draft.problems);
+          return { kind: "saved", revision: result.value.draft.revision };
+        }
+        return isConflict(squashAtomCommandFailure(result))
+          ? { kind: "conflict" }
+          : { kind: "failed" };
+      },
+      {
+        saved: (next) => {
+          setSaved(next);
+          setUnsent(false);
+          setError(null);
+        },
+        conflict: () => setConflict(true),
+        failed: () => {
+          setUnsent(true);
+          setError(gt`The change was not saved. Try again.`);
+        },
+      },
+    ),
+  );
+  /** What is on the canvas now, for the save made on leaving. */
+  const latest = useRef(graph);
 
   const change = (next: AutomationGraph) => {
     setHistory({ past: [...history.past, graph].slice(-HISTORY_KEPT), future: [] });
@@ -181,8 +210,8 @@ function Editor(props: {
 
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
     const failure = squashAtomCommandFailure(result);
-    // Changed elsewhere meanwhile: it starts again from what the server has.
-    if (isConflict(failure)) return props.onReload();
+    // Published from another window meanwhile: said, and nothing is lost.
+    if (isConflict(failure)) return setConflict(true);
     setError(
       isRefusedGraph(failure)
         ? gt`It cannot run like this yet: the steps marked with a warning still need settings.`
@@ -193,18 +222,33 @@ function Editor(props: {
   // The draft saves itself, a moment after the last change.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer that saves the draft to the server
   useEffect(() => {
+    latest.current = graph;
     if (graph === saved) return;
-    const timer = setTimeout(() => {
-      void updateDraft({ environmentId, input: { id, revision, graph } }).then((result) => {
-        if (result._tag !== "Success") return failed(result);
-        setError(null);
-        setSaved(graph);
-        setRevision(result.value.draft.revision);
-        setProblems(result.value.draft.problems);
-      });
-    }, SAVE_AFTER_MS);
+    const timer = setTimeout(() => void saver.save(graph), SAVE_AFTER_MS);
     return () => clearTimeout(timer);
   });
+  // Leaving the page sends what is waiting at once; an editor opened again waits for its answer.
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the editor goes away
+  useEffect(() => () => void saver.save(latest.current), [saver]);
+  // A change the server did not take, or one still waiting as the tab closes, asks before leaving.
+  useBlocker({
+    shouldBlockFn: async () =>
+      unsent &&
+      !(await (requestConfirmDialog(gt`Leave anyway? Your last change could not be saved.`, {
+        variant: "destructive",
+      }) ?? Promise.resolve(false))),
+    enableBeforeUnload: () => unsent || graph !== saved,
+  });
+
+  /** Keeps this window's version: the next save replaces what the other one saved. */
+  const keepMine = async () => {
+    const fresh = await read({ environmentId, input: { id } });
+    if (fresh._tag !== "Success") return failed(fresh);
+    saver.keepMine(fresh.value.draft.revision);
+    setPublished({ ...published, version: fresh.value.publishedVersion });
+    setConflict(false);
+    void saver.save(graph);
+  };
 
   const add = (place: Place, choice: StepChoice) => {
     const step = choice.make(freshStepId(graph, choice.key));
@@ -242,27 +286,16 @@ function Editor(props: {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const pending = graph !== saved;
   const differs =
     published.graph !== null && JSON.stringify(published.graph) !== JSON.stringify(graph);
   const apply = async (enable: boolean) => {
     if (busy) return;
     setBusy(true);
-    let at = revision;
-    if (pending) {
-      const savedNow = await updateDraft({ environmentId, input: { id, revision, graph } });
-      if (savedNow._tag !== "Success") {
-        setBusy(false);
-        return failed(savedNow);
-      }
-      setSaved(graph);
-      at = savedNow.value.draft.revision;
-      setRevision(at);
-      setProblems(savedNow.value.draft.problems);
-    }
+    // After the save going on, and this graph's own: what is published is what is on screen.
+    if ((await saver.save(graph)) !== "saved") return setBusy(false);
     const done = await publish({
       environmentId,
-      input: { id, baseVersion: published.version, revision: at },
+      input: { id, baseVersion: published.version, revision: saver.revision() },
     });
     if (done._tag !== "Success") {
       setBusy(false);
@@ -338,18 +371,8 @@ function Editor(props: {
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex items-center gap-2">
-          {published.version === null ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void runNow({ environmentId, input: { id } })}
-            >
-              <PlayIcon />
-              <T>Try</T>
-            </Button>
-          )}
           {published.version === null ? (
-            <Button size="sm" disabled={busy} onClick={() => void apply(true)}>
+            <Button size="sm" disabled={busy || conflict} onClick={() => void apply(true)}>
               <T>Turn on</T>
             </Button>
           ) : differs ? (
@@ -357,11 +380,13 @@ function Editor(props: {
               <span className="text-sm text-muted-foreground">
                 <T>Your changes do not run yet</T>
               </span>
-              <Button size="sm" disabled={busy} onClick={() => void apply(false)}>
+              <Button size="sm" disabled={busy || conflict} onClick={() => void apply(false)}>
                 <T>Apply the changes</T>
               </Button>
             </>
-          ) : (
+          ) : null}
+          {/* It can be stopped at any time, changes waiting or not. */}
+          {published.version === null ? null : (
             <Menu>
               <MenuTrigger render={<Button variant="ghost" size="sm" />}>
                 <span
@@ -383,7 +408,19 @@ function Editor(props: {
           )}
         </div>
       </WorkspacePageHeader>
-      {error === null ? null : (
+      {conflict ? (
+        <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            <T>This automation was changed in another window.</T>
+          </span>
+          <Button size="xs" variant="outline" onClick={() => void keepMine()}>
+            <T>Keep my version</T>
+          </Button>
+          <Button size="xs" variant="outline" onClick={props.onReload}>
+            <T>Take the other one</T>
+          </Button>
+        </div>
+      ) : error === null ? null : (
         <p role="alert" className="border-b px-6 py-2 text-sm text-destructive-foreground">
           {error}
         </p>
@@ -449,42 +486,62 @@ function Editor(props: {
   );
 }
 
-/** The canvas of one automation of one machine. */
+/** The canvas of one automation of one machine, opened on what its server has now. */
 export function AutomationEditor(props: {
   readonly environmentId: EnvironmentId;
   readonly automationId: string;
 }) {
   const gt = useGT();
-  const query = useEnvironmentQuery(
-    automationEnvironment.get({
-      environmentId: props.environmentId,
-      input: { id: AutomationId.make(props.automationId) },
-    }),
-  );
-  // A conflict reloads the draft: the editor starts again from what the server has.
-  const [generation, setGeneration] = useState(0);
+  const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
+  const [opened, setOpened] = useState<{
+    readonly automation: Automation;
+    readonly generation: number;
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const key = draftKey(props.environmentId, props.automationId);
+  /** Read once what an earlier editor sent has its answer: never a draft the server replaced. */
+  const fetchFresh = () => {
+    void afterSaves(key)
+      .then(() =>
+        read({
+          environmentId: props.environmentId,
+          input: { id: AutomationId.make(props.automationId) },
+        }),
+      )
+      .then((result) => {
+        if (result._tag !== "Success") return setFailed(true);
+        setOpened((current) => ({
+          automation: result.value,
+          generation: (current?.generation ?? 0) + 1,
+        }));
+      });
+  };
+  const reload = () => {
+    setOpened(null);
+    setFailed(false);
+    fetchFresh();
+  };
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- reads the automation from its server each time it opens
+  useEffect(fetchFresh, [key]);
   return (
     <SidebarInset
       {...workspaceAreaProps("automation", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
-      {query.data === null ? (
+      {opened === null ? (
         <div className="flex flex-1 items-center justify-center">
-          {query.error === null ? (
-            <Spinner size="lg" tone="muted" />
-          ) : (
+          {failed ? (
             <p className="text-sm text-muted-foreground">{gt`This automation could not be read.`}</p>
+          ) : (
+            <Spinner size="lg" tone="muted" />
           )}
         </div>
       ) : (
         <Editor
-          key={generation}
+          key={opened.generation}
           environmentId={props.environmentId}
-          automation={query.data}
-          onReload={() => {
-            query.refresh();
-            setGeneration(generation + 1);
-          }}
+          automation={opened.automation}
+          onReload={reload}
         />
       )}
     </SidebarInset>

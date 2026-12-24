@@ -20,8 +20,9 @@ export function createAutomationEnvironmentAtoms<R, E>(
       tag: WS_METHODS.automationsList,
       refreshIntervalMs: 30_000,
     }),
-    get: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:automations:get",
+    // A command, not a cached query: the editor always opens on what the server has now.
+    read: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:read",
       tag: WS_METHODS.automationsGet,
     }),
     create: createEnvironmentRpcCommand(runtime, {
@@ -39,10 +40,6 @@ export function createAutomationEnvironmentAtoms<R, E>(
     setEnabled: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:automations:set-enabled",
       tag: WS_METHODS.automationsSetEnabled,
-    }),
-    runNow: createEnvironmentRpcCommand(runtime, {
-      label: "environment-command:automations:run-now",
-      tag: WS_METHODS.automationsRunNow,
     }),
   };
 }
