@@ -70,6 +70,10 @@ function useItemTitle(item: AutomationInboxItem) {
       return item.text;
     case "failure":
       return failureText(gt, locale, item).title;
+    case "runFailed":
+      return item.stepTitle === ""
+        ? gt`It is on, but its last run stopped: a step failed.`
+        : gt`It is on, but its last run stopped: the step “${{ step: item.stepTitle }}” failed.`;
   }
 }
 

@@ -176,6 +176,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.automationsExamples]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsInboxSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsEvents]: AuthOrchestrationReadScope,
+  [WS_METHODS.automationsHistory]: AuthOrchestrationReadScope,
+  [WS_METHODS.automationsRun]: AuthOrchestrationReadScope,
   // Whoever holds an automation's address can start it.
   [WS_METHODS.automationsHook]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsWaitForCall]: AuthOrchestrationOperateScope,

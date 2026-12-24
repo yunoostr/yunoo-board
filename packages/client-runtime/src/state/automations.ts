@@ -94,5 +94,13 @@ export function createAutomationEnvironmentAtoms<R, E>(
       label: "environment-data:automations:events",
       tag: WS_METHODS.automationsEvents,
     }),
+    history: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:automations:history",
+      tag: WS_METHODS.automationsHistory,
+    }),
+    run: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:automations:run",
+      tag: WS_METHODS.automationsRun,
+    }),
   };
 }

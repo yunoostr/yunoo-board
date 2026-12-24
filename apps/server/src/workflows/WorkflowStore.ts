@@ -9,6 +9,7 @@ import {
   WorkflowRunStatus,
   type WorkflowRunSubject,
   WorkflowStep,
+  WorkflowStepFailure,
 } from "@yunoo/contracts";
 import { splitsSurrogatePair } from "@yunoo/shared/assistantCitations";
 import * as Clock from "effect/Clock";
@@ -23,6 +24,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 
 export { WorkflowRun, WorkflowRunStatus, WorkflowStep };
 
@@ -94,6 +96,8 @@ export interface StepRow {
   readonly status: WorkflowStep["status"];
   readonly attempts: number | bigint;
   readonly detail: string | null;
+  /** With `failed`, why as data, when the step said so. */
+  readonly failure_json: string | null;
   readonly thread_id: string | null;
   readonly environment_id: string | null;
   readonly result_json: string | null;
@@ -220,6 +224,16 @@ const WAKE_REDONE_AFTER = Duration.seconds(30);
 // Long enough for a sender's retries, short enough that the table stays small.
 // Enough to read what a step said; the page that shows it is not a place for a whole report.
 const STEP_RESULT_KEPT = 8_000;
+/** How much of a result is looked through for secrets, which is more than is kept. */
+const STEP_RESULT_MASKED = 4 * STEP_RESULT_KEPT;
+const encodeFailure = Schema.encodeSync(Schema.fromJsonString(WorkflowStepFailure));
+const keptFailure = (failure: WorkflowStepFailure) =>
+  encodeFailure({
+    ...failure,
+    ...(failure.writes === undefined || failure.writes.length <= STEP_RESULT_KEPT
+      ? {}
+      : { writes: stepResultCut(failure.writes) }),
+  });
 const stepResultCut = (text: string) => `${cutGraphemes(text, STEP_RESULT_KEPT)}…`;
 /** The most runs waiting on a person the whole list holds, newest first. */
 export const WAITING_LISTED = 500;
@@ -336,6 +350,8 @@ export class WorkflowStore extends Context.Service<
       name: string,
       status: "completed" | "failed",
       detail: string | null,
+      /** Why it failed, as data, when it said so. */
+      failure?: WorkflowStepFailure,
     ) => Effect.Effect<void>;
     readonly waitOpened: (wait: {
       readonly runId: string;
@@ -602,6 +618,7 @@ export interface PlaceRow {
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const changes = yield* PubSub.unbounded<string>();
+  const secrets = yield* KnownSecrets.mask;
   // A write here is bookkeeping for a run the engine already journaled: failing it would park a
   // healthy run, so a database that cannot take it is a defect of the process instead.
   const write = <A, E>(runId: string, effect: Effect.Effect<A, E>) =>
@@ -1037,7 +1054,7 @@ export const make = Effect.gen(function* () {
     }),
     runPaused: Effect.fn("WorkflowStore.runPaused")(function* (runId, detail, held) {
       const at = yield* now;
-      const reason = detailCut(detail);
+      const reason = detailCut((yield* secrets).text(detail));
       const paused = yield* sql
         .withTransaction(
           Effect.gen(function* () {
@@ -1092,8 +1109,9 @@ export const make = Effect.gen(function* () {
         ),
       );
     }),
-    runEnded: Effect.fn("WorkflowStore.runEnded")(function* (runId, status, detail, result) {
+    runEnded: Effect.fn("WorkflowStore.runEnded")(function* (runId, status, reason, result) {
       const at = yield* now;
+      const detail = reason === null ? null : (yield* secrets).text(reason);
       const resultJson = jsonText(result);
       // False when another outcome was recorded first: the run ended some other way.
       const ended = yield* sql
@@ -1143,7 +1161,7 @@ export const make = Effect.gen(function* () {
       return true;
     }),
     runTitle: Effect.fn("WorkflowStore.runTitle")(function* (runId, title) {
-      const kept = cutGraphemes(title, 200);
+      const kept = cutGraphemes((yield* secrets).text(title), 200);
       yield* write(runId, sql`UPDATE workflow_runs SET title = ${kept} WHERE run_id = ${runId}`);
     }),
     runTags: Effect.fn("WorkflowStore.runTags")(function* (runId, tags) {
@@ -1162,7 +1180,9 @@ export const make = Effect.gen(function* () {
         kind: subject.kind,
         key: subject.key,
         address: subject.address,
-        title: subjectTitle(subject.title === "" ? (known?.title ?? "") : subject.title),
+        title: subjectTitle(
+          subject.title === "" ? (known?.title ?? "") : (yield* secrets).text(subject.title),
+        ),
         url: subject.url ?? known?.url ?? null,
       } satisfies WorkflowRunSubject;
       yield* write(
@@ -1182,7 +1202,8 @@ export const make = Effect.gen(function* () {
         INSERT INTO workflow_steps (run_id, name, kind, status, attempts, started_at)
         VALUES (${runId}, ${name}, ${kind}, 'running', 1, ${at})
         ON CONFLICT (run_id, name) DO UPDATE
-        SET status = 'running', attempts = attempts + 1, detail = NULL, ended_at = NULL,
+        SET status = 'running', attempts = attempts + 1, detail = NULL, failure_json = NULL,
+            ended_at = NULL,
             started_at = excluded.started_at
         RETURNING attempts
       `.pipe(
@@ -1192,29 +1213,35 @@ export const make = Effect.gen(function* () {
       );
       return Number(rows[0]?.attempts ?? 1);
     }),
-    stepEnded: Effect.fn("WorkflowStore.stepEnded")(function* (runId, name, status, detail) {
-      const at = yield* now;
-      yield* write(
-        runId,
-        sql.withTransaction(
-          Effect.andThen(
-            sql`
+    stepEnded: Effect.fn("WorkflowStore.stepEnded")(
+      function* (runId, name, status, detail, failure) {
+        const at = yield* now;
+        const mask = yield* secrets;
+        const why =
+          failure === undefined ? null : keptFailure(KnownSecrets.maskedFailure(mask, failure));
+        yield* write(
+          runId,
+          sql.withTransaction(
+            Effect.andThen(
+              sql`
               UPDATE workflow_steps
-              SET status = ${status}, detail = ${detail === null ? null : detailCut(detail)}, ended_at = ${at}
+              SET status = ${status}, detail = ${detail === null ? null : detailCut(mask.text(detail))},
+                failure_json = ${why}, ended_at = ${at}
               WHERE run_id = ${runId} AND name = ${name}
             `,
-            // A step that finished is progress: the next pause is the first in a row again.
-            status === "completed"
-              ? // Not while paused: a step beside the one that failed is no progress past it.
-                sql`
+              // A step that finished is progress: the next pause is the first in a row again.
+              status === "completed"
+                ? // Not while paused: a step beside the one that failed is no progress past it.
+                  sql`
                   UPDATE workflow_runs SET pauses = 0
                   WHERE run_id = ${runId} AND ended_at IS NULL AND status != 'paused'
                 `
-              : Effect.void,
+                : Effect.void,
+            ),
           ),
-        ),
-      ).pipe(Effect.uninterruptible);
-    }),
+        ).pipe(Effect.uninterruptible);
+      },
+    ),
     waitOpened: Effect.fn("WorkflowStore.waitOpened")(function* (wait) {
       const at = yield* now;
       const opened = yield* sql`
@@ -1693,9 +1720,18 @@ export const make = Effect.gen(function* () {
       })),
     ),
     stepResult: Effect.fn("WorkflowStore.stepResult")(function* (runId, name, value, said) {
-      const full = jsonText(value);
-      const kept = full.length <= STEP_RESULT_KEPT ? full : jsonText(stepResultCut(full));
-      const words = said?.trim() ?? "";
+      const mask = yield* secrets;
+      const whole = jsonText(value);
+      // Masked before it is cut: half a secret would no longer be known.
+      const full =
+        whole.length <= STEP_RESULT_MASKED
+          ? jsonText(mask.json(value))
+          : mask.text(whole.slice(0, STEP_RESULT_MASKED));
+      const kept =
+        whole.length <= STEP_RESULT_MASKED && full.length <= STEP_RESULT_KEPT
+          ? full
+          : jsonText(stepResultCut(full));
+      const words = mask.text((said ?? "").slice(0, STEP_RESULT_MASKED)).trim();
       const keptSaid =
         words === "" ? null : words.length <= STEP_RESULT_KEPT ? words : stepResultCut(words);
       yield* sql`
@@ -1973,7 +2009,7 @@ export const make = Effect.gen(function* () {
       return yield* sql<StepRow>`
         SELECT s.name, s.kind,
                CASE WHEN back.seq IS NULL THEN s.status ELSE 'running' END AS status,
-               s.attempts, s.detail, s.thread_id, s.environment_id, s.result_json, s.said,
+               s.attempts, s.detail, s.failure_json, s.thread_id, s.environment_id, s.result_json, s.said,
                s.started_at, CASE WHEN back.seq IS NULL THEN s.ended_at END AS ended_at,
                CASE WHEN s.kind = 'queue' AND (s.status = 'running' OR back.seq IS NOT NULL) THEN (
                  SELECT COUNT(*) FROM workflow_pool_places me
@@ -1999,7 +2035,7 @@ export const make = Effect.gen(function* () {
     referenceNoted: Effect.fn("WorkflowStore.referenceNoted")(function* (runId, step, reference) {
       const at = yield* now;
       const addressJson = jsonText(reference.address);
-      const title = cutGraphemes(reference.title, REFERENCE_TITLE_KEPT);
+      const title = cutGraphemes((yield* secrets).text(reference.title), REFERENCE_TITLE_KEPT);
       const changed = yield* sql
         .withTransaction(
           Effect.gen(function* () {
@@ -2060,11 +2096,12 @@ export const make = Effect.gen(function* () {
         SELECT kind, key, address_json, title, url, state, steps_json, origin
         FROM workflow_run_references WHERE run_id = ${runId} ORDER BY rowid
       `.pipe(Effect.orDie);
+      const mask = yield* secrets;
       return rows.map((row) => ({
         kind: row.kind,
         key: row.key,
         address: jsonValue(row.address_json),
-        title: row.title,
+        title: mask.text(row.title),
         url: row.url,
         state: row.state,
         steps: jsonValue(row.steps_json) as ReadonlyArray<string>,

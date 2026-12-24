@@ -470,6 +470,10 @@ import {
   AutomationExamples,
   AutomationCallWait,
   AutomationEventsInput,
+  AutomationHistoryInput,
+  AutomationHistoryResult,
+  AutomationRunGetInput,
+  AutomationRunSource,
   AutomationKeepExampleInput,
   AutomationEventsResult,
   AutomationHook,
@@ -809,6 +813,8 @@ export const WS_METHODS = {
   automationsRotateHook: "automations.rotateHook",
   automationsSetHookKey: "automations.setHookKey",
   automationsEvents: "automations.events",
+  automationsHistory: "automations.history",
+  automationsRun: "automations.run",
   automationsWaitForCall: "automations.waitForCall",
   automationsKeepExample: "automations.keepExample",
 
@@ -2914,6 +2920,16 @@ const WsAutomationsKeepExampleRpc = Rpc.make(WS_METHODS.automationsKeepExample, 
   error: AutomationRpcError,
 });
 
+const WsAutomationsHistoryRpc = Rpc.make(WS_METHODS.automationsHistory, {
+  payload: AutomationHistoryInput,
+  success: AutomationHistoryResult,
+  error: AutomationRpcError,
+});
+const WsAutomationsRunRpc = Rpc.make(WS_METHODS.automationsRun, {
+  payload: AutomationRunGetInput,
+  success: AutomationRunSource,
+  error: AutomationRpcError,
+});
 const WsAutomationsEventsRpc = Rpc.make(WS_METHODS.automationsEvents, {
   payload: AutomationEventsInput,
   success: AutomationEventsResult,
@@ -3503,6 +3519,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsRotateHookRpc,
   WsAutomationsSetHookKeyRpc,
   WsAutomationsEventsRpc,
+  WsAutomationsHistoryRpc,
+  WsAutomationsRunRpc,
   WsAutomationsWaitForCallRpc,
   WsAutomationsKeepExampleRpc,
   WsScheduledTasksSubscribeRpc,

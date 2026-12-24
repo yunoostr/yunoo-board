@@ -1,5 +1,6 @@
 // The author-facing primitives. A workflow body is replayed after a restart, so anything that
 // touches the world goes through `step`; these are all a body may use.
+import { WorkflowStepFailure } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -51,6 +52,19 @@ export class StepFailed extends Schema.TaggedError<StepFailed>()("StepFailed", {
   }
 }
 
+/** A step's failure with its cause as data, for a client to say it and offer what to do. */
+export class StepFailure extends Schema.TaggedError<StepFailure>()("StepFailure", {
+  reason: Schema.String,
+  failure: WorkflowStepFailure,
+  /** Trying again cannot help: the run waits for a person, not for `resumeAfter`. */
+  held: Schema.optional(Schema.Boolean),
+}) {
+  override get message(): string {
+    return this.reason;
+  }
+}
+const isStepFailure = Schema.is(StepFailure);
+
 /** The workflow's own decision to end without a result. */
 export class WorkflowStop extends Schema.TaggedError<WorkflowStop>()("WorkflowStop", {
   reason: Schema.String,
@@ -80,6 +94,13 @@ export class RunContext extends Context.Service<
     /** Queue the wait `name` for a place in `pool`, which wakes it once it has one. */
     readonly placeAsked: (name: string, pool: string, size: number) => Effect.Effect<void>;
     readonly placeLeft: (name: string) => Effect.Effect<void>;
+    /** Pauses the run at its step `name`, which failed. */
+    readonly failedAt: (
+      name: string,
+      reason: string,
+      held: boolean,
+      failure: WorkflowStepFailure | undefined,
+    ) => Effect.Effect<void>;
     /** Hands out the places a pause gave back. */
     readonly placesFreed: Effect.Effect<void>;
   }
@@ -123,8 +144,10 @@ export const claim = (name: string, internal = false) =>
   });
 
 /** An error as one line for a person, with what caused it when the error only wraps something. */
-export const text = (error: unknown): string => {
-  if (typeof error === "string") return WorkflowStore.detailCut(error);
+export const text = (error: unknown): string => WorkflowStore.detailCut(wholeText(error));
+
+const wholeText = (error: unknown): string => {
+  if (typeof error === "string") return error;
   if (typeof error !== "object" || error === null) return String(error);
   // Also an error that came back from the journal, which is its fields and no longer an Error.
   const fields = error as {
@@ -138,9 +161,7 @@ export const text = (error: unknown): string => {
       : typeof fields.reason === "string"
         ? fields.reason
         : "Unknown error";
-  return WorkflowStore.detailCut(
-    fields.cause === undefined ? message : `${message}: ${text(fields.cause)}`,
-  );
+  return fields.cause === undefined ? message : `${message}: ${wholeText(fields.cause)}`;
 };
 
 // What a workflow without `returns` returns: any JSON value, or nothing.
@@ -188,6 +209,20 @@ const untypedResult = (value: unknown): Effect.Effect<Schema.Json> => {
   );
 };
 
+/** Marks the step failed, pauses the run there and fails with what the journal keeps. */
+const failStep = Effect.fnUntraced(function* (
+  run: RunContext["Service"],
+  name: string,
+  error: unknown,
+  held: boolean,
+) {
+  const said = isStepFailure(error) ? error : undefined;
+  const reason = wholeText(said?.reason ?? error);
+  yield* run.store.stepEnded(run.runId, name, "failed", reason, said?.failure);
+  yield* run.failedAt(name, reason, held || said?.held === true, said?.failure);
+  return yield* new StepFailed({ step: name, reason: text(reason) });
+});
+
 /**
  * One journaled action of the step `name`: it happens once, and a replay returns what it stored.
  * A failure marks the step failed and pauses the run here; resuming the run executes it again.
@@ -223,13 +258,7 @@ export const journaled = <A, I, E>(
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)
           ? Effect.failCause(cause as Cause.Cause<never>)
-          : Effect.fail(new StepFailed({ step: name, reason: text(Cause.squash(cause)) })),
-      ),
-      Effect.tapError((error) =>
-        Effect.andThen(
-          run.store.stepEnded(run.runId, name, "failed", error.reason),
-          Effect.andThen(run.store.runPaused(run.runId, error.message, held), run.placesFreed),
-        ),
+          : failStep(run, name, Cause.squash(cause), held),
       ),
       (attempt) => Effect.andThen(unlessPaused, attempt),
     ),
@@ -894,11 +923,27 @@ export interface WorkflowDefinition<P = never, A = unknown> {
   readonly onEnd:
     | ((payload: never, end: RunEnd) => Effect.Effect<void, string, InStep>)
     | undefined;
+  /** Told of a pause at a step just before it is recorded: again, if the server stops in between. */
+  readonly onPause?: (payload: never, pause: RunPause) => Effect.Effect<void>;
+  /** Told when a paused run goes on, by hand or by itself. */
+  readonly onResume?: (runId: string) => Effect.Effect<void>;
   // The registry holds workflows of every payload type; `workflow` is where the types are checked.
   readonly body: (
     payload: never,
     run: { readonly id: string },
   ) => Effect.Effect<unknown, StepFailed | WorkflowStop, InRun>;
+}
+
+/** A run that stops at a step that failed. */
+export interface RunPause {
+  readonly id: string;
+  readonly step: string;
+  readonly reason: string;
+  readonly failure: WorkflowStepFailure | undefined;
+  /** How many times the step was tried, over the whole run. */
+  readonly tries: number;
+  /** Whether the run is tried again by itself; without it, it waits for a person. */
+  readonly resumes: boolean;
 }
 
 /** How a run ended, as its `onEnd` is told. A paused run has not ended. */
@@ -1118,6 +1163,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
         }),
       });
       const input = (yield* Effect.orDie(decodePayload(payload.input))) as never;
+      const placesFreed = Effect.suspend(() => link.current?.placesFreed ?? Effect.void);
       const body = definition.body(input, { id: runId });
       const outcome = yield* (
         definition.concurrency === undefined
@@ -1191,7 +1237,23 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
             placeLeft: Effect.fn("RunContext.placeLeft")(function* (name) {
               if (link.current !== undefined) yield* link.current.placeLeft(runId, name);
             }),
-            placesFreed: Effect.suspend(() => link.current?.placesFreed ?? Effect.void),
+            failedAt: Effect.fn("RunContext.failedAt")(function* (name, reason, held, failure) {
+              if (definition.onPause !== undefined) {
+                const row = yield* store.run(runId);
+                const failed = (yield* store.steps(runId)).find((each) => each.name === name);
+                yield* definition.onPause(input, {
+                  id: runId,
+                  step: name,
+                  reason,
+                  failure,
+                  tries: Math.max(1, Number(failed?.attempts ?? 1)),
+                  resumes: !held && Number(row?.pauses ?? 0) < definition.resumeAfter.length,
+                });
+              }
+              yield* store.runPaused(runId, `${name}: ${reason}`, held);
+              yield* placesFreed;
+            }),
+            placesFreed,
           }),
         ),
       );
@@ -1200,7 +1262,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
         execute: Effect.andThen(
           store.runEnded(runId, outcome.outcome, outcome.reason ?? null, outcome.value),
           // What it still held, as a run that stops inside `within` does, goes to the next.
-          Effect.suspend(() => link.current?.placesFreed ?? Effect.void),
+          placesFreed,
         ),
       });
       yield* Activity.make({
@@ -1217,7 +1279,7 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
           : Effect.gen(function* () {
               const store = yield* WorkflowStore.WorkflowStore;
               const link = yield* EngineLink;
-              yield* store.runPaused(runId, text(Cause.squash(cause)));
+              yield* store.runPaused(runId, wholeText(Cause.squash(cause)));
               if (link.current !== undefined) yield* link.current.placesFreed;
             }),
       ),
