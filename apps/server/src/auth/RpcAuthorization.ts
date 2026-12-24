@@ -150,6 +150,7 @@ export const RPC_REQUIRED_SCOPES = {
   // Whether a newer commit exists: a question to GitHub, for the owner.
   [WS_METHODS.botsGithubUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.botsSkillSyncState]: AuthOrchestrationReadScope,
+  [WS_METHODS.botsSkillSyncBackups]: AuthOrchestrationReadScope,
   [WS_METHODS.botsReadSkill]: AuthOrchestrationReadScope,
   [WS_METHODS.botsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.botsSkillLibraryChanges]: AuthOrchestrationReadScope,

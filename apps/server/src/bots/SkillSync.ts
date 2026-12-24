@@ -4,6 +4,7 @@ import {
   BotSkillRejectedError,
   BotStorageError,
   type SkillSyncApplyInput,
+  type SkillSyncBackups,
   type SkillSyncPlan,
   type SkillSyncPlanInput,
   type SkillSyncResult,
@@ -64,6 +65,13 @@ export class SkillSync extends Context.Service<
      * folder that is gone is made again where its parent still is; the others go on. The sync ends.
      */
     readonly revert: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncResult, SyncError>;
+    /** How much room the backups take, and how much the old ones do. */
+    readonly backups: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncBackups, SyncError>;
+    /**
+     * Removes the old backups, asked by the user: never a folder's original, nor the version every
+     * folder gets. Yunoo never does it by itself.
+     */
+    readonly prune: (input: SkillSyncStateInput) => Effect.Effect<SkillSyncBackups, SyncError>;
     /** After an edit in the Atelier of one folder of a sync: the others get it, backed up first. */
     readonly afterEdit: (file: string) => Effect.Effect<void, SyncError>;
   }
@@ -444,7 +452,10 @@ const make = Effect.gen(function* () {
     const seen = new Set([keptDir]);
     const copies: Array<{ readonly path: string; readonly dir: string; readonly origin: string }> =
       [];
-    const aside: Array<{ readonly path: string; readonly reason: "plugin" | "link" }> = [];
+    const aside: Array<{
+      readonly path: string;
+      readonly reason: "plugin" | "link" | "unreadable";
+    }> = [];
     for (const version of entry.versions) {
       if (version.path === kept.path) continue;
       if (version.origin === "plugin") {
@@ -455,7 +466,13 @@ const make = Effect.gen(function* () {
       const dir = yield* real(path.dirname(version.path));
       if (seen.has(dir)) continue;
       seen.add(dir);
-      if (yield* hasLink(dir)) aside.push({ path: version.path, reason: "link" });
+      // A folder that cannot be read whole cannot be backed up: it stays as it is, named.
+      const readable = yield* exactPrint(dir).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+      if (!readable) aside.push({ path: version.path, reason: "unreadable" });
+      else if (yield* hasLink(dir)) aside.push({ path: version.path, reason: "link" });
       else copies.push({ path: version.path, dir, origin: version.origin });
     }
     return { kept, keptDir, copies, aside };
@@ -490,6 +507,13 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.exit);
       if (outcome._tag === "Failure") {
         failed.push({ path: folder.path, reason: "cannot-write" });
+        // Written to before it failed: its original stands for good.
+        const entry = (yield* readOriginals(name))[dir];
+        const meta = entry === undefined ? Option.none() : yield* readMeta(name, entry.id);
+        const now = yield* exactPrint(dir).pipe(Effect.orElseSucceed(() => ""));
+        if (Option.isSome(meta) && now !== meta.value.print) {
+          yield* confirmOriginal(name, dir).pipe(Effect.ignore);
+        }
         continue;
       }
       if (outcome.value) replaced.push(folder.path);
@@ -550,11 +574,18 @@ const make = Effect.gen(function* () {
           // A bot's draft becomes the version every folder gets, the kept one's included.
           const source = yield* backupOf(name, draft === undefined ? keptDir : path.dirname(draft));
           if (source === null) return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
-          for (const copy of chosen) yield* backupOf(name, copy.dir);
+          // A copy that cannot be backed up is left as it is, named; the others go on.
+          const unread: Array<{ readonly path: string; readonly reason: string }> = [];
+          const backedUp: Array<(typeof chosen)[number]> = [];
+          for (const copy of chosen) {
+            const outcome = yield* backupOf(name, copy.dir).pipe(Effect.exit);
+            if (outcome._tag === "Success") backedUp.push(copy);
+            else unread.push({ path: copy.path, reason: "unreadable" });
+          }
           // 2. The state, with what each folder will be once written.
           const targets = [
             ...(draft === undefined ? [] : [keptDir]),
-            ...chosen.map((copy) => copy.dir),
+            ...backedUp.map((copy) => copy.dir),
           ];
           const keptPrint = draft === undefined ? yield* exactPrint(keptDir) : null;
           const keptView = draft === undefined ? yield* viewPrint(keptDir) : null;
@@ -564,7 +595,7 @@ const make = Effect.gen(function* () {
             source,
             folders: [
               { path: kept.path, dir: keptDir, print: keptPrint, view: keptView },
-              ...chosen.map((copy) => ({
+              ...backedUp.map((copy) => ({
                 path: copy.path,
                 dir: copy.dir,
                 print: null,
@@ -577,7 +608,7 @@ const make = Effect.gen(function* () {
           // 3. The replacements, each folder's original written down before its first change.
           const { replaced, failed } = yield* replaceAll(name, state, targets);
           yield* bots.notifyLibraryChanged;
-          return { replaced, failed };
+          return { replaced, failed: [...unread, ...failed] };
         }),
       ),
     );
@@ -693,8 +724,11 @@ const make = Effect.gen(function* () {
               yield* backupOf(name, dir);
               const there = yield* lstat(dir);
               if (Option.isNone(there)) {
-                if (Option.isNone(yield* lstat(path.dirname(dir))))
-                  return "missing-parent" as const;
+                // `<project>/.claude/skills/<name>`: the skills folders come back while the
+                // project, or the home folder, is still there.
+                const holder = path.dirname(path.dirname(path.dirname(dir)));
+                if (Option.isNone(yield* lstat(holder))) return "missing-parent" as const;
+                yield* fs.makeDirectory(path.dirname(dir), { recursive: true });
               } else if (there.value.type !== "Directory") {
                 return "cannot-write" as const;
               } else {
@@ -767,15 +801,21 @@ const make = Effect.gen(function* () {
   for (const name of yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => []))) {
     const originals = yield* readOriginals(name);
     const kept: Record<string, Originals[string]> = {};
+    let changed = false;
     for (const [dir, entry] of Object.entries(originals)) {
+      if (entry.confirmed) {
+        kept[dir] = entry;
+        continue;
+      }
       const meta = yield* readMeta(name, entry.id);
       const untouched =
-        !entry.confirmed &&
         Option.isSome(meta) &&
         (yield* exactPrint(dir).pipe(Effect.orElseSucceed(() => ""))) === meta.value.print;
-      if (!untouched) kept[dir] = entry;
+      changed = true;
+      // Written to before the stop: the original stands for good, whatever comes next.
+      if (!untouched) kept[dir] = { ...entry, confirmed: true };
     }
-    if (Object.keys(kept).length !== Object.keys(originals).length) {
+    if (changed) {
       yield* writeOriginals(name, kept).pipe(Effect.ignore);
     }
     for (const id of yield* fs
@@ -787,7 +827,60 @@ const make = Effect.gen(function* () {
     }
   }
 
-  return SkillSync.of({ plan, apply, state, restore, revertPlan, revert, afterEdit });
+  /** Each backup's size, and whether it is one that must stay. */
+  const backupSizes = Effect.fn("SkillSync.backupSizes")(function* (name: string) {
+    const kept = new Set(Object.values(yield* readOriginals(name)).map((entry) => entry.id));
+    const sync = yield* readState(name);
+    if (Option.isSome(sync)) kept.add(sync.value.source);
+    const sizes: Array<{ readonly id: string; readonly bytes: number; readonly stays: boolean }> =
+      [];
+    for (const id of yield* backupIds(name)) {
+      let bytes = 0;
+      for (const entry of yield* entriesOf(path.join(backupsDir(name), id))) {
+        if (entry.info.type === "File") bytes += Number(entry.info.size);
+      }
+      sizes.push({ id, bytes, stays: kept.has(id) });
+    }
+    return sizes;
+  });
+  const summary = (sizes: ReadonlyArray<{ readonly bytes: number; readonly stays: boolean }>) => ({
+    bytes: sizes.reduce((total, entry) => total + entry.bytes, 0),
+    count: sizes.length,
+    oldBytes: sizes
+      .filter((entry) => !entry.stays)
+      .reduce((total, entry) => total + entry.bytes, 0),
+  });
+  const backups: SkillSync["Service"]["backups"] = Effect.fn("SkillSync.backups")(function* ({
+    name,
+  }) {
+    return summary(yield* backupSizes(name));
+  });
+  const prune: SkillSync["Service"]["prune"] = Effect.fn("SkillSync.prune")(function* ({ name }) {
+    return yield* lock.withPermits(1)(
+      writing(
+        Effect.gen(function* () {
+          for (const entry of yield* backupSizes(name)) {
+            if (!entry.stays) {
+              yield* fs.remove(path.join(backupsDir(name), entry.id), { recursive: true });
+            }
+          }
+          return summary(yield* backupSizes(name));
+        }),
+      ),
+    );
+  });
+
+  return SkillSync.of({
+    plan,
+    apply,
+    state,
+    restore,
+    revertPlan,
+    revert,
+    backups,
+    prune,
+    afterEdit,
+  });
 });
 
 export const layer = Layer.effect(SkillSync, make);

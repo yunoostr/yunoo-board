@@ -1,7 +1,15 @@
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import type { Bot, BotId, BotSkillName, EnvironmentId, SkillGithubPreview } from "@yunoo/contracts";
-import { T, useGT, useMessages, Var } from "gt-react";
+import {
+  type Bot,
+  type BotId,
+  type BotSkillName,
+  type EnvironmentId,
+  SkillGithubError,
+  type SkillGithubPreview,
+} from "@yunoo/contracts";
+import { T, useGT, useLocale, useMessages, Var } from "gt-react";
+import * as Schema from "effect/Schema";
 import { ChevronDownIcon, FileTextIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -19,6 +27,43 @@ import {
 } from "../ui/dialog";
 import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { BotsStep } from "./SkillEditor";
+
+const isGithubError = Schema.is(SkillGithubError);
+
+/** What went wrong with GitHub, in the user's language, a retry time in local time. */
+function useGithubProblem() {
+  const gt = useGT();
+  const m = useMessages();
+  const locale = useLocale();
+  return (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+    const failure = squashAtomCommandFailure(result);
+    if (!isGithubError(failure)) {
+      return thrownErrorMessage(failure, m) ?? gt`Something went wrong.`;
+    }
+    switch (failure.reason) {
+      case "invalid-address":
+        return gt`Paste the address of a GitHub repository, like owner/repo or its link.`;
+      case "not-found":
+        return gt`This repository is private or does not exist. Yunoo only reads public repositories.`;
+      case "rate-limited":
+        return failure.retryAt === undefined
+          ? gt`GitHub limits reading without an account. Try again in an hour.`
+          : gt`GitHub limits reading without an account. Try again after ${{ time: new Date(failure.retryAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) }}.`;
+      case "too-large":
+        return gt`This repository or skill is too large to read here.`;
+      case "no-skill":
+        return gt`There is no SKILL.md in this repository or folder.`;
+      case "unsafe-path":
+        return gt`A file tries to leave the skill folder or is a link: ${{ file: failure.file ?? "" }}. Nothing was installed.`;
+      case "network":
+        return gt`GitHub could not be reached. Check the connection and try again.`;
+      case "expired":
+        return gt`This reading is too old. Read the repository again.`;
+      case "exists":
+        return gt`A skill with this name is already in the library.`;
+    }
+  };
+}
 
 /**
  * A skill's files as read from GitHub: each one readable, and what a bot could do with it said in
@@ -122,8 +167,6 @@ export function SkillFromGithub(props: {
   readonly onClose: () => void;
   readonly onInstalled: (name: string) => void;
 }) {
-  const gt = useGT();
-  const m = useMessages();
   const id = useId();
   const read = useAtomCommand(botEnvironment.githubPreview, { reportFailure: false });
   const install = useAtomCommand(botEnvironment.githubInstall, { reportFailure: false });
@@ -133,10 +176,9 @@ export function SkillFromGithub(props: {
   const [chosen, setChosen] = useState<ReadonlyArray<BotId>>([]);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const problemOf = useGithubProblem();
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
-    setProblem(
-      thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
-    );
+    setProblem(problemOf(result));
 
   const readAddress = async (value: string) => {
     if (value.trim() === "" || pending) return;
@@ -298,18 +340,16 @@ export function SkillGithubUpdates(props: {
   readonly name: BotSkillName;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const update = useSkillGithubUpdate(props.environmentId, props.name).data;
   const readUpdate = useAtomCommand(botEnvironment.githubUpdatePreview, { reportFailure: false });
   const install = useAtomCommand(botEnvironment.githubInstall, { reportFailure: false });
   const [preview, setPreview] = useState<SkillGithubPreview | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const problemOf = useGithubProblem();
   if (update === null || update === undefined || update.newer === null) return null;
   const failed = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
-    setProblem(
-      thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Something went wrong.`,
-    );
+    setProblem(problemOf(result));
   return (
     <section className="flex flex-col gap-2 rounded-xl border px-4 py-3">
       <p className="text-sm">

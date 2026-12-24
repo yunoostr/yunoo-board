@@ -321,6 +321,18 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsSkillSyncRevert,
       concurrency,
     }),
+    skillSyncPrune: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:skill-sync-prune",
+      tag: WS_METHODS.botsSkillSyncPrune,
+      concurrency,
+    }),
+    /** How much room a skill's backups take; read on every visit. */
+    skillSyncBackups: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:skill-sync-backups",
+      tag: WS_METHODS.botsSkillSyncBackups,
+      staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
+    }),
     skillSyncRevertPlan: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:skill-sync-revert-plan",
       tag: WS_METHODS.botsSkillSyncRevertPlan,

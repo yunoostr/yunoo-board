@@ -563,6 +563,15 @@ export type SkillSyncResult = typeof SkillSyncResult.Type;
 export const SkillSyncStateInput = Schema.Struct({ name: BotSkillName });
 export type SkillSyncStateInput = typeof SkillSyncStateInput.Type;
 
+/** How much room a skill's backups take: all of them, and the old ones that can go. */
+export const SkillSyncBackups = Schema.Struct({
+  bytes: Schema.Number,
+  count: Schema.Number,
+  /** What clearing the old ones frees: never an original, nor the version every folder gets. */
+  oldBytes: Schema.Number,
+});
+export type SkillSyncBackups = typeof SkillSyncBackups.Type;
+
 /** What "go back" puts back: each folder's own original, from the first time Yunoo replaced it. */
 export const SkillSyncRevertPlan = Schema.Struct({
   folders: Schema.Array(

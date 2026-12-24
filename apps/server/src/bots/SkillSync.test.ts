@@ -270,4 +270,67 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
       }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
     }).pipe(Effect.scoped),
   );
+
+  it.effect(
+    "sets aside a copy it cannot read, brings back missing folders, and clears only old backups",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const posix =
+          (yield* HostProcess.Platform) !== "win32" && (yield* HostProcess.Username) !== "root";
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+        const kept = path.join(home, ".claude", "skills", "review");
+        const codex = path.join(home, ".codex", "skills", "review");
+        const shared = path.join(home, ".agents", "skills", "review");
+        for (const [dir, text] of [
+          [kept, "Kept"],
+          [codex, "Codex"],
+          [shared, "Shared"],
+        ] as const) {
+          yield* fs.makeDirectory(dir, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(dir, "SKILL.md"),
+            `---\nname: review\n---\n${text}\n`,
+          );
+        }
+        if (posix) {
+          yield* fs.writeFileString(path.join(codex, "private.md"), "locked");
+          yield* fs.chmod(path.join(codex, "private.md"), 0o000);
+        }
+        yield* Effect.gen(function* () {
+          const sync = yield* SkillSync.SkillSync;
+          const keep = path.join(kept, "SKILL.md");
+          if (posix) {
+            // A file it cannot read: the copy stays as it is, named, and the others go on.
+            const plan = yield* sync.plan({ name: review, keep, projectRoots: [] });
+            assert.deepStrictEqual(plan.leftAside, [
+              { path: path.join(codex, "SKILL.md"), reason: "unreadable" },
+            ]);
+            yield* fs.chmod(path.join(codex, "private.md"), 0o644);
+          }
+          yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+          assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Kept");
+          // A few edits make old backups; clearing them keeps every original.
+          for (const round of [1, 2, 3]) {
+            yield* fs.writeFileString(
+              path.join(kept, "SKILL.md"),
+              `---\nname: review\n---\nKept ${round}\n`,
+            );
+            yield* sync.afterEdit(path.join(kept, "SKILL.md"));
+          }
+          const before = yield* sync.backups({ name: review });
+          assert.isAbove(before.oldBytes, 0);
+          const after = yield* sync.prune({ name: review });
+          assert.strictEqual(after.oldBytes, 0);
+          assert.isBelow(after.count, before.count);
+          // The whole skills folder gone: "go back" makes it again while the home folder is there.
+          yield* fs.remove(path.join(home, ".agents", "skills"), { recursive: true });
+          const reverted = yield* sync.revert({ name: review });
+          assert.deepStrictEqual(reverted.failed, []);
+          assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Shared");
+          assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "Codex");
+        }).pipe(Effect.provide(layerAt(home, path.join(home, "yunoo"))));
+      }).pipe(Effect.scoped),
+  );
 });
