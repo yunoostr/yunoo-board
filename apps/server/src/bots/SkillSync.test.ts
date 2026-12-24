@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -14,8 +15,11 @@ import * as Bots from "./Bots.ts";
 import * as SkillSync from "./SkillSync.ts";
 
 /** The real bots, git and sync over a temporary home and data folder. */
-const layerAt = (home: string, baseDir: string) =>
+const layerAt = (home: string, baseDir: string, files?: FileSystem.FileSystem) =>
   SkillSync.layer.pipe(
+    files === undefined
+      ? Layer.provide(Layer.empty)
+      : Layer.provide(Layer.succeed(FileSystem.FileSystem, files)),
     Layer.provideMerge(Bots.layer),
     Layer.provideMerge(GitVcsDriver.layer),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), baseDir)),
@@ -624,11 +628,14 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
           assert.include(refused.message, records);
         }
         assert.strictEqual(yield* fs.readFileString(list), cut);
+        // The page says so by itself, through what it reads of the backups.
+        assert.strictEqual((yield* sync.backups({ name: review })).unreadable, records);
         assert.include(yield* fs.readFileString(path.join(codex, "SKILL.md")), "By hand");
         assert.strictEqual((yield* fs.readDirectory(path.join(records, "backups"))).length, count);
         assert.isTrue(yield* fs.exists(path.join(records, "state.json")));
         // Read again, "go back" brings both originals back.
         yield* fs.writeFileString(list, whole);
+        assert.isNull((yield* sync.backups({ name: review })).unreadable);
         const reverted = yield* sync.revert({ name: review });
         assert.deepStrictEqual(reverted.failed, []);
         assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Shared");
@@ -676,6 +683,169 @@ it.layer(NodeServices.layer)("SkillSync", (it) => {
           "Shared",
         );
       }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
+  );
+  it.effect("brings back Oh My Pi's skills folder, never a deleted bot's", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const baseDir = path.join(home, "yunoo");
+      const kept = path.join(home, ".claude", "skills", "review");
+      const omp = path.join(home, ".omp", "agent", "skills", "review");
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const sync = yield* SkillSync.SkillSync;
+        const bot = yield* bots.create({ name: "Juno" });
+        const own = path.join(baseDir, "bots", bot.id, "skills", "review");
+        for (const [dir, text] of [
+          [kept, "Kept"],
+          [omp, "Omp"],
+          [own, "Own"],
+        ] as const) {
+          yield* fs.makeDirectory(dir, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(dir, "SKILL.md"),
+            `---\nname: review\n---\n${text}\n`,
+          );
+        }
+        const keep = path.join(kept, "SKILL.md");
+        const applied = yield* sync.apply({ name: review, keep, skip: [], projectRoots: [] });
+        assert.deepStrictEqual(applied.failed, []);
+        // Oh My Pi gone from the home folder, and the bot deleted with its folder.
+        yield* fs.remove(path.join(home, ".omp"), { recursive: true });
+        yield* fs.remove(path.join(baseDir, "bots", bot.id), { recursive: true });
+        const plan = yield* sync.revertPlan({ name: review });
+        assert.deepStrictEqual(
+          plan.folders.map((folder) => [folder.path.includes(".omp"), folder.problem]).toSorted(),
+          [
+            [false, "missing-parent"],
+            [true, null],
+          ],
+        );
+        yield* sync.revert({ name: review });
+        assert.include(yield* fs.readFileString(path.join(omp, "SKILL.md")), "Omp");
+        assert.isFalse(yield* fs.exists(path.join(baseDir, "bots", bot.id)));
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("puts a folder back by swapping it in whole, even after a stop halfway", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+      const baseDir = path.join(home, "yunoo");
+      const kept = path.join(home, ".claude", "skills", "review");
+      const shared = path.join(home, ".agents", "skills", "review");
+      for (const [dir, text] of [
+        [kept, "Kept"],
+        [shared, "Shared"],
+      ] as const) {
+        yield* fs.makeDirectory(dir, { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: review\n---\n${text}\n`);
+      }
+      const skills = path.join(home, ".agents", "skills");
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        yield* sync.apply({
+          name: review,
+          keep: path.join(kept, "SKILL.md"),
+          skip: [],
+          projectRoots: [],
+        });
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+      // A stop between the two renames: the folder is beside, under its hidden name.
+      yield* fs.rename(shared, path.join(skills, ".yunoo-review.old"));
+      yield* fs.makeDirectory(path.join(skills, ".yunoo-review.new"));
+      yield* Effect.gen(function* () {
+        const sync = yield* SkillSync.SkillSync;
+        assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Kept");
+        assert.deepStrictEqual(yield* fs.readDirectory(skills), ["review"]);
+        const reverted = yield* sync.revert({ name: review });
+        assert.deepStrictEqual(reverted.failed, []);
+        assert.include(yield* fs.readFileString(path.join(shared, "SKILL.md")), "Shared");
+        assert.deepStrictEqual(yield* fs.readDirectory(skills), ["review"]);
+      }).pipe(Effect.provide(layerAt(home, baseDir)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("puts the folder back at once whichever step of a swap fails", () =>
+    Effect.gen(function* () {
+      const base = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      // The swap's steps: writing the copy beside, the first rename, the second, the cleanup.
+      const steps = [
+        (method: string, at: string) => method === "writeFileString" && at.includes(".yunoo-"),
+        // The folder is named by its real path, which may differ from the temporary one.
+        (method: string, at: string, folder: string) =>
+          method === "rename" && at.endsWith(folder.slice(folder.indexOf(".agents"))),
+        (method: string, at: string) => method === "rename" && at.includes(".yunoo-review.new"),
+        (method: string, at: string) => method === "remove" && at.includes(".yunoo-review.old"),
+      ];
+      for (const [index, fails] of steps.entries()) {
+        const home = yield* base.makeTempDirectoryScoped({ prefix: "yunoo-skill-sync-" });
+        const baseDir = path.join(home, "yunoo");
+        const kept = path.join(home, ".claude", "skills", "review");
+        const shared = path.join(home, ".agents", "skills", "review");
+        for (const [dir, text] of [
+          [kept, "Kept"],
+          [shared, "Shared"],
+        ] as const) {
+          yield* base.makeDirectory(dir, { recursive: true });
+          yield* base.writeFileString(
+            path.join(dir, "SKILL.md"),
+            `---\nname: review\n---\n${text}\n`,
+          );
+        }
+        const armed = { on: false };
+        const crash = PlatformError.systemError({
+          _tag: "Unknown",
+          module: "FileSystem",
+          method: "swap",
+          description: `Failed at step ${index}.`,
+        });
+        const once = (method: string, at: string) => {
+          if (!armed.on || !fails(method, at, shared)) return false;
+          armed.on = false;
+          return true;
+        };
+        const files = FileSystem.FileSystem.of({
+          ...base,
+          writeFileString: (...args: Parameters<typeof base.writeFileString>) =>
+            once("writeFileString", args[0]) ? Effect.fail(crash) : base.writeFileString(...args),
+          writeFile: (...args: Parameters<typeof base.writeFile>) =>
+            once("writeFileString", args[0]) ? Effect.fail(crash) : base.writeFile(...args),
+          rename: (...args: Parameters<typeof base.rename>) =>
+            once("rename", args[0]) ? Effect.fail(crash) : base.rename(...args),
+          remove: (...args: Parameters<typeof base.remove>) =>
+            once("remove", args[0]) ? Effect.fail(crash) : base.remove(...args),
+        });
+        yield* Effect.gen(function* () {
+          const sync = yield* SkillSync.SkillSync;
+          yield* sync.apply({
+            name: review,
+            keep: path.join(kept, "SKILL.md"),
+            skip: [],
+            projectRoots: [],
+          });
+          armed.on = true;
+          yield* sync.revert({ name: review });
+          // Whatever failed, the folder is whole right away: the version before, or the one after.
+          const now = yield* base.readFileString(path.join(shared, "SKILL.md"));
+          assert.isTrue(now.includes("Kept") || now.includes("Shared"), `step ${index}: ${now}`);
+          assert.isFalse(armed.on, `step ${index} was reached`);
+          // Asked again, it goes through and leaves nothing beside.
+          const again = yield* sync.revert({ name: review });
+          assert.deepStrictEqual(again.failed, [], `step ${index}`);
+          assert.include(yield* base.readFileString(path.join(shared, "SKILL.md")), "Shared");
+          assert.deepStrictEqual(
+            yield* base.readDirectory(path.join(home, ".agents", "skills")),
+            ["review"],
+            `step ${index}`,
+          );
+        }).pipe(Effect.provide(layerAt(home, baseDir, files)));
+      }
     }).pipe(Effect.scoped),
   );
 });

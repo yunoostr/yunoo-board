@@ -526,6 +526,10 @@ import {
   SkillDraftRef,
   SkillDraftStartInput,
   SkillMergeStartInput,
+  SkillGithubInstallInput,
+  SkillGithubPreview,
+  SkillGithubPreviewInput,
+  SkillGithubUpdate,
   SkillDraftTryInput,
   SkillDraftWriteInput,
   SkillDraftWritten,
@@ -818,6 +822,11 @@ export const WS_METHODS = {
   botsSkillDrafts: "bots.skillDrafts",
   botsStartSkillDraft: "bots.startSkillDraft",
   botsMergeSkill: "bots.mergeSkill",
+  botsGithubPreview: "bots.githubPreview",
+  botsGithubInstall: "bots.githubInstall",
+  botsGithubUpdate: "bots.githubUpdate",
+  botsGithubUpdatePreview: "bots.githubUpdatePreview",
+  botsGithubGoBack: "bots.githubGoBack",
   botsReadSkillDraft: "bots.readSkillDraft",
   botsWriteSkillDraft: "bots.writeSkillDraft",
   botsDiscardSkillDraft: "bots.discardSkillDraft",
@@ -2975,6 +2984,36 @@ const WsBotsMergeSkillRpc = Rpc.make(WS_METHODS.botsMergeSkill, {
   error: BotRpcError,
 });
 
+const WsBotsGithubPreviewRpc = Rpc.make(WS_METHODS.botsGithubPreview, {
+  payload: SkillGithubPreviewInput,
+  success: SkillGithubPreview,
+  error: BotRpcError,
+});
+
+const WsBotsGithubInstallRpc = Rpc.make(WS_METHODS.botsGithubInstall, {
+  payload: SkillGithubInstallInput,
+  success: SkillSaveResult,
+  error: BotRpcError,
+});
+
+const WsBotsGithubUpdateRpc = Rpc.make(WS_METHODS.botsGithubUpdate, {
+  payload: SkillSyncStateInput,
+  success: Schema.NullOr(SkillGithubUpdate),
+  error: BotRpcError,
+});
+
+const WsBotsGithubUpdatePreviewRpc = Rpc.make(WS_METHODS.botsGithubUpdatePreview, {
+  payload: SkillSyncStateInput,
+  success: SkillGithubPreview,
+  error: BotRpcError,
+});
+
+const WsBotsGithubGoBackRpc = Rpc.make(WS_METHODS.botsGithubGoBack, {
+  payload: SkillSyncStateInput,
+  success: Schema.Void,
+  error: BotRpcError,
+});
+
 const WsBotsReadSkillDraftRpc = Rpc.make(WS_METHODS.botsReadSkillDraft, {
   payload: SkillDraftRef,
   success: SkillFiles,
@@ -3419,6 +3458,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSkillDraftsRpc,
   WsBotsStartSkillDraftRpc,
   WsBotsMergeSkillRpc,
+  WsBotsGithubPreviewRpc,
+  WsBotsGithubInstallRpc,
+  WsBotsGithubUpdateRpc,
+  WsBotsGithubUpdatePreviewRpc,
+  WsBotsGithubGoBackRpc,
   WsBotsReadSkillDraftRpc,
   WsBotsWriteSkillDraftRpc,
   WsBotsDiscardSkillDraftRpc,

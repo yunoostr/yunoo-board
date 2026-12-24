@@ -240,6 +240,34 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsStartSkillDraft,
       concurrency,
     }),
+    /** A public repository read in memory at one commit; nothing is written. */
+    githubPreview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:github-preview",
+      tag: WS_METHODS.botsGithubPreview,
+      concurrency,
+    }),
+    /** What was read, to the byte, given to the bots picked. */
+    githubInstall: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:github-install",
+      tag: WS_METHODS.botsGithubInstall,
+      concurrency,
+    }),
+    githubUpdatePreview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:github-update-preview",
+      tag: WS_METHODS.botsGithubUpdatePreview,
+      concurrency,
+    }),
+    githubGoBack: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:github-go-back",
+      tag: WS_METHODS.botsGithubGoBack,
+      concurrency,
+    }),
+    /** Where a skill came from on GitHub and whether its folder moved on, asked once a day. */
+    githubUpdate: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:github-update",
+      tag: WS_METHODS.botsGithubUpdate,
+      refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
+    }),
     /** A bot's draft that brings a skill's versions together; nothing else is written. */
     mergeSkill: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:merge-skill",

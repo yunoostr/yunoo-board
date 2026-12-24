@@ -8816,6 +8816,7 @@
   "d7715e5da50c6184": "Escrever um skill à mão",
   "17cbe8c6de5fa470": ["Escrever um skill para ", ["name"]],
   "db43b1ebcfe2909e": "Importar uma pasta",
+  "3479247b65fbf3ec": "Do GitHub",
   "98d0201859e56ec5": "Skills em andamento",
   "85dce58cc95211df": "Mostrar",
   "c317fa79a76d4963": "Origem",
@@ -8989,6 +8990,133 @@
   "6c23ca1cc3f54a4d": "Abrir as configurações",
   "a78369edda900217": "Salvar mesmo assim",
   "657414164445a742": "Reabrir o skill",
+  "e3f95c57e1a72eaa": "Cole o endereço de um repositório do GitHub, como owner/repo ou o link.",
+  "3ba4549ad3f80eb9": "Este repositório é privado ou não existe. O Yunoo só lê repositórios públicos.",
+  "fd1b15438e8a7918": "O GitHub limita a leitura sem conta. Tente de novo em uma hora.",
+  "8260adf78a900e97": [
+    "O GitHub limita a leitura sem conta. Tente de novo depois das ",
+    ["time"],
+    "."
+  ],
+  "1007118fc367d046": "Este repositório ou skill é grande demais para ler aqui.",
+  "ef8ff697ff1e5ecd": "Não há SKILL.md neste repositório ou pasta.",
+  "29305f9e28bf125a": [["file"], " é um link, que o Yunoo nunca segue. Nada foi instalado."],
+  "62f7df0be9ae0c04": [
+    ["file"],
+    " é um arquivo oculto, que um skill não pode conter. Nada foi instalado."
+  ],
+  "304aad28c4df772d": [["file"], " tem um nome que o Windows recusa. Nada foi instalado."],
+  "d4c5bf6fc395294b": [
+    ["file"],
+    " tem o mesmo nome de outro arquivo quando as letras são escritas do mesmo jeito. Nada foi instalado."
+  ],
+  "1269bfc6fa0b5260": [
+    ["file"],
+    " difere de outro arquivo só nas maiúsculas, o que no macOS e no Windows é um único arquivo. Nada foi instalado."
+  ],
+  "eae7b0587937f8ea": ["O nome de ", ["file"], " não é texto legível. Nada foi instalado."],
+  "3340a7b707d57e5b": [["file"], " sai da pasta do skill. Nada foi instalado."],
+  "89fa86f9dca6cbd4": "Não foi possível acessar o GitHub. Verifique a conexão e tente de novo.",
+  "b940766eb8a010a6": "Esta leitura é antiga demais. Leia o repositório de novo.",
+  "88cb0a602c35ad8e": "Já existe um skill com este nome na biblioteca.",
+  "a4ce80147269e9a7": "Este skill mudou aqui desde que você leu a atualização. Nada foi substituído.",
+  "484c97aef6b3e592": "A nova versão tem outro nome. Nada foi substituído.",
+  "d2f2efabecd9449e": "A cópia da versão anterior não existe mais. Nada foi alterado.",
+  "ff0900ab16c5305d": "O cabeçalho deste SKILL.md é longo demais para ler. Nada foi instalado.",
+  "c4de09a187612623": "Removido",
+  "b4691d49952dfc7d": ["O Yunoo não pode mostrar este arquivo: ", ["type"], ", ", ["size"]],
+  "d5bd66d8ec8f5a5b": ["Configurações que o Yunoo não conhece: ", ["names"]],
+  "79f4218516c508df": "Cabeçalho incomum",
+  "01126715964efa0e": "Contém caracteres ocultos",
+  "c4b25ec9f319c32d": "Letras que se passam por outras",
+  "8bfb4556ea4eb317": "Letras incomuns no código",
+  "ec723f1442301b2b": "Um script que o bot poderá executar",
+  "16031bdd52403fdd": "Comandos que o bot vai executar",
+  "0225c4d790ac3bb0": ["Menciona ", ["hosts"]],
+  "fe7da957cff212be": "As instruções",
+  "e56837afd39a7255": "Um arquivo que o bot vai ler",
+  "0475363ab0dea4b0": "Novo",
+  "f19e9319e14f738a": "Alterada",
+  "6b54d26f85a8c1dc": [
+    "Arquivos ocultos não copiados, dos quais o skill pode precisar: ",
+    ["files"]
+  ],
+  "009824aceee4f0e2": [
+    "Arquivos ocultos não copiados, dos quais o skill pode precisar: ",
+    ["files"],
+    " e mais ",
+    ["count"]
+  ],
+  "159f5c5e20239875": ["A nova versão de ", ["name"]],
+  "b5cc13abba65e8a5": [
+    "Esta versão se chama ",
+    ["name"],
+    ", não ",
+    ["old"],
+    ": o Yunoo não a coloca no lugar de ",
+    ["old2"],
+    "."
+  ],
+  "039c54578d852088": [
+    "Continuar lendo (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ")"
+  ],
+  "43183d639174802a": "Dá permissões ao bot",
+  "e6d35cfef85fd311": "Executa comandos sozinho",
+  "3413b68f5f79db92": "Leia cada arquivo: o Yunoo não consegue dizer se um skill é seguro.",
+  "7ce35dfd07546e03": [
+    "Copiado tal como está do commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Uma atualização do repositório não muda nada aqui sem você."
+  ],
+  "b654a7be32632e88": "Instalar um skill do GitHub",
+  "ec0aa7bb3ba9dd25": "Um repositório público. Você lê tudo o que ele contém antes de qualquer instalação.",
+  "5f3ec4550364feb5": "O endereço do repositório",
+  "dad3b4d20843c8da": "Este endereço pode indicar mais de um branch ou tag. Qual?",
+  "f332647ef8d906aa": "Este repositório contém vários skills. Qual?",
+  "c5c9da63fcdf713e": "Lendo…",
+  "93dde8e216816d66": "Ler",
+  "9ccfca4f69f3f715": [
+    "O repositório ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " mudou de dono ou foi substituído: o Yunoo não oferece mais atualizações dele."
+  ],
+  "5688fda3acbd5546": [
+    "Atualizado a partir do commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c2cf76caa2360339": "Voltar à versão anterior",
+  "2d68585b276cfd4d": [
+    "Há uma nova versão no GitHub, no commit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "3646be4f7d2d0d99": "Ver as alterações",
+  "00faf0f23984a18d": "O Yunoo guarda uma cópia dos arquivos antigos antes de substituí-los.",
+  "21d0ab2cb7685f9c": "Agora não",
+  "6b1da89bf7daab6e": "Atualizar",
   "cbc8c349c33c0b8b": "Mais",
   "bad8bbecdafdfe0a": "Categoria",
   "7c445a233928c822": "Compartilhar com todos os bots",
@@ -9089,8 +9217,11 @@
     ["date"],
     ". Já não é a que você manteve."
   ],
-  "f19e9319e14f738a": "Alterada",
   "e2bb3b43072f2845": "Ausente",
+  "198834377654b9f7": [
+    "O Yunoo não consegue ler a lista de backups deste skill: não muda nada aqui, e uma edição não é copiada para as outras pastas. A pasta: ",
+    ["folder"]
+  ],
   "998a98e7de7eaee2": ["Os backups deste skill ocupam ", ["size"], "."],
   "9bd0f12a5ed2ac69": ["Apagar as antigas (", ["size"], ")"],
   "99aee700a805bcc9": [
@@ -9099,6 +9230,10 @@
     " no total: as cópias que o Yunoo fez de cada pasta antes de substituí-la, com qualquer mudança feita à mão antes. Não será possível recuperá-los."
   ],
   "6b1564fc1e25cc72": [["count"], " arquivos substituídos."],
+  "970b49221c3336da": [
+    "A proposta fica até que todas as pastas a tenham. Não foi possível escrever: ",
+    ["paths"]
+  ],
   "e12c5ff9f97bcfea": "O Git acompanha este arquivo no projeto. Substituir mesmo assim.",
   "420661670bfaff51": "O Yunoo guarda uma cópia dos arquivos antigos. Você pode voltar atrás pela página do skill.",
   "2d6ec1dec77bd190": "Ler de novo",
@@ -10286,7 +10421,6 @@
   "f857fb59247dda45": "Mover esta conversa para outra máquina?",
   "1ad453f8658db1fe": "Ela se move com a conversa e o código, incluindo alterações sem commit. Esta cópia passa a ser somente leitura.",
   "6b2743e5e1d65c18": "Somente quem pode executar agentes nesta máquina pode mover a conversa ou recusar.",
-  "21d0ab2cb7685f9c": "Agora não",
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular e mover",
   "7a8be2a02eeeb420": ["Pré-visualização expandida de ", ["title"]],

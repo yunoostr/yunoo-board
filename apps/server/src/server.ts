@@ -146,6 +146,7 @@ import * as PushNotifier from "./push/PushNotifier.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
+import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -718,6 +719,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(IssueWork.layer),
     Layer.provideMerge(BotMainThread.layer),
     Layer.provideMerge(SkillDrafts.layer),
+    Layer.provideMerge(SkillGithub.layer),
     Layer.provideMerge(SkillSync.layer.pipe(Layer.provide(GitVcsDriver.layer))),
     Layer.provideMerge(YunooIssues.layer),
     Layer.provideMerge(
