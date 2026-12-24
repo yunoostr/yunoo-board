@@ -512,7 +512,14 @@ export const make = Effect.gen(function* () {
             args,
             env,
           });
-      if (bot !== undefined) return { command: bot.command, args: bot.args, unit: bot.unit, shell };
+      if (bot !== undefined)
+        return {
+          command: bot.command,
+          args: bot.args,
+          unit: bot.unit,
+          shell,
+          bot: { env: bot.env },
+        };
       if (resolved === null) return { command, args };
       const scope = yield* systemd;
       if (scope === undefined) return agentScopeCommand({ command: resolved, args, shell });

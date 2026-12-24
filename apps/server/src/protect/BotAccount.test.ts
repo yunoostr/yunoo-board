@@ -93,15 +93,27 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
         },
       })!;
       assert.strictEqual(launch.command, "sudo");
-      assert.deepStrictEqual(launch.args.slice(0, 5), [
+      // sudo keeps the descriptor the values come on, and passes no variable itself.
+      assert.deepStrictEqual(launch.args.slice(0, 7), [
         "-n",
         "-H",
+        "-C",
+        "6",
         "-u",
         "yunoo-bots",
-        "--preserve-env=CLAUDE_CODE_TASK_LIST_ID,LANG",
+        "--",
       ]);
       assert.notInclude(launch.args.join(" "), "secret-value");
-      assert.deepStrictEqual(launch.args.slice(-2), ["/usr/local/bin/claude", "--print"]);
+      assert.deepStrictEqual(launch.env, {
+        CLAUDE_CODE_TASK_LIST_ID: "secret-value",
+        LANG: "fr_FR.UTF-8",
+      });
+      // The launch script keeps those names alone, then starts the agent.
+      assert.deepStrictEqual(launch.args.slice(-3), [
+        "CLAUDE_CODE_TASK_LIST_ID LANG",
+        "/usr/local/bin/claude",
+        "--print",
+      ]);
       assert.match(launch.unit, /^yunoo-bot-[0-9a-f]{12}-claude-[0-9a-f]{8}\.scope$/);
       assert.isTrue(launch.args.includes(launch.unit));
       // A terminal in the same thread stays the owner's.
@@ -122,6 +134,31 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
       assert.isFalse(yield* account.stop(launch.unit));
     }).pipe(Effect.provide(layer(true))),
   );
+
+  it("moves settings and MCP configuration off a bot's command line", () => {
+    const moved = BotAccount.valuesAsFiles([
+      "--settings",
+      '{"env":{"API_KEY":"secret-value"}}',
+      "--mcp-config",
+      "/home/anna/mcp.json",
+      "--resume",
+      "id",
+    ]);
+    assert.deepStrictEqual(moved.args, [
+      "--settings",
+      "@yunoo-bot-file-1",
+      "--mcp-config",
+      "/home/anna/mcp.json",
+      "--resume",
+      "id",
+    ]);
+    assert.deepStrictEqual(moved.files, ['{"env":{"API_KEY":"secret-value"}}']);
+    // Quoted for the launch script, which reads it from its input descriptor.
+    assert.strictEqual(
+      BotAccount.botInput({ NOTE: "it's" }, moved.files),
+      `yunoo_env_NOTE='it'\\''s'\nyunoo_file_1='{"env":{"API_KEY":"secret-value"}}'\n`,
+    );
+  });
 
   it.effect("fails a bot's task rather than run it as the owner", () =>
     Effect.gen(function* () {

@@ -14,13 +14,19 @@ import * as CliError from "effect/cli/CliError";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { agentsToCheck, blockedFor } from "../protect/agentAccess.ts";
-import { decodeProtectState, PROTECT_FILE, protectStateJson } from "../protect/BotAccount.ts";
+import {
+  botsAccountExists,
+  decodeProtectState,
+  PROTECT_FILE,
+  protectStateJson,
+} from "../protect/BotAccount.ts";
 import { BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 
 const userError = (userMessage: string) =>
   new CliError.UserError({ cause: userMessage, userMessage });
 
+const isUserError = Schema.is(CliError.UserError);
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
 const isList = (value: Schema.Json): value is Schema.JsonArray => Array.isArray(value);
 /** Every `binaryPath` set in the settings: the agents Providers start. */
@@ -50,7 +56,7 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
     }
     const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
     const env = yield* HostProcess.Environment;
-    return { owner: me.username, stateDir: config.stateDir, env, root: false, uid: me.uid };
+    return { owner: me.username, stateDir: config.stateDir, env, root: false };
   }
   // An administrator acts for the account Yunoo runs under, such as `yunoo` on a server.
   if (Option.isNone(flags.user)) {
@@ -81,7 +87,56 @@ const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
     stateDir: path.join(baseDir, "userdata"),
     env: { PATH },
     root: true,
-    uid: Number(fields[2]),
+  };
+});
+
+type Target = Effect.Success<ReturnType<typeof resolveTarget>>;
+
+/**
+ * The owner's files, read and written as the owner: as root, through runuser, so a link in the
+ * owner's folder can't send root to another file.
+ */
+const ownerFiles = Effect.fn("cli.protect.ownerFiles")(function* (target: Target) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const runner = yield* ProcessRunner.make();
+  const asOwner = (script: string, args: ReadonlyArray<string>, stdin?: string) =>
+    runner
+      .run({
+        command: "runuser",
+        args: ["-u", target.owner, "--", "/bin/sh", "-c", script, "yunoo-protect", ...args],
+        timeout: "20 seconds",
+        ...(stdin === undefined ? {} : { stdin }),
+      })
+      .pipe(
+        Effect.flatMap((result) =>
+          result.code === 0
+            ? Effect.succeed(result.stdout)
+            : Effect.fail(userError(result.stderr.trim() || `Could not change ${args[0]}.`)),
+        ),
+        Effect.mapError((error) => (isUserError(error) ? error : userError(error.message))),
+      );
+  const asSelf = <A, E extends { readonly message: string }>(effect: Effect.Effect<A, E>) =>
+    effect.pipe(Effect.mapError((error) => userError(error.message)));
+  return {
+    read: (file: string) =>
+      target.root
+        ? asOwner('cat -- "$1"', [file]).pipe(Effect.option)
+        : fs.readFileString(file).pipe(Effect.option),
+    write: (file: string, text: string) =>
+      target.root
+        ? asOwner('mkdir -p -- "$1" && cat >"$2"', [path.dirname(file), file], text).pipe(
+            Effect.asVoid,
+          )
+        : asSelf(
+            fs
+              .makeDirectory(path.dirname(file), { recursive: true })
+              .pipe(Effect.andThen(fs.writeFileString(file, text))),
+          ),
+    remove: (file: string) =>
+      target.root
+        ? asOwner('rm -f -- "$1"', [file]).pipe(Effect.asVoid)
+        : asSelf(fs.remove(file, { force: true })),
   };
 });
 
@@ -90,9 +145,18 @@ const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   root: boolean,
   action: "on" | "off",
   owner: string,
+  erase = false,
 ) {
   const runner = yield* ProcessRunner.make();
-  const script = ["/bin/sh", "-c", ROOT_SCRIPT, "yunoo-protect", action, owner];
+  const script = [
+    "/bin/sh",
+    "-c",
+    ROOT_SCRIPT,
+    "yunoo-protect",
+    action,
+    owner,
+    ...(erase ? ["delete"] : []),
+  ];
   const result = yield* runner
     .run({
       command: root ? script[0]! : "sudo",
@@ -121,10 +185,14 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
       const state = yield* fs
         .readFileString(path.join(config.stateDir, PROTECT_FILE))
         .pipe(Effect.flatMap(decodeProtectState), Effect.option);
-      if (Option.isNone(state)) {
-        return yield* Console.log("Protection is off: bots run under your account.");
-      }
       const runner = yield* ProcessRunner.make();
+      if (Option.isNone(state)) {
+        return yield* Console.log(
+          (yield* botsAccountExists(runner))
+            ? `Protection is off for this Yunoo: bots run under your account. The account ${BOTS_ACCOUNT} exists on this machine, for another account or an earlier activation.`
+            : "Protection is off: bots run under your account.",
+        );
+      }
       const check = yield* runner
         .run({
           command: "sudo",
@@ -152,6 +220,11 @@ export const protectCommand = Command.make("protect", {
   ...projectLocationFlags,
   off: Flag.Boolean("off").pipe(
     Flag.withDescription("Run bots under your account again, and remove theirs."),
+    Flag.withDefault(false),
+  ),
+  delete: Flag.Boolean("delete").pipe(
+    Flag.withDescription(`With --off, also erase the bots' files in ${BOTS_HOME}.`),
+    Flag.withDefault(false),
   ),
   user: Flag.String("user").pipe(
     Flag.withDescription("As an administrator, the account Yunoo runs under."),
@@ -164,26 +237,38 @@ export const protectCommand = Command.make("protect", {
   Command.unlisted,
   Command.withHandler(
     Effect.fn("cli.protect")(function* (flags) {
-      const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       if ((yield* HostProcess.Platform) !== "linux") {
         return yield* userError("Protection runs on Linux only for now.");
       }
       const target = yield* resolveTarget(flags);
+      const files = yield* ownerFiles(target);
       const stateFile = path.join(target.stateDir, PROTECT_FILE);
+      if (flags.delete && !flags.off) {
+        return yield* userError("--delete goes with --off: yunoo protect --off --delete.");
+      }
       if (flags.off) {
         // The server stops sending bots to the account before the account goes.
-        yield* fs.remove(stateFile, { force: true });
-        yield* runAsRoot(target.root, "off", target.owner);
+        yield* files.remove(stateFile);
+        yield* runAsRoot(target.root, "off", target.owner, flags.delete);
         return yield* Console.log(
-          `Protection is off: bots run under ${target.owner} again. The files of their account stay in ${BOTS_HOME}.`,
+          [
+            `Protection is off: bots run under ${target.owner} again.`,
+            flags.delete
+              ? `Their account and its files in ${BOTS_HOME} are gone.`
+              : `Their account is signed out of Claude Code, Codex and GitHub. Its other files stay in ${BOTS_HOME}; \`yunoo protect --off --delete\` erases them.`,
+          ].join("\n"),
         );
       }
 
       // Nothing changes unless the bots' account can start the agents.
-      const settings = yield* fs
-        .readFileString(path.join(target.stateDir, "settings.json"))
-        .pipe(Effect.flatMap(decodeJson), Effect.option);
+      const settings = yield* files
+        .read(path.join(target.stateDir, "settings.json"))
+        .pipe(
+          Effect.flatMap((text) =>
+            Option.isSome(text) ? decodeJson(text.value).pipe(Effect.option) : Effect.succeedNone,
+          ),
+        );
       const agents = yield* agentsToCheck(
         target.env,
         Option.isSome(settings) ? binaryPaths(settings.value) : [],
@@ -220,9 +305,7 @@ export const protectCommand = Command.make("protect", {
         systemd: /systemd=yes/.test(out),
         since: DateTime.formatIso(yield* DateTime.now),
       };
-      yield* fs.makeDirectory(target.stateDir, { recursive: true });
-      yield* fs.writeFileString(stateFile, protectStateJson(state));
-      if (target.root) yield* fs.chown(stateFile, target.uid, target.uid);
+      yield* files.write(stateFile, protectStateJson(state));
       yield* Console.log(
         `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
       );

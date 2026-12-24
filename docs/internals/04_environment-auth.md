@@ -197,26 +197,35 @@ The command that turns it on and off is hidden until the bots' sign-in and the s
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
-  systemd a manager for the account. Each step is noted and undone in reverse when a later one
-  fails. An administrator can do it for the account Yunoo runs under (`--user`). It changes
-  nothing unless the bots' account can reach Claude Code and Codex, interpreters included. The
-  scripts it runs ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each
-  launch, so an update of Yunoo never asks again. `protect.json` in the state folder says it is on.
+  systemd a manager for the account. A failed step undoes only what this run made, so a
+  protection already on stays as it was; two activations at once don't overlap, and a second
+  owner on the same machine is refused. An administrator can do it for the account Yunoo runs
+  under (`--user`); the owner's own files are then read and written as the owner, never as
+  root. It changes nothing unless the bots' account can reach Claude Code and Codex,
+  interpreters included. The scripts it runs
+  ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
+  of Yunoo never asks again. `protect.json` in the state folder says it is on.
 - **Launching** ([`BotAccount.ts`](../../apps/server/src/protect/BotAccount.ts)): before a bot's
   provider session opens, the server checks that sudo lets it act as the bots' account, and
   fails the task with its reason otherwise; a bot's thread never falls back to the owner's
-  account, even when its bot can't be read. Claude Code and Codex start through sudo with the
-  variables Yunoo set for them, by name, plus locale and terminal ones; the rest of the owner's
-  environment stays the owner's. Other providers, and terminals or the browser of a bot's
-  thread, are not moved: a bot's thread on another provider fails while protection is on.
+  account, in either adapter. The agent starts in a session of its own, without a terminal, and
+  with an empty environment plus the variables Yunoo set for it and locale and terminal ones.
+  No value travels on a command line or through sudo, which writes down both: the values come on
+  descriptor 5, and inline `--settings` and `--mcp-config` become files only the bots' account
+  reads, deleted with the run. MCP configuration already goes over stdin (Claude) or JSON-RPC
+  (Codex). Other providers, and terminals or the browser of a bot's thread, are not moved: a
+  bot's thread on another provider fails while protection is on.
 - **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
   everything in it, children that left the process group included. Without systemd, a stop kills
   the processes that carry the run's name in their environment: a process that clears its
   environment survives until protection is turned off, which stops every process of the account.
-  At startup the server stops what its previous run left under the account.
-- **Turning it off** stops every process of the account, then removes the rule, the account and
-  its group. The account's files stay in `/var/lib/yunoo-bots` and come back with the next
-  activation.
+  At startup the server stops what its previous run left under the account; it owns its state
+  folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
+  server's protection is off, the log and `yunoo protect status` say so.
+- **Turning it off** stops every process of the account, signs it out of Claude Code, Codex and
+  GitHub (as the account, so its links lead nowhere else), then removes the rule, the account and
+  its group. Its other files stay in `/var/lib/yunoo-bots` and come back with the next
+  activation; `yunoo protect --off --delete` erases them.
 
 [`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
 containers, with and without systemd, in its own CI workflow.

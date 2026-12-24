@@ -6,13 +6,21 @@ pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 count() { pgrep -u yunoo-bots sleep 2>/dev/null | wc -l | tr -d ' '; }
+secret=FAKE-SECRET-7f3a91
 
+# The mounted folder may be readable by root only: the owner reads the scripts from a copy, as the
+# server hands them over in its arguments rather than from a file.
+mkdir -p /opt/trial && cp /work/root.sh /work/launch.sh /work/stop.sh /opt/trial/
+chmod 755 /opt/trial && chmod 644 /opt/trial/*
 id owner >/dev/null 2>&1 || useradd -m -s /bin/sh owner
+id other >/dev/null 2>&1 || useradd -m -s /bin/sh other
 chmod 750 /home/owner
 echo private >/home/owner/private.txt && chmod 600 /home/owner/private.txt
 mkdir -p /home/owner/.yunoo/userdata && echo key >/home/owner/.yunoo/userdata/secret
 chmod 700 /home/owner/.yunoo/userdata && chown -R owner:owner /home/owner
 cp /work/agent.sh /usr/local/bin/agent.sh && chmod 755 /usr/local/bin/agent.sh
+# What sudo writes down for each command, to look for the secret in.
+echo 'Defaults logfile=/var/log/sudo.log' >/etc/sudoers.d/trial-log && chmod 440 /etc/sudoers.d/trial-log
 
 if [ "$mode" = plain ]; then
   # A step that fails halfway: every earlier step is undone.
@@ -33,50 +41,102 @@ check "systemd detected as $mode" "[ \"$out\" = systemd=$([ $mode = systemd ] &&
 check "account has no login shell" "getent passwd yunoo-bots | grep -q nologin"
 check "sudo rule lets owner run as bots only" "grep -qx 'owner ALL=(yunoo-bots) NOPASSWD: ALL' /etc/sudoers.d/yunoo-protect"
 check "owner still can't become root" "! su owner -s /bin/sh -c 'sudo -n true' 2>/dev/null"
+check "on again changes nothing" "sh /work/root.sh on owner >/dev/null"
+sh /work/root.sh on other >/tmp/other.out 2>&1
+check "a second owner is refused" "[ $? -ne 0 ] && grep -q 'on for owner' /tmp/other.out"
+check "the first owner keeps the rule" "grep -q '^owner ' /etc/sudoers.d/yunoo-protect"
+flock /run/yunoo-protect.lock sleep 4 &
+sleep 1
+sh /work/root.sh on owner >/tmp/lock.out 2>&1
+check "two activations at once: the second waits its turn" "[ $? -ne 0 ] && grep -q 'from another command' /tmp/lock.out"
+wait
 
+# What the server writes on the launch's descriptor 5: the variables' values, then the files'.
+printf "yunoo_env_FOO='bar'\nyunoo_file_1='%s'\n" "$secret" >/tmp/input && chown owner /tmp/input && chmod 600 /tmp/input
+# $1 the run, $2 how the owner starts it (a command before sudo, or nothing).
 launch() {
-  su owner -s /bin/sh -c "cd /tmp && FOO=bar TOKEN=leak sudo -n -H -u yunoo-bots --preserve-env=FOO -- /bin/sh -c \"\$(cat /work/launch.sh)\" yunoo-bot $1 $mode /usr/bin:/bin /usr/local/bin/agent.sh >/tmp/launch.out 2>&1 &"
+  rm -f /tmp/agent-*
+  su owner -s /bin/sh -c "cd /tmp && FOO=owner TOKEN=leak DISPLAY=:0 XAUTHORITY=/home/owner/.Xauthority KRB5CCNAME=FILE:/tmp/krb $2 sudo -n -H -C 6 -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/launch.sh)\" yunoo-bot $1 $mode /usr/bin:/bin FOO /usr/local/bin/agent.sh @yunoo-bot-file-1 5</tmp/input >/tmp/launch.out 2>&1 &"
   sleep 3
 }
-launch yunoo-bot-abc-claude-11111111.scope
+stop() {
+  su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/stop.sh)\" yunoo-bot $1 $mode"
+  sleep 1
+}
+launch yunoo-bot-abc-claude-11111111.scope setsid
 check "agent runs as yunoo-bots" "[ \"$(cat /tmp/agent-user)\" = yunoo-bots ]"
-check "chosen variable passes" "[ \"$(cat /tmp/agent-foo)\" = bar ]"
-check "other variable does not" "[ \"$(cat /tmp/agent-token)\" = unset ]"
+check "chosen variable passes with the server's value" "[ \"$(cat /tmp/agent-foo)\" = bar ]"
+names=$(grep -vxE 'PWD|OLDPWD|SHLVL|_|XDG_RUNTIME_DIR|INVOCATION_ID' /tmp/agent-env | tr '\n' ' ')
+check "agent gets the chosen variables alone" "[ \"$names\" = 'FOO HOME LOGNAME PATH SHELL USER YUNOO_BOT_RUN ' ]"
+check "agent has no terminal" "[ \"$(cat /tmp/agent-tty)\" = '?' ]"
 check "umask 002" "[ \"$(cat /tmp/agent-umask)\" = 0002 ]"
+check "secret value reaches the agent as a file" "[ \"$(cat /tmp/agent-file)\" = $secret ]"
+check "that file is the bots' account's alone" "[ \"$(cat /tmp/agent-file-mode)\" = 'yunoo-bots 600' ]"
+check "secret is on no command line" "! ps -eo args= | grep -v grep | grep -q $secret"
+check "secret is not in sudo's log" "grep -q yunoo-bots /var/log/sudo.log && ! grep -q $secret /var/log/sudo.log"
 check "agent can't read owner's file" "[ \"$(cat /tmp/agent-private)\" = denied ]"
 check "agent can't read Yunoo's secrets" "[ \"$(cat /tmp/agent-secret)\" = denied ]"
 check "agent can't use sudo" "[ \"$(cat /tmp/agent-sudo)\" = denied ]"
 check "agent and its detached child run" "[ \$(count) -eq 2 ]"
 pid=$(pgrep -u yunoo-bots -f 'sleep 301')
 check "owner can't kill a bot's process" "! su owner -s /bin/sh -c 'kill $pid' 2>/dev/null"
-su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /work/stop.sh)\" yunoo-bot yunoo-bot-abc-claude-11111111.scope $mode"
-sleep 1
+file=$(cat /tmp/agent-arg)
+stop yunoo-bot-abc-claude-11111111.scope
 check "stop kills the agent and its detached child" "[ \$(count) -eq 0 ]"
+check "stop deletes the run's files" "[ ! -e \"$file\" ]"
 
-launch yunoo-bot-abc-codex-22222222.scope
-launch yunoo-bot-abc-claude-33333333.scope
-launch yunoo-bot-xyz-claude-44444444.scope
-su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /work/stop.sh)\" yunoo-bot yunoo-bot-abc- $mode"
-sleep 1
+# From a real terminal: an agent never starts holding the owner's terminal.
+rm -f /tmp/agent-*
+as_owner="setpriv --reuid owner --regid owner --init-groups"
+timeout 20 script -qec "$as_owner sh -c 'cd /tmp && sudo -n -H -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/launch.sh)\" yunoo-bot yunoo-bot-abc-claude-66666666.scope $mode /usr/bin:/bin \"\" /usr/local/bin/agent.sh x'" /dev/null >/tmp/tty.out 2>&1
+check "from a terminal, the launch refuses to start the agent" "grep -q \"can't start with a terminal\" /tmp/tty.out && [ ! -e /tmp/agent-user ]"
+timeout 20 script -qec "$as_owner sh -c 'cd /tmp && setsid sudo -n -H -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/launch.sh)\" yunoo-bot yunoo-bot-abc-claude-77777777.scope $mode /usr/bin:/bin \"\" /usr/local/bin/agent.sh x >/dev/null 2>&1 &'; sleep 3" /dev/null >/dev/null 2>&1
+check "from a terminal in a new session, the agent runs without it" "[ \"$(cat /tmp/agent-tty 2>/dev/null)\" = '?' ]"
+stop yunoo-bot-abc-claude-77777777.scope
+
+launch yunoo-bot-abc-codex-22222222.scope setsid
+launch yunoo-bot-abc-claude-33333333.scope setsid
+launch yunoo-bot-xyz-claude-44444444.scope setsid
+stop yunoo-bot-abc-
 check "a server's start stops only its own runs" "[ \$(count) -eq 2 ]"
 
 if [ "$mode" = systemd ]; then
   # In a systemd scope, a child that leaves the run's process group and environment stops too.
   printf '#!/bin/sh\n(setsid env -i sleep 302 &)\nexec sleep 303\n' >/usr/local/bin/agent2.sh
   chmod 755 /usr/local/bin/agent2.sh
-  su owner -s /bin/sh -c "cd /tmp && sudo -n -H -u yunoo-bots -- /bin/sh -c \"\$(cat /work/launch.sh)\" yunoo-bot yunoo-bot-abc-claude-55555555.scope systemd /usr/bin:/bin /usr/local/bin/agent2.sh >/dev/null 2>&1 &"
+  su owner -s /bin/sh -c "cd /tmp && setsid sudo -n -H -u yunoo-bots -- /bin/sh -c \"\$(cat /opt/trial/launch.sh)\" yunoo-bot yunoo-bot-abc-claude-55555555.scope systemd /usr/bin:/bin '' /usr/local/bin/agent2.sh >/dev/null 2>&1 &"
   sleep 3
-  su owner -s /bin/sh -c "sudo -n -u yunoo-bots -- /bin/sh -c \"\$(cat /work/stop.sh)\" yunoo-bot yunoo-bot-abc-claude-55555555.scope systemd"
-  sleep 1
+  stop yunoo-bot-abc-claude-55555555.scope
   check "stop empties the run's systemd scope" "! pgrep -u yunoo-bots -f 'sleep 30[23]' >/dev/null"
 fi
 
-su yunoo-bots -s /bin/sh -c 'echo kept >/var/lib/yunoo-bots/keep'
+if [ "$mode" = plain ]; then
+  # A reactivation that fails leaves the protection already on as it was.
+  mkdir -p /run/systemd/system
+  printf '#!/bin/sh\nexit 1\n' >/usr/local/bin/loginctl && chmod +x /usr/local/bin/loginctl
+  sh /work/root.sh on owner >/dev/null 2>&1
+  check "a failed reactivation exits non-zero" "[ $? -ne 0 ]"
+  check "a failed reactivation keeps the account and its rule" "id yunoo-bots >/dev/null 2>&1 && [ -e /etc/sudoers.d/yunoo-protect ]"
+  check "a failed reactivation keeps the owner's access" "su owner -s /bin/sh -c 'sudo -n -u yunoo-bots true'"
+  rm -f /usr/local/bin/loginctl && rmdir /run/systemd/system
+fi
+
+# Off: every process of the account stops, its connections go, its other files stay.
+running=$(pgrep -u yunoo-bots | tr '\n' ' ')
+home=/var/lib/yunoo-bots
+su yunoo-bots -s /bin/sh -c "echo kept >$home/keep && mkdir -p $home/.claude $home/.codex && echo t >$home/.claude/.credentials.json && echo t >$home/.codex/auth.json && echo t >$home/.git-credentials"
+# A link the account made must not lead the deletion to another file.
+mkdir -p /etc/trial-gh/gh && echo root >/etc/trial-gh/gh/hosts.yml
+su yunoo-bots -s /bin/sh -c "ln -s /etc/trial-gh $home/.config"
 sh /work/root.sh off owner
 check "off removes the account" "! id yunoo-bots >/dev/null 2>&1"
-check "off stops every bot process" "[ -z \"$(pgrep -u 999 2>/dev/null; ps -eo user= | grep -c yunoo-bots | grep -v '^0$')\" ]"
+check "off had bot processes to stop" "[ -n \"$running\" ]"
+check "off stops every bot process" "! for p in $running; do kill -0 \$p 2>/dev/null && exit 0; done"
 check "off removes the sudo rule" "[ ! -e /etc/sudoers.d/yunoo-protect ]"
-check "off keeps the account's files" "[ -e /var/lib/yunoo-bots/keep ]"
+check "off signs the account out" "[ ! -e $home/.claude/.credentials.json ] && [ ! -e $home/.codex/auth.json ] && [ ! -e $home/.git-credentials ]"
+check "off deletes nothing through the account's links" "[ -e /etc/trial-gh/gh/hosts.yml ]"
+check "off keeps the account's other files" "[ -e $home/keep ]"
 sh /work/root.sh on owner >/dev/null
-check "on again gives the files back" "[ \"$(stat -c %U /var/lib/yunoo-bots/keep)\" = yunoo-bots ]"
-sh /work/root.sh off owner
+check "on again gives the files back" "[ \"$(stat -c %U $home/keep)\" = yunoo-bots ]"
+sh /work/root.sh off owner delete
+check "off with delete erases the account's files" "[ ! -e $home ]"

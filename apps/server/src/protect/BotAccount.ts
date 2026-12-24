@@ -12,7 +12,14 @@ import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { BOT_LAUNCH_SCRIPT, BOT_STOP_SCRIPT } from "./scripts.ts";
+import {
+  BOT_FILE_ARG,
+  BOT_FILE_SLOTS,
+  BOT_INPUT_FD,
+  BOT_LAUNCH_SCRIPT,
+  BOT_STOP_SCRIPT,
+  BOTS_ACCOUNT,
+} from "./scripts.ts";
 
 /** In the server's state folder: present while protection is on. */
 export const PROTECT_FILE = "protect.json";
@@ -56,6 +63,8 @@ export interface BotLaunch {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly unit: string;
+  /** The variables the agent gets, whose values go on BOT_INPUT_FD (see botInput). */
+  readonly env: Readonly<Record<string, string>>;
 }
 
 export class BotAccount extends Context.Service<
@@ -89,7 +98,45 @@ export class BotAccount extends Context.Service<
 >()("yunoo/protect/BotAccount") {}
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+// Flags whose value Claude Code also reads from a file: the value can hold the user's secrets.
+const FILE_FLAGS = new Set(["--settings", "--mcp-config"]);
+
+/**
+ * A bot's agent arguments with the inline values of FILE_FLAGS taken out, for files only the
+ * bots' account reads: a command line shows to every account and goes to sudo's log.
+ */
+export const valuesAsFiles = (args: ReadonlyArray<string>) => {
+  const files: Array<string> = [];
+  const out = args.map((arg, index) => {
+    const flag = args[index - 1];
+    const inline = arg.trimStart().startsWith("{");
+    if (flag === undefined || !FILE_FLAGS.has(flag) || !inline) return arg;
+    if (files.length >= BOT_FILE_SLOTS) return arg;
+    files.push(arg);
+    return `${BOT_FILE_ARG}${files.length}`;
+  });
+  return { args: out, files };
+};
+
+const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+/** What the spawn writes on BOT_INPUT_FD for the launch script: the variables, then the files. */
+export const botInput = (
+  env: Readonly<Record<string, string>>,
+  files: ReadonlyArray<string> = [],
+) =>
+  [
+    ...Object.entries(env).map(([name, value]) => `yunoo_env_${name}=${shellQuote(value)}`),
+    ...files.map((value, index) => `yunoo_file_${index + 1}=${shellQuote(value)}`),
+    "",
+  ].join("\n");
 const PASSED_AS_IS = new Set(["LANG", "LANGUAGE", "TERM", "COLORTERM", "TZ", "NO_COLOR"]);
+
+/** Whether the machine has the bots' account, whichever server it was made for. */
+export const botsAccountExists = (runner: ProcessRunner.ProcessRunner["Service"]) =>
+  runner.run({ command: "id", args: ["-u", BOTS_ACCOUNT], timeout: "10 seconds" }).pipe(
+    Effect.map((result) => result.code === 0),
+    Effect.orElseSucceed(() => false),
+  );
 
 export const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -139,8 +186,15 @@ export const make = Effect.gen(function* () {
       .pipe(Effect.option);
 
   // A server that stopped without its runs leaves them to the next one, which kills them first.
+  // Only this server holds its state folder (ServerOwnership), so the runs it names are its own.
   if (platform === "linux") {
     const state = yield* readState.pipe(Effect.orElseSucceed(() => Option.none()));
+    if (Option.isNone(state) && (yield* botsAccountExists(runner))) {
+      yield* Effect.logWarning(
+        `The account ${BOTS_ACCOUNT} exists, but protection is off for this server: its bots run as you. Run \`yunoo protect status\`.`,
+        { stateDir },
+      );
+    }
     if (Option.isSome(state)) {
       yield* asAccount(state.value, BOT_STOP_SCRIPT, [
         prefix,
@@ -202,24 +256,28 @@ export const make = Effect.gen(function* () {
       runs.set(unit, state);
       runByThread.set(threadId, unit);
       const source = env ?? hostEnvironment;
-      // By name, so values never show in arguments: the variables Yunoo set or changed for the
-      // agent, and locale and terminal ones. The rest of the environment stays the owner's.
-      const names = Object.keys(env ?? {}).filter(
-        (name) =>
+      // The variables Yunoo set or changed for the agent, and locale and terminal ones; their
+      // values go on a descriptor, never in arguments. The agent gets nothing else.
+      const chosen = Object.fromEntries(
+        Object.entries(env ?? {}).flatMap(([name, value]) =>
+          value !== undefined &&
           ENV_NAME.test(name) &&
           !KEPT_FROM_BOTS_ACCOUNT.has(name) &&
-          (PASSED_AS_IS.has(name) ||
-            name.startsWith("LC_") ||
-            env?.[name] !== hostEnvironment[name]),
+          (PASSED_AS_IS.has(name) || name.startsWith("LC_") || value !== hostEnvironment[name])
+            ? [[name, value]]
+            : [],
+        ),
       );
+      const names = Object.keys(chosen);
       return {
         command: "sudo",
         args: [
           "-n",
           "-H",
+          "-C",
+          String(BOT_INPUT_FD + 1),
           "-u",
           state.account,
-          ...(names.length === 0 ? [] : [`--preserve-env=${names.join(",")}`]),
           "--",
           "/bin/sh",
           "-c",
@@ -228,10 +286,12 @@ export const make = Effect.gen(function* () {
           unit,
           state.systemd ? "systemd" : "plain",
           source.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+          names.join(" "),
           command,
           ...args,
         ],
         unit,
+        env: chosen,
       };
     },
     stop,
