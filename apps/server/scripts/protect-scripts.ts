@@ -6,7 +6,13 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { BOT_LAUNCH_SCRIPT, BOT_STOP_SCRIPT, ROOT_SCRIPT } from "../src/protect/scripts.ts";
+import {
+  BOT_COPY_SCRIPT,
+  BOT_LAUNCH_SCRIPT,
+  BOT_STOP_SCRIPT,
+  BOT_WORKTREE_SCRIPT,
+  ROOT_SCRIPT,
+} from "../src/protect/scripts.ts";
 
 const out = process.argv[2];
 if (out === undefined) throw new Error("Usage: node protect-scripts.ts <folder>");
@@ -14,3 +20,5 @@ NodeFS.mkdirSync(out, { recursive: true });
 NodeFS.writeFileSync(NodePath.join(out, "root.sh"), ROOT_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "launch.sh"), BOT_LAUNCH_SCRIPT);
 NodeFS.writeFileSync(NodePath.join(out, "stop.sh"), BOT_STOP_SCRIPT);
+NodeFS.writeFileSync(NodePath.join(out, "copy.sh"), BOT_COPY_SCRIPT);
+NodeFS.writeFileSync(NodePath.join(out, "worktree.sh"), BOT_WORKTREE_SCRIPT);

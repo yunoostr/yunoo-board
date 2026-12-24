@@ -46,7 +46,7 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   yunoo_thread_launch: git,
   yunoo_thread_list: listing,
   yunoo_thread_search: listing,
-  yunoo_thread_read: threadArgs,
+  yunoo_thread_read: { threads: ["threadId"], own: ["itemId"] },
   yunoo_thread_wait: { threads: ["threadId"], own: ["runId"] },
   yunoo_submit_output: "allowed",
   yunoo_thread_send: threadArgs,
@@ -56,7 +56,7 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   yunoo_thread_organize: { threads: ["threadId", "threadIds"] },
   yunoo_thread_group: { threads: ["threadId", "threadIds"] },
   yunoo_queue: { threads: ["threadId"], own: ["queuedRunId", "beforeRunId", "targetRunId"] },
-  yunoo_pending_request: threadArgs,
+  yunoo_pending_request: { threads: ["threadId"], own: ["requestId"] },
   yunoo_thread_send_attachments: threadArgs,
   yunoo_thread_configure: ownerThread,
   yunoo_thread_transfer: ownerThread,
@@ -98,7 +98,8 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   html_render: "allowed",
   // Files the bot sends: it uploads them itself.
   yunoo_attachment_prepare_upload: "allowed",
-  yunoo_attachment_discard: "allowed",
+  // Its handler discards only an upload the caller prepared.
+  yunoo_attachment_discard: { own: ["attachmentId"] },
   send_to_user: "allowed",
   remember: "allowed",
   // Settings.
@@ -134,7 +135,7 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   unwatch_pull_request: threadArgs,
   write_pull_request_guides: "allowed",
   read_pull_request_guide: "allowed",
-  pull_request_read: threadArgs,
+  pull_request_read: git,
   pull_request_list: "allowed",
   pull_request_create: git,
   pull_request_update: threadArgs,
