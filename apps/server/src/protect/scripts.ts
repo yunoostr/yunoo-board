@@ -8,6 +8,8 @@ const BOTS_GROUP = "yunoo-work";
 export const BOTS_HOME = "/var/lib/yunoo-bots";
 /** Where the bots keep their own copies of the owner's repositories; theirs alone. */
 export const BOTS_WORK = `${BOTS_HOME}/work`;
+export const inBotsHome = (folder: string) =>
+  folder === BOTS_HOME || folder.startsWith(`${BOTS_HOME}/`);
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
 const RUNS_DIR = ".yunoo-runs";
 /**
@@ -114,9 +116,9 @@ exit 0
 `;
 
 /**
- * As the bots' account, one at a time per copy `$1`: stdin is a pack, BOT_INPUT_FD `yunoo_refs`
- * (`<sha> <ref>` lines) and `yunoo_origin` (empty: none). Branches land in `owner/*`, tags in
- * `owner-tags/*`, apart from the bots' own; those no longer listed go first.
+ * As the bots' account, one at a time per copy `$1` (Yunoo's lock): stdin is a pack, BOT_INPUT_FD `yunoo_refs` (`<sha> <ref>` lines) and `yunoo_origin` (empty:
+ * none). Branches land in `owner/*`, tags in `owner-tags/*` and, unless the bots have their own of
+ * that name, `refs/tags/*`. Those no longer listed go first.
  */
 export const BOT_COPY_SCRIPT = `umask 077
 copy="$1"
@@ -127,8 +129,6 @@ if ( : <&${BOT_INPUT_FD} ) 2>/dev/null; then
   eval "$(cat <&${BOT_INPUT_FD})"
   exec ${BOT_INPUT_FD}<&-
 fi
-exec 8>"$copy.lock" || exit 1
-flock -w 60 8 || { echo "Another update of this copy is still running." >&2; exit 1; }
 [ -d "$copy" ] || git init -q --bare "$copy" || exit 1
 git -C "$copy" index-pack --stdin --fix-thin >/dev/null || exit 1
 targets=""
@@ -140,16 +140,28 @@ while read -r sha ref; do
 done <<EOF
 $yunoo_refs
 EOF
+# An owner's tag shows in refs/tags too, for version scripts, while the bots have none of that
+# name of their own: one there that is not the owner's last is theirs and stays.
+ours() { [ "$(git -C "$copy" rev-parse -q --verify "refs/tags/$1")" = "$(git -C "$copy" rev-parse -q --verify "refs/owner-tags/$1")" ]; }
 # Refs the owner no longer has go before any is written: a branch renamed to a path under its
 # old name (or the reverse) would collide.
 git -C "$copy" for-each-ref --format="%(refname)" refs/remotes/owner/ refs/owner-tags/ |
   while read -r ref; do
-    case " $targets " in *" $ref "*) ;; *) git -C "$copy" update-ref -d "$ref" ;; esac
+    case " $targets " in *" $ref "*) continue ;; esac
+    case "$ref" in
+      refs/owner-tags/*) ours "\${ref#refs/owner-tags/}" && git -C "$copy" update-ref -d "refs/tags/\${ref#refs/owner-tags/}" ;;
+    esac
+    git -C "$copy" update-ref -d "$ref"
   done
 while read -r sha ref; do
   case "$ref" in
     refs/heads/*) target="refs/remotes/owner/\${ref#refs/heads/}" ;;
-    refs/tags/*) target="refs/owner-tags/\${ref#refs/tags/}" ;;
+    refs/tags/*)
+      target="refs/owner-tags/\${ref#refs/tags/}"
+      if ours "\${ref#refs/tags/}" || ! git -C "$copy" rev-parse -q --verify "$ref" >/dev/null; then
+        git -C "$copy" update-ref "$ref" "$sha" 2>/dev/null
+      fi
+      ;;
     *) continue ;;
   esac
   git -C "$copy" update-ref "$target" "$sha" || exit 1
@@ -163,6 +175,20 @@ else
   git -C "$copy" remote remove origin 2>/dev/null
 fi
 exit 0
+`;
+
+/**
+ * As the bots' account: runs `$2...` in the folder `$1`, which is theirs, without a terminal and
+ * with an empty environment but for English messages (Yunoo reads git's in English).
+ */
+export const BOT_RUN_SCRIPT = `dir="$1"
+shift
+if ( : </dev/tty ) 2>/dev/null; then
+  echo "A bot's command can't run with a terminal." >&2
+  exit 1
+fi
+cd "$dir" || exit 1
+exec env -i HOME="$HOME" USER="$(id -un)" PATH=/usr/local/bin:/usr/bin:/bin LANGUAGE=C LC_ALL=C "$@"
 `;
 
 /**
@@ -188,6 +214,99 @@ const SIGN_INS = [
   ".config/gh/hosts.yml",
   ".git-credentials",
 ];
+
+/**
+ * `count_copy <copy>` prints `unpushed=<name>\t<commits>\t<loose>\t<changed>\t<stashes>` for
+ * work found nowhere else, or `unreadable=<name>` and fails when any git command didn't answer:
+ * only a full count proves a copy empty. `loose` (off any branch) is part of `commits` too. Git
+ * runs through `as_bots`; it changes nothing.
+ */
+const COUNT_COPY = `count_copy() {
+  copy="$1"
+  [ -e "$copy" ] || return 0
+  name=$(printf '%s' "\${copy##*/}" | tr -d '\\000-\\037\\177')
+  bad=""
+  lines() { printf '%s' "$1" | grep -c .; }
+  as_bots git -C "$copy" rev-parse --git-dir >/dev/null 2>&1 || bad=1
+  # Every ref and each worktree's HEAD, but the stash (counted below): only what the owner's
+  # branches and tags, or the push address the copy tracks, hold is elsewhere already.
+  commits=$(as_bots git -C "$copy" rev-list --count --exclude=refs/stash --all --not \\
+    '--glob=refs/remotes/owner/*' '--glob=refs/owner-tags/*' '--glob=refs/remotes/origin/*' 2>/dev/null) || bad=1
+  case "$commits" in '' | *[!0-9]*) bad=1; commits=0 ;; esac
+  stashes=0
+  as_bots git -C "$copy" rev-parse -q --verify refs/stash >/dev/null 2>&1
+  case $? in
+    0)
+      out=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null) || bad=1
+      stashes=$(lines "$out")
+      [ "$stashes" -gt 0 ] || stashes=1
+      ;;
+    1) ;;
+    *) bad=1 ;;
+  esac
+  trees=$(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null) || bad=1
+  loose=0
+  changed=0
+  while IFS= read -r tree; do
+    [ -z "$tree" ] || [ "$tree" = "$copy" ] || [ ! -e "$tree" ] && continue
+    out=$(as_bots git -C "$tree" log HEAD --not --branches --remotes --oneline 2>/dev/null) || bad=1
+    loose=$((loose + $(lines "$out")))
+    out=$(as_bots git -C "$tree" status --porcelain 2>/dev/null) || bad=1
+    changed=$((changed + $(lines "$out")))
+  done <<EOF
+$(printf '%s\\n' "$trees" | sed -n 's/^worktree //p')
+EOF
+  if [ -n "$bad" ]; then
+    printf 'unreadable=%s\\n' "$name"
+    return 1
+  fi
+  if [ $((commits + loose + changed + stashes)) -gt 0 ]; then
+    printf 'unpushed=%s\\t%s\\t%s\\t%s\\t%s\\n' "$name" "$commits" "$loose" "$changed" "$stashes"
+  fi
+  return 0
+}`;
+
+/** How many copies of one project may wait, set aside: then updates stop until some go. */
+export const BOT_ASIDES_MAX = 3;
+
+/**
+ * As the bots' account: sets their copy `$1` aside as `<name>-aside-<$2>.git` (a date) when it
+ * can't be brought up to date, to make it again. The copy set aside goes only when a full count
+ * finds no work in it; otherwise it stays, printed as `kept=<path>` and count_copy's line. With
+ * BOT_ASIDES_MAX already waiting, nothing moves and it exits 3.
+ */
+export const BOT_ASIDE_SCRIPT = `copy="$1"
+stamp="$2"
+case "$copy" in *..*) exit 2 ;; "${BOTS_WORK}"/*.git) ;; *) exit 2 ;; esac
+case "$stamp" in '' | *[!0-9TZ-]*) exit 2 ;; esac
+base="\${copy%.git}"
+as_bots() { "$@"; }
+${COUNT_COPY}
+waiting=0
+for old in "$base"-aside-*.git; do
+  [ -e "$old" ] && waiting=$((waiting + 1))
+done
+[ "$waiting" -ge ${BOT_ASIDES_MAX} ] && exit 3
+[ -e "$copy" ] || exit 0
+aside="$base-aside-$stamp.git"
+mv "$copy" "$aside" || exit 1
+# Its worktrees follow it, so their changes still count.
+git -C "$aside" worktree repair >/dev/null 2>&1
+if counted=$(count_copy "$aside") && [ -z "$counted" ]; then
+  chmod -R u+w "$aside" 2>/dev/null
+  rm -rf "$aside" || printf 'kept=%s\\n' "$aside"
+else
+  printf 'kept=%s\\n%s\\n' "$aside" "$counted"
+fi
+exit 0
+`;
+
+/** As the bots' account: `<KiB>\t<path>` for each copy set aside. */
+export const BOT_ASIDES_SCRIPT = `for aside in "${BOTS_WORK}"/*-aside-*.git; do
+  [ -d "$aside" ] && printf '%s\\t%s\\n' "$(du -sk "$aside" | cut -f1)" "$aside"
+done
+exit 0
+`;
 
 /**
  * As root, `$1` on or off, `$2` the owner, `$3` `delete` to erase the bots' files on off. A failure
@@ -233,31 +352,14 @@ if [ "$action" = count ]; then
   # Only the bots' id, never root's or another account's, even when the account is gone.
   holder=$(getent passwd "$uid" | cut -d: -f1)
   if [ "$uid" = 0 ] || { [ -n "$holder" ] && [ "$holder" != "$account" ]; }; then
-    fail "$home belongs to another account; nothing was counted."
+    fail "$home belongs to another account; nothing was counted or erased. See who owns it with ls -ld $home, then move it away or remove it as an administrator, and try again."
   fi
   as_bots() {
     setsid setpriv --reuid "$uid" --regid "$gid" --clear-groups env -i HOME="$home" PATH=/usr/bin:/bin "$@"
   }
+${COUNT_COPY}
   for copy in "$home/work"/*.git; do
-    [ -f "$copy/HEAD" ] || continue
-    commits=$(as_bots git -C "$copy" log --branches --not --remotes --oneline 2>/dev/null | wc -l)
-    stashes=$(as_bots git -C "$copy" reflog show refs/stash 2>/dev/null | wc -l)
-    loose=0
-    changed=0
-    trees=$(as_bots git -C "$copy" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
-    while IFS= read -r tree; do
-      [ -z "$tree" ] || [ "$tree" = "$copy" ] && continue
-      count=$(as_bots git -C "$tree" log HEAD --not --branches --remotes --oneline 2>/dev/null | wc -l)
-      loose=$((loose + count))
-      count=$(as_bots git -C "$tree" status --porcelain 2>/dev/null | wc -l)
-      changed=$((changed + count))
-    done <<EOF
-$trees
-EOF
-    if [ $((commits + loose + changed + stashes)) -gt 0 ]; then
-      name=$(printf '%s' "\${copy##*/}" | tr -d '\\000-\\037\\177')
-      printf 'unpushed=%s\\t%s\\t%s\\t%s\\t%s\\n' "$name" "$commits" "$loose" "$changed" "$stashes"
-    fi
+    count_copy "$copy"
   done
   exit 0
 fi
