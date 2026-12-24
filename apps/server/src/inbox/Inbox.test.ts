@@ -1588,6 +1588,39 @@ it.effect("leaves the merge of a launched thread's pull request to the owner", (
   );
 });
 
+it.effect("leaves the merge of a pull request from a link below full access to the owner", () => {
+  const log = mergeLog();
+  return Effect.gen(function* () {
+    const linked = (name: string, key: string, number: number, access: "auto" | "full-access") =>
+      createThread(
+        name,
+        {
+          botId: BotId.make("bea"),
+          linkOrigin: { sessionId: name, label: "yunoo · laptop", access },
+          issues: [issueLink(key, name)],
+          pullRequests: [pullRequest(number, "passing")],
+        },
+        "interrupted",
+      );
+    yield* linked("limited", "YB-63", 63, "auto");
+    yield* linked("trusted", "YB-64", 64, "full-access");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    yield* Deferred.await(log.toldOnce);
+
+    assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), [63]);
+    assert.lengthOf(log.merges, 1);
+  }).pipe(
+    Effect.provide(
+      layerInbox(
+        layerTracker({ "YB-63": ["risk:low"], "YB-64": ["risk:low"] }),
+        layerBots(["bea"]),
+        layerMerges(log),
+      ),
+    ),
+  );
+});
+
 /** Whether the event lists a pull request its bot failed to merge. */
 const failedMerge = (event: InboxEvent) =>
   (event.type === "snapshot"

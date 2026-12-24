@@ -48,6 +48,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as BotMail from "../bots/BotMail.ts";
+import * as Bots from "../bots/Bots.ts";
 import * as BotMailTestkit from "../bots/BotMail.testkit.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
@@ -793,6 +794,135 @@ describe("OrchestratorMcpService", () => {
           );
         }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(layerDependencies))));
       }),
+  );
+
+  it.effect("a linked workflow step reads what its bot used and why it stopped, no contents", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("thread:step");
+      const run = { id: RunId.make("run:step"), status: "interrupted" };
+      const thread = {
+        ...liveThreadShell(threadId),
+        botId: "arthur",
+        workflowRun: { environmentId: "laptop", runId: "r", workflow: "w", step: "bot" },
+      };
+      const turnItems = [
+        {
+          type: "run_interrupt_request",
+          runId: run.id,
+          message: "Arthur was deleted, so its job stopped.",
+        },
+        { type: "dynamic_tool", toolName: "Skill", input: { skill: "triage" }, output: "secret" },
+        { type: "dynamic_tool", toolName: "Skill", input: { skill: "triage" }, output: "secret" },
+      ];
+      const layerDependencies = Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadRecords: () =>
+            Effect.succeed({ thread, runtimeRequests: [], turnItems } as never),
+          getProjectThreadRecords: () => Effect.succeed({ thread } as never),
+          getThreadShell: () => Effect.succeed(thread as never),
+          waitForThread: () => Effect.succeed({ threadId, run, timedOut: false } as never),
+        }),
+        Layer.mock(Bots.Bots)({
+          get: () => Effect.succeed({ skills: ["triage", "deploy"] } as never),
+        }),
+        ServerSettings.layerTest(),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+        Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+          list: () => Effect.succeed([]),
+        }),
+        Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+        Layer.mock(SecretRequests.SecretRequests)({}),
+        Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+        Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+      );
+      const waitedBy = (linked: boolean) =>
+        OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.flatMap((service) =>
+            service.waitForThread(
+              {
+                environmentId: EnvironmentId.make("environment:box"),
+                requestNamespace: "client:laptop",
+                thread: undefined,
+                client: { sessionId: "laptop", label: "laptop", access: "auto", linked },
+                capabilities: new Set(["orchestration"]),
+                issuedAt: 1,
+              },
+              { threadId },
+            ),
+          ),
+          Effect.provide(layerOrchestratorService.pipe(Layer.provide(layerDependencies))),
+        );
+      assert.isUndefined((yield* waitedBy(false)).workflowStep);
+      assert.deepEqual((yield* waitedBy(true)).workflowStep, {
+        waitedMs: 0,
+        waitingMs: null,
+        usage: {
+          used: [{ kind: "skill", name: "triage", count: 2 }],
+          unused: [{ kind: "skill", name: "deploy" }],
+        },
+        stopReason: "Arthur was deleted, so its job stopped.",
+      });
+    }),
+  );
+
+  it.effect("a linked workflow step's stop reaches the turn a restart carried on, no other's", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("thread:step");
+      const runId = RunId.make("run:step");
+      const interrupts: Array<boolean | undefined> = [];
+      const interruptedAs = (linked: boolean, workflowRun: object) => {
+        const thread = { ...liveThreadShell(threadId), runtimeMode: "auto", ...workflowRun };
+        const layerDependencies = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            getProjectThreadRecords: () => Effect.succeed({ thread, runs: [] } as never),
+            getThreadShell: () => Effect.succeed(thread as never),
+            interruptThread: (input) => {
+              interrupts.push(input.followRestart);
+              return Effect.succeed({
+                type: "interrupt_requested",
+                run: { id: runId },
+              } as never);
+            },
+          }),
+          ServerSettings.layerTest(),
+          Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+          Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+            list: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        );
+        return OrchestratorMcpService.OrchestratorMcpService.pipe(
+          Effect.flatMap((service) =>
+            service.interruptThread(
+              {
+                environmentId: EnvironmentId.make("environment:box"),
+                requestNamespace: "client:laptop",
+                thread: undefined,
+                client: { sessionId: "laptop", label: "laptop", access: "auto", linked },
+                capabilities: new Set(["orchestration"]),
+                issuedAt: 1,
+              },
+              { threadId, runId },
+            ),
+          ),
+          Effect.provide(layerOrchestratorService.pipe(Layer.provide(layerDependencies))),
+        );
+      };
+      const step = {
+        workflowRun: { environmentId: "laptop", runId: "r", workflow: "w", step: "bot" },
+      };
+      yield* interruptedAs(true, step);
+      yield* interruptedAs(false, step);
+      yield* interruptedAs(true, {});
+      assert.deepEqual(interrupts, [true, undefined, undefined]);
+    }),
   );
 
   it.effect("returns cancel requested when post-stop disposal fails", () =>

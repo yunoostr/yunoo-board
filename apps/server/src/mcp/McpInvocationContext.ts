@@ -58,6 +58,8 @@ export interface McpClientCaller {
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
   /** The bot whose work that environment's agent does (`yunoo-sender-bot`): its automation limits apply here. */
   readonly senderBotId?: BotId | undefined;
+  /** That environment's workflow engine makes this request itself (`yunoo-workflow-engine`). */
+  readonly workflowEngine?: true | undefined;
 }
 
 /**
@@ -86,6 +88,13 @@ export const SENDER_THREAD_HEADER = "yunoo-sender-thread";
  * does, its own or the one its thread was opened from. Read only from a linked client.
  */
 export const SENDER_BOT_HEADER = "yunoo-sender-bot";
+
+/**
+ * `yunoo-workflow-engine: true`: another environment's workflow engine makes the request, for a
+ * step of a run. It never goes with a call forwarded for an agent or a client there, and only such
+ * a request may use a tool's hidden fields. Read only from a linked client.
+ */
+export const WORKFLOW_ENGINE_HEADER = "yunoo-workflow-engine";
 
 /**
  * `yunoo-link-label: <URI-encoded name>`: a linked environment's current name. The

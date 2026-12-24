@@ -17,6 +17,7 @@ interface Call {
   readonly tool: string;
   readonly arguments: Record<string, unknown>;
   readonly runtimeMode: string;
+  readonly workflowEngine: true | undefined;
 }
 
 /** The other environment, played by the test: each tool answers from a list, in order. */
@@ -34,6 +35,7 @@ const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) =
               tool: input.tool,
               arguments: input.arguments,
               runtimeMode: input.limits.runtimeMode,
+              workflowEngine: input.workflowEngine,
             });
             const answer = left.get(input.tool)?.shift();
             return isFailure(answer) ? Effect.fail(answer) : Effect.succeed(answer as never);
@@ -129,6 +131,11 @@ it.effect("starts a thread there by the project's folder, with the step's key as
     });
     // The link's own access is the ceiling, not a mode narrower than it.
     assert.equal(launch?.runtimeMode, "full-access");
+    // Each call says the engine makes it: the machine there takes a bot's job from nobody else.
+    assert.deepStrictEqual(
+      there.calls.map((made) => made.workflowEngine),
+      [true, true, true],
+    );
   }),
 );
 

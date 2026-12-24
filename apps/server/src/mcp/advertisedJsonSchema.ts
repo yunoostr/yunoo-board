@@ -1,4 +1,5 @@
 import * as Predicate from "effect/Predicate";
+import type * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import { Tool } from "effect/ai";
 
@@ -7,6 +8,8 @@ declare module "effect/Schema" {
     interface Annotations {
       /** On an optional tool parameter: `null` means something other than omitting it, so advertise it. */
       readonly advertiseNull?: boolean | undefined;
+      /** On an optional tool parameter only yunoo itself sends: agents are not shown it. */
+      readonly unadvertised?: boolean | undefined;
     }
   }
 }
@@ -142,21 +145,36 @@ const compact = (
   return result;
 };
 
+const annotatedArguments = ({ ast }: Schema.Top, name: "advertiseNull" | "unadvertised") =>
+  new Set(
+    SchemaAST.isObjects(ast)
+      ? ast.propertySignatures
+          .filter((property) => property.type.context?.annotations?.[name] === true)
+          .map((property) => String(property.name))
+      : [],
+  );
+
+/** The arguments a tool of these parameters takes without showing them to agents. */
+export const unadvertisedArguments = (parameters: Schema.Top) =>
+  annotatedArguments(parameters, "unadvertised");
+
 /**
  * The input schema yunoo advertises for a tool, without JSON noise every thread pays for. Optional
  * properties lose their `null` branch unless annotated `advertiseNull`. Tagged unions become one
  * object, array-or-object maps the object map. Decoding still uses the full schema.
  */
 export const advertisedJsonSchema = (tool: Tool.Any) => {
-  const parameters = tool.parametersSchema.ast;
-  const keepsNull = new Set(
-    SchemaAST.isObjects(parameters)
-      ? parameters.propertySignatures
-          .filter((property) => property.type.context?.annotations?.advertiseNull === true)
-          .map((property) => String(property.name))
-      : [],
-  );
-  return compact(Tool.getJsonSchema(tool), false, keepsNull) as ReturnType<
-    typeof Tool.getJsonSchema
-  >;
+  const schema = compact(
+    Tool.getJsonSchema(tool),
+    false,
+    annotatedArguments(tool.parametersSchema, "advertiseNull"),
+  ) as ReturnType<typeof Tool.getJsonSchema>;
+  const unadvertised = unadvertisedArguments(tool.parametersSchema);
+  if (unadvertised.size === 0 || !Predicate.isObject(schema.properties)) return schema;
+  return {
+    ...schema,
+    properties: Object.fromEntries(
+      Object.entries(schema.properties).filter(([name]) => !unadvertised.has(name)),
+    ),
+  };
 };

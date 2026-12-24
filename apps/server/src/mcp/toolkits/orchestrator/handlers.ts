@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@yunoo/contracts";
+import { OrchestratorMcpFailure, ThreadId } from "@yunoo/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 
@@ -7,7 +7,7 @@ import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
 import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
-import { readCaller } from "../../threadAccess.ts";
+import { launchCommandId, readCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
@@ -295,7 +295,12 @@ const handlers = {
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        return yield* service.interruptThread(scope, input);
+        // Named by its launch, the thread is one this same link started: the id holds its session.
+        const threadId =
+          input.launchRequestId === undefined || scope.client?.workflowEngine !== true
+            ? input.threadId
+            : ThreadId.make(yield* launchCommandId(scope.requestNamespace, input.launchRequestId));
+        return yield* service.interruptThread(scope, { ...input, threadId });
       }),
   ),
   yunoo_thread_force_stop: McpToolAccess.writesThreads(
