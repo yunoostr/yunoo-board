@@ -5,18 +5,19 @@ import {
   type IssueDetail,
   IssueTrackerKind,
   type PullRequestComment,
-  type PullRequestDetail,
+  PullRequestDetail,
   ProjectId,
   SourceControlProviderKind,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import {
   type Issue,
   type IssueAddress,
   type IssueQuery,
-  type PullRequest,
+  PullRequest,
   type PullRequestAddress,
   type PullRequestQuery,
   unavailable,
@@ -61,13 +62,21 @@ export const issueOf = (input: {
   commentCount: 0,
 });
 
+/** A pull request as the host holds it: a listing and a read each give a part of it. */
+type HeldPullRequest = PullRequest & { readonly headSha: string };
+// Decoding drops the fields the real answer does not have.
+const listedRow = Schema.decodeUnknownSync(Schema.toType(PullRequest));
+const readDetail = Schema.decodeUnknownSync(Schema.toType(PullRequestDetail));
+
 export const pullRequestOf = (input: {
   readonly number: number;
   readonly createdAt: string;
   readonly project?: string;
   readonly headSha?: string;
   readonly repository?: string;
-}): PullRequest & { headSha: string } => ({
+  readonly state?: PullRequest["state"];
+  readonly labels?: ReadonlyArray<string>;
+}): HeldPullRequest => ({
   provider: SourceControlProviderKind.make("github"),
   host: "github.com",
   projectId: ProjectId.make(input.project ?? "project-1"),
@@ -79,7 +88,7 @@ export const pullRequestOf = (input: {
   author: null,
   headBranch: "feature",
   baseBranch: "main",
-  state: "open",
+  state: input.state ?? "open",
   isDraft: false,
   mergeability: "mergeable",
   additions: 0,
@@ -87,7 +96,7 @@ export const pullRequestOf = (input: {
   createdAt: input.createdAt,
   updatedAt: input.createdAt,
   viewerReviewRequested: false,
-  labels: [],
+  labels: (input.labels ?? []).map((name) => ({ name, color: null })),
   headSha: input.headSha ?? "aaaaaaa1111111",
 });
 
@@ -96,7 +105,7 @@ const urlOf = (address: IssueAddress | PullRequestAddress) =>
 
 export const fakeTracker = () => {
   const issues: Array<Issue> = [];
-  const pullRequests: Array<PullRequest & { headSha: string }> = [];
+  const pullRequests: Array<HeldPullRequest> = [];
   const issueComments = new Map<string, Array<IssueComment>>();
   const pullRequestComments = new Map<string, Array<PullRequestComment>>();
   const states: Array<string> = [];
@@ -118,10 +127,12 @@ export const fakeTracker = () => {
 
   const issueAt = (address: IssueAddress) =>
     issues.find((issue) => issue.url === urlOf(address) || issue.key === urlOf(address));
+  // By its address, only in the project's own repositories, as the real one looks.
   const pullRequestAt = (address: PullRequestAddress) =>
     pullRequests.find(
       (pullRequest) =>
-        pullRequest.url === urlOf(address) || String(pullRequest.number) === urlOf(address),
+        (!("project" in address) || pullRequest.projectId === address.project) &&
+        (pullRequest.url === urlOf(address) || String(pullRequest.number) === urlOf(address)),
     );
   const missing = (what: string) => new WorkflowForgeError({ reason: `No ${what} here.` });
 
@@ -159,37 +170,36 @@ export const fakeTracker = () => {
     linkedPullRequests: [],
   });
 
-  const pullRequestDetailOf = (
-    pullRequest: PullRequest & { headSha: string },
-  ): PullRequestDetail => ({
-    ...pullRequest,
-    capabilities: {
-      diff: true,
-      comment: true,
-      actions: [],
-      mergeMethods: [],
-      search: false,
-      checksAlwaysReport: true,
-      review: { inlineComment: false, reply: false, resolve: false, verdicts: [] },
-      reviewers: { request: false, listCandidates: false },
-    },
-    viewerPermissions: {
-      actions: [],
-      comment: true,
-      resolve: true,
-      verdicts: [],
-      requestReviewers: false,
-    },
-    workspaceRoot: "/workspace/atelier",
-    body: "",
-    changedFiles: 0,
-    mergedAt: null,
-    closedAt: null,
-    reviewers: [],
-    checks: [],
-    mergeCapabilities: { merge: true, squash: true, rebase: true },
-    viewer: VIEWER,
-  });
+  const pullRequestDetailOf = (pullRequest: HeldPullRequest) =>
+    readDetail({
+      ...pullRequest,
+      capabilities: {
+        diff: true,
+        comment: true,
+        actions: [],
+        mergeMethods: [],
+        search: false,
+        checksAlwaysReport: true,
+        review: { inlineComment: false, reply: false, resolve: false, verdicts: [] },
+        reviewers: { request: false, listCandidates: false },
+      },
+      viewerPermissions: {
+        actions: [],
+        comment: true,
+        resolve: true,
+        verdicts: [],
+        requestReviewers: false,
+      },
+      workspaceRoot: "/workspace/atelier",
+      body: "",
+      changedFiles: 0,
+      mergedAt: null,
+      closedAt: null,
+      reviewers: [],
+      checks: [],
+      mergeCapabilities: { merge: true, squash: true, rebase: true },
+      viewer: VIEWER,
+    });
 
   /** On, reads fail with this, as a disconnected account or a reached limit does. */
   const failing = {
@@ -265,7 +275,12 @@ export const fakeTracker = () => {
   const pullRequestsFor = (query: PullRequestQuery) => {
     const by = query.sort === "created" ? "createdAt" : "updatedAt";
     return pullRequests
-      .filter((pullRequest) => pullRequest.projectId === query.project)
+      .filter(
+        (pullRequest) =>
+          pullRequest.projectId === query.project &&
+          (query.state === "all" || pullRequest.state === (query.state ?? "open")),
+      )
+      .map((pullRequest) => listedRow(pullRequest))
       .toSorted((left, right) => right[by].localeCompare(left[by]));
   };
   /** What the services can list newest created first; a create that fails before it writes. */
@@ -418,7 +433,11 @@ export const fakeTracker = () => {
         Effect.suspend(() => {
           const pullRequest = pullRequestAt(address);
           return pullRequest === undefined
-            ? Effect.fail(missing("pull request"))
+            ? Effect.fail(
+                new WorkflowForgeError({
+                  reason: `${urlOf(address)} is not in a repository of the project.`,
+                }),
+              )
             : Effect.succeed(pullRequestDetailOf(pullRequest));
         }),
       comments: (address) =>
