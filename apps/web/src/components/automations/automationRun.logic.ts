@@ -1,0 +1,139 @@
+import {
+  AUTOMATION_TRIGGER_ID,
+  type AutomationGraph,
+  type AutomationStep,
+  type WorkflowRunDetail,
+  type WorkflowRunStatus,
+  type WorkflowStep,
+} from "@yunoo/contracts";
+import type * as Schema from "effect/Schema";
+
+import type { Place } from "./automationCanvas.logic";
+
+/** Where a run stands on one step of its graph; `cut` when the run ended or was paused on it. */
+export type RanState = "none" | "running" | "waiting" | "done" | "failed" | "cut";
+
+/** What a run did with one step of its graph. */
+export interface RanStep {
+  readonly state: RanState;
+  /** The engine's step of the same name, which holds the result. */
+  readonly main: WorkflowStep | undefined;
+  /** The one that failed: the step itself, or a part of it such as `ask/open`. */
+  readonly failed: WorkflowStep | undefined;
+  /** When a wait is over, as an ISO time. */
+  readonly until: string | null;
+}
+
+/**
+ * Whether a waiting run waits for a person: not for its bot, a delay, a workflow or its turn.
+ * `type` is the type of the step it is on, when known.
+ */
+export const waitsForPerson = (status: string, detail: string | null, type?: string) =>
+  status === "waiting" &&
+  type !== "wait" &&
+  type !== "workflow" &&
+  !/^(agent|away|sleep|queue) /.test(detail ?? "");
+
+const ENDED: ReadonlySet<WorkflowRunStatus> = new Set<WorkflowRunStatus>([
+  "completed",
+  "stopped",
+  "skipped",
+  "cancelled",
+]);
+
+/** The parts the engine runs after a step's own result, without which it is not over. */
+const LAST_PART: Readonly<Record<string, string>> = { bot: "uses", approval: "close" };
+
+/** What the run did with a step. */
+export function ranStep(detail: WorkflowRunDetail, step: AutomationStep): RanStep {
+  const own = detail.steps.filter(
+    (each) => each.name === step.id || each.name.startsWith(`${step.id}/`),
+  );
+  const main = own.find((each) => each.name === step.id);
+  // Stopping a run marks what it was doing as failed: that step did not fail, it was cut short.
+  const failed = own.findLast(
+    (each) =>
+      each.status === "failed" &&
+      !(detail.run.status === "cancelled" && each.detail === "cancelled"),
+  );
+  const wakes = own.find((each) => each.name === `${step.id}/until`)?.result;
+  const last = LAST_PART[step.type];
+  const closing =
+    last === undefined ? main : own.find((each) => each.name === `${step.id}/${last}`);
+  const state = ((): RanState => {
+    if (own.length === 0) return "none";
+    if (failed !== undefined) return "failed";
+    const over = closing?.status === "completed" || detail.run.status === "completed";
+    if (main?.status === "completed" && over) return "done";
+    if (detail.run.status === "paused" || ENDED.has(detail.run.status)) return "cut";
+    return step.type === "wait" ||
+      (step.type === "approval" && main?.status === "running") ||
+      detail.run.detail === `asks ${step.id}`
+      ? "waiting"
+      : "running";
+  })();
+  return { state, main, failed, until: typeof wakes === "string" ? wakes : null };
+}
+
+/** What the trigger and each step gave, by step id, as the steps after them read it. */
+export const ranResults = (
+  graph: AutomationGraph,
+  detail: WorkflowRunDetail,
+  trigger: Readonly<Record<string, Schema.Json>> | null,
+): Readonly<Record<string, Schema.Json>> =>
+  Object.fromEntries([
+    [AUTOMATION_TRIGGER_ID, trigger],
+    ...graph.steps.flatMap((step) => {
+      const name = step.type === "bot" ? `${step.id}/uses` : step.id;
+      const found = detail.steps.find((each) => each.name === name);
+      return found === undefined ? [] : [[step.id, found.result] as const];
+    }),
+  ]);
+
+/** The path a branching step took; undefined before it did, and for a step with one path. */
+export function branchTaken(step: AutomationStep, ran: RanStep): "yes" | "no" | undefined {
+  if (ran.state !== "done") return undefined;
+  const result = ran.main?.result ?? null;
+  if (step.type === "condition") return result === "yes" ? "yes" : "no";
+  if (step.type !== "approval") return undefined;
+  const approved =
+    typeof result === "object" && result !== null && "choice" in result
+      ? result.choice === "approve"
+      : step.onTimeout === "approve";
+  return approved ? "yes" : "no";
+}
+
+/** How a link of the graph is drawn: what came of the step it leads to, or `none` when not taken. */
+export function ranPath(graph: AutomationGraph, detail: WorkflowRunDetail, place: Place): RanState {
+  const from = graph.steps.find((step) => step.id === place.from);
+  if (from !== undefined) {
+    const ran = ranStep(detail, from);
+    if (ran.state !== "done" || branchTaken(from, ran) !== place.branch) return "none";
+  }
+  const to = graph.links.find(
+    (link) => link.from === place.from && (link.branch ?? undefined) === place.branch,
+  )?.to;
+  const target = graph.steps.find((step) => step.id === to);
+  if (target === undefined) return "done";
+  return ranStep(detail, target).state;
+}
+
+/** The step the run stopped on, when it did. */
+export const failedStep = (graph: AutomationGraph, detail: WorkflowRunDetail) =>
+  graph.steps.find((step) => ranStep(detail, step).state === "failed") ?? null;
+
+/** How many steps the run finished. */
+export const doneSteps = (graph: AutomationGraph, detail: WorkflowRunDetail) =>
+  graph.steps.filter((step) => ranStep(detail, step).state === "done").length;
+
+/** How many whole days before `now` a moment was, on this computer's calendar. */
+export function daysAgo(iso: string, now: number): number {
+  const midnight = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
+  return Math.round((midnight(new Date(now)) - midnight(new Date(iso))) / 86_400_000);
+}
+
+/** Whether an address opens the history beside the canvas. */
+export const readHistorySearch = (raw: {
+  readonly history?: boolean | string;
+}): { readonly history?: true } =>
+  raw.history === true || raw.history === "true" ? { history: true } : {};

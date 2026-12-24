@@ -259,9 +259,20 @@ vi.mock("~/state/use-atom-command", () => ({
 
 import { AutomationEditor } from "./AutomationEditor";
 
-const editor = (automationId = "a1") => (
-  <AutomationEditor environmentId={"mac" as EnvironmentId} automationId={automationId} />
-);
+/** The editor as its route draws it, with the history the address would keep. */
+function RoutedEditor(props: { readonly automationId: string }) {
+  const [showHistory, setShowHistory] = useState(false);
+  return (
+    <AutomationEditor
+      environmentId={"mac" as EnvironmentId}
+      automationId={props.automationId}
+      showHistory={showHistory}
+      onHistory={setShowHistory}
+    />
+  );
+}
+
+const editor = (automationId = "a1") => <RoutedEditor automationId={automationId} />;
 
 /** Opens a1, then a2 when asked, as a link from one automation to another does. */
 function Switcher() {
@@ -884,7 +895,7 @@ it("says at the top when it is on but its last run stopped, with the run a click
     )
     .toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "See the run" }));
-  await vi.waitFor(() => expect(pathOf(screen)).toBe("/workflows"));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations/mac/a1/runs/run-1"));
 });
 
 const onIssue = (steps: AutomationGraph["steps"]): AutomationGraph => ({
@@ -1859,7 +1870,7 @@ it("follows the pause its server made while it is open", async () => {
   await using screen = await render(editor());
   await expect.element(screen.getByRole("button", { name: "Active" })).toBeVisible();
   server.list = { automations: [{ ...summary, enabled: false, heldStarts: 1 }] };
-  await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+  await userEvent.click(screen.getByRole("region").getByRole("button").first());
   await expect.element(screen.getByRole("button", { name: "Paused" })).toBeVisible();
   await expect
     .element(screen.getByText("It started too often and was paused. 1 start is waiting."))
@@ -1899,3 +1910,25 @@ it.each(["start", "drop"] as const)(
     await vi.waitFor(() => expect(server.heldAsked).toEqual([held]));
   },
 );
+
+it("shows the history in place of a step's settings, and a step in place of the history", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1280, 800);
+  await using _window = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  freshServer();
+  server.graph = toldAndSaid();
+  await using screen = await render(editor());
+  const history = screen.getByRole("complementary", { name: "History" });
+  const settings = screen.getByRole("complementary", { name: "Settings of the step" });
+  const start = screen.getByRole("region").getByRole("button").first();
+  await userEvent.click(start);
+  await expect.element(settings).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  await expect.element(history).toBeVisible();
+  await expect.element(settings).not.toBeInTheDocument();
+  await userEvent.click(start);
+  await expect.element(settings).toBeVisible();
+  await expect.element(history).not.toBeInTheDocument();
+});
