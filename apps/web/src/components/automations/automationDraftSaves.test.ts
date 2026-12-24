@@ -161,4 +161,24 @@ describe("the saves of a draft", () => {
     expect(events).toEqual(["failed"]);
     expect(await saver.save(graph("b"))).toBe("saved");
   });
+
+  it("whose send answered after the delay, goes on without a word: it was not a conflict", async () => {
+    const at = server({ graph: graph("a"), revision: 1 });
+    const { events, on } = noted();
+    at.slow(true);
+    const saver = draftSaver(
+      "late",
+      { graph: graph("a"), revision: 1 },
+      at.send,
+      { ...on, reread: async () => ({ graph: at.state.graph, revision: at.state.revision }) },
+      { answerWithinMs: 20 },
+    );
+    expect(await saver.save(graph("b"))).toBe("failed");
+    // The server took it after all.
+    at.answer();
+    at.slow(false);
+    expect(await saver.save(graph("c"))).toBe("saved");
+    expect(at.state.graph).toEqual(graph("c"));
+    expect(events).toEqual(["failed", "saved"]);
+  });
 });

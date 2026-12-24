@@ -36,6 +36,9 @@ it("draws an approval's two paths, each ending with a place to add a step", asyn
         logo: false,
       })}
       nameOf={(step) => step.title}
+      afterName={(place) =>
+        `Add after ${place.from}${place.branch === undefined ? "" : `, ${place.branch}`}`
+      }
       onSelect={() => {}}
       onAdd={onAdd}
     />,
@@ -46,10 +49,10 @@ it("draws an approval's two paths, each ending with a place to add a step", asyn
     .element(screen.getByRole("button", { name: /Fermer \?/ }))
     .toHaveAttribute("aria-pressed", "true");
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
-  const adds = screen.getByRole("button", { name: "Add a step here" });
-  // One on the link under the trigger, one at the end of each path.
+  const adds = screen.getByRole("button", { name: /^Add after/ });
+  // One on the link under the trigger, one at the end of each path, each saying where.
   expect(adds.elements()).toHaveLength(3);
-  await userEvent.click(adds.nth(2));
+  await userEvent.click(screen.getByRole("button", { name: "Add after ok, no" }));
   await userEvent.click(screen.getByRole("button", { name: "Notify me" }));
   expect(onAdd).toHaveBeenCalledWith({ from: "ok", branch: "no" }, notify);
 });
