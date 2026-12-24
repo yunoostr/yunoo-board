@@ -320,6 +320,49 @@ describe("values a newer version added", () => {
     assert.strictEqual(whileRunningOf(graph), "queue");
   });
 
+  it("refuses a rule that compares to an answer its bot can no longer give", () => {
+    const comparing = (kind: "choice" | "yesNo", to: string, operator = "equals") =>
+      automationProblems(
+        decode({
+          trigger: { type: "manual" },
+          steps: [
+            {
+              id: "study",
+              title: "",
+              type: "bot",
+              bot: "hugo",
+              brief: [{ text: "Study it" }],
+              answers: [{ key: "pick", label: "Pick", kind, choices: ["Now", "Later"] }],
+            },
+            {
+              id: "check",
+              title: "",
+              type: "condition",
+              rules: [
+                {
+                  left: [{ ref: { step: "study", path: ["answers", "pick"] } }],
+                  operator,
+                  right: [{ text: to }],
+                },
+              ],
+            },
+          ],
+          links: [
+            { from: "trigger", to: "study" },
+            { from: "study", to: "check" },
+          ],
+        }),
+        { publishing: true },
+      ).map((problem) => [problem.code, problem.step, problem.detail]);
+    const gone = [["required", "check", "rules.0.right"]];
+    assert.deepStrictEqual(comparing("choice", "Now"), []);
+    assert.deepStrictEqual(comparing("choice", "Soon"), gone);
+    assert.deepStrictEqual(comparing("choice", ""), gone);
+    assert.deepStrictEqual(comparing("choice", "Soon", "isEmpty"), []);
+    assert.deepStrictEqual(comparing("yesNo", "true"), []);
+    assert.deepStrictEqual(comparing("yesNo", "Now"), gone);
+  });
+
   it("refuses a bot answer that is asked twice, unlabelled, a lone choice, or named uses", () => {
     const graph = decode({
       trigger: { type: "manual" },

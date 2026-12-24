@@ -1,5 +1,7 @@
 import {
   type Automation,
+  type AutomationGraph,
+  isAutomationReferencePart,
   type AutomationStep,
   type AutomationTrigger,
   type AutomationTryStep,
@@ -21,6 +23,7 @@ import {
 import type { ElementType } from "react";
 
 import { useProjects } from "~/state/entities";
+import { AnyBot, botIcon, botOf, isBotGone, type StepBots } from "./AutomationBotStep";
 import { useInfoNames } from "./automationInfos";
 import { LinearIcon } from "../Icons";
 import { issueTrackerPresentation, IssueGlyph } from "../issue/issuePresentation";
@@ -44,14 +47,23 @@ export interface StepText {
   readonly Icon: ElementType<{ className?: string }>;
   /** A service's logo, drawn in the text's colour; a plain icon is muted. */
   readonly logo: boolean;
+  /** What a bot has to do, on its card. */
+  readonly brief?: string;
 }
 
 /** A setting as one line: its text, with the name of each info an earlier step gives. */
-function useValueText() {
+function useValueText(graph: AutomationGraph | undefined) {
   const infoName = useInfoNames();
   return (value: AutomationValue | undefined) =>
     (value ?? [])
-      .map((part) => (isAutomationTextPart(part) ? part.text : infoName(part.ref.path)))
+      .map((part) =>
+        isAutomationTextPart(part)
+          ? part.text
+          : infoName(
+              part.ref.path,
+              graph?.steps.find((step) => step.id === part.ref.step),
+            ),
+      )
       .join("")
       .replace(/\s+/g, " ")
       .trim();
@@ -74,16 +86,20 @@ function useClockTime() {
 }
 
 /** The names, the lines and the logos of an automation's trigger and steps. */
-export function useStepText(automation: Pick<Automation, "services"> | null) {
+export function useStepText(
+  automation: Pick<Automation, "services">,
+  graph?: AutomationGraph,
+  bots?: StepBots,
+) {
   const gt = useGT();
   const locale = useLocale();
   const clock = useClockTime();
   const projects = useProjects();
-  const valueText = useValueText();
+  const valueText = useValueText(graph);
   const projectName = (project: string | undefined) =>
     projects.find((each) => each.id === project)?.title ?? project ?? "";
   const service = (project: string | undefined, kind: "issues" | "pullRequests") => {
-    const found = project === undefined ? undefined : automation?.services?.[project]?.[kind];
+    const found = project === undefined ? undefined : automation.services?.[project]?.[kind];
     return found === undefined || found === null ? null : servicePresentation(found);
   };
   const where = (project: string | undefined, kind: "issues" | "pullRequests") => {
@@ -204,13 +220,49 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
               : gt`Question in your inbox`,
           ...plain(UserCheckIcon),
         };
-      case "condition":
+      case "condition": {
+        const [rule] = value.rules;
+        const looksAt = rule?.left.find(isAutomationReferencePart)?.ref.step;
+        const asked = graph?.steps.find((each) => each.id === looksAt);
+        const bot = asked?.type === "bot" && bots !== undefined ? botOf(bots, asked) : undefined;
         return {
           name: named(value, gt`Two paths`),
           line:
-            value.rules.length <= 1 ? gt`By a rule` : gt`By ${{ count: value.rules.length }} rules`,
+            value.rules.length > 1
+              ? gt`By ${{ count: value.rules.length }} rules`
+              : bot === undefined
+                ? gt`By a rule`
+                : gt`By the answer of ${{ name: bot.name }}`,
           ...plain(SplitIcon),
         };
+      }
+      case "bot": {
+        const bot = bots === undefined ? undefined : botOf(bots, value);
+        const brief = valueText(value.brief);
+        if (bot === undefined || bots === undefined) {
+          return {
+            name: named(value, gt`A bot`),
+            line:
+              bots !== undefined && isBotGone(bots, value)
+                ? gt`This bot was deleted`
+                : value.bot === undefined
+                  ? gt`Choose a bot`
+                  : "",
+            brief,
+            Icon: AnyBot,
+            logo: true,
+          };
+        }
+        // Named without it, the card still says which bot works.
+        const said = value.title.trim() === "" || value.title.includes(bot.name);
+        return {
+          name: named(value, bot.name),
+          line: said ? bot.role : [bot.name, bot.role].filter((part) => part !== "").join(", "),
+          brief,
+          Icon: botIcon(bots.environmentId, bot),
+          logo: true,
+        };
+      }
       case "wait": {
         const amount = value.duration?.amount ?? 1;
         const unit = value.duration?.unit ?? "hours";
@@ -305,7 +357,7 @@ export function useStepText(automation: Pick<Automation, "services"> | null) {
  * Said in the confirmation of a run for real and in what a run did; null for a step that only
  * decides or waits.
  */
-export function useStepAction() {
+export function useStepAction(bots: StepBots) {
   const gt = useGT();
   return (step: AutomationStep, item: string | null): string | null => {
     const issue = item ?? gt`the issue`;
@@ -317,6 +369,10 @@ export function useStepAction() {
         return gt`Question in your inbox`;
       case "workflow":
         return gt`Runs the workflow ${{ workflow: step.workflow ?? "…" }}`;
+      case "bot": {
+        const name = botOf(bots, step)?.name ?? gt`A bot`;
+        return item === null ? gt`${{ name }} works` : gt`${{ name }} works on ${{ item }}`;
+      }
       case "issue":
         switch (step.action) {
           case "read":
@@ -355,7 +411,8 @@ export function useStepAction() {
   };
 }
 
-export function useTryText() {
+/** `nameOf` names a step by its id. */
+export function useTryText(nameOf: (id: string) => string) {
   const gt = useGT();
   return (step: AutomationStep | null, tried: AutomationTryStep, on: string | null) => {
     switch (tried.outcome) {
@@ -364,7 +421,14 @@ export function useTryText() {
       case "decided":
         return tried.branch === "yes" ? gt`Yes` : gt`No`;
       case "skipped":
-        return step?.type === "wait" ? gt`A try does not wait` : gt`A try does not start it`;
+        if (tried.needs !== undefined) {
+          return gt`Goes by what “${{ name: nameOf(tried.needs) }}” answers: no answer yet`;
+        }
+        return step?.type === "wait"
+          ? gt`A try does not wait`
+          : step?.type === "bot"
+            ? gt`Brief ready, bot not launched`
+            : gt`A try does not start it`;
       case "read": {
         const title = tried.text;
         if (step !== null) return title ?? null;
@@ -382,6 +446,7 @@ export function useTryText() {
           return gt`Merge ready, not done`;
         }
         if ((step?.type === "issue" || step?.type === "pullRequest") && step.action === "comment") {
+          if ((tried.text ?? "").trim() === "") return gt`Nothing to post: the comment is empty`;
           return gt`Comment ready, not posted`;
         }
         return gt`Change ready, not made`;

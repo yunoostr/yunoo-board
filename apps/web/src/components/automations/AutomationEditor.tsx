@@ -21,7 +21,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import {
   ChevronDownIcon,
   EllipsisIcon,
@@ -58,10 +58,11 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { NodeView, type StepChoice, useFlowChoices } from "./AutomationCanvas";
+import { NodeView, type StepChoice, useBotChoices, useFlowChoices } from "./AutomationCanvas";
 import {
   type CanvasNode,
   canvasTree,
+  firstGuess,
   freshStepId,
   insertStep,
   type Place,
@@ -71,7 +72,8 @@ import {
 } from "./automationCanvas.logic";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
-import { AutomationLastRun } from "./AutomationLastRun";
+import { botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
+import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
 import { servicePresentation, useStepAction, useStepText, useTryText } from "./automationStepText";
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
@@ -290,7 +292,7 @@ function Editor(props: {
   const [trying, setTrying] = useState(false);
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
-  const [published, setPublished] = useState(publishedOf(automation));
+  const [answered, setAnswered] = useState(publishedOf(automation));
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [selected, setSelected] = useState<string | null>(
     automation.draft.graph.trigger === null ? AUTOMATION_TRIGGER_ID : null,
@@ -317,6 +319,16 @@ function Editor(props: {
   const navigate = useNavigate();
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
+  /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
+  const [listThen, setListThen] = useState(listed.data);
+  const published =
+    summary === undefined || listed.data === listThen
+      ? answered
+      : { ...answered, enabled: summary.enabled };
+  const setPublished = (now: Automation) => {
+    setAnswered(publishedOf(now));
+    setListThen(listed.data);
+  };
   /** An error that comes of a service not connected: it offers to connect it. */
   const [connectError, setConnectError] = useState<string | null>(null);
   const openConnections = () =>
@@ -333,9 +345,18 @@ function Editor(props: {
   const deleted = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const text = useStepText(automation);
-  const tryText = useTryText();
-  const stepAction = useStepAction();
+  const bots = useStepBots(
+    environmentId,
+    graph.steps.some((step) => step.type === "bot" && step.bot !== undefined),
+  );
+  const text = useStepText(automation, graph, bots);
+  const stepName = (stepId: string) => {
+    const step = graph.steps.find((each) => each.id === stepId);
+    return step === undefined ? text.trigger(graph.trigger).name : text.step(step).name;
+  };
+  const tryText = useTryText(stepName);
+  const stepAction = useStepAction(bots);
+  const botChoices = useBotChoices(bots);
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
@@ -535,6 +556,7 @@ function Editor(props: {
   /** The run started here for real, shown before the live list has it. */
   const [started, setStarted] = useState<string | null>(null);
   const [sendingForReal, setSendingForReal] = useState(false);
+  const newestRun = useNewestRun(environmentId, automation.id, started);
   const runForReal = async (shown: AutomationTryResult | null = trial) => {
     if (runningForReal.current) return;
     runningForReal.current = true;
@@ -549,10 +571,11 @@ function Editor(props: {
     if (!published.enabled) {
       return setError(gt`It is paused: turn it on, then do it for real.`);
     }
-    // An issue or pull request step with no action chosen yet is still to set up.
+    // A step with no action or no bot chosen yet is still to set up.
     const unset = graph.steps.some(
       (step) =>
-        (step.type === "issue" || step.type === "pullRequest") && (step.action ?? "") === "",
+        ((step.type === "issue" || step.type === "pullRequest") && (step.action ?? "") === "") ||
+        (step.type === "bot" && (step.bot === undefined || isBotGone(bots, step))),
     );
     if (unset) return setError(gt`A step is still to set up: nothing was run.`);
     // A step this version cannot do could write anything: nothing runs.
@@ -576,12 +599,21 @@ function Editor(props: {
       version = await apply(false);
       if (version === null) return;
     }
-    const writes = trial.steps.flatMap((tried) => {
+    // The bot answers again for real: from the first step that uses its last answers, what the try
+    // showed is only what happened then.
+    const guess = firstGuess(graph, trial);
+    const goesBy = (stepId: string) =>
+      `• ${gt`Then what comes next, by what “${{ name: stepName(stepId) }}” answers`}`;
+    const writes = trial.steps.slice(0, guess?.at).flatMap((tried) => {
       const step = graph.steps.find((each) => each.id === tried.step);
       if (step === undefined) return [];
       const name = text.step(step).name;
+      if (tried.needs !== undefined) return [goesBy(tried.needs)];
       if (tried.outcome === "skipped" && step.type === "workflow") {
         return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
+      }
+      if (tried.outcome === "skipped" && step.type === "bot") {
+        return [`• ${name}: ${gt`works for real, and can write with its tools`}`];
       }
       if (tried.outcome !== "held") return [];
       // The action on its item, then what it writes: "Comments on YB-498: …".
@@ -600,6 +632,7 @@ function Editor(props: {
             ? gt`It will really write:`
             : gt`It will really write on ${{ item: trial.on }}:`,
         ...writes,
+        ...(guess === null ? [] : [goesBy(guess.bot)]),
       ].join("\n"),
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
@@ -663,14 +696,14 @@ function Editor(props: {
     const fresh = await read({ environmentId, input: { id } });
     if (fresh._tag !== "Success") return failed(fresh);
     saver.keepMine(fresh.value.draft.revision);
-    setPublished(publishedOf(fresh.value));
+    setPublished(fresh.value);
     setConflict(false);
     void saver.save(graph);
   };
 
   const add = (place: Place, choice: StepChoice) => {
     if (readOnly) return;
-    const step = choice.make(freshStepId(graph, choice.key));
+    const step = choice.make(freshStepId(graph, choice.section === "bots" ? "bot" : choice.key));
     change(insertStep(graph, place, step));
     setFresh(new Set([...fresh, step.id]));
     setSelected(step.id);
@@ -728,7 +761,6 @@ function Editor(props: {
   });
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
-  /** Publishes what is on screen; true once what runs is exactly that. */
   /** Publishes what is on screen; the version it published, or null when it did not. */
   const apply = async (enable: boolean): Promise<number | null> => {
     if (busy) return null;
@@ -753,7 +785,7 @@ function Editor(props: {
       if (on._tag === "Success") now = on.value;
     }
     // What runs is what the server says it published, never what the editor supposes.
-    setPublished(publishedOf(now));
+    setPublished(now);
     setBusy(false);
     // Turned on, it may at once find it cannot see what it watches: said without waiting.
     listed.refresh();
@@ -765,10 +797,13 @@ function Editor(props: {
     setError(null);
     return now.publishedVersion;
   };
-  const toggle = async () => {
-    const result = await setEnabled({ environmentId, input: { id, enabled: !published.enabled } });
+  const toggle = async (held?: "start" | "drop") => {
+    const result = await setEnabled({
+      environmentId,
+      input: { id, enabled: !published.enabled, ...(held === undefined ? {} : { held }) },
+    });
     if (result._tag !== "Success") return failed(result);
-    setPublished(publishedOf(result.value));
+    setPublished(result.value);
     listed.refresh();
   };
 
@@ -794,21 +829,31 @@ function Editor(props: {
     selected === AUTOMATION_TRIGGER_ID || graph.steps.some((step) => step.id === selected)
       ? selected
       : null;
+  /** What a step's bot did last; nothing once that bot is deleted: the step waits for another. */
+  const runOf = (stepId: string) =>
+    graph.steps.some((step) => step.id === stepId && isBotGone(bots, step))
+      ? null
+      : botStepRun(newestRun, stepId, environmentId);
+  const heldStarts = published.enabled ? 0 : (summary?.heldStarts ?? 0);
   const { root, loose } = canvasTree(graph);
   const textOf = (node: CanvasNode) =>
     node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
   const nameOf = (step: AutomationStep) => text.step(step).name;
   // Nothing is held against a step just added, nor against a trigger not chosen yet.
   // Worked out at each change, as the server does: a step taken out shows at once what it breaks.
-  const problems = automationProblems(graph, { publishing: true });
+  const problems = [
+    ...automationProblems(graph, { publishing: true }),
+    // The server says it only once published: here a bot just deleted shows at once.
+    ...graph.steps.flatMap((step): ReadonlyArray<AutomationProblem> =>
+      isBotGone(bots, step)
+        ? [{ code: "unknownBot", step: step.id, detail: "bot", message: "" }]
+        : [],
+    ),
+  ];
   const shown = problems.filter(
     (problem) => problem.code !== "noTrigger" && !fresh.has(problem.step),
   );
   const flagged = new Set([...shown, ...refused].map((problem) => problem.step));
-  const stepName = (stepId: string) => {
-    const step = graph.steps.find((each) => each.id === stepId);
-    return step === undefined ? text.trigger(graph.trigger).name : nameOf(step);
-  };
   const canvasProps = {
     selected: open,
     problems: flagged,
@@ -827,7 +872,9 @@ function Editor(props: {
         : place.branch === "yes"
           ? gt`Add a step on the “Yes” path of “${{ name: stepName(place.from) }}”`
           : gt`Add a step on the “No” path of “${{ name: stepName(place.from) }}”`,
-    choices: [...appChoices, ...flowChoices],
+    choices: [...botChoices, ...appChoices, ...flowChoices],
+    bots,
+    runOf,
     textOf,
     nameOf,
     onSelect: setSelected,
@@ -873,7 +920,7 @@ function Editor(props: {
               <button
                 type="button"
                 aria-label={gt`Rename “${{ name }}”`}
-                className="rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="flex min-w-0 rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => setRenaming(true)}
               >
                 <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
@@ -883,7 +930,7 @@ function Editor(props: {
           {trial === null ? null : (
             <>
               <WorkspaceBreadcrumbSeparator />
-              <WorkspaceBreadcrumbItem current>
+              <WorkspaceBreadcrumbItem current className="shrink-0">
                 <WorkspaceBreadcrumbText>
                   {trial.on === null ? gt`Try` : gt`Try on ${{ item: trial.on }}`}
                 </WorkspaceBreadcrumbText>
@@ -983,9 +1030,20 @@ function Editor(props: {
                 <ChevronDownIcon />
               </MenuTrigger>
               <MenuPopup align="end">
-                <MenuItem onClick={() => void toggle()}>
-                  {published.enabled ? <T>Pause it</T> : <T>Turn it back on</T>}
-                </MenuItem>
+                {heldStarts > 0 ? (
+                  <>
+                    <MenuItem onClick={() => void toggle("start")}>
+                      <T>Turn it on and start what waited</T>
+                    </MenuItem>
+                    <MenuItem onClick={() => void toggle("drop")}>
+                      <T>Turn it on without what waited</T>
+                    </MenuItem>
+                  </>
+                ) : (
+                  <MenuItem onClick={() => void toggle()}>
+                    {published.enabled ? <T>Pause it</T> : <T>Turn it back on</T>}
+                  </MenuItem>
+                )}
               </MenuPopup>
             </Menu>
           )}
@@ -1057,6 +1115,29 @@ function Editor(props: {
           ) : null}
         </div>
       ) : null}
+      {/* Paused by itself for starting too often: what came since waits for a choice. */}
+      {heldStarts > 0 && mayWrite && error === null ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
+        >
+          <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
+            {gt`${plural(
+              { count: heldStarts },
+              {
+                one: part`It started too often and was paused. ${{ count: heldStarts }} start is waiting.`,
+                other: part`It started too often and was paused. ${{ count: heldStarts }} starts are waiting.`,
+              },
+            )}`}
+          </span>
+          <Button size="xs" variant="outline" onClick={() => void toggle("drop")}>
+            <T>Turn it on without them</T>
+          </Button>
+          <Button size="xs" onClick={() => void toggle("start")}>
+            <T>Turn it on and start them</T>
+          </Button>
+        </div>
+      ) : null}
       {/* On, but stopping on an error: said at the top, with the run a click away. */}
       {published.enabled && summary?.lastRun?.status === "stopped" ? (
         <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
@@ -1084,9 +1165,9 @@ function Editor(props: {
       {published.version === null || published.graph === null ? null : (
         <AutomationLastRun
           environmentId={environmentId}
-          automationId={automation.id}
           graph={published.graph}
-          started={started}
+          bots={bots}
+          detail={newestRun}
         />
       )}
       {readOnly ? (
@@ -1181,6 +1262,8 @@ function Editor(props: {
         {open === null ? null : (
           <AutomationStepPanel
             environmentId={environmentId}
+            bots={bots}
+            run={runOf(open)}
             services={automation.services}
             graph={graph}
             selected={open}
