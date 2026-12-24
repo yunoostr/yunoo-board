@@ -521,6 +521,7 @@ import {
   SkillDraft,
   SkillDraftRef,
   SkillDraftStartInput,
+  SkillMergeStartInput,
   SkillDraftTryInput,
   SkillDraftWriteInput,
   SkillDraftWritten,
@@ -529,6 +530,7 @@ import {
   SkillSyncPlanInput,
   SkillSyncResult,
   SkillSyncRevertPlan,
+  SkillSyncBackups,
   SkillSyncState,
   SkillSyncStateInput,
   BotUpdateInput,
@@ -809,6 +811,7 @@ export const WS_METHODS = {
   botsSaveSkill: "bots.saveSkill",
   botsSkillDrafts: "bots.skillDrafts",
   botsStartSkillDraft: "bots.startSkillDraft",
+  botsMergeSkill: "bots.mergeSkill",
   botsReadSkillDraft: "bots.readSkillDraft",
   botsWriteSkillDraft: "bots.writeSkillDraft",
   botsDiscardSkillDraft: "bots.discardSkillDraft",
@@ -820,6 +823,8 @@ export const WS_METHODS = {
   botsSkillSyncRestore: "bots.skillSyncRestore",
   botsSkillSyncRevert: "bots.skillSyncRevert",
   botsSkillSyncRevertPlan: "bots.skillSyncRevertPlan",
+  botsSkillSyncBackups: "bots.skillSyncBackups",
+  botsSkillSyncPrune: "bots.skillSyncPrune",
   botsSkillLibraryChanges: "bots.skillLibraryChanges",
   botsCreateSkill: "bots.createSkill",
   botsImportSkill: "bots.importSkill",
@@ -2944,6 +2949,12 @@ const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
   error: BotRpcError,
 });
 
+const WsBotsMergeSkillRpc = Rpc.make(WS_METHODS.botsMergeSkill, {
+  payload: SkillMergeStartInput,
+  success: SkillDraft,
+  error: BotRpcError,
+});
+
 const WsBotsReadSkillDraftRpc = Rpc.make(WS_METHODS.botsReadSkillDraft, {
   payload: SkillDraftRef,
   success: SkillFiles,
@@ -3007,6 +3018,18 @@ const WsBotsSkillSyncRevertRpc = Rpc.make(WS_METHODS.botsSkillSyncRevert, {
 const WsBotsSkillSyncRevertPlanRpc = Rpc.make(WS_METHODS.botsSkillSyncRevertPlan, {
   payload: SkillSyncStateInput,
   success: SkillSyncRevertPlan,
+  error: BotRpcError,
+});
+
+const WsBotsSkillSyncBackupsRpc = Rpc.make(WS_METHODS.botsSkillSyncBackups, {
+  payload: SkillSyncStateInput,
+  success: SkillSyncBackups,
+  error: BotRpcError,
+});
+
+const WsBotsSkillSyncPruneRpc = Rpc.make(WS_METHODS.botsSkillSyncPrune, {
+  payload: SkillSyncStateInput,
+  success: SkillSyncBackups,
   error: BotRpcError,
 });
 
@@ -3373,6 +3396,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSaveSkillRpc,
   WsBotsSkillDraftsRpc,
   WsBotsStartSkillDraftRpc,
+  WsBotsMergeSkillRpc,
   WsBotsReadSkillDraftRpc,
   WsBotsWriteSkillDraftRpc,
   WsBotsDiscardSkillDraftRpc,
@@ -3384,6 +3408,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSkillSyncRestoreRpc,
   WsBotsSkillSyncRevertRpc,
   WsBotsSkillSyncRevertPlanRpc,
+  WsBotsSkillSyncBackupsRpc,
+  WsBotsSkillSyncPruneRpc,
   WsBotsCreateSkillRpc,
   WsBotsImportSkillRpc,
   WsBotsCreateRpc,

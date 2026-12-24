@@ -240,6 +240,12 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsStartSkillDraft,
       concurrency,
     }),
+    /** A bot's draft that brings a skill's versions together; nothing else is written. */
+    mergeSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:merge-skill",
+      tag: WS_METHODS.botsMergeSkill,
+      concurrency,
+    }),
     /** A draft's files, read when its bot's turn ends: the bot writes them on disk. */
     readSkillDraft: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:read-skill-draft",
@@ -266,11 +272,15 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsEndSkillTrial,
       concurrency,
     }),
-    /** A SKILL.md and its folder's files, read on every visit: it may change on disk between visits. */
+    /**
+     * A SKILL.md and its folder's files, read on every visit and again when the library changes:
+     * keeping, reverting or undoing a version rewrites the folder under an open page.
+     */
     skillContent: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:skill-content",
       tag: WS_METHODS.botsReadSkill,
       staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
     }),
     skillSyncPlan: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:skill-sync-plan",
@@ -291,6 +301,18 @@ export function createBotEnvironmentAtoms<R, E>(
       label: "environment-data:bots:skill-sync-revert",
       tag: WS_METHODS.botsSkillSyncRevert,
       concurrency,
+    }),
+    skillSyncPrune: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:skill-sync-prune",
+      tag: WS_METHODS.botsSkillSyncPrune,
+      concurrency,
+    }),
+    /** How much room a skill's backups take; read on every visit. */
+    skillSyncBackups: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:skill-sync-backups",
+      tag: WS_METHODS.botsSkillSyncBackups,
+      staleTimeMs: 0,
+      refreshTrigger: ({ environmentId }) => skillLibraryChanges({ environmentId, input: {} }),
     }),
     skillSyncRevertPlan: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:skill-sync-revert-plan",
