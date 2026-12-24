@@ -16,6 +16,7 @@ import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
+import * as BotAccount from "../../../protect/BotAccount.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { readCaller, unavailable } from "../../threadAccess.ts";
@@ -317,9 +318,24 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
     Effect.gen(function* () {
       const { settings } = yield* access;
       const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
-      if (projectId === undefined) return mcpServersView(current.mcpServers);
-      yield* requireProject(projectId);
-      return mcpServersView(current.projectSettingsOverrides[projectId]?.mcpServers ?? {});
+      if (projectId !== undefined) yield* requireProject(projectId);
+      const view = mcpServersView(
+        projectId === undefined
+          ? current.mcpServers
+          : (current.projectSettingsOverrides[projectId]?.mcpServers ?? {}),
+      );
+      // A bot under protection learns the servers' names only: no command, variable or header.
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const botAccount = Option.getOrUndefined(yield* Effect.serviceOption(BotAccount.BotAccount));
+      const threadId = scope.thread?.threadId;
+      if (botAccount === undefined || threadId === undefined || !botAccount.bound(threadId)) {
+        return view;
+      }
+      return {
+        servers: Object.fromEntries(
+          Object.entries(view.servers).map(([name, server]) => [name, { enabled: server.enabled }]),
+        ),
+      };
     }),
   ),
   yunoo_mcp_server_update: McpToolAccess.writesEnvironment(({ projectId, name, server }, check) =>

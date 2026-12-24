@@ -542,7 +542,9 @@ const make = Effect.gen(function* () {
     );
     const nativeThreadId = providerThread?.nativeThreadRef?.nativeId;
     if (providerThread === undefined || nativeThreadId == null) return 0;
+    // An imported session is the owner's: it ran under the owner's account.
     const providerSessionId = yield* idAllocator.allocate.providerSession({
+      asBots: false,
       providerInstanceId: providerThread.providerInstanceId,
       threadId: input.threadId,
     });
