@@ -10175,6 +10175,7 @@
   "52be793779c2e2f6": "Templates to try",
   "7498d2db00a51d90": "No project has issues yet.",
   "143c08b46c0b3802": "No project has pull requests yet.",
+  "241e46e1f0300cb6": ["The tool for ", ["service"], " is not installed."],
   "da3b756717fe1866": [["service"], " is not connected."],
   "2a387d9b2eb2c654": [["label"], " is disconnected. Its bots are hidden until it reconnects."],
   "a6462a3ec66aef12": "e.g. Engineering",

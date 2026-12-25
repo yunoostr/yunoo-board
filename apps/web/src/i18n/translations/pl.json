@@ -11262,6 +11262,7 @@
   "52be793779c2e2f6": "Szablony do wypróbowania",
   "7498d2db00a51d90": "Żaden projekt nie ma jeszcze zgłoszeń.",
   "143c08b46c0b3802": "Żaden projekt nie ma jeszcze pull requestów.",
+  "241e46e1f0300cb6": ["Narzędzie dla ", ["service"], " nie jest zainstalowane."],
   "da3b756717fe1866": [["service"], " nie jest połączony."],
   "2a387d9b2eb2c654": [
     ["label"],

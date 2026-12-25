@@ -159,6 +159,13 @@ function AutomationState(props: {
       </Button>
     );
   }
+  if (automation.problem === "missingTool") {
+    return (
+      <Button variant="outline" size="sm" onClick={props.onReconnect}>
+        {gt`See how to install it`}
+      </Button>
+    );
+  }
   // Stopped on an error, it does not look as if it works: the run is a click away.
   if (automation.lastRun?.status === "stopped" && automation.lastRun.runId !== undefined) {
     return (

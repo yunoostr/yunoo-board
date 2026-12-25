@@ -10360,6 +10360,7 @@
   "52be793779c2e2f6": "Modèles à essayer",
   "7498d2db00a51d90": "Aucun projet n'a encore de tickets.",
   "143c08b46c0b3802": "Aucun projet n'a encore de pull requests.",
+  "241e46e1f0300cb6": ["L'outil pour ", ["service"], " n'est pas installé."],
   "da3b756717fe1866": [["service"], " n'est pas connecté."],
   "2a387d9b2eb2c654": [["label"], " est déconnecté. Ses bots sont masqués jusqu’à sa reconnexion."],
   "a6462a3ec66aef12": "ex. Ingénierie",

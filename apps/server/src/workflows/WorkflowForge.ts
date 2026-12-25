@@ -7,6 +7,8 @@ import {
   type IssueCreateResult,
   type IssueError,
   type IssueListCursors,
+  type IssueListProjectError,
+  type IssueListResult,
   type IssueListState,
   type IssuePriority,
   IssueRef,
@@ -481,6 +483,17 @@ const forgeFailure = (said: string, cause: object) => {
   });
 };
 
+/**
+ * The error to tell of a listing nothing answered: a tracker that is down, before an account to
+ * connect, before a tool to install. They come in no order, and a repository's own issues can lack
+ * their tool while the tracker its project uses is the one that is down.
+ */
+const toTell = (errors: IssueListResult["errors"]) => {
+  const rank = ({ reason }: IssueListProjectError) =>
+    reason === "missing-tool" ? 2 : reason === "unauthenticated" ? 1 : 0;
+  return errors.toSorted((left, right) => rank(left) - rank(right))[0];
+};
+
 const missing = (what: string) => () =>
   Effect.fail(
     new WorkflowForgeError({
@@ -669,7 +682,7 @@ export const layer = Layer.effect(
       // A listing answers with what it could read. It fails only when no tracker answered: a
       // project's Linear team that has none yet is an answer, even while its repository's own
       // GitHub issues cannot be read.
-      const problem = result.errors[0];
+      const problem = toTell(result.errors);
       const answered = result.trackers.some(
         (each) =>
           !result.errors.some(

@@ -69,6 +69,8 @@ vi.mock(import("~/state/environments"), async (original) => ({
 /** Whether Linear and GitHub answer, null before they were asked, and what Create was asked. */
 const apps = vi.hoisted(() => ({
   connected: true as boolean | null,
+  /** Whether GitHub's own tool is on the machine. */
+  tool: "available" as "available" | "missing",
   created: [] as Array<AutomationCreateInput>,
 }));
 
@@ -90,7 +92,7 @@ vi.mock(import("~/state/query"), async (original) => {
         ...view,
         data: {
           versionControlSystems: [],
-          sourceControlProviders: [{ kind: "github", auth: { status } }],
+          sourceControlProviders: [{ kind: "github", status: apps.tool, auth: { status } }],
         } as typeof view.data,
       };
     }
@@ -201,6 +203,14 @@ it("says in words why one cannot see what it watches", async () => {
     },
     {
       environmentId: mac,
+      automation: automation("a8", "Checklist", {
+        trigger: "pullRequestOpened",
+        problem: "missingTool",
+        triggerService: "github",
+      }),
+    },
+    {
+      environmentId: mac,
       automation: automation("a6", "Envoi à la compta", {
         lastRun: {
           status: "stopped",
@@ -223,6 +233,8 @@ it("says in words why one cannot see what it watches", async () => {
   await expect.element(screen.getByText("The state it watches no longer exists")).toBeVisible();
   await expect.element(screen.getByText("Linear is not connected")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
+  await expect.element(screen.getByText("The tool for GitHub is not installed")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "See how to install it" })).toBeVisible();
   // A stop names its step, never the service's own words, and offers to see the run.
   await expect
     .element(screen.getByText(/^Stopped .+: the step “Prévenir la compta” failed$/))
@@ -249,6 +261,7 @@ const emptyWithApps = (connected: boolean | null) => {
   store.environments = [mac];
   store.services = new Map([[mac, { p1: { issues: "linear", pullRequests: "github" } }]]);
   apps.connected = connected;
+  apps.tool = "available";
   apps.created = [];
 };
 
@@ -311,6 +324,20 @@ it("says no app is missing before it knows", async () => {
   await expect.element(screen.getByRole("button", { name: /^Sort new issues/ })).toBeVisible();
   await expect.element(screen.getByText("Linear is not connected.")).not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Connect" })).not.toBeInTheDocument();
+});
+
+it("says a template's app lacks its tool, rather than an account", async () => {
+  emptyWithApps(false);
+  apps.tool = "missing";
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect
+    .element(screen.getByText("The tool for GitHub is not installed.").first())
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "See how to install it" }).first())
+    .toBeVisible();
+  await expect.element(screen.getByText("GitHub is not connected.")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Linear is not connected.").first()).toBeVisible();
 });
 
 it("says a template's app is not connected, and offers to connect it", async () => {

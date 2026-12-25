@@ -10242,6 +10242,7 @@
   "52be793779c2e2f6": "Mallar att prova",
   "7498d2db00a51d90": "Inget projekt har ärenden än.",
   "143c08b46c0b3802": "Inget projekt har pull requests än.",
+  "241e46e1f0300cb6": ["Verktyget för ", ["service"], " är inte installerat."],
   "da3b756717fe1866": [["service"], " är inte ansluten."],
   "2a387d9b2eb2c654": [["label"], " är frånkopplad. Dess botar är dolda tills den återansluter."],
   "a6462a3ec66aef12": "t.ex. Utveckling",

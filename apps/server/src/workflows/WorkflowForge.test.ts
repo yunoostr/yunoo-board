@@ -143,7 +143,9 @@ it.effect("says what a workflow made, where something keeps it", () =>
 
 const listing = (
   errors: ReadonlyArray<"github" | "linear">,
-  reason: IssueListProjectError["reason"] = "unauthenticated",
+  reason:
+    | IssueListProjectError["reason"]
+    | Record<"github" | "linear", IssueListProjectError["reason"]> = "unauthenticated",
 ) =>
   WorkflowForge.layer.pipe(
     Layer.provide(
@@ -165,7 +167,7 @@ const listing = (
                 projectId,
                 projectTitle: "app",
                 message: `${tracker} authentication is unavailable.`,
-                reason,
+                reason: typeof reason === "string" ? reason : reason[tracker],
                 tracker: IssueTrackerKind.make(tracker),
               })),
               nextCursors: {},
@@ -214,6 +216,21 @@ it.effect("says the tool a tracker is read through is missing, not that it is di
     assert.strictEqual(failed.trouble, "missingTool");
     assert.strictEqual(failed.service, "github");
   }).pipe(Effect.provide(listing(["github", "linear"], "missing-tool"))),
+);
+
+it.effect.each([
+  { linear: "failed", trouble: "unavailable" },
+  { linear: "rate-limited", trouble: "waiting" },
+  { linear: "unauthenticated", trouble: "disconnected" },
+] as const)("tells the tracker that is $linear before one whose tool is missing", (told) =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.service, "linear");
+    assert.strictEqual(failed.trouble, told.trouble);
+  }).pipe(
+    Effect.provide(listing(["github", "linear"], { github: "missing-tool", linear: told.linear })),
+  ),
 );
 
 it.effect.each([

@@ -10377,6 +10377,7 @@
   "52be793779c2e2f6": "Vorlagen zum Ausprobieren",
   "7498d2db00a51d90": "Noch kein Projekt hat Tickets.",
   "143c08b46c0b3802": "Noch kein Projekt hat Pull Requests.",
+  "241e46e1f0300cb6": ["Das Werkzeug für ", ["service"], " ist nicht installiert."],
   "da3b756717fe1866": [["service"], " ist nicht verbunden."],
   "2a387d9b2eb2c654": [
     ["label"],
