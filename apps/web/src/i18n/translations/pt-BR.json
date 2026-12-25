@@ -9602,6 +9602,7 @@
   "8418062393002da8": "Parou aqui",
   "3ba631dea5335b9c": "Em andamento",
   "f01991c90d5e89b3": "O teste parou aqui",
+  "5720adb7685abf3b": "Não se sabe de antemão",
   "9837760fcc366780": "O teste passou por aqui",
   "f534f0a31bee9139": "Falta algo",
   "e41ca0c0c13ad401": ["Continua com “", ["name"], "”"],
@@ -9612,6 +9613,8 @@
   "79be67c8885af022": "Reconectar",
   "dcd97a85fbe92bb6": "PRs, issues",
   "b16cb59232fdf8b9": "Issues, comentários",
+  "344bdf8dd60cd25b": "Nenhum nos serviços que responderam.",
+  "0eda8fef88ae2378": "Nenhum combina ainda com o que a inicia.",
   "7cfcf58331390206": "Endereço de uma issue ou de um pull request",
   "7974a1ee63ea7f63": "A alteração não foi salva.",
   "4666ca4799f8c86f": "Ainda não pode rodar assim.",
@@ -9620,6 +9623,11 @@
   "289ff57a344e4a9f": "O novo nome não foi salvo.",
   "6de01d40e2e37d35": "Este endereço não é uma issue nem um pull request que a inicia.",
   "8c9542a6291f6eab": "O gerenciador de issues",
+  "14240fbd0c331f48": [
+    "O teste não conseguiu ler ",
+    ["service"],
+    ": a ferramenta dele não está instalada neste computador. Instale-a e tente de novo."
+  ],
   "8ecba6642861b31e": [
     "O teste não conseguiu ler ",
     ["service"],
@@ -9641,17 +9649,45 @@
   "05a5688d34b5f6e1": "Uma etapa ainda precisa ser configurada: nada foi executado.",
   "9637b13b94830827": "Uma etapa desta automação é algo que esta versão não sabe fazer: nada foi executado.",
   "549ba4351917f15e": "A tela exibida ainda não é a que roda. Aplicar as alterações e depois fazer de verdade?",
+  "3884d98138946866": "O que vem em seguida, que este teste não mostrou",
   "54ff636b4ed94347": ["Depois o que vem a seguir, conforme a resposta de “", ["name"], "”"],
-  "23e1af7069cb6b6d": "um teste não o inicia, e ele pode escrever",
-  "026f914651f28fc0": "trabalha de verdade e pode escrever com suas ferramentas",
-  "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "56f3c35a172a6a33": ["Depois o que vem a seguir, conforme o que “", ["name"], "” mudar"],
+  "68ae36fca20ce4c1": [
+    "Depois o que vem em seguida, conforme o que “",
+    ["name"],
+    "” der naquele momento"
+  ],
+  "aa68d5d3b8f18d46": ["Se você disser sim a “", ["name"], "”:"],
+  "d8bf52041e4d5dde": ["talvez: ", ["line"]],
+  "6c1317c06aa5ee85": ["Se você disser não a “", ["name"], "”:"],
+  "dc7e7191d4d0f65e": "nada mais é escrito",
   "4a22f0d1ddcf24d9": "Fazer de verdade?",
   "aa64c127765f0573": "Executa a automação como está ativada. Nada do que ela faz escreve.",
   "ee128422e7b0ef25": "Vai escrever de verdade:",
   "70c07aa6b2be6b28": ["Vai escrever de verdade em ", ["item"], ":"],
-  "56f3c35a172a6a33": ["Depois o que vem a seguir, conforme o que “", ["name"], "” mudar"],
-  "0e22c9b797212e4b": [["item"], " não combina mais com o que a inicia: nada foi escrito."],
+  "5845a29c8e314266": "Executar",
+  "c53908eb9dba0dcb": "Escrever de verdade",
+  "e26d7cfbcd88d760": ["Escrever em ", ["item"]],
   "590e6542eae411c3": "Ela foi publicada de novo em outra janela: nada foi escrito. Recarregue-a e tente novamente.",
+  "ffa41270c9af65c0": [
+    "Não foi possível ler ",
+    ["service"],
+    ": nada foi escrito. Tente de verdade de novo daqui a pouco."
+  ],
+  "0e22c9b797212e4b": [["item"], " não combina mais com o que a inicia: nada foi escrito."],
+  "d26ef2ec00a147b6": [
+    ["item"],
+    " mudou desde o teste: nada foi escrito. Faça um novo teste para ver o que será escrito."
+  ],
+  "4a2e3515ea319444": "Ela já foi executada de verdade desde este teste. Faça um novo teste para executá-la outra vez.",
+  "a9213a3db38d1afc": "O Yunoo reiniciou desde este teste: nada foi escrito. Faça primeiro um novo teste.",
+  "c50b12f1488f07b2": "Uma etapa deste teste falhou: nada foi escrito. Faça primeiro um novo teste.",
+  "5710c8249ab860f4": "O que foi testado não é o que é executado: nada foi escrito. Faça primeiro um novo teste.",
+  "c9a3db80cc0b95b4": "Nada foi executado. Faça primeiro um teste e depois faça de verdade.",
+  "31ab2c9c824c3201": "A chamada deste teste não está mais guardada: nada foi escrito. Faça primeiro um novo teste.",
+  "f1b9fd97214a0c6b": "Ainda há uma execução em andamento: nada foi escrito e nada começará depois. Faça de verdade de novo quando ela terminar.",
+  "404be65e484039dc": "Já há execuções demais esperando a vez: nada foi escrito e nada começará depois. Faça de verdade de novo quando houver menos.",
+  "2379f863c3f3590d": "Talvez ela não tenha começado. Você pode fazer de verdade outra vez sem risco: o mesmo teste nunca é executado duas vezes.",
   "8b1c7dc8062e563d": "Não foi possível executar.",
   "e0dc937e9d3d1f60": ["Excluir “", ["name"], "”? Uma execução em andamento pararia agora."],
   "f50e56546d8236b4": ["Excluir “", ["name"], "”? A execução em andamento para agora."],
@@ -9667,12 +9703,46 @@
   "944e2e8c1bcfe80d": ["Renomear “", ["name"], "”"],
   "ebda38bf734e98b0": "Testar",
   "bf4630b0adb59ac6": ["Teste com ", ["item"]],
-  "5845a29c8e314266": "Executar",
+  "3310304df7775e18": "Ver como instalar",
   "54696ff0d5fe1b8e": "Conectar",
+  "2b25d1e1ff0fc60e": [
+    "O teste parou em “",
+    ["name"],
+    "”: não se sabe o que vem depois. Faça um novo teste antes de fazer de verdade."
+  ],
+  "f688d52f2952c5b1": "Nenhuma issue ou pull request combina ainda com o que a inicia",
+  "da60688c417a672c": "Teste: nada foi escrito nos seus apps",
+  "78dee485e82478d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["services"],
+          " não respondeu: as issues dele não estão neste teste. Tente de novo em instantes."
+        ],
+        "other": [
+          ["services"],
+          " não responderam: as issues deles não estão neste teste. Tente de novo em instantes."
+        ]
+      }
+    ]
+  ],
   "c6bf9a1c54204423": "A conta dela não está conectada: ela não vê o que observa.",
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
+  "416d867bba320b95": "Uma ferramenta não está instalada neste computador: ela não vê o que observa.",
+  "917c320f667cc57e": [
+    "A ferramenta para ",
+    ["service"],
+    " não está instalada neste computador: ela não vê o que observa."
+  ],
   "9bc89d1a217c6cc5": "Por enquanto ela não vê o que observa: o serviço pede para esperar.",
   "f6570b3057a490f7": "Por enquanto ela não vê o que observa: o serviço não responde.",
+  "c5860f9e30b63668": [
+    "Ela iniciou vezes demais e foi pausada. ",
+    ["count"],
+    " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",
@@ -9687,11 +9757,6 @@
       }
     ]
   ],
-  "c5860f9e30b63668": [
-    "Ela iniciou vezes demais e foi pausada. ",
-    ["count"],
-    " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
-  ],
   "2f826dc9c0e3b153": "Está ativa, mas a última execução parou: uma etapa falhou.",
   "be44a94543902b37": ["Está ativa, mas a última execução parou: a etapa “", ["step"], "” falhou."],
   "eef12c5005ac98a2": "Uma etapa desta automação vem de uma versão mais recente do Yunoo. Atualize o Yunoo para alterá-la.",
@@ -9699,11 +9764,8 @@
   "beb5e887d05e6b3a": "Refazer",
   "9dc22774232e58d9": "Não foi possível ler esta automação.",
   "f65a5f58a1a1ca3d": "Testar em outro",
-  "665343455d971eda": "Nenhum combina ainda com o que a inicia.",
   "9136d176885f47ad": "Testar nele",
   "a3bf9c945c7318bb": "Automações",
-  "5f0a4754bba9dc32": "Nenhuma issue ou pull request combina ainda com o que a inicia",
-  "6d4958225c011d7d": "Teste: nada foi escrito nos seus apps",
   "d6a2fed7345a37c6": "Fazer de verdade",
   "ab8d20793d6873ff": "Fechar o teste",
   "1634284963571239": "Histórico",
@@ -9722,6 +9784,7 @@
   "08d1795a916cb673": "Esta automação foi alterada em outra janela.",
   "22039ec2757b28f9": "Manter minha versão",
   "6e32f8f1015a0a7a": "Usar a outra",
+  "c8358fa8f2841a40": "Fazer um novo teste",
   "dd4f92a41dd071fc": "Ativar sem iniciá-los",
   "8e4fa05dd7fb18e3": "Ativar e iniciá-los",
   "06e48a8df82c12a8": "Ver a execução",
@@ -9738,6 +9801,7 @@
   "525d322b7d640dc7": "Ela ainda não foi iniciada. Cada vez que isso acontecer, aparecerá aqui com o que ela fez.",
   "72a60e13f5c8ce59": "Mostrar as mais antigas",
   "5d6dcaba35aea90b": "Cada vez que ela foi iniciada",
+  "ad12bb645ac898c8": "Nada a escrever: o texto estava vazio",
   "8d5bf9548766c607": [["name"], " terminou"],
   "b5152cef75404bae": "Uma etapa não conseguiu terminar",
   "217e3cf1f7980d49": [["name"], " aguarda sua resposta sobre ", ["item"]],
@@ -10011,6 +10075,8 @@
   "43bf8936159fc7ae": "O que uma automação faz não inicia nenhuma outra.",
   "ee0d365eb4330a5f": "Este teste não passou por esta etapa.",
   "0c18dc820b81c77d": "As etapas seguintes usam as respostas da última execução.",
+  "f73c8d7bf7b73232": ["Cria uma issue em ", ["project"]],
+  "43fd78982dfdb01f": "Descrição",
   "d356535efd6915eb": ["Vazio neste item: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Uma informação que ela usa vem de uma etapa que não existe mais: foi deixada de fora.",
   "b20ecb0c50fbe86d": "Testar a etapa",
@@ -10033,6 +10099,8 @@
   "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
   "7fc107b7cd837e7b": "Não vê o que observa: a conta não está conectada",
   "7b20edcf86001346": [["service"], " não está conectado"],
+  "7b67d054b8fb9da9": "Não vê o que observa: uma ferramenta não está instalada",
+  "019484f65693f3d2": ["A ferramenta para ", ["service"], " não está instalada"],
   "d78269d366176513": "Não vê o que observa por enquanto: o serviço não está respondendo",
   "21f88aa0b1bdfea0": "Não vê o que observa por enquanto: o serviço pede para esperar",
   "e53ff4b8e487b23f": "O estado que ela observa não existe mais",
@@ -10070,7 +10138,6 @@
   "969e6adce536dcf0": "Suas automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
   "b8280dcc9dac7ca8": "Título",
-  "43fd78982dfdb01f": "Descrição",
   "a3d330ab723946ff": "Identificador",
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
@@ -10088,6 +10155,7 @@
   "cfd7e6c7936126ba": "Inserir uma informação",
   "911942606f91a955": "o serviço",
   "c4ffc10db2241eb9": [["service"], " precisa ser reconectado"],
+  "f5b664189cf5860b": ["a ferramenta para ", ["service"], " não está instalada"],
   "74f065be0e5153c2": [["service"], " não está respondendo"],
   "2d749c6c8e11cbad": [["service"], " pede para esperar"],
   "40fc7281be218f43": "nenhum app conectado ao projeto",
@@ -10103,6 +10171,11 @@
   "7ff6a654dbb50430": "precisa de uma versão mais nova do Yunoo",
   "b162f6aadb93cc58": "uma etapa não pôde terminar",
   "b3e4e57da36818d9": [["service"], " recusou a etapa: a conta não está mais conectada."],
+  "089b55530c9397e7": [
+    "A ferramenta de que o Yunoo precisa para ",
+    ["service"],
+    " não está instalada neste computador."
+  ],
   "49659c12cef790e4": [["service"], " não respondeu."],
   "a32a0227bc5e882f": [["service"], " recebeu solicitações demais e pede para aguardar."],
   "7e759d098cf2d583": "O projeto desta etapa não tem nenhum app conectado para suas issues ou seus pull requests.",
@@ -10248,6 +10321,13 @@
   "a2fd31b5a0e8fe24": ["ainda não foi possível ler ", ["project"]],
   "e26bed9a34f43223": [["service"], " não respondeu para ", ["project"]],
   "9c568d78127faf6b": [["service"], " não estava conectado, ", ["project"], " não foi lido"],
+  "f7a364331c8f2092": [
+    "a ferramenta para ",
+    ["service"],
+    " não estava instalada, ",
+    ["project"],
+    " não foi lido"
+  ],
   "fb5ee4e04655693f": [["service"], " pediu para aguardar, ", ["project"], " não foi lido"],
   "102d10b6ff5a5ed4": [["project"], " não tem nenhum app conectado"],
   "48560f12e066a594": "o projeto dela não foi encontrado",
@@ -10318,13 +10398,41 @@
   "e609b88c32ddf0ce": "Cria uma issue",
   "b21b1bb316c49b74": ["Rotula ", ["item"]],
   "a444ed86286cd946": ["Faz merge de ", ["item"]],
+  "61fc0e09e4dbb3b4": "Mensagem escrita na sua caixa de entrada",
+  "b5d1608f507758cd": "Pergunta feita na sua caixa de entrada",
+  "8929b4fce476ab41": ["Executou o workflow ", ["workflow"]],
+  "4c979668da02007c": ["Leu ", ["item"]],
+  "a39a7db7056ba060": ["Comentou em ", ["item"]],
+  "53395ab337649a6b": ["Moveu ", ["item"], " para ", ["state"]],
+  "9a9d3e55b26fe1f9": ["Definiu a prioridade de ", ["item"]],
+  "944d44b8c0896864": ["Definiu os rótulos de ", ["item"]],
+  "ae7dc7432b84df5e": ["Atribuiu ", ["item"]],
+  "e8519cac1f0ffd2e": "Criou uma issue",
+  "7320a0976cf33a42": ["Rotulou ", ["item"]],
+  "52aebe432a59210c": ["Fez o merge de ", ["item"]],
+  "5a2c9a176168d33a": ["a issue que “", ["name"], "” fornece"],
+  "22cf98025d032530": ["o pull request que “", ["name"], "” fornece"],
+  "23e1af7069cb6b6d": "um teste não o inicia, e ele pode escrever",
+  "026f914651f28fc0": "trabalha de verdade e pode escrever com suas ferramentas",
+  "224f4fa34b28cef0": ["Sem resposta em ", ["duration"], ", vale como um sim"],
+  "fbc469d02ed85bad": [
+    ["action"],
+    ": com o que “",
+    ["name"],
+    "” der naquele momento, então o texto pode ser diferente do teste"
+  ],
+  "8dcef898f6611599": [["action"], ": nada a escrever, então nada é escrito"],
+  "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "9056fd0312873c7e": ["Descrição: ", ["text"]],
   "e2879f006ebefa6f": "Parou aqui.",
-  "eb5741fa4adb2f72": ["Depende da resposta de “", ["name"], "”: ainda sem resposta"],
+  "2df4d69c55b811c2": "Muitos caminhos levam até aqui: o teste não foi além",
+  "071eacc8ce9f42db": ["Não se sabe de antemão: depende do que “", ["name"], "” fornecer"],
   "11e8df860bd4b920": "Um teste não espera",
   "70f18a99d0c638f1": "Instruções prontas, bot não iniciado",
   "9aab07384bef70fa": "Um teste não o inicia",
   "1bc24e583bd63a62": "Mensagem pronta, não enviada",
   "bd6eaff750112e8a": "Pergunta pronta, não feita; segue como se aprovada",
+  "3172fc5a0f13d819": "Nada a escrever, então nada é escrito",
   "7c6ff2565a0eebb7": "Issue pronta, não criada",
   "a443cc9d113f0ecd": ["Passaria para ", ["state"]],
   "8957f6997ddca2de": "Mesclagem pronta, não feita",
@@ -10369,6 +10477,7 @@
   "52be793779c2e2f6": "Modelos para experimentar",
   "7498d2db00a51d90": "Nenhum projeto tem issues ainda.",
   "143c08b46c0b3802": "Nenhum projeto tem pull requests ainda.",
+  "241e46e1f0300cb6": ["A ferramenta para ", ["service"], " não está instalada."],
   "da3b756717fe1866": [["service"], " não está conectado."],
   "2a387d9b2eb2c654": [
     ["label"],
@@ -13671,6 +13780,46 @@
           ". Elas voltam sozinhas quando ",
           ["service"],
           " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver os pull requests de ",
+          ["projects"],
+          ". Ela volta sozinha quando a ferramenta for instalada."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver os pull requests de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando a ferramenta for instalada."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver as issues de ",
+          ["projects"],
+          ". Ela volta sozinha quando a ferramenta for instalada."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver as issues de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando a ferramenta for instalada."
         ]
       }
     ]

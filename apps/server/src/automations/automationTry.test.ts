@@ -5,17 +5,23 @@ import {
   AUTOMATION_ISSUE_ACTIONS,
   AUTOMATION_PULL_REQUEST_ACTIONS,
   AUTOMATION_STEP_TYPES,
+  automationProblems,
   type AutomationGraph,
   type AutomationStep,
   type AutomationStepType,
+  type AutomationTryStep,
+  type AutomationValue,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import type * as Schema from "effect/Schema";
 
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import {
   ISSUE_ACTIONS,
   itemAt,
   PULL_REQUEST_ACTIONS,
+  readOf,
+  thingOf,
   tryGraph,
   tryItems,
 } from "./automationTry.ts";
@@ -131,13 +137,176 @@ const setUp = () => {
 
 /** The item a try takes by default: the first that suits. */
 const triedOn = (...args: Parameters<typeof tryItems>) =>
-  Effect.map(tryItems(...args), (items) => items[0] ?? null);
+  Effect.map(tryItems(...args), ({ items }) => items[0] ?? null);
 
 const graphOf = (step: AutomationStep): AutomationGraph => ({
   trigger: { type: "issueOpened", project: "project-1" },
   steps: [step],
   links: [{ from: "trigger", to: step.id }],
 });
+
+const ISSUES = ["60", "61", "98"].map((key) =>
+  issueOf({ key, createdAt: "2026-12-20T09:00:00Z", labels: ["a", "b"] }),
+);
+
+/** The same numbers from 0 to 1 for the same seed. */
+const numbersOf = (seed: number) => {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) | 0;
+    const mixed = Math.imul(state ^ (state >>> 12), 0x297a2d39);
+    return ((mixed ^ (mixed >>> 15)) >>> 0) / 2 ** 32;
+  };
+};
+
+/**
+ * An automation as someone could draw it, and what its bots answered last: every step uses what the
+ * ones before it give, wherever a step takes an info.
+ */
+const randomAutomation = (seed: number) => {
+  const next = numbersOf(seed);
+  const pick = <A>(from: readonly [A, ...ReadonlyArray<A>]): A =>
+    from[Math.floor(next() * from.length)] ?? from[0];
+  const manual = next() < 0.4;
+  const steps: Array<AutomationStep> = [];
+  const links: Array<AutomationGraph["links"][number]> = [];
+  const answered: Record<string, Schema.Json> = {};
+  type Info = { readonly ref: { readonly step: string; readonly path: ReadonlyArray<string> } };
+  /** What `step` gives, and whether it is the address of an issue. */
+  const givenBy = (step: AutomationStep): ReadonlyArray<Info> => {
+    const infos = (...paths: ReadonlyArray<string>) =>
+      paths.map((path) => ({ ref: { step: step.id, path: path.split(".") } }));
+    switch (step.type) {
+      case "workflow":
+        return infos("value", "outcome");
+      case "approval":
+        return infos("approved", "answered");
+      case "notify":
+        return infos("text");
+      case "bot":
+        return infos("answers.text", "answers.number");
+      case "issue":
+        return step.action === "read"
+          ? infos("title", "labels.name", "url")
+          : step.action === "create"
+            ? infos("url")
+            : step.action === "comment"
+              ? infos("commented", "url")
+              : [];
+      default:
+        return [];
+    }
+  };
+  const triggerInfos: ReadonlyArray<Info> = (
+    manual ? ["startedBy", "startedAt"] : ["title", "labels.name", "url"]
+  ).map((path) => ({ ref: { step: "trigger", path: path.split(".") } }));
+  /** Whether only a run says what this info is: what a try reads itself is not one. */
+  const isKnownThen = (from: string, path: ReadonlyArray<string>): boolean => {
+    const step = steps.find((each) => each.id === from);
+    return (
+      step?.type === "workflow" ||
+      step?.type === "bot" ||
+      (step?.type === "approval" && path[0] === "answered") ||
+      (step?.type === "issue" && step.action !== "read")
+    );
+  };
+  const grow = (from: string, branch: "yes" | "no" | undefined, before: ReadonlyArray<Info>) => {
+    if (steps.length >= 10 || next() < 0.08) return;
+    const id = `s${steps.length}`;
+    const infos = [...triggerInfos, ...before];
+    const info = (among: ReadonlyArray<Info> = infos): Info =>
+      among[Math.floor(next() * among.length)] ?? { ref: { step: "trigger", path: ["url"] } };
+    const value = (): AutomationValue =>
+      next() < 0.3 ? text("fixed") : next() < 0.5 ? [info()] : [{ text: "v " }, info()];
+    // Only a run says what these give: an address among them can be any, or none.
+    const addresses = before.filter(({ ref }) => isKnownThen(ref.step, ref.path));
+    const issue = (): AutomationValue =>
+      !manual && next() < 0.3
+        ? FROM_TRIGGER
+        : addresses.length > 0 && next() < 0.5
+          ? [info(addresses)]
+          : text(pick(["VEL-60", "VEL-61"]));
+    const kind = pick([
+      "condition",
+      "condition",
+      "approval",
+      "notify",
+      "workflow",
+      "bot",
+      "create",
+      "read",
+      "read",
+      "comment",
+      "setState",
+      "replaceAssignees",
+    ] as const);
+    const onIssue = { id, title: "", type: "issue", project: "project-1" } as const;
+    const stepOf = (): AutomationStep => {
+      switch (kind) {
+        case "condition": {
+          const left = info();
+          const operator = isKnownThen(left.ref.step, left.ref.path)
+            ? pick(["greaterThan", "lessThan", "equals", "contains", "isEmpty"])
+            : pick(["equals", "notEquals", "contains", "isNotEmpty"]);
+          return {
+            id,
+            title: "",
+            type: "condition",
+            rules: [{ left: [left], operator, right: text("5") }],
+          };
+        }
+        case "approval":
+          return { id, title: "", type: "approval", question: value() };
+        case "notify":
+          return { id, title: "", type: "notify", message: value() };
+        case "workflow":
+          return { id, title: "", type: "workflow", workflow: "w", payload: value() };
+        case "bot":
+          return {
+            id,
+            title: "",
+            type: "bot",
+            bot: "hugo",
+            brief: value(),
+            answers: [
+              { key: "text", label: "Text", kind: "text" },
+              { key: "number", label: "Number", kind: "number" },
+            ],
+          };
+        case "create":
+          return { ...onIssue, action: "create", issueTitle: value(), body: value() };
+        case "read":
+          return { ...onIssue, action: "read", issue: issue() };
+        case "comment":
+          return { ...onIssue, action: "comment", issue: issue(), body: value() };
+        case "setState":
+          return { ...onIssue, action: "setState", issue: issue(), state: "Todo" };
+        case "replaceAssignees":
+          return { ...onIssue, action: "replaceAssignees", issue: issue(), assignee: value() };
+      }
+    };
+    const step = stepOf();
+    if (step.type === "bot" && next() < 0.6) {
+      answered[id] = {
+        answers: { text: pick(["a few", "", "7"]), number: pick<Schema.Json>([7, null, "7 or 8"]) },
+      };
+    }
+    steps.push(step);
+    links.push({ from, to: id, ...(branch === undefined ? {} : { branch }) });
+    const after = [...before, ...givenBy(step)];
+    if (step.type === "condition" || step.type === "approval") {
+      grow(id, "yes", after);
+      grow(id, "no", after);
+    } else grow(id, undefined, after);
+  };
+  grow("trigger", undefined, []);
+  const graph: AutomationGraph = {
+    trigger: manual ? { type: "manual" } : { type: "issueOpened", project: "project-1" },
+    steps,
+    links,
+  };
+  return { graph, answered };
+};
 
 describe("a try", () => {
   it("knows every method of the tracker and the git host as a read or a write", () => {
@@ -226,8 +395,242 @@ describe("a try", () => {
       assert.strictEqual(tried.on, "VEL-52");
       assert.deepStrictEqual(tried.steps, [
         { step: "trigger", outcome: "read", text: "Paid twice" },
-        { step: "ask", outcome: "held", text: "About Paid twice: bug, payment" },
+        {
+          step: "ask",
+          outcome: "held",
+          text: "About Paid twice: bug, payment",
+          on: { name: "VEL-52", title: "Paid twice", url: tried.url ?? "none" },
+        },
       ]);
+    }),
+  );
+
+  it("tells what the automation reads of an item from what it does not", () => {
+    const issue = {
+      host: "linear.app",
+      scope: "VEL",
+      key: "VEL-52",
+      url: "https://linear.app/t/issue/VEL-52/before",
+      title: "Before",
+      commentCount: 0,
+      labels: [{ name: "bug" }],
+    };
+    const says = (body: AutomationValue): AutomationGraph =>
+      graphOf({
+        id: "say",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "project-1",
+        issue: FROM_TRIGGER,
+        body,
+      });
+    const renamed = { ...issue, url: "https://linear.app/t/issue/VEL-52/after", title: "After" };
+    const same = (graph: AutomationGraph, other: typeof issue) =>
+      readOf(graph, issue) === readOf(graph, other);
+    // It writes on the issue and reads nothing of it: under a new title, it is still that one.
+    assert.isTrue(same(says(text("Hi")), renamed));
+    assert.isTrue(same(says(text("Hi")), { ...issue, commentCount: 4 }));
+    assert.isFalse(same(says(text("Hi")), { ...issue, key: "VEL-60" }));
+    const reads = (path: string) => says([{ ref: { step: "trigger", path: path.split(".") } }]);
+    assert.isFalse(same(reads("title"), renamed));
+    assert.isFalse(same(reads("url"), renamed));
+    assert.isTrue(same(reads("labels.name"), renamed));
+    assert.isFalse(same(reads("labels.name"), { ...issue, labels: [{ name: "urgent" }] }));
+    // A tracker gives the labels in no set order.
+    const labeled = { ...issue, labels: [{ name: "bug" }, { name: "urgent" }] };
+    assert.strictEqual(
+      readOf(reads("labels.name"), labeled),
+      readOf(reads("labels.name"), { ...labeled, labels: labeled.labels.toReversed() }),
+    );
+    assert.strictEqual(thingOf(issue), thingOf(renamed));
+  });
+
+  it.effect("walks what each approval leads to refused, once for each thing it says", () =>
+    Effect.gen(function* () {
+      const { fake, forge, wrote } = setUp();
+      fake.pullRequests.push(pullRequestOf({ number: 7, createdAt: "2026-12-01T09:00:00.000Z" }));
+      const ask = (id: string) =>
+        ({ id, title: "", type: "approval", question: text("Go?") }) as const;
+      const say = (id: string, body: AutomationValue) =>
+        ({
+          id,
+          title: "",
+          type: "pullRequest",
+          action: "comment",
+          project: "project-1",
+          pullRequest: text(PULL_REQUEST),
+          body,
+        }) as const;
+      const graph: AutomationGraph = {
+        trigger: { type: "manual" },
+        steps: [
+          ask("first"),
+          ask("second"),
+          say("yes", text("Yes")),
+          say("no", [{ text: "No, " }, { ref: { step: "second", path: ["approved"] } }]),
+        ],
+        links: [
+          { from: "trigger", to: "first" },
+          { from: "first", to: "second", branch: "yes" },
+          { from: "first", to: "second", branch: "no" },
+          { from: "second", to: "yes", branch: "yes" },
+          { from: "second", to: "no", branch: "no" },
+        ],
+      };
+      const tried = yield* tryGraph(graph, null).pipe(Effect.provideService(WorkflowForge, forge));
+      const path = (steps: ReadonlyArray<AutomationTryStep>) =>
+        steps.map(({ step, text: written }) => [step, written]);
+      assert.deepStrictEqual(path(tried.steps).slice(1), [
+        ["first", "Go?"],
+        ["second", "Go?"],
+        ["yes", "Yes"],
+      ]);
+      assert.deepStrictEqual(
+        tried.refusals?.map(({ step, steps }) => [step, path(steps)]),
+        [
+          [
+            "first",
+            [
+              ["second", "Go?"],
+              ["yes", "Yes"],
+            ],
+          ],
+          ["second", [["no", "No, false"]]],
+        ],
+      );
+      assert.deepStrictEqual(wrote, []);
+    }),
+  );
+
+  it.effect("says what is not known in advance as such, and a read that fails as failed", () =>
+    Effect.gen(function* () {
+      const { fake, forge } = setUp();
+      const known = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Known" });
+      fake.issues.push(known);
+      const from = (step: string, ...path: Array<string>) => [{ ref: { step, path } }];
+      const readAt = (issue: AutomationValue) =>
+        ({
+          id: "look",
+          title: "",
+          type: "issue",
+          action: "read",
+          project: "project-1",
+          issue,
+        }) as const;
+      const flow = { id: "flow", title: "", type: "workflow", workflow: "w" } as const;
+      const ask = { id: "ask", title: "", type: "approval", question: text("Go?") } as const;
+      const rule = (left: AutomationValue) =>
+        ({
+          id: "rule",
+          title: "",
+          type: "condition",
+          rules: [{ left, operator: "equals", right: text("x") }],
+        }) as const;
+      const tried = (...steps: ReadonlyArray<AutomationStep>) =>
+        tryGraph(
+          {
+            trigger: { type: "manual" },
+            steps,
+            links: steps.map((step, at) => {
+              const before = steps[at - 1];
+              return before === undefined
+                ? { from: "trigger", to: step.id }
+                : {
+                    from: before.id,
+                    to: step.id,
+                    ...(before.type === "approval" ? { branch: "yes" } : {}),
+                  };
+            }),
+          },
+          null,
+        ).pipe(
+          Effect.provideService(WorkflowForge, forge),
+          Effect.map((result) => result.steps.slice(1).map((each) => [each.outcome, each.needs])),
+        );
+      const skipped = ["skipped", undefined];
+      assert.deepStrictEqual(yield* tried(flow, readAt(from("flow", "value"))), [
+        skipped,
+        ["skipped", "flow"],
+      ]);
+      assert.deepStrictEqual(yield* tried(ask, rule(from("ask", "answered"))), [
+        ["held", undefined],
+        ["skipped", "ask"],
+      ]);
+      assert.deepStrictEqual(yield* tried(ask, rule(from("ask", "approved"))), [
+        ["held", undefined],
+        ["decided", undefined],
+      ]);
+      // Started by nobody yet, who does it is known on that run only.
+      assert.deepStrictEqual(yield* tried(rule(from("trigger", "startedBy"))), [
+        ["skipped", "trigger"],
+      ]);
+      // The app was asked, and did not give it: that is a failure, whatever came before.
+      assert.deepStrictEqual(yield* tried(flow, readAt(text("https://linear.app/t/issue/NO-1"))), [
+        skipped,
+        ["failed", undefined],
+      ]);
+    }),
+  );
+
+  it.effect("says which step has too many ways to it, instead of failing", () =>
+    Effect.gen(function* () {
+      const { forge } = setUp();
+      // Each approval says how the ones before it went: no two ways to it read the same.
+      const asks = Array.from({ length: 12 }, (_, at) => ({
+        id: `ask${at}`,
+        title: "",
+        type: "approval" as const,
+        question: Array.from({ length: at }, (_each, before) => ({
+          ref: { step: `ask${before}`, path: ["approved"] },
+        })),
+      }));
+      const tried = yield* tryGraph(
+        {
+          trigger: { type: "manual" },
+          steps: asks,
+          links: asks.flatMap((ask, at) => {
+            const before = asks[at - 1];
+            return before === undefined
+              ? [{ from: "trigger", to: ask.id }]
+              : (["yes", "no"] as const).map((branch) => ({ from: before.id, to: ask.id, branch }));
+          }),
+        },
+        null,
+      ).pipe(Effect.provideService(WorkflowForge, forge));
+      const all = [tried, ...(tried.refusals ?? [])].flatMap((path) => path.steps);
+      assert.isFalse(all.some((each) => each.outcome === "failed"));
+      assert.isTrue(all.some((each) => each.needs === each.step));
+    }),
+  );
+
+  it.effect("fails no automation the editor lets out, for what is only known on a run", () =>
+    Effect.gen(function* () {
+      const { fake, forge } = setUp();
+      fake.issues.push(...ISSUES);
+      let tried = 0;
+      for (let seed = 1; seed <= 1_500; seed++) {
+        const { graph, answered } = randomAutomation(seed);
+        if (automationProblems(graph, { publishing: true }).length > 0) continue;
+        tried += 1;
+        const [issue] = fake.issues;
+        const fired =
+          graph.trigger?.type === "manual"
+            ? seed % 2 === 0
+              ? null
+              : { startedBy: "Ana", startedAt: "2026-12-20T09:00:00Z" }
+            : yield* itemAt(graph.trigger, issue?.url ?? "").pipe(
+                Effect.provideService(WorkflowForge, forge),
+              );
+        const result = yield* tryGraph(graph, fired, [], answered).pipe(
+          Effect.provideService(WorkflowForge, forge),
+        );
+        const failed = [result, ...(result.refusals ?? [])]
+          .flatMap((path) => path.steps)
+          .filter((each) => each.outcome === "failed");
+        assert.deepStrictEqual(failed, [], `seed ${seed}`);
+      }
+      assert.isAbove(tried, 500);
     }),
   );
 
@@ -329,6 +732,25 @@ describe("a try", () => {
       assert.strictEqual(viewerReviewRequested, false);
       assert.strictEqual(known["host"], "github.com");
       assert.deepStrictEqual(read, known);
+    }),
+  );
+
+  it.effect("offers the last run's item first, as it is now, and not once it no longer suits", () =>
+    Effect.gen(function* () {
+      const { fake, forge } = setUp();
+      const older = pullRequestOf({ number: 3, createdAt: "2026-11-01T09:00:00.000Z" });
+      fake.pullRequests.push(older);
+      const trigger = { type: "pullRequestOpened", project: "project-1" } as const;
+      const offered = (last: Parameters<typeof tryItems>[1]) =>
+        Effect.map(tryItems(trigger, last), ({ items }) =>
+          items.map((each) => each["number"]),
+        ).pipe(Effect.provideService(WorkflowForge, forge));
+      const last = yield* itemAt(trigger, older.url).pipe(
+        Effect.provideService(WorkflowForge, forge),
+      );
+      assert.deepStrictEqual(yield* offered(last), [3, 7]);
+      fake.pullRequests[1] = { ...older, state: "merged" };
+      assert.deepStrictEqual(yield* offered(last), [7]);
     }),
   );
 

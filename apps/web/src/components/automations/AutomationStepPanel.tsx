@@ -52,7 +52,7 @@ import {
   useAnswerText,
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
-import { mapValues, runsBefore } from "./automationCanvas.logic";
+import { mapValues, runsBefore, triedSteps } from "./automationCanvas.logic";
 import {
   Choice,
   Field,
@@ -1224,7 +1224,10 @@ export function AutomationStepPanel(props: {
     mapValues(each, (value) =>
       value.filter((part) => !isAutomationReferencePart(part) || given(part.ref)),
     );
-  const tried = props.trial?.steps.find((each) => each.step === props.selected);
+  const tried =
+    props.trial === null
+      ? undefined
+      : triedSteps(props.trial).find((each) => each.step === props.selected);
   const [view, setView] = useState<"settings" | "last">("settings");
   const bot = step?.type === "bot" ? botOf(props.bots, step) : undefined;
   const run = step?.type === "bot" && props.trial === null ? props.run : null;
@@ -1374,12 +1377,25 @@ export function AutomationStepPanel(props: {
                       {gt`The steps after it go by the answers of the last run.`}
                     </span>
                   ) : null}
+                  {tried.outcome === "held" && step.type === "issue" && step.action === "create" ? (
+                    <span className="text-muted-foreground">
+                      {gt`Files an issue in ${{ project: text.projectName(step.project) }}`}
+                    </span>
+                  ) : null}
                   {(tried.outcome === "held" || step.type === "bot") &&
                   (tried.text ?? "") !== "" ? (
                     <p className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 px-3 py-2 text-muted-foreground">
                       {tried.text}
                     </p>
                   ) : null}
+                  {(tried.body ?? "") === "" ? null : (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-muted-foreground">{gt`Description`}</span>
+                      <p className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 px-3 py-2 text-muted-foreground">
+                        {tried.body}
+                      </p>
+                    </div>
+                  )}
                   {(tried.empty ?? []).length === 0 ? null : (
                     <span className="text-warning-foreground">
                       {gt`Empty on this item: ${{

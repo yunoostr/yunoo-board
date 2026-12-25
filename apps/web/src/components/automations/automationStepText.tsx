@@ -2,9 +2,11 @@ import {
   AUTOMATION_TRIGGER_ID,
   type Automation,
   type AutomationGraph,
+  type AutomationReference,
   isAutomationReferencePart,
   type AutomationStep,
   type AutomationTrigger,
+  type AutomationTryResult,
   type AutomationTryStep,
   type AutomationValue,
   isAutomationTextPart,
@@ -26,6 +28,7 @@ import type { ElementType } from "react";
 
 import { useProjects } from "~/state/entities";
 import { AnyBot, botIcon, botOf, isBotGone, type StepBots } from "./AutomationBotStep";
+import { triedSteps } from "./automationCanvas.logic";
 import { useInfoNames } from "./automationInfos";
 import { LinearIcon } from "../Icons";
 import { issueTrackerPresentation, IssueGlyph } from "../issue/issuePresentation";
@@ -53,21 +56,24 @@ export interface StepText {
   readonly brief?: string;
 }
 
-/** A setting as one line: its text, with the name of each info an earlier step gives. */
-function useValueText(graph: AutomationGraph | undefined) {
+/**
+ * A setting as one line: its text, with the name of each info an earlier step gives, as `named`
+ * writes it among the owner's words.
+ */
+function useValueText(graph: AutomationGraph | undefined, named?: (name: string) => string) {
   const infoName = useInfoNames();
+  const nameOf = ({ step: from, path }: AutomationReference) => {
+    const name = infoName(
+      path,
+      from === AUTOMATION_TRIGGER_ID
+        ? graph?.trigger
+        : graph?.steps.find((step) => step.id === from),
+    );
+    return named === undefined ? name : named(name);
+  };
   return (value: AutomationValue | undefined) =>
     (value ?? [])
-      .map((part) =>
-        isAutomationTextPart(part)
-          ? part.text
-          : infoName(
-              part.ref.path,
-              part.ref.step === AUTOMATION_TRIGGER_ID
-                ? graph?.trigger
-                : graph?.steps.find((step) => step.id === part.ref.step),
-            ),
-      )
+      .map((part) => (isAutomationTextPart(part) ? part.text : nameOf(part.ref)))
       .join("")
       .replace(/\s+/g, " ")
       .trim();
@@ -358,10 +364,9 @@ export function useStepText(
     }
   };
 
-  return { trigger, step };
+  return { trigger, step, projectName, duration };
 }
 
-/** What a step did in a try, in one line; null where its usual line says it. */
 /**
  * What a step does, as an action on its item: "Comments on YB-498", "Message in your inbox".
  * Said in the confirmation of a run for real and in what a run did; null for a step that only
@@ -421,7 +426,226 @@ export function useStepAction(bots: StepBots) {
   };
 }
 
-/** `nameOf` names a step by its id. */
+/** What a step that finished did, on the item it was on: "Commented on YB-498". */
+export function useStepDone() {
+  const gt = useGT();
+  return (step: AutomationStep, item: string | null): string | null => {
+    const issue = item ?? gt`the issue`;
+    const pullRequest = item ?? gt`the pull request`;
+    switch (step.type) {
+      case "notify":
+        return gt`Wrote a message in your inbox`;
+      case "approval":
+        return gt`Asked you in your inbox`;
+      case "workflow":
+        return gt`Ran the workflow ${{ workflow: step.workflow ?? "…" }}`;
+      case "issue":
+        switch (step.action) {
+          case "read":
+            return gt`Read ${{ item: issue }}`;
+          case "comment":
+            return gt`Commented on ${{ item: issue }}`;
+          case "setState":
+            return gt`Moved ${{ item: issue }} to ${{ state: step.state ?? "…" }}`;
+          case "setPriority":
+            return gt`Set the priority of ${{ item: issue }}`;
+          case "replaceLabels":
+            return gt`Set the labels of ${{ item: issue }}`;
+          case "replaceAssignees":
+            return gt`Assigned ${{ item: issue }}`;
+          case "create":
+            return gt`Filed an issue`;
+          default:
+            return null;
+        }
+      case "pullRequest":
+        switch (step.action) {
+          case "read":
+            return gt`Read ${{ item: pullRequest }}`;
+          case "comment":
+            return gt`Commented on ${{ item: pullRequest }}`;
+          case "label":
+            return gt`Labeled ${{ item: pullRequest }}`;
+          case "merge":
+            return gt`Merged ${{ item: pullRequest }}`;
+          default:
+            return null;
+        }
+      default:
+        return null;
+    }
+  };
+}
+
+/** A step of a confirmation, before the run: what the try showed of it, or its settings alone. */
+interface ToWrite {
+  readonly step: AutomationStep;
+  /** Null for a step the try did not show for sure. */
+  readonly tried: AutomationTryStep | null;
+  /** The step that gives its text at that moment. */
+  readonly textBy?: string | undefined;
+}
+
+/** The setting that says which issue or pull request a step acts on; none for one it files. */
+const targetOf = (step: AutomationStep) =>
+  step.type === "issue" && step.action !== "create"
+    ? step.issue
+    : step.type === "pullRequest"
+      ? step.pullRequest
+      : undefined;
+
+/** Whether a step acts on the issue or pull request that started the run. */
+const isOnTrigger = (step: AutomationStep) => {
+  const [only, ...more] = targetOf(step) ?? [];
+  return (
+    only !== undefined &&
+    more.length === 0 &&
+    isAutomationReferencePart(only) &&
+    only.ref.step === AUTOMATION_TRIGGER_ID &&
+    only.ref.path.join(".") === "url"
+  );
+};
+
+/** Whether a step writes in an app, on another item than the one that starts the run. */
+export const writesElsewhere = (
+  { step, tried }: ToWrite,
+  trial: Pick<AutomationTryResult, "url">,
+) => {
+  if (step.type === "bot" || step.type === "workflow") return true;
+  if (step.type !== "issue" && step.type !== "pullRequest") return false;
+  if (step.action === "read") return false;
+  return tried?.on === undefined ? !isOnTrigger(step) : tried.on.url !== trial.url;
+};
+
+/** What the settings of a step say it writes and on what, its infos by their names. */
+function useStepSettings(graph: AutomationGraph, nameOf: (id: string) => string) {
+  const gt = useGT();
+  const valueText = useValueText(graph, (name) => `[${name}]`);
+  const priorities: Readonly<Record<string, string>> = {
+    urgent: gt`Urgent`,
+    high: gt`High`,
+    medium: gt`Medium`,
+    low: gt`Low`,
+    none: gt`None`,
+  };
+  /** The item a step the try did not show acts on, as its settings name it. */
+  const itemOf = (step: AutomationStep, trial: AutomationTryResult) => {
+    if (isOnTrigger(step)) return trial.on;
+    const target = targetOf(step);
+    const from = target?.find(isAutomationReferencePart)?.ref.step;
+    if (from === undefined) {
+      const seen = triedSteps(trial).find((each) => each.step === step.id && each.on !== undefined);
+      return (seen?.on?.name ?? valueText(target)) || null;
+    }
+    return step.type === "issue"
+      ? gt`the issue “${{ name: nameOf(from) }}” gives`
+      : gt`the pull request “${{ name: nameOf(from) }}” gives`;
+  };
+  /** What it writes, as the try showed it or by its settings; empty when its action says it all. */
+  const writtenBy = (step: AutomationStep, tried: AutomationTryStep | null): string => {
+    switch (step.type) {
+      case "notify":
+        return tried?.text ?? valueText(step.message);
+      case "approval":
+        return tried?.text ?? valueText(step.question);
+      case "pullRequest":
+        if (step.action === "merge") return step.mergeMethod ?? "";
+        if (step.action === "label") return tried?.text ?? (step.labels ?? []).join(", ");
+        return tried?.text ?? valueText(step.body);
+      case "issue":
+        switch (step.action) {
+          // Its action already names the state.
+          case "setState":
+            return "";
+          case "setPriority":
+            return priorities[step.priority ?? ""] ?? step.priority ?? "";
+          case "replaceLabels":
+            return (tried?.text ?? (step.labels ?? []).join(", ")) || gt`None`;
+          case "comment":
+            return tried?.text ?? valueText(step.body);
+          case "create":
+            return tried?.text ?? valueText(step.issueTitle);
+          default:
+            return tried?.text ?? valueText(step.assignee);
+        }
+      default:
+        return "";
+    }
+  };
+  return { valueText, itemOf, writtenBy };
+}
+
+const said = (...lines: ReadonlyArray<string>) => ({ lines, writes: true });
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * What a step will write when the automation runs for real, whole: "Comments on YB-498: …". Null
+ * for one that writes nothing by itself; `writes` is false for one left with nothing to write.
+ */
+export function useToWrite(
+  { projectName, duration, step: textOfStep }: ReturnType<typeof useStepText>,
+  graph: AutomationGraph,
+  bots: StepBots,
+  nameOf: (id: string) => string,
+) {
+  const gt = useGT();
+  const stepAction = useStepAction(bots);
+  const { valueText, itemOf, writtenBy } = useStepSettings(graph, nameOf);
+  return ({ step, tried, textBy }: ToWrite, trial: AutomationTryResult) => {
+    switch (step.type) {
+      case "workflow":
+        return said(`${textOfStep(step).name}: ${gt`a try does not start it, and it can write`}`);
+      case "bot":
+        return said(
+          `${textOfStep(step).name}: ${gt`works for real, and can write with its tools`}`,
+        );
+      case "notify":
+      case "approval":
+      case "issue":
+      case "pullRequest":
+        break;
+      default:
+        return null;
+    }
+    const files = step.type === "issue" && step.action === "create";
+    const action = files
+      ? gt`Files an issue in ${{ project: projectName(step.project) }}`
+      : (stepAction(step, tried?.on?.name ?? itemOf(step, trial)) ?? textOfStep(step).name);
+    // Left empty by its infos, a run skips it.
+    const mayBeEmpty =
+      (step.type === "issue" || step.type === "pullRequest") &&
+      ["comment", "create", "replaceAssignees"].includes(step.action ?? "");
+    const unasked =
+      step.type === "approval" && step.onTimeout === "approve" && step.timeout !== undefined
+        ? [
+            gt`No answer within ${{ duration: duration(step.timeout.amount ?? 1, step.timeout.unit ?? "hours") }} counts as a yes`,
+          ]
+        : [];
+    if (textBy !== undefined) {
+      return said(
+        gt`${{ action }}: with what “${{ name: nameOf(textBy) }}” gives at that moment, so its text can differ from the try`,
+        ...unasked,
+      );
+    }
+    const text = oneLine(writtenBy(step, tried));
+    if (text === "") {
+      return mayBeEmpty
+        ? { lines: [gt`${{ action }}: nothing to write, so nothing is written`], writes: false }
+        : said(action, ...unasked);
+    }
+    const body = files ? oneLine(tried?.body ?? valueText(step.body)) : "";
+    return said(
+      gt`${{ action }}: ${{ text }}`,
+      ...(body === "" ? [] : [gt`Description: ${{ text: body }}`]),
+      ...unasked,
+    );
+  };
+}
+
+/**
+ * What a step did in a try, in one line; null where its usual line says it. `nameOf` names a step
+ * by its id.
+ */
 export function useTryText(nameOf: (id: string) => string) {
   const gt = useGT();
   return (step: AutomationStep | null, tried: AutomationTryStep, on: string | null) => {
@@ -431,8 +655,11 @@ export function useTryText(nameOf: (id: string) => string) {
       case "decided":
         return tried.branch === "yes" ? gt`Yes` : gt`No`;
       case "skipped":
+        if (tried.needs === tried.step) {
+          return gt`Too many ways lead here: this try did not go further`;
+        }
         if (tried.needs !== undefined) {
-          return gt`Goes by what “${{ name: nameOf(tried.needs) }}” answers: no answer yet`;
+          return gt`Not known in advance: it goes by what “${{ name: nameOf(tried.needs) }}” gives`;
         }
         return step?.type === "wait"
           ? gt`A try does not wait`
@@ -448,6 +675,13 @@ export function useTryText(nameOf: (id: string) => string) {
       case "held":
         if (step?.type === "notify") return gt`Message ready, not sent`;
         if (step?.type === "approval") return gt`Question ready, not asked; goes on as if approved`;
+        if (
+          step?.type === "issue" &&
+          (step.action === "create" || step.action === "replaceAssignees") &&
+          (tried.text ?? "").trim() === ""
+        ) {
+          return gt`Nothing to write, so nothing is written`;
+        }
         if (step?.type === "issue" && step.action === "create") return gt`Issue ready, not filed`;
         if (step?.type === "issue" && step.action === "setState") {
           return gt`Would move to ${{ state: tried.text ?? "" }}`;
