@@ -159,6 +159,13 @@ function AutomationState(props: {
       </Button>
     );
   }
+  if (automation.problem === "missingTool") {
+    return (
+      <Button variant="outline" size="sm" onClick={props.onReconnect}>
+        {gt`See how to install it`}
+      </Button>
+    );
+  }
   // Stopped on an error, it does not look as if it works: the run is a click away.
   if (automation.lastRun?.status === "stopped" && automation.lastRun.runId !== undefined) {
     return (
@@ -277,6 +284,12 @@ function useAutomationLine() {
           automation.triggerService === undefined
             ? gt`Cannot see what it watches: its account is not connected`
             : gt`${{ service: servicePresentation(automation.triggerService).providerName }} is not connected`,
+        );
+      case "missingTool":
+        return warning(
+          automation.triggerService === undefined
+            ? gt`Cannot see what it watches: a tool is not installed`
+            : gt`The tool for ${{ service: servicePresentation(automation.triggerService).providerName }} is not installed`,
         );
       case "unavailable":
         return warning(gt`Cannot see what it watches for now: the service is not answering`);

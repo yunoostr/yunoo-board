@@ -17,8 +17,8 @@ import { useThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
-import { waitsForPerson } from "./automationRun.logic";
-import { useStepAction } from "./automationStepText";
+import { commentUrl, waitsForPerson } from "./automationRun.logic";
+import { useStepAction, useStepDone } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.String, Schema.String])),
@@ -26,6 +26,9 @@ const issueKey = Schema.decodeUnknownOption(
 const pullRequestKey = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.Number])),
 );
+
+/** What a step that had nothing to write gives. */
+const isEmptyWrite = Schema.decodeUnknownOption(Schema.Struct({ empty: Schema.Literal(true) }));
 
 /** How people name an issue or a pull request a run touched: "YB-498", "me/app#7". */
 export const itemName = (subject: Pick<WorkflowRunSubject, "kind" | "key" | "title">) => {
@@ -111,6 +114,7 @@ export function AutomationLastRun(props: {
   const gt = useGT();
   const locale = useLocale();
   const stepAction = useStepAction(props.bots);
+  const stepDone = useStepDone();
   // "2026-12-24T11:57", in UTC: the minute it is now, which draws it again each minute.
   const now = Date.parse(`${useNowMinute()}Z`);
   const { detail } = props;
@@ -156,19 +160,26 @@ export function AutomationLastRun(props: {
         ? ("running" as const)
         : ("done" as const);
     const name = step.type === "bot" ? (botOf(props.bots, step)?.name ?? gt`A bot`) : null;
+    const wroteNothing = Option.isSome(
+      isEmptyWrite(ran.find((each) => each.name === step.id)?.result),
+    );
     const action =
-      name === null || status === "running"
-        ? stepAction(step, item)
-        : status === "failed"
-          ? gt`${{ name }} could not finish`
-          : gt`${{ name }} has finished`;
+      name === null && status === "done"
+        ? wroteNothing
+          ? gt`Nothing to write: its text was empty`
+          : stepDone(step, item)
+        : name === null || status === "running"
+          ? stepAction(step, item)
+          : status === "failed"
+            ? gt`${{ name }} could not finish`
+            : gt`${{ name }} has finished`;
     if (action === null) return [];
     const inbox = step.type === "notify" || step.type === "approval";
     const thread =
       step.type === "bot"
         ? (botStepRun(detail, step.id, props.environmentId)?.thread ?? null)
         : null;
-    const url = step.type === "bot" ? null : (touched?.url ?? null);
+    const url = step.type === "bot" ? null : (commentUrl(detail, step) ?? touched?.url ?? null);
     return [{ id: step.id, action, status, inbox, thread, url }];
   });
   return (

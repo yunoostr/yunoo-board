@@ -15,6 +15,7 @@ import {
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -52,6 +53,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, VIEWER } from "./testing/fakeTracker.ts";
+import { launch, triedRun } from "./testing/launch.ts";
 
 const SECRET = "planted-9f27c1d4e8b05a63";
 const OTHER_SECRET = "planted-41d7a90be2c6385f";
@@ -268,6 +270,7 @@ const withAutomation = <A, E>(
       const forged = Layer.succeed(WorkflowForge, forge);
       const server = Layer.merge(AutomationRuns.layerTest, AutomationHistory.layer).pipe(
         Layer.provide(ManagedPolicy.layerTest()),
+        Layer.provide(Digest.layerWebCrypto),
         Layer.provide(forged),
         Layer.provideMerge(
           WorkflowEngine.layer([
@@ -658,6 +661,62 @@ it.effect("a step that may have written says so until it is known, and writes on
       yield* workflows.waitFor(runId, (run) => run.status === "completed");
       assert.lengthOf([...tracker.issueComments.values()].flat(), 1);
       assert.strictEqual(tracker.comments.tried, 1);
+    }),
+  );
+});
+
+it.effect("a run for real whose answer was lost writes once when it is resumed", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T08:00:00.000Z" }));
+      const { url } = tracker.issues[0]!;
+      const toRun = yield* triedRun({ id });
+      assert.strictEqual(tracker.comments.tried, 0);
+      tracker.cut.afterNextWrite = true;
+      const { runId } = yield* (yield* AutomationRuns.AutomationRuns).runNow(toRun, "test");
+      yield* paused(runId, 1);
+      assert.deepInclude(yield* failureOf(runId), { unsure: true, checkable: true });
+
+      const { updatedAt } = (yield* workflows.get(runId)).run;
+      yield* workflows.resume(runId, { pausedAt: updatedAt });
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 1);
+      assert.lengthOf(commentsOf(tracker), 1);
+      // The one found there is the one its page opens.
+      assert.deepStrictEqual(
+        (yield* workflows.get(runId)).steps.find((each) => each.name === "ask")?.result,
+        { commented: true, url: `${url}#comment-1` },
+      );
+    }),
+  );
+});
+
+it.effect("a tool missing for a write leaves no doubt, and waits for a person", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      tracker.comments.failure = new WorkflowForgeError({
+        reason: "gh is not installed.",
+        trouble: "missingTool",
+        service: "github",
+      });
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      assert.isNull((yield* paused(runId, 1)).resumesAt);
+      const failure = yield* failureOf(runId);
+      assert.deepInclude(failure, { code: "missingTool", service: "github" });
+      assert.notProperty(failure, "unsure");
+
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf(commentsOf(tracker), 1);
     }),
   );
 });
@@ -1305,7 +1364,7 @@ it.effect("the history comes page by page, and a run keeps the version it was ma
       const automations = yield* Automations.Automations;
       const sql = yield* SqlClient.SqlClient;
       for (let count = 0; count < 4; count++) {
-        const { runId } = yield* runs.runNow({ id }, "test");
+        const { runId } = yield* launch({ id });
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
       }
       yield* runs.noteCall(id, "refused", "Wrong signature.", "badSignature");
@@ -1787,6 +1846,7 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
           return error;
         });
       const one = "https://linear.app/atelier/issue/VEL-1";
+      const toRun = yield* triedRun({ id, item: one });
       const told = {
         automationsList: JSON.stringify(yield* automations.list),
         automationsHistory: JSON.stringify(yield* pageOf(id)),
@@ -1798,9 +1858,7 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
         automationsTryRefused: JSON.stringify(
           yield* refusedRead(runs.tryIt({ id, graph, item: one })),
         ),
-        automationsRunNowRefused: JSON.stringify(
-          yield* refusedRead(runs.runNow({ id, item: one }, "test")),
-        ),
+        automationsRunNowRefused: JSON.stringify(yield* refusedRead(runs.runNow(toRun, "test"))),
         automationsInbox: JSON.stringify(yield* inboxNow),
         workflowsGet: JSON.stringify(yield* workflows.get(runId)),
         workflowsList: JSON.stringify(yield* workflows.list()),

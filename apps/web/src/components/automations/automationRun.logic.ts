@@ -93,6 +93,17 @@ export const ranResults = (
     }),
   ]);
 
+/** Where to read the comment a step posted, when its tracker said. */
+export const commentUrl = (detail: WorkflowRunDetail, step: AutomationStep): string | undefined => {
+  const result = detail.steps.find((each) => each.name === step.id)?.result ?? null;
+  return typeof result === "object" &&
+    result !== null &&
+    "commented" in result &&
+    typeof result["url"] === "string"
+    ? result["url"]
+    : undefined;
+};
+
 /** The path a branching step took; undefined before it did, and for a step with one path. */
 export function branchTaken(step: AutomationStep, ran: RanStep): "yes" | "no" | undefined {
   if (ran.state !== "done") return undefined;

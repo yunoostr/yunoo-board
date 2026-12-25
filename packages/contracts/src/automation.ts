@@ -666,6 +666,16 @@ const newerSettingsOf = (step: AutomationStep): ReadonlyArray<string> => {
   }
 };
 
+/** A graph as text, the same whatever order its fields were written in. */
+export const automationGraphText = (graph: AutomationGraph | null) =>
+  JSON.stringify(graph, (_key, field) =>
+    typeof field === "object" && field !== null && !Array.isArray(field)
+      ? Object.fromEntries(
+          Object.entries(field).sort(([left], [right]) => left.localeCompare(right)),
+        )
+      : field,
+  );
+
 /** The values a step's settings hold, where infos of earlier steps can be. */
 export const automationStepValues = (
   step: AutomationStep,
@@ -1164,11 +1174,15 @@ export type AutomationNames = typeof AutomationNames.Type;
 export const AutomationRunNowInput = Schema.Struct({
   id: AutomationId,
   /**
-   * The issue or pull request to run on, by its address, as a try showed: read again at the start,
-   * and refused if it no longer suits what starts the automation. Absent for a trigger with none.
+   * The `tryId` of the try the person saw. It runs on that try's issue or pull request, read again
+   * now, and once: a run for real since that try refuses it, as does a change to what the
+   * automation reads of it. Refused when absent.
    */
-  item: Schema.optionalKey(Schema.String),
-  /** The published version the person saw: another one published meanwhile is a conflict. */
+  tryId: Schema.optionalKey(Schema.String),
+  /**
+   * The published version the person saw: another one published meanwhile is a conflict. Refused
+   * when absent.
+   */
   version: Schema.optionalKey(Schema.Number),
 });
 export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;
@@ -1185,6 +1199,15 @@ export const AutomationTryInput = Schema.Struct({
 });
 export type AutomationTryInput = typeof AutomationTryInput.Type;
 
+/** An issue or pull request a try can run on. */
+export const AutomationTryItem = Schema.Struct({
+  /** As its tracker names it, such as "VEL-52". */
+  name: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+});
+export type AutomationTryItem = typeof AutomationTryItem.Type;
+
 /** What one step did in a try, in the order it came. */
 export const AutomationTryStep = Schema.Struct({
   /** A step's id, or `trigger`. */
@@ -1195,25 +1218,23 @@ export const AutomationTryStep = Schema.Struct({
    */
   outcome: Schema.Literals(["read", "held", "decided", "skipped", "failed"]),
   branch: Schema.optionalKey(AUTOMATION_BRANCH.schema),
-  /** What it would write, the item it read, or why it failed. */
+  /** What it would write, the item it read, or why it failed. The title of a new issue. */
   text: Schema.optionalKey(Schema.String),
+  /** The description of a new issue. */
+  body: Schema.optionalKey(Schema.String),
+  /** On a step that writes: the issue or pull request it would write on. */
+  on: Schema.optionalKey(AutomationTryItem),
   /** The infos it uses that are empty on this item, as `step:path.to.it`. */
   empty: Schema.optionalKey(Schema.Array(Schema.String)),
   /** On a bot's step: the steps after it use the answers it gave the last run. */
   lastAnswers: Schema.optionalKey(Schema.Boolean),
-  /** The bot's step whose answers it needs and no run gave yet: the try stops here. */
+  /**
+   * The step whose result it needs and only a run knows, or itself when the ways to it are too
+   * many: what it does is not known in advance, and past a condition nothing is shown.
+   */
   needs: Schema.optionalKey(Schema.String),
 });
 export type AutomationTryStep = typeof AutomationTryStep.Type;
-
-/** An issue or pull request a try can run on. */
-export const AutomationTryItem = Schema.Struct({
-  /** As its tracker names it, such as "VEL-52". */
-  name: Schema.String,
-  title: Schema.String,
-  url: Schema.String,
-});
-export type AutomationTryItem = typeof AutomationTryItem.Type;
 
 export const AutomationTryResult = Schema.Struct({
   /** The item it was tried on, as its tracker names it, such as "VEL-52"; null for none. */
@@ -1222,7 +1243,21 @@ export const AutomationTryResult = Schema.Struct({
   url: Schema.optionalKey(Schema.String),
   /** The items it could be tried on instead, newest first; absent for a trigger with none. */
   items: Schema.optionalKey(Schema.Array(AutomationTryItem)),
+  /** The services that did not answer, by kind: what they hold is not among `items`. */
+  unanswered: Schema.optionalKey(Schema.Array(Schema.String)),
   steps: Schema.Array(AutomationTryStep),
+  /** What each approval met would lead to, refused; absent when a "no" leads to nothing. */
+  refusals: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        /** The approval's id. */
+        step: Schema.String,
+        steps: Schema.Array(AutomationTryStep),
+      }),
+    ),
+  ),
+  /** What a run for real gives back, to do what this try showed. Absent from an older server. */
+  tryId: Schema.optionalKey(Schema.String),
 });
 export type AutomationTryResult = typeof AutomationTryResult.Type;
 
@@ -1574,7 +1609,8 @@ export const AutomationInboxFailure = Schema.Struct({
   /** The tracker or the host, by kind: `linear`, `github`. */
   service: Schema.String,
   /**
-   * `disconnected`, `unavailable` (not answering), `waiting` (asks to wait), `missingState` or
+   * `disconnected`, `missingTool` (what reads it is not installed), `unavailable` (not
+   * answering), `waiting` (asks to wait), `missingState` or
    * `missingLabel` (the state or label the trigger names is gone). Read as text: a newer server
    * may add one.
    */
@@ -1712,10 +1748,18 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
   "AutomationRunError",
   {
     problem: Schema.String,
+    /**
+     * Why a run for real did not start: `tryNeeded`, `tryUsed`, `tryForgotten`, `tryStopped`,
+     * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, `running`, `queueFull`, or
+     * `startUnknown`: the same try never writes twice. Read as text: a newer server may add one.
+     */
+    code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */
     trouble: Schema.optionalKey(Schema.Literals(["disconnected", "unavailable", "waiting"])),
     /** That service, such as `github` or `linear`. */
     service: Schema.optionalKey(Schema.String),
+    /** With `disconnected`: the tool that reads it is not installed, so there is none to connect. */
+    toolMissing: Schema.optionalKey(Schema.Literal(true)),
   },
 ) {
   override get message(): string {

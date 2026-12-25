@@ -9604,6 +9604,7 @@
   "8418062393002da8": "Elle s'est arrêtée ici",
   "3ba631dea5335b9c": "En cours",
   "f01991c90d5e89b3": "L'essai s'est arrêté ici",
+  "5720adb7685abf3b": "Pas connu d'avance",
   "9837760fcc366780": "L'essai est passé par là",
   "f534f0a31bee9139": "Il manque quelque chose",
   "e41ca0c0c13ad401": ["Continue avec « ", ["name"], " »"],
@@ -9614,6 +9615,8 @@
   "79be67c8885af022": "Se reconnecter",
   "dcd97a85fbe92bb6": "PR, tickets",
   "b16cb59232fdf8b9": "Tickets, commentaires",
+  "344bdf8dd60cd25b": "Aucun parmi les services qui ont répondu.",
+  "0eda8fef88ae2378": "Aucun ne convient encore à ce qui la lance.",
   "7cfcf58331390206": "Adresse d'un ticket ou d'une pull request",
   "7974a1ee63ea7f63": "Le changement n'a pas été enregistré.",
   "4666ca4799f8c86f": "Elle ne peut pas encore tourner ainsi.",
@@ -9622,6 +9625,11 @@
   "289ff57a344e4a9f": "Le nouveau nom n'a pas été enregistré.",
   "6de01d40e2e37d35": "Cette adresse n'est pas un ticket ou une pull request qui la lance.",
   "8c9542a6291f6eab": "Le gestionnaire de tickets",
+  "14240fbd0c331f48": [
+    "L'essai n'a pas pu lire ",
+    ["service"],
+    " : son outil n'est pas installé sur cet ordinateur. Installez-le, puis réessayez."
+  ],
   "8ecba6642861b31e": [
     "L'essai n'a pas pu lire ",
     ["service"],
@@ -9643,17 +9651,40 @@
   "05a5688d34b5f6e1": "Une étape est encore à régler : rien n'a été lancé.",
   "9637b13b94830827": "Une étape de cette automatisation est inconnue de cette version : rien n'a été lancé.",
   "549ba4351917f15e": "Le canevas affiché ne tourne pas encore. Appliquer les changements, puis le faire pour de vrai ?",
+  "3884d98138946866": "La suite, que cet essai n'a pas montrée",
   "54ff636b4ed94347": ["Puis la suite, selon ce que « ", ["name"], " » répond"],
-  "23e1af7069cb6b6d": "un essai ne la lance pas, et elle peut écrire",
-  "026f914651f28fc0": "travaille pour de vrai, et peut écrire avec ses outils",
-  "8f3cd8ddd230282b": [["action"], " : ", ["text"]],
+  "56f3c35a172a6a33": ["Puis la suite, selon ce que « ", ["name"], " » change"],
+  "68ae36fca20ce4c1": ["Puis la suite, selon ce que « ", ["name"], " » donnera à ce moment-là"],
+  "aa68d5d3b8f18d46": ["Si vous dites oui à « ", ["name"], " » :"],
+  "d8bf52041e4d5dde": ["peut-être : ", ["line"]],
+  "6c1317c06aa5ee85": ["Si vous dites non à « ", ["name"], " » :"],
+  "dc7e7191d4d0f65e": "rien de plus n'est écrit",
   "4a22f0d1ddcf24d9": "Le faire pour de vrai ?",
   "aa64c127765f0573": "Elle lance l'automatisation telle qu'elle est activée. Rien de ce qu'elle fait n'écrit.",
   "ee128422e7b0ef25": "Elle écrira vraiment :",
   "70c07aa6b2be6b28": ["Elle écrira vraiment sur ", ["item"], " :"],
-  "56f3c35a172a6a33": ["Puis la suite, selon ce que « ", ["name"], " » change"],
-  "0e22c9b797212e4b": [["item"], " ne convient plus à ce qui la lance : rien n'a été écrit."],
+  "5845a29c8e314266": "Lancer",
+  "c53908eb9dba0dcb": "Écrire pour de vrai",
+  "e26d7cfbcd88d760": ["Écrire sur ", ["item"]],
   "590e6542eae411c3": "Elle a été republiée dans une autre fenêtre : rien n'a été écrit. Rechargez-la, puis réessayez.",
+  "ffa41270c9af65c0": [
+    ["service"],
+    " n'a pas pu être lu : rien n'a été écrit. Réessayez pour de vrai dans un instant."
+  ],
+  "0e22c9b797212e4b": [["item"], " ne convient plus à ce qui la lance : rien n'a été écrit."],
+  "d26ef2ec00a147b6": [
+    ["item"],
+    " a changé depuis l'essai : rien n'a été écrit. Refaites un essai pour voir ce qui sera écrit."
+  ],
+  "4a2e3515ea319444": "Elle a déjà été lancée pour de vrai depuis cet essai. Pour la relancer, refaites d'abord un essai.",
+  "a9213a3db38d1afc": "Yunoo a redémarré depuis cet essai : rien n'a été écrit. Refaites d'abord un essai.",
+  "c50b12f1488f07b2": "Une étape de cet essai a échoué : rien n'a été écrit. Refaites d'abord un essai.",
+  "5710c8249ab860f4": "Ce qui a été essayé n'est pas ce qui tourne : rien n'a été écrit. Refaites d'abord un essai.",
+  "c9a3db80cc0b95b4": "Rien n'a été lancé. Faites d'abord un essai, puis faites-le pour de vrai.",
+  "31ab2c9c824c3201": "L'appel utilisé par cet essai n'est plus gardé : rien n'a été écrit. Refaites d'abord un essai.",
+  "f1b9fd97214a0c6b": "Une exécution est encore en cours : rien n'a été écrit, et rien ne partira plus tard. Refaites-le pour de vrai une fois qu'elle sera finie.",
+  "404be65e484039dc": "Trop d'exécutions attendent déjà leur tour : rien n'a été écrit, et rien ne partira plus tard. Refaites-le pour de vrai quand il y en aura moins.",
+  "2379f863c3f3590d": "Elle n'a peut-être pas démarré. Vous pouvez le refaire pour de vrai sans risque : un même essai n'est jamais lancé deux fois.",
   "8b1c7dc8062e563d": "Elle n'a pas pu être lancée.",
   "e0dc937e9d3d1f60": [
     "Supprimer « ",
@@ -9677,10 +9708,39 @@
   "944e2e8c1bcfe80d": ["Renommer « ", ["name"], " »"],
   "ebda38bf734e98b0": "Essayer",
   "bf4630b0adb59ac6": ["Essai sur ", ["item"]],
-  "5845a29c8e314266": "Lancer",
+  "3310304df7775e18": "Voir comment l'installer",
   "54696ff0d5fe1b8e": "Se connecter",
+  "2b25d1e1ff0fc60e": [
+    "L'essai s'est arrêté à « ",
+    ["name"],
+    " » : on ne sait pas ce qui vient après. Refaites un essai avant de le faire pour de vrai."
+  ],
+  "f688d52f2952c5b1": "Aucun ticket ni pull request ne convient encore à ce qui la lance",
+  "da60688c417a672c": "Essai : rien n'a été écrit dans vos apps",
+  "78dee485e82478d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["services"],
+          " n'a pas répondu : ses tickets ne sont pas dans cet essai. Réessayez dans un instant."
+        ],
+        "other": [
+          ["services"],
+          " n'ont pas répondu : leurs tickets ne sont pas dans cet essai. Réessayez dans un instant."
+        ]
+      }
+    ]
+  ],
   "c6bf9a1c54204423": "Son compte n'est pas connecté : elle ne voit pas ce qu'elle surveille.",
   "81a1bd68f5f270a9": [["service"], " n'est pas connecté : elle ne voit pas ce qu'elle surveille."],
+  "416d867bba320b95": "Un outil n'est pas installé sur cet ordinateur : elle ne voit pas ce qu'elle surveille.",
+  "917c320f667cc57e": [
+    "L'outil pour ",
+    ["service"],
+    " n'est pas installé sur cet ordinateur : elle ne voit pas ce qu'elle surveille."
+  ],
   "9bc89d1a217c6cc5": "Elle ne voit pas ce qu'elle surveille pour le moment : le service demande d'attendre.",
   "f6570b3057a490f7": "Elle ne voit pas ce qu'elle surveille pour le moment : le service ne répond pas.",
   "c5860f9e30b63668": [
@@ -9717,11 +9777,8 @@
   "beb5e887d05e6b3a": "Rétablir",
   "9dc22774232e58d9": "Cette automatisation n'a pas pu être lue.",
   "f65a5f58a1a1ca3d": "Essayer sur un autre",
-  "665343455d971eda": "Aucun ne convient encore à ce qui la lance.",
   "9136d176885f47ad": "Essayer dessus",
   "a3bf9c945c7318bb": "Automatisations",
-  "5f0a4754bba9dc32": "Aucun ticket ni pull request ne convient encore à ce qui la lance",
-  "6d4958225c011d7d": "Essai : rien n'a été écrit dans vos apps",
   "d6a2fed7345a37c6": "Le faire pour de vrai",
   "ab8d20793d6873ff": "Fermer l'essai",
   "1634284963571239": "Historique",
@@ -9740,6 +9797,7 @@
   "08d1795a916cb673": "Cette automatisation a été modifiée dans une autre fenêtre.",
   "22039ec2757b28f9": "Garder ma version",
   "6e32f8f1015a0a7a": "Prendre l'autre",
+  "c8358fa8f2841a40": "Refaire un essai",
   "dd4f92a41dd071fc": "Activer sans les lancer",
   "8e4fa05dd7fb18e3": "Activer et les lancer",
   "06e48a8df82c12a8": "Voir l'exécution",
@@ -9759,6 +9817,7 @@
   "525d322b7d640dc7": "Elle ne s'est pas encore lancée. À chaque fois, elle s'affichera ici avec ce qu'elle a fait.",
   "72a60e13f5c8ce59": "Voir les plus anciennes",
   "5d6dcaba35aea90b": "Chaque fois qu'elle s'est lancée",
+  "ad12bb645ac898c8": "Rien à écrire : le texte était vide",
   "8d5bf9548766c607": [["name"], " a fini"],
   "b5152cef75404bae": "Une étape n'a pas pu finir",
   "217e3cf1f7980d49": [["name"], " attend votre réponse sur ", ["item"]],
@@ -10037,6 +10096,8 @@
   "43bf8936159fc7ae": "Ce que fait une automatisation n'en lance aucune autre.",
   "ee0d365eb4330a5f": "Cet essai n'est pas passé par cette étape.",
   "0c18dc820b81c77d": "Les étapes suivantes reprennent les réponses de la dernière exécution.",
+  "f73c8d7bf7b73232": ["Crée un ticket dans ", ["project"]],
+  "43fd78982dfdb01f": "Description",
   "d356535efd6915eb": ["Vide sur cet élément : ", ["infos"]],
   "083fe4ba9f4a1fe1": "Une info qu'elle utilise vient d'une étape disparue : elle a été laissée de côté.",
   "b20ecb0c50fbe86d": "Essayer l'étape",
@@ -10059,6 +10120,8 @@
   "8bd1c56b4e098eec": ["Attend votre accord : ", ["question"]],
   "7fc107b7cd837e7b": "Ne voit pas ce qu'elle surveille : son compte n'est pas connecté",
   "7b20edcf86001346": [["service"], " n'est pas connecté"],
+  "7b67d054b8fb9da9": "Ne voit pas ce qu'elle surveille : un outil n'est pas installé",
+  "019484f65693f3d2": ["L'outil pour ", ["service"], " n'est pas installé"],
   "d78269d366176513": "Ne voit pas ce qu'elle surveille pour l'instant : le service ne répond pas",
   "21f88aa0b1bdfea0": "Ne voit pas ce qu'elle surveille pour l'instant : le service demande d'attendre",
   "e53ff4b8e487b23f": "L'état qu'elle surveille n'existe plus",
@@ -10096,7 +10159,6 @@
   "969e6adce536dcf0": "Vos automatisations",
   "38d4ef9e9f09163c": "Ce qui se lance tout seul, avec ou sans vos bots.",
   "b8280dcc9dac7ca8": "Titre",
-  "43fd78982dfdb01f": "Description",
   "a3d330ab723946ff": "Identifiant",
   "83e7fe6401f0176f": "Lien",
   "61de31c970e377fb": "Auteur",
@@ -10114,6 +10176,7 @@
   "cfd7e6c7936126ba": "Insérer une info",
   "911942606f91a955": "le service",
   "c4ffc10db2241eb9": [["service"], " à reconnecter"],
+  "f5b664189cf5860b": ["l'outil pour ", ["service"], " n'est pas installé"],
   "74f065be0e5153c2": [["service"], " ne répond pas"],
   "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
   "40fc7281be218f43": "aucune app connectée au projet",
@@ -10129,6 +10192,11 @@
   "7ff6a654dbb50430": "demande une version plus récente de Yunoo",
   "b162f6aadb93cc58": "une étape n'a pas pu finir",
   "b3e4e57da36818d9": [["service"], " a refusé l'étape : son compte n'est plus connecté."],
+  "089b55530c9397e7": [
+    "L'outil dont Yunoo a besoin pour ",
+    ["service"],
+    " n'est pas installé sur cet ordinateur."
+  ],
   "49659c12cef790e4": [["service"], " n'a pas répondu."],
   "a32a0227bc5e882f": [["service"], " a reçu trop de demandes et demande d'attendre."],
   "7e759d098cf2d583": "Le projet de cette étape n'a aucune app connectée pour ses tickets ou ses pull requests.",
@@ -10278,6 +10346,13 @@
   "a2fd31b5a0e8fe24": [["project"], " n'a pas encore pu être lu"],
   "e26bed9a34f43223": [["service"], " n'a pas répondu pour ", ["project"]],
   "9c568d78127faf6b": [["service"], " n'était pas connecté, ", ["project"], " n'a pas été lu"],
+  "f7a364331c8f2092": [
+    "l'outil pour ",
+    ["service"],
+    " n'était pas installé, ",
+    ["project"],
+    " n'a pas été lu"
+  ],
   "fb5ee4e04655693f": [["service"], " a demandé d'attendre, ", ["project"], " n'a pas été lu"],
   "102d10b6ff5a5ed4": [["project"], " n'a aucune app connectée"],
   "48560f12e066a594": "son projet est introuvable",
@@ -10348,13 +10423,41 @@
   "e609b88c32ddf0ce": "Crée un ticket",
   "b21b1bb316c49b74": ["Pose des libellés sur ", ["item"]],
   "a444ed86286cd946": ["Fusionne ", ["item"]],
+  "61fc0e09e4dbb3b4": "Message écrit dans votre boîte de réception",
+  "b5d1608f507758cd": "Question posée dans votre boîte de réception",
+  "8929b4fce476ab41": ["A lancé le workflow ", ["workflow"]],
+  "4c979668da02007c": ["A lu ", ["item"]],
+  "a39a7db7056ba060": ["A commenté ", ["item"]],
+  "53395ab337649a6b": ["A passé ", ["item"], " en ", ["state"]],
+  "9a9d3e55b26fe1f9": ["A réglé la priorité de ", ["item"]],
+  "944d44b8c0896864": ["A réglé les libellés de ", ["item"]],
+  "ae7dc7432b84df5e": ["A assigné ", ["item"]],
+  "e8519cac1f0ffd2e": "A créé un ticket",
+  "7320a0976cf33a42": ["A posé des libellés sur ", ["item"]],
+  "52aebe432a59210c": ["A fusionné ", ["item"]],
+  "5a2c9a176168d33a": ["le ticket donné par « ", ["name"], " »"],
+  "22cf98025d032530": ["la pull request donnée par « ", ["name"], " »"],
+  "23e1af7069cb6b6d": "un essai ne la lance pas, et elle peut écrire",
+  "026f914651f28fc0": "travaille pour de vrai, et peut écrire avec ses outils",
+  "224f4fa34b28cef0": ["Sans réponse au bout de ", ["duration"], ", c'est un oui"],
+  "fbc469d02ed85bad": [
+    ["action"],
+    " : avec ce que « ",
+    ["name"],
+    " » donnera à ce moment-là, donc le texte peut différer de l'essai"
+  ],
+  "8dcef898f6611599": [["action"], " : rien à écrire, donc rien n'est écrit"],
+  "8f3cd8ddd230282b": [["action"], " : ", ["text"]],
+  "9056fd0312873c7e": ["Description : ", ["text"]],
   "e2879f006ebefa6f": "Elle s'est arrêtée ici.",
-  "eb5741fa4adb2f72": ["Dépend de la réponse de « ", ["name"], " » : pas encore de réponse"],
+  "2df4d69c55b811c2": "Trop de chemins mènent ici : l'essai n'est pas allé plus loin",
+  "071eacc8ce9f42db": ["Pas connu d'avance : dépend de ce que donne « ", ["name"], " »"],
   "11e8df860bd4b920": "Un essai n'attend pas",
   "70f18a99d0c638f1": "Consigne prête, bot pas lancé",
   "9aab07384bef70fa": "Un essai ne le lance pas",
   "1bc24e583bd63a62": "Message prêt, pas envoyé",
   "bd6eaff750112e8a": "Question prête, pas posée ; la suite comme si vous aviez accepté",
+  "3172fc5a0f13d819": "Rien à écrire, donc rien n'est écrit",
   "7c6ff2565a0eebb7": "Ticket prêt, pas créé",
   "a443cc9d113f0ecd": ["Passerait en ", ["state"]],
   "8957f6997ddca2de": "Fusion prête, pas faite",
@@ -10399,6 +10502,7 @@
   "52be793779c2e2f6": "Modèles à essayer",
   "7498d2db00a51d90": "Aucun projet n'a encore de tickets.",
   "143c08b46c0b3802": "Aucun projet n'a encore de pull requests.",
+  "241e46e1f0300cb6": ["L'outil pour ", ["service"], " n'est pas installé."],
   "da3b756717fe1866": [["service"], " n'est pas connecté."],
   "2a387d9b2eb2c654": [["label"], " est déconnecté. Ses bots sont masqués jusqu’à sa reconnexion."],
   "a6462a3ec66aef12": "ex. Ingénierie",
@@ -13727,6 +13831,46 @@
           ". Elles repartiront toutes seules une fois ",
           ["service"],
           " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les pull requests dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois l'outil installé."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les pull requests dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois l'outil installé."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les tickets dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois l'outil installé."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les tickets dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois l'outil installé."
         ]
       }
     ]

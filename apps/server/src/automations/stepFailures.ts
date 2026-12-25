@@ -18,6 +18,8 @@ import { WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 export type StepFailureCode =
   /** The account of `service` is not connected, or no longer. */
   | "disconnected"
+  /** The tool `service` is read through is not installed on this machine. */
+  | "missingTool"
   /** The service, or this server, did not answer. */
   | "unavailable"
   /** The service asks to wait. */
@@ -100,7 +102,12 @@ const causeOf = (error: WorkflowForgeError): Cause => {
     const on = cause.tracker === undefined ? at : { ...at, service: cause.tracker };
     return {
       ...on,
-      code: cause.reason === "tracker-unsupported" ? "notConnected" : "disconnected",
+      code:
+        cause.reason === "tracker-unsupported"
+          ? "notConnected"
+          : cause.reason === "tool-missing"
+            ? "missingTool"
+            : "disconnected",
     };
   }
   if (isPullRequestUnavailable(cause)) {
@@ -108,9 +115,11 @@ const causeOf = (error: WorkflowForgeError): Cause => {
     return {
       ...on,
       code:
-        cause.reason === "cli-missing" || cause.reason === "cli-unauthenticated"
-          ? "disconnected"
-          : "notConnected",
+        cause.reason === "cli-missing"
+          ? "missingTool"
+          : cause.reason === "cli-unauthenticated"
+            ? "disconnected"
+            : "notConnected",
     };
   }
   const sent = sentTo(error);
@@ -155,6 +164,7 @@ const failureOf = (error: StepError): Pick<StepFailure, "reason" | "failure"> =>
 
 const REFUSED: ReadonlySet<string> = new Set<StepFailureCode>([
   "disconnected",
+  "missingTool",
   "readOnly",
   "notConnected",
   "missingProject",
@@ -194,9 +204,10 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
       ...known.failure,
       ...(writes === undefined || writes.trim() === "" ? {} : { writes }),
     },
-    // Trying again changes nothing until a person reconnects the account, and could write twice
-    // until one has looked whether the write went through.
+    // Trying again changes nothing until a person reconnects the account or installs the tool, and
+    // could write twice until one has looked whether the write went through.
     ...(known.failure.code === "disconnected" ||
+    known.failure.code === "missingTool" ||
     (known.failure.unsure === true && known.failure.checkable !== true)
       ? { held: true }
       : {}),
