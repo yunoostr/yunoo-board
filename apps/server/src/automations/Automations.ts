@@ -29,6 +29,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
+import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -82,7 +83,10 @@ export class Automations extends Context.Service<
       ReadonlyArray<RunnableVersion | UnreadableVersion>,
       AutomationStorageError
     >;
-    /** The newest version of each automation that is on and starts on one of these triggers. */
+    /**
+     * The newest version of each automation that is on and starts on one of these triggers. One
+     * that cannot be read is left out: it keeps none of the others from starting.
+     */
     readonly startingOn: (
       triggers: ReadonlyArray<string>,
     ) => Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
@@ -251,7 +255,11 @@ const make = Effect.gen(function* () {
 
   const toAutomation = Effect.fn("Automations.toAutomation")(function* (row: typeof Row.Type) {
     const draft = yield* decodeGraph(row.draft);
-    const published = row.published === null ? null : yield* decodeGraph(row.published);
+    // One that cannot be read does not keep the draft from opening, nor from being published.
+    const published =
+      row.published === null
+        ? null
+        : yield* decodeGraph(row.published).pipe(Effect.orElseSucceed(() => null));
     return {
       id: row.id,
       name: row.name,
@@ -287,7 +295,16 @@ const make = Effect.gen(function* () {
       .withTransaction(change)
       .pipe(Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }));
 
-  const newestWhere = Effect.fnUntraced(function* (where: Statement.Fragment) {
+  /** What starts a published version; null when its graph is no JSON, which SQLite fails on. */
+  const triggerType = sql`
+    CASE WHEN json_valid(v.graph_json) THEN json_extract(v.graph_json, '$.trigger.type') END
+  `;
+  /** The versions said unreadable already: they are looked at every half minute. */
+  const saidUnreadable = new Set<string>();
+  const newestWhere = Effect.fnUntraced(function* (
+    where: Statement.Fragment,
+    unreadable: "skip" | "fail",
+  ) {
     const rows = yield* sql<{
       readonly id: AutomationId;
       readonly name: string;
@@ -312,7 +329,19 @@ const make = Effect.gen(function* () {
     const versions: Array<NewestVersion> = [];
     for (const row of rows) {
       const key = `${row.id}@${row.version}`;
-      const graph = decodedVersions.get(key) ?? (yield* decodeGraph(row.graph));
+      let graph = decodedVersions.get(key);
+      if (graph === undefined) {
+        const read = yield* Effect.result(decodeGraph(row.graph));
+        if (Result.isFailure(read)) {
+          if (unreadable === "fail") return yield* read.failure;
+          if (!saidUnreadable.has(key)) {
+            saidUnreadable.add(key);
+            yield* Effect.logWarning("An automation that is on cannot be read", { version: key });
+          }
+          continue;
+        }
+        graph = read.success;
+      }
       decodedVersions.set(key, graph);
       versions.push({
         id: row.id,
@@ -333,7 +362,12 @@ const make = Effect.gen(function* () {
       // A summary sends no graph, only what a list shows of the one that runs, else the draft.
       const rows = yield* sql`
         WITH g AS (
-          SELECT a.*, COALESCE(v.graph_json, a.draft_json) AS graph
+          -- Text that is no JSON would fail the whole list.
+          SELECT a.*, CASE
+            WHEN json_valid(v.graph_json) THEN v.graph_json
+            WHEN json_valid(a.draft_json) THEN a.draft_json
+            ELSE '{}'
+          END AS graph
           FROM automations a
           LEFT JOIN automation_versions v
             ON v.automation_id = a.automation_id AND v.version = a.published_version
@@ -674,7 +708,7 @@ const make = Effect.gen(function* () {
       if (row.publishedVersion !== null) yield* announce;
     }),
 
-    runnable: sql<{ readonly id: string; readonly version: number }>`
+    runnable: sql<{ readonly id: AutomationId; readonly version: number }>`
       SELECT
         a.automation_id AS "id",
         a.name,
@@ -714,22 +748,21 @@ const make = Effect.gen(function* () {
     ),
 
     startingOn: Effect.fn("Automations.startingOn")((triggers: ReadonlyArray<string>) =>
-      newestWhere(
-        sql`a.enabled = 1 AND json_extract(v.graph_json, '$.trigger.type') IN ${sql.in(triggers)}`,
-      ),
+      newestWhere(sql`a.enabled = 1 AND ${triggerType} IN ${sql.in(triggers)}`, "skip"),
     ),
 
     watching: Effect.fn("Automations.watching")((triggers: ReadonlyArray<string>) =>
       newestWhere(
         sql`
           (a.enabled = 1 OR a.paused_by = 'starts')
-          AND json_extract(v.graph_json, '$.trigger.type') IN ${sql.in(triggers)}
+          AND ${triggerType} IN ${sql.in(triggers)}
         `,
+        "skip",
       ),
     ),
 
     newest: Effect.fn("Automations.newest")((id: AutomationId) =>
-      Effect.map(newestWhere(sql`a.automation_id = ${id}`), ([version]) => version),
+      Effect.map(newestWhere(sql`a.automation_id = ${id}`, "fail"), ([version]) => version),
     ),
 
     changes: Stream.fromPubSub(changed),

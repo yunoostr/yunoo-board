@@ -86,6 +86,8 @@ const setup = Effect.fnUntraced(function* (
     at: "open",
     answers: [],
   };
+  /** What does not run now though it should. */
+  const health = { stopped: false, aside: new Map<string, "unreadable" | "broken">() };
   const tracker = fakeTracker();
   const settings = ServerSettings.layerTest({ automationsEnabled: options.on ?? true });
   const layer = AutomationRuns.layerTest.pipe(
@@ -158,6 +160,7 @@ const setup = Effect.fnUntraced(function* (
     ),
     Layer.provide(
       Layer.mock(WorkflowDefinitions)({
+        health: Effect.succeed(health),
         read: Effect.succeed({
           directory: "",
           single: false,
@@ -173,7 +176,7 @@ const setup = Effect.fnUntraced(function* (
     Layer.provide(Layer.merge(SecureRandom.layerWebCrypto, Digest.layerWebCrypto)),
     Layer.provideMerge(Layer.succeedContext(database)),
   );
-  return { started, cancelled, failing, asked, gate, tracker, layer };
+  return { health, started, cancelled, failing, asked, gate, tracker, layer };
 });
 
 const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(iso)));
@@ -1978,12 +1981,16 @@ describe("an issue that changes", () => {
         }
         yield* sweepFor("2026-12-23T09:02:00.000Z", 90);
         assert.lengthOf(started, 0);
-        const told = yield* sql<{ readonly reason: string; readonly count: number }>`
-          SELECT reason, count FROM automation_events
+        const told = yield* sql<{
+          readonly reason: string;
+          readonly code: string;
+          readonly count: number;
+        }>`
+          SELECT reason, json_extract(about_json, '$.code') AS code, count FROM automation_events
         `;
         assert.deepStrictEqual(
-          told.map((row) => [row.reason.includes("cannot run for now"), row.count]),
-          [[true, 1]],
+          told.map((row) => [row.reason.includes("cannot run for now"), row.code, row.count]),
+          [[true, "stillFailing", 1]],
         );
         failing.unregistered = false;
         yield* sweepFor("2026-12-23T10:33:00.000Z", 1);
@@ -3186,6 +3193,36 @@ describe("what comes while a bot step's automation paused by itself", () => {
         issuesAt("2026-12-23T09:11:00.000Z", 205, 1);
         yield* sweepFor("2026-12-23T09:12:00.000Z", 1);
         assert.deepStrictEqual(startedOn(harness.started), [205]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+});
+
+describe("the list of automations", () => {
+  it.effect("says what cannot start and how to mend it, and that all is stopped", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const cure = Effect.map(runs.list, ({ automations: [first] }) => first?.cannotStart);
+        const tag = `${Automations.workflowName(id)}@1`;
+        assert.isUndefined(yield* cure);
+        assert.notProperty(yield* runs.list, "stopped");
+        harness.health.aside.set(tag, "broken");
+        assert.strictEqual(yield* cure, "change");
+        harness.health.aside.set(tag, "unreadable");
+        assert.strictEqual(yield* cure, "publish");
+        yield* sql`UPDATE automations SET draft_json = '{}'`;
+        assert.strictEqual(yield* cure, "unreadable");
+        // An older version set aside, whose runs wait, keeps the newest from nothing.
+        harness.health.aside.clear();
+        harness.health.aside.set(`${Automations.workflowName(id)}@0`, "broken");
+        assert.isUndefined(yield* cure);
+
+        harness.health.stopped = true;
+        assert.isTrue((yield* runs.list).stopped);
       }).pipe(Effect.provide(harness.layer));
     }),
   );

@@ -16,6 +16,7 @@ import {
   type AutomationGraph,
   AutomationTrigger,
   AutomationId,
+  type AutomationListResult,
   type AutomationInboxDoneInput,
   type AutomationInboxList,
   type AutomationProblem,
@@ -63,6 +64,7 @@ import {
   WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { engineTag } from "../workflows/workflow.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
@@ -173,8 +175,10 @@ type EventCode =
   | "offTooLong"
   /** Only the latest `count` items of `project` were read. */
   | "readIncomplete"
-  /** It could not start on `item` for an hour. */
+  /** It could not start on `item` for an hour, and never will. */
   | "gaveUp"
+  /** The same, but it starts on it once it can. */
+  | "stillFailing"
   /** `project` has too many labels to know whether `name` still exists. */
   | "uncheckedLabel"
   /** An automation made `item`, or the change to it. */
@@ -200,6 +204,8 @@ type EventAbout = AutomationEventAbout & { readonly code: EventCode };
 export class AutomationRuns extends Context.Service<
   AutomationRuns,
   {
+    /** Every automation, and what cannot run now though it is published. */
+    readonly list: Effect.Effect<AutomationListResult, Automations.AutomationError>;
     /** A run of the published version now, noted as started by `by`. */
     readonly runNow: (
       input: AutomationRunNowInput,
@@ -1672,7 +1678,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           version.id,
           "missed",
           `It could not start on ${retry.url} for an hour: the automation cannot run for now. It starts once it can.`,
-          { code: "gaveUp", ...itemIn(trigger) },
+          { code: "stillFailing", ...itemIn(trigger) },
         );
         continue;
       }
@@ -2539,7 +2545,43 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return yield* lockOf(input.id).withPermits(1)(removeLocked(input));
   });
 
+  /** What gives a published version back its starts, once no engine can take it. */
+  const cureOf = Effect.fnUntraced(function* (id: AutomationId, why: "unreadable" | "broken") {
+    // Published as it is, the same graph breaks the same way.
+    if (why === "broken") return "change";
+    return yield* automations.find({ id }).pipe(
+      Effect.as("publish"),
+      Effect.orElseSucceed(() => "unreadable"),
+    );
+  });
+
+  /** The list, with what cannot run now though it is published. */
+  const list = Effect.gen(function* () {
+    const listed = yield* automations.list;
+    const { stopped, aside } = yield* definitions.health;
+    return {
+      ...listed,
+      ...(stopped ? { stopped } : {}),
+      automations: yield* Effect.forEach(listed.automations, (each) =>
+        Effect.gen(function* () {
+          const why =
+            each.publishedVersion === null
+              ? undefined
+              : aside.get(
+                  engineTag({
+                    name: Automations.workflowName(each.id),
+                    version: each.publishedVersion,
+                  }),
+                );
+          return why === undefined ? each : { ...each, cannotStart: yield* cureOf(each.id, why) };
+        }),
+      ),
+    };
+  }).pipe(Effect.withSpan("AutomationRuns.list"));
+
   return AutomationRuns.of({
+    list,
+
     tryIt: Effect.fn("AutomationRuns.tryIt")(function* (input) {
       yield* requireOn;
       const last = yield* lastRun(input.id);
