@@ -8,6 +8,7 @@ import type {
   AutomationHistoryEntry,
   AutomationId,
   AutomationValue,
+  IssueDetail,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Digest from "effect/crypto/Digest";
@@ -46,7 +47,7 @@ import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
-import { fakeTracker, issueOf } from "./testing/fakeTracker.ts";
+import { fakeTracker, issueOf, VIEWER } from "./testing/fakeTracker.ts";
 import { launch, triedRun } from "./testing/launch.ts";
 
 const SECRET = "planted-9f27c1d4e8b05a63";
@@ -478,7 +479,9 @@ it.effect(
         assert.deepInclude(message, { tries: 4, doneAt: null });
         assert.strictEqual(message?.failure.code, "unavailable");
 
-        // Resumed by hand while the service is still down: the same message is open again.
+        // Put away and resumed by hand while the service is still down: the same message is open again.
+        yield* (yield* AutomationInbox.AutomationInbox).done([message!.id]);
+        assert.isString((yield* told)[0]?.doneAt);
         yield* workflows.resume(runId);
         yield* workflows.waitFor(
           runId,
@@ -524,6 +527,589 @@ it.effect.each([
         assert.lengthOf([...tracker.issueComments.values()].flat(), stillDown ? 0 : 1);
         const step = (yield* workflows.get(runId)).steps.find((each) => each.name === "ask");
         assert.strictEqual(step?.attempts, 2);
+      }),
+    );
+  },
+);
+
+it.effect("a click on resume counts for the pause it was shown, and no later one", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const { updatedAt: pausedAt } = yield* paused(runId, 1);
+      const clicks = yield* Effect.all(
+        [workflows.resume(runId, { pausedAt }), workflows.resume(runId, { pausedAt })],
+        { concurrency: "unbounded" },
+      );
+      // One of the two did it, and the other is told so.
+      assert.sameMembers(clicks, [true, false]);
+      const again = yield* paused(runId, 2);
+      assert.strictEqual(tracker.comments.tried, 2);
+
+      // A window left open on the first pause clicks now that the account works.
+      tracker.comments.failure = null;
+      assert.isFalse(yield* workflows.resume(runId, { pausedAt }));
+      assert.isFalse(yield* workflows.cancel(runId, undefined, { pausedAt }));
+      yield* Effect.sleep("2 minutes");
+      assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+      assert.strictEqual(tracker.comments.tried, 2);
+
+      assert.isTrue(yield* workflows.resume(runId, { pausedAt: again.updatedAt }));
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 3);
+      assert.lengthOf([...tracker.issueComments.values()].flat(), 1);
+    }),
+  );
+});
+
+it.effect.each([
+  { when: "while its automation is off" },
+  { when: "as its automation is turned on" },
+])("a run resumed $when leaves the starts kept meanwhile as they are", ({ when }) => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const automations = yield* Automations.Automations;
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const sql = yield* SqlClient.SqlClient;
+      const workflows = yield* Workflows.Workflows;
+      const kept = sql`SELECT start_key FROM automation_held_starts ORDER BY held_at`;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      yield* automations.setEnabled({ id, enabled: false }, "starts");
+      for (const [key, minute] of [
+        ["2", "03"],
+        ["3", "04"],
+      ] as const) {
+        tracker.issues.push(issueOf({ key, createdAt: `2026-12-23T09:${minute}:00.000Z` }));
+      }
+      yield* at("2026-12-23T09:30:00Z");
+      yield* runs.sweep;
+      assert.lengthOf(yield* kept, 2);
+
+      tracker.comments.failure = null;
+      const turnedOn = runs.setEnabled({ id, enabled: true });
+      if (when === "while its automation is off") {
+        assert.isTrue(yield* workflows.resume(runId));
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.lengthOf(yield* kept, 2);
+        assert.lengthOf(yield* workflows.list(), 1);
+        yield* turnedOn;
+      } else {
+        yield* Effect.all([workflows.resume(runId), turnedOn], { concurrency: 2 });
+      }
+      const all = yield* workflows.list();
+      assert.lengthOf(all, 3);
+      for (const run of all) {
+        yield* workflows.waitFor(run.runId, (now) => now.status === "completed");
+      }
+      yield* runs.sweep;
+      assert.lengthOf(yield* workflows.list(), 3);
+      assert.lengthOf(yield* kept, 0);
+      // Each issue once: the resumed one first, in its old turn, then those kept, as they came.
+      const said = [...tracker.issueComments].map(([url, comments]) => [url, comments.length]);
+      assert.deepStrictEqual(
+        said,
+        tracker.issues.map(({ url }) => [url, 1]),
+      );
+      assert.lengthOf(yield* sql`SELECT 1 FROM workflow_pool_places`, 0);
+    }),
+  );
+});
+
+it.effect("a step that may have written says so until it is known, and writes once", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const failure = Effect.fnUntraced(function* (runId: string) {
+        const [line] = (yield* pageOf(id)).entries;
+        const step = (yield* workflows.get(runId)).steps.find((each) => each.name === "ask");
+        const shown = line?.kind === "run" ? line.failed?.failure : undefined;
+        assert.deepStrictEqual(shown, step?.failure);
+        return shown;
+      });
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      assert.strictEqual((yield* failure(runId))?.unsure, true);
+
+      // The account is lost before the step could look: still not known.
+      tracker.reads.failure = down("disconnected");
+      yield* workflows.resume(runId);
+      yield* paused(runId, 2);
+      assert.deepInclude(yield* failure(runId), { code: "disconnected", unsure: true });
+      assert.deepInclude((yield* told)[0]?.failure, { code: "disconnected", unsure: true });
+
+      tracker.reads.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf([...tracker.issueComments.values()].flat(), 1);
+      assert.strictEqual(tracker.comments.tried, 1);
+    }),
+  );
+});
+
+it.effect("a run for real whose answer was lost writes once when it is resumed", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T08:00:00.000Z" }));
+      const { url } = tracker.issues[0]!;
+      const toRun = yield* triedRun({ id });
+      assert.strictEqual(tracker.comments.tried, 0);
+      tracker.cut.afterNextWrite = true;
+      const { runId } = yield* (yield* AutomationRuns.AutomationRuns).runNow(toRun, "test");
+      yield* paused(runId, 1);
+      assert.deepInclude(yield* failureOf(runId), { unsure: true, checkable: true });
+
+      const { updatedAt } = (yield* workflows.get(runId)).run;
+      yield* workflows.resume(runId, { pausedAt: updatedAt });
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 1);
+      assert.lengthOf(commentsOf(tracker), 1);
+      // The one found there is the one its page opens.
+      assert.deepStrictEqual(
+        (yield* workflows.get(runId)).steps.find((each) => each.name === "ask")?.result,
+        { commented: true, url: `${url}#comment-1` },
+      );
+    }),
+  );
+});
+
+it.effect("a tool missing for a write leaves no doubt, and waits for a person", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      tracker.comments.failure = new WorkflowForgeError({
+        reason: "gh is not installed.",
+        trouble: "missingTool",
+        service: "github",
+      });
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      assert.isNull((yield* paused(runId, 1)).resumesAt);
+      const failure = yield* failureOf(runId);
+      assert.deepInclude(failure, { code: "missingTool", service: "github" });
+      assert.notProperty(failure, "unsure");
+
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf(commentsOf(tracker), 1);
+    }),
+  );
+});
+
+/** `tracker`, its issues read through `change`. */
+const readingAs = (
+  tracker: ReturnType<typeof tracked>,
+  change: (detail: IssueDetail) => IssueDetail,
+) =>
+  WorkflowForge.of({
+    ...tracker.service,
+    issues: {
+      ...tracker.service.issues,
+      read: (address) => Effect.map(tracker.service.issues.read(address), change),
+    },
+  });
+
+const commentsOf = (tracker: ReturnType<typeof tracked>) =>
+  [...tracker.issueComments.values()].flat();
+
+const failureOf = (runId: string) =>
+  Effect.map(
+    Effect.flatMap(Workflows.Workflows, (workflows) => workflows.get(runId)),
+    ({ steps }) => steps.find((each) => each.status === "failed")?.failure,
+  );
+
+/** Hours go by, with every try the run makes by itself. */
+const hoursLater = Effect.gen(function* () {
+  const workflows = yield* Workflows.Workflows;
+  for (let hour = 0; hour < 3; hour += 1) {
+    yield* TestClock.adjust("1 hour");
+    yield* workflows.sweep;
+  }
+});
+
+it.effect("a comment is found again once another account is connected in its place", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  let viewer = VIEWER;
+  return withAutomation(
+    commenting(),
+    readingAs(tracker, (detail) => ({ ...detail, viewer })),
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      viewer = "camille";
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf(commentsOf(tracker), 1);
+    }),
+  );
+});
+
+it.effect.each([
+  { sent: "Question R&D : quel navigateur ?", read: "Question R\\&D : quel navigateur ?" },
+  { sent: "* le navigateur\n* la page", read: "- le navigateur\n- la page" },
+  { sent: "Voir [la page] *vide*", read: "Voir \\[la page\\] _vide_" },
+  { sent: "Ligne 1\nLigne 2", read: "Ligne 1\\\nLigne 2" },
+])("a comment is found again though the service gives it back as $read", ({ sent, read }) => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    commenting(text(sent)),
+    readingAs(tracker, (detail) => ({
+      ...detail,
+      comments: detail.comments.map((comment) => ({ ...comment, body: read })),
+    })),
+    Effect.fnUntraced(function* () {
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      assert.deepInclude(yield* failureOf(runId), { unsure: true, checkable: true });
+      yield* (yield* Workflows.Workflows).resume(runId);
+      yield* (yield* Workflows.Workflows).waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf(commentsOf(tracker), 1);
+    }),
+  );
+});
+
+const filing: AutomationGraph = {
+  ...commenting(),
+  steps: [
+    {
+      id: "ask",
+      title: "",
+      type: "issue",
+      action: "create",
+      project: "project-1",
+      issueTitle: text("Suivi"),
+    },
+  ],
+};
+const filed = (tracker: ReturnType<typeof tracked>) =>
+  tracker.issues.filter((issue) => issue.title === "Suivi");
+
+it.effect.each([
+  { what: "comment", graph: commenting(), written: commentsOf },
+  { what: "new issue", graph: filing, written: filed },
+])(
+  "a $what on a service that names no account is written again only once its owner says so",
+  ({ graph, written }) => {
+    const tracker = tracked();
+    tracker.cut.afterNextWrite = true;
+    return withAutomation(
+      graph,
+      readingAs(tracker, (detail) => ({ ...detail, viewer: null })),
+      Effect.fnUntraced(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        assert.isNull((yield* paused(runId, 1)).resumesAt);
+        assert.deepInclude(yield* failureOf(runId), { unsure: true });
+        assert.notProperty(yield* failureOf(runId), "checkable");
+        assert.deepInclude((yield* told)[0]?.failure, { unsure: true });
+        yield* hoursLater;
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+        assert.lengthOf(written(tracker), 1);
+
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.lengthOf(written(tracker), 2);
+      }),
+    );
+  },
+);
+
+const reworded = (detail: IssueDetail): IssueDetail => ({
+  ...detail,
+  comments: detail.comments.map((comment) => ({ ...comment, body: "Autre chose" })),
+});
+
+it.effect("a step that cannot tell what it wrote waits for its owner, each time", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    commenting(text(`Vu : ${SECRET}`)),
+    readingAs(tracker, reworded),
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      assert.isNotNull((yield* paused(runId, 1)).resumesAt);
+      // Its own try looks, finds a comment of its account it does not know, and writes nothing.
+      assert.isNull((yield* paused(runId, 2)).resumesAt);
+      const doubt = yield* failureOf(runId);
+      assert.deepInclude(doubt, { code: "unverified", service: "linear", unsure: true });
+      assert.notProperty(doubt, "checkable");
+      assert.strictEqual(doubt?.writes, `Vu : ${WITHHELD}`);
+      const shown = [yield* workflows.get(runId), yield* told];
+      assert.notInclude(JSON.stringify(shown), SECRET);
+      yield* hoursLater;
+      assert.lengthOf(commentsOf(tracker), 1);
+
+      // Its owner looked: it writes, and what they said stands for that write only.
+      tracker.cut.afterNextWrite = true;
+      yield* workflows.resume(runId);
+      yield* paused(runId, 3);
+      assert.lengthOf(commentsOf(tracker), 2);
+      yield* hoursLater;
+      assert.deepInclude(yield* failureOf(runId), { code: "unverified" });
+      assert.lengthOf(commentsOf(tracker), 2);
+    }),
+  );
+});
+
+it.effect("a write noted before its account was kept is not made again by itself", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    commenting(),
+    // Not even its text tells: it could be anyone's.
+    readingAs(tracker, reworded),
+    Effect.fnUntraced(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      yield* sql`DELETE FROM automation_intents WHERE run_id = ${runId} AND kind = 'sending'`;
+      yield* paused(runId, 2);
+      assert.deepInclude(yield* failureOf(runId), { code: "unverified" });
+      yield* hoursLater;
+      assert.lengthOf(commentsOf(tracker), 1);
+    }),
+  );
+});
+
+it.effect("a new issue is not filed again while a service of the project says nothing", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    filing,
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      tracker.muted.add("linear");
+      yield* paused(runId, 2);
+      assert.deepInclude(yield* failureOf(runId), { code: "unavailable", unsure: true });
+      tracker.muted.clear();
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf(filed(tracker), 1);
+    }),
+  );
+});
+
+it.effect("a comment the service took is done, though reading it back fails", () => {
+  const tracker = tracked();
+  const service = WorkflowForge.of({
+    ...tracker.service,
+    issues: {
+      ...tracker.service.issues,
+      comment: (address, body) =>
+        Effect.tap(tracker.service.issues.comment(address, body), () =>
+          Effect.sync(() => {
+            tracker.reads.failure = down("unavailable");
+          }),
+        ),
+    },
+  });
+  return withAutomation(
+    commenting(),
+    service,
+    Effect.fnUntraced(function* () {
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const { pauses } = yield* (yield* Workflows.Workflows).waitFor(
+        runId,
+        (run) => run.status === "completed" || run.status === "paused",
+      );
+      assert.strictEqual(pauses, 0);
+      assert.lengthOf(commentsOf(tracker), 1);
+    }),
+  );
+});
+
+const changing = (step: object): AutomationGraph => ({
+  ...commenting(),
+  steps: [
+    {
+      id: "ask",
+      title: "",
+      type: "issue",
+      project: "project-1",
+      issue: fromTrigger("url"),
+      ...step,
+    },
+  ],
+});
+const CHANGES = [
+  { what: "state", step: { action: "setState", state: "Todo" } },
+  { what: "labels", step: { action: "replaceLabels", labels: ["Bug"] } },
+  { what: "assignee", step: { action: "replaceAssignees", assignee: text("camille") } },
+];
+/** `tracker`, counting the changes sent to it, and refusing one while `failure` says so. */
+const changed = (tracker: ReturnType<typeof tracked>) => {
+  const changes = { sent: 0, failure: null as WorkflowForgeError | null };
+  const sent = <A, E>(write: Effect.Effect<A, E>) =>
+    Effect.suspend((): Effect.Effect<A, E | WorkflowForgeError> => {
+      changes.sent += 1;
+      return changes.failure === null ? write : Effect.fail(changes.failure);
+    });
+  const { issues } = tracker.service;
+  const service = WorkflowForge.of({
+    ...tracker.service,
+    issues: {
+      ...issues,
+      setState: (address, state) => sent(issues.setState(address, state)),
+      update: (address, change) => sent(issues.update(address, change)),
+    },
+  });
+  return { changes, service };
+};
+
+it.effect.each(CHANGES)(
+  "a $what set without an answer says so, and is taken as done",
+  ({ step }) => {
+    const tracker = tracked();
+    const { changes, service } = changed(tracker);
+    tracker.cut.afterNextWrite = true;
+    return withAutomation(
+      changing(step),
+      service,
+      Effect.fnUntraced(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        yield* paused(runId, 1);
+        assert.deepInclude(yield* failureOf(runId), { unsure: true, checkable: true });
+        // The service goes silent: every try fails, and the last pause still says so.
+        tracker.reads.failure = down("unavailable");
+        yield* paused(runId, 4);
+        assert.deepInclude(yield* failureOf(runId), { code: "unavailable", unsure: true });
+        assert.deepInclude((yield* told)[0]?.failure, { unsure: true, checkable: true });
+
+        tracker.reads.failure = null;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.strictEqual(changes.sent, 1);
+      }),
+    );
+  },
+);
+
+it.effect(
+  "a change that did not go through is made by the next try, and no longer in doubt",
+  () => {
+    const tracker = tracked();
+    const { changes, service } = changed(tracker);
+    changes.failure = down("unavailable");
+    return withAutomation(
+      changing(CHANGES[0]!.step),
+      service,
+      Effect.fnUntraced(function* () {
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        yield* paused(runId, 1);
+        assert.deepInclude(yield* failureOf(runId), { unsure: true });
+        // Read again, the state is the old one; then the account may no longer write.
+        changes.failure = down("disconnected");
+        yield* paused(runId, 2);
+        assert.deepInclude(yield* failureOf(runId), { code: "disconnected" });
+        assert.notProperty(yield* failureOf(runId), "unsure");
+        changes.failure = null;
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.strictEqual(tracker.issues[0]?.state.name, "Todo");
+        assert.strictEqual(changes.sent, 3);
+      }),
+    );
+  },
+);
+
+it.effect("a priority, which no service gives back, stays in doubt until it is set", () => {
+  const tracker = tracked();
+  const { changes, service } = changed(tracker);
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    changing({ action: "setPriority", priority: "high" }),
+    service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      changes.failure = down("disconnected");
+      yield* paused(runId, 2);
+      assert.deepInclude(yield* failureOf(runId), { code: "disconnected", unsure: true });
+      changes.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(changes.sent, 3);
+    }),
+  );
+});
+
+it.effect("a step the service turned down does not say it may have written", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const failure = Effect.map(
+        workflows.get(runId),
+        ({ steps }) => steps.find((each) => each.name === "ask")?.failure,
+      );
+      yield* paused(runId, 1);
+      assert.notProperty(yield* failure, "unsure");
+      // Still disconnected, so its look for an earlier write fails too: there was none.
+      tracker.reads.failure = down("disconnected");
+      yield* workflows.resume(runId);
+      yield* paused(runId, 2);
+      assert.deepInclude(yield* failure, { code: "disconnected" });
+      assert.notProperty(yield* failure, "unsure");
+    }),
+  );
+});
+
+it.effect(
+  "a run stopped at its failure puts its message away, and the history says stopped",
+  () => {
+    const tracker = tracked();
+    tracker.comments.failure = down("disconnected");
+    return withAutomation(
+      commenting(),
+      tracker.service,
+      Effect.fnUntraced(function* (id) {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        const { updatedAt: pausedAt } = yield* paused(runId, 1);
+        assert.isNull((yield* told)[0]?.doneAt);
+        assert.isTrue(yield* workflows.cancel(runId, undefined, { pausedAt }));
+        assert.isString((yield* told)[0]?.doneAt);
+        assert.deepInclude((yield* pageOf(id)).entries[0], { runId, status: "cancelled" });
+
+        tracker.comments.failure = null;
+        yield* workflows.resume(runId, { pausedAt });
+        yield* workflows.resume(runId);
+        yield* Effect.sleep("2 minutes");
+        assert.strictEqual(tracker.comments.tried, 1);
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
       }),
     );
   },

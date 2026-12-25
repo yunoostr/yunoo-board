@@ -369,6 +369,7 @@ export const fakeTracker = () => {
           if (issue === undefined) return;
           const category = can.states === null && state === "Closed" ? "closed" : "open";
           issues[at] = { ...issue, state: { name: state, category }, updatedAt: yield* now };
+          yield* written;
         }),
       update: (address, change) =>
         Effect.gen(function* () {
@@ -402,6 +403,7 @@ export const fakeTracker = () => {
                 }),
             updatedAt: yield* now,
           };
+          yield* written;
         }),
       create: (input) =>
         Effect.gen(function* () {
@@ -468,6 +470,15 @@ export const fakeTracker = () => {
           pullRequestComments.set(pullRequest.url, comments);
           yield* written;
         }),
+      label: (address, labels) =>
+        Effect.gen(function* () {
+          const at = pullRequests.findIndex((each) => each.url === urlOf(address));
+          const pullRequest = pullRequests[at];
+          if (pullRequest === undefined) return yield* missing("pull request");
+          const added = labels.map((name) => ({ name, color: null }));
+          pullRequests[at] = { ...pullRequest, labels: [...pullRequest.labels, ...added] };
+          yield* written;
+        }),
       act: (address, _action, options) =>
         Effect.gen(function* () {
           const pullRequest = pullRequestAt(address);
@@ -480,6 +491,7 @@ export const fakeTracker = () => {
             return yield* new WorkflowForgeError({ reason: "The head moved." });
           }
           merged.push({ url: pullRequest.url, headSha: options?.expectedHeadSha });
+          yield* written;
         }),
     },
   });

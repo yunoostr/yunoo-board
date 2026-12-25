@@ -40,6 +40,8 @@ export type StepFailureCode =
   | "notApproved"
   /** Commits came after the approval. */
   | "newCommits"
+  /** The service cannot tell whether an earlier try wrote: a person has to look. */
+  | "unverified"
   | "unsupported"
   | "failed";
 
@@ -111,17 +113,50 @@ const causeOf = (error: WorkflowForgeError): Cause => {
   return { ...at, code: "failed" };
 };
 
-type StepError = WorkflowForgeError | AutomationStorageError | StepFailure;
+export type StepError = WorkflowForgeError | AutomationStorageError | StepFailure;
+
+const failureOf = (error: StepError): Pick<StepFailure, "reason" | "failure"> =>
+  error._tag === "StepFailure"
+    ? error
+    : {
+        reason: wholeText(error),
+        failure: error._tag === "WorkflowForgeError" ? causeOf(error) : { code: "failed" },
+      };
+
+const REFUSED: ReadonlySet<string> = new Set<StepFailureCode>([
+  "disconnected",
+  "missingTool",
+  "readOnly",
+  "notConnected",
+  "missingProject",
+]);
+const REFUSED_WHOLE: ReadonlySet<string> = new Set<StepFailureCode>([
+  "waiting",
+  "missingItem",
+  "newCommits",
+]);
+
+/**
+ * Whether a write that failed was turned down, so nothing of it was written. One that takes
+ * several calls to the service, such as filing an issue, may be turned down halfway: not `whole`.
+ */
+export const wasRefused = (error: StepError, options: { readonly whole: boolean }) => {
+  const { code } = failureOf(error).failure;
+  return REFUSED.has(code) || (options.whole && REFUSED_WHOLE.has(code));
+};
+
+/** The failure of a write that may have gone through all the same, and whether a try can tell. */
+export const unsureWrite = (error: StepError, options: { readonly checkable: boolean }) => {
+  const { reason, failure } = failureOf(error);
+  return new StepFailure({
+    reason,
+    failure: { ...failure, unsure: true, ...(options.checkable ? { checkable: true } : {}) },
+  });
+};
 
 /** `error` with what the step knows of itself: its project, and the text it was going to write. */
 const told = (error: StepError, step: AutomationStep, writes: string | undefined): StepFailure => {
-  const known: Pick<StepFailure, "reason" | "failure"> =
-    error._tag === "StepFailure"
-      ? error
-      : {
-          reason: wholeText(error),
-          failure: error._tag === "WorkflowForgeError" ? causeOf(error) : { code: "failed" },
-        };
+  const known = failureOf(error);
   const project = "project" in step && typeof step.project === "string" ? step.project : undefined;
   return new StepFailure({
     reason: known.reason,
@@ -130,8 +165,11 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
       ...known.failure,
       ...(writes === undefined || writes.trim() === "" ? {} : { writes }),
     },
-    // Trying again changes nothing until a person reconnects the account or installs the tool.
-    ...(known.failure.code === "disconnected" || known.failure.code === "missingTool"
+    // Trying again changes nothing until a person reconnects the account or installs the tool, and
+    // could write twice until one has looked whether the write went through.
+    ...(known.failure.code === "disconnected" ||
+    known.failure.code === "missingTool" ||
+    (known.failure.unsure === true && known.failure.checkable !== true)
       ? { held: true }
       : {}),
   });

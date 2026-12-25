@@ -35,8 +35,13 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Skeleton } from "../ui/skeleton";
 import { SecretInput } from "./SecretInput";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import {
+  SettingsRow,
+  SettingsSearchTarget,
+  SettingsSection,
+  useSettingsSearchTargetId,
+} from "./settingsLayout";
+import { issueTrackerSettingsId, useSearchableSetting } from "./settingsSearch";
 
 type TrackerIcon = ElementType<{ className?: string }>;
 
@@ -156,6 +161,14 @@ function TrackerRow({
     readonly text: string;
   } | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const targetId = useSettingsSearchTargetId();
+  const [seenTargetId, setSeenTargetId] = useState<string | null>(null);
+  const settingsId =
+    tracker.accountId === undefined ? issueTrackerSettingsId(tracker.tracker) : undefined;
+  if (seenTargetId !== targetId) {
+    setSeenTargetId(targetId);
+    if (targetId !== null && targetId === settingsId) setIsExpanded(true);
+  }
   const fields = tracker.credential.fields ?? [];
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(tracker.fields ?? {});
 
@@ -200,7 +213,10 @@ function TrackerRow({
   const summary = issueTrackerSummary(tracker, bindings, messages);
 
   return (
-    <div className="first:rounded-t-xl last:rounded-b-xl transition-colors hover:bg-muted/20">
+    <SettingsSearchTarget
+      id={settingsId}
+      className="first:rounded-t-xl last:rounded-b-xl transition-colors hover:bg-muted/20"
+    >
       <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -325,7 +341,7 @@ function TrackerRow({
           </fieldset>
         </CollapsibleContent>
       </Collapsible>
-    </div>
+    </SettingsSearchTarget>
   );
 }
 

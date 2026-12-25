@@ -514,6 +514,31 @@ describe("an automation's request", () => {
     await expect.poll(() => store.putAway).toEqual(["m1", "m2"]);
   });
 
+  it("keeps the message of a stopped run once it is left, until it is put away", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    const failed = {
+      ...approval("r1", "2026-01-01T10:00:00.000Z"),
+      kind: "runFailed",
+      stepTitle: "Ask",
+      tries: 1,
+      failure: { code: "disconnected", service: "linear" },
+    } as AutomationInboxItem;
+    store.automations = [failed, message("m1", "2026-01-01T09:00:00.000Z")];
+    await using screen = await render(<InboxPage />);
+    const heading = screen.getByRole("heading", { name: /its last run stopped/ });
+    await expect.element(heading).toBeVisible();
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
+    await userEvent.keyboard("k");
+    await expect.element(heading).toBeVisible();
+    // The message left after it is put away; the run's is still there.
+    await expect.poll(() => store.putAway).toEqual(["m1"]);
+    await userEvent.click(screen.getByRole("button", { name: "Put away" }));
+    await expect.poll(() => store.putAway).toEqual(["m1", "r1"]);
+  });
+
   it("after an answer, opens what the run writes next, not an older message", async () => {
     seed();
     store.connected = true;

@@ -6,6 +6,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { FRENCH_SAME_AS_ENGLISH, normalize } from "./i18n-french-exceptions.ts";
+import { duplicateJsonKeys } from "./lib/duplicate-json-keys.ts";
 
 const APPS = ["apps/web", "apps/mobile", "apps/desktop"];
 const root = NodePath.resolve(import.meta.dirname, "..");
@@ -24,17 +25,30 @@ for (const app of APPS) {
   }
 }
 
+const catalogDir = (app: string) => NodePath.join(root, app, "src/i18n/translations");
+
+// Two branches that add the same sentence merge without a conflict, and the last line wins.
+let duplicateKeys = 0;
+for (const app of APPS) {
+  for (const file of NodeFS.readdirSync(catalogDir(app))) {
+    const text = NodeFS.readFileSync(NodePath.join(catalogDir(app), file), "utf8");
+    for (const key of duplicateJsonKeys(text)) {
+      duplicateKeys += 1;
+      console.error(`${app}/src/i18n/translations/${file} ${key}: the key is there twice`);
+    }
+  }
+}
+if (duplicateKeys > 0) {
+  failed = true;
+  console.error(`\n${duplicateKeys} key(s) are there twice. Keep one line for each.`);
+}
+
 // `gt generate` seeds a new key with its English text in every locale, so a catalog can be in sync
 // with the source and still show English. French must differ from English, but for the words in
 // i18n-french-exceptions.ts.
 type Catalog = Record<string, unknown>;
 const readCatalog = (app: string, locale: string): Catalog =>
-  JSON.parse(
-    NodeFS.readFileSync(
-      NodePath.join(root, app, "src/i18n/translations", `${locale}.json`),
-      "utf8",
-    ),
-  );
+  JSON.parse(NodeFS.readFileSync(NodePath.join(catalogDir(app), `${locale}.json`), "utf8"));
 
 // The pieces of text in a catalog value, without the variables, the code and the markup around them.
 const textPieces = (node: unknown): string[] => {
@@ -115,7 +129,6 @@ const variablesOf = (content: unknown): Set<string> => {
   visitContent(content);
   return names;
 };
-const catalogDir = (app: string) => NodePath.join(root, app, "src/i18n/translations");
 let lostVariables = 0;
 for (const app of APPS) {
   const english = readCatalog(app, "en");

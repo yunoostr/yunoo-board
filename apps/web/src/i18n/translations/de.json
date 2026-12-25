@@ -9846,14 +9846,49 @@
   "f188695fee2dba31": "Thread öffnen",
   "fb087026edfdd841": "Posteingang öffnen",
   "7b0aa21dde485b57": "Öffnen",
+  "a454b3d98932b588": "Der Dienst",
+  "7b51f31cae89afa3": [
+    "Diese Ausführung hier stoppen? ",
+    ["lost"],
+    " Eine gestoppte Ausführung kann nicht fortgesetzt werden."
+  ],
+  "c1baf750607109fa": "Hier stoppen",
+  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
+  "86092ddb4fb64662": "App verbinden",
+  "5ebe53feccf06c05": "Bei diesem Schritt fortsetzen",
+  "3dcec459d3ad20df": "Dieser Lauf kann nicht fortgesetzt werden: Die Version der Automatisierung, der er folgt, ist nicht geladen.",
+  "ca7135a674434d6e": "Die Ausführung konnte nicht fortgesetzt werden. Versuche es erneut.",
+  "a72ff024fbe3da9f": "Die Ausführung konnte nicht gestoppt werden. Versuche es erneut.",
+  "7d05f06c7dbd4e22": [
+    "Er hat erneut angehalten, und ",
+    ["service"],
+    " hat diesen Schritt vielleicht schon ausgeführt."
+  ],
+  "05ef70dd3479a139": "Er hat erneut angehalten.",
+  "c43e3cb5b159ed10": "Er arbeitet gerade, und was er jetzt tut, wird vielleicht trotzdem ausgeführt.",
+  "1918ec175eb12fba": [
+    "Diesen Lauf jetzt stoppen? Er ist weitergelaufen, während Sie geantwortet haben, und wurde deshalb nicht gestoppt. ",
+    ["now"],
+    " Ein gestoppter Lauf kann nicht fortgesetzt werden."
+  ],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "5462c0f5d9ebe8ac": "bereit zum Fortsetzen",
+  "a109a66fc8f40ba0": "Dieser Durchlauf ist vor dem Ende stehen geblieben.",
+  "1ebf9c09bfdb2e61": ["Er versucht es von selbst erneut: ", ["when"], "."],
+  "4eb868e7a22f2530": "Der Lauf war schon weitergegangen und wurde deshalb nicht von hier fortgesetzt. So steht es jetzt um ihn.",
+  "92c6a06c0a215c51": "Der Lauf war schon beendet: Es gab nichts mehr zu stoppen.",
+  "423d85d939871060": ["Fortgesetzt bei „", ["step"], "“."],
+  "1e7c0d96a2553ac1": [
+    "Fortgesetzt bei „",
+    ["step"],
+    "“. Die Schritte davor wurden nicht wiederholt."
+  ],
   "3646c113ffaa8f74": "Dieser Durchlauf wird nicht mehr aufbewahrt.",
   "67a966484d97b659": "Dieser Durchlauf konnte nicht gelesen werden.",
   "b5d56ba601af5621": "Die Automatisierung",
   "c769c9a30f8829e3": "Die Automatisierung wurde seit diesem Durchlauf geändert. Das sind ihre Schritte von damals.",
   "fc4bbe87a68a08d1": "Dieser Durchlauf wurde vor dem Ende angehalten. Was danach kam, wurde nicht ausgeführt.",
-  "3785a60dfb00e03a": "Dieser Durchlauf ist vor dem Ende stehen geblieben.",
   "c2f1a89bf7ee14a8": "hier angehalten",
   "bc89262b027859b2": "läuft…",
   "7a21a9d834c0c058": "wartet auf Ihre Antwort",
@@ -9880,7 +9915,34 @@
   "3201bbb50ecc01f8": ["Hat den Durchlauf gestartet: ", ["when"]],
   "f3f829fca9b78db4": ["Erledigt ", ["when"]],
   "d01855eb7e6dd326": "Was der Durchlauf hier getan hat",
+  "f636cd45757698e4": [["service"], " ist wieder verbunden"],
   "16001dc86b606203": "Was passiert ist",
+  "444bc82ea8f86cec": "Die Verbindung funktioniert wieder.",
+  "403c5ccf24e316fd": "Sie können hier fortsetzen.",
+  "c55d87a32ea691de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sie können hier fortsetzen: Der Schritt davor wird nicht wiederholt.",
+        "other": [
+          "Sie können hier fortsetzen: Die ",
+          ["count"],
+          " Schritte davor werden nicht wiederholt."
+        ]
+      }
+    ]
+  ],
+  "5264b3c7c5a2c183": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["bots"], " wird nicht erneut gestartet."],
+        "other": [["bots"], " werden nicht erneut gestartet."]
+      }
+    ]
+  ],
   "931f0d79c386331b": [
     [
       "count",
@@ -9891,7 +9953,20 @@
       }
     ]
   ],
-  "1ebf9c09bfdb2e61": ["Er versucht es von selbst erneut: ", ["when"], "."],
+  "2c905cba567b41a7": [
+    ["service"],
+    " hat nicht gemeldet, ob das geklappt hat. Beim Fortsetzen wird dieselbe Priorität noch einmal gesetzt, was nichts ändert, falls sie schon gesetzt ist."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
+  ],
+  "68227ce64c9bb67a": [
+    ["service"],
+    " hat nicht gemeldet, ob das geklappt hat, und Yunoo kann es nicht prüfen. Sehen Sie in ",
+    ["service"],
+    " nach, bevor Sie fortsetzen: Ist es schon da, geschieht es beim Fortsetzen ein zweites Mal."
+  ],
   "cb923db587a27ee4": "Was sie gestartet hat",
   "677f72d5b862fa12": "Der Durchlauf ging auf dem Weg „Ja“ weiter.",
   "76a1dd6e91d0a04e": "Der Durchlauf ging auf dem Weg „Nein“ weiter.",
@@ -9901,9 +9976,17 @@
   "0330ff042643b4eb": "Was er geschrieben hat",
   "c4793c9fdf53d2cf": ["Was er zu ", ["item"], " geschrieben hat"],
   "4649cb138f375959": [["item"], " öffnen"],
-  "23bc2fffc7b65740": "Im Posteingang antworten",
+  "5d07fa7ab678e4ec": "Die Issues des Projekts öffnen",
+  "c2fc796ad44a3962": [
+    ["service"],
+    " hat diesen Schritt vielleicht schon ausgeführt, und Yunoo prüft das dann nicht mehr."
+  ],
+  "422fd883fea61871": "Der Text, den sie schreiben wollte, wird nicht geschrieben.",
+  "5af19b64bf0eed53": ["Was sie zu ", ["item"], " schreiben wollte, wird nicht geschrieben."],
+  "a5c79fa017421746": ["Die folgenden Schritte verwenden die Antwort von ", ["bots"], " nicht."],
   "c1664f6687ef9819": "In seinem Thread antworten",
   "a787e50859c39b4f": "Seinen Thread öffnen",
+  "23bc2fffc7b65740": "Im Posteingang antworten",
   "c10f2c8f6ac07e1c": "In Workflows fortsetzen oder anhalten",
   "52b426c7d194dd00": "Eines, das ich nenne",
   "699b36ab35fe13ff": "Seine Adresse",
@@ -10043,7 +10126,6 @@
   "50ceba036b295a2a": ["Nutzt: ", ["apps"]],
   "9a726dafca1759f6": "Antworten",
   "6debdd7680d1bcce": ["Antworten (", ["count"], ")"],
-  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
   "c5980282a646a427": ["heute Morgen um ", ["time"]],
   "fb2f1444dcfe5793": ["heute Nachmittag um ", ["time"]],
   "7469ad6f8bd85920": ["heute Abend um ", ["time"]],
@@ -10130,6 +10212,7 @@
   "73656ccc30e12da8": ["„", ["text"], "“ ist keine Zahl"],
   "027c6bb9809e0a84": "Merge nicht genehmigt",
   "be21580d435dfaba": "neue Commits seit der Genehmigung",
+  "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
   "b162f6aadb93cc58": "ein Schritt konnte nicht abgeschlossen werden",
   "b3e4e57da36818d9": [
@@ -10162,6 +10245,7 @@
   "34ed92a25c1d1ebe": ["Der Schritt vergleicht Zahlen, und „", ["text"], "“ ist keine."],
   "4d2b4f3dff0d6620": "Keine Genehmigung vor diesem Schritt zeigte, welcher Commit gemergt werden soll: Es wurde nichts gemergt.",
   "c6e6f211b77e274d": "Nach der Genehmigung kamen neue Commits: Es wurde nichts gemergt.",
+  "917faaa780c0f56d": "Der Schritt wurde erneut versucht, und es wurde nichts weiter geschrieben.",
   "3dec8ff0a7b1181a": "Dieser Schritt stammt aus einer neueren Version von Yunoo.",
   "c1ca49535570474c": "Der Schritt konnte nicht abgeschlossen werden.",
   "a9e6a8e1617d8ff6": [
@@ -13661,6 +13745,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
+  "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
   "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
@@ -13736,6 +13821,7 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "72e7c6715f434c10": "Automatisierung ansehen",
   "7265cc88f80607f7": "Automatisierung bearbeiten",
+  "b49fd118a0456f5d": "Ausführung ansehen",
   "d27377e3d05dde53": "Ablegen",
   "3947010c65ccb2c6": ["„", ["name"], "“"],
   "2ec581c9a0c56c00": [["service"], " ist getrennt"],

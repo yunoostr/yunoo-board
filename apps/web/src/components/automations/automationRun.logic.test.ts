@@ -121,7 +121,7 @@ it("says which step a run stopped on, and how many it had finished", () => {
     step("other", "failed", { attempts: 3, detail: "no answer" }),
   ]);
   expect(failedStep(graph, stopped)?.id).toBe("other");
-  expect(doneSteps(graph, stopped)).toBe(1);
+  expect(doneSteps(graph, stopped)).toHaveLength(1);
   expect(ranPath(graph, stopped, { from: "ok", branch: "no" })).toBe("failed");
   expect(ranStep(stopped, other).failed?.attempts).toBe(3);
 });

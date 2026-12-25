@@ -9773,14 +9773,45 @@
   "f188695fee2dba31": "Abrir el hilo",
   "fb087026edfdd841": "Abrir la bandeja de entrada",
   "7b0aa21dde485b57": "Abrir",
+  "a454b3d98932b588": "El servicio",
+  "7b51f31cae89afa3": [
+    "¿Detener esta ejecución aquí? ",
+    ["lost"],
+    " Una ejecución detenida no se puede reanudar."
+  ],
+  "c1baf750607109fa": "Detener aquí",
+  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
+  "86092ddb4fb64662": "Conectar una app",
+  "5ebe53feccf06c05": "Reanudar en este paso",
+  "3dcec459d3ad20df": "Esta ejecución no se puede reanudar: la versión de la automatización que sigue no está cargada.",
+  "ca7135a674434d6e": "No se pudo reanudar la ejecución. Inténtalo de nuevo.",
+  "a72ff024fbe3da9f": "No se pudo detener la ejecución. Inténtalo de nuevo.",
+  "7d05f06c7dbd4e22": [
+    "Se ha vuelto a detener, y puede que ",
+    ["service"],
+    " ya haya hecho este paso."
+  ],
+  "05ef70dd3479a139": "Se ha vuelto a detener.",
+  "c43e3cb5b159ed10": "Está trabajando, y puede que lo que hace ahora se haga de todos modos.",
+  "1918ec175eb12fba": [
+    "¿Detener esta ejecución ahora? Continuó mientras usted respondía, así que no se detuvo. ",
+    ["now"],
+    " Una ejecución detenida no se puede reanudar."
+  ],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "5462c0f5d9ebe8ac": "listo para reanudar",
+  "a109a66fc8f40ba0": "Esta ejecución se ha parado antes del final.",
+  "1ebf9c09bfdb2e61": ["Vuelve a intentarlo por sí sola ", ["when"], "."],
+  "4eb868e7a22f2530": "La ejecución ya había continuado, así que no se reanudó desde aquí. Este es su estado actual.",
+  "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener.",
+  "423d85d939871060": ["Reanudada en «", ["step"], "»."],
+  "1e7c0d96a2553ac1": ["Reanudada en «", ["step"], "». Los pasos anteriores no se repitieron."],
   "3646c113ffaa8f74": "Esta ejecución ya no se guarda.",
   "67a966484d97b659": "No se pudo leer esta ejecución.",
   "b5d56ba601af5621": "La automatización",
   "c769c9a30f8829e3": "La automatización ha cambiado desde esta ejecución. Estos son sus pasos tal como eran.",
   "fc4bbe87a68a08d1": "Esta ejecución se detuvo antes del final. Lo que seguía no se hizo.",
-  "3785a60dfb00e03a": "Esta ejecución se ha parado antes del final.",
   "c2f1a89bf7ee14a8": "detenida aquí",
   "bc89262b027859b2": "en curso…",
   "7a21a9d834c0c058": "espera tu respuesta",
@@ -9807,7 +9838,30 @@
   "3201bbb50ecc01f8": ["Inició la ejecución ", ["when"]],
   "f3f829fca9b78db4": ["Hecho ", ["when"]],
   "d01855eb7e6dd326": "Lo que hizo la ejecución aquí",
+  "f636cd45757698e4": [["service"], " está conectado de nuevo"],
   "16001dc86b606203": "Qué ocurrió",
+  "444bc82ea8f86cec": "La conexión vuelve a funcionar.",
+  "403c5ccf24e316fd": "Puede reanudar aquí.",
+  "c55d87a32ea691de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Puede reanudar aquí: el paso anterior no se repetirá.",
+        "other": ["Puede reanudar aquí: los ", ["count"], " pasos anteriores no se repetirán."]
+      }
+    ]
+  ],
+  "5264b3c7c5a2c183": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["bots"], " no se vuelve a iniciar."],
+        "other": [["bots"], " no se vuelven a iniciar."]
+      }
+    ]
+  ],
   "931f0d79c386331b": [
     [
       "count",
@@ -9818,7 +9872,20 @@
       }
     ]
   ],
-  "1ebf9c09bfdb2e61": ["Vuelve a intentarlo por sí sola ", ["when"], "."],
+  "2c905cba567b41a7": [
+    ["service"],
+    " no dijo si esto se hizo. Al reanudar, se pone de nuevo la misma prioridad, lo que no cambia nada si ya está puesta."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
+  ],
+  "68227ce64c9bb67a": [
+    ["service"],
+    " no dijo si esto se hizo, y Yunoo no puede comprobarlo. Mire en ",
+    ["service"],
+    " antes de reanudar: si ya está, al reanudar se hará por segunda vez."
+  ],
   "cb923db587a27ee4": "Lo que la inició",
   "677f72d5b862fa12": "La ejecución siguió por el camino “Sí”.",
   "76a1dd6e91d0a04e": "La ejecución siguió por el camino “No”.",
@@ -9828,9 +9895,18 @@
   "0330ff042643b4eb": "Lo que escribió",
   "c4793c9fdf53d2cf": ["Lo que escribió en ", ["item"]],
   "4649cb138f375959": ["Abrir ", ["item"]],
-  "23bc2fffc7b65740": "Responder en la bandeja de entrada",
+  "5d07fa7ab678e4ec": "Abrir las issues del proyecto",
+  "c2fc796ad44a3962": [
+    "Es posible que ",
+    ["service"],
+    " ya haya hecho este paso, y Yunoo no lo comprobará."
+  ],
+  "422fd883fea61871": "El texto que iba a escribir no se escribirá.",
+  "5af19b64bf0eed53": ["Lo que iba a escribir en ", ["item"], " no se escribirá."],
+  "a5c79fa017421746": ["Los pasos siguientes no usarán lo que respondió ", ["bots"], "."],
   "c1664f6687ef9819": "Responder en su hilo",
   "a787e50859c39b4f": "Abrir su hilo",
+  "23bc2fffc7b65740": "Responder en la bandeja de entrada",
   "c10f2c8f6ac07e1c": "Reanudarla o detenerla en Flujos de trabajo",
   "52b426c7d194dd00": "Una que nombro",
   "699b36ab35fe13ff": "Su dirección",
@@ -9970,7 +10046,6 @@
   "50ceba036b295a2a": ["Usa: ", ["apps"]],
   "9a726dafca1759f6": "Responder",
   "6debdd7680d1bcce": ["Responder (", ["count"], ")"],
-  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
   "c5980282a646a427": ["esta mañana a las ", ["time"]],
   "fb2f1444dcfe5793": ["esta tarde a las ", ["time"]],
   "7469ad6f8bd85920": ["esta noche a las ", ["time"]],
@@ -10051,6 +10126,7 @@
   "73656ccc30e12da8": ["“", ["text"], "” no es un número"],
   "027c6bb9809e0a84": "fusión no aprobada",
   "be21580d435dfaba": "nuevos commits desde la aprobación",
+  "202b350fb6d6f55c": ["por comprobar en ", ["service"], " antes de reanudar"],
   "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
   "b162f6aadb93cc58": "un paso no pudo terminar",
   "b3e4e57da36818d9": [["service"], " rechazó el paso: su cuenta ya no está conectada."],
@@ -10080,6 +10156,7 @@
   "34ed92a25c1d1ebe": ["El paso compara números, y “", ["text"], "” no lo es."],
   "4d2b4f3dff0d6620": "Ninguna aprobación antes de este paso mostró qué commit fusionar: no se fusionó nada.",
   "c6e6f211b77e274d": "Llegaron nuevos commits después de la aprobación: no se fusionó nada.",
+  "917faaa780c0f56d": "El paso se intentó de nuevo y no se escribió nada más.",
   "3dec8ff0a7b1181a": "Este paso viene de una versión más reciente de Yunoo.",
   "c1ca49535570474c": "El paso no pudo terminar.",
   "a9e6a8e1617d8ff6": [
@@ -13528,6 +13605,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' no existe."],
   "889dc706634b035f": "No se puede cargar la carpeta.",
   "5b1c5de444b1e917": "No se pudo descargar el archivo",
+  "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
   "a831858152688f2d": "Archivó este mensaje.",
   "dbd3bc67fdd781d0": "Aprobó. La automatización continuó.",
   "4ee96ab2ed21fbcf": ["Eligió «", ["choice"], "». La automatización siguió."],
@@ -13599,6 +13677,7 @@
   "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "72e7c6715f434c10": "Ver la automatización",
   "7265cc88f80607f7": "Editar la automatización",
+  "b49fd118a0456f5d": "Ver la ejecución",
   "d27377e3d05dde53": "Archivar",
   "3947010c65ccb2c6": ["«", ["name"], "»"],
   "2ec581c9a0c56c00": [["service"], " está desconectado"],

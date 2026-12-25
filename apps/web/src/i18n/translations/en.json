@@ -9653,14 +9653,41 @@
   "f188695fee2dba31": "Open the thread",
   "fb087026edfdd841": "Open the inbox",
   "7b0aa21dde485b57": "Open",
+  "a454b3d98932b588": "The service",
+  "7b51f31cae89afa3": ["Stop this run here? ", ["lost"], " A stopped run cannot be resumed."],
+  "c1baf750607109fa": "Stop here",
+  "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
+  "86092ddb4fb64662": "Connect an app",
+  "5ebe53feccf06c05": "Resume at this step",
+  "3dcec459d3ad20df": "This run cannot be resumed: the version of the automation it follows is not loaded.",
+  "ca7135a674434d6e": "The run could not be resumed. Try again.",
+  "a72ff024fbe3da9f": "The run could not be stopped. Try again.",
+  "7d05f06c7dbd4e22": [
+    "It has stopped again, and ",
+    ["service"],
+    " may have done this step already."
+  ],
+  "05ef70dd3479a139": "It has stopped again.",
+  "c43e3cb5b159ed10": "It is at work, and what it is doing now may be done all the same.",
+  "1918ec175eb12fba": [
+    "Stop this run now? It went on while you were answering, so it was not stopped. ",
+    ["now"],
+    " A stopped run cannot be resumed."
+  ],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "5462c0f5d9ebe8ac": "ready to resume",
+  "a109a66fc8f40ba0": "This run has stopped before the end.",
+  "1ebf9c09bfdb2e61": ["It tries again by itself ", ["when"], "."],
+  "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
+  "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop.",
+  "423d85d939871060": ["Resumed at “", ["step"], "”."],
+  "1e7c0d96a2553ac1": ["Resumed at “", ["step"], "”. The steps before it were not done again."],
   "3646c113ffaa8f74": "This run is no longer kept.",
   "67a966484d97b659": "This run could not be read.",
   "b5d56ba601af5621": "The automation",
   "c769c9a30f8829e3": "The automation has changed since this run. These are its steps as they were then.",
   "fc4bbe87a68a08d1": "This run was stopped before the end. What came next was not done.",
-  "3785a60dfb00e03a": "This run has stopped before the end.",
   "c2f1a89bf7ee14a8": "stopped here",
   "bc89262b027859b2": "running…",
   "7a21a9d834c0c058": "waiting for your answer",
@@ -9687,7 +9714,34 @@
   "3201bbb50ecc01f8": ["Started the run ", ["when"]],
   "f3f829fca9b78db4": ["Done ", ["when"]],
   "d01855eb7e6dd326": "What the run did here",
+  "f636cd45757698e4": [["service"], " is reconnected"],
   "16001dc86b606203": "What happened",
+  "444bc82ea8f86cec": "The connection works again.",
+  "403c5ccf24e316fd": "You can resume here.",
+  "c55d87a32ea691de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "You can resume here: the step before it will not be done again.",
+        "other": [
+          "You can resume here: the ",
+          ["count"],
+          " steps before it will not be done again."
+        ]
+      }
+    ]
+  ],
+  "5264b3c7c5a2c183": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["bots"], " will not be started again."],
+        "other": [["bots"], " will not be started again."]
+      }
+    ]
+  ],
   "931f0d79c386331b": [
     [
       "count",
@@ -9698,7 +9752,20 @@
       }
     ]
   ],
-  "1ebf9c09bfdb2e61": ["It tries again by itself ", ["when"], "."],
+  "2c905cba567b41a7": [
+    ["service"],
+    " did not say whether this went through. When the run resumes, the same priority is set again, which changes nothing if it is already there."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
+  ],
+  "68227ce64c9bb67a": [
+    ["service"],
+    " did not say whether this went through, and Yunoo cannot check it. Look in ",
+    ["service"],
+    " before you resume: if it is already there, resuming does it a second time."
+  ],
   "cb923db587a27ee4": "What started it",
   "677f72d5b862fa12": "The run went on with the “Yes” path.",
   "76a1dd6e91d0a04e": "The run went on with the “No” path.",
@@ -9708,9 +9775,14 @@
   "0330ff042643b4eb": "What it wrote",
   "c4793c9fdf53d2cf": ["What it wrote on ", ["item"]],
   "4649cb138f375959": ["Open ", ["item"]],
-  "23bc2fffc7b65740": "Answer in the inbox",
+  "5d07fa7ab678e4ec": "Open the issues of the project",
+  "c2fc796ad44a3962": [["service"], " may have done this step already, and Yunoo will not check."],
+  "422fd883fea61871": "The text it was going to write is not written.",
+  "5af19b64bf0eed53": ["What it was going to write on ", ["item"], " is not written."],
+  "a5c79fa017421746": ["The steps after it do not use what ", ["bots"], " answered."],
   "c1664f6687ef9819": "Answer in its thread",
   "a787e50859c39b4f": "Open its thread",
+  "23bc2fffc7b65740": "Answer in the inbox",
   "c10f2c8f6ac07e1c": "Resume or stop it in Workflows",
   "52b426c7d194dd00": "One I name",
   "699b36ab35fe13ff": "Its address",
@@ -9850,7 +9922,6 @@
   "50ceba036b295a2a": ["Uses: ", ["apps"]],
   "9a726dafca1759f6": "Reply",
   "6debdd7680d1bcce": ["Reply (", ["count"], ")"],
-  "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
   "c5980282a646a427": ["this morning at ", ["time"]],
   "fb2f1444dcfe5793": ["this afternoon at ", ["time"]],
   "7469ad6f8bd85920": ["this evening at ", ["time"]],
@@ -9931,6 +10002,7 @@
   "73656ccc30e12da8": ["“", ["text"], "” is not a number"],
   "027c6bb9809e0a84": "merge not approved",
   "be21580d435dfaba": "new commits since the approval",
+  "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
   "b162f6aadb93cc58": "a step could not finish",
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
@@ -9960,6 +10032,7 @@
   "34ed92a25c1d1ebe": ["The step compares numbers, and “", ["text"], "” is not one."],
   "4d2b4f3dff0d6620": "No approval before this step showed which commit to merge: nothing was merged.",
   "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
+  "917faaa780c0f56d": "The step was tried again, and nothing more was written.",
   "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
   "c1ca49535570474c": "The step could not finish.",
   "a9e6a8e1617d8ff6": [
@@ -13352,6 +13425,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' does not exist."],
   "889dc706634b035f": "Unable to load folder.",
   "5b1c5de444b1e917": "Could not download file",
+  "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
   "a831858152688f2d": "You put this message away.",
   "dbd3bc67fdd781d0": "You approved. The automation went on.",
   "4ee96ab2ed21fbcf": ["You chose “", ["choice"], "”. The automation went on."],
@@ -13417,6 +13491,7 @@
   "3541971c5ccfa397": "This request no longer waits for you.",
   "72e7c6715f434c10": "See the automation",
   "7265cc88f80607f7": "Edit the automation",
+  "b49fd118a0456f5d": "See the run",
   "d27377e3d05dde53": "Put away",
   "3947010c65ccb2c6": ["“", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " is disconnected"],

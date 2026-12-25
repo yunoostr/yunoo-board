@@ -51,6 +51,11 @@ function AutomationIcon(props: { readonly className: string }) {
 /** The sentence a request ended on, or null while it still waits. */
 function useOutcomeText(item: AutomationInboxItem) {
   const gt = useGT();
+  if (item.kind === "runFailed") {
+    return item.doneAt === null
+      ? null
+      : gt`This message is put away: its run went on or was stopped, or you put it away.`;
+  }
   if (item.kind !== "approval") {
     return item.doneAt === null ? null : gt`You put this message away.`;
   }
@@ -640,8 +645,24 @@ export function AutomationInboxDetail(props: {
                 {gt`Edit the automation`}
               </Button>
             ) : null}
+            {item.kind === "runFailed" ? (
+              <Button
+                render={
+                  <Link
+                    to="/automations/$environmentId/$automationId/runs/$runId"
+                    params={{
+                      environmentId,
+                      automationId: item.automationId,
+                      runId: item.runId,
+                    }}
+                  />
+                }
+              >
+                {gt`See the run`}
+              </Button>
+            ) : null}
             <Button
-              variant={item.kind === "failure" ? "ghost" : "outline"}
+              variant={item.kind === "message" ? "outline" : "ghost"}
               disabled={!canRespond || sending}
               onClick={() => void send(() => putAway({ environmentId, input: { ids: [item.id] } }))}
             >
