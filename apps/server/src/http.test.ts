@@ -290,6 +290,7 @@ describe("browser trace export", () => {
             Effect.sync(() => {
               for (const record of records) names.push(record.name);
             }),
+          redact: (text) => text.replaceAll("planted-key", "[withheld]"),
         }),
         Layer.succeed(
           HttpClient.HttpClient,
@@ -327,7 +328,8 @@ describe("browser trace export", () => {
         (await post(NodeZlib.gzipSync(json + " ".repeat(ServerHttp.API_MAX_BODY_BYTES)))).status,
       ).toBe(413);
       expect((await post(new Uint8Array([1, 2, 3]))).status).toBe(400);
-      expect(names).toEqual(["browser.work", "browser.work"]);
+      expect((await post(json.replace("browser.work", "browser.planted-key"))).status).toBe(204);
+      expect(names).toEqual(["browser.work", "browser.work", "browser.[withheld]"]);
     } finally {
       await dispose();
     }
@@ -355,7 +357,10 @@ describe("browser trace export", () => {
         Effect.provide([
           ServerConfig.layer({ ...config, otlpTracesUrl }),
           authenticated,
-          Layer.mock(BrowserTraceCollector.BrowserTraceCollector, { record: () => Effect.void }),
+          Layer.mock(BrowserTraceCollector.BrowserTraceCollector, {
+            record: () => Effect.void,
+            redact: (text) => text,
+          }),
           Layer.succeed(
             HttpClient.HttpClient,
             HttpClient.make((request) => {

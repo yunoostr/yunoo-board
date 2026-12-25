@@ -42,15 +42,75 @@ const patternOf = (secret: string) => {
   );
 };
 
-/** Withholds `secrets` in a text, however JSON or an address writes them there. */
+/** What an escape stands for, whatever wrote it; one that is not ASCII is left out. */
+const unescaped = (text: string) =>
+  text
+    .replace(/%(?:25){0,3}([0-7][0-9a-fA-F])/g, (_, byte: string) =>
+      String.fromCharCode(Number.parseInt(byte, 16)),
+    )
+    .replace(
+      /\\u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]{1,6})\})/g,
+      (_, unit: string | undefined, point: string | undefined) => {
+        const code = Number.parseInt(unit ?? point ?? "", 16);
+        return code < 128 ? String.fromCharCode(code) : "";
+      },
+    )
+    .replaceAll("\\", "")
+    .replaceAll("+", " ");
+
+/**
+ * The longest part of `secret` that `unescaped` text always has when it holds the secret: none of
+ * what reads as an escape, nor the digits just after, which an escape before them can take.
+ */
+const landmarkOf = (secret: string) => {
+  const parts = secret
+    .split(/[\\%]|[^\x20-\x7e]|u(?=[0-9a-fA-F{])/)
+    .map((part) => part.replace(/^\{?[0-9a-fA-F]{0,8}\}?/, ""));
+  const longest = parts.reduce((best, part) => (part.length > best.length ? part : best), "");
+  return longest.length < 4 ? null : longest.replaceAll("+", " ");
+};
+
+/** Around a cut, more than a secret takes however it is escaped. */
+const CUT_REACH = 8_192;
+
+/** Finds `secrets` in a text, however JSON or an address writes them there. */
 export const secretMask = (secrets: ReadonlyArray<string>) => {
-  let patterns: ReadonlyArray<RegExp> | undefined;
-  return (text: string) => {
-    // With none of these, a text can only hold a secret as it is: most texts, and far quicker.
-    if (!/[\\%+]/.test(text)) {
-      return secrets.reduce((rest, each) => rest.replaceAll(each, () => WITHHELD), text);
-    }
-    patterns ??= secrets.map(patternOf);
-    return patterns.reduce((rest, each) => rest.replace(each, WITHHELD), text);
+  const known = secrets.map((secret) => {
+    let pattern: RegExp | undefined;
+    return {
+      secret,
+      landmark: landmarkOf(secret),
+      pattern: () => (pattern ??= patternOf(secret)),
+    };
+  });
+  const within = (text: string) => {
+    const plain = unescaped(text);
+    return known.filter(({ landmark }) => landmark === null || plain.includes(landmark));
+  };
+  return {
+    /** `text` with the secrets withheld. */
+    text: (text: string) =>
+      // With none of these, a text can only hold a secret as it is: most texts, and far quicker.
+      /[\\%+]/.test(text)
+        ? within(text).reduce((rest, { pattern }) => rest.replace(pattern(), WITHHELD), text)
+        : known.reduce((rest, { secret }) => rest.replaceAll(secret, () => WITHHELD), text),
+    /** The last place, `at` or before, that cuts `text` through no secret. */
+    cut: (text: string, at: number) => {
+      if (text.length <= at) return text.length;
+      const from = Math.max(0, at - CUT_REACH);
+      const near = text.slice(from, at + CUT_REACH);
+      const places = within(near).flatMap(({ pattern }) =>
+        Array.from(near.matchAll(pattern()), ({ 0: found, index }) => ({
+          from: from + index,
+          to: from + index + found.length,
+        })),
+      );
+      let place = at;
+      for (;;) {
+        const through = places.find((each) => each.from < place && place < each.to);
+        if (through === undefined) return place;
+        place = through.from;
+      }
+    },
   };
 };

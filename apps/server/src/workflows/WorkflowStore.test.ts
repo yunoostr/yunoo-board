@@ -24,6 +24,10 @@ import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_Wo
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
+import * as LogMask from "../observability/LogMask.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import { secretMask } from "../automations/secretMask.ts";
+import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 
 const sender = { answeredBy: "yunoo CLI", answeredAt: "2026-01-01T00:00:00.000Z" };
@@ -32,8 +36,9 @@ const withStore = <A, E>(
   use: Effect.Effect<
     A,
     E,
-    WorkflowStore.WorkflowStore | MilestoneHub.MilestoneHub | SqlClient.SqlClient
+    WorkflowStore.WorkflowStore | MilestoneHub.MilestoneHub | SqlClient.SqlClient | LogMask.LogMask
   >,
+  secrets: ReadonlyArray<string> = [],
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -61,6 +66,12 @@ const withStore = <A, E>(
       WorkflowStore.layer.pipe(
         Layer.provideMerge(Layer.merge(migrated, MilestoneHub.layer)),
         Layer.provideMerge(database),
+        Layer.provideMerge(LogMask.layer),
+        Layer.provide(
+          Layer.succeed(KnownSecrets.KnownSecrets, {
+            mask: Effect.succeed(KnownSecrets.maskOf(secretMask(secrets))),
+          }),
+        ),
       ),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped);
@@ -914,4 +925,48 @@ it("cuts a long detail between grapheme clusters", () => {
   assert.strictEqual(WorkflowStore.detailCut(`${"a".repeat(1998)}${flag}`), "a".repeat(1998));
   assert.strictEqual(WorkflowStore.detailCut(`${"a".repeat(1999)}e\u0301`), "a".repeat(1999));
   assert.strictEqual(WorkflowStore.detailCut("a".repeat(2001)), "a".repeat(2000));
+});
+
+it.effect("tells the logs of an address it makes", () =>
+  withStore(
+    Effect.gen(function* () {
+      const store = yield* WorkflowStore.WorkflowStore;
+      const logs = yield* LogMask.LogMask;
+      let reads = 0;
+      yield* logs.follow(Effect.sync(() => void (reads += 1)));
+      yield* store.hookToken("hook-1", "workflow-token-1");
+      assert.strictEqual(reads, 2);
+    }),
+  ),
+);
+
+it.effect("a result and a reply cut for a person are cut through no secret", () => {
+  const secret = `planted-${"9f27c1d4".repeat(12)}`;
+  return withStore(
+    Effect.gen(function* () {
+      const store = yield* WorkflowStore.WorkflowStore;
+      const sql = yield* SqlClient.SqlClient;
+      yield* store.runStarted({
+        runId: "r1",
+        workflow: "duo",
+        version: 1,
+        engineTag: "duo@1",
+        idempotencyKey: "k",
+        input: {},
+      });
+      yield* store.stepStarted("r1", "left", "agent");
+      // Withheld, each of them takes far less room, so what is left at the first cut is shown too.
+      const begin = `${secret} `.repeat(300);
+      const long = `${begin}${"-".repeat(32_000 - begin.length - 50)}${secret}`;
+      yield* store.stepResult("r1", "left", long, long);
+      const [row] = yield* sql<{ readonly result_json: string; readonly said: string }>`
+        SELECT result_json, said FROM workflow_steps WHERE run_id = 'r1'
+      `;
+      for (const shown of [row!.result_json, row!.said]) {
+        assert.include(shown, `${WITHHELD} ---`);
+        assert.notInclude(shown, "plant");
+      }
+    }),
+    [secret],
+  );
 });

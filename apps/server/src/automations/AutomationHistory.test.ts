@@ -16,7 +16,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -29,13 +31,13 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
+import { WorkflowAgentError, WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { issueReference, noteReference } from "../workflows/runReferences.ts";
 import { webhook, WebhookRequest } from "../workflows/triggers.ts";
-import { wait, workflow } from "../workflows/workflow.ts";
-import { ask } from "../workflows/workflowAgent.ts";
+import { invoke, step, wait, workflow } from "../workflows/workflow.ts";
+import { agent, ask } from "../workflows/workflowAgent.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationHistory from "./AutomationHistory.ts";
@@ -110,8 +112,8 @@ const refusing = workflow(
     payload: WebhookRequest,
     triggers: [
       webhook("call", {
-        key: () => {
-          throw new Error(`No key with ${SECRET}.`);
+        key: ({ query }) => {
+          throw new Error(`No key with ${query}${SECRET}.`);
         },
       }),
     ],
@@ -152,6 +154,78 @@ const unreadable = workflow(
   }),
 );
 
+/** A text cut in the middle of SECRET when it is cut at 2 000 characters. */
+const LONG = `${"-".repeat(1_985)}${SECRET}`;
+const neverFits = Schema.String.check(Schema.makeFilter(() => LONG));
+
+/** Goes on with why each of its steps failed, all at a length that is cut. */
+const reasons = workflow(
+  "reasons",
+  { version: 1, payload: Schema.Struct({}), returns: Schema.Array(Schema.String) },
+  Effect.fnUntraced(function* () {
+    const ended = [
+      yield* step.try("try", { returns: Schema.Null }, Effect.fail(LONG)),
+      yield* agent.try("refused", { brief: "refused", project: "p" }),
+      yield* agent.try("lost", { brief: "lost", project: "p" }),
+      yield* agent.try("misfit", { brief: "misfit", project: "p", returns: neverFits }),
+    ];
+    return ended.map((each) => ("reason" in each ? each.reason : "done"));
+  }),
+);
+
+/** Pauses at a result the journal cannot store, quoted at a length that is cut. */
+const unstorable = workflow("unstorable", { version: 1, payload: Schema.Struct({}) }, () =>
+  Effect.as(step("keep", { returns: neverFits }, Effect.succeed("")), ""),
+);
+
+/** Stops at an error of its own, outside any step. */
+const broken = workflow("broken", { version: 1, payload: Schema.Struct({}) }, () =>
+  Effect.die(new Error(LONG)),
+);
+
+const picky = workflow("picky", { version: 1, payload: Schema.Struct({ item: neverFits }) }, () =>
+  Effect.succeed(""),
+);
+
+/** Ends with a result nobody can read back, which pauses whoever invoked it. */
+const unread = workflow(
+  "unread",
+  {
+    version: 1,
+    payload: Schema.Struct({}),
+    returns: Schema.String.pipe(
+      Schema.decodeTo(Schema.String, {
+        decode: SchemaGetter.forbidden(() => LONG),
+        encode: SchemaGetter.passthrough(),
+      }),
+    ),
+  },
+  () => Effect.succeed(""),
+);
+const invoking = workflow("invoking", { version: 1, payload: Schema.Struct({}) }, () =>
+  Effect.as(invoke("child", unread, {}), ""),
+);
+
+/** Waits to be cancelled, and then fails to clean up. */
+const messy = workflow(
+  "messy",
+  { version: 1, payload: Schema.Struct({}), onEnd: () => Effect.fail(LONG) },
+  () => Effect.as(wait("go", { returns: Schema.Null }), ""),
+);
+
+const failingAgents = Layer.mock(WorkflowAgents)({
+  start: ({ key, prompt }) =>
+    prompt === "refused"
+      ? Effect.fail(new WorkflowAgentError({ reason: LONG }))
+      : Effect.succeed({ threadId: key, turnId: key }),
+  asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
+  interrupt: () => Effect.succeed("ended"),
+  result: ({ turnId }) =>
+    turnId.includes("/lost/")
+      ? Effect.fail(new WorkflowAgentError({ reason: LONG }))
+      : Effect.succeed({ ending: "completed", detail: "", reply: "", output: "" }),
+});
+
 /** A server that holds SECRET and OTHER_SECRET, with the automation `graph` on, until `use` is done. */
 const withAutomation = <A, E>(
   graph: AutomationGraph,
@@ -190,8 +264,20 @@ const withAutomation = <A, E>(
         Layer.provide(ManagedPolicy.layerTest()),
         Layer.provide(forged),
         Layer.provideMerge(
-          WorkflowEngine.layer([...definitions, refusing, asking, unreadable]).pipe(
-            Layer.provide(Layer.mock(WorkflowAgents)({})),
+          WorkflowEngine.layer([
+            ...definitions,
+            refusing,
+            asking,
+            unreadable,
+            reasons,
+            unstorable,
+            picky,
+            messy,
+            unread,
+            invoking,
+            broken,
+          ]).pipe(
+            Layer.provide(failingAgents),
             Layer.provide(forged),
             Layer.provide(NodeCrypto.layer),
           ),
@@ -935,6 +1021,7 @@ it.effect("a secret in what an older server kept comes out nowhere a run is told
           '2026-12-23T09:02:00.000Z')
       `;
       yield* workflows.storeSet("cursor", { last: SECRET });
+      yield* workflows.storeSet(`seen ${SECRET}`, 1);
 
       const { graph } = (yield* automations.find({ id })).draft;
       const [hook] = yield* workflows.hooks;
@@ -1092,6 +1179,17 @@ it.effect("a stored value sent back with its secret withheld is refused, and sta
       assert.deepStrictEqual(yield* rows, before);
       yield* workflows.storeSet("tracker", { key: SECRET, every: 10 });
       assert.notDeepEqual(yield* rows, before);
+
+      yield* workflows.storeSet(`seen ${SECRET}`, 1);
+      const kept = yield* rows;
+      const [{ key } = { key: "" }] = yield* workflows.stored("seen");
+      assert.strictEqual(key, `seen ${WITHHELD}`);
+      for (const change of [workflows.storeSet(key, 2), workflows.storeDelete(key)]) {
+        assert.include((yield* Effect.flip(change)).message, "Nothing was changed");
+      }
+      assert.deepStrictEqual(yield* rows, kept);
+      yield* workflows.storeDelete(`seen ${SECRET}`);
+      assert.lengthOf(yield* workflows.stored("seen"), 0);
     }),
   ),
 );
@@ -1132,3 +1230,63 @@ it.effect("a long reason is cut once its secrets are withheld, so no part of one
     }),
   );
 });
+
+it.effect("no reason a run goes on with, or is refused with, is cut through a secret", () =>
+  withAutomation(
+    commenting(),
+    tracked().service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const begin = (name: string) =>
+        Effect.map(workflows.start(name, {}, { idempotencyKey: name }), ({ runId }) => runId);
+      const clean = (said: string, what: string) => {
+        assert.include(said, "-".repeat(1_900), what);
+        assert.notInclude(said, "plant", what);
+      };
+
+      const told = yield* begin("reasons");
+      yield* workflows.waitFor(told, (run) => run.status === "completed");
+      // As it is kept, for the run to use: not masked, so it holds no part of the secret either.
+      const [row] = yield* sql<{ readonly result_json: string }>`
+        SELECT result_json FROM workflow_runs WHERE run_id = ${told}
+      `;
+      const kept = JSON.parse(row!.result_json) as ReadonlyArray<string>;
+      assert.lengthOf(kept, 4);
+      for (const [at, reason] of kept.entries()) clean(reason, `reason ${at}`);
+
+      for (const name of ["unstorable", "invoking", "broken"]) {
+        const held = yield* begin(name);
+        yield* workflows.waitFor(held, (run) => run.status === "paused");
+        clean(JSON.stringify(yield* workflows.get(held)), name);
+      }
+      // What the engine keeps of how each step ended is not masked, for the run reads it back. It
+      // may hold the secret whole, which a read withholds, and never a part, which none would.
+      const replies = yield* sql<{ readonly payload: string }>`SELECT payload FROM cluster_replies`;
+      for (const { payload } of replies) {
+        const parts = payload.replaceAll(/-+/g, "-").replaceAll(SECRET, "");
+        assert.notInclude(parts, "plant", "the journal");
+      }
+
+      const cancelled = yield* begin("messy");
+      yield* workflows.waitFor(cancelled, (run) => run.detail === "go");
+      yield* workflows.cancel(cancelled, "");
+      const cleaned = yield* Effect.repeat(workflows.get(cancelled), {
+        until: ({ steps }) => steps.some(({ status }) => status === "failed"),
+        schedule: Schedule.spaced("1 second"),
+      });
+      clean(JSON.stringify(cleaned), "a cleanup");
+
+      const refused = yield* Effect.flip(
+        workflows.start("picky", { item: "" }, { idempotencyKey: "picky" }),
+      );
+      clean(refused.message, "a payload");
+
+      const [hook] = yield* workflows.hooks;
+      const [hookId = "", token = ""] = (hook?.path ?? "").split("/").slice(-2);
+      const request = { method: "POST", headers: {}, query: "-".repeat(1_920), body: "" };
+      const unread = yield* Effect.flip(workflows.deliver({ hookId, token, request }));
+      clean(unread.message, "a call");
+    }),
+  ),
+);

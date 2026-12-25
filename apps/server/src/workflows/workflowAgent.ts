@@ -18,6 +18,7 @@ import {
   type StepFailed,
   StepFailure,
   text,
+  wholeText,
   waitAs,
   wakeOf,
 } from "./workflow.ts";
@@ -154,20 +155,24 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
    * it has been in all since the step started.
    */
   onAway: (machine: string | undefined) => Effect.Effect<number> = () => Effect.succeed(0),
+  /** An error as the run is told of it. */
+  reasonOf: (error: unknown) => Effect.Effect<string> = (error) => Effect.succeed(text(error)),
 ): Effect.fn.Return<TurnEnd, never, WorkflowAgents> {
   const agents = yield* WorkflowAgents;
   const { turn, startedAt } = watch;
   const threadOf = { threadId: turn.threadId, environment: turn.environment, bot: turn.bot };
   const resultOf = (quiet: number | undefined) =>
-    agents
-      .result(turn, { quiet: quiet === undefined ? undefined : Duration.millis(quiet) })
-      .pipe(
-        watch.onFailure === "pause"
-          ? identity
-          : Effect.catch((error) =>
-              Effect.succeed<AgentResult>({ ending: "failed", detail: text(error), reply: "" }),
-            ),
-      );
+    agents.result(turn, { quiet: quiet === undefined ? undefined : Duration.millis(quiet) }).pipe(
+      watch.onFailure === "pause"
+        ? identity
+        : Effect.catch((error) =>
+            Effect.map(reasonOf(error), (detail): AgentResult => ({
+              ending: "failed",
+              detail,
+              reply: "",
+            })),
+          ),
+    );
   const settled = Effect.gen(function* () {
     if (turn.away !== undefined) {
       let machine: string | undefined = turn.away;
@@ -254,7 +259,7 @@ export const settleTurn = Effect.fn("workflow.agent.settle")(function* (
   });
   return yield* settled.pipe(
     Effect.map((result): TurnEnd => ({ result })),
-    Effect.catch((error) => Effect.succeed<TurnEnd>({ lost: text(error) })),
+    Effect.catch((error) => Effect.map(reasonOf(error), (lost): TurnEnd => ({ lost }))),
   );
 });
 
@@ -357,7 +362,11 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         onFailure === "pause"
           ? identity
           : Effect.catch((error) =>
-              Effect.succeed<AgentTurn>({ threadId: "", turnId: "", failed: text(error) }),
+              Effect.map(run.store.cut(wholeText(error)), (failed): AgentTurn => ({
+                threadId: "",
+                turnId: "",
+                failed,
+              })),
             ),
       );
   /**
@@ -503,7 +512,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
             usage: result.usage,
           };
         }
-        misfit = text(decoded.failure);
+        misfit = yield* run.store.cut(wholeText(decoded.failure));
       }
       problem =
         misfit === undefined
