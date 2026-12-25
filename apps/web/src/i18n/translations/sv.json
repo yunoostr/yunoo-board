@@ -9579,6 +9579,10 @@
   "c53908eb9dba0dcb": "Skriv på riktigt",
   "e26d7cfbcd88d760": ["Skriv i ", ["item"]],
   "590e6542eae411c3": "Den publicerades igen i ett annat fönster: inget skrevs. Läs in den igen och försök sedan igen.",
+  "ffa41270c9af65c0": [
+    ["service"],
+    " kunde inte läsas: inget skrevs. Försök göra det på riktigt igen om en stund."
+  ],
   "0e22c9b797212e4b": [["item"], " passar inte längre det som startar den: inget skrevs."],
   "d26ef2ec00a147b6": [
     ["item"],
@@ -9590,6 +9594,8 @@
   "5710c8249ab860f4": "Det som testades är inte det som körs: inget skrevs. Gör ett nytt test först.",
   "c9a3db80cc0b95b4": "Inget kördes. Gör först ett test och gör det sedan på riktigt.",
   "31ab2c9c824c3201": "Anropet som testet använde finns inte kvar: inget skrevs. Gör först ett nytt test.",
+  "f1b9fd97214a0c6b": "En körning pågår fortfarande: inget skrevs, och inget startar senare. Gör det på riktigt igen när den är klar.",
+  "404be65e484039dc": "För många körningar väntar redan på sin tur: inget skrevs, och inget startar senare. Gör det på riktigt igen när färre väntar.",
   "2379f863c3f3590d": "Den kanske inte startade. Du kan tryggt göra det på riktigt igen: samma test körs aldrig två gånger.",
   "8b1c7dc8062e563d": "Den kunde inte köras.",
   "e0dc937e9d3d1f60": ["Ta bort ”", ["name"], "”? En pågående körning skulle stoppas nu."],
@@ -9641,6 +9647,11 @@
   ],
   "9bc89d1a217c6cc5": "Den ser inte det den bevakar just nu: tjänsten ber dig vänta.",
   "f6570b3057a490f7": "Den ser inte det den bevakar just nu: tjänsten svarar inte.",
+  "c5860f9e30b63668": [
+    "Den startade för ofta och pausades. ",
+    ["count"],
+    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",

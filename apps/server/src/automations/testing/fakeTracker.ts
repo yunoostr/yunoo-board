@@ -207,6 +207,8 @@ export const fakeTracker = () => {
     reads: null as string | null,
     trouble: "disconnected" as ForgeTrouble,
   };
+  /** Done once, as the next listing is asked for and before it is answered. */
+  const once: { listed: Effect.Effect<void> } = { listed: Effect.void };
   /** Services that answer their first page, then fail on the ones after it. */
   const failsPastFirst = new Set<string>();
   /**
@@ -301,8 +303,10 @@ export const fakeTracker = () => {
   const listed = (what: string) =>
     Effect.suspend(() => {
       listings.push(what);
+      const meanwhile = once.listed;
+      once.listed = Effect.void;
       return failing.reads === null
-        ? Effect.void
+        ? meanwhile
         : Effect.fail(
             new WorkflowForgeError({
               reason: failing.reads,
@@ -491,6 +495,7 @@ export const fakeTracker = () => {
     clock,
     cut,
     failing,
+    once,
     muted,
     disconnected,
     failsPastFirst,

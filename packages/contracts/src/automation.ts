@@ -1067,6 +1067,8 @@ export const AutomationSummary = Schema.Struct({
   pausedAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
   /** Starts kept while it was paused for starting too often, waiting for it to be on again. */
   heldStarts: Schema.optionalKey(NonNegativeInt),
+  /** It keeps as many as it can: what comes next is read once there is room. */
+  heldFull: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 
@@ -1721,8 +1723,8 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
     problem: Schema.String,
     /**
      * Why a run for real did not start: `tryNeeded`, `tryUsed`, `tryForgotten`, `tryStopped`,
-     * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, or `startUnknown`: asked again, the
-     * same try never writes twice. Read as text: a newer server may add one.
+     * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, `running`, `queueFull`, or
+     * `startUnknown`: the same try never writes twice. Read as text: a newer server may add one.
      */
     code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */

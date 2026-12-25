@@ -777,7 +777,7 @@ describe("AutomationHooks", () => {
         const id = yield* pausedByStarts(sql);
         assert.lengthOf(started, 20);
         const paused = (yield* runs.events({ id })).events.find(({ kind }) => kind === "cancelled");
-        assert.include(paused?.reason, "Calls that come meanwhile wait");
+        assert.include(paused?.reason, "What comes meanwhile waits");
         assert.deepStrictEqual(paused?.about, { code: "tooManyStarts", count: 20 });
         const screen = yield* listen(id);
         for (let count = 21; count < 31; count++) {

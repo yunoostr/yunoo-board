@@ -9698,6 +9698,10 @@
   "c53908eb9dba0dcb": "Wirklich schreiben",
   "e26d7cfbcd88d760": ["In ", ["item"], " schreiben"],
   "590e6542eae411c3": "Sie wurde in einem anderen Fenster erneut veröffentlicht: Es wurde nichts geschrieben. Laden Sie sie neu und versuchen Sie es dann erneut.",
+  "ffa41270c9af65c0": [
+    ["service"],
+    " konnte nicht gelesen werden: Es wurde nichts geschrieben. Führen Sie es gleich noch einmal wirklich aus."
+  ],
   "0e22c9b797212e4b": [
     ["item"],
     " passt nicht mehr zu dem, was sie startet: Es wurde nichts geschrieben."
@@ -9712,6 +9716,8 @@
   "5710c8249ab860f4": "Getestet wurde nicht das, was läuft: Es wurde nichts geschrieben. Machen Sie zuerst einen neuen Test.",
   "c9a3db80cc0b95b4": "Es wurde nichts ausgeführt. Machen Sie zuerst einen Test und führen Sie sie dann wirklich aus.",
   "31ab2c9c824c3201": "Der Aufruf dieses Tests ist nicht mehr gespeichert: Es wurde nichts geschrieben. Machen Sie zuerst einen neuen Test.",
+  "f1b9fd97214a0c6b": "Es läuft noch eine Ausführung: Es wurde nichts geschrieben, und später startet auch nichts. Führen Sie es erneut wirklich aus, wenn sie fertig ist.",
+  "404be65e484039dc": "Es warten bereits zu viele Ausführungen: Es wurde nichts geschrieben, und später startet auch nichts. Führen Sie es erneut wirklich aus, wenn weniger warten.",
   "2379f863c3f3590d": "Sie ist vielleicht nicht gestartet. Sie können sie gefahrlos noch einmal wirklich ausführen: Derselbe Test läuft nie zweimal.",
   "8b1c7dc8062e563d": "Sie konnte nicht ausgeführt werden.",
   "e0dc937e9d3d1f60": ["„", ["name"], "“ löschen? Ein laufender Durchlauf würde sofort stoppen."],
@@ -9763,6 +9769,11 @@
   ],
   "9bc89d1a217c6cc5": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten.",
   "f6570b3057a490f7": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht.",
+  "c5860f9e30b63668": [
+    "Sie ist zu oft gestartet und wurde angehalten. ",
+    ["count"],
+    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",

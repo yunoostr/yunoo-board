@@ -10561,6 +10561,11 @@
   "c53908eb9dba0dcb": "Zapisz naprawdę",
   "e26d7cfbcd88d760": ["Zapisz w ", ["item"]],
   "590e6542eae411c3": "Została ponownie opublikowana w innym oknie: nic nie zostało zapisane. Wczytaj ją ponownie i spróbuj jeszcze raz.",
+  "ffa41270c9af65c0": [
+    "Nie udało się odczytać ",
+    ["service"],
+    ": nic nie zapisano. Za chwilę spróbuj ponownie zrobić to naprawdę."
+  ],
   "0e22c9b797212e4b": [
     ["item"],
     " nie pasuje już do tego, co ją uruchamia: nic nie zostało zapisane."
@@ -10575,6 +10580,8 @@
   "5710c8249ab860f4": "Wypróbowano co innego, niż działa: nic nie zapisano. Najpierw zrób nową próbę.",
   "c9a3db80cc0b95b4": "Nic nie wykonano. Najpierw zrób próbę, a potem wykonaj naprawdę.",
   "31ab2c9c824c3201": "Wywołanie z tej próby nie jest już przechowywane: nic nie zostało zapisane. Zrób najpierw nową próbę.",
+  "f1b9fd97214a0c6b": "Uruchomienie nadal trwa: nic nie zapisano i nic nie ruszy później. Zrób to naprawdę ponownie, gdy się skończy.",
+  "404be65e484039dc": "Zbyt wiele uruchomień już czeka na swoją kolej: nic nie zapisano i nic nie ruszy później. Zrób to naprawdę ponownie, gdy będzie ich mniej.",
   "2379f863c3f3590d": "Mogła się nie uruchomić. Możesz bezpiecznie wykonać ją naprawdę jeszcze raz: ta sama próba nigdy nie wykona się dwa razy.",
   "8b1c7dc8062e563d": "Nie udało się jej uruchomić.",
   "e0dc937e9d3d1f60": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzymałoby się od razu."],
@@ -10626,6 +10633,11 @@
   ],
   "9bc89d1a217c6cc5": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie.",
   "f6570b3057a490f7": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada.",
+  "c5860f9e30b63668": [
+    "Uruchamiała się zbyt często i została wstrzymana. Oczekujące uruchomienia: ",
+    ["count"],
+    ", to maksimum. Reszta zostanie odczytana, gdy będzie miejsce."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",

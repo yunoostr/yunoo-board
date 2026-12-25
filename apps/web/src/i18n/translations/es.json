@@ -9627,6 +9627,11 @@
   "c53908eb9dba0dcb": "Escribir de verdad",
   "e26d7cfbcd88d760": ["Escribir en ", ["item"]],
   "590e6542eae411c3": "Se volvió a publicar en otra ventana: no se escribió nada. Recárgala y vuelve a intentarlo.",
+  "ffa41270c9af65c0": [
+    "No se pudo leer ",
+    ["service"],
+    ": no se ha escrito nada. Vuelve a hacerlo de verdad en un momento."
+  ],
   "0e22c9b797212e4b": [["item"], " ya no encaja con lo que la inicia: no se escribió nada."],
   "d26ef2ec00a147b6": [
     ["item"],
@@ -9638,6 +9643,8 @@
   "5710c8249ab860f4": "Lo que se probó no es lo que se ejecuta: no se ha escrito nada. Haz primero una nueva prueba.",
   "c9a3db80cc0b95b4": "No se ejecutó nada. Haz primero una prueba y luego hazlo de verdad.",
   "31ab2c9c824c3201": "La llamada de esta prueba ya no se conserva: no se escribió nada. Haz primero una nueva prueba.",
+  "f1b9fd97214a0c6b": "Todavía hay una ejecución en curso: no se ha escrito nada y nada empezará más tarde. Hazlo de verdad otra vez cuando termine.",
+  "404be65e484039dc": "Ya hay demasiadas ejecuciones esperando su turno: no se ha escrito nada y nada empezará más tarde. Hazlo de verdad otra vez cuando haya menos.",
   "2379f863c3f3590d": "Puede que no haya empezado. Puedes hacerlo de verdad otra vez sin riesgo: una misma prueba nunca se ejecuta dos veces.",
   "8b1c7dc8062e563d": "No se pudo ejecutar.",
   "e0dc937e9d3d1f60": ["¿Eliminar «", ["name"], "»? Una ejecución en curso se detendría ahora."],
@@ -9689,6 +9696,11 @@
   ],
   "9bc89d1a217c6cc5": "Por ahora no ve lo que vigila: el servicio pide esperar.",
   "f6570b3057a490f7": "Por ahora no ve lo que vigila: el servicio no responde.",
+  "c5860f9e30b63668": [
+    "Se inició demasiadas veces y se pausó. ",
+    ["count"],
+    " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",

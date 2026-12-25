@@ -9512,6 +9512,10 @@
   "c53908eb9dba0dcb": "Write for real",
   "e26d7cfbcd88d760": ["Write on ", ["item"]],
   "590e6542eae411c3": "It was published again in another window: nothing was written. Reload it, then try again.",
+  "ffa41270c9af65c0": [
+    ["service"],
+    " could not be read: nothing was written. Try doing it for real again in a moment."
+  ],
   "0e22c9b797212e4b": [["item"], " no longer suits what starts it: nothing was written."],
   "d26ef2ec00a147b6": [
     ["item"],
@@ -9523,6 +9527,8 @@
   "5710c8249ab860f4": "What was tried is not what runs: nothing was written. Make a new try first.",
   "c9a3db80cc0b95b4": "Nothing was run. Make a try first, then do it for real.",
   "31ab2c9c824c3201": "The call this try was on is no longer kept: nothing was written. Make a new try first.",
+  "f1b9fd97214a0c6b": "A run is still going on: nothing was written, and nothing will start later. Do it for real again once it is over.",
+  "404be65e484039dc": "Too many runs already wait their turn: nothing was written, and nothing will start later. Do it for real again once fewer do.",
   "2379f863c3f3590d": "It may not have started. You can safely do it for real again: the same try never runs twice.",
   "8b1c7dc8062e563d": "It could not be run.",
   "e0dc937e9d3d1f60": ["Delete “", ["name"], "”? A run going on would stop now."],
@@ -9574,6 +9580,11 @@
   ],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
+  "c5860f9e30b63668": [
+    "It started too often and was paused. ",
+    ["count"],
+    " starts are waiting, which is the most it keeps. The rest will be read once there is room."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",

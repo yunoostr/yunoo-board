@@ -9673,6 +9673,10 @@
   "c53908eb9dba0dcb": "Écrire pour de vrai",
   "e26d7cfbcd88d760": ["Écrire sur ", ["item"]],
   "590e6542eae411c3": "Elle a été republiée dans une autre fenêtre : rien n'a été écrit. Rechargez-la, puis réessayez.",
+  "ffa41270c9af65c0": [
+    ["service"],
+    " n'a pas pu être lu : rien n'a été écrit. Réessayez pour de vrai dans un instant."
+  ],
   "0e22c9b797212e4b": [["item"], " ne convient plus à ce qui la lance : rien n'a été écrit."],
   "d26ef2ec00a147b6": [
     ["item"],
@@ -9684,6 +9688,8 @@
   "5710c8249ab860f4": "Ce qui a été essayé n'est pas ce qui tourne : rien n'a été écrit. Refaites d'abord un essai.",
   "c9a3db80cc0b95b4": "Rien n'a été lancé. Faites d'abord un essai, puis faites-le pour de vrai.",
   "31ab2c9c824c3201": "L'appel utilisé par cet essai n'est plus gardé : rien n'a été écrit. Refaites d'abord un essai.",
+  "f1b9fd97214a0c6b": "Une exécution est encore en cours : rien n'a été écrit, et rien ne partira plus tard. Refaites-le pour de vrai une fois qu'elle sera finie.",
+  "404be65e484039dc": "Trop d'exécutions attendent déjà leur tour : rien n'a été écrit, et rien ne partira plus tard. Refaites-le pour de vrai quand il y en aura moins.",
   "2379f863c3f3590d": "Elle n'a peut-être pas démarré. Vous pouvez le refaire pour de vrai sans risque : un même essai n'est jamais lancé deux fois.",
   "8b1c7dc8062e563d": "Elle n'a pas pu être lancée.",
   "e0dc937e9d3d1f60": [
@@ -9743,6 +9749,11 @@
   ],
   "9bc89d1a217c6cc5": "Elle ne voit pas ce qu'elle surveille pour le moment : le service demande d'attendre.",
   "f6570b3057a490f7": "Elle ne voit pas ce qu'elle surveille pour le moment : le service ne répond pas.",
+  "c5860f9e30b63668": [
+    "Elle est partie trop souvent et s'est mise en pause. ",
+    ["count"],
+    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",

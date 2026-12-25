@@ -2284,6 +2284,27 @@ it("follows the pause its server made while it is open", async () => {
     .toBeVisible();
 });
 
+it.each([
+  [
+    "reads the rest later",
+    onIssue([]),
+    "It started too often and was paused. 200 starts are waiting, which is the most it keeps. The rest will be read once there is room.",
+  ],
+  [
+    "refuses the calls after",
+    { ...onIssue([]), trigger: { type: "webhook" } },
+    "It started too often and was paused. 200 starts are waiting.",
+  ],
+] as const)("paused with as many starts as it keeps, %s", async (_, graph, said) => {
+  freshServer();
+  published(graph);
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, heldStarts: 200, heldFull: true }] };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+});
+
 it("does not take a run cancelled before its turn for the last one", async () => {
   freshServer();
   server.bots = [bot("hugo", "Hugo")];
@@ -2338,4 +2359,26 @@ it("shows the history in place of a step's settings, and a step in place of the 
   await userEvent.click(start);
   await expect.element(settings).toBeVisible();
   await expect.element(history).not.toBeInTheDocument();
+});
+
+it.each([
+  [{ code: "running" }, "A run is still going on: nothing was written"],
+  [{ code: "queueFull" }, "Too many runs already wait their turn: nothing was written"],
+  [
+    { trouble: "unavailable" as const, service: "linear" },
+    "Linear could not be read: nothing was written",
+  ],
+])("says why it did not run for real, and keeps the try: %o", async (why, told) => {
+  freshServer();
+  published(toldAndSaid());
+  server.trial = twoIssues;
+  server.runFails = new AutomationRunError({ problem: "Not now.", ...why });
+  using _host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  const forReal = screen.getByRole("button", { name: "Do it for real" });
+  await userEvent.click(forReal);
+  await expect.element(screen.getByText(told, { exact: false })).toBeVisible();
+  await userEvent.click(forReal);
+  await vi.waitFor(() => expect(server.ran).toEqual(["try-1", "try-1"]));
 });

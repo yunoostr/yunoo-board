@@ -744,6 +744,13 @@ function Editor(props: {
       setTrial(null);
       failWith(why, "retry", item);
     };
+    if (isRunError(failure) && failure.trouble !== undefined) {
+      const service = servicePresentation(failure.service ?? "").providerName || gt`The tracker`;
+      setTrial(trial);
+      return setError(
+        gt`${{ service }} could not be read: nothing was written. Try doing it for real again in a moment.`,
+      );
+    }
     const item = trial.on ?? "";
     switch (isRunError(failure) ? failure.code : "startUnknown") {
       case "noLongerSuits":
@@ -778,6 +785,16 @@ function Editor(props: {
       case "callGone":
         return tryAgain(
           gt`The call this try was on is no longer kept: nothing was written. Make a new try first.`,
+        );
+      case "running":
+        setTrial(trial);
+        return setError(
+          gt`A run is still going on: nothing was written, and nothing will start later. Do it for real again once it is over.`,
+        );
+      case "queueFull":
+        setTrial(trial);
+        return setError(
+          gt`Too many runs already wait their turn: nothing was written, and nothing will start later. Do it for real again once fewer do.`,
         );
       case "startUnknown":
         // The same try stays on screen: asked again, it is the same run, never a second one.
@@ -950,6 +967,12 @@ function Editor(props: {
       ? null
       : botStepRun(newestRun, stepId, environmentId);
   const heldStarts = published.enabled ? 0 : (summary?.heldStarts ?? 0);
+  // A project is read again later; a call past the most it keeps is refused.
+  const readsLater =
+    summary?.heldFull === true &&
+    ["issueOpened", "issueChanged", "pullRequestOpened"].includes(
+      published.graph?.trigger?.type ?? "",
+    );
   const { root, loose } = canvasTree(graph);
   const textOf = (node: CanvasNode) =>
     node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
@@ -1309,13 +1332,15 @@ function Editor(props: {
           className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
         >
           <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
-            {gt`${plural(
-              { count: heldStarts },
-              {
-                one: part`It started too often and was paused. ${{ count: heldStarts }} start is waiting.`,
-                other: part`It started too often and was paused. ${{ count: heldStarts }} starts are waiting.`,
-              },
-            )}`}
+            {readsLater
+              ? gt`It started too often and was paused. ${{ count: heldStarts }} starts are waiting, which is the most it keeps. The rest will be read once there is room.`
+              : gt`${plural(
+                  { count: heldStarts },
+                  {
+                    one: part`It started too often and was paused. ${{ count: heldStarts }} start is waiting.`,
+                    other: part`It started too often and was paused. ${{ count: heldStarts }} starts are waiting.`,
+                  },
+                )}`}
           </span>
           <Button size="xs" variant="outline" onClick={() => void toggle("drop")}>
             <T>Turn it on without them</T>

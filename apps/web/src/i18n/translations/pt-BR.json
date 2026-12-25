@@ -9675,6 +9675,11 @@
   "c53908eb9dba0dcb": "Escrever de verdade",
   "e26d7cfbcd88d760": ["Escrever em ", ["item"]],
   "590e6542eae411c3": "Ela foi publicada de novo em outra janela: nada foi escrito. Recarregue-a e tente novamente.",
+  "ffa41270c9af65c0": [
+    "Não foi possível ler ",
+    ["service"],
+    ": nada foi escrito. Tente de verdade de novo daqui a pouco."
+  ],
   "0e22c9b797212e4b": [["item"], " não combina mais com o que a inicia: nada foi escrito."],
   "d26ef2ec00a147b6": [
     ["item"],
@@ -9686,6 +9691,8 @@
   "5710c8249ab860f4": "O que foi testado não é o que é executado: nada foi escrito. Faça primeiro um novo teste.",
   "c9a3db80cc0b95b4": "Nada foi executado. Faça primeiro um teste e depois faça de verdade.",
   "31ab2c9c824c3201": "A chamada deste teste não está mais guardada: nada foi escrito. Faça primeiro um novo teste.",
+  "f1b9fd97214a0c6b": "Ainda há uma execução em andamento: nada foi escrito e nada começará depois. Faça de verdade de novo quando ela terminar.",
+  "404be65e484039dc": "Já há execuções demais esperando a vez: nada foi escrito e nada começará depois. Faça de verdade de novo quando houver menos.",
   "2379f863c3f3590d": "Talvez ela não tenha começado. Você pode fazer de verdade outra vez sem risco: o mesmo teste nunca é executado duas vezes.",
   "8b1c7dc8062e563d": "Não foi possível executar.",
   "e0dc937e9d3d1f60": ["Excluir “", ["name"], "”? Uma execução em andamento pararia agora."],
@@ -9737,6 +9744,11 @@
   ],
   "9bc89d1a217c6cc5": "Por enquanto ela não vê o que observa: o serviço pede para esperar.",
   "f6570b3057a490f7": "Por enquanto ela não vê o que observa: o serviço não responde.",
+  "c5860f9e30b63668": [
+    "Ela iniciou vezes demais e foi pausada. ",
+    ["count"],
+    " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",
