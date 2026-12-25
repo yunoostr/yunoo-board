@@ -25,9 +25,14 @@ const GROUPS = new Map([
 const BRANCHES = ["then", "do", "else", "elif"];
 // From a root, a home or a variable: not from the folder the command runs in.
 const ROOTED = /^(?:[\\/~$]|[A-Za-z]:)/;
-// Bounds the work on a script written to grow: no path is longer, no loop reads more skills.
+// Bounds what a script can make, whatever its own length. Past one of them, a word stays as it was
+// written, a folder stays the last one, and no more files or commands are kept.
 const LONGEST_PATH = 4096;
 const MOST_VALUES = 10_000;
+const MOST_FILES = 1_000;
+const MOST_COMMANDS = 200_000;
+/** For all that its variables unfold to, and again for the folders it goes to. */
+const MOST_TEXT = 1_000_000;
 
 /** Goes along `path` from `folder`, without the `.` and `..`. */
 const under = (folder: string, path: string) => {
@@ -122,6 +127,7 @@ const commandsOf = (script: string, root: Group) => {
   let captured = 0;
   const token = new RegExp(SHELL_TOKEN);
   for (let found = token.exec(script); found !== null; found = token.exec(script)) {
+    if (commands.length >= MOST_COMMANDS) break;
     const [, operator, word] = found;
     if (word !== undefined) {
       if (awaits === "tag") {
@@ -194,26 +200,48 @@ const ranBy = ({ words, group }: Command) => {
 /** What the variables a script sets hold: one value each, or those of a loop. */
 const makeVariables = () => {
   const values = new Map<string, ReadonlyArray<string>>();
-  let left = MOST_VALUES;
-  const expand = (word: string): ReadonlyArray<string> => {
-    if (word.length > LONGEST_PATH || left <= 0) return [word];
-    let most = 1;
-    for (const [, bare, braced] of word.matchAll(VARIABLE)) {
-      most = Math.max(most, values.get(bare ?? braced ?? "")?.length ?? 1);
+  let valuesLeft = MOST_VALUES;
+  let textLeft = MOST_TEXT;
+  const valueAt = (held: ReadonlyArray<string> | undefined, at: number) =>
+    held?.length === 1 ? held[0] : held?.[at];
+  /** `word` for each value of its variables; undefined past a bound, before any text is made. */
+  const unfold = (word: string): ReadonlyArray<string> | undefined => {
+    if (word.length > LONGEST_PATH) return undefined;
+    const uses = Array.from(word.matchAll(VARIABLE), ([whole, bare, braced]) => ({
+      whole,
+      held: values.get(bare ?? braced ?? ""),
+    }));
+    if (uses.every(({ held }) => held === undefined)) return [word];
+    const most = Math.max(...uses.map(({ held }) => held?.length ?? 1));
+    if (most > valuesLeft) return undefined;
+    valuesLeft -= most;
+    let text = 0;
+    for (let at = 0; at < most; at++) {
+      let length = word.length;
+      for (const { whole, held } of uses) {
+        length += (valueAt(held, at) ?? whole).length - whole.length;
+      }
+      text += length;
+      if (length > LONGEST_PATH || text > textLeft) return undefined;
     }
-    if (most > 1) left -= most;
-    return Array.from({ length: most }, (_, at) =>
-      word.replaceAll(VARIABLE, (whole, bare?: string, braced?: string) => {
-        const held = values.get(bare ?? braced ?? "");
-        return (held?.length === 1 ? held[0] : held?.[at]) ?? whole;
-      }),
-    );
+    textLeft -= text;
+    return Array.from({ length: most }, (_, at) => {
+      let use = 0;
+      return word.replaceAll(VARIABLE, (whole) => valueAt(uses[use++]?.held, at) ?? whole);
+    });
   };
+  const expand = (word: string) => unfold(word) ?? [word];
   const set = (name: string, words: ReadonlyArray<string>) => {
-    const held = words.flatMap(expand);
-    if (held.some((value) => value.length > LONGEST_PATH || WORKED_OUT.test(value))) {
-      values.delete(name);
-    } else values.set(name, held);
+    const held: Array<string> = [];
+    for (const word of words) {
+      const unfolded = unfold(word);
+      if (unfolded === undefined || unfolded.some((value) => WORKED_OUT.test(value))) {
+        values.delete(name);
+        return;
+      }
+      for (const value of unfolded) held.push(value);
+    }
+    values.set(name, held);
   };
   return { expand, set };
 };
@@ -235,6 +263,7 @@ export const filesShown = (script: string, cwd: string, name: string) => {
     if (ran.reads || ran.name === "tee") passes.add(command);
   }
   const files: Array<string> = [];
+  let foldersLeft = MOST_TEXT;
   const variables = makeVariables();
   for (const { command, ran } of commands) {
     const { within, after, branch, group } = command;
@@ -266,14 +295,20 @@ export const filesShown = (script: string, cwd: string, name: string) => {
     } else if ((ran.name === "cd" || ran.name === "pushd") && first !== undefined) {
       const [to = first, ...others] = variables.expand(first);
       const next = seenFrom(folder, others.length === 0 ? to : first);
+      const isKept = next.length <= LONGEST_PATH && next.length <= foldersLeft;
+      if (isKept) foldersLeft -= next.length;
       if (ran.name === "cd") within.folders.pop();
-      within.folders.push(next.length > LONGEST_PATH ? folder : next);
+      within.folders.push(isKept ? next : folder);
     } else if (ran.name === "popd" && within.folders.length > 1) within.folders.pop();
     else if (ran.reads && !within.hidden && shown.has(command)) {
       for (const arg of ran.args) {
         if (arg.startsWith("-") || ASSIGNS.test(arg)) continue;
         for (const file of variables.expand(arg)) {
-          if (file.endsWith(name)) files.push(seenFrom(folder, file));
+          if (!file.endsWith(name)) continue;
+          if (files.length === MOST_FILES) return files;
+          const path = seenFrom(folder, file);
+          // Kept all the same, so that the others stay in step whatever `cwd` is.
+          files.push(path.length > LONGEST_PATH ? "" : path);
         }
       }
     }

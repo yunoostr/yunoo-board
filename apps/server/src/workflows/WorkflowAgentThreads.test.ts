@@ -37,6 +37,7 @@ import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { filesShown } from "./shellFilesShown.ts";
 import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { WorkflowForge, unavailable as unavailableForge } from "./WorkflowForge.ts";
@@ -397,10 +398,24 @@ it("reads a command of any length", () => {
     `${"echo $(".repeat(many)}${")".repeat(many)}; cat ${file}`,
     `${"cat <<A\nb\nA\n".repeat(many)}cat ${file}`,
     `${"cd a; ".repeat(many)}cat ${file}`,
+    `cd /${"x".repeat(4000)}; ${"pushd ../a; ".repeat(many)}cat ${file}`,
+    `cd /${"x".repeat(4000)}; ${"(cd ../a; ".repeat(many)}cat ${file}`,
     `${"a=$a$a; a=b$a$a; ".repeat(many)}cat ${file}`,
     `for f in ${"a ".repeat(many)}; do ${"cat $f; ".repeat(many)}done; cat ${file}`,
   ]) {
     assert.deepStrictEqual(read(command), { research: 1 }, command.slice(0, 40));
+  }
+  // The text it unfolds to is bounded, however short the command is.
+  const long = "x".repeat(4000);
+  for (const command of [
+    `v=${long}; for f in ${"a ".repeat(50)}; do cat ${"$v".repeat(700)}/SKILL.md; done`,
+    `v=${long}; ${"cat $v/SKILL.md; ".repeat(2000)}`,
+    `cd /${long}; cat ${"SKILL.md ".repeat(20_000)}`,
+  ]) {
+    const files = filesShown(command, "/shop", "SKILL.md");
+    const unfolded = files.reduce((sum, path) => sum + path.length, 0);
+    assert.isAtMost(unfolded, 5_000_000, command.slice(-40));
+    assert.deepStrictEqual(read(`cat ${file}; ${command}`), { research: 1 }, command.slice(-40));
   }
 });
 
