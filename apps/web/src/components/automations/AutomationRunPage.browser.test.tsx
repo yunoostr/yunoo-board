@@ -975,6 +975,18 @@ it("lists by day what came of each run, and why others did not start", async () 
       },
       {
         kind: "event",
+        id: "4c",
+        event: {
+          kind: "missed",
+          reason: "It could not start for an hour. It starts once it can.",
+          about: { code: "stillFailing" },
+          firstAt: at(21, 8, 10),
+          lastAt: at(21, 8, 10),
+          count: 1,
+        },
+      },
+      {
+        kind: "event",
         id: "4",
         event: {
           kind: "skipped",
@@ -1006,6 +1018,7 @@ it("lists by day what came of each run, and why others did not start", async () 
   await expect
     .element(monday.getByText(/60 times in an hour\. The most active: Sort \(30\), Remind \(18\)$/))
     .toBeVisible();
+  await expect.element(monday.getByText(/it will start once it can$/)).toBeVisible();
   await expect.element(monday.getByText("Said by an older server.")).toBeVisible();
   await expect.element(monday.getByRole("link")).not.toBeInTheDocument();
   await expect.element(history.getByText(/only the latest 50 are kept/)).toBeVisible();

@@ -25,6 +25,8 @@ const automationsAtom = Atom.make((get) => {
   const environments: Array<EnvironmentId> = [];
   /** Each server's projects and their services, for templates before any automation uses them. */
   const services = new Map<EnvironmentId, AutomationProjectServices>();
+  /** The servers where no automation runs for now. */
+  const stopped: Array<EnvironmentId> = [];
   let loaded = true;
   for (const environmentId of connected) {
     if (configs.get(environmentId)?.settings.automationsEnabled !== true) continue;
@@ -32,12 +34,13 @@ const automationsAtom = Atom.make((get) => {
     const list = automationEnvironment.list({ environmentId, input: {} });
     const state = get(environmentQueryDataAtom(list));
     if (state === null && get(list)._tag === "Initial") loaded = false;
+    if (state?.stopped === true) stopped.push(environmentId);
     if (state?.services !== undefined) services.set(environmentId, state.services);
     entries.push(
       ...(state?.automations ?? []).map((automation) => ({ environmentId, automation })),
     );
   }
-  return { entries, environments, services, loaded };
+  return { entries, environments, services, stopped, loaded };
 }).pipe(Atom.withLabel("web-automations"));
 
 /** The approvals an automation waits on: the oldest, to open it, and how many there are. */
@@ -72,13 +75,13 @@ const waitingApprovalsAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("web-automations-waiting"));
 
 /**
- * Whether an automation needs its owner on the page and nowhere else: its last run stopped on an
- * error. Not while it is paused. An approval, a disconnected account or a state or label gone each
- * have an item in the inbox, which counts them once.
+ * Whether an automation needs its owner on the page and nowhere else: it cannot start, or its last
+ * run stopped on an error. Not while it is paused. An approval, a disconnected account or a state or
+ * label gone each have an item in the inbox, which counts them once.
  */
 export const needsOwner = ({ automation }: EnvironmentAutomation) =>
   !(automation.publishedVersion !== null && !automation.enabled) &&
-  automation.lastRun?.status === "stopped";
+  (automation.cannotStart !== undefined || automation.lastRun?.status === "stopped");
 
 const needingOwnerAtom = Atom.make(
   (get) => get(automationsAtom).entries.filter((entry) => needsOwner(entry)).length,

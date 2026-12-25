@@ -373,6 +373,37 @@ const paused = (runId: string, pauses: number) =>
     workflows.waitFor(runId, (run) => run.status === "paused" && run.pauses === pauses),
   );
 
+it.effect("a run of a version that cannot be read is a line, and hides no other", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+      yield* sql`
+        INSERT INTO automation_versions (automation_id, version, graph_json, published_at)
+        VALUES (${id}, 7, '{"steps":["x"]}', '2026-12-23T08:00:00.000Z')
+      `;
+      yield* sql`
+        INSERT INTO workflow_runs (
+          run_id, workflow, version, engine_tag, idempotency_key, title, status,
+          started_at, updated_at, ended_at
+        ) VALUES (
+          'older', ${Automations.workflowName(id)}, 7, 'tag', 'older', 'older', 'succeeded',
+          '2026-12-23T08:30:00.000Z', '2026-12-23T08:31:00.000Z', '2026-12-23T08:31:00.000Z'
+        )
+      `;
+      const { entries } = yield* pageOf(id);
+      assert.lengthOf(entries, 2);
+      assert.deepInclude(entries[0], { kind: "run", runId });
+      assert.deepInclude(entries[1], { kind: "run", runId: "older", status: "succeeded", did: [] });
+    }),
+  );
+});
+
 it.effect("a disconnected account stops the tries and tells the owner at once", () => {
   const tracker = tracked();
   tracker.comments.failure = down("disconnected");

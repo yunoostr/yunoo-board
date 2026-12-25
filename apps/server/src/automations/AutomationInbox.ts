@@ -15,6 +15,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -24,7 +25,7 @@ import * as Stream from "effect/Stream";
 
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
-import { AUTOMATION_PREFIX } from "./Automations.ts";
+import { AUTOMATION_PREFIX, triggerIn, watchedOf } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
 
@@ -724,18 +725,25 @@ const make = Effect.gen(function* () {
   const read = select(sql`1 = 1`).pipe(Effect.map((rows) => ({ items: rows.map(toItem) })));
 
   /** What cannot be read now, for whom and since when; `watches` names what an automation reads. */
-  const failing = sql<Failing>`
+  const failing = sql<Omit<Failing, "watches"> & { readonly graph: string | null }>`
     SELECT
       f.automation_id AS "automationId", a.name, f.account, f.failing_since AS "since",
-      CASE json_extract(v.graph_json, '$.trigger.type')
-        WHEN 'pullRequestOpened' THEN 'pullRequests:' ELSE 'issues:'
-      END || COALESCE(json_extract(v.graph_json, '$.trigger.project'), f.automation_id) AS "watches"
+      v.graph_json AS "graph"
     FROM automation_failures f
     JOIN automations a ON a.automation_id = f.automation_id
     LEFT JOIN automation_versions v
       ON v.automation_id = f.automation_id AND v.version = a.published_version
     ORDER BY f.failing_since, a.name
-  `;
+  `.pipe(
+    Effect.map((rows) =>
+      rows.map(({ graph, ...row }): Failing => {
+        const trigger = Option.getOrNull(triggerIn(graph ?? ""));
+        const project = trigger !== null && "project" in trigger ? trigger.project : undefined;
+        const kind = trigger?.type === "pullRequestOpened" ? "pullRequests" : "issues";
+        return { ...row, watches: `${kind}:${project ?? row.automationId}` };
+      }),
+    ),
+  );
 
   const failureItems = Effect.fnUntraced(function* (account: string, which: Statement.Fragment) {
     const rows = yield* sql<{ readonly id: string; readonly body: string }>`
@@ -806,21 +814,38 @@ const make = Effect.gen(function* () {
     Effect.mapError(failed("write")),
   );
 
-  /** On, or paused by itself, and its published version watches what `version` does. */
-  const stillWatches = (automationId: AutomationId, version: number) => sql`
-    EXISTS (
-      SELECT 1 FROM automations a
+  /**
+   * On, or paused by itself, and its published version watches what `version` does. The graphs are
+   * read here, and the condition holds only while that same version is the published one.
+   */
+  const stillWatches = Effect.fnUntraced(function* (automationId: AutomationId, version: number) {
+    const [versions] = yield* sql<{
+      readonly version: number;
+      readonly now: string;
+      readonly seen: string;
+    }>`
+      SELECT a.published_version AS "version", now.graph_json AS "now", seen.graph_json AS "seen"
+      FROM automations a
       JOIN automation_versions now
         ON now.automation_id = a.automation_id AND now.version = a.published_version
       JOIN automation_versions seen
         ON seen.automation_id = a.automation_id AND seen.version = ${version}
-      WHERE a.automation_id = ${automationId} AND (a.enabled = 1 OR a.paused_by = 'starts')
-        AND json_extract(now.graph_json, '$.trigger.type')
-          IS json_extract(seen.graph_json, '$.trigger.type')
-        AND json_extract(now.graph_json, '$.trigger.project')
-          IS json_extract(seen.graph_json, '$.trigger.project')
-    )
-  `;
+      WHERE a.automation_id = ${automationId}
+    `;
+    if (versions === undefined) return sql`FALSE`;
+    if (versions.version !== version) {
+      const now = Option.map(triggerIn(versions.now), watchedOf);
+      const seen = Option.map(triggerIn(versions.seen), watchedOf);
+      if (Option.getOrNull(now) !== Option.getOrUndefined(seen)) return sql`FALSE`;
+    }
+    return sql`
+      EXISTS (
+        SELECT 1 FROM automations a
+        WHERE a.automation_id = ${automationId} AND a.published_version = ${versions.version}
+          AND (a.enabled = 1 OR a.paused_by = 'starts')
+      )
+    `;
+  });
 
   const putAwayFailed = Effect.fnUntraced(function* (runId: string) {
     yield* sql`
@@ -1171,9 +1196,10 @@ const make = Effect.gen(function* () {
     ),
     watchFrom: Effect.fn("AutomationInbox.watchFrom")(
       function* (automationId, version, since) {
+        const watches = yield* stillWatches(automationId, version);
         yield* sql`
           INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json, since, settled)
-          SELECT ${automationId}, ${since}, '[]', ${since}, 0 WHERE ${stillWatches(automationId, version)}
+          SELECT ${automationId}, ${since}, '[]', ${since}, 0 WHERE ${watches}
           ON CONFLICT (automation_id) DO NOTHING
         `;
       },
@@ -1181,19 +1207,20 @@ const make = Effect.gen(function* () {
     ),
     placeSources: Effect.fn("AutomationInbox.placeSources")(
       function* (automationId, version, read, at, sources, matching) {
+        const watches = yield* stillWatches(automationId, version);
         const taken = yield* read === undefined
           ? sql`
             INSERT INTO automation_watches (
               automation_id, marker_at, marker_ids_json, since, settled
             )
             SELECT ${automationId}, ${at}, '[]', ${at}, 1
-            WHERE ${stillWatches(automationId, version)}
+            WHERE ${watches}
             ON CONFLICT (automation_id) DO NOTHING RETURNING 1
           `
           : sql`
             UPDATE automation_watches SET settled = 1
             WHERE automation_id = ${automationId} AND since IS ${read.since}
-              AND settled = ${read.settled ? 1 : 0} AND ${stillWatches(automationId, version)}
+              AND settled = ${read.settled ? 1 : 0} AND ${watches}
             RETURNING 1
           `;
         if (taken.length === 0) return false;
@@ -1256,6 +1283,7 @@ const make = Effect.gen(function* () {
     ),
     readUpTo: Effect.fn("AutomationInbox.readUpTo")(
       function* (automationId, version, at) {
+        const watches = yield* stillWatches(automationId, version);
         // Only past something: every read would write otherwise.
         yield* sql`
           UPDATE automation_watches SET marker_at = ${at}, marker_ids_json = '[]'
@@ -1264,7 +1292,7 @@ const make = Effect.gen(function* () {
               SELECT 1 FROM automation_watch_sources s
               WHERE s.automation_id = ${automationId} AND s.marker_at > automation_watches.marker_at
             )
-            AND ${stillWatches(automationId, version)}
+            AND ${watches}
         `;
       },
       Effect.mapError(failed("write")),
