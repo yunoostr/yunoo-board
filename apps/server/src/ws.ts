@@ -49,6 +49,7 @@ import {
   type AuthEnvironmentScope,
   ProviderDriverKind,
   type ScheduledTaskListResult,
+  WorkflowMovedOnError,
   WorkflowRequestError,
   AuthSessionId,
   BotStorageError,
@@ -1975,6 +1976,11 @@ export const layerWsRpc = (
       // The service's messages are built from its own attributes, so they are safe to send.
       const toWorkflowRequestError = (error: Workflows.WorkflowError) =>
         new WorkflowRequestError({ message: error.message });
+      /** Who asked about one pause of a run hears when that pause was over: nothing was done. */
+      const orMovedOn =
+        ({ pausedAt }: { readonly pausedAt?: string | undefined }) =>
+        (acted: boolean) =>
+          acted || pausedAt === undefined ? Effect.void : Effect.fail(new WorkflowMovedOnError({}));
       const secretRequests = yield* SecretRequests.SecretRequests;
       const pullRequests = yield* PullRequestService.PullRequestService;
       const issues = yield* IssueService.IssueService;
@@ -3135,9 +3141,13 @@ export const layerWsRpc = (
             Effect.mapError(toWorkflowRequestError),
           ),
         [WS_METHODS.workflowsResume]: (input) =>
-          workflows.resume(input.runId).pipe(Effect.mapError(toWorkflowRequestError)),
+          workflows
+            .resume(input.runId, { pausedAt: input.pausedAt })
+            .pipe(Effect.mapError(toWorkflowRequestError), Effect.flatMap(orMovedOn(input))),
         [WS_METHODS.workflowsCancel]: (input) =>
-          workflows.cancel(input.runId, input.reason).pipe(Effect.mapError(toWorkflowRequestError)),
+          workflows
+            .cancel(input.runId, input.reason, { pausedAt: input.pausedAt })
+            .pipe(Effect.mapError(toWorkflowRequestError), Effect.flatMap(orMovedOn(input))),
         [WS_METHODS.workflowsGetDefinition]: (_input) => workflowDefinitions.read,
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),
