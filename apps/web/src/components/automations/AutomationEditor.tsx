@@ -841,6 +841,12 @@ function Editor(props: {
       ? null
       : botStepRun(newestRun, stepId, environmentId);
   const heldStarts = published.enabled ? 0 : (summary?.heldStarts ?? 0);
+  // A project is read again later; a call past the most it keeps is refused.
+  const readsLater =
+    summary?.heldFull === true &&
+    ["issueOpened", "issueChanged", "pullRequestOpened"].includes(
+      published.graph?.trigger?.type ?? "",
+    );
   const { root, loose } = canvasTree(graph);
   const textOf = (node: CanvasNode) =>
     node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
@@ -1149,13 +1155,15 @@ function Editor(props: {
           className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
         >
           <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
-            {gt`${plural(
-              { count: heldStarts },
-              {
-                one: part`It started too often and was paused. ${{ count: heldStarts }} start is waiting.`,
-                other: part`It started too often and was paused. ${{ count: heldStarts }} starts are waiting.`,
-              },
-            )}`}
+            {readsLater
+              ? gt`It started too often and was paused. ${{ count: heldStarts }} starts are waiting, which is the most it keeps. The rest will be read once there is room.`
+              : gt`${plural(
+                  { count: heldStarts },
+                  {
+                    one: part`It started too often and was paused. ${{ count: heldStarts }} start is waiting.`,
+                    other: part`It started too often and was paused. ${{ count: heldStarts }} starts are waiting.`,
+                  },
+                )}`}
           </span>
           <Button size="xs" variant="outline" onClick={() => void toggle("drop")}>
             <T>Turn it on without them</T>
