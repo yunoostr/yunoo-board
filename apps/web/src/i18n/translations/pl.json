@@ -11279,13 +11279,19 @@
   ],
   "522e9e6851b87d1a": "zignorowano, utworzyła to automatyzacja",
   "d7b4e30a267122f7": "zignorowano, tę zmianę wprowadziła automatyzacja",
-  "e2cbeffeed572ad0": [
-    "nie udało się wyświetlić wszystkich starszych zgłoszeń z ",
+  "bf213356b48032f3": [
+    "niektóre starsze zgłoszenia z ",
     ["project"],
-    ", niczego nie uruchamiają"
+    " mogły już pasować, na razie nic nie uruchamiają"
   ],
-  "a2fd31b5a0e8fe24": ["nie udało się jeszcze odczytać ", ["project"]],
+  "479a791da6472ce3": [
+    "nie udało się jeszcze odczytać ",
+    ["project"],
+    ", to, co powstanie w międzyczasie, uruchomi ją później"
+  ],
   "e26bed9a34f43223": [["service"], ": brak odpowiedzi dla ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " znów można odczytać"],
+  "b3c5588e814a0982": [["service"], " znów odpowiada dla ", ["project"]],
   "9c568d78127faf6b": [["service"], ": brak połączenia, nie odczytano ", ["project"]],
   "f7a364331c8f2092": [
     "narzędzie dla ",

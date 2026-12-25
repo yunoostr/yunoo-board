@@ -16,6 +16,7 @@ import {
   type IssueTrackerCredential,
 } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
+import { withServiceClock } from "@yunoo/source-control-core/server/serviceClock";
 
 import type { AdfNode } from "./adf.ts";
 
@@ -193,7 +194,11 @@ export class JiraApi extends Context.Service<
       readonly limit: number;
       readonly pageToken?: string | undefined;
     }) => Effect.Effect<
-      { readonly issues: ReadonlyArray<JiraIssue>; readonly nextPageToken: string | null },
+      {
+        readonly issues: ReadonlyArray<JiraIssue>;
+        readonly nextPageToken: string | null;
+        readonly clockAhead?: number;
+      },
       IssueTrackerError
     >;
     /** With the description, the transitions the account may make, and the change history. */
@@ -251,7 +256,7 @@ export class JiraApi extends Context.Service<
 >()("@yunoo/issue-tracker-jira/server/JiraApi") {}
 
 export const make = Effect.gen(function* () {
-  const httpClient = yield* HttpClient.HttpClient;
+  const { client: httpClient, clockAhead } = withServiceClock(yield* HttpClient.HttpClient);
   const host = yield* IssueTrackerHost.IssueTrackerHost;
 
   const storedSite = (operation: string) =>
@@ -411,7 +416,11 @@ export const make = Effect.gen(function* () {
         },
       },
     ).pipe(
-      Effect.map((page) => ({ issues: page.issues, nextPageToken: page.nextPageToken ?? null })),
+      Effect.map((page) => ({
+        issues: page.issues,
+        nextPageToken: page.nextPageToken ?? null,
+        ...clockAhead(),
+      })),
     );
 
   const getIssue: JiraApi["Service"]["getIssue"] = (key) =>

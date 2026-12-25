@@ -28,6 +28,7 @@ import type {
 import { LINEAR_KIND } from "../shared/issueUrl.ts";
 import { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
+import { withServiceClock } from "@yunoo/source-control-core/server/serviceClock";
 
 import type {
   CommentCreateInput,
@@ -136,7 +137,11 @@ export class LinearApi extends Context.Service<
       readonly after?: string | undefined;
       readonly orderBy: "updatedAt" | "createdAt";
     }) => Effect.Effect<
-      { readonly nodes: ReadonlyArray<LinearIssue>; readonly nextCursor: string | null },
+      {
+        readonly nodes: ReadonlyArray<LinearIssue>;
+        readonly nextCursor: string | null;
+        readonly clockAhead?: number;
+      },
       IssueTrackerError
     >;
     /** Null when Linear has no issue by that identifier, or the credential cannot see it. */
@@ -372,7 +377,7 @@ const PREDEFINED_VIEW_TYPES = [
 export const make = Effect.gen(function* () {
   // Only a default-carrying string: nothing in the environment can make it fail.
   const config = yield* LinearApiConfig.pipe(Effect.orDie);
-  const httpClient = yield* HttpClient.HttpClient;
+  const { client: httpClient, clockAhead } = withServiceClock(yield* HttpClient.HttpClient);
   const host = yield* IssueTrackerHost.IssueTrackerHost;
 
   const client = yield* GraphQLClient.make(LinearGroup).pipe(
@@ -450,6 +455,7 @@ export const make = Effect.gen(function* () {
       Effect.map((data) => ({
         nodes: data.issues.nodes,
         nextCursor: nextCursor(data.issues.pageInfo),
+        ...clockAhead(),
       })),
     );
 

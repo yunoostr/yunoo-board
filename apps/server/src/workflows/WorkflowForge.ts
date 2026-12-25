@@ -67,6 +67,11 @@ export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()
     service: Schema.optional(Schema.String),
     account: Schema.optional(Schema.String),
     project: Schema.optional(Schema.String),
+    /**
+     * Something there waits for the owner, an account to connect or a tool to install, even when
+     * `trouble` tells of another service.
+     */
+    isLost: Schema.optional(Schema.Boolean),
   },
 ) {
   override get message(): string {
@@ -179,11 +184,19 @@ export interface PullRequestQuery {
   readonly sort?: PullRequestListSort | undefined;
 }
 
-export interface IssuePage {
-  readonly entries: ReadonlyArray<Issue>;
-  readonly cursors: IssueListCursors | undefined;
-  /** The project's services that are down, while others answered: their items are missing. */
-  readonly unanswered?: ReadonlyArray<string>;
+/** One team or repository a listing reads, with what this page has of it. */
+export interface ForgeSource<Item> {
+  /** The same on every page and at every read: its host and its scope or repository. */
+  readonly key: string;
+  /** What the history calls it: its tracker, or the repository of pull requests. */
+  readonly name: string;
+  /** "unconnected": no account, no tool, or not found, so waiting for it changes nothing. */
+  readonly state: "read" | "down" | "unconnected";
+  readonly entries: ReadonlyArray<Item>;
+  /** Where it carries on, to give back as `cursors`. */
+  readonly cursors?: Readonly<Record<string, string>>;
+  /** How far its service's clock is ahead of this computer's, in milliseconds, where it says. */
+  readonly clockAhead?: number;
 }
 
 /** One slice of a listing, and where the next one starts; no `cursors` when there is none. */
@@ -346,10 +359,13 @@ export class WorkflowForge extends Context.Service<
   {
     readonly issues: {
       readonly list: (query: IssueQuery) => Effect.Effect<ReadonlyArray<Issue>, WorkflowForgeError>;
-      /** One slice of a listing, and where the next one starts; no `cursors` when there is none. */
-      readonly listPage: (
+      /**
+       * One slice of a listing, each source apart: every one on a first page, then those asked for.
+       * A first page fails when no source was read.
+       */
+      readonly sourcePage: (
         query: IssueQuery & { readonly cursors?: IssueListCursors | undefined },
-      ) => Effect.Effect<IssuePage, WorkflowForgeError>;
+      ) => Effect.Effect<ReadonlyArray<ForgeSource<Issue>>, WorkflowForgeError>;
       /** Whether the project's tracker lists its issues newest created first. */
       readonly listsByCreation: (project: string) => Effect.Effect<boolean, WorkflowForgeError>;
       /**
@@ -422,6 +438,10 @@ export class WorkflowForge extends Context.Service<
       readonly listPage: (
         query: PullRequestQuery & { readonly cursors?: PullRequestListCursors | undefined },
       ) => Effect.Effect<PullRequestPage, WorkflowForgeError>;
+      /** As `issues.sourcePage`; asked by creation, each repository gives one page alone. */
+      readonly sourcePage: (
+        query: PullRequestQuery,
+      ) => Effect.Effect<ReadonlyArray<ForgeSource<PullRequest>>, WorkflowForgeError>;
       /** The project's hosts that cannot list pull requests newest created first. */
       readonly notListingByCreation: (
         project: string,
@@ -506,6 +526,19 @@ const toTell = (errors: IssueListResult["errors"]) => {
   return errors.toSorted((left, right) => rank(left) - rank(right))[0];
 };
 
+/** Whether a reason lasts until the owner connects an account or installs a tool. */
+const isLostFor = ({ reason }: { readonly reason?: string | undefined }) =>
+  reason === "unauthenticated" || reason === "forbidden" || reason === "missing-tool";
+/** What the reason a source was not read says of it. */
+const unreadState = (reason: string | undefined): ForgeSource<never>["state"] =>
+  reason === "unauthenticated" ||
+  reason === "missing-tool" ||
+  reason === "not-found" ||
+  reason === "invalid"
+    ? "unconnected"
+    : "down";
+const sourceKey = (host: string, scope: string) => `${host} ${scope}`.toLowerCase();
+
 const missing = (what: string) => () =>
   Effect.fail(
     new WorkflowForgeError({
@@ -516,7 +549,7 @@ const missing = (what: string) => () =>
 export const unavailable = WorkflowForge.of({
   issues: {
     list: missing("Issues"),
-    listPage: missing("Issues"),
+    sourcePage: missing("Issues"),
     listsByCreation: missing("Issues"),
     stateNames: missing("Issues"),
     labelNames: missing("Issues"),
@@ -532,6 +565,7 @@ export const unavailable = WorkflowForge.of({
   pullRequests: {
     list: missing("Pull requests"),
     listPage: missing("Pull requests"),
+    sourcePage: missing("Pull requests"),
     notListingByCreation: missing("Pull requests"),
     read: missing("Pull requests"),
     comment: missing("Pull requests"),
@@ -637,7 +671,11 @@ export const layer = Layer.effect(
     const pullRequestTouched = (ref: PullRequestRef, seen: PullRequestSeen) =>
       noteReference(pullRequestReferenceOf(ref, seen));
 
-    const listPullRequestPage = Effect.fn("WorkflowForge.pullRequests.listPage")(function* (
+    /**
+     * `failure` when something was not read and nothing came: other sources may still have answered
+     * that they have nothing, which is for the reader to weigh.
+     */
+    const readPullRequests = Effect.fn("WorkflowForge.pullRequests.read")(function* (
       query: PullRequestQuery & { readonly cursors?: PullRequestListCursors | undefined },
     ) {
       const result = yield* pullRequests
@@ -651,10 +689,11 @@ export const layer = Layer.effect(
         })
         .pipe(Effect.mapError((cause) => forgeFailure("Could not list pull requests", cause)));
       const problem = result.errors[0];
+      let failure: WorkflowForgeError | undefined;
       if (result.entries.length === 0 && problem !== undefined) {
         const provider =
           result.providers.find((each) => each.configured === false) ?? result.providers[0];
-        return yield* new WorkflowForgeError({
+        failure = new WorkflowForgeError({
           reason: `Could not list pull requests: ${problem.message}`,
           cause: problem,
           trouble:
@@ -667,15 +706,37 @@ export const layer = Layer.effect(
                   : "unavailable",
           ...(provider === undefined ? {} : { service: provider.kind, account: provider.host }),
           project: problem.projectTitle,
+          isLost: result.errors.some(isLostFor),
         });
       }
-      return {
+      const sources = (result.repositories ?? []).map(
+        ({ host, repository }): ForgeSource<PullRequest> => {
+          const key = sourceKey(host, repository);
+          const error = result.errors.find(
+            (each) =>
+              each.host !== undefined &&
+              each.repository !== undefined &&
+              sourceKey(each.host, each.repository) === key,
+          );
+          return {
+            key,
+            name: repository,
+            state: error === undefined ? "read" : unreadState(error.reason),
+            entries: result.entries.filter(
+              (entry) => sourceKey(entry.host, entry.repository) === key,
+            ),
+          };
+        },
+      );
+      const page: PullRequestPage = {
         entries: result.entries,
         cursors: Object.keys(result.nextCursors).length === 0 ? undefined : result.nextCursors,
       };
+      return { page, sources, failure };
     });
 
-    const listIssuePage = Effect.fn("WorkflowForge.issues.listPage")(function* (
+    /** As `readPullRequests`. */
+    const readIssues = Effect.fn("WorkflowForge.issues.read")(function* (
       query: IssueQuery & { readonly cursors?: IssueListCursors | undefined },
     ) {
       const result = yield* issues
@@ -701,9 +762,10 @@ export const layer = Layer.effect(
             (error) => error.tracker === undefined || error.tracker === each.tracker,
           ),
       );
+      let failure: WorkflowForgeError | undefined;
       if (result.entries.length === 0 && problem !== undefined && !answered) {
         const service = problem.tracker ?? result.trackers[0]?.tracker;
-        return yield* new WorkflowForgeError({
+        failure = new WorkflowForgeError({
           reason: `Could not list issues: ${problem.message}`,
           cause: problem,
           trouble:
@@ -721,27 +783,62 @@ export const layer = Layer.effect(
                 account: result.trackers.find((each) => each.tracker === service)?.host ?? service,
               }),
           project: problem.projectTitle,
+          isLost: result.errors.some(isLostFor),
         });
       }
-      // Down, not merely never connected: an account missing holds nothing back.
-      const unanswered = [
-        ...new Set(
-          result.errors.flatMap((error) =>
-            error.tracker === undefined ||
-            error.reason === "unauthenticated" ||
-            error.reason === "missing-tool" ||
-            error.reason === "not-found"
-              ? []
-              : [error.tracker],
-          ),
-        ),
-      ];
-      return {
-        entries: result.entries,
-        cursors: Object.keys(result.nextCursors).length === 0 ? undefined : result.nextCursors,
-        ...(unanswered.length === 0 ? {} : { unanswered }),
-      };
+      const sources = (result.scopes ?? []).flatMap(
+        ({ tracker, host = "", scope, clockAhead }): ReadonlyArray<ForgeSource<Issue>> => {
+          const key = sourceKey(host, scope);
+          const cursorsOf = (cursors: IssueListCursors | undefined) =>
+            Object.entries(cursors ?? {}).filter(([cursor]) =>
+              IssueService.isCursorOf(cursor, { host, scope }),
+            );
+          if (query.cursors !== undefined && cursorsOf(query.cursors).length === 0) return [];
+          const error = result.errors.find(
+            (each) =>
+              each.host !== undefined &&
+              each.scope !== undefined &&
+              sourceKey(each.host, each.scope) === key,
+          );
+          const cursors = cursorsOf(result.nextCursors);
+          return [
+            {
+              key,
+              name: tracker,
+              state: error === undefined ? "read" : unreadState(error.reason),
+              entries: result.entries.filter((entry) => sourceKey(entry.host, entry.scope) === key),
+              ...(cursors.length === 0 ? {} : { cursors: Object.fromEntries(cursors) }),
+              ...(clockAhead === undefined ? {} : { clockAhead }),
+            },
+          ];
+        },
+      );
+      return { page: { entries: result.entries }, sources, failure };
     });
+
+    /** The listing alone: with nothing to give, what could not be read fails it. */
+    const strictPage = <Page>({
+      page,
+      failure,
+    }: {
+      readonly page: Page;
+      readonly failure: WorkflowForgeError | undefined;
+    }) => (failure === undefined ? Effect.succeed(page) : Effect.fail(failure));
+    /** Each source apart: a first page fails when none was read, a later one says which. */
+    const sourcesOf =
+      (cursors: IssueListCursors | undefined) =>
+      <Item>({
+        sources,
+        failure,
+      }: {
+        readonly sources: ReadonlyArray<ForgeSource<Item>>;
+        readonly failure: WorkflowForgeError | undefined;
+      }) =>
+        failure === undefined ||
+        cursors !== undefined ||
+        sources.some((source) => source.state === "read")
+          ? Effect.succeed(sources)
+          : Effect.fail(failure);
 
     const servicesOf = Effect.fn("WorkflowForge.issues.servicesOf")(function* (project: string) {
       const projectId = yield* projectIdOf(project);
@@ -763,8 +860,12 @@ export const layer = Layer.effect(
 
     return WorkflowForge.of({
       issues: {
-        list: (query) => Effect.map(listIssuePage(query), (page) => page.entries),
-        listPage: listIssuePage,
+        list: (query) =>
+          readIssues(query).pipe(
+            Effect.flatMap(strictPage),
+            Effect.map((page) => page.entries),
+          ),
+        sourcePage: (query) => Effect.flatMap(readIssues(query), sourcesOf(query.cursors)),
         stateNames: Effect.fn("WorkflowForge.issues.stateNames")(function* (project) {
           const failed = (cause: IssueError) =>
             forgeFailure("Could not read the tracker's states", cause);
@@ -940,8 +1041,13 @@ export const layer = Layer.effect(
         }),
       },
       pullRequests: {
-        list: (query) => Effect.map(listPullRequestPage(query), (page) => page.entries),
-        listPage: listPullRequestPage,
+        list: (query) =>
+          readPullRequests(query).pipe(
+            Effect.flatMap(strictPage),
+            Effect.map((page) => page.entries),
+          ),
+        listPage: (query) => Effect.flatMap(readPullRequests(query), strictPage),
+        sourcePage: (query) => Effect.flatMap(readPullRequests(query), sourcesOf(undefined)),
         notListingByCreation: Effect.fn("WorkflowForge.pullRequests.notListingByCreation")(
           function* (project) {
             const result = yield* pullRequests

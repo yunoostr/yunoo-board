@@ -905,20 +905,23 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       const body = resolve(each.body, results);
       // Newer than the intent's last issue, with its title, filed by the account that sent it.
       const look = Effect.fnUntraced(function* (intent: Intent, writer: string | null) {
-        const { entries: listed, unanswered = [] } = yield* forge.issues.listPage({
+        const sources = yield* forge.issues.sourcePage({
           project,
           state: "all",
           sort: "created",
           limit: ISSUES_LOOKED_AT,
         });
-        const silent = unanswered[0];
+        const silent = sources.find((source) => source.state === "down");
         if (silent !== undefined) {
           return yield* new WorkflowForgeError({
             reason: "The project's issues could not all be listed.",
             trouble: "unavailable",
-            service: silent,
+            service: silent.name,
           });
         }
+        const listed = sources
+          .flatMap((source) => source.entries)
+          .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt));
         // Newest first: what came after the one it noted, or, once that one is gone, after its date.
         const at = listed.findIndex((issue) => issue.url === intent.after);
         const afterAt = intent.afterAt;

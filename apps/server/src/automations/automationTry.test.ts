@@ -30,7 +30,7 @@ import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 const READS = {
   issues: [
     "list",
-    "listPage",
+    "sourcePage",
     "listsByCreation",
     "stateNames",
     "labelNames",
@@ -39,7 +39,7 @@ const READS = {
     "read",
     "owns",
   ],
-  pullRequests: ["list", "listPage", "notListingByCreation", "read", "comments"],
+  pullRequests: ["list", "listPage", "sourcePage", "notListingByCreation", "read", "comments"],
 };
 const WRITES = {
   issues: ["comment", "setState", "update", "create"],

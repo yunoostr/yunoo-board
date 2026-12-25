@@ -86,6 +86,8 @@ export interface TrackerIssuePage {
   readonly items: ReadonlyArray<TrackerIssueSummary>;
   /** Where the next slice starts, or null once the tracker has nothing more. Opaque. */
   readonly nextCursor: string | null;
+  /** How far the tracker's clock is ahead of this computer's, in milliseconds, where it says. */
+  readonly clockAhead?: number;
 }
 
 export interface TrackerIssueDetail extends TrackerIssueSummary {

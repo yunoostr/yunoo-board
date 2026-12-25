@@ -54,9 +54,9 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
-import { isCursorOf } from "../issue/IssueService.ts";
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
 import {
+  type ForgeSource,
   Issue,
   type PullRequest,
   WorkflowForge,
@@ -185,6 +185,8 @@ type EventCode =
   /** `project` could not be read yet. */
   | "notWatchedYet"
   | "unavailable"
+  /** `name` answers again, or `project` as a whole can be read again. */
+  | "answersAgain"
   | "disconnected"
   | "missingTool"
   | "waiting"
@@ -331,6 +333,40 @@ const MADE_KEPT = Duration.days(30);
 const RETRY_AT_MOST = Duration.minutes(30);
 /** The owner connects the account again at any time, and is told it is lost until a read works. */
 const LOST_ACCOUNT_RETRY_AT_MOST = Duration.minutes(5);
+/** How late the clock of a service that does not give its time is taken to be, at most. */
+const CLOCK_LATE_AT_MOST_MS = 60_000;
+/**
+ * A source is forgotten once this many reads in a row found the project without it: about an hour
+ * of reads. Reads and not time, so an hour asleep or without an answer never forgets one.
+ */
+const ABSENT_READS_KEPT = 60;
+
+/** Where a source that has not answered yet starts: at `since`, told in its service's time. */
+const startingAt = (
+  since: string,
+  clockAhead: number | undefined,
+): AutomationInbox.WatchMarker => ({
+  at: DateTime.formatIso(
+    DateTime.makeUnsafe(Date.parse(since) + (clockAhead ?? -CLOCK_LATE_AT_MOST_MS)),
+  ),
+  ids: [],
+});
+
+/**
+ * Where a source starts, in its service's time; undefined for one never seen, which starts after
+ * all it has.
+ */
+const startOf = (
+  watch: AutomationInbox.Watch | undefined,
+  source: Pick<SourceRead, "key" | "clockAhead">,
+): AutomationInbox.WatchMarker | undefined => {
+  const mark = watch?.sources.get(source.key);
+  if (mark !== undefined) {
+    return mark.placed ? mark.marker : startingAt(mark.marker.at, source.clockAhead);
+  }
+  if (watch === undefined || watch.settled) return undefined;
+  return watch.since === null ? watch.start.marker : startingAt(watch.since, source.clockAhead);
+};
 
 const isValidTimeZone = (zone: string) => Option.isSome(DateTime.zoneMakeNamed(zone));
 
@@ -428,7 +464,21 @@ interface Watched {
   /** The tracker or host, once a read said which. */
   readonly service?: string;
   readonly versions: Array<Automations.RunnableVersion>;
+  /** Those with no room for a start: they start nothing, and only see what stops matching. */
+  readonly full: Array<Automations.RunnableVersion>;
 }
+
+type Item = Issue | PullRequest;
+
+/** What one read has of a source. */
+interface SourceRead extends Pick<ForgeSource<Item>, "key" | "name" | "clockAhead"> {
+  /** "half": its first pages came, and not the ones after. */
+  state: ForgeSource<Item>["state"] | "half";
+  readonly items: Array<Item>;
+  /** False when some older ones that count were not read, and never will be. */
+  complete: boolean;
+}
+const isAnswered = (read: SourceRead) => read.state === "read" || read.state === "half";
 
 const storageFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
@@ -448,6 +498,16 @@ const decodeKnown = Schema.decodeUnknownEffect(
     }),
   ),
 );
+/** What says that something watched does not answer, or does again. */
+const OUTAGE_CODES: ReadonlySet<string> = new Set<EventCode>([
+  "unavailable",
+  "disconnected",
+  "missingTool",
+  "waiting",
+  "answersAgain",
+]);
+const isOutage = (about: AutomationEventAbout | null) =>
+  about !== null && OUTAGE_CODES.has(about.code);
 const EventRow = Schema.Struct({
   kind: Schema.String,
   reason: Schema.String,
@@ -634,7 +694,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /** One row for a streak of the same start not happening, and only the latest rows kept. */
   const noted = Effect.fn("AutomationRuns.noted")(function* (
     id: AutomationId,
-    kind: "skipped" | "missed" | "queueFull" | "cancelled" | "failed",
+    kind: "skipped" | "missed" | "queueFull" | "cancelled" | "failed" | "recovered",
     said: string,
     why: EventAbout,
   ) {
@@ -645,12 +705,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const encoded = yield* encodeAbout(about);
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        const [last] = yield* sql`
+        const latest = yield* sql`
           SELECT event_id AS "id", kind, reason, about_json AS "about" FROM automation_events
           WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)}
-          ORDER BY event_id DESC LIMIT 1
+          ORDER BY event_id DESC LIMIT ${isOutage(about) ? EVENTS_KEPT : 1}
         `.pipe(Effect.flatMap(decodeKnown));
-        if (last !== undefined && last.kind === kind && last.reason === reason) {
+        // A service that comes and goes counts up its two lines, and pushes no other out.
+        const other = latest.findIndex((event) => !isOutage(event.about));
+        const last = latest
+          .slice(0, isOutage(about) && other !== -1 ? other : latest.length)
+          .find((event) => event.kind === kind && event.reason === reason);
+        if (last !== undefined) {
           // A streak of several items is about none of them.
           const { item: _one, ...several } = about;
           const kept = sameItem(last.about?.item, about.item)
@@ -916,7 +981,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         lockOf(input.id).withPermits(1),
       );
     }
-    const reading = (yield* inbox.marker(input.id)) !== undefined;
+    const reading = (yield* inbox.watch(input.id)) !== undefined;
     const automation = yield* automations.setEnabled(input);
     // Read at once, so what comes in from now on starts it. One that read on while it was paused
     // starts what it kept first, which came before.
@@ -1320,69 +1385,65 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /**
-   * What a project has from `oldest` on, newest first, page after page; one page when nothing says
-   * where to stop, and almost always one page anyway. Each service has its own pages, so each is
-   * read until it reaches `oldest`: one that did says nothing of the others. Past the last page it
-   * reads, what is older is not looked at, and `complete` says so.
+   * What each source of a project has from `oldestIn` on, newest first, page after page; one page
+   * when nothing says where to stop, and almost always one page anyway. Each is read until it
+   * reaches its own start. Past the last page read, what is older is not looked at, and `complete`
+   * says so.
    */
   const readSince = Effect.fn("AutomationRuns.readSince")(function* (
     watched: Watched,
-    oldest: string | undefined,
+    oldestIn: (source: ForgeSource<Item>) => string | undefined,
   ) {
-    const items: Array<Issue | PullRequest> = [];
-    const down = new Set<string>();
+    const reads = new Map<string, SourceRead>();
     const dated = watched.kind === "changes" ? updatedAt : createdAt;
-    let complete = true;
     let cursors: Readonly<Record<string, string>> | undefined;
-    for (let page = 0; page < PAGES_AT_MOST; page++) {
-      const query = {
-        project: watched.project,
-        state: "all",
-        limit: PAGE_SIZE,
-        ...(cursors === undefined ? {} : { cursors }),
-      } as const;
-      const read =
+    for (let page = 1; page <= PAGES_AT_MOST; page++) {
+      const query = { project: watched.project, state: "all", limit: PAGE_SIZE } as const;
+      const sources: ReadonlyArray<ForgeSource<Item>> =
         watched.kind === "pullRequests"
-          ? yield* forge.pullRequests.listPage({ ...query, sort: "created" })
-          : yield* forge.issues.listPage({
+          ? yield* forge.pullRequests.sourcePage({ ...query, sort: "created" })
+          : yield* forge.issues.sourcePage({
               ...query,
               sort: watched.kind === "changes" ? "updated" : "created",
+              ...(cursors === undefined ? {} : { cursors }),
             });
-      items.push(...read.entries);
-      const unanswered = ("unanswered" in read ? read.unanswered : undefined) ?? [];
-      for (const service of unanswered) down.add(service);
-      if (oldest === undefined) return { items, complete, down: [...down] };
-      const sources = new Map<string, Array<Issue | PullRequest>>();
-      for (const item of read.entries) {
-        const source = `${item.host} ${"key" in item ? item.scope : item.repository}`.toLowerCase();
-        sources.set(source, [...(sources.get(source) ?? []), item]);
-      }
-      const left = new Map(Object.entries(read.cursors ?? {}));
-      for (const entries of sources.values()) {
-        const carriesOn = [...left.keys()].filter((key) =>
-          entries.some((item) => "key" in item && isCursorOf(key, item)),
-        );
-        if (entries.some((item) => dated(item) < oldest)) {
-          for (const key of carriesOn) left.delete(key);
-        } else if (carriesOn.length === 0 && entries.length >= PAGE_SIZE) {
-          // A host that gives one page by creation hands no cursor on: a full page of new items
-          // may have more behind it.
-          complete = false;
+      const next: Record<string, string> = {};
+      for (const source of sources) {
+        const read: SourceRead = reads.get(source.key) ?? {
+          key: source.key,
+          name: source.name,
+          state: source.state,
+          items: [],
+          complete: true,
+          ...(source.clockAhead === undefined ? {} : { clockAhead: source.clockAhead }),
+        };
+        if (reads.has(source.key) && source.state !== "read") read.state = "half";
+        reads.set(source.key, read);
+        if (source.state !== "read") continue;
+        read.items.push(...source.entries);
+        const oldest = oldestIn(source);
+        if (oldest === undefined || source.entries.some((item) => dated(item) < oldest)) continue;
+        const further = Object.entries(source.cursors ?? {});
+        if (further.length === 0) {
+          // By creation a repository gives one page: full of new pull requests, it may hide more.
+          if (watched.kind === "pullRequests" && source.entries.length >= PAGE_SIZE) {
+            read.complete = false;
+          }
+        } else if (
+          page === PAGES_AT_MOST ||
+          further.some(([key, cursor]) => cursors?.[key] === cursor)
+        ) {
+          read.complete = false;
+        } else {
+          Object.assign(next, Object.fromEntries(further));
         }
       }
-      for (const [key, cursor] of left) {
-        // Handed back as it was sent: that service failed on it, and is asked again next time.
-        if (cursors?.[key] !== cursor) continue;
-        left.delete(key);
-        if (unanswered.length === 0) complete = false;
-      }
-      if (left.size === 0) return { items, complete, down: [...down] };
-      cursors = Object.fromEntries(left);
+      if (Object.keys(next).length === 0) break;
+      cursors = next;
     }
-    return { items, complete: false, down: [...down] };
+    return [...reads.values()];
   });
 
-  /** The account a missing state stands for: one automation's own, never a service's. */
   /** The failure of a trigger whose state or label is gone: its own, not its account's. */
 
   type ChangeTrigger = Extract<AutomationGraph["trigger"], { readonly type: "issueChanged" }>;
@@ -1393,10 +1454,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       ? trigger.change
       : null;
 
-  /** Whether an issue already is what the trigger waits for; checked here, whatever was asked. */
-  const matchesTarget = (trigger: ChangeTrigger, issue: Issue, names: boolean) => {
+  /** Whether an issue has the state, label or assignee the trigger names. */
+  const carriesTarget = (trigger: ChangeTrigger, issue: Issue, names: boolean) => {
     const to = trigger.to ?? "";
-    if (trigger.team !== undefined && trigger.team !== issue.scope) return false;
     switch (trigger.change) {
       case "state":
         return (
@@ -1419,26 +1479,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
   };
 
+  /** Whether an issue already is what the trigger waits for; checked here, whatever was asked. */
+  const matchesTarget = (trigger: ChangeTrigger, issue: Issue, names: boolean) =>
+    (trigger.team === undefined || trigger.team === issue.scope) &&
+    carriesTarget(trigger, issue, names);
+
   /** The tracker's date an item counts from: its creation, or its last change. */
-  type Dated = (item: Issue | PullRequest) => string;
+  type Dated = (item: Item) => string;
   const createdAt: Dated = (item) => item.createdAt;
   const updatedAt: Dated = (item) => item.updatedAt;
 
-  /**
-   * The lowest a watch's start goes: the moment it is turned on.
-   * ponytail: five minutes below, for a tracker clock behind; a floor per service closes it.
-   */
-  const startFloor = DateTime.now.pipe(
-    Effect.map((now) => DateTime.formatIso(DateTime.subtractDuration(now, Duration.minutes(5)))),
-  );
-
   /** Where a first read leaves an automation: after everything there. */
-  const markerOf = (
-    items: ReadonlyArray<Issue | PullRequest>,
-    dated: Dated,
-  ): AutomationInbox.WatchMarker => {
+  const markerOf = (items: ReadonlyArray<Item>, dated: Dated): AutomationInbox.WatchMarker => {
     const at = items.map(dated).toSorted().at(-1) ?? "";
     return { at, ids: items.filter((item) => dated(item) === at).map((item) => item.url) };
+  };
+
+  /**
+   * Where a source read for the first time starts: after all it has, and not before now where it
+   * says its time, so an old item moved in later starts nothing.
+   */
+  const firstMarker = (read: SourceRead, dated: Dated, readAt: string) => {
+    const last = markerOf(read.items, dated);
+    if (read.clockAhead === undefined) return last;
+    const now = startingAt(readAt, read.clockAhead);
+    return last.at >= now.at ? last : now;
   };
 
   const isSameMarker = (left: AutomationInbox.WatchMarker, right: AutomationInbox.WatchMarker) =>
@@ -1446,73 +1511,228 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     left.ids.length === right.ids.length &&
     left.ids.every((id, index) => id === right.ids[index]);
 
-  /** What came after a marker, oldest first. */
-  const after = <A extends Issue | PullRequest>(
-    items: ReadonlyArray<A>,
-    marker: AutomationInbox.WatchMarker,
-    dated: Dated,
-  ) =>
-    items
-      .filter(
-        (item) =>
-          dated(item) > marker.at || (dated(item) === marker.at && !marker.ids.includes(item.url)),
-      )
-      .toSorted((left, right) => dated(left).localeCompare(dated(right)));
+  /** An item as it was looked at while its later pages did not come: changed since, it is another. */
+  const lookedAt = (item: Item, dated: Dated) => `${item.url}@${dated(item)}`;
+  const isLookedAt = (mark: AutomationInbox.SourceMark, item: Item, dated: Dated) =>
+    // A mark from before each source had its own holds both kinds together.
+    mark.looked.includes(lookedAt(item, dated)) || mark.marker.ids.includes(lookedAt(item, dated));
 
-  /** An item as it was looked at while a service was down: changed since, it is another. */
-  const lookedAt = (item: Issue | PullRequest, dated: Dated) => `${item.url}@${dated(item)}`;
+  /** An item read, with its source and the mark the read began from there. */
+  interface Came {
+    readonly item: Item;
+    readonly source: string;
+    readonly mark: AutomationInbox.SourceMark;
+  }
+
+  /** What came after the marks, from every source, oldest first. */
+  const cameAfter = (
+    marks: AutomationInbox.Watch["sources"],
+    reads: ReadonlyArray<SourceRead>,
+    dated: Dated,
+  ): ReadonlyArray<Came> =>
+    reads
+      .flatMap((read) => {
+        const mark = marks.get(read.key);
+        if (mark === undefined || !mark.placed || !isAnswered(read)) return [];
+        const { at, ids } = mark.marker;
+        return read.items
+          .filter((item) => dated(item) > at || (dated(item) === at && !ids.includes(item.url)))
+          .map((item) => ({ item, source: read.key, mark }));
+      })
+      .toSorted((left, right) => dated(left.item).localeCompare(dated(right.item)));
 
   /**
-   * Moves a marker past what came after it. While a service is down it stays where it is, so what
-   * that service holds still comes after it, and keeps what was looked at, so none is twice.
+   * Moves each source's mark past what of it was looked at. One read in part stays where it is, so
+   * what its other pages hold still comes after it, and keeps what was looked at, so none is twice.
+   * `stopped`: the read ended before all that came was looked at.
    */
-  const moveMarker = Effect.fn("AutomationRuns.moveMarker")(function* (
+  const moveMarks = Effect.fn("AutomationRuns.moveMarks")(function* (
     { id, version }: Automations.RunnableVersion,
-    marker: AutomationInbox.WatchMarker,
-    came: ReadonlyArray<Issue | PullRequest>,
+    marks: AutomationInbox.Watch["sources"],
+    reads: ReadonlyArray<SourceRead>,
+    seen: ReadonlyArray<Came>,
     dated: Dated,
-    down: ReadonlyArray<string>,
+    readAt: string,
+    stopped: boolean,
   ) {
-    const last = markerOf(came, dated);
-    const next =
-      down.length > 0
-        ? {
-            at: marker.at,
-            ids: [...new Set([...marker.ids, ...came.map((item) => lookedAt(item, dated))])],
-          }
-        : last.at > marker.at
-          ? last
-          : { at: marker.at, ids: [...new Set([...marker.ids, ...last.ids])] };
-    if (next.at !== marker.at || next.ids.length !== marker.ids.length) {
-      yield* inbox.setMarker(id, next, version, marker);
+    for (const read of reads) {
+      const mark = marks.get(read.key);
+      if (mark === undefined || !mark.placed || !isAnswered(read)) continue;
+      const { marker } = mark;
+      const items = seen.flatMap((each) => (each.source === read.key ? [each.item] : []));
+      const last = markerOf(items, dated);
+      const oldestRead = read.items.map(dated).toSorted()[0] ?? "";
+      const next =
+        read.state === "half"
+          ? {
+              marker,
+              // Those this read did not reach again, and those it had.
+              looked: [
+                ...new Set([
+                  ...mark.looked.filter(
+                    (known) => stopped || known.slice(known.lastIndexOf("@") + 1) < oldestRead,
+                  ),
+                  ...items.map((item) => lookedAt(item, dated)),
+                ]),
+              ],
+            }
+          : {
+              marker:
+                last.at > marker.at
+                  ? last
+                  : { at: marker.at, ids: [...new Set([...marker.ids, ...last.ids])] },
+              looked: stopped ? mark.looked : [],
+            };
+      if (
+        !isSameMarker(next.marker, marker) ||
+        next.looked.length !== mark.looked.length ||
+        next.looked.some((known, index) => known !== mark.looked[index])
+      ) {
+        yield* inbox.moveSource(id, version, read.key, mark, next);
+      }
+    }
+    if (stopped) return;
+    yield* inbox.sourcesRead(
+      id,
+      reads.flatMap((read) => (read.state === "read" && marks.has(read.key) ? [read.key] : [])),
+      readAt,
+    );
+    const isRead = (source: string) =>
+      reads.some((read) => read.key === source && read.state === "read");
+    if ([...marks.keys()].every(isRead)) {
+      yield* inbox.readUpTo(id, version, startingAt(readAt, undefined).at);
     }
   });
 
-  /** The services each automation was told are down, so each outage is said once. */
-  const toldDown = new Set<string>();
-  const notedDown = Effect.fn("AutomationRuns.notedDown")(function* (
-    watched: Watched,
-    down: ReadonlyArray<string>,
+  /** Those that could not be read when turned on, and have been now for the first time. */
+  const readAtLast = new Set<AutomationId>();
+
+  /**
+   * Stores where the sources that have no start yet begin, before anything starts on them: after
+   * all a new one has, at the moment it was turned on for one silent then, and for a watch from
+   * before at the mark they shared. The marks to go by; null when it no longer watches this.
+   * `matchingIn` says, for changed issues, which already match in the sources that start now.
+   */
+  const placed = Effect.fn("AutomationRuns.placed")(function* <E = never>(
+    { id, version }: Automations.RunnableVersion,
+    watch: AutomationInbox.Watch | undefined,
+    reads: ReadonlyArray<SourceRead>,
+    dated: Dated,
+    readAt: string,
+    matchingIn?: (
+      starts: ReadonlyMap<string, AutomationInbox.WatchMarker>,
+    ) => Effect.Effect<
+      ReadonlyMap<string, { readonly urls: ReadonlyArray<string>; readonly complete: boolean }>,
+      E
+    >,
   ) {
-    for (const version of watched.versions) {
-      for (const key of toldDown) {
-        if (key.startsWith(`${version.id}:`) && !down.includes(key.slice(version.id.length + 1))) {
-          toldDown.delete(key);
-        }
-      }
-      for (const service of down) {
-        const key = `${version.id}:${service}`;
-        if (toldDown.has(key)) continue;
-        yield* noted(
-          version.id,
-          "missed",
-          `${service} does not answer for ${watched.project}: what it holds starts once it is back.`,
-          { code: "unavailable", project: watched.project, name: service },
-        );
-        toldDown.add(key);
+    const shared = watch !== undefined && !watch.settled && watch.since === null;
+    // Its project names no source for now: the mark they shared waits for them.
+    if (shared && reads.length === 0) return watch.sources;
+    const starts = new Map<string, AutomationInbox.SourceMark>();
+    const beginning = new Map<string, AutomationInbox.WatchMarker>();
+    const known = { downSince: null, absentReads: 0, looked: [] } as const;
+    for (const read of reads) {
+      const mark = watch?.sources.get(read.key);
+      if (mark?.placed === true || read.state === "unconnected") continue;
+      if (shared) {
+        starts.set(read.key, { ...known, ...watch.start, placed: true });
+      } else if (isAnswered(read)) {
+        const marker = startOf(watch, read) ?? firstMarker(read, dated, readAt);
+        beginning.set(read.key, marker);
+        starts.set(read.key, {
+          ...known,
+          downSince: mark?.downSince ?? null,
+          marker,
+          placed: true,
+          complete: true,
+          knownAt: marker.at,
+        });
+      } else if (mark === undefined) {
+        const since = watch === undefined || watch.settled ? readAt : (watch.since ?? readAt);
+        starts.set(read.key, {
+          ...known,
+          marker: { at: since, ids: [] },
+          placed: false,
+          complete: false,
+          knownAt: since,
+        });
       }
     }
+    if (watch?.settled === true && starts.size === 0) return watch.sources;
+    const matching: Array<{ readonly source: string; readonly url: string }> = [];
+    if (matchingIn !== undefined && beginning.size > 0) {
+      const found = yield* matchingIn(beginning);
+      for (const source of beginning.keys()) {
+        const start = starts.get(source);
+        const there = found.get(source);
+        if (start === undefined) continue;
+        starts.set(source, { ...start, complete: there?.complete ?? false });
+        for (const url of there?.urls ?? []) matching.push({ source, url });
+      }
+    }
+    if (!(yield* inbox.placeSources(id, version, watch, readAt, starts, matching))) return null;
+    if (watch?.settled === false && watch.since !== null) readAtLast.add(id);
+    return new Map([...(watch?.sources ?? []), ...starts]);
   });
+
+  /**
+   * Says once in its history that a source no longer answers, then once that it does again, and
+   * notes the ones the project no longer has. Sources of one name, such as the repositories of one
+   * tracker, are told together.
+   */
+  const notedSources = Effect.fn("AutomationRuns.notedSources")(function* (
+    { id }: Automations.RunnableVersion,
+    project: string,
+    marks: AutomationInbox.Watch["sources"],
+    reads: ReadonlyArray<SourceRead>,
+    at: string,
+  ) {
+    for (const [source, { absentReads }] of marks) {
+      if (reads.some((read) => read.key === source)) {
+        if (absentReads > 0) yield* inbox.noteSource(id, source, { absentReads: 0 });
+      } else if (absentReads < ABSENT_READS_KEPT) {
+        yield* inbox.noteSource(id, source, { absentReads: absentReads + 1 });
+      } else {
+        yield* inbox.forgetSource(id, source);
+      }
+    }
+    const watchedOnes = reads.flatMap(({ key, name, state }) => {
+      const mark = marks.get(key);
+      return mark === undefined
+        ? []
+        : [{ key, name, isDown: state !== "read", isTold: mark.downSince !== null }];
+    });
+    for (const name of new Set(watchedOnes.map((each) => each.name))) {
+      const these = watchedOnes.filter((each) => each.name === name);
+      const lost = these.filter((each) => each.isDown && !each.isTold);
+      const back = these.filter((each) => !each.isDown && each.isTold);
+      if (lost.length > 0 && !these.some((each) => each.isTold)) {
+        yield* noted(
+          id,
+          "missed",
+          `${name} does not answer for ${project}: what it holds starts once it is back.`,
+          { code: "unavailable", project, name },
+        );
+      }
+      if (back.length > 0 && !these.some((each) => each.isDown)) {
+        yield* noted(
+          id,
+          "recovered",
+          `${name} answers again for ${project}: what it held starts now.`,
+          { code: "answersAgain", project, name },
+        );
+      }
+      for (const { key } of lost) yield* inbox.noteSource(id, key, { downSince: at });
+      for (const { key } of back) yield* inbox.noteSource(id, key, { downSince: null });
+    }
+  });
+
+  /** How many items the sources that could not be read far enough gave. */
+  const countRead = (marks: AutomationInbox.Watch["sources"], reads: ReadonlyArray<SourceRead>) =>
+    reads
+      .filter((read) => !read.complete && marks.has(read.key))
+      .reduce((count, read) => count + read.items.length, 0);
 
   /** Says in its history that a read did not cover everything. */
   const notedIncomplete = (id: AutomationId, watched: Watched, count: number) =>
@@ -1529,19 +1749,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const waitsForRoom = new Set<AutomationId>();
 
   /**
-   * Starts a run on an item read from `marker`: "failed" when it could not, so it is tried again,
+   * Starts a run on an item of a read: "failed" when it could not, so it is tried again,
    * and "stop" when it has no room to start or keep it, so it is read again later. Nor does it
-   * start once the marker is another: turned on again meanwhile, it starts from that one.
+   * start once its source's mark is another: turned on again meanwhile, it starts from that one.
    */
   const startOn = Effect.fn("AutomationRuns.startOn")(
-    function* (
-      version: Automations.RunnableVersion,
-      marker: AutomationInbox.WatchMarker,
-      item: Issue | PullRequest,
-      key: string,
-    ) {
-      const now = yield* inbox.marker(version.id);
-      if (now === undefined || !isSameMarker(now, marker)) return "stop";
+    function* (version: Automations.RunnableVersion, { item, source, mark }: Came, key: string) {
+      const now = (yield* inbox.watch(version.id))?.sources.get(source);
+      if (now === undefined || !isSameMarker(now.marker, mark.marker)) return "stop";
       const trigger = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
       const outcome = yield* fireNow(version, trigger, key);
       if (outcome === "queueFull") waitsForRoom.add(version.id);
@@ -1566,13 +1781,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
    * All under its lock: nothing is left to try again once a person dropped what waits.
    */
   const tryStart = Effect.fn("AutomationRuns.tryStart")(
-    function* (
-      version: Automations.RunnableVersion,
-      marker: AutomationInbox.WatchMarker,
-      item: Issue | PullRequest,
-      key: string,
-    ) {
-      const outcome = yield* startOn(version, marker, item, key);
+    function* (version: Automations.RunnableVersion, came: Came, key: string) {
+      const { item } = came;
+      const outcome = yield* startOn(version, came, key);
       if (outcome !== "failed") return outcome === "done";
       const trigger = yield* encodeFired(
         Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
@@ -1743,18 +1954,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /** The automations already told that their label cannot be checked. */
   const toldUnchecked = new Set<AutomationId>();
 
-  /** For new issues or pull requests: what was created after each automation's marker. */
+  /** For new issues or pull requests: what was created after each automation's marks. */
   const lookAtNew = Effect.fn("AutomationRuns.lookAtNew")(function* (watched: Watched) {
-    const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
-    for (const version of watched.versions) {
-      markers.set(version.id, yield* inbox.marker(version.id));
-    }
-    const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
-    const { items, complete, down } = yield* readSince(
+    const readAt = yield* nowIso;
+    const watches = new Map<AutomationId, AutomationInbox.Watch | undefined>();
+    for (const { id } of watched.versions) watches.set(id, yield* inbox.watch(id));
+    const reads = yield* readSince(
       watched,
-      known.map((marker) => marker.at).toSorted()[0],
+      (source) =>
+        [...watches.values()].flatMap((watch) => startOf(watch, source)?.at ?? []).toSorted()[0],
     );
-    yield* notedDown(watched, down);
+    const items = reads
+      .flatMap((read) => read.items)
+      .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt));
     // What a run created, or is creating and has not claimed yet, starts nothing.
     const created =
       watched.kind === "issues"
@@ -1764,26 +1976,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           )
         : new Set<string>();
     for (const version of watched.versions) {
-      const marker = markers.get(version.id);
       const trigger = version.graph.trigger;
-      // The first read is where it starts from, never below the moment it is turned on: a service
-      // silent then holds items from before too.
-      if (marker === undefined) {
-        const first = markerOf(items, createdAt);
-        const floor = yield* startFloor;
-        yield* inbox.setMarker(
-          version.id,
-          first.at >= floor ? first : { at: floor, ids: [] },
-          version.version,
-          marker,
-        );
-        continue;
-      }
-      if (!complete) yield* notedIncomplete(version.id, watched, items.length);
-      const came = after(items, marker, createdAt);
-      let read = came;
-      for (const [index, item] of came.entries()) {
-        if (marker.ids.includes(lookedAt(item, createdAt))) continue;
+      const marks = yield* placed(version, watches.get(version.id), reads, createdAt, readAt);
+      if (marks === null) continue;
+      yield* notedSources(version, watched.project, marks, reads, readAt);
+      const missed = countRead(marks, reads);
+      if (missed > 0) yield* notedIncomplete(version.id, watched, missed);
+      const came = cameAfter(marks, reads, createdAt);
+      let seen = came;
+      for (const [index, each] of came.entries()) {
+        const { item, mark } = each;
+        if (isLookedAt(mark, item, createdAt)) continue;
         const fired = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
         if (trigger !== null && filterMismatch(trigger, fired) === null) {
           if (created.has(item.url)) {
@@ -1793,22 +1996,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               `An automation created ${item.url}: it starts none.`,
               { code: "ownItem", ...itemIn(fired) },
             );
-          } else if (
-            !(yield* tryStart(version, marker, item, `opened:${version.id}:${item.url}`))
-          ) {
-            read = came.slice(0, index);
+          } else if (!(yield* tryStart(version, each, `opened:${version.id}:${item.url}`))) {
+            seen = came.slice(0, index);
             break;
           }
         }
       }
-      yield* moveMarker(version, marker, read, createdAt, down);
+      yield* moveMarks(version, marks, reads, seen, createdAt, readAt, seen.length < came.length);
     }
   });
 
   /**
-   * The issues that already are what a change trigger waits for, as the tracker narrows them and
-   * checked here one by one. Whole unless more than ten pages came, or the tracker cannot narrow
-   * to that state.
+   * The issues that already are what a change trigger waits for, source by source, as the tracker
+   * narrows them and checked here one by one. Whole unless more than ten pages came, the source
+   * did not answer, or the tracker cannot narrow to that state.
    */
   const startingSet = Effect.fn("AutomationRuns.startingSet")(function* (
     project: string,
@@ -1826,12 +2027,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             : to.toLowerCase() === "open" || to.toLowerCase() === "closed"
               ? { state: to.toLowerCase() === "open" ? ("open" as const) : ("closed" as const) }
               : null;
-    if (narrowed === null) return { urls: [], complete: false };
-    const urls: Array<string> = [];
-    let silent = false;
+    const found = new Map<string, { readonly issues: Array<Issue>; complete: boolean }>();
+    if (narrowed === null) return found;
     let cursors: Readonly<Record<string, string>> | undefined;
-    for (let page = 0; page < PAGES_AT_MOST; page++) {
-      const read = yield* forge.issues.listPage({
+    for (let page = 1; page <= PAGES_AT_MOST; page++) {
+      const sources = yield* forge.issues.sourcePage({
         project,
         state: "all",
         limit: PAGE_SIZE,
@@ -1839,54 +2039,69 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         ...narrowed,
         ...(cursors === undefined ? {} : { cursors }),
       });
-      // A tracker that ignored the filter must not have every issue taken as matching.
-      urls.push(
-        ...read.entries
-          .filter((issue) => matchesTarget(trigger, issue, names))
-          .map((issue) => issue.url),
-      );
-      // A service silent now holds issues in the state too: what it has, once it answers, is
-      // older than the start and starts nothing.
-      silent ||= (read.unanswered ?? []).length > 0;
-      if (read.cursors === undefined) return { urls, complete: !silent };
-      cursors = read.cursors;
+      const next: Record<string, string> = {};
+      for (const source of sources) {
+        const there = found.get(source.key) ?? { issues: [], complete: true };
+        found.set(source.key, there);
+        // A tracker that ignored the filter must not have every issue taken as matching.
+        there.issues.push(
+          ...source.entries.filter((issue) => matchesTarget(trigger, issue, names)),
+        );
+        if (source.state !== "read" || (source.cursors !== undefined && page === PAGES_AT_MOST)) {
+          there.complete = false;
+        } else {
+          Object.assign(next, source.cursors);
+        }
+      }
+      if (Object.keys(next).length === 0) break;
+      cursors = next;
     }
-    return { urls, complete: false };
+    return found;
   });
 
   /** When each automation last saw every changed issue: none since this server started. */
-  const sawAll = new Map<AutomationId, { readonly version: number; readonly at: number }>();
+  const sawAll = new Map<AutomationId, { readonly version: number; readonly at: string }>();
+  /** When what a full automation watches was last read for what stopped matching. */
+  const fullSeen = new Map<AutomationId, string>();
 
   /**
    * For changed issues: the automation knows which issues already match what it waits for. One
    * that comes to match and was not among them is a change, unless an automation made it.
    */
   const lookAtChanges = Effect.fn("AutomationRuns.lookAtChanges")(function* (watched: Watched) {
-    const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
-    for (const version of watched.versions) {
-      markers.set(version.id, yield* inbox.marker(version.id));
+    const readAt = yield* nowIso;
+    const watches = new Map<AutomationId, AutomationInbox.Watch | undefined>();
+    for (const { id } of [...watched.versions, ...watched.full]) {
+      watches.set(id, yield* inbox.watch(id));
     }
-    const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
-    const readAt = DateTime.toEpochMillis(yield* DateTime.now);
-    const { items, complete, down } = yield* readSince(
-      watched,
-      known.map((marker) => marker.at).toSorted()[0],
-    );
-    yield* notedDown(watched, down);
-    const issues = items.flatMap((item) => ("key" in item ? [item] : []));
+    const reads = yield* readSince(watched, (source) => {
+      const starts = watched.versions.flatMap(
+        ({ id }) => startOf(watches.get(id), source)?.at ?? [],
+      );
+      // A full one already saw what came before its last read, however far back its mark waits.
+      const seen = watched.full.flatMap(({ id }) => {
+        const mark = startOf(watches.get(id), source)?.at;
+        const since = fullSeen.get(id);
+        if (mark === undefined || since === undefined) return mark ?? [];
+        const last = startingAt(since, source.clockAhead).at;
+        return last > mark ? last : mark;
+      });
+      return [...starts, ...seen].toSorted()[0];
+    });
+    const issues = reads
+      .flatMap((read) => read.items)
+      .flatMap((item) => ("key" in item ? [item] : []))
+      .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
     const created = yield* inbox.createdAmong(
       watched.project,
       issues.map((item) => ({ url: item.url, title: item.title, createdAt: item.createdAt })),
     );
     const traces = yield* inbox.changesAmong(issues.map((item) => item.url));
-    const stateTriggers = watched.versions.some(
-      (version) =>
-        version.graph.trigger?.type === "issueChanged" && version.graph.trigger.change === "state",
+    const triggers = [...watched.versions, ...watched.full].flatMap(({ graph }) =>
+      graph.trigger?.type === "issueChanged" ? [graph.trigger.change] : [],
     );
-    const labelTriggers = watched.versions.some(
-      (version) =>
-        version.graph.trigger?.type === "issueChanged" && version.graph.trigger.change === "label",
-    );
+    const stateTriggers = triggers.includes("state");
+    const labelTriggers = triggers.includes("label");
     let states = stateTriggers ? yield* namesOf("states", watched.project, false) : null;
     let labels = labelTriggers ? yield* namesOf("labels", watched.project, false) : null;
     let freshNames = false;
@@ -1899,29 +2114,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             Effect.orElseSucceed(() => null),
           )) ?? "")
         : "");
-    for (const version of watched.versions) {
+    for (const version of [...watched.versions, ...watched.full]) {
+      const isFull = watched.full.includes(version);
       const trigger = version.graph.trigger;
       if (trigger?.type !== "issueChanged") continue;
       const field = fieldOf(trigger);
       const to = trigger.to ?? "";
       if (field === null) continue;
       const names = states !== null;
-      const marker = markers.get(version.id);
-      const matching =
-        marker === undefined
-          ? undefined
-          : ((yield* inbox.matching(version.id)) ?? {
-              urls: new Set<string>(),
-              complete: false,
-              at: marker.at,
-            });
-      const came = marker === undefined ? [] : after(issues, marker, updatedAt);
-      const fresh = came.filter((item) => !marker?.ids.includes(lookedAt(item, updatedAt)));
+      const watch = watches.get(version.id);
+      const marked = watch?.sources ?? new Map<string, AutomationInbox.SourceMark>();
+      const before = yield* inbox.matching(version.id);
       // An issue about to leave what matches may be one whose state or label was just renamed:
       // the names kept a few minutes are read again first.
-      const leaving =
-        matching !== undefined &&
-        fresh.some((item) => matching.urls.has(item.url) && !matchesTarget(trigger, item, names));
+      const leaving = cameAfter(marked, reads, updatedAt).some(
+        ({ item, mark }) =>
+          "key" in item &&
+          before.has(item.url) &&
+          !isLookedAt(mark, item, updatedAt) &&
+          !matchesTarget(trigger, item, names),
+      );
       if (leaving && !freshNames && field !== "assignee") {
         freshNames = true;
         if (stateTriggers) states = yield* namesOf("states", watched.project, true);
@@ -1934,6 +2146,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         field === "state"
           ? states !== null && !states.includes(to)
           : field === "label" && labels !== null && !labels.some((label) => key(label) === key(to));
+      if (isFull && gone) continue;
       if (field === "label" && labels === null && !toldUnchecked.has(version.id)) {
         toldUnchecked.add(version.id);
         yield* noted(
@@ -1947,7 +2160,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (gone) {
         // It reads on from here once the label or state is back, so the others' reads do not
         // reach further and further back for it.
-        if (marker !== undefined) yield* moveMarker(version, marker, came, updatedAt, down);
+        const seen = cameAfter(marked, reads, updatedAt);
+        yield* moveMarks(version, marked, reads, seen, updatedAt, readAt, false);
         yield* inbox.watchFailed({
           account: AutomationInbox.targetAccount(version.id),
           service: watched.service ?? "",
@@ -1961,45 +2175,76 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         continue;
       }
       if (field !== "assignee") yield* inbox.targetFound(version.id);
-      if (marker === undefined || matching === undefined) {
-        const start = yield* startingSet(watched.project, trigger, names);
-        if (!start.complete) {
-          yield* noted(
-            version.id,
-            "missed",
-            `It could not list every issue of ${watched.project} that already matches. It starts only on issues created from now on: an older issue that comes to match starts nothing.`,
-            { code: "olderIssuesUnknown", project: watched.project },
+      const marks = isFull
+        ? marked
+        : yield* placed(version, watch, reads, updatedAt, readAt, (starts) =>
+            Effect.gen(function* () {
+              const found = yield* startingSet(watched.project, trigger, names);
+              let unsure = false;
+              const matching = new Map(
+                [...starts].map(([source, marker]) => {
+                  const there = found.get(source);
+                  // One created past the start is new, not there already.
+                  const issues = (there?.issues ?? []).filter(
+                    (issue) => issue.createdAt <= marker.at,
+                  );
+                  // Changed since the start, it may have matched before or not: nothing says.
+                  unsure ||=
+                    there?.complete !== true || issues.some((issue) => issue.updatedAt > marker.at);
+                  return [
+                    source,
+                    {
+                      urls: issues.map((issue) => issue.url),
+                      complete: there?.complete ?? false,
+                    },
+                  ] as const;
+                }),
+              );
+              if (unsure) {
+                yield* noted(
+                  version.id,
+                  "missed",
+                  `It could not tell which older issues of ${watched.project} already matched: those start nothing until they come to match again.`,
+                  { code: "olderIssuesUnknown", project: watched.project },
+                );
+              }
+              return matching;
+            }),
           );
-        }
-        const mark = markerOf(issues, updatedAt);
-        // What a silent service holds is older than the start, however little the others gave.
-        const floor = yield* startFloor;
-        yield* inbox.setMatching(version.id, { ...start, at: mark.at >= floor ? mark.at : floor });
-        yield* inbox.setMarker(version.id, mark, version.version, marker);
-        continue;
+      if (marks === null) continue;
+      if (!isFull) {
+        yield* notedSources(version, watched.project, marks, reads, readAt);
+        const missed = countRead(marks, reads);
+        if (missed > 0) yield* notedIncomplete(version.id, watched, missed);
       }
-      if (!complete) yield* notedIncomplete(version.id, watched, items.length);
-      const set = new Set(matching.urls);
-      let read = came;
-      for (const item of fresh) {
-        const now = matchesTarget(trigger, item, names);
+      const set = new Set(yield* inbox.matching(version.id));
+      const came = cameAfter(marks, reads, updatedAt);
+      let seen = came;
+      for (const [index, each] of came.entries()) {
+        const { item, source, mark } = each;
+        if (!("key" in item) || (!isFull && isLookedAt(mark, item, updatedAt))) continue;
         const value = AutomationInbox.changeValue(field, to, names, item.tracker);
         const trace = traces.get(AutomationInbox.changeKey(item.url, field, value));
-        // A write whose answer was lost would have shown in the look before this one.
-        const isOthers =
-          trace !== undefined &&
-          trace.sentAt !== null &&
-          sawAll.get(version.id)?.version === version.version &&
-          (sawAll.get(version.id)?.at ?? 0) > trace.sentAt + LOST_WRITE_SHOWS_WITHIN;
-        const traced = trace !== undefined && !(now && !set.has(item.url) && isOthers);
-        if (!now) {
-          if (set.delete(item.url)) yield* inbox.matches(version.id, item.url, false);
+        if (!matchesTarget(trigger, item, names)) {
+          if (set.delete(item.url)) yield* inbox.matches(version.id, source, item.url, false);
           // Seen without it: putting it back is someone's own change.
-          if (traced) yield* inbox.dropChange(item.url, field, value);
-        } else if (!set.has(item.url)) {
+          if (trace !== undefined && !carriesTarget(trigger, item, names)) {
+            yield* inbox.dropChange(item.url, field, value, readAt);
+          }
+        } else if (!isFull && !set.has(item.url)) {
           // Its starting point is known when the first list was whole, or it is newer than it.
-          const startKnown = matching.complete || item.createdAt > matching.at;
-          if (traced) {
+          const startKnown = mark.complete || item.createdAt > mark.knownAt;
+          const last = sawAll.get(version.id);
+          // A write whose answer was lost would have shown in the look before this one.
+          const isOthers =
+            trace?.isAnswered === false &&
+            last?.version === version.version &&
+            Date.parse(last.at) > Date.parse(trace.at) + LOST_WRITE_SHOWS_WITHIN;
+          if (
+            trace !== undefined &&
+            !isOthers &&
+            AutomationInbox.isMadeSince(trace.at, watch?.since ?? null)
+          ) {
             yield* noted(
               version.id,
               "skipped",
@@ -2016,17 +2261,25 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           } else if (startKnown) {
             // A start that fails is tried again from its own list: it matches all the same.
             const key = `changed:${version.id}:${item.url}:${item.updatedAt}`;
-            if (!(yield* tryStart(version, marker, item, key))) {
-              read = came.slice(0, came.indexOf(item));
+            if (!(yield* tryStart(version, each, key))) {
+              seen = came.slice(0, index);
               break;
             }
           }
           set.add(item.url);
-          yield* inbox.matches(version.id, item.url, true);
+          yield* inbox.matches(version.id, source, item.url, true);
         }
       }
-      yield* moveMarker(version, marker, read, updatedAt, down);
-      if (complete && down.length === 0 && read === came) {
+      if (isFull) {
+        if (reads.every((read) => read.state === "read")) fullSeen.set(version.id, readAt);
+        continue;
+      }
+      fullSeen.delete(version.id);
+      yield* moveMarks(version, marks, reads, seen, updatedAt, readAt, seen.length < came.length);
+      if (
+        seen.length === came.length &&
+        reads.every((read) => read.state === "read" && read.complete)
+      ) {
         sawAll.set(version.id, { version: version.version, at: readAt });
       } else sawAll.delete(version.id);
     }
@@ -2063,12 +2316,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (trigger.project === undefined) continue;
       // With no room left, it leaves its place where it is, and reads on from there later. One
       // that has no place yet still learns where it starts from.
-      const full =
-        (yield* keptFor(version.id).pipe(Effect.mapError(storageFailed))).full ||
-        (waitsForRoom.has(version.id) &&
-          (yield* turnedDown(version.id, version.graph))?.kind === "queueFull");
-      if (full && (yield* inbox.marker(version.id)) !== undefined) continue;
-      waitsForRoom.delete(version.id);
+      const isFull =
+        ((yield* keptFor(version.id).pipe(Effect.mapError(storageFailed))).full ||
+          (waitsForRoom.has(version.id) &&
+            (yield* turnedDown(version.id, version.graph))?.kind === "queueFull")) &&
+        (yield* inbox.watch(version.id)) !== undefined;
+      // It still has to see an issue that stops matching: its return is then a new change.
+      if (isFull && trigger.type !== "issueChanged") continue;
+      if (!isFull) waitsForRoom.delete(version.id);
       const kind =
         trigger.type === "pullRequestOpened"
           ? "pullRequests"
@@ -2076,8 +2331,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             ? "changes"
             : "issues";
       const key = `${kind}:${trigger.project}`;
-      const group = watched.get(key) ?? { kind, project: trigger.project, versions: [] };
-      group.versions.push(version);
+      const group = watched.get(key) ?? { kind, project: trigger.project, versions: [], full: [] };
+      (isFull ? group.full : group.versions).push(version);
       watched.set(key, group);
     }
     return watched;
@@ -2085,22 +2340,27 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /**
    * Reads now what one automation turned on watches, so that read is where it starts from. A read
-   * that fails says so in its history; until one succeeds, it does not watch yet.
+   * that fails says so in its history; the first that succeeds then starts from this moment.
    */
   const startWatching = Effect.fn("AutomationRuns.startWatching")(function* (id: AutomationId) {
     for (const group of (yield* watchedGroups()).values()) {
-      const versions = group.versions.filter((version) => version.id === id);
-      if (versions.length === 0) continue;
-      yield* lookAt({ ...group, versions }).pipe(
+      const [version] = group.versions.filter((each) => each.id === id);
+      if (version === undefined) continue;
+      const since = yield* nowIso;
+      const isKnown = (yield* inbox.watch(id)) !== undefined;
+      yield* lookAt({ ...group, versions: [version], full: [] }).pipe(
         Effect.catchCause((cause) =>
-          noted(
-            id,
-            "missed",
-            `It could not read ${group.project} yet, so it does not watch it yet. It tries again every minute; what changes before it can read starts nothing.`,
-            { code: "notWatchedYet", project: group.project },
-          ).pipe(
-            Effect.andThen(Effect.logWarning("An automation could not read its project", cause)),
-          ),
+          Effect.gen(function* () {
+            yield* Effect.logWarning("An automation could not read its project", cause);
+            if (isKnown) return;
+            yield* inbox.watchFrom(id, version.version, since);
+            yield* noted(
+              id,
+              "missed",
+              `It could not read ${group.project} yet. It tries again every minute, and starts on what is created from now on once it can.`,
+              { code: "notWatchedYet", project: group.project },
+            );
+          }),
         ),
       );
     }
@@ -2135,16 +2395,39 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const ids = group.versions.map((version) => version.id);
       const failures = tried.get(key)?.failures ?? 0;
       yield* lookAt(group).pipe(
+        Effect.tapCause(() =>
+          Effect.forEach(
+            group.versions,
+            ({ id, version }) => inbox.watchFrom(id, version, DateTime.formatIso(now)),
+            { discard: true },
+          ),
+        ),
         Effect.andThen(() => {
           tried.set(key, { at, failures: 0 });
           return inbox.watchRecovered(ids);
         }),
+        Effect.andThen((recovered) =>
+          Effect.forEach(
+            ids.filter((id) => recovered.includes(id) || readAtLast.has(id)),
+            (id) => {
+              readAtLast.delete(id);
+              return noted(id, "recovered", `${group.project} can be read again.`, {
+                code: "answersAgain",
+                project: group.project,
+              });
+            },
+            { discard: true },
+          ),
+        ),
         Effect.catchTags({
           WorkflowForgeError: (error) => {
             tried.set(key, {
               at,
               failures: failures + 1,
-              isLost: error.trouble === "disconnected",
+              isLost:
+                error.isLost === true ||
+                error.trouble === "disconnected" ||
+                error.trouble === "missingTool",
             });
             // The owner reads what to do in the inbox; the service's own words go to the history.
             return Effect.andThen(

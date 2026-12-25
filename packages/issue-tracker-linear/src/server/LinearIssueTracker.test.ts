@@ -266,6 +266,30 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
+  it.effect("says how far Linear's clock is from this one with a page of issues", () =>
+    Effect.gen(function* () {
+      const { tracker } = fakeLinear({
+        YunooIssues: () =>
+          Response.json(
+            {
+              data: {
+                issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+              },
+            },
+            { headers: { date: "Thu, 01 Jan 1970 00:03:00 GMT" } },
+          ),
+      });
+      const page = yield* (yield* tracker).listIssues({
+        ...target,
+        state: "open",
+        involvement: "all",
+        sort: "created",
+        limit: 50,
+      });
+      expect(page.clockAhead).toBe(180_000);
+    }),
+  );
+
   it.effect("reads an issue with its comments, reactions, history and linked pull requests", () =>
     Effect.gen(function* () {
       const { tracker } = fakeLinear({

@@ -10405,13 +10405,18 @@
   ],
   "522e9e6851b87d1a": "ignoriert, von einer Automatisierung erstellt",
   "d7b4e30a267122f7": "ignoriert, eine Automatisierung hat diese Änderung gemacht",
-  "e2cbeffeed572ad0": [
-    "die älteren Issues von ",
+  "bf213356b48032f3": [
+    "einige ältere Tickets von ",
     ["project"],
-    " konnten nicht alle aufgelistet werden, sie starten nichts"
+    " haben vielleicht schon gepasst; sie starten vorerst nichts"
   ],
-  "a2fd31b5a0e8fe24": [["project"], " konnte noch nicht gelesen werden"],
+  "479a791da6472ce3": [
+    ["project"],
+    " konnte noch nicht gelesen werden; was inzwischen erstellt wird, startet sie später"
+  ],
   "e26bed9a34f43223": [["service"], " hat für ", ["project"], " nicht geantwortet"],
+  "acc5e99b66a970b8": [["project"], " kann wieder gelesen werden"],
+  "b3c5588e814a0982": [["service"], " antwortet wieder für ", ["project"]],
   "9c568d78127faf6b": [["service"], " war nicht verbunden, ", ["project"], " wurde nicht gelesen"],
   "f7a364331c8f2092": [
     "das Werkzeug für ",
