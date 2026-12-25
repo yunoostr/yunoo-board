@@ -1357,6 +1357,10 @@ export const AutomationRunDid = Schema.Struct({
   count: PositiveInt,
   /** What they acted on, when it is one thing. */
   item: Schema.optionalKey(AutomationTryItem),
+  /** The state or the priority they set, when it is one. */
+  to: Schema.optionalKey(Schema.String),
+  /** The id of the bot that did them, when it is one. */
+  bot: Schema.optionalKey(Schema.String),
 });
 export type AutomationRunDid = typeof AutomationRunDid.Type;
 
@@ -1378,6 +1382,8 @@ export const AutomationHistoryRun = Schema.Struct({
   did: Schema.Array(AutomationRunDid),
   /** The step it is on, for a run that goes on or waits. */
   at: Schema.optionalKey(Schema.String),
+  /** The type of that step: a wait and an approval both leave the run waiting. */
+  atType: Schema.optionalKey(Schema.String),
   /** The step it stopped on, how many times that was tried, and why it failed. */
   failed: Schema.optionalKey(
     Schema.Struct({

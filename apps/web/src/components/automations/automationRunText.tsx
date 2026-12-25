@@ -1,0 +1,367 @@
+import type {
+  AutomationEvent,
+  AutomationHistoryRun,
+  AutomationRunDid,
+  EnvironmentId,
+  WorkflowStepFailure,
+} from "@yunoo/contracts";
+import { part, plural, useGT, useLocale } from "gt-react";
+
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { useClientSettings } from "~/hooks/useSettings";
+import { useBotsOf } from "~/state/bots";
+import { useProjects } from "~/state/entities";
+import { formatShortTimestamp } from "~/timestampFormat";
+import { daysAgo, waitsForPerson } from "./automationRun.logic";
+import { servicePresentation } from "./automationStepText";
+
+/** A phrase of this file starts in lower case, to follow an item; on its own, its block says so. */
+export const PHRASE = "first-letter:uppercase";
+
+/** When something of a run happened, as people say it. */
+export function useMoments() {
+  const gt = useGT();
+  const locale = useLocale();
+  const format = useClientSettings((settings) => settings.timestampFormat);
+  const now = Date.parse(`${useNowMinute()}Z`);
+  const time = (iso: string) => formatShortTimestamp(iso, format);
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      ...(new Date(iso).getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
+    }).format(new Date(iso));
+  return {
+    time,
+    /** "today", "yesterday", "Monday, December 21". */
+    day: (iso: string) => {
+      const ago = daysAgo(iso, now);
+      return ago === 0 ? gt`today` : ago === 1 ? gt`yesterday` : date(iso);
+    },
+    /** "today at 14:02". */
+    moment: (iso: string) => {
+      const ago = daysAgo(iso, now);
+      const at = time(iso);
+      return ago === 0
+        ? gt`today at ${{ time: at }}`
+        : ago === 1
+          ? gt`yesterday at ${{ time: at }}`
+          : gt`${{ day: date(iso) }} at ${{ time: at }}`;
+    },
+  };
+}
+
+/** Why a step could not be done: in a few words, then as a sentence that says what it means. */
+export function useFailureText() {
+  const gt = useGT();
+  const serviceOf = (failure: WorkflowStepFailure | undefined) =>
+    servicePresentation(failure?.service ?? "").providerName || gt`the service`;
+  return {
+    short: (failure: WorkflowStepFailure | undefined): string => {
+      const service = serviceOf(failure);
+      const name = failure?.name ?? "…";
+      switch (failure?.code) {
+        case "disconnected":
+          return gt`${{ service }} to reconnect`;
+        case "unavailable":
+          return gt`${{ service }} is not answering`;
+        case "waiting":
+          return gt`${{ service }} asks to wait`;
+        case "notConnected":
+          return gt`no app connected to the project`;
+        case "missingProject":
+          return gt`the project no longer exists`;
+        case "missingItem":
+          return gt`the issue or the pull request no longer exists`;
+        case "missingState":
+          return gt`the state “${{ state: name }}” no longer exists`;
+        case "missingWorkflow":
+          return gt`the workflow “${{ workflow: name }}” was not found`;
+        case "readOnly":
+          return gt`${{ service }} lets this account read only`;
+        case "notANumber":
+          return gt`“${{ text: name }}” is not a number`;
+        case "notApproved":
+          return gt`merge not approved`;
+        case "newCommits":
+          return gt`new commits since the approval`;
+        case "unsupported":
+          return gt`needs a newer version of Yunoo`;
+        default:
+          return gt`a step could not finish`;
+      }
+    },
+    long: (failure: WorkflowStepFailure | undefined): string => {
+      const service = serviceOf(failure);
+      const name = failure?.name ?? "…";
+      switch (failure?.code) {
+        case "disconnected":
+          return gt`${{ service }} turned the step down: its account is no longer connected.`;
+        case "unavailable":
+          return gt`${{ service }} did not answer.`;
+        case "waiting":
+          return gt`${{ service }} received too many requests and asks to wait.`;
+        case "notConnected":
+          return gt`The project of this step has no app connected for its issues or its pull requests.`;
+        case "missingProject":
+          return gt`The project of this step is no longer in Yunoo.`;
+        case "missingItem":
+          return gt`The issue or the pull request was not found: it was deleted, or the account can no longer see it.`;
+        case "missingState":
+          return gt`The step moves the issue to “${{ state: name }}”, and ${{ service }} no longer has this state.`;
+        case "missingWorkflow":
+          return gt`The step starts the workflow “${{ workflow: name }}”, and it is not on this computer.`;
+        case "readOnly":
+          return gt`The ${{ service }} account can read there, not write.`;
+        case "notANumber":
+          return gt`The step compares numbers, and “${{ text: name }}” is not one.`;
+        case "notApproved":
+          return gt`No approval before this step showed which commit to merge: nothing was merged.`;
+        case "newCommits":
+          return gt`New commits came after the approval: nothing was merged.`;
+        case "unsupported":
+          return gt`This step comes from a newer version of Yunoo.`;
+        default:
+          return gt`The step could not finish.`;
+      }
+    },
+  };
+}
+
+/** What steps of one kind did: "comment posted", "2 comments posted". Null for one that only reads or decides. */
+export function useDidText() {
+  const gt = useGT();
+  return (did: Pick<AutomationRunDid, "type" | "action" | "count" | "to">): string | null => {
+    const { count, to } = did;
+    switch (did.type) {
+      case "notify":
+        return gt`${plural(
+          { count },
+          {
+            one: "message sent",
+            other: part`${{ count }} messages sent`,
+          },
+        )}`;
+      case "workflow":
+        return gt`${plural(
+          { count },
+          { one: "workflow run", other: part`${{ count }} workflows run` },
+        )}`;
+      case "issue":
+      case "pullRequest":
+        break;
+      default:
+        return null;
+    }
+    switch (did.action) {
+      case "comment":
+        return gt`${plural(
+          { count },
+          { one: "comment posted", other: part`${{ count }} comments posted` },
+        )}`;
+      case "create":
+        return gt`${plural(
+          { count },
+          { one: "issue filed", other: part`${{ count }} issues filed` },
+        )}`;
+      case "setState":
+        return to === undefined ? gt`state changed` : gt`moved to ${{ state: to }}`;
+      case "setPriority":
+        switch (to) {
+          case "urgent":
+            return gt`priority set to Urgent`;
+          case "high":
+            return gt`priority set to High`;
+          case "medium":
+            return gt`priority set to Medium`;
+          case "low":
+            return gt`priority set to Low`;
+          case "none":
+            return gt`priority taken off`;
+          default:
+            return gt`priority changed`;
+        }
+      case "replaceLabels":
+      case "label":
+        return gt`labels changed`;
+      case "replaceAssignees":
+        return gt`assigned`;
+      case "merge":
+        return gt`merged`;
+      default:
+        return null;
+    }
+  };
+}
+
+/** How a line of the history looks: its mark, and whether it is faded. */
+export type LineTone = "done" | "failed" | "waiting" | "running" | "nothing";
+
+/** What came of a run, in a line: "VEL-52: 2 comments posted". */
+export function useRunLine(environmentId: EnvironmentId) {
+  const gt = useGT();
+  const locale = useLocale();
+  const did = useDidText();
+  const failure = useFailureText();
+  const { moment } = useMoments();
+  const { bots } = useBotsOf(environmentId);
+  /** Bots alone at work: what they wrote is not known here. */
+  const botsWorked = (did: AutomationRunDid | undefined) => {
+    if (did === undefined) return gt`finished, nothing to write`;
+    const name = bots.find((bot) => bot.id === did.bot)?.name;
+    return name === undefined
+      ? gt`${plural({ count: did.count }, { one: "a bot worked", other: "bots worked" })}`
+      : gt`${{ bot: name }} worked`;
+  };
+  return (run: AutomationHistoryRun): { readonly tone: LineTone; readonly text: string } => {
+    const said = ((): { readonly tone: LineTone; readonly text: string } => {
+      switch (run.status) {
+        case "running":
+          return { tone: "running", text: gt`running…` };
+        case "waiting":
+          return waitsForPerson(run.status, run.detail, run.atType)
+            ? { tone: "waiting", text: gt`waiting for your answer` }
+            : /^(agent|away) /.test(run.detail ?? "")
+              ? { tone: "running", text: gt`a bot is at work` }
+              : (run.detail ?? "").startsWith("queue ")
+                ? { tone: "running", text: gt`waiting for its turn` }
+                : { tone: "running", text: gt`waiting before it goes on` };
+        case "paused": {
+          if (run.failed === undefined) return { tone: "failed", text: gt`stopped before the end` };
+          const why = failure.short(run.failed.failure);
+          return {
+            tone: "failed",
+            text:
+              run.resumesAt === null
+                ? why
+                : gt`${{ problem: why }}, tries again ${{ when: moment(run.resumesAt) }}`,
+          };
+        }
+        case "stopped":
+          return { tone: "failed", text: gt`stopped before the end` };
+        case "cancelled":
+          return { tone: "nothing", text: gt`stopped before the end` };
+        case "skipped":
+          return { tone: "nothing", text: gt`ignored, it no longer suits what starts it` };
+        case "completed": {
+          const all = run.did.flatMap((each) => did(each) ?? []);
+          return {
+            tone: "done",
+            text:
+              all.length === 0
+                ? botsWorked(run.did.find((each) => each.type === "bot"))
+                : new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(all),
+          };
+        }
+        default:
+          return { tone: "nothing", text: gt`in a state this version of Yunoo does not know` };
+      }
+    })();
+    const { item } = run;
+    return item === undefined
+      ? said
+      : { ...said, text: gt`${{ item: item.name }}: ${{ result: said.text }}` };
+  };
+}
+
+/** Why a start did not happen, in a line: "VEL-47: ignored, no longer in Triage". */
+export function useEventLine() {
+  const gt = useGT();
+  const projects = useProjects();
+  const why = ({ about, reason }: AutomationEvent): string => {
+    const count = about?.count ?? 0;
+    const name = about?.name ?? "";
+    const project = projects.find((each) => each.id === about?.project)?.title ?? about?.project;
+    const at = project ?? gt`the project`;
+    const service = servicePresentation(name).providerName || gt`the service`;
+    switch (about?.code) {
+      case "running":
+        return gt`ignored, a run was still going on`;
+      case "queueFull":
+        return gt`ignored, ${{ count }} runs were already waiting`;
+      case "dropped":
+        return gt`${plural(
+          { count },
+          {
+            one: "the start kept during the pause was dropped",
+            other: part`the ${{ count }} starts kept during the pause were dropped`,
+          },
+        )}`;
+      case "noLongerMatches":
+        switch (name === "" ? undefined : about.field) {
+          case "state":
+            return gt`ignored, no longer in ${{ state: name }}`;
+          case "label":
+            return gt`ignored, no longer has the label ${{ label: name }}`;
+          case "author":
+            return gt`ignored, not opened by ${{ author: name }}`;
+          case "team":
+            return gt`ignored, no longer in the team ${{ team: name }}`;
+          case "assignee":
+            return gt`ignored, no longer assigned to ${{ person: name }}`;
+          default:
+            return gt`ignored, it no longer suits what starts it`;
+        }
+      case "pausedBeforeStart":
+        return gt`not started, it was paused first`;
+      case "notStopped":
+        return gt`a waiting run could not be stopped, it may still start`;
+      case "tooManyStarts":
+        return gt`paused by itself, it started ${{ count }} times in an hour`;
+      case "tooManyStartsHere":
+        return gt`paused by itself, your automations started ${{ count }} times in an hour`;
+      case "skippedWhileOff":
+        return gt`not started, Yunoo was off at that time`;
+      case "offTooLong":
+        return gt`not started, Yunoo was off for more than twelve hours`;
+      case "readIncomplete":
+        return gt`too many changes at once in ${{ project: at }}, only the latest ${{ count }} were read`;
+      case "gaveUp":
+        return gt`not started, it failed for an hour`;
+      case "uncheckedLabel":
+        return gt`${{ project: at }} has too many labels to check that “${{ label: name }}” still exists`;
+      case "ownItem":
+        return gt`ignored, an automation created it`;
+      case "ownChange":
+        return gt`ignored, an automation made this change`;
+      case "olderIssuesUnknown":
+        return gt`the older issues of ${{ project: at }} could not all be listed, they start nothing`;
+      case "notWatchedYet":
+        return gt`${{ project: at }} could not be read yet`;
+      case "unavailable":
+        return gt`${{ service }} did not answer for ${{ project: at }}`;
+      case "disconnected":
+        return gt`${{ service }} was not connected, so ${{ project: at }} was not read`;
+      case "waiting":
+        return gt`${{ service }} asked to wait, so ${{ project: at }} was not read`;
+      case "notConnected":
+        return gt`${{ project: at }} has no app connected`;
+      case "missingProject":
+        return gt`its project was not found`;
+      case "tooManyCalls":
+        return gt`call refused, too many came at once`;
+      case "badSignature":
+        return gt`call refused, its signature is wrong`;
+      case "off":
+        return gt`call refused, the automation was off`;
+      case "couldNotStart":
+        return gt`call received, but the run could not start`;
+      case "duplicate":
+        return gt`ignored, the same call came again`;
+      case "heldFull":
+        return gt`not kept, too many starts were already waiting`;
+      // Noted by an older server, which gave its reason in words alone.
+      case undefined:
+        return reason;
+      default:
+        return gt`no run started, for a reason this version of Yunoo does not know`;
+    }
+  };
+  return (event: AutomationEvent): string => {
+    const said = why(event);
+    const item = event.about?.item;
+    const line = item === undefined ? said : gt`${{ item: item.name }}: ${{ result: said }}`;
+    return event.count > 1 ? gt`${{ line }} (${{ count: event.count }} times)` : line;
+  };
+}

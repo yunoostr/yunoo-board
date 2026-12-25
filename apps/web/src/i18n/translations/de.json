@@ -9540,10 +9540,16 @@
   "7595bc654b3737bb": "Alle Bots anzeigen",
   "792e9a1c2cc46548": "Ihre Apps",
   "44a25ff771dd55ce": "Kein Schritt passt.",
+  "8418062393002da8": "Hier wurde sie angehalten",
+  "3ba631dea5335b9c": "Läuft gerade",
   "f01991c90d5e89b3": "Der Test hat hier gestoppt",
   "9837760fcc366780": "Der Test lief hier durch",
   "f534f0a31bee9139": "Etwas fehlt",
   "e41ca0c0c13ad401": ["Geht weiter mit „", ["name"], "“"],
+  "18e59ad8bd829de9": "Die Schritte der Automatisierung",
+  "d14a69aabac45068": "Verkleinern",
+  "ed87d2a3b152b0c5": "Vergrößern",
+  "355f94a2de0a445f": "Alles einpassen",
   "79be67c8885af022": "Neu verbinden",
   "dcd97a85fbe92bb6": "PRs, Issues",
   "b16cb59232fdf8b9": "Issues, Kommentare",
@@ -9629,11 +9635,7 @@
   ],
   "eef12c5005ac98a2": "Ein Schritt dieser Automatisierung stammt aus einer neueren Yunoo-Version. Aktualisieren Sie Yunoo, um sie zu ändern.",
   "0c01d7ae0462c0a2": "Dieses Gerät kann Automatisierungen ansehen, aber nicht ändern.",
-  "18e59ad8bd829de9": "Die Schritte der Automatisierung",
   "beb5e887d05e6b3a": "Wiederholen",
-  "d14a69aabac45068": "Verkleinern",
-  "ed87d2a3b152b0c5": "Vergrößern",
-  "355f94a2de0a445f": "Alles einpassen",
   "9dc22774232e58d9": "Diese Automatisierung konnte nicht gelesen werden.",
   "f65a5f58a1a1ca3d": "An einem anderen testen",
   "665343455d971eda": "Noch keines passt zu dem, was sie startet.",
@@ -9643,6 +9645,7 @@
   "6d4958225c011d7d": "Test: In Ihren Apps wurde nichts geschrieben",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
+  "1634284963571239": "Verlauf",
   "16919c4ea289b112": "Testen",
   "f77d000c0710f066": "Aktivieren",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
@@ -9662,6 +9665,18 @@
   "8e4fa05dd7fb18e3": "Aktivieren und sie starten",
   "06e48a8df82c12a8": "Durchlauf ansehen",
   "a45c6be041fc9a8d": "Noch führt nichts zu diesen Schritten",
+  "b743e5dd20ee0dc0": "Abgeschlossen",
+  "456b8387dd2ccfed": "Fehlgeschlagen",
+  "9408a96bae574366": "Der Verlauf konnte nicht gelesen werden.",
+  "b1e8f96532981e3d": [
+    "Von den Starts, die nicht stattfanden, werden nur die letzten ",
+    ["count"],
+    " aufbewahrt."
+  ],
+  "297f415036fbc412": "Verlauf",
+  "525d322b7d640dc7": "Sie wurde noch nicht gestartet. Jeder Start erscheint hier mit dem, was sie getan hat.",
+  "72a60e13f5c8ce59": "Ältere anzeigen",
+  "5d6dcaba35aea90b": "Jedes Mal, wenn sie gestartet ist",
   "8d5bf9548766c607": [["name"], " ist fertig"],
   "b5152cef75404bae": "Ein Schritt konnte nicht fertig werden",
   "217e3cf1f7980d49": [["name"], " wartet auf Ihre Antwort zu ", ["item"]],
@@ -9674,6 +9689,65 @@
   "f188695fee2dba31": "Thread öffnen",
   "fb087026edfdd841": "Posteingang öffnen",
   "7b0aa21dde485b57": "Öffnen",
+  "1d940046a255ddc9": [["item"], ": ", ["result"]],
+  "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "3646c113ffaa8f74": "Dieser Durchlauf wird nicht mehr aufbewahrt.",
+  "67a966484d97b659": "Dieser Durchlauf konnte nicht gelesen werden.",
+  "b5d56ba601af5621": "Die Automatisierung",
+  "c769c9a30f8829e3": "Die Automatisierung wurde seit diesem Durchlauf geändert. Das sind ihre Schritte von damals.",
+  "fc4bbe87a68a08d1": "Dieser Durchlauf wurde vor dem Ende angehalten. Was danach kam, wurde nicht ausgeführt.",
+  "3785a60dfb00e03a": "Dieser Durchlauf ist vor dem Ende stehen geblieben.",
+  "c2f1a89bf7ee14a8": "hier angehalten",
+  "bc89262b027859b2": "läuft…",
+  "7a21a9d834c0c058": "wartet auf Ihre Antwort",
+  "51d072c6f7316423": "wartet, bevor es weitergeht",
+  "7daf63ded7fae7a8": ["geht weiter: ", ["when"]],
+  "a1812769763e4c69": "keine Antwort rechtzeitig",
+  "7b469159372dea1a": "genehmigt",
+  "2a733a608975922c": "abgelehnt",
+  "742cca3e444307fc": "die Wartezeit ist vorbei",
+  "fd291d2517443b12": "nichts zu schreiben",
+  "f4e30e999cf333af": "Dieser Durchlauf kam nicht an diesem Schritt vorbei",
+  "ca6e2f9c23654c64": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Fehlgeschlagen ", ["when"]],
+        "other": ["Fehlgeschlagen ", ["when"], ", nach ", ["count"], " Versuchen"]
+      }
+    ]
+  ],
+  "a3beb22cb87cecca": "Der Durchlauf wurde während dieses Schritts angehalten",
+  "f0109e2aa7ef87f9": ["Begonnen ", ["when"]],
+  "3201bbb50ecc01f8": ["Hat den Durchlauf gestartet: ", ["when"]],
+  "f3f829fca9b78db4": ["Erledigt ", ["when"]],
+  "d01855eb7e6dd326": "Was der Durchlauf hier getan hat",
+  "16001dc86b606203": "Was passiert ist",
+  "931f0d79c386331b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Der Schritt davor hat funktioniert.",
+        "other": ["Die ", ["count"], " Schritte davor haben funktioniert."]
+      }
+    ]
+  ],
+  "1ebf9c09bfdb2e61": ["Er versucht es von selbst erneut: ", ["when"], "."],
+  "cb923db587a27ee4": "Was sie gestartet hat",
+  "677f72d5b862fa12": "Der Durchlauf ging auf dem Weg „Ja“ weiter.",
+  "76a1dd6e91d0a04e": "Der Durchlauf ging auf dem Weg „Nein“ weiter.",
+  "f291e929055ae865": "Was der Schritt schreiben wollte",
+  "5cd730952c6d9e5a": ["Was der Schritt zu ", ["item"], " schreiben wollte"],
+  "72a918c86fc7580f": "Seine Frage",
+  "0330ff042643b4eb": "Was er geschrieben hat",
+  "c4793c9fdf53d2cf": ["Was er zu ", ["item"], " geschrieben hat"],
+  "4649cb138f375959": [["item"], " öffnen"],
+  "23bc2fffc7b65740": "Im Posteingang antworten",
+  "c1664f6687ef9819": "In seinem Thread antworten",
+  "a787e50859c39b4f": "Seinen Thread öffnen",
+  "c10f2c8f6ac07e1c": "In Workflows fortsetzen oder anhalten",
   "52b426c7d194dd00": "Eines, das ich nenne",
   "699b36ab35fe13ff": "Seine Adresse",
   "32eb4273c43a5e00": "Auswählen…",
@@ -9879,6 +9953,180 @@
   "4a7c8b0443709dce": "Keine Angabe passt.",
   "b64a8d1aec2d1534": "Beispiele vom letzten Mal.",
   "cfd7e6c7936126ba": "Angabe einfügen",
+  "911942606f91a955": "der Dienst",
+  "c4ffc10db2241eb9": [["service"], " neu verbinden"],
+  "74f065be0e5153c2": [["service"], " antwortet nicht"],
+  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
+  "40fc7281be218f43": "keine App mit dem Projekt verbunden",
+  "4e5d11053839eb30": "das Projekt existiert nicht mehr",
+  "a0587e617106b132": "das Issue oder der Pull Request existiert nicht mehr",
+  "0fb02f578def3218": ["der Status „", ["state"], "“ existiert nicht mehr"],
+  "1644b974a74f0209": ["der Workflow „", ["workflow"], "“ wurde nicht gefunden"],
+  "524a3cd508fb343b": [["service"], " lässt dieses Konto nur lesen"],
+  "73656ccc30e12da8": ["„", ["text"], "“ ist keine Zahl"],
+  "027c6bb9809e0a84": "Merge nicht genehmigt",
+  "be21580d435dfaba": "neue Commits seit der Genehmigung",
+  "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
+  "b162f6aadb93cc58": "ein Schritt konnte nicht abgeschlossen werden",
+  "b3e4e57da36818d9": [
+    ["service"],
+    " hat den Schritt abgelehnt: Das Konto ist nicht mehr verbunden."
+  ],
+  "49659c12cef790e4": [["service"], " hat nicht geantwortet."],
+  "a32a0227bc5e882f": [["service"], " hat zu viele Anfragen erhalten und bittet um Geduld."],
+  "7e759d098cf2d583": "Mit dem Projekt dieses Schritts ist keine App für Issues oder Pull Requests verbunden.",
+  "617d0f07f5d4ff3e": "Das Projekt dieses Schritts ist nicht mehr in Yunoo.",
+  "16f853de956b832f": "Das Issue oder der Pull Request wurde nicht gefunden: gelöscht, oder das Konto kann es nicht mehr sehen.",
+  "a360560945df531e": [
+    "Der Schritt setzt das Issue auf „",
+    ["state"],
+    "“, und ",
+    ["service"],
+    " hat diesen Status nicht mehr."
+  ],
+  "6ff4369b68fdbf8b": [
+    "Der Schritt startet den Workflow „",
+    ["workflow"],
+    "“, und der ist nicht auf diesem Computer."
+  ],
+  "e60c364bb5229858": ["Das ", ["service"], "-Konto kann dort lesen, aber nicht schreiben."],
+  "34ed92a25c1d1ebe": ["Der Schritt vergleicht Zahlen, und „", ["text"], "“ ist keine."],
+  "4d2b4f3dff0d6620": "Keine Genehmigung vor diesem Schritt zeigte, welcher Commit gemergt werden soll: Es wurde nichts gemergt.",
+  "c6e6f211b77e274d": "Nach der Genehmigung kamen neue Commits: Es wurde nichts gemergt.",
+  "3dec8ff0a7b1181a": "Dieser Schritt stammt aus einer neueren Version von Yunoo.",
+  "c1ca49535570474c": "Der Schritt konnte nicht abgeschlossen werden.",
+  "a9e6a8e1617d8ff6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Nachricht gesendet",
+        "other": [["count"], " Nachrichten gesendet"]
+      }
+    ]
+  ],
+  "a25c2b52c3a4ec3f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Workflow ausgeführt",
+        "other": [["count"], " Workflows ausgeführt"]
+      }
+    ]
+  ],
+  "e5b364b8460a547d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Kommentar gepostet",
+        "other": [["count"], " Kommentare gepostet"]
+      }
+    ]
+  ],
+  "63344bab948bf173": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Issue erstellt",
+        "other": [["count"], " Issues erstellt"]
+      }
+    ]
+  ],
+  "653d9e6191fdc915": "Status geändert",
+  "ed1e91854f51f203": ["auf ", ["state"], " gesetzt"],
+  "371e27ce1822cfad": "Priorität auf Dringend gesetzt",
+  "3b554ab3d09d2902": "Priorität auf Hoch gesetzt",
+  "8c4744b18bad99b8": "Priorität auf Mittel gesetzt",
+  "2784c966644accf4": "Priorität auf Niedrig gesetzt",
+  "91cfc912c6524714": "Priorität entfernt",
+  "7c5809e1cc920dee": "Priorität geändert",
+  "90496d8a34284b13": "Labels geändert",
+  "3cb6a17902e56c0d": "zugewiesen",
+  "7694774f30bd06d2": "gemergt",
+  "3f978d4b156da42c": "abgeschlossen, nichts zu schreiben",
+  "2de8c7e425630d6a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "ein Bot hat gearbeitet",
+        "other": "Bots haben gearbeitet"
+      }
+    ]
+  ],
+  "06ef6e83ed262ce3": [["bot"], " hat gearbeitet"],
+  "c4e29c2e9cb5becc": "ein Bot arbeitet",
+  "e5edc6e20534ba24": "wartet, bis sie an der Reihe ist",
+  "4ec6ceda1d2dd6f9": "vor dem Ende angehalten",
+  "5b48d414b9fa23be": [["problem"], ", neuer Versuch ", ["when"]],
+  "0c0f7d6ebb1ecbaf": "ignoriert, passt nicht mehr zu dem, was sie startet",
+  "41859eab166b6f39": "in einem Zustand, den diese Version von Yunoo nicht kennt",
+  "347b078ab81da55d": "das Projekt",
+  "b13c5303c7477c5b": "ignoriert, ein Durchlauf lief noch",
+  "64292ad79bfaa6d5": ["ignoriert, ", ["count"], " Durchläufe warteten schon"],
+  "82d2fbb06aa5938f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "der während der Pause aufbewahrte Start wurde verworfen",
+        "other": ["die ", ["count"], " während der Pause aufbewahrten Starts wurden verworfen"]
+      }
+    ]
+  ],
+  "53701a5d6393b505": ["ignoriert, nicht mehr in ", ["state"]],
+  "885cfc6369d5027b": ["ignoriert, hat das Label ", ["label"], " nicht mehr"],
+  "e9469d554dcbd66d": ["ignoriert, nicht von ", ["author"], " geöffnet"],
+  "d63a33bf64b7d4c3": ["ignoriert, nicht mehr im Team ", ["team"]],
+  "26bdf82b119a691c": ["ignoriert, nicht mehr ", ["person"], " zugewiesen"],
+  "207d3770a3e6e292": "nicht gestartet, sie wurde vorher pausiert",
+  "4189ee4e1669e5b6": "ein wartender Lauf konnte nicht angehalten werden, er kann noch starten",
+  "5fb54bb0fbd08277": ["von selbst pausiert, sie startete ", ["count"], "-mal in einer Stunde"],
+  "206d5eeed0191662": [
+    "von selbst pausiert, Ihre Automatisierungen starteten ",
+    ["count"],
+    "-mal in einer Stunde"
+  ],
+  "51a79cd943da43c5": "nicht gestartet, Yunoo war zu dieser Zeit aus",
+  "a568f6c960c97825": "nicht gestartet, Yunoo war mehr als zwölf Stunden aus",
+  "a9dcf87775524a46": [
+    "zu viele Änderungen auf einmal in ",
+    ["project"],
+    ", nur die letzten ",
+    ["count"],
+    " wurden gelesen"
+  ],
+  "db8da7f38d5e950a": "nicht gestartet, es schlug eine Stunde lang fehl",
+  "19bdf1a226d109ac": [
+    ["project"],
+    " hat zu viele Labels, um zu prüfen, ob „",
+    ["label"],
+    "“ noch existiert"
+  ],
+  "522e9e6851b87d1a": "ignoriert, von einer Automatisierung erstellt",
+  "d7b4e30a267122f7": "ignoriert, eine Automatisierung hat diese Änderung gemacht",
+  "e2cbeffeed572ad0": [
+    "die älteren Issues von ",
+    ["project"],
+    " konnten nicht alle aufgelistet werden, sie starten nichts"
+  ],
+  "a2fd31b5a0e8fe24": [["project"], " konnte noch nicht gelesen werden"],
+  "e26bed9a34f43223": [["service"], " hat für ", ["project"], " nicht geantwortet"],
+  "9c568d78127faf6b": [["service"], " war nicht verbunden, ", ["project"], " wurde nicht gelesen"],
+  "fb5ee4e04655693f": [["service"], " bat um Geduld, ", ["project"], " wurde nicht gelesen"],
+  "102d10b6ff5a5ed4": ["mit ", ["project"], " ist keine App verbunden"],
+  "48560f12e066a594": "ihr Projekt wurde nicht gefunden",
+  "00e51da6c85eeb2a": "Aufruf abgelehnt, zu viele kamen auf einmal",
+  "2ad0814846884156": "Aufruf abgelehnt, seine Signatur ist falsch",
+  "04e266066a888e92": "Aufruf abgelehnt, die Automatisierung war aus",
+  "b4741376acbaa2d7": "Aufruf erhalten, aber der Durchlauf konnte nicht starten",
+  "da600724d396fe18": "ignoriert, derselbe Aufruf kam noch einmal",
+  "9e84128fe4cc17dd": "nicht aufbewahrt, zu viele Starts warteten schon",
+  "cba7cfced7a91c18": "kein Lauf gestartet, aus einem Grund, den diese Version von Yunoo nicht kennt",
+  "025929798267d83d": [["line"], " (", ["count"], "-mal)"],
   "b72e8f72cbb9e9b3": "Start",
   "048e76a0c75fd865": "Noch nicht gewählt",
   "b7393f44d676a156": "Von Hand",
@@ -9942,7 +10190,6 @@
   "11e8df860bd4b920": "Ein Test wartet nicht",
   "70f18a99d0c638f1": "Auftrag bereit, Bot nicht gestartet",
   "9aab07384bef70fa": "Ein Test startet ihn nicht",
-  "37663e39bca47f43": [["item"], ": ", ["title"]],
   "1bc24e583bd63a62": "Nachricht bereit, nicht gesendet",
   "bd6eaff750112e8a": "Frage bereit, nicht gestellt; weiter, als hätten Sie zugestimmt",
   "7c6ff2565a0eebb7": "Ticket bereit, nicht angelegt",
@@ -13236,14 +13483,46 @@
   ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
-  "e3207c0c853080c4": "wird vielleicht kommentiert",
-  "0c2ff0ecd02cb342": "wird kommentiert",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wird vielleicht kommentiert",
+        "other": ["bekommt vielleicht ", ["count"], " Kommentare"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "kommentiert",
+        "other": [["count"], " Kommentare hinzugefügt"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wird kommentiert",
+        "other": ["bekommt ", ["count"], " Kommentare"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "wird vielleicht zugewiesen",
+  "9d818c7dccf7e29b": [["name"], " zugewiesen"],
   "f3371f4fb640d105": ["wird ", ["name"], " zugewiesen"],
+  "ed1e91854f51f203": ["zu ", ["state"], " gewechselt"],
   "a2e6d8bfb02b98b1": ["wechselt zu ", ["state"]],
   "ecda106ca55dda7b": ["Priorität: ", ["priority"]],
-  "96465f8e57b8473a": "verliert seine Labels",
   "73328dd2612ccf16": ["Labels: ", ["labels"]],
+  "d5467d62619c287e": "Labels entfernt",
+  "96465f8e57b8473a": "verliert seine Labels",
+  "5e903ad8b646ff26": "geändert",
   "8c64acb67c8d85ce": "wird geändert",
   "a856af2f0fc30fe4": "Issues, die das ändert",
   "b463cedc21b0b33a": "Je nachdem, was danach kommt, können weitere Änderungen an Issues folgen.",
@@ -13342,8 +13621,6 @@
       }
     ]
   ],
-  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
-  "74f065be0e5153c2": [["service"], " antwortet nicht"],
   "5d63121e17e9f1be": [
     [
       "count",
@@ -13454,6 +13731,7 @@
   "f0e3133bccf7e0fa": "Nichts wartet auf deine Entscheidung.",
   "05871c78886ca013": "Entscheidungen, die du triffst, erscheinen hier mit dem Ergebnis.",
   "3159c4f6f80940f4": "Posteingang",
+  "7934a79b6cf5cf3e": "Zurück zur Liste",
   "a4d08a11dcd58d02": "Diese Anfrage wurde bereits bearbeitet.",
   "9289a7073069737f": "Keine offenen Kommentare",
   "bcc9d5522b4692de": [
@@ -22939,7 +23217,6 @@
       "c": "Zurück zu den Läufen"
     }
   ],
-  "7934a79b6cf5cf3e": "Zurück zur Liste",
   "783e616cb0476c17": [
     "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen unter",
     " ",
@@ -23072,7 +23349,6 @@
   "3ef72248aecef948": ["dauerte ", ["duration"]],
   "4de86ef104523c56": ["bisher ", ["duration"]],
   "21e5f768537773a1": "Was die Ausführung berührt hat",
-  "16001dc86b606203": "Was passiert ist",
   "7ac83c5d3de4625e": [["names"], " und ", ["count"], " weitere"],
   "2b2b26d531b9208f": [["count"], " parallel"],
   "d705a8ecb8581a52": "Fragt dich",

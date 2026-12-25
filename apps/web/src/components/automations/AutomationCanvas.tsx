@@ -2,19 +2,25 @@ import { completeBotLayout } from "@yunoo/client-runtime/state/bots";
 import type { AutomationStep, AutomationTryStep } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import {
+  CheckIcon,
   CircleCheckIcon,
   HourglassIcon,
   InboxIcon,
+  LoaderCircleIcon,
+  MaximizeIcon,
+  MinusIcon,
   PlusIcon,
   SearchIcon,
   SplitIcon,
   TriangleAlertIcon,
   UserCheckIcon,
+  XIcon,
 } from "lucide-react";
-import { type ElementType, type ReactNode, useState } from "react";
+import { type ElementType, type ReactNode, type RefObject, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
+import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
   AnyBot,
@@ -28,6 +34,8 @@ import {
   type StepBots,
 } from "./AutomationBotStep";
 import type { CanvasNode, CanvasPath, Place } from "./automationCanvas.logic";
+import type { RanState } from "./automationRun.logic";
+import { PHRASE } from "./automationRunText";
 import type { StepText } from "./automationStepText";
 
 /** A kind of step the "+" adds, made with an id the editor gives it. */
@@ -235,6 +243,15 @@ function AddStep(props: {
   );
 }
 
+/** What a past run, or one going on, did with a card. */
+export interface RanCard {
+  readonly state: RanState;
+  /** What came of it, in place of what it does; null to keep that. */
+  readonly line: string | null;
+  /** What a bot answered, a line each. */
+  readonly answers: ReadonlyArray<string>;
+}
+
 interface CardProps {
   readonly text: StepText;
   readonly id: string;
@@ -242,8 +259,19 @@ interface CardProps {
   readonly problem: boolean;
   /** In a try: what it did there, or null when the try did not go through it. */
   readonly tried?: { readonly step: AutomationTryStep | null; readonly line: string | null };
+  /** On the page of a run, what it did there. */
+  readonly ran?: RanCard;
   readonly onSelect: () => void;
 }
+
+const RAN_BORDER: Readonly<Record<RanState, string>> = {
+  none: "",
+  cut: "",
+  running: "border-info/60",
+  waiting: "border-warning/60",
+  done: "border-success/60",
+  failed: "border-destructive/60",
+};
 
 const wentThrough = ({ tried }: CardProps) => tried?.step !== null && tried?.step !== undefined;
 /** The try ends on it: it could not, or it goes by an answer no bot gave yet. */
@@ -254,15 +282,56 @@ const cardLook = (props: CardProps) =>
   cn(
     "w-[300px] rounded-xl border bg-card text-left shadow-xs/5",
     props.selected && "border-primary ring-1 ring-primary",
-    props.tried !== undefined && !wentThrough(props) && "opacity-50",
+    ((props.tried !== undefined && !wentThrough(props)) || props.ran?.state === "none") &&
+      "opacity-50",
+    props.ran !== undefined && !props.selected && RAN_BORDER[props.ran.state],
     wentThrough(props) && !stoppedAt(props) && !props.selected && "border-success/60",
   );
+
+/** Where a run stands on a card. */
+function RanMark(props: { readonly state: RanState }) {
+  const gt = useGT();
+  const disc = "flex size-5 shrink-0 items-center justify-center rounded-full text-white";
+  switch (props.state) {
+    case "done":
+      return (
+        <span role="img" aria-label={gt`Done`} className={cn(disc, "bg-success")}>
+          <CheckIcon aria-hidden className="size-3.5" strokeWidth={3} />
+        </span>
+      );
+    case "failed":
+      return (
+        <span role="img" aria-label={gt`It stopped here`} className={cn(disc, "bg-destructive")}>
+          <XIcon aria-hidden className="size-3.5" strokeWidth={3} />
+        </span>
+      );
+    case "running":
+      return (
+        <LoaderCircleIcon
+          role="img"
+          aria-label={gt`Going on now`}
+          className="size-5 shrink-0 text-info motion-safe:animate-spin"
+        />
+      );
+    case "waiting":
+      return (
+        <HourglassIcon
+          role="img"
+          aria-label={gt`Waiting`}
+          className="size-4 shrink-0 text-warning-foreground"
+        />
+      );
+    default:
+      return null;
+  }
+}
 
 /** Whether the try went through a card, and whether something is missing there. */
 function CardMarks(props: CardProps) {
   const gt = useGT();
   return (
     <>
+      {props.ran === undefined ? null : <RanMark state={props.ran.state} />}
       {!wentThrough(props) ? null : stoppedAt(props) ? (
         <TriangleAlertIcon
           role="img"
@@ -302,9 +371,9 @@ function BotStepCard(
   },
 ) {
   const gt = useGT();
-  const { bots, run, text, tried } = props;
+  const { bots, ran, run, text, tried } = props;
   const bot = botOf(bots, props.step);
-  const brief = tried?.step?.text ?? text.brief ?? "";
+  const brief = ran === undefined ? (tried?.step?.text ?? text.brief ?? "") : "";
   return (
     <div className={cn(cardLook(props), "hover:border-foreground/20")}>
       <button
@@ -323,8 +392,15 @@ function BotStepCard(
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{text.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {tried?.line ??
+          <span
+            className={cn(
+              "block truncate text-xs text-muted-foreground",
+              ran?.state === "failed" && "text-destructive-foreground",
+              ran !== undefined && PHRASE,
+            )}
+          >
+            {ran?.line ??
+              tried?.line ??
               (run === null || run.status === "done" || run.status === "waiting" ? (
                 text.line
               ) : (
@@ -337,6 +413,11 @@ function BotStepCard(
           <span className="line-clamp-2 w-full text-xs text-muted-foreground">{brief}</span>
         )}
         {bot === undefined ? null : <BotTools bots={bots} bot={bot} result={run?.result ?? null} />}
+        {(ran?.answers ?? []).map((answer) => (
+          <span key={answer} className="w-full truncate text-xs">
+            {answer}
+          </span>
+        ))}
       </button>
       {run?.status === "waiting" && run.thread !== null ? (
         <BotThreadLink
@@ -354,7 +435,7 @@ function BotStepCard(
 
 /** One card: its logo, its name, what it does, and whether something is missing. */
 function StepCard(props: CardProps) {
-  const { text, tried } = props;
+  const { ran, text, tried } = props;
   const held = tried?.step?.outcome === "held" ? (tried.step.text ?? "") : "";
   return (
     <button
@@ -378,8 +459,14 @@ function StepCard(props: CardProps) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{text.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {tried?.line ?? text.line}
+        <span
+          className={cn(
+            "block truncate text-xs text-muted-foreground",
+            ran?.state === "failed" && "text-destructive-foreground",
+            (ran?.line ?? null) !== null && PHRASE,
+          )}
+        >
+          {ran?.line ?? tried?.line ?? text.line}
         </span>
       </span>
       <CardMarks {...props} />
@@ -392,8 +479,26 @@ function StepCard(props: CardProps) {
   );
 }
 
-const Line = (props: { readonly className?: string }) => (
-  <div aria-hidden className={cn("w-px bg-border", props.className)} />
+/** The colour of a link a run took; of one it did not, a faded dash. */
+const ranLink = (state: RanState | undefined) =>
+  state === undefined
+    ? ""
+    : state === "none"
+      ? "border-dashed border-muted-foreground/40"
+      : state === "failed"
+        ? "border-destructive"
+        : "border-success";
+
+const Line = (props: { readonly className?: string; readonly ran?: RanState | undefined }) => (
+  <div
+    aria-hidden
+    className={cn(
+      "w-0 border-l",
+      props.ran !== undefined && props.ran !== "none" && "border-l-2",
+      ranLink(props.ran),
+      props.className,
+    )}
+  />
 );
 
 export interface CanvasProps {
@@ -407,6 +512,11 @@ export interface CanvasProps {
   readonly tried?: (node: CanvasNode) => {
     readonly step: AutomationTryStep | null;
     readonly line: string | null;
+  };
+  /** On the page of a run, what it did with each step and each link; absent elsewhere. */
+  readonly ran?: {
+    readonly card: (node: CanvasNode) => RanCard;
+    readonly link: (place: Place) => RanState;
   };
   readonly choices: ReadonlyArray<StepChoice>;
   readonly bots: StepBots;
@@ -422,10 +532,13 @@ export interface CanvasProps {
 function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
   const gt = useGT();
   const { path } = props;
+  const ran = props.ran?.link(path.place);
   if (path.kind === "end") {
+    // Under a run's last step nothing follows; a path with no step still shows it was taken.
+    if (ran !== undefined && path.place.branch === undefined) return null;
     return (
       <div className="flex flex-col items-center">
-        <Line className="h-6" />
+        <Line className="h-6" ran={ran} />
         {props.readOnly ? null : (
           <AddStep
             place={path.place}
@@ -440,8 +553,13 @@ function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
   if (path.kind === "joins") {
     return (
       <div className="flex flex-col items-center">
-        <Line className="h-6" />
-        <span className="rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground">
+        <Line className="h-6" ran={ran} />
+        <span
+          className={cn(
+            "rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground",
+            ran === "none" && "opacity-50",
+          )}
+        >
           {gt`Goes on with “${{ name: props.nameOf(path.step) }}”`}
         </span>
       </div>
@@ -451,7 +569,7 @@ function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
     <div className="flex flex-col items-center">
       {/* One unbroken line, the "+" over its middle. */}
       <div className="group/link relative flex h-14 flex-col items-center justify-center">
-        <Line className="absolute inset-y-0" />
+        <Line className="absolute inset-y-0" ran={ran} />
         {props.readOnly ? null : (
           <AddStep
             place={path.place}
@@ -474,26 +592,47 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
   const [first, second] = node.paths;
   let below: ReactNode = null;
   if (node.paths.length === 2 && first !== undefined && second !== undefined) {
-    const branch = (path: CanvasPath, label: string, side: "left" | "right") => (
-      <div className="relative flex flex-col items-center">
-        {/* Half of the rounded bar that joins the two paths, from the gap down to this one. */}
-        <div
-          aria-hidden
-          className={cn(
-            "absolute top-0 h-4 border-t",
-            side === "left"
-              ? "left-1/2 -right-6 rounded-tl-xl border-l"
-              : "-left-6 right-1/2 rounded-tr-xl border-r",
-          )}
-        />
-        <div aria-hidden className="h-4" />
-        <span className="text-xs text-muted-foreground">{label}</span>
-        <PathView {...props} path={path} />
-      </div>
-    );
+    const branch = (path: CanvasPath, label: string, side: "left" | "right") => {
+      const ran = props.ran?.link(path.place);
+      const taken = ran !== undefined && ran !== "none";
+      return (
+        <div className="relative flex flex-col items-center">
+          {/* Half of the rounded bar that joins the two paths, from the gap down to this one. */}
+          <div
+            aria-hidden
+            className={cn(
+              "absolute top-0 h-4 border-t",
+              side === "left"
+                ? "left-1/2 -right-6 rounded-tl-xl border-l"
+                : "-left-6 right-1/2 rounded-tr-xl border-r",
+              taken &&
+                (side === "left" ? "z-10 border-t-2 border-l-2" : "z-10 border-t-2 border-r-2"),
+              ranLink(ran),
+            )}
+          />
+          <div aria-hidden className="h-4" />
+          <span
+            className={cn(
+              "text-xs text-muted-foreground",
+              taken && ran !== "failed" && "text-success-foreground",
+            )}
+          >
+            {label}
+          </span>
+          <PathView {...props} path={path} />
+        </div>
+      );
+    };
+    // Red or green down to the path it took; not taken before the step decided.
+    const trunk = [first, second]
+      .flatMap((path) => props.ran?.link(path.place) ?? [])
+      .reduce<RanState | undefined>(
+        (known, state) => (known === undefined || known === "none" ? state : known),
+        undefined,
+      );
     below = (
       <div className="flex flex-col items-center">
-        <Line className="h-6" />
+        <Line className="h-6" ran={trunk} />
         <div className="flex items-start gap-12">
           {branch(first, gt`Yes`, "left")}
           {branch(second, gt`No`, "right")}
@@ -509,6 +648,7 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
     selected: props.selected === node.id,
     problem: props.problems.has(node.id),
     ...(props.tried === undefined ? {} : { tried: props.tried(node) }),
+    ...(props.ran === undefined ? {} : { ran: props.ran.card(node) }),
     onSelect: () => props.onSelect(node.id),
   };
   return (
@@ -524,6 +664,79 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
         <StepCard {...card} />
       )}
       {below}
+    </div>
+  );
+}
+
+const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
+
+/** The dotted surface the steps are drawn on, with its zoom. */
+export function CanvasView(props: {
+  readonly canvas?: RefObject<HTMLDivElement | null>;
+  /** Before the zoom, such as undo and redo; null for none. */
+  readonly tools: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const own = useRef<HTMLDivElement>(null);
+  const canvas = props.canvas ?? own;
+  const content = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const fit = () => {
+    const box = canvas.current;
+    const inner = content.current;
+    if (box === null || inner === null) return;
+    const scale = Math.min(
+      1,
+      box.clientWidth / (inner.scrollWidth / zoom),
+      box.clientHeight / (inner.scrollHeight / zoom),
+    );
+    setZoom(Math.max(ZOOMS[0], Math.round(scale * 100) / 100));
+  };
+  const zoomBy = (by: 1 | -1) => {
+    const at = ZOOMS.findIndex((each) => each >= zoom - 0.001);
+    const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (at === -1 ? 4 : at) + by))];
+    if (next !== undefined) setZoom(next);
+  };
+  return (
+    <div className="relative min-w-0 flex-1">
+      <div
+        ref={canvas}
+        aria-label={gt`The automation's steps`}
+        role="region"
+        className="absolute inset-0 overflow-auto"
+        style={{
+          backgroundImage: "radial-gradient(var(--color-border) 1px, transparent 1px)",
+          backgroundSize: "20px 20px",
+        }}
+      >
+        <div
+          ref={content}
+          className="flex min-w-full flex-col items-center gap-12 p-16"
+          style={{ zoom }}
+        >
+          {props.children}
+        </div>
+      </div>
+      <div className="absolute bottom-4 left-4 inline-flex items-center gap-1 rounded-lg border bg-background p-1 shadow-xs/5">
+        {props.tools === null ? null : (
+          <>
+            {props.tools}
+            <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+          </>
+        )}
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Zoom out`} onClick={() => zoomBy(-1)}>
+          <MinusIcon />
+        </Button>
+        <span className="w-12 text-center text-sm tabular-nums">{Math.round(zoom * 100)} %</span>
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Zoom in`} onClick={() => zoomBy(1)}>
+          <PlusIcon />
+        </Button>
+        <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+        <Button variant="ghost" size="icon-sm" aria-label={gt`Fit it all`} onClick={fit}>
+          <MaximizeIcon />
+        </Button>
+      </div>
     </div>
   );
 }
