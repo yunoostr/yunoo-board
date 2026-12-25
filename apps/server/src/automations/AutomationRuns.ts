@@ -851,6 +851,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return automation;
   });
 
+  /** How many starts are kept for it, and whether that is all it can keep. */
+  const keptFor = (id: AutomationId) =>
+    sql<{ readonly count: number; readonly bytes: number }>`
+      SELECT COUNT(*) AS count, COALESCE(SUM(octet_length(trigger_json)), 0) AS bytes
+      FROM automation_held_starts WHERE automation_id = ${id}
+    `.pipe(
+      Effect.map(([kept]) => ({
+        count: kept?.count ?? 0,
+        full:
+          kept !== undefined &&
+          (kept.count >= Automations.HELD_AT_MOST || kept.bytes > Automations.HELD_BYTES_AT_MOST),
+      })),
+    );
+
   /** Keeps a start for when the automation is on again, up to a bound. */
   const hold = Effect.fn("AutomationRuns.hold")(function* (
     version: Automations.RunnableVersion,
@@ -858,23 +872,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     key: string,
   ) {
     const fired = yield* encodeFired(trigger);
-    const [kept] = yield* sql<{
-      readonly count: number;
-      readonly bytes: number;
-      readonly known: number;
-    }>`
-      SELECT
-        COUNT(*) AS count,
-        COALESCE(SUM(octet_length(trigger_json)), 0) AS bytes,
-        COALESCE(MAX(start_key = ${key}), 0) AS known
-      FROM automation_held_starts WHERE automation_id = ${version.id}
+    const known = yield* sql`
+      SELECT 1 FROM automation_held_starts
+      WHERE automation_id = ${version.id} AND start_key = ${key}
     `;
     // One kept already keeps its time: it starts in the order it first came.
-    if (kept?.known === 1) return "held" as const;
-    if (
-      kept !== undefined &&
-      (kept.count >= Automations.HELD_AT_MOST || kept.bytes > Automations.HELD_BYTES_AT_MOST)
-    ) {
+    if (known.length > 0) return "held" as const;
+    const kept = yield* keptFor(version.id);
+    if (kept.full) {
       // The sender of a call is told, and can call again; an item is read again once there is room.
       if (version.graph.trigger?.type !== "webhook" && kindOf(version.graph.trigger) === null) {
         yield* noted(
@@ -1837,6 +1842,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         continue;
       }
       if (trigger.project === undefined) continue;
+      // Paused with no room left, it leaves its place where it is, and reads on from there later.
+      // One that has no place yet still learns where it starts from.
+      if (
+        version.pausedByStarts &&
+        (yield* keptFor(version.id).pipe(Effect.mapError(storageFailed))).full &&
+        (yield* inbox.marker(version.id)) !== undefined
+      ) {
+        continue;
+      }
       const kind =
         trigger.type === "pullRequestOpened"
           ? "pullRequests"

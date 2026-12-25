@@ -83,13 +83,10 @@ export class Automations extends Context.Service<
     readonly startingOn: (
       triggers: ReadonlyArray<string>,
     ) => Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
-    /**
-     * The same, for triggers that read a project: one paused for starting too often reads on, and
-     * keeps what comes while it has room. Without room, it only learns where it starts from.
-     */
+    /** The same, with those paused for starting too often: they keep what comes meanwhile. */
     readonly watching: (
       triggers: ReadonlyArray<string>,
-    ) => Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
+    ) => Effect.Effect<ReadonlyArray<NewestVersion>, AutomationStorageError>;
     /** The newest version of one automation, on or not; undefined when it has none. */
     readonly newest: (
       id: AutomationId,
@@ -323,13 +320,6 @@ const make = Effect.gen(function* () {
     return versions;
   }, Effect.mapError(readFailed));
 
-  /** Whether the automation keeps as many starts as it can. */
-  const heldFull = (id: Statement.Fragment) => sql`(
-    SELECT COUNT(*) >= ${HELD_AT_MOST}
-      OR COALESCE(SUM(octet_length(trigger_json)), 0) > ${HELD_BYTES_AT_MOST}
-    FROM automation_held_starts h WHERE h.automation_id = ${id}
-  )`;
-
   return Automations.of({
     list: Effect.gen(function* () {
       yield* enabled;
@@ -352,7 +342,11 @@ const make = Effect.gen(function* () {
           (
             SELECT COUNT(*) FROM automation_held_starts h WHERE h.automation_id = g.automation_id
           ) AS "heldStarts",
-          ${heldFull(sql`g.automation_id`)} AS "heldFull",
+          (
+            SELECT COUNT(*) >= ${HELD_AT_MOST}
+              OR COALESCE(SUM(octet_length(trigger_json)), 0) > ${HELD_BYTES_AT_MOST}
+            FROM automation_held_starts h WHERE h.automation_id = g.automation_id
+          ) AS "heldFull",
           json_extract(g.graph, '$.trigger.type') AS "trigger",
           (
             SELECT json_group_array(kind) FROM (
@@ -696,10 +690,7 @@ const make = Effect.gen(function* () {
     watching: Effect.fn("Automations.watching")((triggers: ReadonlyArray<string>) =>
       newestWhere(
         sql`
-          (a.enabled = 1 OR (a.paused_by = 'starts' AND NOT (
-            ${heldFull(sql`a.automation_id`)}
-            AND EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = a.automation_id)
-          )))
+          (a.enabled = 1 OR a.paused_by = 'starts')
           AND json_extract(v.graph_json, '$.trigger.type') IN ${sql.in(triggers)}
         `,
       ),

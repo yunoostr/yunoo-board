@@ -1878,8 +1878,16 @@ it("follows the pause its server made while it is open", async () => {
 });
 
 it.each([
-  ["reads the rest later", onIssue([]), "starts are waiting, which is the most it keeps. The rest"],
-  ["refuses the calls after", { ...onIssue([]), trigger: { type: "webhook" } }, "are waiting."],
+  [
+    "reads the rest later",
+    onIssue([]),
+    "It started too often and was paused. 200 starts are waiting, which is the most it keeps. The rest will be read once there is room.",
+  ],
+  [
+    "refuses the calls after",
+    { ...onIssue([]), trigger: { type: "webhook" } },
+    "It started too often and was paused. 200 starts are waiting.",
+  ],
 ] as const)("paused with as many starts as it keeps, %s", async (_, graph, said) => {
   freshServer();
   published(graph);
@@ -1887,9 +1895,7 @@ it.each([
   const { draft: _draft, published: _published, services: _services, ...summary } = automation();
   server.list = { automations: [{ ...summary, heldStarts: 200, heldFull: true }] };
   await using screen = await render(editor());
-  await expect
-    .element(screen.getByText(/^It started too often and was paused\. 200 starts/))
-    .toHaveTextContent(said);
+  await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
 });
 
 it("does not take a run cancelled before its turn for the last one", async () => {

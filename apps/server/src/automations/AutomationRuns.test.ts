@@ -2148,7 +2148,7 @@ describe("what comes while a bot step's automation paused by itself", () => {
         assert.lengthOf(harness.started, 0);
         assert.lengthOf(harness.tracker.listings, 0);
         assert.lengthOf(yield* sql`SELECT 1 FROM automation_held_starts`, 0);
-        assert.lengthOf(yield* sql`SELECT 1 FROM automation_watches`, 0);
+        assert.isUndefined(yield* (yield* AutomationInbox.AutomationInbox).marker(id));
       }).pipe(Effect.provide(harness.layer));
     }),
   );
@@ -2196,17 +2196,13 @@ describe("what comes while a bot step's automation paused by itself", () => {
         Effect.provide(harness.layer),
       );
       yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        const marked = yield* sql<{ readonly at: string; readonly ids: string }>`
-          SELECT marker_at AS "at", marker_ids_json AS "ids" FROM automation_watches
-        `;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        const marked = yield* inbox.marker(id);
+        assert.isDefined(marked);
         issuesAt("2026-12-23T09:01:00.000Z", 0, 2);
         yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
         // Stopped once it kept them, before it noted how far it had read.
-        yield* sql`
-          UPDATE automation_watches SET
-            marker_at = ${marked[0]?.at ?? ""}, marker_ids_json = ${marked[0]?.ids ?? ""}
-        `;
+        yield* inbox.setMarker(id, marked, 1);
       }).pipe(Effect.provide(harness.layer));
       issuesAt("2026-12-23T09:04:00.000Z", 2, 2);
       yield* sweepFor("2026-12-23T09:05:00.000Z", 1).pipe(Effect.provide(harness.layer));
