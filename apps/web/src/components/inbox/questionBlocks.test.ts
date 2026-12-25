@@ -1,4 +1,4 @@
-import type { AutomationInboxItem } from "@yunoo/contracts";
+import { type AutomationInboxItem, hasOwnerWords } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { askedIn, questionBlocks } from "./questionBlocks";
@@ -69,6 +69,58 @@ it("sets apart a value the title would cut, and keeps a shorter one", () => {
   ]);
   expect(shown([own("Send "), bot(long)])).toEqual([own(`Send ${long}`)]);
   expect(shown([own("Send "), bot("a".repeat(201))])).toHaveLength(2);
+});
+
+it("judges each piece of a line that a value cuts by its own words", () => {
+  expect(shown([own("Review: "), bot(study), own(" "), issue("Crash")])).toEqual([
+    own("Review:"),
+    bot(study),
+    issue("Crash"),
+  ]);
+  expect(shown([issue("Crash"), own(" "), bot(study), own(" ok?")])).toEqual([
+    issue("Crash"),
+    bot(study),
+    own("ok?"),
+  ]);
+  expect(shown([own(" "), own("a) "), issue("Crash")])).toEqual([issue("a) Crash")]);
+});
+
+it("never shows a value without its origin where the owner wrote no words", () => {
+  let seed = 1;
+  const pick = <T>(from: ReadonlyArray<T>): T => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return from[seed % from.length]!;
+  };
+  const around = ["", " ", "(", ")", " - ", "a) ", "\n", "Review: ", " ok?", "\nMerge it?\n"];
+  const values = ["Crash", "VEL-55", "b".repeat(100), "c".repeat(300), study];
+  for (let run = 0; run < 500; run++) {
+    const some = () =>
+      Array.from({ length: pick([1, 2, 3]) }, () => [
+        own(pick(around)),
+        pick([bot, issue])(pick(values)),
+      ]);
+    const parts = [
+      ...some(),
+      [own(" "), bot(study), own(" ")],
+      ...some(),
+      [own(pick(around))],
+    ].flat();
+    for (const block of questionBlocks(parts)) {
+      if (block.from !== undefined) continue;
+      const lines: Array<Array<(typeof block.parts)[number]>> = [[]];
+      for (const part of block.parts) {
+        part.text.split("\n").forEach((text, at) => {
+          if (at > 0) lines.push([]);
+          lines.at(-1)?.push({ ...part, text });
+        });
+      }
+      for (const line of lines) {
+        if (line.some((part) => part.from !== undefined)) {
+          expect(hasOwnerWords(line), JSON.stringify(parts)).toBe(true);
+        }
+      }
+    }
+  }
 });
 
 it("tells the values from the owner's words in a sentence", () => {

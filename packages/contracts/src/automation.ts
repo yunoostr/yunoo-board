@@ -1608,12 +1608,16 @@ const LIST_MARKER = /^(?:[-*+•]\s+)?(?:\p{L}|\p{N}+)[.)](?=\s|$)/u;
 
 /** Whether the owner wrote words among the parts of a line: a bullet or a number says nothing. */
 export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {
-  const [first] = line;
-  return line.some((part) => {
-    if (part.from !== undefined) return false;
-    const text = part.text.trim();
-    return /\p{L}/u.test(part === first ? text.replace(LIST_MARKER, "") : text);
-  });
+  const value = line.findIndex((part) => part.from !== undefined);
+  const start = value === -1 ? line.length : value;
+  const opening = line
+    .slice(0, start)
+    .map((part) => part.text)
+    .join("")
+    .trim()
+    .replace(LIST_MARKER, "");
+  const others = line.slice(start).flatMap((part) => (part.from === undefined ? part.text : []));
+  return [opening, ...others].some((text) => /\p{L}/u.test(text));
 };
 
 /**
