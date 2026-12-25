@@ -86,6 +86,8 @@ export function useFailureText() {
           return gt`merge not approved`;
         case "newCommits":
           return gt`new commits since the approval`;
+        case "unverified":
+          return gt`to check in ${{ service }} before resuming`;
         case "unsupported":
           return gt`needs a newer version of Yunoo`;
         default:
@@ -120,6 +122,8 @@ export function useFailureText() {
           return gt`No approval before this step showed which commit to merge: nothing was merged.`;
         case "newCommits":
           return gt`New commits came after the approval: nothing was merged.`;
+        case "unverified":
+          return gt`The step was tried again, and nothing more was written.`;
         case "unsupported":
           return gt`This step comes from a newer version of Yunoo.`;
         default:

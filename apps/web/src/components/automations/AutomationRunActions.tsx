@@ -1,8 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
-import type { EnvironmentId, WorkflowRunDetail, WorkflowStepFailure } from "@yunoo/contracts";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import {
+  type EnvironmentId,
+  WorkflowMovedOnError,
+  type WorkflowRunDetail,
+  type WorkflowStepFailure,
+} from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { serverEnvironment } from "~/state/server";
@@ -16,6 +23,19 @@ export function useServiceName(failure: WorkflowStepFailure | undefined) {
   return servicePresentation(failure?.service ?? "").providerName || gt`The service`;
 }
 
+const isMovedOn = Schema.is(WorkflowMovedOnError);
+
+/** What came of asking the server about a run: done, refused, or too late for that pause. */
+type Outcome = "done" | "failed" | "movedOn";
+const outcomeOf = (
+  result: { readonly _tag: "Success" } | Parameters<typeof squashAtomCommandFailure>[0],
+): Outcome =>
+  "_tag" in result && result._tag === "Success"
+    ? "done"
+    : "cause" in result && isMovedOn(squashAtomCommandFailure(result))
+      ? "movedOn"
+      : "failed";
+
 /** What to do about a run that stopped on a failed step: what fixes it, resume it, or stop it. */
 export function RunActions(props: {
   readonly environmentId: EnvironmentId;
@@ -25,6 +45,8 @@ export function RunActions(props: {
   /** What stopping the run here loses, as a sentence; null when nothing is. */
   readonly lost: string | null;
   readonly onResumed: () => void;
+  /** The run was no longer at the pause shown here, so the server did nothing. */
+  readonly onMovedOn: (asked: "resume" | "stop") => void;
 }) {
   const gt = useGT();
   const { connection, environmentId, failure, run } = props;
@@ -40,9 +62,10 @@ export function RunActions(props: {
   const resumeHere = async () => {
     setBusy(true);
     setProblem(null);
-    const result = await resume({ environmentId, input });
+    const outcome = outcomeOf(await resume({ environmentId, input }));
     setBusy(false);
-    if (result._tag === "Success") props.onResumed();
+    if (outcome === "done") props.onResumed();
+    else if (outcome === "movedOn") props.onMovedOn("resume");
     else setProblem("resume");
   };
   const stopHere = async () => {
@@ -55,9 +78,10 @@ export function RunActions(props: {
         gt`Stop this run here? ${{ lost: props.lost }} A stopped run cannot be resumed.`,
         { variant: "destructive", confirmLabel: gt`Stop here` },
       ) ?? Promise.resolve(false)));
-    const result = sure ? await stop({ environmentId, input }) : null;
+    const outcome = sure ? outcomeOf(await stop({ environmentId, input })) : null;
     setBusy(false);
-    if (result !== null && result._tag !== "Success") setProblem("stop");
+    if (outcome === "movedOn") props.onMovedOn("stop");
+    else if (outcome === "failed") setProblem("stop");
   };
 
   const lostAccount = failure?.code === "disconnected" && connection !== "connected";
@@ -85,6 +109,11 @@ export function RunActions(props: {
           {gt`Stop here`}
         </Button>
       </div>
+      {resumes && run.retired ? (
+        <p className="text-sm text-muted-foreground">
+          {gt`This run cannot be resumed: the version of the automation it follows is not loaded.`}
+        </p>
+      ) : null}
       {problem === null ? null : (
         <p role="alert" className="text-sm text-destructive-foreground">
           {problem === "resume"
@@ -94,4 +123,41 @@ export function RunActions(props: {
       )}
     </div>
   );
+}
+
+/**
+ * Asks again whether to stop a run that went on while the question was up, about what it does now.
+ * Shown once its state now is known.
+ */
+export function StopAgain(props: {
+  readonly environmentId: EnvironmentId;
+  readonly run: WorkflowRunDetail["run"];
+  readonly failure: WorkflowStepFailure | undefined;
+  /** The question is over: the run is stopped, left alone, moved on once more, or not stopped. */
+  readonly onOver: (outcome: Outcome | "kept") => void;
+}) {
+  const gt = useGT();
+  const { environmentId, failure, run } = props;
+  const service = useServiceName(failure);
+  const stop = useAtomCommand(serverEnvironment.cancelWorkflowRun, { reportFailure: false });
+  const isPaused = run.status === "paused";
+  const ask = useEffectEvent(async () => {
+    const now = isPaused
+      ? failure?.unsure === true
+        ? gt`It has stopped again, and ${{ service }} may have done this step already.`
+        : gt`It has stopped again.`
+      : gt`It is at work, and what it is doing now may be done all the same.`;
+    const sure = await (requestConfirmDialog(
+      gt`Stop this run now? It went on while you were answering, so it was not stopped. ${{ now }} A stopped run cannot be resumed.`,
+      { variant: "destructive", confirmLabel: gt`Stop here` },
+    ) ?? Promise.resolve(false));
+    if (!sure) return props.onOver("kept");
+    const input = { runId: run.runId, ...(isPaused ? { pausedAt: run.updatedAt } : {}) };
+    props.onOver(outcomeOf(await stop({ environmentId, input })));
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the question comes by itself, once
+  useEffect(() => {
+    void ask();
+  }, []);
+  return null;
 }

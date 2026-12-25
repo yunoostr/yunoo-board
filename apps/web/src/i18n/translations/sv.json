@@ -9659,13 +9659,28 @@
   "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
   "86092ddb4fb64662": "Anslut en app",
   "5ebe53feccf06c05": "Återuppta vid det här steget",
+  "3dcec459d3ad20df": "Den här körningen kan inte återupptas: versionen av automatiseringen som den följer är inte inläst.",
   "ca7135a674434d6e": "Körningen kunde inte återupptas. Försök igen.",
   "a72ff024fbe3da9f": "Körningen kunde inte stoppas. Försök igen.",
+  "7d05f06c7dbd4e22": [
+    "Den har stannat igen, och ",
+    ["service"],
+    " kan redan ha gjort det här steget."
+  ],
+  "05ef70dd3479a139": "Den har stannat igen.",
+  "c43e3cb5b159ed10": "Den arbetar, och det den gör nu kan bli gjort ändå.",
+  "1918ec175eb12fba": [
+    "Stoppa den här körningen nu? Den fortsatte medan du svarade, så den stoppades inte. ",
+    ["now"],
+    " En stoppad körning kan inte återupptas."
+  ],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
   "5462c0f5d9ebe8ac": "redo att återuppta",
   "a109a66fc8f40ba0": "Den här körningen har stannat före slutet.",
   "1ebf9c09bfdb2e61": ["Den försöker igen av sig själv ", ["when"], "."],
+  "4eb868e7a22f2530": "Körningen hade redan gått vidare, så den återupptogs inte härifrån. Så här är läget nu.",
+  "92c6a06c0a215c51": "Körningen var redan avslutad: det fanns inget kvar att stoppa.",
   "423d85d939871060": ["Återupptagen vid ”", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Återupptagen vid ”", ["step"], "”. Stegen före gjordes inte om."],
   "3646c113ffaa8f74": "Den här körningen sparas inte längre.",
@@ -9733,9 +9748,19 @@
       }
     ]
   ],
+  "2c905cba567b41a7": [
+    ["service"],
+    " sa inte om det här gick igenom. När körningen återupptas sätts samma prioritet igen, vilket inte ändrar något om den redan är satt."
+  ],
   "b6f5fd4de01f1dcf": [
     ["service"],
     " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
+  ],
+  "68227ce64c9bb67a": [
+    ["service"],
+    " sa inte om det här gick igenom, och Yunoo kan inte kontrollera det. Titta i ",
+    ["service"],
+    " innan du återupptar: om det redan finns där görs det en andra gång."
   ],
   "cb923db587a27ee4": "Vad som startade den",
   "677f72d5b862fa12": "Körningen fortsatte på vägen ”Ja”.",
@@ -9746,6 +9771,7 @@
   "0330ff042643b4eb": "Vad det skrev",
   "c4793c9fdf53d2cf": ["Vad det skrev på ", ["item"]],
   "4649cb138f375959": ["Öppna ", ["item"]],
+  "5d07fa7ab678e4ec": "Öppna projektets issues",
   "c2fc796ad44a3962": [
     ["service"],
     " kan redan ha gjort det här steget, och Yunoo kommer inte att kontrollera det."
@@ -9972,6 +9998,7 @@
   "73656ccc30e12da8": ["”", ["text"], "” är inte ett tal"],
   "027c6bb9809e0a84": "sammanfogning inte godkänd",
   "be21580d435dfaba": "nya commits sedan godkännandet",
+  "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
   "b162f6aadb93cc58": "ett steg kunde inte slutföras",
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
@@ -9996,6 +10023,7 @@
   "34ed92a25c1d1ebe": ["Steget jämför tal, och ”", ["text"], "” är inget tal."],
   "4d2b4f3dff0d6620": "Inget godkännande före det här steget visade vilken commit som skulle sammanfogas: inget sammanfogades.",
   "c6e6f211b77e274d": "Nya commits kom efter godkännandet: inget sammanfogades.",
+  "917faaa780c0f56d": "Steget försökte igen, och inget mer skrevs.",
   "3dec8ff0a7b1181a": "Det här steget kommer från en nyare version av Yunoo.",
   "c1ca49535570474c": "Steget kunde inte slutföras.",
   "a9e6a8e1617d8ff6": [
@@ -10039,6 +10067,7 @@
     ]
   ],
   "653d9e6191fdc915": "status ändrad",
+  "ed1e91854f51f203": ["flyttades till ", ["state"]],
   "371e27ce1822cfad": "prioritet satt till Brådskande",
   "3b554ab3d09d2902": "prioritet satt till Hög",
   "8c4744b18bad99b8": "prioritet satt till Medel",
@@ -13460,7 +13489,6 @@
   "94128d51e27389a8": "kan bli tilldelat",
   "9d818c7dccf7e29b": ["tilldelades ", ["name"]],
   "f3371f4fb640d105": ["tilldelas ", ["name"]],
-  "ed1e91854f51f203": ["flyttades till ", ["state"]],
   "a2e6d8bfb02b98b1": ["flyttas till ", ["state"]],
   "ecda106ca55dda7b": ["prioritet: ", ["priority"]],
   "73328dd2612ccf16": ["etiketter: ", ["labels"]],

@@ -8,6 +8,7 @@ import {
   type Bot,
   type EnvironmentId,
   type IssueTrackerConnectionList,
+  WorkflowMovedOnError,
   type WorkflowRunDetail,
   type WorkflowStep,
   type WorkflowStepFailure,
@@ -37,7 +38,8 @@ const server = vi.hoisted(() => ({
   /** What was asked of the server, and what it does then. */
   asked: [] as Array<{ readonly what: string; readonly input: object }>,
   onAsk: null as ((what: string) => void) | null,
-  refuse: false,
+  /** Refuses what is asked of it, or finds the run gone from the pause it is asked about. */
+  refuse: false as boolean | "movedOn",
 }));
 
 const setConnected = (connected: boolean) => {
@@ -81,8 +83,12 @@ vi.mock("~/state/use-atom-command", () => ({
     (command: { readonly label: string }) => async (call: { readonly input: object }) => {
       const what = command.label.split(":").at(-1) ?? "";
       server.asked.push({ what, input: call.input });
-      if (server.refuse) return AsyncResult.failure(Cause.fail(new Error("refused")));
+      const { refuse } = server;
       server.onAsk?.(what);
+      if (refuse === "movedOn") {
+        return AsyncResult.failure(Cause.fail(new WorkflowMovedOnError({})));
+      }
+      if (refuse) return AsyncResult.failure(Cause.fail(new Error("refused")));
       return AsyncResult.success(undefined);
     },
 }));
@@ -449,12 +455,195 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
 
 it("says a step may have written before it is resumed", async () => {
   await using _window = await seed();
-  server.detail = stoppedOn({ code: "unavailable", service: "linear", unsure: true });
+  const lost = { code: "unavailable", service: "linear", unsure: true };
+  server.detail = stoppedOn({ ...lost, checkable: true });
   await using _screen = await render(<RoutedRun />);
   await expect
     .element(panel().getByText(/^Linear did not say whether this went through\..*not done twice/))
     .toBeVisible();
   await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
+
+  // Nothing can be checked: it promises nothing, and shows where to look.
+  nowRan(stoppedOn(lost));
+  await expect.element(panel().getByText(/Look in Linear before you resume/)).toBeVisible();
+  await expect.element(panel().getByText(/not done twice/)).not.toBeInTheDocument();
+  await expect
+    .element(panel().getByRole("link", { name: "Open VEL-50" }))
+    .toHaveAttribute("href", item.url);
+
+  nowRan(stoppedOn({ code: "unverified", service: "linear", unsure: true }));
+  await expect
+    .element(panel().getByText(/^The step was tried again, and nothing more was written\./))
+    .toBeVisible();
+  await expect.element(panel().getByText(/Look in Linear before you resume/)).toBeVisible();
+});
+
+it("says the same priority is set again, without promising a check", async () => {
+  await using _window = await seed();
+  const { graph } = source();
+  server.source = {
+    ...source(),
+    graph: {
+      ...graph,
+      steps: graph.steps.map((each) =>
+        each.id === "say"
+          ? {
+              id: "say",
+              title: "",
+              type: "issue",
+              action: "setPriority",
+              issue: [{ text: item.url }],
+              priority: "high",
+            }
+          : each,
+      ),
+    },
+  };
+  server.detail = stoppedOn({
+    code: "unavailable",
+    service: "linear",
+    unsure: true,
+    checkable: true,
+  });
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByText(/the same priority is set again/)).toBeVisible();
+  await expect.element(panel().getByText(/not done twice/)).not.toBeInTheDocument();
+});
+
+it("opens the project's issues to look for one that may have been filed", async () => {
+  await using _window = await seed();
+  const { graph } = source();
+  server.source = {
+    ...source(),
+    graph: {
+      ...graph,
+      steps: graph.steps.map((each) =>
+        each.id === "say"
+          ? {
+              id: "say",
+              title: "",
+              type: "issue",
+              action: "create",
+              project: "p",
+              issueTitle: [{ text: "Suivi" }],
+            }
+          : each,
+      ),
+    },
+  };
+  server.detail = stoppedOn({ code: "unavailable", service: "linear", unsure: true });
+  await using _screen = await render(<RoutedRun />);
+  const link = panel().getByRole("link", { name: "Open the issues of the project" });
+  await expect
+    .element(link)
+    .toHaveAttribute("href", expect.stringMatching(/^\/issues\?.*selectedProjectId=p/));
+});
+
+const withDialog = () =>
+  render(
+    <>
+      <RoutedRun />
+      <ConfirmDialogHost />
+    </>,
+  );
+
+it("asks again when the run went on while its stop was being confirmed", async () => {
+  await using _window = await seed();
+  const failure = { code: "unavailable", service: "linear", writes: "Bonjour" };
+  const failed = (
+    run: Partial<WorkflowRunDetail["run"]>,
+    more: Partial<WorkflowStepFailure> = {},
+  ) =>
+    ran(
+      "paused",
+      [...approved, step("say", { status: "failed", failure: { ...failure, ...more } })],
+      run,
+    );
+  server.detail = failed({ pauses: 1 });
+  await using screen = await withDialog();
+  await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
+  const question = screen.getByRole("alertdialog");
+  const confirm = question.getByRole("button", { name: "Stop here" });
+  await expect.element(confirm).toBeVisible();
+
+  // Its own try passes meanwhile, and may have written.
+  const later = at(24, 16, 1);
+  server.refuse = "movedOn";
+  server.onAsk = () => nowRan(failed({ pauses: 2, updatedAt: later }, { unsure: true }));
+  await userEvent.click(confirm);
+  await expect.element(question.getByText(/Linear may have done this step already/)).toBeVisible();
+
+  // Then once more, and it is at work this time.
+  server.onAsk = () =>
+    nowRan(
+      ran("running", [...approved, step("say", { status: "running", endedAt: null })], {
+        updatedAt: at(24, 16, 2),
+      }),
+    );
+  await userEvent.click(confirm);
+  await expect.element(question.getByText(/It is at work/)).toBeVisible();
+
+  server.refuse = false;
+  server.onAsk = () =>
+    nowRan(ran("cancelled", approved, { endedAt: at(24, 16, 3), updatedAt: at(24, 16, 3) }));
+  await userEvent.click(confirm);
+  await expect.element(screen.getByText(/^This run was stopped before the end/)).toBeVisible();
+  await expect.element(question).not.toBeInTheDocument();
+  expect(server.asked).toEqual([
+    { what: "cancel", input: { runId: "run-1", pausedAt: at(23, 17, 18) } },
+    { what: "cancel", input: { runId: "run-1", pausedAt: later } },
+    { what: "cancel", input: { runId: "run-1" } },
+  ]);
+});
+
+it("says a run had ended before it was stopped", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ code: "missingItem" });
+  server.refuse = "movedOn";
+  server.onAsk = () =>
+    nowRan(ran("completed", [...approved, step("say")], { updatedAt: at(24, 16) }));
+  await using screen = await withDialog();
+  await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
+  await expect.element(screen.getByText(/^The run had already ended/)).toBeVisible();
+});
+
+it("does not say a run was resumed when it was stopped elsewhere", async () => {
+  await using _window = await seed();
+  const failure = { code: "unavailable", service: "linear" };
+  const cancelled = ran("cancelled", [...approved, step("say", { status: "failed", failure })], {
+    endedAt: at(24, 16),
+    updatedAt: at(24, 16),
+  });
+  server.detail = stoppedOn(failure);
+  server.refuse = "movedOn";
+  server.onAsk = () => nowRan(cancelled);
+  await using screen = await render(<RoutedRun />);
+  const resume = panel().getByRole("button", { name: "Resume at this step" });
+  await userEvent.click(resume);
+  await expect.element(screen.getByText(/^The run had already moved on/)).toBeVisible();
+  await expect.element(screen.getByText(/^Resumed at/)).not.toBeInTheDocument();
+
+  // Resumed for good, then stopped by someone else a moment later.
+  nowRan(stoppedOn(failure));
+  server.refuse = false;
+  server.onAsk = () => nowRan(ran("running", approved, { updatedAt: at(24, 16, 1) }));
+  await userEvent.click(resume);
+  await expect.element(screen.getByText(/^Resumed at/)).toBeVisible();
+  nowRan(cancelled);
+  await expect.element(screen.getByText(/^Resumed at/)).not.toBeInTheDocument();
+});
+
+it("says why a run cannot be resumed when its version is not loaded", async () => {
+  await using _window = await seed();
+  server.detail = ran(
+    "paused",
+    [...approved, step("say", { status: "failed", failure: { code: "missingItem" } })],
+    { pauses: 1, retired: true },
+  );
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeDisabled();
+  await expect.element(panel().getByText(/^This run cannot be resumed: the version/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: "Stop here" })).toBeEnabled();
 });
 
 it("asks before a stop that loses a text, and not before one that loses nothing", async () => {

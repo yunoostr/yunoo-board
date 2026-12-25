@@ -9773,13 +9773,28 @@
   "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
   "86092ddb4fb64662": "Connecter une app",
   "5ebe53feccf06c05": "Reprendre à cette étape",
+  "3dcec459d3ad20df": "Cette exécution ne peut pas être reprise : la version de l'automatisation qu'elle suit n'est pas chargée.",
   "ca7135a674434d6e": "L'exécution n'a pas pu reprendre. Réessayez.",
   "a72ff024fbe3da9f": "L'exécution n'a pas pu être arrêtée. Réessayez.",
+  "7d05f06c7dbd4e22": [
+    "Elle s'est arrêtée de nouveau, et ",
+    ["service"],
+    " a peut-être déjà fait cette étape."
+  ],
+  "05ef70dd3479a139": "Elle s'est arrêtée de nouveau.",
+  "c43e3cb5b159ed10": "Elle est au travail, et ce qu'elle fait en ce moment sera peut-être fait quand même.",
+  "1918ec175eb12fba": [
+    "Arrêter cette exécution maintenant ? Elle a continué pendant que vous répondiez, elle n'a donc pas été arrêtée. ",
+    ["now"],
+    " Une exécution arrêtée ne peut pas être reprise."
+  ],
   "1d940046a255ddc9": [["item"], " : ", ["result"]],
   "37663e39bca47f43": [["item"], " : ", ["title"]],
   "5462c0f5d9ebe8ac": "prête à reprendre",
   "a109a66fc8f40ba0": "Cette exécution s'est arrêtée avant la fin.",
   "1ebf9c09bfdb2e61": ["Elle réessaie toute seule ", ["when"], "."],
+  "4eb868e7a22f2530": "L'exécution avait déjà continué, elle n'a donc pas été reprise d'ici. Voici où elle en est.",
+  "92c6a06c0a215c51": "L'exécution était déjà terminée : il n'y avait plus rien à arrêter.",
   "423d85d939871060": ["Repris à « ", ["step"], " »."],
   "1e7c0d96a2553ac1": ["Repris à « ", ["step"], " ». Les étapes d'avant n'ont pas été refaites."],
   "3646c113ffaa8f74": "Cette exécution n'est plus gardée.",
@@ -9851,9 +9866,19 @@
       }
     ]
   ],
+  "2c905cba567b41a7": [
+    ["service"],
+    " n'a pas dit si c'était fait. À la reprise, la même priorité est mise de nouveau, ce qui ne change rien si elle y est déjà."
+  ],
   "b6f5fd4de01f1dcf": [
     ["service"],
     " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
+  ],
+  "68227ce64c9bb67a": [
+    ["service"],
+    " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",
+    ["service"],
+    " avant de reprendre : si c'est déjà fait, reprendre le fera une seconde fois."
   ],
   "cb923db587a27ee4": "Ce qui l'a lancée",
   "677f72d5b862fa12": "L'exécution a continué par le chemin « Oui ».",
@@ -9864,6 +9889,7 @@
   "0330ff042643b4eb": "Ce qu'elle a écrit",
   "c4793c9fdf53d2cf": ["Ce qu'elle a écrit sur ", ["item"]],
   "4649cb138f375959": ["Ouvrir ", ["item"]],
+  "5d07fa7ab678e4ec": "Ouvrir les issues du projet",
   "c2fc796ad44a3962": [
     ["service"],
     " a peut-être déjà fait cette étape, et Yunoo ne le vérifiera pas."
@@ -10090,6 +10116,7 @@
   "73656ccc30e12da8": ["« ", ["text"], " » n'est pas un nombre"],
   "027c6bb9809e0a84": "fusion non approuvée",
   "be21580d435dfaba": "nouveaux commits depuis l'accord",
+  "202b350fb6d6f55c": ["à vérifier dans ", ["service"], " avant de reprendre"],
   "7ff6a654dbb50430": "demande une version plus récente de Yunoo",
   "b162f6aadb93cc58": "une étape n'a pas pu finir",
   "b3e4e57da36818d9": [["service"], " a refusé l'étape : son compte n'est plus connecté."],
@@ -10114,6 +10141,7 @@
   "34ed92a25c1d1ebe": ["L'étape compare des nombres, et « ", ["text"], " » n'en est pas un."],
   "4d2b4f3dff0d6620": "Aucun accord avant cette étape n'a montré quel commit fusionner : rien n'a été fusionné.",
   "c6e6f211b77e274d": "De nouveaux commits sont arrivés après l'accord : rien n'a été fusionné.",
+  "917faaa780c0f56d": "L'étape a été retentée, et rien de plus n'a été écrit.",
   "3dec8ff0a7b1181a": "Cette étape vient d'une version plus récente de Yunoo.",
   "c1ca49535570474c": "L'étape n'a pas pu finir.",
   "a9e6a8e1617d8ff6": [
@@ -10157,6 +10185,7 @@
     ]
   ],
   "653d9e6191fdc915": "état changé",
+  "ed1e91854f51f203": ["passé en ", ["state"]],
   "371e27ce1822cfad": "priorité mise à Urgente",
   "3b554ab3d09d2902": "priorité mise à Élevée",
   "8c4744b18bad99b8": "priorité mise à Moyenne",
@@ -13606,7 +13635,6 @@
   "94128d51e27389a8": "peut-être à assigner",
   "9d818c7dccf7e29b": ["assigné à ", ["name"]],
   "f3371f4fb640d105": ["à assigner à ", ["name"]],
-  "ed1e91854f51f203": ["passé en ", ["state"]],
   "a2e6d8bfb02b98b1": ["à passer en ", ["state"]],
   "ecda106ca55dda7b": ["priorité : ", ["priority"]],
   "73328dd2612ccf16": ["libellés : ", ["labels"]],

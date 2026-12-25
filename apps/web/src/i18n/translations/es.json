@@ -9711,13 +9711,28 @@
   "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
   "86092ddb4fb64662": "Conectar una app",
   "5ebe53feccf06c05": "Reanudar en este paso",
+  "3dcec459d3ad20df": "Esta ejecución no se puede reanudar: la versión de la automatización que sigue no está cargada.",
   "ca7135a674434d6e": "No se pudo reanudar la ejecución. Inténtalo de nuevo.",
   "a72ff024fbe3da9f": "No se pudo detener la ejecución. Inténtalo de nuevo.",
+  "7d05f06c7dbd4e22": [
+    "Se ha vuelto a detener, y puede que ",
+    ["service"],
+    " ya haya hecho este paso."
+  ],
+  "05ef70dd3479a139": "Se ha vuelto a detener.",
+  "c43e3cb5b159ed10": "Está trabajando, y puede que lo que hace ahora se haga de todos modos.",
+  "1918ec175eb12fba": [
+    "¿Detener esta ejecución ahora? Continuó mientras usted respondía, así que no se detuvo. ",
+    ["now"],
+    " Una ejecución detenida no se puede reanudar."
+  ],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
   "5462c0f5d9ebe8ac": "listo para reanudar",
   "a109a66fc8f40ba0": "Esta ejecución se ha parado antes del final.",
   "1ebf9c09bfdb2e61": ["Vuelve a intentarlo por sí sola ", ["when"], "."],
+  "4eb868e7a22f2530": "La ejecución ya había continuado, así que no se reanudó desde aquí. Este es su estado actual.",
+  "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener.",
   "423d85d939871060": ["Reanudada en «", ["step"], "»."],
   "1e7c0d96a2553ac1": ["Reanudada en «", ["step"], "». Los pasos anteriores no se repitieron."],
   "3646c113ffaa8f74": "Esta ejecución ya no se guarda.",
@@ -9785,9 +9800,19 @@
       }
     ]
   ],
+  "2c905cba567b41a7": [
+    ["service"],
+    " no dijo si esto se hizo. Al reanudar, se pone de nuevo la misma prioridad, lo que no cambia nada si ya está puesta."
+  ],
   "b6f5fd4de01f1dcf": [
     ["service"],
     " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
+  ],
+  "68227ce64c9bb67a": [
+    ["service"],
+    " no dijo si esto se hizo, y Yunoo no puede comprobarlo. Mire en ",
+    ["service"],
+    " antes de reanudar: si ya está, al reanudar se hará por segunda vez."
   ],
   "cb923db587a27ee4": "Lo que la inició",
   "677f72d5b862fa12": "La ejecución siguió por el camino “Sí”.",
@@ -9798,6 +9823,7 @@
   "0330ff042643b4eb": "Lo que escribió",
   "c4793c9fdf53d2cf": ["Lo que escribió en ", ["item"]],
   "4649cb138f375959": ["Abrir ", ["item"]],
+  "5d07fa7ab678e4ec": "Abrir las issues del proyecto",
   "c2fc796ad44a3962": [
     "Es posible que ",
     ["service"],
@@ -10025,6 +10051,7 @@
   "73656ccc30e12da8": ["“", ["text"], "” no es un número"],
   "027c6bb9809e0a84": "fusión no aprobada",
   "be21580d435dfaba": "nuevos commits desde la aprobación",
+  "202b350fb6d6f55c": ["por comprobar en ", ["service"], " antes de reanudar"],
   "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
   "b162f6aadb93cc58": "un paso no pudo terminar",
   "b3e4e57da36818d9": [["service"], " rechazó el paso: su cuenta ya no está conectada."],
@@ -10049,6 +10076,7 @@
   "34ed92a25c1d1ebe": ["El paso compara números, y “", ["text"], "” no lo es."],
   "4d2b4f3dff0d6620": "Ninguna aprobación antes de este paso mostró qué commit fusionar: no se fusionó nada.",
   "c6e6f211b77e274d": "Llegaron nuevos commits después de la aprobación: no se fusionó nada.",
+  "917faaa780c0f56d": "El paso se intentó de nuevo y no se escribió nada más.",
   "3dec8ff0a7b1181a": "Este paso viene de una versión más reciente de Yunoo.",
   "c1ca49535570474c": "El paso no pudo terminar.",
   "a9e6a8e1617d8ff6": [
@@ -10092,6 +10120,7 @@
     ]
   ],
   "653d9e6191fdc915": "estado cambiado",
+  "ed1e91854f51f203": ["pasó a ", ["state"]],
   "371e27ce1822cfad": "prioridad puesta en Urgente",
   "3b554ab3d09d2902": "prioridad puesta en Alta",
   "8c4744b18bad99b8": "prioridad puesta en Media",
@@ -13518,7 +13547,6 @@
   "94128d51e27389a8": "quizá se asigne",
   "9d818c7dccf7e29b": ["se asignó a ", ["name"]],
   "f3371f4fb640d105": ["se asigna a ", ["name"]],
-  "ed1e91854f51f203": ["pasó a ", ["state"]],
   "a2e6d8bfb02b98b1": ["pasa a ", ["state"]],
   "ecda106ca55dda7b": ["prioridad: ", ["priority"]],
   "73328dd2612ccf16": ["etiquetas: ", ["labels"]],

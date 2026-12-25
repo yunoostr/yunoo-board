@@ -368,10 +368,9 @@ type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>
 
 /**
  * What an automation changes starts no automation: noted before it writes, kept once the write
- * went through, dropped if it was refused. Stopped in between, or left without an answer, the
- * step's resumption settles it.
+ * went through, dropped if it failed. Stopped in between, the step's resumption settles it.
  */
-const ownChange = <A, E extends StepError, R>(
+const ownChange = <A, E, R>(
   writing: Writing,
   url: string,
   field: IssueField,
@@ -382,11 +381,7 @@ const ownChange = <A, E extends StepError, R>(
     discard: true,
   }).pipe(
     Effect.andThen(write),
-    Effect.tapError((error) =>
-      wasRefused(error, { whole: true })
-        ? writing.inbox.settleChange(url, field, values, false)
-        : Effect.void,
-    ),
+    Effect.tapError(() => writing.inbox.settleChange(url, field, values, false)),
     Effect.tap(() => writing.inbox.settleChange(url, field, values, true)),
   );
 
@@ -400,6 +395,7 @@ export const addressOf = (
 
 /** What the service has now of what a step may have written. */
 interface Seen {
+  readonly service: string | undefined;
   /** The account signed in now, as the service names it; null when it does not say. */
   readonly viewer: string | null;
   /** Written by the step's account with the step's text, oldest first. */
@@ -438,11 +434,12 @@ const seenOf = (
   items: ReadonlyArray<Written>,
   intent: Intent,
   writer: string | null,
-  options: { readonly viewer: string | null; readonly whole: boolean },
+  options: Pick<Seen, "service" | "viewer"> & { readonly whole: boolean },
 ): Seen => {
   const isOurs = (item: Written) =>
     writer !== null && item.author === writer && sameText(item.text, intent.body);
   return {
+    service: options.service,
     viewer: options.viewer,
     ours: items.filter(isOurs).map((item) => item.id),
     doubtful:
@@ -461,8 +458,7 @@ const seenOf = (
  * that comment is gone, what the tracker dates from its time on: never an older twin of the text.
  */
 const seenComments = (
-  read: {
-    readonly viewer: string | null;
+  read: Pick<Seen, "service" | "viewer"> & {
     readonly comments: ReadonlyArray<{
       readonly id: string;
       readonly createdAt: string;
@@ -477,7 +473,7 @@ const seenComments = (
   intent: Intent,
   writer: string | null,
 ): Seen => {
-  const { comments, cut, partial, viewer } = read;
+  const { comments, cut, partial, service, viewer } = read;
   const { after, afterAt } = intent;
   const at = after === null ? -1 : comments.findIndex((comment) => comment.id === after);
   const newer =
@@ -496,22 +492,28 @@ const seenComments = (
     newer.map(({ author, body, id }) => ({ id, author: author?.login ?? null, text: body })),
     intent,
     writer,
-    { viewer, whole: reached && !partial },
+    { service, viewer, whole: reached && !partial },
   );
 };
 
 const issueComments = Effect.fnUntraced(function* (address: ReturnType<typeof addressOf>) {
   const forge = yield* WorkflowForge;
-  const { comments, commentsCursor, commentsUnavailable, url, viewer } =
-    yield* forge.issues.read(address);
-  return { url, viewer, comments, cut: commentsCursor !== null, partial: !!commentsUnavailable };
+  const detail = yield* forge.issues.read(address);
+  return {
+    service: detail.tracker,
+    viewer: detail.viewer,
+    url: detail.url,
+    comments: detail.comments,
+    cut: detail.commentsCursor !== null,
+    partial: detail.commentsUnavailable === true,
+  };
 });
 
 const pullRequestComments = Effect.fnUntraced(function* (address: ReturnType<typeof addressOf>) {
   const forge = yield* WorkflowForge;
-  const { comments, truncated, viewer } = yield* forge.pullRequests.comments(address);
+  const { comments, service, truncated, viewer } = yield* forge.pullRequests.comments(address);
   const partial = truncated === true;
-  return { url: address.url, viewer: viewer ?? null, comments, cut: partial, partial };
+  return { service, viewer: viewer ?? null, url: address.url, comments, cut: partial, partial };
 });
 
 /** Stands for a last comment that could not be read: nothing then tells what came after it. */
@@ -570,11 +572,9 @@ const accountOn = (issue: Issue | undefined) =>
       );
 
 /**
- * Writes once. A try after the first takes back what an earlier one wrote: the same text, by the
- * account that sent it, after the item the intent noted, and claimed by no other step. So two runs
- * that write the same text each keep their own. When it cannot tell whether an earlier write went
- * through, it writes nothing until the owner, who is asked to look, resumes the run. A failure
- * says so while what it sent may be there.
+ * Writes once. A try after the first takes back what an earlier one wrote, unless another step has
+ * claimed it: two runs that write the same text each keep their own. When it cannot tell, it writes
+ * nothing until the owner, who is asked to look, resumes the run.
  */
 const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
   writing: Writing,
@@ -605,7 +605,10 @@ const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
           checkable = false;
           return yield* stepFailure(
             "The service does not say for sure whether an earlier try went through, so nothing more was written.",
-            { code: "unverified" },
+            {
+              code: "unverified",
+              ...(seen.service === undefined ? {} : { service: seen.service }),
+            },
           );
         }
         last = { at: null, writer: seen.viewer, look: null };
@@ -630,7 +633,7 @@ const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
   }).pipe(
     Effect.catch(
       Effect.fnUntraced(function* (error) {
-        if (last.at === null) return yield* Effect.fail(error);
+        if (last.at === null) return yield* error;
         checkable = checkable && last.writer !== null && last.look === null;
         if (!checkable) yield* inbox.setSending(runId, step, { ...last, look: "asked" });
         return yield* unsureWrite(error, { checkable });
@@ -640,15 +643,15 @@ const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
 });
 
 /**
- * Makes a change that reading again shows, such as a state or a merge. A try after one that heard
- * no answer first looks whether it is made; `change` is given how to send its write, which does
- * nothing then. A failure says so while the change may be made.
+ * Makes a change that is the same made twice, such as a state or a merge. A try after one that
+ * heard no answer first looks whether it `isMade`, null when reading does not show it; `change` is
+ * given how to send its write, which does nothing then. A failure says so while it may be made.
  */
 const changeOnce = Effect.fnUntraced(function* <E extends StepError, A, R>(
   writing: Writing,
   step: string,
   target: string,
-  isMade: Effect.Effect<boolean, E, R>,
+  isMade: Effect.Effect<boolean | null, E, R>,
   change: (
     send: <F extends StepError, S>(
       write: Effect.Effect<void, F, S>,
@@ -663,31 +666,33 @@ const changeOnce = Effect.fnUntraced(function* <E extends StepError, A, R>(
     intent: { kind: "change", target, body: "", after: null, afterAt: null },
   });
   const { sending } = yield* inbox.attempt(runId, step);
-  const notSent: Sending = { at: null, writer: null, look: null };
-  let unsure = sending.at !== null;
-  const forget = Effect.suspend(() => {
-    unsure = false;
-    return inbox.setSending(runId, step, notSent);
-  });
+  let last = sending;
+  const putBack = (known: Sending) =>
+    Effect.suspend(() => {
+      last = known;
+      return inbox.setSending(runId, step, known);
+    });
   return yield* Effect.gen(function* () {
-    const made = unsure && (yield* isMade);
-    if (unsure && !made) yield* forget;
+    const made = last.at !== null && (yield* isMade);
+    if (last.at !== null && made === false) {
+      yield* putBack({ at: null, writer: null, look: null });
+    }
     return yield* change((write) =>
-      made
+      made === true
         ? Effect.void
-        : inbox.sent(runId, step).pipe(
-            Effect.andThen(
-              Effect.suspend(() => {
-                unsure = true;
-                return write;
-              }),
-            ),
-            Effect.tapError((error) =>
-              wasRefused(error, { whole: true }) ? forget : Effect.void,
-            ),
-          ),
+        : Effect.gen(function* () {
+            const before = last;
+            last = yield* inbox.sent(runId, step);
+            yield* Effect.tapError(write, (error) =>
+              wasRefused(error, { whole: true }) ? putBack(before) : Effect.void,
+            );
+          }),
     );
-  }).pipe(Effect.mapError((error) => (unsure ? unsureWrite(error, { checkable: true }) : error)));
+  }).pipe(
+    Effect.mapError((error) =>
+      last.at === null ? error : unsureWrite(error, { checkable: true }),
+    ),
+  );
 });
 
 const sameSet = (left: ReadonlySet<string>, right: ReadonlySet<string>) =>
@@ -774,11 +779,8 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         priority === "medium" ||
         priority === "low"
       ) {
-        const isMade = Effect.map(
-          forge.issues.read(address),
-          (detail) => (detail.priority ?? "none") === priority,
-        );
-        yield* changeOnce(writing, each.id, address.url, isMade, (send) =>
+        // No service gives an issue's priority back.
+        yield* changeOnce(writing, each.id, address.url, Effect.succeed(null), (send) =>
           send(forge.issues.update(address, { priority })),
         );
       }
@@ -882,6 +884,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
           titled.push({ id: issue.url, author: detail.author?.login ?? null, text: issue.title });
         }
         return seenOf(titled, intent, writer, {
+          service: listed[0]?.tracker,
           viewer: viewer === undefined ? yield* accountOn(listed[0]) : viewer,
           whole: whole && (intent.after === null || at >= 0 || afterAt !== null),
         });

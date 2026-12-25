@@ -34,6 +34,7 @@ import { type CanvasNode, canvasTree, type Place } from "./automationCanvas.logi
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
 import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
+import { StopAgain } from "./AutomationRunActions";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments } from "./automationRunText";
 import { useStepText } from "./automationStepText";
@@ -56,6 +57,8 @@ function RunCanvas(
   props: RunPageProps & {
     readonly source: AutomationRunSource;
     readonly detail: WorkflowRunDetail;
+    /** Reads the run again. */
+    readonly onRefresh: () => void;
   },
 ) {
   const gt = useGT();
@@ -82,6 +85,10 @@ function RunCanvas(
   );
   const ready = failed !== null && awaitsResume(detail, connection);
   const [resumed, setResumed] = useState<Resumed | null>(null);
+  const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
+  const wasStopped = detail.run.status === "cancelled" || detail.run.status === "stopped";
+  /** What the server found is on screen: not the pause it was asked about any more. */
+  const isNow = movedOn !== null && detail.run.updatedAt !== movedOn.from;
   const { root } = canvasTree(graph);
   const item = source.item;
 
@@ -140,7 +147,7 @@ function RunCanvas(
           <T>The automation has changed since this run. These are its steps as they were then.</T>
         </p>
       )}
-      {detail.run.status === "cancelled" || detail.run.status === "stopped" ? (
+      {wasStopped ? (
         <p role="status" className="border-b px-6 py-2 text-sm">
           <T>This run was stopped before the end. What came next was not done.</T>
         </p>
@@ -175,8 +182,38 @@ function RunCanvas(
             onAdd={() => {}}
           />
         </CanvasView>
-        {resumed === null ? null : (
-          <ResumedNote key={resumed.at} resumed={resumed} onOver={() => setResumed(null)} />
+        {movedOn !== null && isNow ? (
+          movedOn.asked === "stop" && detail.run.endedAt === null ? (
+            <StopAgain
+              key={movedOn.from}
+              environmentId={environmentId}
+              run={detail.run}
+              failure={failed === null ? undefined : ranStep(detail, failed).failed?.failure}
+              onOver={(outcome) => {
+                props.onRefresh();
+                const from = detail.run.updatedAt;
+                setMovedOn(
+                  outcome === "kept"
+                    ? null
+                    : { asked: OVER[outcome], from: outcome === "failed" ? "" : from },
+                );
+              }}
+            />
+          ) : movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped) ? null : (
+            <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
+              {movedOn.asked === "failed"
+                ? gt`The run could not be stopped. Try again.`
+                : movedOn.asked === "resume"
+                  ? gt`The run had already moved on, so it was not resumed from here. This is where it is now.`
+                  : gt`The run had already ended: there was nothing left to stop.`}
+            </Note>
+          )
+        ) : resumed === null || wasStopped ? null : (
+          <Note key={resumed.at} done onOver={() => setResumed(null)}>
+            {resumed.before === 0
+              ? gt`Resumed at “${{ step: resumed.step }}”.`
+              : gt`Resumed at “${{ step: resumed.step }}”. The steps before it were not done again.`}
+          </Note>
         )}
         {!shown || open === undefined ? null : (
           <AutomationRunStep
@@ -199,6 +236,11 @@ function RunCanvas(
               });
               // The panel closes, and opens by itself if the run fails again.
               setChosen(undefined);
+            }}
+            onMovedOn={(asked) => {
+              setResumed(null);
+              setMovedOn({ asked, from: detail.run.updatedAt });
+              props.onRefresh();
             }}
             onClose={() => setChosen(null)}
           />
@@ -223,11 +265,23 @@ interface Resumed {
   readonly before: number;
 }
 
+/** A click that came after the run had left the pause it was about. */
+interface MovedOn {
+  readonly asked: "resume" | "stop" | "stopped" | "failed";
+  /** The `updatedAt` it was asked about. */
+  readonly from: string;
+}
+
+/** What to look at next, by what came of stopping the run as it went on. */
+const OVER = { done: "stopped", movedOn: "stop", failed: "failed" } as const;
+
 const NOTE_SHOWN_MS = 6_000;
 
-function ResumedNote(props: { readonly resumed: Resumed; readonly onOver: () => void }) {
-  const gt = useGT();
-  const { before, step } = props.resumed;
+function Note(props: {
+  readonly done?: boolean;
+  readonly children: ReactNode;
+  readonly onOver: () => void;
+}) {
   const over = useEffectEvent(props.onOver);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer puts the note away
   useEffect(() => {
@@ -239,12 +293,10 @@ function ResumedNote(props: { readonly resumed: Resumed; readonly onOver: () => 
       role="status"
       className="absolute inset-x-4 bottom-6 z-10 mx-auto flex w-fit items-center gap-2.5 rounded-lg border bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-lg"
     >
-      <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
-      <span>
-        {before === 0
-          ? gt`Resumed at “${{ step }}”.`
-          : gt`Resumed at “${{ step }}”. The steps before it were not done again.`}
-      </span>
+      {props.done === true ? (
+        <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
+      ) : null}
+      <span>{props.children}</span>
     </p>
   );
 }
@@ -270,7 +322,15 @@ export function AutomationRunPage(props: RunPageProps) {
 
   const body = ((): ReactNode => {
     if (source.data !== null && detail !== null) {
-      return <RunCanvas key={runId} {...props} source={source.data} detail={detail} />;
+      return (
+        <RunCanvas
+          key={runId}
+          {...props}
+          source={source.data}
+          detail={detail}
+          onRefresh={steps.refresh}
+        />
+      );
     }
     return (
       <div className="relative flex min-h-0 flex-1">

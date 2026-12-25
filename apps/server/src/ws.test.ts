@@ -4882,8 +4882,9 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
           : Effect.fail(new Workflows.WorkflowRunNotFoundError({ runId })),
       answer: (runId, name, value, answeredBy) =>
         Effect.sync(() => calls.push({ answer: [runId, name], value, answeredBy })),
-      resume: (runId) => Effect.sync(() => calls.push({ resume: runId })),
-      cancel: (runId, reason) => Effect.sync(() => calls.push({ cancel: runId, reason })),
+      // The run is at no pause any more: nothing is done for one.
+      resume: (runId) => Effect.sync(() => calls.push({ resume: runId }) < 0),
+      cancel: (runId, reason) => Effect.sync(() => calls.push({ cancel: runId, reason }) < 0),
     }),
   );
   return yield* RpcTest.makeClient(workflowRpcs).pipe(
@@ -5025,6 +5026,24 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("who asked about one pause of a run hears that it had moved on, and no other", () =>
+  Effect.gen(function* () {
+    const client = yield* makeWorkflowClient([AuthOrchestrationOperateScope], []);
+    const at = { runId: "run-1", pausedAt: "2026-12-23T09:00:00.000Z" };
+    const late = yield* Effect.all([
+      client[WS_METHODS.workflowsResume](at).pipe(Effect.flip),
+      client[WS_METHODS.workflowsCancel](at).pipe(Effect.flip),
+    ]);
+    assert.deepEqual(
+      late.map((error) => error._tag),
+      ["WorkflowMovedOnError", "WorkflowMovedOnError"],
+    );
+    // A client from before names no pause: its answer is the one it knows.
+    assert.isUndefined(yield* client[WS_METHODS.workflowsResume]({ runId: "run-1" }));
+    assert.isUndefined(yield* client[WS_METHODS.workflowsCancel]({ runId: "run-1" }));
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

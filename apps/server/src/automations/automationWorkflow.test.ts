@@ -46,7 +46,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
-import { unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { unavailable, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -1285,6 +1285,94 @@ it.effect("a merge done without an answer is taken as done when the run resumes"
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         assert.lengthOf(tracker.merged, 1);
       }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a merge whose answer was lost says so until the last pause", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const reads = { down: false };
+    const { pullRequests } = tracker.service;
+    const { boot, storage } = yield* harness(
+      WorkflowForge.of({
+        ...tracker.service,
+        pullRequests: {
+          ...pullRequests,
+          read: (address) =>
+            Effect.suspend(() =>
+              reads.down
+                ? Effect.fail(
+                    new WorkflowForgeError({
+                      reason: "GitHub does not answer.",
+                      trouble: "unavailable",
+                      service: "github",
+                    }),
+                  )
+                : pullRequests.read(address),
+            ),
+        },
+      }),
+    );
+    yield* at("2026-12-23T09:00:00Z");
+    const pullRequest = pullRequestOf({ number: 7, createdAt: "2026-12-23T08:00:00Z" });
+    tracker.pullRequests.push(pullRequest);
+    yield* automationWith(mergeAfterApproval).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* startOn({ url: pullRequest.url }, "merge");
+        const { items } = yield* inboxWhen((each) =>
+          each.items.some((item) => item.kind === "approval"),
+        );
+        yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+        tracker.cut.afterNextWrite = true;
+        yield* (yield* AutomationRuns.AutomationRuns).answer(
+          { id: items[0]!.id, approve: true },
+          { label: "test", sessionId: "s" },
+        );
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        reads.down = true;
+        yield* workflows.waitFor(runId, (run) => run.status === "paused" && run.resumesAt === null);
+        const { steps } = yield* workflows.get(runId);
+        assert.deepInclude(steps.find((step) => step.status === "failed")?.failure, {
+          code: "unavailable",
+          unsure: true,
+          checkable: true,
+        });
+        assert.lengthOf(tracker.merged, 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("labels put on a pull request without an answer are put once", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const pullRequest = pullRequestOf({ number: 7, createdAt: "2026-12-23T08:00:00Z" });
+    tracker.pullRequests.push(pullRequest);
+    yield* automationWith(
+      onIssue({
+        id: "tag",
+        title: "",
+        type: "pullRequest",
+        action: "label",
+        project: "project-1",
+        pullRequest: fromTrigger,
+        labels: ["Bug"],
+      }),
+    ).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const ended = yield* cutThenResumed(tracker, { url: pullRequest.url });
+        assert.strictEqual(ended.status, "completed");
+      }),
+    );
+    assert.deepStrictEqual(
+      tracker.pullRequests[0]?.labels.map((label) => label.name),
+      ["Bug"],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

@@ -426,6 +426,8 @@ export class WorkflowForge extends Context.Service<
         {
           readonly comments: ReadonlyArray<PullRequestComment>;
           readonly viewer: string | undefined;
+          /** The host, by kind: `github`. */
+          readonly service?: string;
           /** Some of it was left out. */
           readonly truncated?: boolean;
         },
@@ -954,6 +956,7 @@ export const layer = Layer.effect(
           return {
             comments: activity.comments,
             viewer: detail.viewer,
+            service: detail.provider,
             truncated: activity.commentsTruncated,
           };
         }),

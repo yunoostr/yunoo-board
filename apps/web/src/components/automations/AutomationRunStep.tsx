@@ -7,6 +7,7 @@ import {
   type AutomationValue,
   type EnvironmentId,
   isAutomationTextPart,
+  ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
@@ -118,6 +119,8 @@ const addressOf = (step: AutomationStep, results: Results): string | undefined =
       ? written(step.pullRequest, results).trim()
       : undefined;
 
+const webAddress = (text: string | undefined) => (/^https?:\/\//i.test(text ?? "") ? text : "");
+
 /** The text a step wrote; empty for one that writes none. */
 const wrote = (step: AutomationStep, results: Results): string => {
   switch (step.type) {
@@ -174,6 +177,7 @@ export function AutomationRunStep(props: {
   readonly connection: ServiceConnection;
   /** The run went on from its failure. */
   readonly onResumed: () => void;
+  readonly onMovedOn: (asked: "resume" | "stop") => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -211,8 +215,23 @@ export function AutomationRunStep(props: {
     step === null
       ? props.item?.url
       : step.type === "issue" || step.type === "pullRequest"
-        ? (touched?.url ?? undefined)
+        ? (touched?.url ?? (webAddress(addressOf(step, results)) || undefined))
         : undefined;
+  const linked = step === null || touched !== undefined ? name : on;
+  /** A new issue whose filing is not known to have worked is looked for among the project's. */
+  const looksIn =
+    step?.type === "issue" &&
+    step.action === "create" &&
+    failed?.failure?.unsure === true &&
+    step.project !== undefined
+      ? {
+          who: "all" as const,
+          selectedEnvironmentId: props.environmentId,
+          selectedProjectId: ProjectId.make(step.project),
+          status: "all" as const,
+          order: "created" as const,
+        }
+      : null;
 
   const endedAt = failed?.endedAt ?? main?.endedAt ?? null;
   const when = moment(
@@ -363,7 +382,13 @@ export function AutomationRunStep(props: {
             </p>
             {failure?.unsure === true && detail.run.status === "paused" ? (
               <p>
-                {gt`${{ service }} did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice.`}
+                {failure.checkable === true &&
+                step?.type === "issue" &&
+                step.action === "setPriority"
+                  ? gt`${{ service }} did not say whether this went through. When the run resumes, the same priority is set again, which changes nothing if it is already there.`
+                  : failure.checkable === true
+                    ? gt`${{ service }} did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice.`
+                    : gt`${{ service }} did not say whether this went through, and Yunoo cannot check it. Look in ${{ service }} before you resume: if it is already there, resuming does it a second time.`}
               </p>
             ) : null}
             {raw === "" ? null : <Words text={raw} />}
@@ -413,9 +438,15 @@ export function AutomationRunStep(props: {
         )}
         {link === undefined ? null : (
           <a href={link} target="_blank" rel="noreferrer" className={LINK}>
-            {name === null ? gt`Open` : gt`Open ${{ item: name }}`}
+            {linked === null ? gt`Open` : gt`Open ${{ item: linked }}`}
             <ArrowUpRightIcon aria-hidden className="size-3.5" />
           </a>
+        )}
+        {looksIn === null ? null : (
+          <Link to="/issues" search={looksIn} className={LINK}>
+            {gt`Open the issues of the project`}
+            <ArrowUpRightIcon aria-hidden className="size-3.5" />
+          </Link>
         )}
       </div>
       {resumable || thread !== null ? (
@@ -438,6 +469,7 @@ export function AutomationRunStep(props: {
                       : null
               }
               onResumed={props.onResumed}
+              onMovedOn={props.onMovedOn}
             />
           ) : null}
           {thread === null ? null : (

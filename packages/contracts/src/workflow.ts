@@ -97,7 +97,7 @@ export const WorkflowStepFailure = Schema.Struct({
   writes: Schema.optional(Schema.String),
   /** The write was sent and no answer said whether it went through. */
   unsure: Schema.optional(Schema.Boolean),
-  /** With `unsure`: a next try can tell. Unsaid, a person looks in the service before resuming. */
+  /** With `unsure`: a next try does nothing twice. Unsaid, a person looks in the service first. */
   checkable: Schema.optional(Schema.Boolean),
 });
 export type WorkflowStepFailure = typeof WorkflowStepFailure.Type;

@@ -74,8 +74,8 @@ it.effect("a caller below the broadest mode reads runs but does not start or cha
           {
             start: () => Effect.sync(() => (reached.push("start"), { runId: "run-1" })),
             signal: () => Effect.sync(() => (reached.push("signal"), "delivered" as const)),
-            resume: reach("resume"),
-            cancel: reach("cancel"),
+            resume: () => Effect.as(reach("resume")(), true),
+            cancel: () => Effect.as(reach("cancel")(), true),
             withdraw: () => Effect.sync(() => (reached.push("withdraw"), "withdrawn" as const)),
             storeSet: reach("storeSet"),
             storeDelete: reach("storeDelete"),
@@ -274,8 +274,8 @@ it.effect("even at the broadest mode, an agent leaves an automation's runs to it
         handlersWith({
           start: () => Effect.sync(() => (reached.push("start"), { runId: "run-1" })),
           signal: () => Effect.sync(() => (reached.push("signal"), "delivered" as const)),
-          resume: reach("resume"),
-          cancel: reach("cancel"),
+          resume: () => Effect.as(reach("resume")(), true),
+          cancel: () => Effect.as(reach("cancel")(), true),
           withdraw: () => Effect.sync(() => (reached.push("withdraw"), "withdrawn" as const)),
           get: () => Effect.succeed(automationRun),
         }),
