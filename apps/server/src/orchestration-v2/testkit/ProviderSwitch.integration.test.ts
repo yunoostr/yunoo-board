@@ -6289,6 +6289,7 @@ describe("orchestration v2 provider switching", () => {
               }),
               Layer.mock(Bots.Bots)({
                 skillDraftThread: () => Effect.succeed(null),
+                noteUnplanned: () => Effect.void,
                 task: (id) => Effect.succeed(tasks.find((candidate) => candidate.bot.id === id)!),
                 get: (id) =>
                   Effect.succeed(tasks.find((candidate) => candidate.bot.id === id)!.bot),

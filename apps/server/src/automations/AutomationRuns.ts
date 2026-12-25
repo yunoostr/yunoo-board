@@ -299,6 +299,8 @@ const PAGES_AT_MOST = 10;
 const STARTS_PER_HOUR = 20;
 /** The same for every automation with a bot step on this machine together. */
 const BOT_STARTS_PER_HOUR_HERE = 60;
+/** How many of the most active ones the note of that pause names. */
+const BUSIEST_NAMED = 3;
 /** Tries kept for a run for real; past them, the oldest is to be made again. */
 const TRIES_KEPT = 500;
 
@@ -1092,6 +1094,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (withBot || version.graph.steps.some(writesOutside)) {
       const hourAgo = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { hours: 1 }));
       // Turned back on, it counts afresh: what started before it was checked does not pause it.
+      const runsHere = sql`
+        workflow_runs r
+        JOIN automation_versions v
+          ON r.workflow = ${Automations.AUTOMATION_PREFIX} || v.automation_id
+          AND v.version = r.version
+        JOIN automations paused ON paused.automation_id = ${version.id}
+        WHERE r.started_at >= MAX(${hourAgo}, COALESCE(paused.starts_counted_from, ''))
+          AND EXISTS (
+            SELECT 1 FROM json_each(v.graph_json, '$.steps') st
+            WHERE json_extract(st.value, '$.type') = 'bot'
+          )
+      `;
       const lastHour = yield* sql<{
         readonly count: number;
         readonly machine: number;
@@ -1102,15 +1116,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             AND started_at >= MAX(${hourAgo}, COALESCE(a.starts_counted_from, ''))
         ) AS count, (
           -- Every automation's runs with a bot step: two that start each other stop too.
-          SELECT COUNT(*) FROM workflow_runs r
-          JOIN automation_versions v
-            ON r.workflow = ${Automations.AUTOMATION_PREFIX} || v.automation_id
-            AND v.version = r.version
-          WHERE r.started_at >= MAX(${hourAgo}, COALESCE(a.starts_counted_from, ''))
-            AND EXISTS (
-            SELECT 1 FROM json_each(v.graph_json, '$.steps') st
-            WHERE json_extract(st.value, '$.type') = 'bot'
-          )
+          SELECT COUNT(*) FROM ${runsHere}
         ) AS machine
         FROM automations a WHERE a.automation_id = ${version.id}
       `.pipe(Effect.mapError(storageFailed));
@@ -1119,6 +1125,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         row !== undefined &&
         (row.count >= STARTS_PER_HOUR || (withBot && row.machine >= BOT_STARTS_PER_HOUR_HERE))
       ) {
+        const busiest =
+          row.count >= STARTS_PER_HOUR
+            ? []
+            : yield* sql<{ readonly name: string; readonly count: number }>`
+                SELECT
+                  (SELECT name FROM automations a WHERE a.automation_id = started.id) AS name,
+                  started.count
+                FROM (
+                  SELECT v.automation_id AS id, COUNT(*) AS count FROM ${runsHere}
+                  GROUP BY v.automation_id
+                ) started
+                WHERE name IS NOT NULL
+                ORDER BY started.count DESC, name
+                LIMIT ${BUSIEST_NAMED}
+              `.pipe(Effect.mapError(storageFailed));
         // Kept, never lost: turned back on, it starts what came meanwhile, or the person drops it.
         const outcome = yield* hold(version, trigger, key);
         yield* automations
@@ -1139,7 +1160,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. ${meanwhile}`,
           row.count >= STARTS_PER_HOUR
             ? { code: withBot ? "tooManyStarts" : "tooManyWrites", count: STARTS_PER_HOUR }
-            : { code: "tooManyStartsHere", count: BOT_STARTS_PER_HOUR_HERE },
+            : { code: "tooManyStartsHere", count: BOT_STARTS_PER_HOUR_HERE, busiest },
         );
         return outcome;
       }

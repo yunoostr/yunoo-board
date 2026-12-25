@@ -14,6 +14,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -1567,6 +1568,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
                 projectRoot: cwd,
                 projectRoots: roots,
               });
+              const given = yield* bots.givenSkillFiles({
+                id: created.id,
+                agent,
+                projectRoot: cwd,
+                projectRoots: roots,
+              });
               const task = yield* bots.task(created.id, roots);
               const offPaths = new Set(yield* Effect.forEach(plan.offPaths, real));
               // The rule, place by place, for this thread and agent.
@@ -1626,6 +1633,16 @@ it.layer(NodeServices.layer)("Bots", (it) => {
                   active.add(yield* real(skill.path));
                 }
                 assert.isFalse(offPaths.has(winner), what);
+                // The files said to be given are the winner's, at each place it is found.
+                const givenFiles = given.get(entry.name) ?? [];
+                for (const found of entry.found) {
+                  const at = path.join(places[found.place], entry.name, "SKILL.md");
+                  assert.strictEqual(
+                    givenFiles.includes(at),
+                    found.real === winner,
+                    `${what}: ${at}`,
+                  );
+                }
                 if (files.length > 1) {
                   assert.deepStrictEqual([...active], [winner], what);
                 } else {
@@ -1724,10 +1741,13 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           projectRoot: null,
           projectRoots: [],
           threadId: trialId,
+          givenTo: trialId,
         });
         assert.deepStrictEqual(plan.prompt, [
           { name: "changelog", path: path.join(folder, "SKILL.md") },
         ]);
+        const given = yield* bots.skillsGiven({ id: trialId, createdAt: yield* DateTime.now });
+        assert.include(given?.files.get("changelog") ?? [], path.join(folder, "SKILL.md"));
         assert.deepStrictEqual(plan.offNames, ["changelog"]);
         // The trial is known from the draft, and so is a thread opened under it; an id alone is not.
         const roleOf = (id: string, root = id) =>

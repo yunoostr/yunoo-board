@@ -135,6 +135,7 @@ const make = Effect.gen(function* () {
 
   const handle: BotChildReports["Service"]["handle"] = Effect.fnUntraced(
     function* (event) {
+      if (event.type === "thread.deleted") return yield* bots.forgetSkillsGiven(event.threadId);
       if (event.type === "run.updated") {
         const status = event.payload.status;
         if (status !== "completed" && status !== "failed") return;

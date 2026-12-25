@@ -9743,28 +9743,28 @@
   ],
   "9bc89d1a217c6cc5": "Elle ne voit pas ce qu'elle surveille pour le moment : le service demande d'attendre.",
   "f6570b3057a490f7": "Elle ne voit pas ce qu'elle surveille pour le moment : le service ne répond pas.",
-  "c5860f9e30b63668": [
-    "Elle est partie trop souvent et s'est mise en pause. ",
-    ["count"],
-    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
-  ],
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
         "one": [
-          "Elle est partie trop souvent et s'est mise en pause. ",
+          "Trop de départs en une heure : elle s'est mise en pause. ",
           ["count"],
           " départ attend."
         ],
         "other": [
-          "Elle est partie trop souvent et s'est mise en pause. ",
+          "Trop de départs en une heure : elle s'est mise en pause. ",
           ["count"],
           " départs attendent."
         ]
       }
     ]
+  ],
+  "b9f033b9ebe47354": [
+    "Trop de départs en une heure : elle s'est mise en pause. ",
+    ["count"],
+    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
   ],
   "2f826dc9c0e3b153": "Elle est active, mais sa dernière exécution s'est arrêtée : une étape a échoué.",
   "be44a94543902b37": [
@@ -10310,13 +10310,19 @@
   "d63a33bf64b7d4c3": ["ignoré, plus dans l'équipe ", ["team"]],
   "26bdf82b119a691c": ["ignoré, plus assigné à ", ["person"]],
   "4189ee4e1669e5b6": "une exécution en attente n'a pas pu être arrêtée, elle peut encore démarrer",
-  "5fb54bb0fbd08277": [
-    "mise en pause toute seule, elle s'est lancée ",
+  "d1662f802f09036b": [
+    "mise en pause toute seule : elle s'est lancée ",
     ["count"],
     " fois en une heure"
   ],
-  "206d5eeed0191662": [
-    "mise en pause toute seule, vos automatisations se sont lancées ",
+  "c1522632c311caf5": [
+    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure. Les plus actives : ",
+    ["automations"]
+  ],
+  "f979daeed7c999f2": [
+    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
     ["count"],
     " fois en une heure"
   ],

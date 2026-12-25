@@ -1835,7 +1835,10 @@ it.effect("a bot step launches the bot capped by the step, and its answers go on
       {
         missing: true,
         questions: "Quel moyen de paiement ?",
-        uses: [{ name: "Linear", why: "a lu VEL-52" }],
+        uses: [
+          { name: "Linear (skill)", why: "another thing of that name" },
+          { name: "Linear (app)", why: "a lu VEL-52" },
+        ],
       },
     ]);
     const { boot, storage } = yield* harness(unavailable, bots.layer);

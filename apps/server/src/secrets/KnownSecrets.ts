@@ -67,6 +67,9 @@ export const maskedAbout = <About extends AutomationEventAbout>(mask: Mask, abou
   ...about,
   ...(about.name === undefined ? {} : { name: mask.text(about.name) }),
   ...(about.item === undefined ? {} : { item: maskedItem(mask, about.item) }),
+  ...(about.busiest === undefined
+    ? {}
+    : { busiest: about.busiest.map((each) => ({ ...each, name: mask.text(each.name) })) }),
 });
 
 /** What a graph is held together by: names the app looks up, never text a person reads. */

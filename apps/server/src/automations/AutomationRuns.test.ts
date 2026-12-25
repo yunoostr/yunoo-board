@@ -603,7 +603,11 @@ describe("AutomationRuns", () => {
           bot: "bot-1",
           brief: [{ text: "Go" }],
         } as const;
-        const busy = yield* live("Ping", { type: "manual" }, works);
+        const others: Array<AutomationId> = [];
+        for (const name of ["Rare", "Watch", "Sort", "Remind"]) {
+          others.push(yield* live(name, { type: "manual" }, works));
+        }
+        const [rare, watch, sort, remind] = others;
         const quiet = yield* live("Pong", daily, works);
         // It writes in an app and has no bot: the bots' own limit is not its own.
         const writer = yield* live("Note", daily, {
@@ -616,16 +620,24 @@ describe("AutomationRuns", () => {
           body: [{ text: "Hi" }],
         });
         yield* runs.sweep;
-        // Sixty starts of another automation with a bot step, none of this one.
+        // Sixty starts of other automations with a bot step, none of this one, and nineteen of the
+        // one that writes.
+        const startedBy = [
+          ...Array.from({ length: 1 }, () => rare!),
+          ...Array.from({ length: 11 }, () => watch!),
+          ...Array.from({ length: 30 }, () => sort!),
+          ...Array.from({ length: 18 }, () => remind!),
+          ...Array.from({ length: 19 }, () => writer),
+        ].map((id, index) => ({ id, key: `ping-${index}` }));
         yield* Effect.forEach(
-          Array.from({ length: 60 }, (_, index) => `ping-${index}`),
-          (key) =>
+          startedBy,
+          ({ id, key }) =>
             sql`
             INSERT INTO workflow_runs (
               run_id, workflow, version, engine_tag, idempotency_key, title, status,
               started_at, updated_at, ended_at
             ) VALUES (
-              ${key}, ${Automations.workflowName(busy)}, 1, 'tag', ${key}, 'ping', 'succeeded',
+              ${key}, ${Automations.workflowName(id)}, 1, 'tag', ${key}, 'ping', 'succeeded',
               '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z'
             )
           `,
@@ -644,6 +656,19 @@ describe("AutomationRuns", () => {
             [true, 0],
           ],
         );
+        const paused = (yield* runs.events({ id: quiet })).events.find(
+          ({ kind }) => kind === "cancelled",
+        );
+        // Only those with a bot are counted: the one that writes is not among them.
+        assert.deepStrictEqual(paused?.about, {
+          code: "tooManyStartsHere",
+          count: 60,
+          busiest: [
+            { name: "Sort", count: 30 },
+            { name: "Remind", count: 18 },
+            { name: "Watch", count: 11 },
+          ],
+        });
       }).pipe(Effect.provide(layer));
     }),
   );
@@ -3614,39 +3639,53 @@ describe("a source down while the engine is stopped", () => {
 });
 
 describe("a service that comes and goes", () => {
-  it.effect.each(["one of two", "the only one"])("keeps two lines in the history (%s)", (which) =>
-    Effect.gen(function* () {
-      const { tracker, layer } = yield* setup();
-      yield* Effect.gen(function* () {
-        yield* runMigrations();
-        const sql = yield* SqlClient.SqlClient;
-        if (which === "one of two") tracker.repositories.push("acme/api");
-        yield* at("2026-12-23T09:00:00.000Z");
-        const id = yield* automationWith({ type: "pullRequestOpened", project: "project-1" });
-        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
-        yield* sql`
-          INSERT INTO automation_events (automation_id, kind, reason, first_at, last_at, count)
-          VALUES (${id}, 'cancelled', 'Paused', '2026-12-23T08:00:00.000Z',
-            '2026-12-23T08:00:00.000Z', 1)
-        `;
-        for (let time = 0; time < 60; time++) {
-          const isDown = time % 2 === 0;
-          if (which === "the only one") tracker.failing.reads = isDown ? "It is down." : null;
-          else if (isDown) tracker.muted.add("acme/api");
-          else tracker.muted.delete("acme/api");
-          const from = Date.parse("2026-12-23T09:02:00.000Z") + time * 4 * 60_000;
-          yield* sweepFor(DateTime.formatIso(DateTime.makeUnsafe(from)), 3);
-        }
-        const rows = yield* sql<{ readonly kind: string; readonly count: number }>`
-          SELECT kind, count FROM automation_events ORDER BY event_id
-        `;
-        assert.deepStrictEqual(
-          rows.map(({ kind }) => kind),
-          ["cancelled", which === "the only one" ? "failed" : "missed", "recovered"],
-        );
-        assert.strictEqual(rows[2]?.count, 30);
-      }).pipe(Effect.provide(layer));
-    }),
+  it.effect.each(["one of two", "the only one"])(
+    "keeps two lines in the history, and a pause meanwhile with what it says (%s)",
+    (which) =>
+      Effect.gen(function* () {
+        const { tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const sql = yield* SqlClient.SqlClient;
+          if (which === "one of two") tracker.repositories.push("acme/api");
+          yield* at("2026-12-23T09:00:00.000Z");
+          const id = yield* automationWith({ type: "pullRequestOpened", project: "project-1" });
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          const about = JSON.stringify({
+            code: "tooManyStartsHere",
+            count: 60,
+            busiest: [{ name: "Tri", count: 41 }],
+          });
+          for (let time = 0; time < 120; time++) {
+            if (time === 60) {
+              yield* sql`
+                INSERT INTO automation_events (
+                  automation_id, kind, reason, about_json, first_at, last_at, count
+                ) VALUES (${id}, 'cancelled', 'Paused', ${about}, '2026-12-23T13:00:00.000Z',
+                  '2026-12-23T13:00:00.000Z', 1)
+              `;
+            }
+            const isDown = time % 2 === 0;
+            if (which === "the only one") tracker.failing.reads = isDown ? "It is down." : null;
+            else if (isDown) tracker.muted.add("acme/api");
+            else tracker.muted.delete("acme/api");
+            const from = Date.parse("2026-12-23T09:02:00.000Z") + time * 4 * 60_000;
+            yield* sweepFor(DateTime.formatIso(DateTime.makeUnsafe(from)), 3);
+          }
+          const rows = yield* sql<{
+            readonly kind: string;
+            readonly count: number;
+            readonly about: string;
+          }>`SELECT kind, count, about_json AS "about" FROM automation_events ORDER BY event_id`;
+          const outage = which === "the only one" ? "failed" : "missed";
+          assert.deepStrictEqual(
+            rows.map(({ kind }) => kind),
+            [outage, "recovered", "cancelled", outage, "recovered"],
+          );
+          assert.deepStrictEqual([rows[1]?.count, rows[4]?.count], [30, 30]);
+          assert.strictEqual(rows[2]?.about, about);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 });
 
