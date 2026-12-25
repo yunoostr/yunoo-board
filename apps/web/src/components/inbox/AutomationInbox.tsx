@@ -5,12 +5,8 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
-  type AutomationInboxBot,
-  type AutomationInboxChange,
-  type AutomationInboxIssue,
   type AutomationInboxItem,
   type AutomationQuestionPart,
-  EnvironmentId,
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { plural, part as gtPart, useGT, useLocale } from "gt-react";
@@ -20,7 +16,6 @@ import { useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { formatDateTimeTimestamp } from "~/timestampFormat";
-import { useBotsOf } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import { automationInbox } from "~/state/inbox";
 import { useEnvironmentQuery } from "~/state/query";
@@ -31,6 +26,7 @@ import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
+import { AnswersAhead, useNamedBot } from "./AnswersAhead";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { askedIn, questionBlocks } from "./questionBlocks";
 
@@ -76,15 +72,6 @@ function useOutcomeText(item: AutomationInboxItem) {
     case "cancelled":
       return gt`The run ended before anyone answered.`;
   }
-}
-
-/** A bot an approval names, with its machine; null once it is deleted or out of reach. */
-function useNamedBot(environmentId: EnvironmentId, named: AutomationInboxBot | undefined) {
-  const home =
-    named?.environment === undefined ? environmentId : EnvironmentId.make(named.environment);
-  const { bots } = useBotsOf(named === undefined ? null : home);
-  const bot = bots.find((each) => each.id === named?.id);
-  return bot === undefined ? null : { environmentId: home, bot };
 }
 
 /** The bot that worked before a request. */
@@ -279,170 +266,6 @@ function FailureBody(props: { readonly item: AutomationInboxFailure }) {
   return <p className="text-sm text-muted-foreground">{failure(props.item).body}</p>;
 }
 
-/** What an approval does to an issue, or did once `made`, in a few words. */
-function useChangeText(made: boolean) {
-  const gt = useGT();
-  return ({ action, value = "", unsure, count }: CountedChange) => {
-    switch (action) {
-      case "comment":
-        return unsure
-          ? gt`${plural(
-              { count },
-              { one: gtPart`may get a comment`, other: gtPart`may get ${{ count }} comments` },
-            )}`
-          : made
-            ? gt`${plural(
-                { count },
-                { one: gtPart`got a comment`, other: gtPart`got ${{ count }} comments` },
-              )}`
-            : gt`${plural(
-                { count },
-                { one: gtPart`gets a comment`, other: gtPart`gets ${{ count }} comments` },
-              )}`;
-      case "replaceAssignees":
-        return unsure
-          ? gt`may be assigned`
-          : made
-            ? gt`was assigned to ${{ name: value }}`
-            : gt`assigned to ${{ name: value }}`;
-      case "setState":
-        return made ? gt`moved to ${{ state: value }}` : gt`moves to ${{ state: value }}`;
-      case "setPriority": {
-        const priority =
-          { urgent: gt`Urgent`, high: gt`High`, medium: gt`Medium`, low: gt`Low`, none: gt`None` }[
-            value
-          ] ?? value;
-        return gt`priority: ${{ priority }}`;
-      }
-      case "replaceLabels":
-        return value !== ""
-          ? gt`labels: ${{ labels: value }}`
-          : made
-            ? gt`lost its labels`
-            : gt`loses its labels`;
-      default:
-        return made ? gt`changed` : gt`changes`;
-    }
-  };
-}
-
-interface CountedChange extends AutomationInboxChange {
-  readonly count: number;
-}
-
-/** The changes of one issue, its comments told once with their number. */
-const countedChanges = (changes: ReadonlyArray<AutomationInboxChange>) => {
-  const counted: Array<CountedChange> = [];
-  for (const change of changes) {
-    const at = counted.findIndex(
-      (each) =>
-        change.action === "comment" && each.action === "comment" && each.unsure === change.unsure,
-    );
-    const same = counted[at];
-    if (same === undefined) counted.push({ ...change, count: 1 });
-    else counted[at] = { ...same, count: same.count + 1 };
-  }
-  return counted;
-};
-
-/** The issues an approval changes, with what it does to each. */
-function ChangedIssues(props: {
-  readonly issues: ReadonlyArray<AutomationInboxIssue>;
-  /** More may change, by what comes after. */
-  readonly more: boolean;
-  /** The run made them all: they are told as done. */
-  readonly made: boolean;
-}) {
-  const gt = useGT();
-  const locale = useLocale();
-  const changeText = useChangeText(props.made);
-  if (props.issues.length === 0 && !props.more) return null;
-  return (
-    <div className="flex flex-col gap-2">
-      {props.issues.length === 0 ? null : (
-        <ul
-          aria-label={gt`Issues this changes`}
-          className="divide-y divide-border overflow-hidden rounded-xl border text-sm"
-        >
-          {props.issues.map((issue) => {
-            const { Icon } = issueTrackerPresentation(issue.tracker);
-            return (
-              <li key={issue.url} className="flex items-baseline gap-3 px-4 py-3">
-                <Icon aria-hidden className="size-4 shrink-0 self-center" />
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                  {issue.name}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <a
-                    href={issue.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="min-w-0 wrap-anywhere underline-offset-2 hover:underline"
-                  >
-                    {issue.title}
-                  </a>
-                  <span className="text-muted-foreground wrap-anywhere">
-                    {new Intl.ListFormat(locale, { type: "conjunction" }).format(
-                      countedChanges(issue.changes).map(changeText),
-                    )}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {props.more ? (
-        <p className="text-sm text-muted-foreground">
-          {gt`More changes to issues may follow, depending on what comes next.`}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/** Says a bot may work after an approval: what it changes is its own choice. */
-function BotAfter(props: {
-  readonly environmentId: EnvironmentId;
-  readonly named: AutomationInboxBot;
-}) {
-  const gt = useGT();
-  const found = useNamedBot(props.environmentId, props.named);
-  return (
-    <p>
-      {found === null
-        ? gt`After that, a bot may get to work and change other things.`
-        : gt`After that, ${{ name: found.bot.name }} may get to work and change other things.`}
-    </p>
-  );
-}
-
-/** The bots and the workflows that may run once an approval is given. */
-function WorkersAfter(props: {
-  readonly environmentId: EnvironmentId;
-  readonly bots: ReadonlyArray<AutomationInboxBot>;
-  readonly workflows: ReadonlyArray<string>;
-}) {
-  const gt = useGT();
-  if (props.bots.length === 0 && props.workflows.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-1 text-sm text-muted-foreground wrap-anywhere">
-      {props.bots.map((named) => (
-        <BotAfter
-          key={`${named.environment ?? ""} ${named.id}`}
-          environmentId={props.environmentId}
-          named={named}
-        />
-      ))}
-      {props.workflows.map((name) => (
-        <p key={name}>
-          {gt`After that, the workflow ${{ name }} may run and change other things.`}
-        </p>
-      ))}
-    </div>
-  );
-}
-
 export function AutomationInboxRow(props: {
   readonly entry: EnvironmentAutomationItem;
   readonly done: boolean;
@@ -532,15 +355,16 @@ export function AutomationInboxDetail(props: {
   const gt = useGT();
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
-  const approved = item.kind === "approval" && item.outcome === "approved";
-  const run = useRequestRun(props.entry, approved);
+  const answered =
+    item.kind === "approval" && (item.outcome === "approved" || item.outcome === "refused");
+  const run = useRequestRun(props.entry, answered);
   const title = useItemTitle(item);
   const originText = useOriginText();
   const asked = item.kind === "approval" ? askedIn(item) : null;
   const asker = useRequestBot(props.entry);
   // A run that ended well did every step it was sure to do; one still going, stopped or gone from
   // the server does not say so.
-  const made = approved && run?.run.status === "completed";
+  const made = answered && run?.run.status === "completed";
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
@@ -599,13 +423,6 @@ export function AutomationInboxDetail(props: {
             </a>
           )}
           {item.kind === "failure" ? <FailureBody item={item} /> : null}
-          {item.kind === "approval"
-            ? (item.merges ?? []).map((merge) => (
-                <p key={merge.url} className="text-sm text-muted-foreground wrap-anywhere">
-                  {gt`Merges ${{ name: merge.name }} at commit ${{ commit: merge.headSha.slice(0, 7) }}, and no later one.`}
-                </p>
-              ))
-            : null}
           {item.kind === "approval" && item.outcome === null && item.deadline !== null ? (
             <p className="text-sm text-muted-foreground">
               {gt`Without an answer by ${{ deadline: formatDateTimeTimestamp(item.deadline, timestampFormat) }}, the automation decides by itself.`}
@@ -621,20 +438,8 @@ export function AutomationInboxDetail(props: {
             <p className="text-sm text-muted-foreground wrap-anywhere">{outcome}</p>
           )}
         </header>
-        {/* One refused or left without an answer changed none of them. */}
-        {item.kind === "approval" && (item.outcome === null || item.outcome === "approved") ? (
-          <ChangedIssues
-            issues={item.issues ?? []}
-            more={item.outcome === null && item.mayChangeMore === true}
-            made={made}
-          />
-        ) : null}
-        {item.kind === "approval" && item.outcome === null ? (
-          <WorkersAfter
-            environmentId={environmentId}
-            bots={item.botsAfter ?? []}
-            workflows={item.workflowsAfter ?? []}
-          />
+        {item.kind === "approval" ? (
+          <AnswersAhead environmentId={environmentId} item={item} made={made} />
         ) : null}
         {item.kind === "approval" && item.outcome === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">

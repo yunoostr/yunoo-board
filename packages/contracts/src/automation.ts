@@ -1550,14 +1550,22 @@ export const AutomationMergePin = Schema.Struct({
 });
 export type AutomationMergePin = typeof AutomationMergePin.Type;
 
-/** One thing an approval does to an issue once it is given. */
+/** One thing an answer to an approval does to an issue or a pull request. */
 export const AutomationInboxChange = Schema.Struct({
-  /** An issue step's action, such as `setState`. Read as text: a newer server may add one. */
+  /** A step's action, such as `setState`. Read as text: a newer server may add one. */
   action: Schema.String,
-  /** The state, priority, labels or account it sets; absent for a comment, or while unknown. */
+  /**
+   * The state, priority, labels or account it sets, the title of the issue it files, the commit it
+   * merges; absent for a comment, or while unknown.
+   */
   value: Schema.optionalKey(Schema.String),
   /** It goes by what a later step gives, and may come to nothing. */
   unsure: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * Why it cannot be made as things are, so that the run stops there: `missingState`,
+   * `missingItem`, `notApproved`, `newCommits`, `closed`. Read as text: a newer server may add one.
+   */
+  blocked: Schema.optionalKey(Schema.String),
 });
 export type AutomationInboxChange = typeof AutomationInboxChange.Type;
 
@@ -1579,6 +1587,43 @@ export const AutomationInboxBot = Schema.Struct({
   environment: Schema.optionalKey(Schema.String),
 });
 export type AutomationInboxBot = typeof AutomationInboxBot.Type;
+
+/** An issue or a pull request an answer changes, or an issue it files. */
+export const AutomationInboxTarget = Schema.Struct({
+  /** `issue` or `pullRequest`. Read as text: a newer server may add one. */
+  kind: Schema.String,
+  /** By kind: `linear`, `github`. */
+  service: Schema.optionalKey(Schema.String),
+  /** Such as "VEL-55"; its address when it could not be read, absent when no step gave it yet. */
+  name: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  url: Schema.optionalKey(Schema.String),
+  /** Why it could not be read, by a failure's `trouble`, such as `unavailable`. */
+  unread: Schema.optionalKey(Schema.String),
+  changes: Schema.Array(AutomationInboxChange),
+});
+export type AutomationInboxTarget = typeof AutomationInboxTarget.Type;
+
+/**
+ * What comes after an answer, by the steps that will run and what the run knows when it asks. With
+ * no target and nothing else said, it changes nothing.
+ */
+export const AutomationInboxAhead = Schema.Struct({
+  /** What it changes, in the order of the steps, up to what is not known yet. */
+  targets: Schema.Array(AutomationInboxTarget),
+  /** The bots and the workflows that may run: what they change is not known. */
+  bots: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
+  workflows: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** It may change more, by a condition or an answer not known yet. */
+  more: Schema.optionalKey(Schema.Literal(true)),
+  /** It asks the owner again before what comes next. */
+  asksAgain: Schema.optionalKey(Schema.Literal(true)),
+  /** It may write in the owner's inbox. */
+  tells: Schema.optionalKey(Schema.Literal(true)),
+  /** As things are, a step fails and the run stops there. */
+  stops: Schema.optionalKey(Schema.Literal(true)),
+});
+export type AutomationInboxAhead = typeof AutomationInboxAhead.Type;
 
 /** A piece of an approval's question. */
 export const AutomationQuestionPart = Schema.Struct({
@@ -1624,6 +1669,9 @@ export const AutomationInboxApproval = Schema.Struct({
   /** The bots and the workflows that may run once it is given: what they change is not known. */
   botsAfter: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
   workflowsAfter: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** What each answer leads to; absent on one asked before the server said it. */
+  ifApproved: Schema.optionalKey(AutomationInboxAhead),
+  ifRefused: Schema.optionalKey(AutomationInboxAhead),
 });
 
 /**

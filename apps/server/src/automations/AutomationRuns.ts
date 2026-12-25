@@ -78,7 +78,7 @@ import {
   tryItems,
   writesOutside,
 } from "./automationTry.ts";
-import { filterMismatch, itemOf, type Mismatch } from "./automationWorkflow.ts";
+import { filterMismatch, itemOf, type Mismatch } from "./automationValues.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";

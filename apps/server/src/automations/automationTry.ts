@@ -10,6 +10,7 @@ import {
   type AutomationPullRequestAction,
   type AutomationStep,
   type AutomationTrigger,
+  type AutomationTryItem,
   type AutomationTryResult,
   type AutomationTryStep,
   type AutomationValue,
@@ -33,7 +34,7 @@ import {
   resolve,
   textOf,
   writesNothing,
-} from "./automationWorkflow.ts";
+} from "./automationValues.ts";
 
 /** What each action does to its app: a try runs those that read and holds those that write. */
 export const ISSUE_ACTIONS = {
@@ -74,7 +75,7 @@ const isBeyond = (each: AutomationStep) =>
   ((each.type === "issue" || each.type === "pullRequest") && actionOf(each) === undefined);
 
 /** What a step that writes would write, as its settings say it on this run. */
-const heldText = (
+export const heldText = (
   each: Extract<AutomationStep, { readonly type: "issue" | "pullRequest" }>,
   results: ReadonlyMap<string, Schema.Json>,
 ) => {
@@ -129,11 +130,15 @@ const writtenOn = Effect.fnUntraced(function* (
   );
 });
 
-const tryStep = Effect.fnUntraced(function* (
+/** What a step does without writing. `named` says what it would write on, as people name it. */
+export const tryStep = Effect.fnUntraced(function* (
   each: AutomationStep,
   results: ReadonlyMap<string, Schema.Json>,
   answered: Schema.Json | undefined,
-  fired: typeof Fired.Type | null,
+  named: (
+    each: Extract<AutomationStep, { readonly type: "issue" | "pullRequest" }>,
+    results: ReadonlyMap<string, Schema.Json>,
+  ) => Effect.Effect<AutomationTryItem | null, never, WorkflowForge>,
 ): Effect.fn.Return<Done, string, WorkflowForge> {
   const step = each.id;
   switch (each.type) {
@@ -177,7 +182,7 @@ const tryStep = Effect.fnUntraced(function* (
         return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
       }
       if (does === "writes") {
-        const on = yield* writtenOn(each, results, fired);
+        const on = yield* named(each, results);
         const shown = {
           step,
           outcome: "held" as const,
@@ -460,36 +465,26 @@ const usedAfter = (
 /** Past this many steps, all the ways through a graph are too many: the next one needs itself. */
 const STEPS_SHOWN = 1_000;
 
+/** The step after `from`, on one way out of it. */
+export const nextIn = (graph: AutomationGraph, from: string, branch?: "yes" | "no") =>
+  graph.links.find((link) => link.from === from && link.branch === branch)?.to;
+
 /**
- * Walks `graph` from its trigger on `fired`, as a run would, writing nothing: as if each approval
- * were given, then what each leads to refused.
+ * Goes through `graph` as a run would, writing nothing, `attempt` saying what each step does: as
+ * if each approval were given, then what each leads to refused; or up to the next one, with
+ * `untilAsked`.
  */
-export const tryGraph = Effect.fnUntraced(function* (
+export const walkerOf = (
   graph: AutomationGraph,
-  fired: typeof Fired.Type | null,
-  /** What else it could be tried on, for the person to choose. */
-  items: ReadonlyArray<typeof Fired.Type> = [],
-  /** What each bot's step gave the last run, by step id: a try launches no bot. */
-  answered: Readonly<Record<string, Schema.Json>> = {},
-  /** The services that did not say what they have. */
-  unanswered: ReadonlyArray<string> = [],
-) {
+  attempt: (
+    each: AutomationStep,
+    results: ReadonlyMap<string, Schema.Json>,
+  ) => Effect.Effect<Done, string, WorkflowForge>,
+  { untilAsked = false } = {},
+) => {
   const steps = new Map(graph.steps.map((each) => [each.id, each] as const));
-  const next = (from: string, branch?: "yes" | "no") =>
-    graph.links.find((link) => link.from === from && link.branch === branch)?.to;
-  const title = fired === null ? undefined : fired["title"];
-  const shown: Array<AutomationTryStep> = [
-    {
-      step: "trigger",
-      outcome: "read",
-      ...(typeof title === "string" ? { text: title } : {}),
-    },
-  ];
+  const next = (from: string, branch?: "yes" | "no") => nextIn(graph, from, branch);
   const refusals: Array<{ readonly step: string; readonly steps: Array<AutomationTryStep> }> = [];
-  // By hand or by the clock, who starts it and when are those of the run, not of the last one.
-  const startedBy = graph.trigger?.type;
-  const isTriggerGuess =
-    fired === null || startedBy === "manual" || startedBy === "time" || startedBy === "interval";
   const told = new Set<string>();
   let walked = 0;
   const walk = Effect.fnUntraced(function* (
@@ -534,7 +529,7 @@ export const tryGraph = Effect.fnUntraced(function* (
       const tried: Result.Result<Done, string> =
         missing !== undefined && !isBeyond(each)
           ? Result.fail("")
-          : yield* tryStep(each, results, answered[each.id], fired).pipe(Effect.result);
+          : yield* attempt(each, results).pipe(Effect.result);
       // It fails, or cannot be said, only for what a run alone knows: that is no failure.
       const guess = isBeyond(each) ? undefined : (missing ?? guessed[0]);
       if (Result.isFailure(tried) && guess === undefined) {
@@ -550,6 +545,7 @@ export const tryGraph = Effect.fnUntraced(function* (
           };
       shown.push(Result.isSuccess(tried) ? { ...done.shown, ...said } : done.shown);
       if (Result.isFailure(tried) && each.type === "condition") return;
+      if (isApproval && untilAsked) return;
       if (done.isGuess === true || guess !== undefined) guesses.add(each.id);
       const refused = each.type === "approval" ? next(each.id, "no") : undefined;
       if (refused !== undefined) {
@@ -568,8 +564,37 @@ export const tryGraph = Effect.fnUntraced(function* (
       at = next(each.id, branch === "yes" || branch === "no" ? branch : undefined);
     }
   });
+  return { walk, refusals };
+};
+
+/** Walks `graph` from its trigger on `fired`. */
+export const tryGraph = Effect.fnUntraced(function* (
+  graph: AutomationGraph,
+  fired: typeof Fired.Type | null,
+  /** What else it could be tried on, for the person to choose. */
+  items: ReadonlyArray<typeof Fired.Type> = [],
+  /** What each bot's step gave the last run, by step id: a try launches no bot. */
+  answered: Readonly<Record<string, Schema.Json>> = {},
+  /** The services that did not say what they have. */
+  unanswered: ReadonlyArray<string> = [],
+) {
+  const title = fired === null ? undefined : fired["title"];
+  const shown: Array<AutomationTryStep> = [
+    {
+      step: "trigger",
+      outcome: "read",
+      ...(typeof title === "string" ? { text: title } : {}),
+    },
+  ];
+  // By hand or by the clock, who starts it and when are those of the run, not of the last one.
+  const startedBy = graph.trigger?.type;
+  const isTriggerGuess =
+    fired === null || startedBy === "manual" || startedBy === "time" || startedBy === "interval";
+  const { walk, refusals } = walkerOf(graph, (each, results) =>
+    tryStep(each, results, answered[each.id], (step, known) => writtenOn(step, known, fired)),
+  );
   yield* walk(
-    next("trigger"),
+    nextIn(graph, "trigger"),
     new Map([["trigger", fired ?? {}]]),
     shown,
     new Set(),

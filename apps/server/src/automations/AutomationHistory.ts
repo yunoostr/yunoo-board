@@ -30,7 +30,7 @@ import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as Automations from "./Automations.ts";
 import { CALL_EVENTS, EVENTS_KEPT, PAUSED_BEFORE_START } from "./AutomationRuns.ts";
-import { itemOf } from "./automationWorkflow.ts";
+import { itemOf } from "./automationValues.ts";
 
 type HistoryError = Automations.AutomationError;
 
