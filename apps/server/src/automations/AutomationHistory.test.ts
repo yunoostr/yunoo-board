@@ -564,6 +564,64 @@ it.effect("a click on resume counts for the pause it was shown, and no later one
   );
 });
 
+it.effect.each([
+  { when: "while its automation is off" },
+  { when: "as its automation is turned on" },
+])("a run resumed $when leaves the starts kept meanwhile as they are", ({ when }) => {
+  const tracker = tracked();
+  tracker.comments.failure = down("disconnected");
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const automations = yield* Automations.Automations;
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const sql = yield* SqlClient.SqlClient;
+      const workflows = yield* Workflows.Workflows;
+      const kept = sql`SELECT start_key FROM automation_held_starts ORDER BY held_at`;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      yield* automations.setEnabled({ id, enabled: false }, "starts");
+      for (const [key, minute] of [
+        ["2", "03"],
+        ["3", "04"],
+      ] as const) {
+        tracker.issues.push(issueOf({ key, createdAt: `2026-12-23T09:${minute}:00.000Z` }));
+      }
+      yield* at("2026-12-23T09:30:00Z");
+      yield* runs.sweep;
+      assert.lengthOf(yield* kept, 2);
+
+      tracker.comments.failure = null;
+      const turnedOn = runs.setEnabled({ id, enabled: true });
+      if (when === "while its automation is off") {
+        assert.isTrue(yield* workflows.resume(runId));
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.lengthOf(yield* kept, 2);
+        assert.lengthOf(yield* workflows.list(), 1);
+        yield* turnedOn;
+      } else {
+        yield* Effect.all([workflows.resume(runId), turnedOn], { concurrency: 2 });
+      }
+      const all = yield* workflows.list();
+      assert.lengthOf(all, 3);
+      for (const run of all) {
+        yield* workflows.waitFor(run.runId, (now) => now.status === "completed");
+      }
+      yield* runs.sweep;
+      assert.lengthOf(yield* workflows.list(), 3);
+      assert.lengthOf(yield* kept, 0);
+      // Each issue once: the resumed one first, in its old turn, then those kept, as they came.
+      const said = [...tracker.issueComments].map(([url, comments]) => [url, comments.length]);
+      assert.deepStrictEqual(
+        said,
+        tracker.issues.map(({ url }) => [url, 1]),
+      );
+      assert.lengthOf(yield* sql`SELECT 1 FROM workflow_pool_places`, 0);
+    }),
+  );
+});
+
 it.effect("a step that may have written says so until it is known, and writes once", () => {
   const tracker = tracked();
   tracker.cut.afterNextWrite = true;
