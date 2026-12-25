@@ -321,8 +321,8 @@ export function AnswersAhead(props: {
 }) {
   const gt = useGT();
   const { environmentId, item, made } = props;
-  const yes = item.ifApproved ?? olderYes(item);
-  const no = item.ifRefused ?? { targets: [], partial: true };
+  const yes: Told = item.ifApproved ?? olderYes(item);
+  const no: Told = item.ifRefused ?? { targets: [], partial: true };
   if (item.outcome === "approved") return <Targets targets={yes.targets} made={made} />;
   if (item.outcome === "refused") return <Targets targets={no.targets} made={made} />;
   if (item.outcome !== null) return null;
