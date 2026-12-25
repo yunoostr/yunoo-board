@@ -161,16 +161,14 @@ const decodeSummaries = Schema.decodeUnknownEffect(
 );
 
 const decodeRunnable = Schema.decodeUnknownEffect(
-  Schema.Array(
-    Schema.Struct({
-      id: AutomationId,
-      name: Schema.String,
-      version: Schema.Number,
-      graph: GraphJson,
-      latest: Schema.Number,
-      enabled: Schema.Number,
-    }),
-  ),
+  Schema.Struct({
+    id: AutomationId,
+    name: Schema.String,
+    version: Schema.Number,
+    graph: GraphJson,
+    latest: Schema.Number,
+    enabled: Schema.Number,
+  }),
 );
 
 const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
@@ -637,7 +635,7 @@ const make = Effect.gen(function* () {
       if (row.publishedVersion !== null) yield* announce;
     }),
 
-    runnable: sql`
+    runnable: sql<{ readonly id: string; readonly version: number }>`
       SELECT
         a.automation_id AS "id",
         a.name,
@@ -656,11 +654,27 @@ const make = Effect.gen(function* () {
         )
       ORDER BY a.automation_id, v.version
     `.pipe(
-      Effect.flatMap(decodeRunnable),
-      Effect.map((rows) =>
-        rows.map((row) => ({ ...row, latest: row.latest === 1, enabled: row.enabled === 1 })),
-      ),
       Effect.mapError(readFailed),
+      Effect.flatMap(
+        Effect.forEach((row) =>
+          decodeRunnable(row).pipe(
+            Effect.map((read) => [
+              { ...read, latest: read.latest === 1, enabled: read.enabled === 1 },
+            ]),
+            // One that cannot be read must not take the others down.
+            Effect.catch(() =>
+              Effect.as(
+                Effect.logWarning("A version of an automation could not be read", {
+                  automation: row.id,
+                  version: row.version,
+                }),
+                [],
+              ),
+            ),
+          ),
+        ),
+      ),
+      Effect.map((versions) => versions.flat()),
       Effect.withSpan("Automations.runnable"),
     ),
 
