@@ -243,9 +243,11 @@ export class AutomationInbox extends Context.Service<
     readonly marker: (
       automationId: AutomationId,
     ) => Effect.Effect<WatchMarker | undefined, AutomationStorageError>;
+    /** Nothing once a person paused it or published another `version`: it reads anew from then. */
     readonly setMarker: (
       automationId: AutomationId,
       marker: WatchMarker,
+      version: number,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Notes what a step is about to write, once: a step tried again keeps the first. */
     readonly intend: (input: {
@@ -857,10 +859,12 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.flatMap(decodeMarkers), Effect.mapError(failed("read")));
       return rows[0];
     }),
-    setMarker: Effect.fn("AutomationInbox.setMarker")(function* (automationId, marker) {
+    setMarker: Effect.fn("AutomationInbox.setMarker")(function* (automationId, marker, version) {
       yield* sql`
         INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json)
-        VALUES (${automationId}, ${marker.at}, ${encodeIds(marker.ids)})
+        SELECT automation_id, ${marker.at}, ${encodeIds(marker.ids)} FROM automations
+        WHERE automation_id = ${automationId} AND published_version = ${version}
+          AND (enabled = 1 OR paused_by = 'starts')
         ON CONFLICT (automation_id) DO UPDATE SET
           marker_at = excluded.marker_at, marker_ids_json = excluded.marker_ids_json
       `.pipe(Effect.mapError(failed("write")));

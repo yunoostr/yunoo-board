@@ -10594,6 +10594,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Uruchamiała się zbyt często i została wstrzymana. Oczekujące uruchomienia: ",
+    ["count"],
+    ", to maksimum. Reszta zostanie odczytana, gdy będzie miejsce."
+  ],
   "2f826dc9c0e3b153": "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok się nie powiódł.",
   "be44a94543902b37": [
     "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok „",
@@ -11010,6 +11015,7 @@
     ]
   ],
   "653d9e6191fdc915": "zmieniono stan",
+  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
   "371e27ce1822cfad": "ustawiono priorytet Pilny",
   "3b554ab3d09d2902": "ustawiono priorytet Wysoki",
   "8c4744b18bad99b8": "ustawiono priorytet Średni",
@@ -14566,7 +14572,6 @@
   "94128d51e27389a8": "może zostać przypisane",
   "9d818c7dccf7e29b": ["przypisano do: ", ["name"]],
   "f3371f4fb640d105": ["przypisane do: ", ["name"]],
-  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
   "a2e6d8bfb02b98b1": ["przechodzi do ", ["state"]],
   "ecda106ca55dda7b": ["priorytet: ", ["priority"]],
   "73328dd2612ccf16": ["etykiety: ", ["labels"]],

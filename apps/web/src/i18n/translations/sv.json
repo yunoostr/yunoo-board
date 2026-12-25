@@ -9591,6 +9591,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Den startade för ofta och pausades. ",
+    ["count"],
+    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
+  ],
   "2f826dc9c0e3b153": "Den är på, men den senaste körningen stannade: ett steg misslyckades.",
   "be44a94543902b37": [
     "Den är på, men den senaste körningen stannade: steget ”",
@@ -9991,6 +9996,7 @@
     ]
   ],
   "653d9e6191fdc915": "status ändrad",
+  "ed1e91854f51f203": ["flyttades till ", ["state"]],
   "371e27ce1822cfad": "prioritet satt till Brådskande",
   "3b554ab3d09d2902": "prioritet satt till Hög",
   "8c4744b18bad99b8": "prioritet satt till Medel",
@@ -13411,7 +13417,6 @@
   "94128d51e27389a8": "kan bli tilldelat",
   "9d818c7dccf7e29b": ["tilldelades ", ["name"]],
   "f3371f4fb640d105": ["tilldelas ", ["name"]],
-  "ed1e91854f51f203": ["flyttades till ", ["state"]],
   "a2e6d8bfb02b98b1": ["flyttas till ", ["state"]],
   "ecda106ca55dda7b": ["prioritet: ", ["priority"]],
   "73328dd2612ccf16": ["etiketter: ", ["labels"]],

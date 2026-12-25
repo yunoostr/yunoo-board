@@ -9514,6 +9514,11 @@
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
+  "c5860f9e30b63668": [
+    "It started too often and was paused. ",
+    ["count"],
+    " starts are waiting, which is the most it keeps. The rest will be read once there is room."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",
@@ -9924,6 +9929,7 @@
     ]
   ],
   "653d9e6191fdc915": "state changed",
+  "ed1e91854f51f203": ["moved to ", ["state"]],
   "371e27ce1822cfad": "priority set to Urgent",
   "3b554ab3d09d2902": "priority set to High",
   "8c4744b18bad99b8": "priority set to Medium",
@@ -13292,7 +13298,6 @@
   "94128d51e27389a8": "may be assigned",
   "9d818c7dccf7e29b": ["was assigned to ", ["name"]],
   "f3371f4fb640d105": ["assigned to ", ["name"]],
-  "ed1e91854f51f203": ["moved to ", ["state"]],
   "a2e6d8bfb02b98b1": ["moves to ", ["state"]],
   "ecda106ca55dda7b": ["priority: ", ["priority"]],
   "73328dd2612ccf16": ["labels: ", ["labels"]],
