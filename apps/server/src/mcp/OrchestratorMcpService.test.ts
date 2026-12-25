@@ -803,8 +803,10 @@ describe("OrchestratorMcpService", () => {
       const thread = {
         ...liveThreadShell(threadId),
         botId: "arthur",
+        worktreePath: "/worktrees/shop",
         workflowRun: { environmentId: "laptop", runId: "r", workflow: "w", step: "bot" },
       };
+      let libraryReads = 0;
       const turnItems = [
         {
           type: "run_interrupt_request",
@@ -812,7 +814,9 @@ describe("OrchestratorMcpService", () => {
           message: "Arthur was deleted, so its job stopped.",
         },
         { type: "dynamic_tool", toolName: "Skill", input: { skill: "triage" }, output: "secret" },
-        { type: "dynamic_tool", toolName: "Skill", input: { skill: "triage" }, output: "secret" },
+        { type: "command_execution", input: "cat /bots/arthur/skills/triage/SKILL.md" },
+        // The project's own skill of that name.
+        { type: "command_execution", input: "cat .claude/skills/triage/SKILL.md" },
       ];
       const layerDependencies = Layer.mergeAll(
         NodeServices.layer,
@@ -825,7 +829,27 @@ describe("OrchestratorMcpService", () => {
           waitForThread: () => Effect.succeed({ threadId, run, timedOut: false } as never),
         }),
         Layer.mock(Bots.Bots)({
-          get: () => Effect.succeed({ skills: ["triage", "deploy"] } as never),
+          get: () => Effect.succeed({ id: "arthur", skills: ["triage", "deploy"] } as never),
+          skillLibrary: () =>
+            Effect.sync(() => {
+              libraryReads += 1;
+              return [
+                {
+                  name: "triage",
+                  description: "",
+                  category: "other",
+                  botIds: [BotId.make("arthur")],
+                  versions: [
+                    {
+                      path: "/bots/arthur/skills/triage/SKILL.md",
+                      source: "bot",
+                      origin: "bot",
+                      botId: BotId.make("arthur"),
+                    },
+                  ],
+                },
+              ];
+            }),
         }),
         ServerSettings.layerTest(),
         Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
@@ -855,6 +879,7 @@ describe("OrchestratorMcpService", () => {
           Effect.provide(layerOrchestratorService.pipe(Layer.provide(layerDependencies))),
         );
       assert.isUndefined((yield* waitedBy(false)).workflowStep);
+      assert.equal(libraryReads, 0);
       assert.deepEqual((yield* waitedBy(true)).workflowStep, {
         waitedMs: 0,
         waitingMs: null,
@@ -864,6 +889,7 @@ describe("OrchestratorMcpService", () => {
         },
         stopReason: "Arthur was deleted, so its job stopped.",
       });
+      assert.equal(libraryReads, 1);
     }),
   );
 
