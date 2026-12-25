@@ -507,6 +507,8 @@ describe("IssueService", () => {
           message: "The issue tracker request failed.",
           reason: "failed",
           tracker: "github",
+          host: "github.com",
+          scope: "acme/api",
         },
       ]);
       expect(result.viewers).toEqual({});
@@ -550,6 +552,8 @@ describe("IssueService", () => {
           message: "try again",
           reason: "failed",
           tracker: "github",
+          host: "github.com",
+          scope: "Acme/Web",
         },
       ]);
       const next = yield* service.list({ state: "open", cursors: failed.nextCursors });
@@ -741,6 +745,7 @@ describe("IssueService with a standalone tracker", () => {
             return {
               items: [issue(tracker === LINEAR ? `${input.scope}-1` : "1")],
               nextCursor: null,
+              ...(input.scope === "ENG" ? { clockAhead: -90_000 } : {}),
             };
           }),
       });
@@ -782,6 +787,7 @@ describe("IssueService with a standalone tracker", () => {
         tracker: "linear",
         host: "linear.app",
         scope: "ENG",
+        clockAhead: -90_000,
       });
       // Narrowed to one project, both of its trackers are still read.
       listed.length = 0;

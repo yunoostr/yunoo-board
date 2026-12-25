@@ -741,8 +741,8 @@ it.effect("retains an unavailable host's summary when it is the only queried hos
         );
         assert.strictEqual(result.providers[0]?.detail?.includes("github"), true);
         assert.deepStrictEqual(
-          result.errors.map(({ projectId }) => projectId),
-          ["p1"],
+          result.errors.map(({ projectId, repository, reason }) => [projectId, repository, reason]),
+          [["p1", "yunoostr/yunoo-board", reason]],
         );
       }
     }
@@ -819,9 +819,13 @@ it.effect("keeps healthy repositories when one of them cannot be read", () =>
 
     assert.strictEqual(result.entries.length, 1);
     assert.deepStrictEqual(
-      result.errors.map((error) => error.projectTitle),
-      ["broken"],
+      result.errors.map((error) => [error.projectTitle, error.host, error.repository]),
+      [["broken", "github.com", "acme/broken"]],
     );
+    assert.deepStrictEqual(result.repositories, [
+      { host: "github.com", repository: "yunoostr/yunoo-board" },
+      { host: "github.com", repository: "acme/broken" },
+    ]);
   }),
 );
 
@@ -1890,6 +1894,8 @@ it.effect("asks on its own for a repository a search could not vouch for", () =>
         projectTitle: "docs",
         message: "acme/docs could not be read.",
         reason: "rate-limited",
+        host: "github.com",
+        repository: "acme/docs",
       },
     ]);
     assert.deepStrictEqual(
