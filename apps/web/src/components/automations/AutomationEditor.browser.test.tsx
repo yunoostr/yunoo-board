@@ -1664,7 +1664,11 @@ it("adds a bot from the menu, says what it answers, and splits the path on its y
     expect(lastStep()).toMatchObject({
       rules: [
         {
-          left: [{ ref: { step: expect.stringMatching(/^bot-/), path: ["answers", expect.any(String)] } }],
+          left: [
+            {
+              ref: { step: expect.stringMatching(/^bot-/), path: ["answers", expect.any(String)] },
+            },
+          ],
           operator: "equals",
           right: [{ text: "true" }],
         },
