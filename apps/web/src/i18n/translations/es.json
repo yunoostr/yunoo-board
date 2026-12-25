@@ -9629,18 +9629,26 @@
   "81a1bd68f5f270a9": [["service"], " no está conectado: no ve lo que vigila."],
   "9bc89d1a217c6cc5": "Por ahora no ve lo que vigila: el servicio pide esperar.",
   "f6570b3057a490f7": "Por ahora no ve lo que vigila: el servicio no responde.",
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
-        "one": ["Se inició demasiadas veces y se pausó. ", ["count"], " inicio está en espera."],
-        "other": ["Se inició demasiadas veces y se pausó. ", ["count"], " inicios están en espera."]
+        "one": [
+          "Demasiados inicios en una hora: se ha pausado. ",
+          ["count"],
+          " inicio está en espera."
+        ],
+        "other": [
+          "Demasiados inicios en una hora: se ha pausado. ",
+          ["count"],
+          " inicios están en espera."
+        ]
       }
     ]
   ],
-  "c5860f9e30b63668": [
-    "Se inició demasiadas veces y se pausó. ",
+  "b9f033b9ebe47354": [
+    "Demasiados inicios en una hora: se ha pausado. ",
     ["count"],
     " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
   ],
@@ -10173,15 +10181,15 @@
   "26bdf82b119a691c": ["ignorada, ya no está asignada a ", ["person"]],
   "207d3770a3e6e292": "no se inició, se pausó antes",
   "4189ee4e1669e5b6": "no se pudo detener una ejecución en espera, aún puede empezar",
-  "5fb54bb0fbd08277": ["se pausó sola, se inició ", ["count"], " veces en una hora"],
-  "7a212b59bac8a07d": [
-    "se pausó sola, tus automatizaciones se iniciaron ",
+  "d1662f802f09036b": ["se pausó sola: se inició ", ["count"], " veces en una hora"],
+  "6eabb1768aa8a3cc": [
+    "se pausó sola: tus automatizaciones se iniciaron ",
     ["count"],
     " veces en una hora. Las más activas: ",
     ["automations"]
   ],
-  "206d5eeed0191662": [
-    "se pausó sola, tus automatizaciones se iniciaron ",
+  "233af856684ea4ea": [
+    "se pausó sola: tus automatizaciones se iniciaron ",
     ["count"],
     " veces en una hora"
   ],

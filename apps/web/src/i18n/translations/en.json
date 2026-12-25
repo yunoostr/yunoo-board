@@ -9514,18 +9514,18 @@
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
-  "c5860f9e30b63668": [
-    "It started too often and was paused. ",
+  "b9f033b9ebe47354": [
+    "Too many starts in an hour: it was paused. ",
     ["count"],
     " starts are waiting, which is the most it keeps. The rest will be read once there is room."
   ],
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
-        "one": ["It started too often and was paused. ", ["count"], " start is waiting."],
-        "other": ["It started too often and was paused. ", ["count"], " starts are waiting."]
+        "one": ["Too many starts in an hour: it was paused. ", ["count"], " start is waiting."],
+        "other": ["Too many starts in an hour: it was paused. ", ["count"], " starts are waiting."]
       }
     ]
   ],
@@ -10050,15 +10050,15 @@
   "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
   "207d3770a3e6e292": "not started, it was paused first",
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
-  "5fb54bb0fbd08277": ["paused by itself, it started ", ["count"], " times in an hour"],
-  "7a212b59bac8a07d": [
-    "paused by itself, your automations started ",
+  "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
+  "6eabb1768aa8a3cc": [
+    "paused by itself: your automations started ",
     ["count"],
     " times in an hour. The most active: ",
     ["automations"]
   ],
-  "206d5eeed0191662": [
-    "paused by itself, your automations started ",
+  "233af856684ea4ea": [
+    "paused by itself: your automations started ",
     ["count"],
     " times in an hour"
   ],

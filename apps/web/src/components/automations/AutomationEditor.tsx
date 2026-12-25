@@ -1148,7 +1148,7 @@ function Editor(props: {
           ) : null}
         </div>
       ) : null}
-      {/* Paused by itself for starting too often: what came since waits for a choice. */}
+      {/* Paused by itself, for its own starts or everyone's: what came since waits for a choice. */}
       {heldStarts > 0 && mayWrite && error === null ? (
         <div
           role="status"
@@ -1156,12 +1156,12 @@ function Editor(props: {
         >
           <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
             {readsLater
-              ? gt`It started too often and was paused. ${{ count: heldStarts }} starts are waiting, which is the most it keeps. The rest will be read once there is room.`
+              ? gt`Too many starts in an hour: it was paused. ${{ count: heldStarts }} starts are waiting, which is the most it keeps. The rest will be read once there is room.`
               : gt`${plural(
                   { count: heldStarts },
                   {
-                    one: part`It started too often and was paused. ${{ count: heldStarts }} start is waiting.`,
-                    other: part`It started too often and was paused. ${{ count: heldStarts }} starts are waiting.`,
+                    one: part`Too many starts in an hour: it was paused. ${{ count: heldStarts }} start is waiting.`,
+                    other: part`Too many starts in an hour: it was paused. ${{ count: heldStarts }} starts are waiting.`,
                   },
                 )}`}
           </span>

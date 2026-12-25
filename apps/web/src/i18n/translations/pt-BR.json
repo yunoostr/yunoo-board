@@ -9673,22 +9673,26 @@
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
   "9bc89d1a217c6cc5": "Por enquanto ela não vê o que observa: o serviço pede para esperar.",
   "f6570b3057a490f7": "Por enquanto ela não vê o que observa: o serviço não responde.",
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
-        "one": ["Ela iniciou vezes demais e foi pausada. ", ["count"], " início está em espera."],
+        "one": [
+          "Inícios demais em uma hora: ela foi pausada. ",
+          ["count"],
+          " início está em espera."
+        ],
         "other": [
-          "Ela iniciou vezes demais e foi pausada. ",
+          "Inícios demais em uma hora: ela foi pausada. ",
           ["count"],
           " inícios estão em espera."
         ]
       }
     ]
   ],
-  "c5860f9e30b63668": [
-    "Ela iniciou vezes demais e foi pausada. ",
+  "b9f033b9ebe47354": [
+    "Inícios demais em uma hora: ela foi pausada. ",
     ["count"],
     " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
   ],
@@ -10216,15 +10220,15 @@
   "26bdf82b119a691c": ["ignorado, não está mais atribuído a ", ["person"]],
   "207d3770a3e6e292": "não iniciada, foi pausada antes",
   "4189ee4e1669e5b6": "não foi possível parar uma execução em espera, ela ainda pode começar",
-  "5fb54bb0fbd08277": ["pausada sozinha, foi iniciada ", ["count"], " vezes em uma hora"],
-  "7a212b59bac8a07d": [
-    "pausada sozinha, suas automações foram iniciadas ",
+  "d1662f802f09036b": ["pausada sozinha: foi iniciada ", ["count"], " vezes em uma hora"],
+  "6eabb1768aa8a3cc": [
+    "pausada sozinha: suas automações foram iniciadas ",
     ["count"],
     " vezes em uma hora. As mais ativas: ",
     ["automations"]
   ],
-  "206d5eeed0191662": [
-    "pausada sozinha, suas automações foram iniciadas ",
+  "233af856684ea4ea": [
+    "pausada sozinha: suas automações foram iniciadas ",
     ["count"],
     " vezes em uma hora"
   ],

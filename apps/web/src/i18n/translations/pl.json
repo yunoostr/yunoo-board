@@ -10566,36 +10566,36 @@
   "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
   "9bc89d1a217c6cc5": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie.",
   "f6570b3057a490f7": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada.",
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
         "few": [
-          "Uruchamiała się zbyt często i została wstrzymana. Czekają ",
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czekają ",
           ["count"],
           " uruchomienia."
         ],
         "many": [
-          "Uruchamiała się zbyt często i została wstrzymana. Czeka ",
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czeka ",
           ["count"],
           " uruchomień."
         ],
         "one": [
-          "Uruchamiała się zbyt często i została wstrzymana. Czeka ",
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czeka ",
           ["count"],
           " uruchomienie."
         ],
         "other": [
-          "Uruchamiała się zbyt często i została wstrzymana. Czeka ",
+          "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Czeka ",
           ["count"],
           " uruchomienia."
         ]
       }
     ]
   ],
-  "c5860f9e30b63668": [
-    "Uruchamiała się zbyt często i została wstrzymana. Oczekujące uruchomienia: ",
+  "b9f033b9ebe47354": [
+    "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Oczekujące uruchomienia: ",
     ["count"],
     ", to maksimum. Reszta zostanie odczytana, gdy będzie miejsce."
   ],
@@ -11147,15 +11147,15 @@
   "26bdf82b119a691c": ["zignorowano, osobą przypisaną nie jest już ", ["person"]],
   "207d3770a3e6e292": "nie uruchomiono, wcześniej ją wstrzymano",
   "4189ee4e1669e5b6": "nie udało się zatrzymać oczekującego uruchomienia, może się jeszcze rozpocząć",
-  "5fb54bb0fbd08277": ["wstrzymała się sama, liczba startów w ciągu godziny: ", ["count"]],
-  "7a212b59bac8a07d": [
-    "wstrzymała się sama, liczba startów Twoich automatyzacji w ciągu godziny: ",
+  "d1662f802f09036b": ["wstrzymała się sama – liczba startów w ciągu godziny: ", ["count"]],
+  "6eabb1768aa8a3cc": [
+    "wstrzymała się sama – liczba startów Twoich automatyzacji w ciągu godziny: ",
     ["count"],
     ". Najaktywniejsze: ",
     ["automations"]
   ],
-  "206d5eeed0191662": [
-    "wstrzymała się sama, liczba startów Twoich automatyzacji w ciągu godziny: ",
+  "233af856684ea4ea": [
+    "wstrzymała się sama – liczba startów Twoich automatyzacji w ciągu godziny: ",
     ["count"]
   ],
   "51a79cd943da43c5": "nie uruchomiono, Yunoo było wtedy wyłączone",

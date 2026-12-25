@@ -319,11 +319,11 @@ export function useEventLine() {
       case "notStopped":
         return gt`a waiting run could not be stopped, it may still start`;
       case "tooManyStarts":
-        return gt`paused by itself, it started ${{ count }} times in an hour`;
+        return gt`paused by itself: it started ${{ count }} times in an hour`;
       case "tooManyStartsHere":
         return busiest === ""
-          ? gt`paused by itself, your automations started ${{ count }} times in an hour`
-          : gt`paused by itself, your automations started ${{ count }} times in an hour. The most active: ${{ automations: busiest }}`;
+          ? gt`paused by itself: your automations started ${{ count }} times in an hour`
+          : gt`paused by itself: your automations started ${{ count }} times in an hour. The most active: ${{ automations: busiest }}`;
       case "skippedWhileOff":
         return gt`not started, Yunoo was off at that time`;
       case "offTooLong":
