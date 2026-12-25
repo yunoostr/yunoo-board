@@ -17,6 +17,7 @@ import { useThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
+import { waitsForPerson } from "./automationRun.logic";
 import { useStepAction } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -27,7 +28,7 @@ const pullRequestKey = Schema.decodeUnknownOption(
 );
 
 /** How people name an issue or a pull request a run touched: "YB-498", "me/app#7". */
-const itemName = (subject: Pick<WorkflowRunSubject, "kind" | "key" | "title">) => {
+export const itemName = (subject: Pick<WorkflowRunSubject, "kind" | "key" | "title">) => {
   if (subject.kind === "pullRequest") {
     return Option.match(pullRequestKey(subject.key), {
       onNone: () => subject.title,
@@ -67,6 +68,11 @@ export function useNewestRun(
     started !== null && !runs.some((run) => run.runId === started)
       ? started
       : (newest?.runId ?? null);
+  return useRunDetail(environmentId, runId);
+}
+
+/** A run with its steps, as it happens. */
+export function useRunDetail(environmentId: EnvironmentId, runId: string | null) {
   const detail = useEnvironmentQuery(
     runId === null
       ? null
@@ -96,6 +102,7 @@ export function useNewestRun(
  */
 export function AutomationLastRun(props: {
   readonly environmentId: EnvironmentId;
+  readonly automationId: string;
   /** The graph that runs. */
   readonly graph: AutomationGraph;
   readonly bots: StepBots;
@@ -115,9 +122,10 @@ export function AutomationLastRun(props: {
   // What started it: the subject a run declares, else the item its trigger brought.
   const started = run.subject ?? detail.references.find((each) => each.origin === "trigger");
   const on = started === undefined ? null : itemName(started);
-  // A run also waits for its bot, a delay or its turn: none of those is a person.
-  const waiting =
-    going && run.status === "waiting" && !/^(agent|sleep|queue) /.test(run.detail ?? "");
+  const current = props.graph.steps.find((step) =>
+    detail.steps.some((each) => each.status === "running" && ranAs(step, each.name)),
+  );
+  const waiting = going && waitsForPerson(run.status, run.detail, current?.type);
   // A step that failed holds the run until someone resumes or stops it.
   const stuck = run.status === "paused";
   const failed = props.graph.steps.find((step) =>
@@ -197,8 +205,12 @@ export function AutomationLastRun(props: {
                   : gt`Ran ${{ when: ago }} on ${{ item: on }}`}
         </span>
         <Link
-          to="/workflows"
-          search={{ env: props.environmentId, run: run.runId }}
+          to="/automations/$environmentId/$automationId/runs/$runId"
+          params={{
+            environmentId: props.environmentId,
+            automationId: props.automationId,
+            runId: run.runId,
+          }}
           className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
         >
           <T>See the run</T>

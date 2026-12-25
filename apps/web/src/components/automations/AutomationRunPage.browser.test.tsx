@@ -1,0 +1,576 @@
+import {
+  type AutomationHistoryEntry,
+  type AutomationHistoryResult,
+  type AutomationHistoryRun,
+  type AutomationListResult,
+  AutomationRunError,
+  type AutomationRunSource,
+  type Bot,
+  type EnvironmentId,
+  type WorkflowRunDetail,
+  type WorkflowStep,
+} from "@yunoo/contracts";
+import { useState } from "react";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { render, type Screen } from "../../../test/render";
+
+const server = vi.hoisted(() => ({
+  source: null as AutomationRunSource | null,
+  /** Set, the run is no longer there. */
+  gone: false,
+  detail: null as WorkflowRunDetail | null,
+  /** Set, its steps cannot be read until someone tries again. */
+  unread: false,
+  bots: [] as Array<{ readonly id: string; readonly name: string }>,
+  /** Each page of the history by where it starts; the latest under "". */
+  pages: {} as Record<string, AutomationHistoryResult>,
+  listeners: new Set<() => void>(),
+}));
+
+/** The run as its server gives it now, to whoever looks at it. */
+const nowRan = (detail: WorkflowRunDetail) => {
+  server.detail = detail;
+  for (const listener of server.listeners) listener();
+};
+
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  useBotsOf: (environmentId) => ({
+    environmentId,
+    bots: server.bots as unknown as ReadonlyArray<Bot>,
+    loaded: true,
+  }),
+  useBotLayouts: () => [],
+}));
+
+vi.mock(import("~/state/query"), async (original) => {
+  const real = await original();
+  const { useSyncExternalStore } = await import("react");
+  const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
+    const detail = useSyncExternalStore(
+      (listener) => {
+        server.listeners.add(listener);
+        return () => server.listeners.delete(listener);
+      },
+      () => server.detail,
+    );
+    const view = real.useEnvironmentQuery(atom, resolve);
+    const label = String(atom?.label?.[0] ?? "");
+    const answer = (data: unknown) => ({ ...view, data: data as typeof view.data, error: null });
+    if (label.includes("automations:history")) {
+      const before = Object.keys(server.pages).find((key) => key !== "" && label.includes(key));
+      return answer(server.pages[before ?? ""] ?? null);
+    }
+    if (label.includes("automations:run")) {
+      return server.gone
+        ? {
+            ...view,
+            data: null,
+            error: "gone",
+            failure: new AutomationRunError({ problem: "gone" }) as typeof view.failure,
+          }
+        : answer(server.source);
+    }
+    if (label.includes("workflows:run")) {
+      return server.unread
+        ? {
+            ...view,
+            data: null,
+            error: "no answer",
+            refresh: () => {
+              server.unread = false;
+              nowRan(ran("completed", approved));
+            },
+          }
+        : answer(detail);
+    }
+    if (label.includes("automations:list")) {
+      return answer({
+        automations: [
+          {
+            id: "a1",
+            name: "Tri des issues",
+            enabled: true,
+            publishedVersion: 1,
+            createdAt: "2026-12-20T09:00:00.000Z",
+            updatedAt: "2026-12-20T09:00:00.000Z",
+            lastRun: null,
+          },
+        ],
+        services: { p: { issues: "linear", pullRequests: null } },
+      } as unknown as AutomationListResult);
+    }
+    return view;
+  };
+  return { ...real, useEnvironmentQuery };
+});
+
+import { AutomationRunPage } from "./AutomationRunPage";
+
+const NOW = new Date(2026, 11, 24, 16, 0);
+/** A time of a day of December, on this computer's clock. */
+const at = (day: number, hours: number, minutes = 0) =>
+  new Date(2026, 11, day, hours, minutes).toISOString();
+const item = { name: "VEL-50", title: "Export CSV vide", url: "https://linear.app/v/issue/VEL-50" };
+
+const source = (publishedVersion = 1): AutomationRunSource => ({
+  version: 1,
+  publishedVersion,
+  trigger: { title: item.title, displayKey: item.name, url: item.url },
+  item,
+  graph: {
+    trigger: { type: "issueOpened", project: "p" },
+    steps: [
+      {
+        id: "ok",
+        title: "Il manque des infos ?",
+        type: "approval",
+        question: [{ text: "On y va ?" }],
+      },
+      {
+        id: "say",
+        title: "Poser les questions",
+        type: "issue",
+        action: "comment",
+        project: "p",
+        issue: [{ ref: { step: "trigger", path: ["url"] } }],
+        body: [{ text: "Bonjour, " }, { ref: { step: "trigger", path: ["title"] } }],
+      },
+      {
+        id: "move",
+        title: "Ranger l'issue",
+        type: "issue",
+        action: "setState",
+        state: "Todo",
+        project: "p",
+        issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      },
+    ],
+    links: [
+      { from: "trigger", to: "ok" },
+      { from: "ok", to: "say", branch: "yes" },
+      { from: "ok", to: "move", branch: "no" },
+    ],
+  },
+});
+
+const step = (name: string, more: Partial<WorkflowStep> = {}): WorkflowStep => ({
+  name,
+  kind: "step",
+  status: "completed",
+  attempts: 1,
+  detail: null,
+  threadId: null,
+  environmentId: null,
+  result: null,
+  said: null,
+  startedAt: at(23, 17, 15),
+  endedAt: at(23, 17, 18),
+  ...more,
+});
+const approved = [
+  step("ok/open"),
+  step("ok", { kind: "ask", result: { choice: "approve" } }),
+  step("ok/close"),
+];
+const ran = (
+  status: WorkflowRunDetail["run"]["status"],
+  steps: ReadonlyArray<WorkflowStep>,
+  more: Partial<WorkflowRunDetail["run"]> = {},
+): WorkflowRunDetail => ({
+  run: {
+    runId: "run-1",
+    workflow: "automation:a1",
+    version: 1,
+    title: "Tri",
+    status,
+    detail: null,
+    result: null,
+    pauses: 0,
+    retired: false,
+    resumesAt: null,
+    parentRunId: null,
+    parentStep: null,
+    startedAt: at(23, 17, 15),
+    updatedAt: at(23, 17, 18),
+    endedAt: status === "completed" ? at(23, 17, 18) : null,
+    ...more,
+  },
+  steps,
+  references: [],
+});
+const line = (runId: string, startedAt: string, more: Partial<AutomationHistoryRun> = {}) =>
+  ({
+    kind: "run",
+    runId,
+    version: 1,
+    status: "completed",
+    startedAt,
+    endedAt: startedAt,
+    resumesAt: null,
+    did: [],
+    detail: null,
+    ...more,
+  }) satisfies AutomationHistoryEntry;
+
+const seed = async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1280, 800);
+  server.source = source();
+  server.gone = false;
+  server.unread = false;
+  server.bots = [];
+  server.detail = null;
+  server.pages = { "": { entries: [], next: null } };
+  vi.setSystemTime(NOW);
+  return {
+    [Symbol.asyncDispose]: async () => {
+      vi.useRealTimers();
+      await page.viewport(viewport.width, viewport.height);
+    },
+  };
+};
+
+function RoutedRun() {
+  const [showHistory, setShowHistory] = useState(false);
+  return (
+    <AutomationRunPage
+      environmentId={"mac" as EnvironmentId}
+      automationId="a1"
+      runId="run-1"
+      showHistory={showHistory}
+      onHistory={setShowHistory}
+    />
+  );
+}
+
+const panel = () => page.getByRole("complementary", { name: "What the run did here" });
+const card = (screen: Screen, name: RegExp) =>
+  screen.getByRole("region").getByRole("button", { name });
+const openHistory = async (screen: Screen) => {
+  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  return screen.getByRole("complementary", { name: "History" });
+};
+
+it("draws the path a run took with what came of each step, and leaves the other faded", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", [...approved, step("say", { result: { commented: true } })]);
+  await using screen = await render(<RoutedRun />);
+  await expect.element(card(screen, /VEL-50: Export CSV vide.*Done/)).toBeVisible();
+  await expect.element(card(screen, /Il manque des infos.*approved.*Done/)).toBeVisible();
+  const said = card(screen, /Poser les questions.*comment posted.*Done/);
+  await expect.element(said).toBeVisible();
+  const other = card(screen, /Ranger l'issue/);
+  await expect.element(other).not.toHaveAccessibleName(/Done/);
+  expect(getComputedStyle(other.element()).opacity).toBe("0.5");
+  await expect.element(screen.getByText("yesterday at", { exact: false }).first()).toBeVisible();
+  // Nothing opens by itself on a run that went well, and nothing can be added.
+  await expect.element(panel()).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /^Add a step/ })).not.toBeInTheDocument();
+
+  await userEvent.click(said);
+  await expect.element(panel().getByText("What it wrote on VEL-50")).toBeVisible();
+  await expect.element(panel().getByText("Bonjour, Export CSV vide")).toBeVisible();
+  await userEvent.click(other);
+  await expect.element(panel().getByText("This run did not go through this step")).toBeVisible();
+});
+
+it("opens the step a run stopped on, with why, how many tries and what it was going to write", async () => {
+  await using _window = await seed();
+  server.detail = ran("paused", [
+    ...approved,
+    step("say", {
+      status: "failed",
+      attempts: 3,
+      detail: "401 from the server",
+      failure: {
+        code: "disconnected",
+        service: "linear",
+        writes: "Deux questions avant de la traiter.",
+      },
+    }),
+  ]);
+  await using screen = await render(<RoutedRun />);
+  await expect
+    .element(card(screen, /Poser les questions.*Linear to reconnect.*stopped here/))
+    .toBeVisible();
+  await expect.element(panel().getByText(/^Failed yesterday at .+, after 3 tries$/)).toBeVisible();
+  await expect
+    .element(
+      panel().getByText(
+        "Linear turned the step down: its account is no longer connected. The step before it worked.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(panel().getByText("What the step was going to write on VEL-50"))
+    .toBeVisible();
+  await expect.element(panel().getByText("Deux questions avant de la traiter.")).toBeVisible();
+  // The cause has its own words: the service's are not shown.
+  await expect.element(panel().getByText(/401/)).not.toBeInTheDocument();
+  await userEvent.click(panel().getByRole("button", { name: "Close" }));
+  await expect.element(panel()).not.toBeInTheDocument();
+});
+
+it("gives the service's own words for a failure it has none for, and when it tries again", async () => {
+  await using _window = await seed();
+  server.detail = ran(
+    "paused",
+    [
+      ...approved,
+      step("say", { status: "failed", detail: "Body is too long", failure: { code: "failed" } }),
+    ],
+    { resumesAt: at(24, 16, 5) },
+  );
+  await using screen = await render(<RoutedRun />);
+  await expect.element(panel().getByText(/It tries again by itself today at/)).toBeVisible();
+  await expect.element(panel().getByText("Body is too long")).toBeVisible();
+  await expect.element(card(screen, /Poser les questions/)).toBeVisible();
+});
+
+it("moves on as the run does, without being opened again", async () => {
+  await using _window = await seed();
+  server.detail = ran(
+    "waiting",
+    [step("ok/open"), step("ok", { kind: "ask", status: "running" })],
+    {
+      detail: "ok",
+    },
+  );
+  await using screen = await render(<RoutedRun />);
+  await expect.element(card(screen, /Il manque des infos.*waiting for your answer/)).toBeVisible();
+  nowRan(ran("running", [...approved, step("say", { status: "running", endedAt: null })]));
+  await expect.element(card(screen, /Il manque des infos.*approved/)).toBeVisible();
+  await expect.element(card(screen, /Poser les questions.*running.*Going on now/)).toBeVisible();
+});
+
+it("says a run went by an older version, or that it is no longer kept", async () => {
+  await using _window = await seed();
+  server.source = source(2);
+  server.detail = ran("completed", approved);
+  {
+    await using screen = await render(<RoutedRun />);
+    await expect
+      .element(screen.getByText(/^The automation has changed since this run/))
+      .toBeVisible();
+  }
+  server.gone = true;
+  server.detail = null;
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText("This run is no longer kept.")).toBeVisible();
+});
+
+it.each([
+  {
+    name: "comments on another issue",
+    step: { action: "comment", issue: [{ text: "https://linear.app/v/issue/VEL-77" }] },
+  },
+  {
+    name: "files a new one",
+    // It once commented on that issue: the setting it no longer reads is still there.
+    step: {
+      action: "create",
+      issueTitle: [{ text: "Suivi" }],
+      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+    },
+  },
+] as const)("does not name the issue that started the run for a step that $name", async (each) => {
+  await using _window = await seed();
+  const { graph, ...rest } = source();
+  const say = { id: "say", title: "", type: "issue", project: "p", ...each.step } as const;
+  server.source = {
+    ...rest,
+    graph: { ...graph, steps: graph.steps.map((old) => (old.id === "say" ? say : old)) },
+  };
+  const failure = { code: "disconnected", service: "linear", writes: "Deux questions." };
+  server.detail = ran("paused", [...approved, step("say", { status: "failed", failure })]);
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByText("What the step was going to write", { exact: true }))
+    .toBeVisible();
+  await expect.element(panel().getByText(/VEL-50/)).not.toBeInTheDocument();
+});
+
+it("says a run has stopped when none of its steps failed, and where to resume it", async () => {
+  await using _window = await seed();
+  server.detail = ran("paused", [...approved, step("say", { status: "running", endedAt: null })]);
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText("This run has stopped before the end.")).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Resume or stop it in Workflows" }))
+    .toHaveAttribute("href", "/workflows?env=mac&run=run-1");
+  await expect.element(card(screen, /Poser les questions.*stopped here/)).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Going on now" })).not.toBeInTheDocument();
+});
+
+it("says the steps of a run could not be read, and reads them again when asked", async () => {
+  await using _window = await seed();
+  server.unread = true;
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText("This run could not be read.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await expect.element(card(screen, /Il manque des infos.*approved.*Done/)).toBeVisible();
+});
+
+it("says a bot worked, and nothing good of a run it does not understand", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  server.bots = [{ id: "hugo", name: "Hugo" }];
+  const bot = { step: "study", type: "bot", count: 1 };
+  server.pages[""] = {
+    next: null,
+    entries: [
+      line("run-6", at(24, 14), { did: [{ ...bot, bot: "hugo" }] }),
+      line("run-5", at(24, 13), { did: [{ ...bot, bot: "gone" }] }),
+      line("run-4", at(24, 12), { did: [{ ...bot, count: 2 }] }),
+      line("run-3", at(24, 11), { did: [{ step: "read", type: "issue", count: 1 }] }),
+      line("run-2", at(24, 10), { status: "archived", did: [{ ...bot, bot: "hugo" }] }),
+      line("run-1", at(24, 9), { status: "paused" }),
+    ],
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByRole("link")).toHaveLength(6);
+  const said = history
+    .getByRole("link")
+    .elements()
+    .map((link) => [
+      link.querySelector("[role=img]")?.getAttribute("aria-label") ?? "",
+      link.querySelector("span")?.textContent,
+    ]);
+  expect(said).toEqual([
+    ["Finished", "Hugo worked"],
+    ["Finished", "a bot worked"],
+    ["Finished", "bots worked"],
+    ["Finished", "finished, nothing to write"],
+    ["", "in a state this version of Yunoo does not know"],
+    ["Failed", "stopped before the end"],
+  ]);
+});
+
+it("says that nothing has started yet", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByText(/^It has not started yet/)).toBeVisible();
+});
+
+it("lists by day what came of each run, and why others did not start", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const comment = { step: "say", type: "issue", action: "comment" };
+  server.pages[""] = {
+    next: null,
+    eventsKept: 50,
+    entries: [
+      line("run-3", at(24, 14, 2), {
+        item: { ...item, name: "VEL-52" },
+        did: [
+          { ...comment, count: 2 },
+          { ...comment, action: "setState", count: 1, to: "Todo" },
+        ],
+      }),
+      line("run-2", at(24, 11), { status: "waiting", detail: "rest", at: "rest", atType: "wait" }),
+      line("run-1", at(23, 17, 15), {
+        status: "paused",
+        item,
+        failed: { step: "say", tries: 3, failure: { code: "disconnected", service: "linear" } },
+      }),
+      {
+        kind: "event",
+        id: "7",
+        event: {
+          kind: "skipped",
+          reason: "It no longer matches.",
+          about: {
+            code: "noLongerMatches",
+            field: "state",
+            name: "Triage",
+            item: { ...item, name: "VEL-47" },
+          },
+          firstAt: at(21, 16, 20),
+          lastAt: at(21, 16, 20),
+          count: 1,
+        },
+      },
+      {
+        kind: "event",
+        id: "6",
+        event: {
+          kind: "newer",
+          reason: "Said by a newer server.",
+          about: { code: "newer" },
+          firstAt: at(21, 10),
+          lastAt: at(21, 12),
+          count: 4,
+        },
+      },
+      {
+        kind: "event",
+        id: "5",
+        event: {
+          kind: "failed",
+          reason: "A run that was waiting could not be stopped, so it may still run.",
+          about: { code: "notStopped" },
+          firstAt: at(21, 9),
+          lastAt: at(21, 9),
+          count: 1,
+        },
+      },
+      {
+        kind: "event",
+        id: "4",
+        event: {
+          kind: "skipped",
+          reason: "Said by an older server.",
+          firstAt: at(21, 8),
+          lastAt: at(21, 8),
+          count: 1,
+        },
+      },
+    ],
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  const today = history.getByRole("region", { name: "today" });
+  await expect
+    .element(today.getByRole("link", { name: /VEL-52: 2 comments posted, moved to Todo/ }))
+    .toHaveAttribute("href", "/automations/mac/a1/runs/run-3");
+  await expect.element(today.getByText("waiting before it goes on")).toBeVisible();
+  const yesterday = history.getByRole("region", { name: "yesterday" });
+  await expect
+    .element(yesterday.getByRole("link", { name: /Failed.*VEL-50: Linear to reconnect/ }))
+    .toHaveAttribute("aria-current", "true");
+  const monday = history.getByRole("region", { name: "Monday, December 21" });
+  await expect.element(monday.getByText("VEL-47: ignored, no longer in Triage")).toBeVisible();
+  await expect
+    .element(monday.getByText(/^no run started, for a reason .* does not know \(4 times\)$/i))
+    .toBeVisible();
+  await expect.element(monday.getByText(/a waiting run could not be stopped/i)).toBeVisible();
+  await expect.element(monday.getByText("Said by an older server.")).toBeVisible();
+  await expect.element(monday.getByRole("link")).not.toBeInTheDocument();
+  await expect.element(history.getByText(/only the latest 50 are kept/)).toBeVisible();
+});
+
+it("shows older ones when asked, under the day they go on with", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  server.pages = {
+    "": { entries: [line("run-9", at(24, 9))], next: "cursor-1" },
+    "cursor-1": { entries: [line("run-8", at(24, 8)), line("run-7", at(23, 8))], next: null },
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByRole("link")).toHaveLength(1);
+  await userEvent.click(history.getByRole("button", { name: "Show older ones" }));
+  await expect.element(history.getByRole("link")).toHaveLength(3);
+  await expect.element(history.getByRole("heading", { name: "today" })).toHaveLength(1);
+  await expect.element(history.getByRole("heading", { name: "yesterday" })).toBeVisible();
+  await expect
+    .element(history.getByRole("button", { name: "Show older ones" }))
+    .not.toBeInTheDocument();
+});

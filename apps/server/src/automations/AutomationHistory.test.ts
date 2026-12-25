@@ -515,6 +515,42 @@ it.effect("the history comes page by page, and a run keeps the version it was ma
   );
 });
 
+it.effect("the history says where an issue was moved, and what a waiting run waits on", () => {
+  const tracker = tracked();
+  const issue = { type: "issue", project: "project-1", issue: fromTrigger("url") } as const;
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+      steps: [
+        { ...issue, id: "move", title: "", action: "setState", state: "Todo" },
+        { ...issue, id: "rank", title: "", action: "setPriority", priority: "high" },
+        { id: "rest", title: "", type: "wait", duration: { amount: 1, unit: "days" } },
+      ],
+      links: [
+        { from: "trigger", to: "move" },
+        { from: "move", to: "rank" },
+        { from: "rank", to: "rest" },
+      ],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.detail === "rest");
+      const [line] = (yield* pageOf(id)).entries;
+      assert.deepInclude(line, {
+        status: "waiting",
+        at: "rest",
+        atType: "wait",
+        did: [
+          { step: "move", type: "issue", action: "setState", count: 1, to: "Todo" },
+          { step: "rank", type: "issue", action: "setPriority", count: 1, to: "high" },
+        ],
+      });
+    }),
+  );
+});
+
 it.effect("a start turned away says which issue, and a streak of several says none", () => {
   const tracker = tracked();
   return withAutomation(
@@ -746,6 +782,47 @@ it.effect(
     );
   },
 );
+
+it.effect("the history names the bot that worked, when it is one", () => {
+  const tracker = tracked();
+  const bot = { title: "", type: "bot", brief: text("Trie") } as const;
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [
+        { id: "ok", title: "", type: "approval", question: text("On continue ?") },
+        { ...bot, id: "first", bot: "hugo" },
+        { ...bot, id: "second", bot: "hugo" },
+        { ...bot, id: "third", bot: "lea" },
+      ],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: "first", branch: "yes" },
+        { from: "first", to: "second" },
+        { from: "second", to: "third" },
+      ],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.detail === "ok");
+      const worked = Effect.fnUntraced(function* (name: string) {
+        yield* sql`
+          INSERT INTO workflow_steps (run_id, name, kind, status, attempts, started_at)
+          VALUES (${runId}, ${name}, 'agent', 'completed', 1, '2026-12-23T10:00:00.000Z')
+        `;
+        const [line] = (yield* pageOf(id)).entries;
+        return line?.kind === "run" ? line.did : [];
+      });
+      const did = { step: "first", type: "bot" };
+      assert.deepStrictEqual(yield* worked("first"), [{ ...did, count: 1, bot: "hugo" }]);
+      assert.deepStrictEqual(yield* worked("second"), [{ ...did, count: 2, bot: "hugo" }]);
+      assert.deepStrictEqual(yield* worked("third"), [{ ...did, count: 3 }]);
+    }),
+  );
+});
 
 it.effect("a comment left empty is not told as written", () => {
   const tracker = tracked();

@@ -1896,6 +1896,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
                   noted(id, "failed", error.reason, {
                     code: error.trouble ?? "unavailable",
                     project: error.project ?? group.project,
+                    ...(error.service === undefined ? {} : { name: error.service }),
                   }),
                 { discard: true },
               ),
