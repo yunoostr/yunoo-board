@@ -10257,13 +10257,18 @@
   ],
   "522e9e6851b87d1a": "ignorerades, en automatisering skapade det",
   "d7b4e30a267122f7": "ignorerades, en automatisering gjorde ändringen",
-  "e2cbeffeed572ad0": [
-    "alla äldre ärenden i ",
+  "bf213356b48032f3": [
+    "några äldre ärenden i ",
     ["project"],
-    " kunde inte listas, de startar ingenting"
+    " kan redan ha matchat, de startar inget just nu"
   ],
-  "a2fd31b5a0e8fe24": [["project"], " kunde inte läsas än"],
+  "479a791da6472ce3": [
+    ["project"],
+    " kunde inte läsas än, det som skapas under tiden startar den senare"
+  ],
   "e26bed9a34f43223": [["service"], " svarade inte för ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " kan läsas igen"],
+  "b3c5588e814a0982": [["service"], " svarar igen för ", ["project"]],
   "9c568d78127faf6b": [["service"], " var inte anslutet, så ", ["project"], " lästes inte"],
   "f7a364331c8f2092": [
     "verktyget för ",

@@ -166,6 +166,7 @@ import Migration0153 from "./Migrations/153_AutomationHeldStarts.ts";
 import Migration0154 from "./Migrations/154_AutomationHooks.ts";
 import Migration0155 from "./Migrations/155_AutomationPausedBy.ts";
 import Migration0156 from "./Migrations/156_AutomationHistory.ts";
+import Migration0157 from "./Migrations/157_AutomationWatchSources.ts";
 import Migration0158 from "./Migrations/158_AutomationHeldBatch.ts";
 
 const migrationEntries = [
@@ -326,6 +327,7 @@ const migrationEntries = [
   [154, "AutomationHooks", Migration0154],
   [155, "AutomationPausedBy", Migration0155],
   [156, "AutomationHistory", Migration0156],
+  [157, "AutomationWatchSources", Migration0157],
   [158, "AutomationHeldBatch", Migration0158],
 ] as const;
 

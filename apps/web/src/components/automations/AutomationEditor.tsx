@@ -84,6 +84,7 @@ import { AutomationHistory } from "./AutomationHistory";
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
 import {
   servicePresentation,
+  sourceName,
   useStepText,
   useToWrite,
   useTryText,
@@ -1001,10 +1002,10 @@ function Editor(props: {
     (problem) => problem.code !== "noTrigger" && !fresh.has(problem.step),
   );
   const stopped = trial === null ? undefined : stoppedAt(trial);
-  /** The services a try got no answer from. */
+  /** The services or repositories a try got no answer from. */
   const silent = trial?.unanswered ?? [];
   const silentNames = new Intl.ListFormat(locale, { type: "conjunction" }).format(
-    silent.map((service) => servicePresentation(service).providerName),
+    silent.map(sourceName),
   );
   const flagged = new Set([...shown, ...refused].map((problem) => problem.step));
   const canvasProps = {

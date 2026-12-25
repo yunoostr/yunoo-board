@@ -399,7 +399,10 @@ const make = Effect.gen(function* () {
             WHEN g.published_version IS NOT NULL
               AND json_extract(g.graph, '$.trigger.type')
                 IN ('issueOpened', 'issueChanged', 'pullRequestOpened')
-            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = g.automation_id)
+            THEN EXISTS (
+              SELECT 1 FROM automation_watches w
+              WHERE w.automation_id = g.automation_id AND (w.settled = 1 OR w.since IS NULL)
+            )
           END AS "watching",
           f.failure AS "problem"
         FROM g

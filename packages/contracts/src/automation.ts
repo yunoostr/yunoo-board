@@ -1042,8 +1042,8 @@ export const AutomationSummary = Schema.Struct({
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   /**
-   * False while it starts on new items and has not read its project yet: what comes in then
-   * starts nothing. Absent for other triggers, and from servers that predate it.
+   * False while it starts on new items and has not read its project yet: what is created then
+   * starts it once it can. Absent for other triggers, and from servers that predate it.
    */
   watching: Schema.optionalKey(Schema.Boolean),
   /**
@@ -1377,8 +1377,9 @@ export type AutomationEventAbout = typeof AutomationEventAbout.Type;
 /** Starts that did not happen, or one row for a streak of them. */
 export const AutomationEvent = Schema.Struct({
   /**
-   * `skipped`, `missed`, `queueFull`, `cancelled`, `failed`, `refused` (a call turned away) or
-   * `duplicate` (a call received again). Read as text: a newer server may add one.
+   * `skipped`, `missed`, `queueFull`, `cancelled`, `failed`, `refused` (a call turned away),
+   * `duplicate` (a call received again) or `recovered` (what it watches is read again). Read as
+   * text: a newer server may add one.
    */
   kind: Schema.String,
   /** In English, for a client that does not know the code in `about`. */

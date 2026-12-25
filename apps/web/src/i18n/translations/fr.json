@@ -10387,13 +10387,18 @@
   ],
   "522e9e6851b87d1a": "ignoré, créé par une automatisation",
   "d7b4e30a267122f7": "ignoré, ce changement vient d'une automatisation",
-  "e2cbeffeed572ad0": [
-    "les anciens tickets de ",
+  "bf213356b48032f3": [
+    "certains anciens tickets de ",
     ["project"],
-    " n'ont pas tous pu être listés, ils ne lancent rien"
+    " y étaient peut-être déjà, ceux-là ne lancent rien pour l'instant"
   ],
-  "a2fd31b5a0e8fe24": [["project"], " n'a pas encore pu être lu"],
+  "479a791da6472ce3": [
+    ["project"],
+    " n'a pas encore pu être lu, ce qui est créé d'ici là la lancera plus tard"
+  ],
   "e26bed9a34f43223": [["service"], " n'a pas répondu pour ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " peut de nouveau être lu"],
+  "b3c5588e814a0982": [["service"], " répond de nouveau pour ", ["project"]],
   "9c568d78127faf6b": [["service"], " n'était pas connecté, ", ["project"], " n'a pas été lu"],
   "f7a364331c8f2092": [
     "l'outil pour ",
