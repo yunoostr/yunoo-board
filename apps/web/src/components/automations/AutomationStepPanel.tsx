@@ -52,7 +52,7 @@ import {
   useAnswerText,
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
-import { mapValues, runsBefore } from "./automationCanvas.logic";
+import { mapValues, runsBefore, triedSteps } from "./automationCanvas.logic";
 import {
   Choice,
   Field,
@@ -1224,7 +1224,10 @@ export function AutomationStepPanel(props: {
     mapValues(each, (value) =>
       value.filter((part) => !isAutomationReferencePart(part) || given(part.ref)),
     );
-  const tried = props.trial?.steps.find((each) => each.step === props.selected);
+  const tried =
+    props.trial === null
+      ? undefined
+      : triedSteps(props.trial).find((each) => each.step === props.selected);
   const [view, setView] = useState<"settings" | "last">("settings");
   const bot = step?.type === "bot" ? botOf(props.bots, step) : undefined;
   const run = step?.type === "bot" && props.trial === null ? props.run : null;

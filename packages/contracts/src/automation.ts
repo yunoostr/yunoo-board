@@ -666,6 +666,16 @@ const newerSettingsOf = (step: AutomationStep): ReadonlyArray<string> => {
   }
 };
 
+/** A graph as text, the same whatever order its fields were written in. */
+export const automationGraphText = (graph: AutomationGraph | null) =>
+  JSON.stringify(graph, (_key, field) =>
+    typeof field === "object" && field !== null && !Array.isArray(field)
+      ? Object.fromEntries(
+          Object.entries(field).sort(([left], [right]) => left.localeCompare(right)),
+        )
+      : field,
+  );
+
 /** The values a step's settings hold, where infos of earlier steps can be. */
 export const automationStepValues = (
   step: AutomationStep,
@@ -1163,7 +1173,8 @@ export const AutomationRunNowInput = Schema.Struct({
   id: AutomationId,
   /**
    * The `tryId` of the try the person saw. It runs on that try's issue or pull request, read again
-   * now, and once: a run for real since that try refuses it. Refused when absent.
+   * now, and once: a run for real since that try refuses it, as does a change to what the
+   * automation reads of it. Refused when absent.
    */
   tryId: Schema.optionalKey(Schema.String),
   /**
@@ -1228,6 +1239,16 @@ export const AutomationTryResult = Schema.Struct({
   /** The services that did not answer, by kind: what they hold is not among `items`. */
   unanswered: Schema.optionalKey(Schema.Array(Schema.String)),
   steps: Schema.Array(AutomationTryStep),
+  /** What each approval met would lead to, refused; absent when a "no" leads to nothing. */
+  refusals: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        /** The approval's id. */
+        step: Schema.String,
+        steps: Schema.Array(AutomationTryStep),
+      }),
+    ),
+  ),
   /** What a run for real gives back, to do what this try showed. Absent from an older server. */
   tryId: Schema.optionalKey(Schema.String),
 });
@@ -1699,10 +1720,9 @@ export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()
   {
     problem: Schema.String,
     /**
-     * Why a run for real did not start: `tryNeeded`, `tryUsed` (it ran for real since that try, or
-     * may have), `tryForgotten` (the server started again since), `noLongerSuits`, `callGone` (the
-     * call the try was on is no longer kept) or `startUnknown` (the engine did not say; the same
-     * try can run again and never writes twice). Read as text: a newer server may add one.
+     * Why a run for real did not start: `tryNeeded`, `tryUsed`, `tryForgotten`, `tryStopped`,
+     * `tryOther`, `noLongerSuits`, `itemChanged`, `callGone`, or `startUnknown`: asked again, the
+     * same try never writes twice. Read as text: a newer server may add one.
      */
     code: Schema.optionalKey(Schema.String),
     /** Where a service could not be read: why, said in the person's language. */

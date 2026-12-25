@@ -8,6 +8,8 @@ import {
   type AutomationGraph,
   type AutomationStep,
   type AutomationStepType,
+  type AutomationTryStep,
+  type AutomationValue,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 
@@ -16,6 +18,8 @@ import {
   ISSUE_ACTIONS,
   itemAt,
   PULL_REQUEST_ACTIONS,
+  readOf,
+  thingOf,
   tryGraph,
   tryItems,
 } from "./automationTry.ts";
@@ -233,6 +237,98 @@ describe("a try", () => {
           on: { name: "VEL-52", title: "Paid twice", url: tried.url ?? "none" },
         },
       ]);
+    }),
+  );
+
+  it("tells what the automation reads of an item from what it does not", () => {
+    const issue = {
+      host: "linear.app",
+      scope: "VEL",
+      key: "VEL-52",
+      url: "https://linear.app/t/issue/VEL-52/before",
+      title: "Before",
+      commentCount: 0,
+      labels: [{ name: "bug" }],
+    };
+    const says = (body: AutomationValue): AutomationGraph =>
+      graphOf({
+        id: "say",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "project-1",
+        issue: FROM_TRIGGER,
+        body,
+      });
+    const renamed = { ...issue, url: "https://linear.app/t/issue/VEL-52/after", title: "After" };
+    const same = (graph: AutomationGraph, other: typeof issue) =>
+      readOf(graph, issue) === readOf(graph, other);
+    // It writes on the issue and reads nothing of it: under a new title, it is still that one.
+    assert.isTrue(same(says(text("Hi")), renamed));
+    assert.isTrue(same(says(text("Hi")), { ...issue, commentCount: 4 }));
+    assert.isFalse(same(says(text("Hi")), { ...issue, key: "VEL-60" }));
+    const reads = (path: string) => says([{ ref: { step: "trigger", path: path.split(".") } }]);
+    assert.isFalse(same(reads("title"), renamed));
+    assert.isFalse(same(reads("url"), renamed));
+    assert.isTrue(same(reads("labels.name"), renamed));
+    assert.isFalse(same(reads("labels.name"), { ...issue, labels: [{ name: "urgent" }] }));
+    assert.strictEqual(thingOf(issue), thingOf(renamed));
+  });
+
+  it.effect("walks what each approval leads to refused, once for each thing it says", () =>
+    Effect.gen(function* () {
+      const { fake, forge, wrote } = setUp();
+      fake.pullRequests.push(pullRequestOf({ number: 7, createdAt: "2026-12-01T09:00:00.000Z" }));
+      const ask = (id: string) =>
+        ({ id, title: "", type: "approval", question: text("Go?") }) as const;
+      const say = (id: string, body: AutomationValue) =>
+        ({
+          id,
+          title: "",
+          type: "pullRequest",
+          action: "comment",
+          project: "project-1",
+          pullRequest: text(PULL_REQUEST),
+          body,
+        }) as const;
+      const graph: AutomationGraph = {
+        trigger: { type: "manual" },
+        steps: [
+          ask("first"),
+          ask("second"),
+          say("yes", text("Yes")),
+          say("no", [{ text: "No, " }, { ref: { step: "second", path: ["approved"] } }]),
+        ],
+        links: [
+          { from: "trigger", to: "first" },
+          { from: "first", to: "second", branch: "yes" },
+          { from: "first", to: "second", branch: "no" },
+          { from: "second", to: "yes", branch: "yes" },
+          { from: "second", to: "no", branch: "no" },
+        ],
+      };
+      const tried = yield* tryGraph(graph, null).pipe(Effect.provideService(WorkflowForge, forge));
+      const path = (steps: ReadonlyArray<AutomationTryStep>) =>
+        steps.map(({ step, text: written }) => [step, written]);
+      assert.deepStrictEqual(path(tried.steps).slice(1), [
+        ["first", "Go?"],
+        ["second", "Go?"],
+        ["yes", "Yes"],
+      ]);
+      assert.deepStrictEqual(
+        tried.refusals?.map(({ step, steps }) => [step, path(steps)]),
+        [
+          [
+            "first",
+            [
+              ["second", "Go?"],
+              ["yes", "Yes"],
+            ],
+          ],
+          ["second", [["no", "No, false"]]],
+        ],
+      );
+      assert.deepStrictEqual(wrote, []);
     }),
   );
 

@@ -2,6 +2,7 @@
 // written. It needs the tracker and the git host only, so it reaches neither the inbox nor the
 // workflow engine.
 import {
+  AUTOMATION_TRIGGER_ID,
   automationStepValues,
   isAutomationReferencePart,
   type AutomationGraph,
@@ -11,6 +12,7 @@ import {
   type AutomationTrigger,
   type AutomationTryResult,
   type AutomationTryStep,
+  type AutomationValue,
   type PullRequestDetail,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
@@ -347,11 +349,84 @@ export const tryItems = Effect.fnUntraced(function* (
   };
 });
 
+/** Whether a step's value is only the address of what started the run. */
+const isTriggerAddress = (value: AutomationValue | undefined) => {
+  const [only, ...more] = value ?? [];
+  return (
+    only !== undefined &&
+    more.length === 0 &&
+    isAutomationReferencePart(only) &&
+    only.ref.step === AUTOMATION_TRIGGER_ID &&
+    only.ref.path.join(".") === "url"
+  );
+};
+
+/** Which issue or pull request this is, whatever its title and so its address became. */
+export const thingOf = (fired: typeof Fired.Type) =>
+  JSON.stringify([
+    fired["host"] ?? null,
+    fired["scope"] ?? fired["repository"] ?? null,
+    fired["key"] ?? fired["number"] ?? null,
+  ]);
+
+/**
+ * All that the steps of `graph` read of the item that starts them, as text: while it stays the
+ * same, what a try showed of it is what a run does. A step that writes on the item itself only
+ * needs it to be that one: its address follows its title.
+ */
+export const readOf = (graph: AutomationGraph, fired: typeof Fired.Type) => {
+  const read = new Map<string, Schema.Json>();
+  for (const step of graph.steps) {
+    const target =
+      step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : null;
+    for (const value of automationStepValues(step)) {
+      if (value === target && isTriggerAddress(value)) continue;
+      for (const part of value ?? []) {
+        if (!isAutomationReferencePart(part) || part.ref.step !== AUTOMATION_TRIGGER_ID) continue;
+        read.set(JSON.stringify(part.ref.path), lookup(fired, part.ref.path) ?? null);
+      }
+    }
+  }
+  return JSON.stringify([
+    thingOf(fired),
+    [...read].toSorted(([left], [right]) => left.localeCompare(right)),
+  ]);
+};
+
 /** The items a try shows to choose from, as people name them. */
 const listedItems = (items: ReadonlyArray<typeof Fired.Type>) =>
   items.flatMap((item) => itemOf(item) ?? []);
 
-/** Walks `graph` from its trigger on `fired`, as a run would, writing nothing. */
+/** What the steps from `from` on use of the ones before them, as text. */
+const usedAfter = (
+  graph: AutomationGraph,
+  from: string,
+  results: ReadonlyMap<string, Schema.Json>,
+) => {
+  const reached = new Set([from]);
+  for (const at of reached) {
+    for (const link of graph.links) if (link.from === at) reached.add(link.to);
+  }
+  return JSON.stringify(
+    graph.steps
+      .filter((each) => reached.has(each.id))
+      .flatMap(automationStepValues)
+      .flatMap((value) => value ?? [])
+      .flatMap((part) =>
+        isAutomationReferencePart(part)
+          ? [lookup(results.get(part.ref.step), part.ref.path) ?? null]
+          : [],
+      ),
+  );
+};
+
+/** Past this many steps, all the ways through a graph are too many to show. */
+const STEPS_SHOWN = 1_000;
+
+/**
+ * Walks `graph` from its trigger on `fired`, as a run would, writing nothing: as if each approval
+ * were given, then what each leads to refused.
+ */
 export const tryGraph = Effect.fnUntraced(function* (
   graph: AutomationGraph,
   fired: typeof Fired.Type | null,
@@ -373,41 +448,73 @@ export const tryGraph = Effect.fnUntraced(function* (
       ...(typeof title === "string" ? { text: title } : {}),
     },
   ];
-  const results = new Map<string, Schema.Json>([["trigger", fired ?? {}]]);
-  const seen = new Set<string>();
-  for (let at = next("trigger"); at !== undefined && !seen.has(at);) {
-    seen.add(at);
-    const each = steps.get(at);
-    if (each === undefined) break;
-    // An info that is empty here, or whose step is gone, is said: the step would go on without it.
-    const empty = [
-      ...new Set(
-        automationStepValues(each)
-          .flatMap((value) => value ?? [])
-          .flatMap((part) =>
-            isAutomationReferencePart(part) &&
-            textOf(lookup(results.get(part.ref.step), part.ref.path)).trim() === ""
-              ? [`${part.ref.step}:${part.ref.path.join(".")}`]
-              : [],
-          ),
-      ),
-    ];
-    const said = empty.length === 0 ? {} : { empty };
-    const awaited = botAwaited(each, steps, results);
-    if (awaited !== undefined) {
-      shown.push({ step: each.id, outcome: "skipped", needs: awaited });
-      break;
+  const refusals: Array<{ readonly step: string; readonly steps: Array<AutomationTryStep> }> = [];
+  const told = new Set<string>();
+  let walked = 0;
+  const walk = Effect.fnUntraced(function* (
+    from: string | undefined,
+    before: ReadonlyMap<string, Schema.Json>,
+    shown: Array<AutomationTryStep>,
+    passed: ReadonlySet<string>,
+  ): Effect.fn.Return<void, never, WorkflowForge> {
+    const results = new Map(before);
+    const seen = new Set(passed);
+    for (let at = from; at !== undefined && !seen.has(at);) {
+      seen.add(at);
+      const each = steps.get(at);
+      if (each === undefined) return;
+      walked += 1;
+      if (walked > STEPS_SHOWN) {
+        shown.push({ step: each.id, outcome: "failed", text: "It has too many paths to try." });
+        return;
+      }
+      // An info that is empty here, or whose step is gone, is said: the step would go on without it.
+      const empty = [
+        ...new Set(
+          automationStepValues(each)
+            .flatMap((value) => value ?? [])
+            .flatMap((part) =>
+              isAutomationReferencePart(part) &&
+              textOf(lookup(results.get(part.ref.step), part.ref.path)).trim() === ""
+                ? [`${part.ref.step}:${part.ref.path.join(".")}`]
+                : [],
+            ),
+        ),
+      ];
+      const said = empty.length === 0 ? {} : { empty };
+      const awaited = botAwaited(each, steps, results);
+      if (awaited !== undefined) {
+        shown.push({ step: each.id, outcome: "skipped", needs: awaited });
+        return;
+      }
+      const done = yield* tryStep(each, results, answered[each.id], fired).pipe(Effect.result);
+      if (done._tag === "Failure") {
+        shown.push({ step: each.id, outcome: "failed", text: done.failure, ...said });
+        return;
+      }
+      shown.push({ ...done.success.shown, ...said });
+      const refused = each.type === "approval" ? next(each.id, "no") : undefined;
+      if (refused !== undefined) {
+        const without = new Map(results).set(each.id, {
+          approved: false,
+          answered: false,
+          heads: {},
+        });
+        // Met again on another path, it is told again only if something there reads otherwise.
+        const key = `${each.id} ${usedAfter(graph, refused, without)}`;
+        if (!told.has(key)) {
+          told.add(key);
+          const refusal = { step: each.id, steps: [] };
+          refusals.push(refusal);
+          yield* walk(refused, without, refusal.steps, seen);
+        }
+      }
+      results.set(each.id, done.success.result);
+      const branch = done.success.shown.branch;
+      at = next(each.id, branch === "yes" || branch === "no" ? branch : undefined);
     }
-    const done = yield* tryStep(each, results, answered[each.id], fired).pipe(Effect.result);
-    if (done._tag === "Failure") {
-      shown.push({ step: each.id, outcome: "failed", text: done.failure, ...said });
-      break;
-    }
-    shown.push({ ...done.success.shown, ...said });
-    results.set(each.id, done.success.result);
-    const branch = done.success.shown.branch;
-    at = next(each.id, branch === "yes" || branch === "no" ? branch : undefined);
-  }
+  });
+  yield* walk(next("trigger"), new Map([["trigger", fired ?? {}]]), shown, new Set());
   const url = fired === null ? undefined : fired["url"];
   return {
     on: fired === null ? null : nameOf(fired),
@@ -415,5 +522,6 @@ export const tryGraph = Effect.fnUntraced(function* (
     ...(kindOf(graph.trigger) === null ? {} : { items: listedItems(items) }),
     ...(unanswered.length === 0 ? {} : { unanswered }),
     steps: shown,
+    ...(refusals.length === 0 ? {} : { refusals }),
   } satisfies AutomationTryResult;
 });

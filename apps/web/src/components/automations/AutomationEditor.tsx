@@ -66,12 +66,15 @@ import {
 import {
   type CanvasNode,
   canvasTree,
-  firstGuess,
+  type Doubt,
+  type ForRealPath,
+  forRealPaths,
   freshStepId,
   insertStep,
   type Place,
   removeStep,
   sameGraph,
+  triedSteps,
   updateStep,
 } from "./automationCanvas.logic";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
@@ -87,6 +90,9 @@ const isRefusedGraph = Schema.is(AutomationGraphError);
 const isRunError = Schema.is(AutomationRunError);
 const isPaused = Schema.is(AutomationPausedError);
 const HISTORY_KEPT = 100;
+/** The step a try could not do, past which it shows nothing. */
+const stoppedAt = (trial: AutomationTryResult) =>
+  triedSteps(trial).find((each) => each.outcome === "failed");
 const ISSUE_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_ISSUE_ACTIONS);
 const PULL_REQUEST_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_PULL_REQUEST_ACTIONS);
 /** Changes of one field closer than this undo together, as typing does. */
@@ -627,6 +633,8 @@ function Editor(props: {
         gt`A step of this automation is one this version cannot do: nothing was run.`,
       );
     }
+    // Past a step that failed, nothing was shown: the page says so, with another try to make.
+    if (stoppedAt(trial) !== undefined) return setTrial(trial);
     let version = published.version;
     if (differs) {
       const applyFirst = await (requestConfirmDialog(
@@ -636,52 +644,79 @@ function Editor(props: {
       version = await apply(false);
       if (version === null) return;
     }
-    // A bot or a workflow works for real this time: from the first step that goes by what it gives
-    // or reads after it, what the try showed is only what was there then.
-    const guess = firstGuess(graph, trial);
-    const goesBy = (stepId: string) =>
-      `• ${gt`Then what comes next, by what “${{ name: stepName(stepId) }}” answers`}`;
-    const writes = trial.steps.slice(0, guess?.at).flatMap((tried) => {
-      const step = graph.steps.find((each) => each.id === tried.step);
-      if (step === undefined) return [];
-      const name = text.step(step).name;
-      if (tried.needs !== undefined) return [goesBy(tried.needs)];
-      if (tried.outcome === "skipped" && step.type === "workflow") {
-        return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
-      }
-      if (tried.outcome === "skipped" && step.type === "bot") {
-        return [`• ${name}: ${gt`works for real, and can write with its tools`}`];
-      }
-      if (tried.outcome !== "held") return [];
-      // The action on its item, then what it writes: "Comments on YB-498: …".
-      const on = tried.on?.name ?? (onTrigger(step) ? trial.on : null);
-      const action = stepAction(step, on) ?? name;
-      // A move already names its state.
-      const moves = step.type === "issue" && step.action === "setState";
-      const said = (moves ? "" : (tried.text ?? "")).replace(/\s+/g, " ").trim().slice(0, 120);
-      return [`• ${said === "" ? action : gt`${{ action }}: ${{ text: said }}`}`];
+    const goesBy = ({ step, by }: Doubt) =>
+      `• ${
+        by === "answers"
+          ? gt`Then what comes next, by what “${{ name: stepName(step) }}” answers`
+          : by === "does"
+            ? gt`Then what comes next, by what “${{ name: stepName(step) }}” changes`
+            : gt`Then what comes next, by what “${{ name: stepName(step) }}” gives at that moment`
+      }`;
+    const linesOf = ({ sure, doubt }: ForRealPath) => {
+      const lines = sure.flatMap(({ tried, step, textBy }) => {
+        const name = text.step(step).name;
+        if (tried.needs !== undefined) return [goesBy({ step: tried.needs, by: "answers" })];
+        if (tried.outcome === "skipped" && step.type === "workflow") {
+          return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
+        }
+        if (tried.outcome === "skipped" && step.type === "bot") {
+          return [`• ${name}: ${gt`works for real, and can write with its tools`}`];
+        }
+        if (tried.outcome !== "held") return [];
+        // The action on its item, then what it writes: "Comments on YB-498: …".
+        const on = tried.on?.name ?? (onTrigger(step) ? trial.on : null);
+        const action = stepAction(step, on) ?? name;
+        // A move already names its state.
+        const moves = step.type === "issue" && step.action === "setState";
+        const written = moves ? "" : (tried.text ?? "").replace(/\s+/g, " ").trim();
+        const line =
+          textBy !== undefined
+            ? gt`${{ action }}: with what “${{ name: stepName(textBy) }}” gives at that moment, so its text can differ from the try`
+            : written === ""
+              ? action
+              : gt`${{ action }}: ${{ text: written }}`;
+        return [
+          `• ${line}`,
+          ...(step.type === "approval" ? [gt`If you say yes to “${{ name }}”:`] : []),
+        ];
+      });
+      if (doubt !== null) lines.push(goesBy(doubt));
+      // Said yes to, an approval nothing comes after leads to nothing more.
+      const last = lines.at(-1);
+      return last === undefined || last.startsWith("•") ? lines : lines.slice(0, -1);
+    };
+    const [approved, ...refusals] = forRealPaths(graph, trial);
+    const writes = approved === undefined ? [] : linesOf(approved);
+    const refusedWrites = refusals.flatMap((path) => {
+      const lines = linesOf(path);
+      return [
+        gt`If you say no to “${{ name: stepName(path.refused ?? "") }}”:`,
+        ...(lines.length === 0 ? [`• ${gt`nothing more is written`}`] : lines),
+      ];
     });
     // One that writes on another item than the one that starts it: each line says where.
-    const elsewhere = trial.steps.some(({ on }) => on !== undefined && on.url !== trial.url);
+    const elsewhere = triedSteps(trial).some(({ on }) => on !== undefined && on.url !== trial.url);
+    const nothing = writes.length === 0;
     const confirmed = await (requestConfirmDialog(
       [
         // The dialog takes the first line that ends in a question mark as its title: this one,
         // never a question the automation would ask.
         gt`Do it for real?`,
-        writes.length === 0
+        nothing
           ? gt`It runs the automation as it is turned on. Nothing it does writes.`
           : trial.on === null || elsewhere
             ? gt`It will really write:`
             : gt`It will really write on ${{ item: trial.on }}:`,
         ...writes,
-        ...(guess === null
-          ? []
-          : guess.by === "answers"
-            ? [goesBy(guess.step)]
-            : [
-                `• ${gt`Then what comes next, by what “${{ name: stepName(guess.step) }}” changes`}`,
-              ]),
+        ...refusedWrites,
       ].join("\n"),
+      {
+        confirmLabel: nothing
+          ? gt`Run it`
+          : trial.on === null || elsewhere
+            ? gt`Write for real`
+            : gt`Write on ${{ item: trial.on }}`,
+      },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
     const result = await runNow({
@@ -704,30 +739,45 @@ function Editor(props: {
       );
     }
     if (isPaused(failure)) return setError(gt`It is paused: turn it on, then do it for real.`);
+    /** This try can no longer run: it leaves the page, and another one is offered. */
+    const tryAgain = (why: string, item?: string) => {
+      setTrial(null);
+      failWith(why, "retry", item);
+    };
+    const item = trial.on ?? "";
     switch (isRunError(failure) ? failure.code : "startUnknown") {
       case "noLongerSuits":
-        return failWith(
-          gt`${{ item: trial.on ?? "" }} no longer suits what starts it: nothing was written.`,
-          "retry",
+        return tryAgain(gt`${{ item }} no longer suits what starts it: nothing was written.`);
+      case "itemChanged":
+        return tryAgain(
+          gt`${{ item }} changed since the try: nothing was written. Make a new try to see what will be written.`,
+          trial.url,
         );
       case "tryUsed":
-        return failWith(
+        return tryAgain(
           gt`It already ran for real since this try. Make a new try to run it once more.`,
-          "retry",
           trial.url,
         );
       case "tryForgotten":
-        return failWith(
+        return tryAgain(
           gt`Yunoo restarted since this try: nothing was written. Make a new try first.`,
-          "retry",
+          trial.url,
+        );
+      case "tryStopped":
+        return tryAgain(
+          gt`A step of this try failed: nothing was written. Make a new try first.`,
+          trial.url,
+        );
+      case "tryOther":
+        return tryAgain(
+          gt`What was tried is not what runs: nothing was written. Make a new try first.`,
           trial.url,
         );
       case "tryNeeded":
-        return failWith(gt`Nothing was run. Make a try first, then do it for real.`, "retry");
+        return tryAgain(gt`Nothing was run. Make a try first, then do it for real.`);
       case "callGone":
-        return failWith(
+        return tryAgain(
           gt`The call this try was on is no longer kept: nothing was written. Make a new try first.`,
-          "retry",
         );
       case "startUnknown":
         // The same try stays on screen: asked again, it is the same run, never a second one.
@@ -918,6 +968,7 @@ function Editor(props: {
   const shown = problems.filter(
     (problem) => problem.code !== "noTrigger" && !fresh.has(problem.step),
   );
+  const stopped = trial === null ? undefined : stoppedAt(trial);
   /** The services a try got no answer from. */
   const silent = trial?.unanswered ?? [];
   const silentNames = new Intl.ListFormat(locale, { type: "conjunction" }).format(
@@ -932,7 +983,7 @@ function Editor(props: {
       ? {}
       : {
           tried: (node: CanvasNode) => {
-            const step = trial.steps.find((each) => each.step === node.id) ?? null;
+            const step = triedSteps(trial).find((each) => each.step === node.id) ?? null;
             return { step, line: step === null ? null : tryText(node.step, step, trial.on) };
           },
         }),
@@ -1017,18 +1068,6 @@ function Editor(props: {
         <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
           {trial !== null ? (
             <>
-              <span
-                role="status"
-                className="sr-only min-w-0 text-sm text-muted-foreground md:not-sr-only"
-              >
-                <span className="block truncate">
-                  {trial.items !== undefined && trial.on === null && silent.length === 0 ? (
-                    <T>No issue or pull request suits what starts it yet</T>
-                  ) : (
-                    <T>Try: nothing was written in your apps</T>
-                  )}
-                </span>
-              </span>
               {trial.items === undefined ? null : (
                 <TryItemPicker
                   items={trial.items}
@@ -1040,6 +1079,7 @@ function Editor(props: {
               )}
               {published.version === null ||
               !mayWrite ||
+              stopped !== undefined ||
               (trial.items !== undefined && trial.url === undefined) ? null : (
                 <Button
                   variant="outline"
@@ -1191,6 +1231,34 @@ function Editor(props: {
           ) : (
             <Button size="xs" variant="outline" onClick={openConnections}>
               {wayOut.by === "install" ? gt`See how to install it` : gt`Connect`}
+            </Button>
+          )}
+        </div>
+      )}
+      {trial === null ? null : (
+        <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-muted-foreground">
+            {stopped !== undefined ? (
+              <>
+                <span className="block text-warning-foreground">
+                  {gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Make a new try before doing it for real.`}
+                </span>
+                {stopped.text === undefined ? null : <span className="block">{stopped.text}</span>}
+              </>
+            ) : trial.items !== undefined && trial.on === null && silent.length === 0 ? (
+              gt`No issue or pull request suits what starts it yet`
+            ) : (
+              gt`Try: nothing was written in your apps`
+            )}
+          </span>
+          {stopped === undefined ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={trying}
+              onClick={() => void startTry(trial.url)}
+            >
+              <T>Make a new try</T>
             </Button>
           )}
         </div>

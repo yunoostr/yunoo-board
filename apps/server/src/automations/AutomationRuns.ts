@@ -12,6 +12,7 @@ import {
   type AutomationEventsInput,
   type AutomationEventsResult,
   AutomationGraphError,
+  automationGraphText,
   type AutomationGraph,
   AutomationTrigger,
   AutomationId,
@@ -67,7 +68,16 @@ import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
-import { itemAt, kindOf, suits, tryGraph, tryItems, writesOutside } from "./automationTry.ts";
+import {
+  itemAt,
+  kindOf,
+  readOf,
+  suits,
+  thingOf,
+  tryGraph,
+  tryItems,
+  writesOutside,
+} from "./automationTry.ts";
 import { filterMismatch, itemOf, type Mismatch } from "./automationWorkflow.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Bots from "../bots/Bots.ts";
@@ -82,6 +92,14 @@ interface Try {
   readonly automation: AutomationId;
   /** The address of its issue or pull request, or the digest of its call; null for neither. */
   readonly on: string | null;
+  /** What tells that thing from another, whatever its address became. */
+  readonly thing: string | null;
+  /** The digest of what the automation read of its item. */
+  readonly read: string | null;
+  /** The digest of the graph it walked. */
+  readonly graph: string;
+  /** A step could not be tried: what comes after it was not shown. */
+  readonly stopped: boolean;
   /** The last run there was, whose call it may be on. */
   readonly lastRun: string | null;
   /** Another try of the same thing was run for real since, or may have been. */
@@ -1133,11 +1151,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return (yield* keptCall(id)) ?? (isCall(last) ? last : null);
   });
 
+  const textDigest = (text: string) =>
+    digest
+      .digest(Digest.sha256, new TextEncoder().encode(text))
+      .pipe(Effect.map(Hex.encode), Effect.orDie);
+
   /** What tells a call from another, without keeping it: one can be a megabyte. */
-  const callDigest = Effect.fnUntraced(function* (call: AutomationCall) {
-    const text = new TextEncoder().encode(yield* encodeCall(call));
-    return Hex.encode(yield* digest.digest(Digest.sha256, text));
-  }, Effect.orDie);
+  const callDigest = (call: AutomationCall) =>
+    encodeCall(call).pipe(Effect.orDie, Effect.flatMap(textDigest));
 
   /** The call a try was on, from where it was read; null once it is replaced or cleaned up. */
   const triedCall = Effect.fn("AutomationRuns.triedCall")(function* (id: AutomationId, tried: Try) {
@@ -2104,9 +2125,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   // In memory: after a restart, a try is to be made again.
   const tries = new Map<string, Try>();
-  const keepTry = Effect.fnUntraced(function* (tried: Omit<Try, "used">) {
+  /** The tries still reading, with what was run for real since each began. */
+  const triesGoing = new Set<{
+    readonly automation: AutomationId;
+    readonly ran: Set<string | null>;
+  }>();
+  const keepTry = Effect.fnUntraced(function* (tried: Try) {
     const tryId = yield* random.uuidV4();
-    tries.set(tryId, { ...tried, used: false });
+    tries.set(tryId, tried);
     const [oldest] = tries.keys();
     if (tries.size > TRIES_KEPT && oldest !== undefined) tries.delete(oldest);
     return tryId;
@@ -2183,8 +2209,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const { automation, version } = yield* runnable(input);
     // Read again under the lock: the same try, or one of the same item, may just have run.
     const tried = yield* tryOf(input);
+    if (tried.stopped) {
+      return yield* new AutomationRunError({
+        problem: "A step of this try failed, so what comes after it was not shown. Try it again.",
+        code: "tryStopped",
+      });
+    }
+    const graph = automation.published ?? automation.draft.graph;
+    if ((yield* textDigest(automationGraphText(graph))) !== tried.graph) {
+      return yield* new AutomationRunError({
+        problem: "What was tried is not what runs, so nothing was written. Try it again.",
+        code: "tryOther",
+      });
+    }
     // By hand as by any trigger: a run going on can turn it down, and says why.
-    const refused = yield* turnedDown(input.id, automation.published ?? automation.draft.graph);
+    const refused = yield* turnedDown(input.id, graph);
     if (refused !== null) {
       return yield* new AutomationRunError({
         problem:
@@ -2194,12 +2233,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       });
     }
     // On an issue or a pull request, the one a try showed, read again now: it runs only if it
-    // still suits what starts the automation, so what was shown is what is written.
-    const trigger = (automation.published ?? automation.draft.graph).trigger;
+    // still suits what starts the automation, and reads as it did then.
+    const { trigger } = graph;
     if (kindOf(trigger) !== null && (fired === null || !suits(trigger, fired))) {
       return yield* new AutomationRunError({
         problem: "It no longer suits what starts the automation, so nothing was written.",
         code: "noLongerSuits",
+      });
+    }
+    if (fired !== null && (yield* textDigest(readOf(graph, fired))) !== tried.read) {
+      return yield* new AutomationRunError({
+        problem: "It changed since the try, so nothing was written. Try it again.",
+        code: "itemChanged",
       });
     }
     const call = trigger?.type === "webhook" ? yield* triedCall(input.id, tried) : null;
@@ -2223,9 +2268,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // the same run.
     const others = [...tries.values()].filter(
       (each) =>
-        each !== tried && !each.used && each.automation === input.id && each.on === tried.on,
+        each !== tried && !each.used && each.automation === input.id && each.thing === tried.thing,
+    );
+    const going = [...triesGoing].filter(
+      (each) => each.automation === input.id && !each.ran.has(tried.thing),
     );
     for (const each of others) each.used = true;
+    for (const each of going) each.ran.add(tried.thing);
     return yield* workflows
       .start(Automations.workflowName(input.id), payload, {
         idempotencyKey: key,
@@ -2252,7 +2301,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               });
             }
             // Refused, it wrote nothing: the other tries can still run too.
-            if (!(yield* isStored(input.id, key))) for (const each of others) each.used = false;
+            if (!(yield* isStored(input.id, key))) {
+              for (const each of others) each.used = false;
+              for (const each of going) each.ran.delete(tried.thing);
+            }
             return yield* new AutomationRunError({ problem: refused.message });
           }),
         ),
@@ -2298,10 +2350,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const last = yield* lastRun(input.id);
       const answered = last === null ? {} : yield* resultsOf(last.runId);
       const trigger = input.graph.trigger;
+      const going = { automation: input.id, ran: new Set<string | null>() };
+      triesGoing.add(going);
       return yield* Effect.gen(function* () {
         const { items, unanswered } = yield* tryItems(trigger, last?.fired ?? null);
-        // The one asked for, read now; else the newest that suits, the last run's first. A trigger
-        // with no item is tried on what last started it, its time or the person who did.
+        // The one asked for, read now as a run for real will; else the newest that suits, the last
+        // run's first. A trigger with no item is tried on what last started it, its time or the
+        // person who did.
+        const [newest] = items;
+        const newestUrl = newest?.["url"];
         const chosen =
           input.item !== undefined
             ? yield* itemAt(trigger, input.item)
@@ -2309,7 +2366,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               ? yield* exampleCall(input.id, last?.fired ?? null)
               : kindOf(trigger) === null
                 ? (last?.fired ?? null)
-                : (items[0] ?? null);
+                : ((typeof newestUrl === "string"
+                    ? yield* itemAt(trigger, newestUrl).pipe(Effect.orElseSucceed(() => null))
+                    : null) ??
+                  newest ??
+                  null);
         if (input.item !== undefined && chosen === null) {
           return yield* new WorkflowForgeError({
             reason: "This issue or pull request does not suit what starts the automation.",
@@ -2317,19 +2378,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
         const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered);
         const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
+        const onItem = kindOf(trigger) !== null && chosen !== null && typeof url === "string";
+        const on = isCall(chosen) ? yield* callDigest(chosen) : onItem ? url : null;
+        const thing = onItem ? thingOf(chosen) : on;
         const tryId = yield* keepTry({
           automation: input.id,
-          on: isCall(chosen)
-            ? yield* callDigest(chosen)
-            : kindOf(trigger) !== null && typeof url === "string"
-              ? url
-              : null,
+          on,
+          thing,
+          read: onItem ? yield* textDigest(readOf(input.graph, chosen)) : null,
+          graph: yield* textDigest(automationGraphText(input.graph)),
+          stopped: [tried, ...(tried.refusals ?? [])].some((path) =>
+            path.steps.some((each) => each.outcome === "failed"),
+          ),
           lastRun: last?.runId ?? null,
+          used: going.ran.has(thing),
         });
         return { ...(yield* secrets).json(tried), tryId };
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
         Effect.catchTags({ WorkflowForgeError: unread }),
+        Effect.ensuring(Effect.sync(() => triesGoing.delete(going))),
       );
     }),
 

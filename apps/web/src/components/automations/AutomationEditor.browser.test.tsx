@@ -346,14 +346,16 @@ const freshServer = () => {
 /** The app's confirm dialog, answered "stay" each time: what it was asked, in order. */
 const confirmHost = (answer = false) => {
   const asked: Array<string> = [];
+  const buttons: Array<string | undefined> = [];
   const unsubscribe = subscribeConfirmDialogHost(() => {
     const state = readConfirmDialogState();
     if (state.status === "confirming") {
       asked.push(state.message);
+      buttons.push(state.confirmLabel);
       queueMicrotask(() => respondToConfirmDialog(answer));
     } else if (state.status === "closing") queueMicrotask(completeConfirmDialogClose);
   });
-  return { asked, [Symbol.dispose]: unsubscribe };
+  return { asked, buttons, [Symbol.dispose]: unsubscribe };
 };
 
 it("left within the half second, sends the change at once", async () => {
@@ -1250,7 +1252,8 @@ it("says at the top where its last run ran and what each step did, with links", 
   using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
   await using screen = await render(editor());
   await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
-  await expect.element(screen.getByText("Comments on VEL-52")).toBeVisible();
+  await expect.element(screen.getByText("Commented on VEL-52")).toBeVisible();
+  await expect.element(screen.getByText("Wrote a message in your inbox")).toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "Open", exact: true }))
     .toHaveAttribute("href", "https://linear.app/t/issue/VEL-52");
@@ -1268,6 +1271,17 @@ it("opens the comment a step posted, when its tracker says where it is", async (
   await expect
     .element(screen.getByRole("link", { name: "Open", exact: true }))
     .toHaveAttribute("href", url);
+});
+
+it("says of a step that had nothing to write that it wrote nothing", async () => {
+  freshServer();
+  published(toldAndSaid());
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  const posted = { ...ran.steps[0]!, name: "say", result: { empty: true } };
+  server.runDetail = { ...ran, steps: [ran.steps[0]!, posted] };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText("Nothing to write: its text was empty")).toBeVisible();
+  await expect.element(screen.getByText("Commented on VEL-52")).not.toBeInTheDocument();
 });
 
 it("says a run is going on while it does", async () => {
@@ -1313,6 +1327,178 @@ it("says in the confirmation what each step does, on which item", async () => {
   await vi.waitFor(() => expect(server.ran).toHaveLength(1));
   expect(host.asked[0]).toContain("• Message in your inbox: Hi");
   expect(host.asked[0]).toContain("• Comments on VEL-52: Seen");
+});
+
+const VEL_52 = { name: "VEL-52", title: "Paid twice", url: "https://linear.app/t/issue/VEL-52" };
+const comments = (id: string, body: string): AutomationGraph["steps"][number] => ({
+  id,
+  title: "",
+  type: "issue",
+  action: "comment",
+  project: "p",
+  issue: [{ text: VEL_52.url }],
+  body: [{ text: body }],
+});
+const approves: AutomationGraph["steps"][number] = {
+  id: "ok",
+  title: "Ask me",
+  type: "approval",
+  question: [{ text: "Go?" }],
+};
+/** An approval that comments either way, and what its try showed. */
+const eitherWay = (): AutomationTryResult => {
+  published({
+    trigger: { type: "manual" },
+    steps: [approves, comments("yes", "Approved"), comments("no", "Refused")],
+    links: [
+      { from: "trigger", to: "ok" },
+      { from: "ok", to: "yes", branch: "yes" },
+      { from: "ok", to: "no", branch: "no" },
+    ],
+  });
+  return {
+    tryId: "try-1",
+    on: null,
+    steps: [
+      { step: "trigger", outcome: "read" },
+      { step: "ok", outcome: "held", branch: "yes", text: "Go?" },
+      { step: "yes", outcome: "held", text: "Approved", on: VEL_52 },
+    ],
+    refusals: [
+      { step: "ok", steps: [{ step: "no", outcome: "held", text: "Refused", on: VEL_52 }] },
+    ],
+  };
+};
+
+it("confirms what a yes and a no each write, apart", async () => {
+  freshServer();
+  server.trial = eitherWay();
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n")).toEqual([
+    "Do it for real?",
+    "It will really write:",
+    "• Question in your inbox: Go?",
+    "If you say yes to “Ask me”:",
+    "• Comments on VEL-52: Approved",
+    "If you say no to “Ask me”:",
+    "• Comments on VEL-52: Refused",
+  ]);
+  expect(host.buttons).toEqual(["Write for real"]);
+});
+
+it.each(["yes", "no"] as const)(
+  "offers nothing for real once a step failed after a %s, and says where, with a new try",
+  async (branch) => {
+    freshServer();
+    const { steps, refusals, ...rest } = eitherWay();
+    const failed = { step: branch, outcome: "failed" as const, text: "Linear did not answer." };
+    server.trial =
+      branch === "yes"
+        ? { ...rest, steps: [...steps.slice(0, 2), failed], refusals: refusals! }
+        : { ...rest, steps, refusals: [{ step: "ok", steps: [failed] }] };
+    using host = confirmHost(true);
+    await using screen = await render(editor());
+    await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+    await expect.element(screen.getByText(/^The try stopped at “/)).toBeVisible();
+    await expect.element(screen.getByText("Linear did not answer.").first()).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Do it for real" }))
+      .not.toBeInTheDocument();
+    expect(host.asked).toEqual([]);
+    expect(server.ran).toEqual([]);
+    server.trial = { ...rest, steps, refusals: refusals! };
+    await userEvent.click(screen.getByRole("button", { name: "Make a new try" }));
+    await expect.element(screen.getByRole("button", { name: "Do it for real" })).toBeVisible();
+  },
+);
+
+it("confirms the whole text a step writes, and a text of that moment as such", async () => {
+  freshServer();
+  const long = `${"Hello ".repeat(60)}and the end that counts`;
+  published({
+    trigger: { type: "manual" },
+    steps: [
+      { ...comments("read", ""), title: "Look at it", action: "read" },
+      comments("say", long),
+      {
+        id: "tell",
+        title: "",
+        type: "notify",
+        message: [{ ref: { step: "read", path: ["title"] } }],
+      },
+    ] as AutomationGraph["steps"],
+    links: [
+      { from: "trigger", to: "read" },
+      { from: "read", to: "say" },
+      { from: "say", to: "tell" },
+    ],
+  });
+  server.trial = {
+    tryId: "try-1",
+    on: null,
+    steps: [
+      { step: "read", outcome: "read", text: "Paid twice" },
+      { step: "say", outcome: "held", text: long, on: VEL_52 },
+      { step: "tell", outcome: "held", text: "Paid twice" },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").slice(2)).toEqual([
+    `• Comments on VEL-52: ${long}`,
+    "• Message in your inbox: with what “Look at it” gives at that moment, so its text can differ from the try",
+  ]);
+});
+
+it("names in the title the issue tried only when every step writes on it", async () => {
+  freshServer();
+  published(toldAndSaid());
+  const tried = (url: string): AutomationTryResult => ({
+    ...twoIssues,
+    steps: [{ step: "say", outcome: "held", text: "Seen", on: { ...VEL_52, url } }],
+  });
+  using host = confirmHost(false);
+  await using screen = await render(editor());
+  for (const url of [VEL_52.url, "https://linear.app/t/issue/VEL-60"]) {
+    server.trial = tried(url);
+    await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close the try" }));
+  }
+  await vi.waitFor(() => expect(host.asked).toHaveLength(2));
+  expect(host.asked.map((message) => message.split("\n")[1])).toEqual([
+    "It will really write on VEL-52:",
+    "It will really write:",
+  ]);
+  expect(host.buttons).toEqual(["Write on VEL-52", "Write for real"]);
+});
+
+it("takes a try off the page once its issue changed, and tries again on that one", async () => {
+  freshServer();
+  published(toldAndSaid());
+  server.trial = twoIssues;
+  server.runFails = new AutomationRunError({ problem: "It changed.", code: "itemChanged" });
+  using _host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await expect
+    .element(
+      screen.getByText(
+        "VEL-52 changed since the try: nothing was written. Make a new try to see what will be written.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("Try: nothing was written in your apps"))
+    .not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Make a new try" }));
+  await vi.waitFor(() => expect(server.tried).toEqual([undefined, VEL_52.url]));
 });
 
 it("shows an example of a message, and inserts an info from a button under the field", async () => {

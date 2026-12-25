@@ -528,13 +528,17 @@ describe("AutomationRuns", () => {
         const automations = yield* Automations.Automations;
         const sql = yield* SqlClient.SqlClient;
         yield* at("2026-12-23T07:00:00.000Z");
-        const withBot = (name: string, trigger: AutomationGraph["trigger"]) =>
+        const live = (
+          name: string,
+          trigger: AutomationGraph["trigger"],
+          step: AutomationGraph["steps"][number],
+        ) =>
           Effect.gen(function* () {
             const created = yield* automations.create({
               name,
               graph: {
                 trigger,
-                steps: [{ id: "s", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Go" }] }],
+                steps: [step],
                 links: [{ from: "trigger", to: "s" }],
               },
             });
@@ -542,8 +546,25 @@ describe("AutomationRuns", () => {
             yield* runs.setEnabled({ id: created.id, enabled: true });
             return created.id;
           });
-        const busy = yield* withBot("Ping", { type: "manual" });
-        const quiet = yield* withBot("Pong", daily);
+        const works = {
+          id: "s",
+          title: "",
+          type: "bot",
+          bot: "bot-1",
+          brief: [{ text: "Go" }],
+        } as const;
+        const busy = yield* live("Ping", { type: "manual" }, works);
+        const quiet = yield* live("Pong", daily, works);
+        // It writes in an app and has no bot: the bots' own limit is not its own.
+        const writer = yield* live("Note", daily, {
+          id: "s",
+          title: "",
+          type: "issue",
+          action: "comment",
+          project: "project-1",
+          issue: [{ text: "https://linear.app/atelier/issue/VEL-1" }],
+          body: [{ text: "Hi" }],
+        });
         yield* runs.sweep;
         // Sixty starts of another automation with a bot step, none of this one.
         yield* Effect.forEach(
@@ -561,9 +582,18 @@ describe("AutomationRuns", () => {
         );
         yield* at("2026-12-23T08:00:20.000Z");
         yield* runs.sweep;
-        assert.lengthOf(started, 0);
-        const listed = (yield* automations.list).automations.find((each) => each.id === quiet);
-        assert.deepStrictEqual([listed?.enabled, listed?.heldStarts], [false, 1]);
+        assert.lengthOf(started, 1);
+        const { automations: all } = yield* automations.list;
+        assert.deepStrictEqual(
+          [quiet, writer].map((id) => {
+            const listed = all.find((each) => each.id === id);
+            return [listed?.enabled, listed?.heldStarts ?? 0];
+          }),
+          [
+            [false, 1],
+            [true, 0],
+          ],
+        );
       }).pipe(Effect.provide(layer));
     }),
   );

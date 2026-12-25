@@ -421,6 +421,57 @@ export function useStepAction(bots: StepBots) {
   };
 }
 
+/** What a step that finished did, on the item it was on: "Commented on YB-498". */
+export function useStepDone() {
+  const gt = useGT();
+  return (step: AutomationStep, item: string | null): string | null => {
+    const issue = item ?? gt`the issue`;
+    const pullRequest = item ?? gt`the pull request`;
+    switch (step.type) {
+      case "notify":
+        return gt`Wrote a message in your inbox`;
+      case "approval":
+        return gt`Asked you in your inbox`;
+      case "workflow":
+        return gt`Ran the workflow ${{ workflow: step.workflow ?? "…" }}`;
+      case "issue":
+        switch (step.action) {
+          case "read":
+            return gt`Read ${{ item: issue }}`;
+          case "comment":
+            return gt`Commented on ${{ item: issue }}`;
+          case "setState":
+            return gt`Moved ${{ item: issue }} to ${{ state: step.state ?? "…" }}`;
+          case "setPriority":
+            return gt`Set the priority of ${{ item: issue }}`;
+          case "replaceLabels":
+            return gt`Set the labels of ${{ item: issue }}`;
+          case "replaceAssignees":
+            return gt`Assigned ${{ item: issue }}`;
+          case "create":
+            return gt`Filed an issue`;
+          default:
+            return null;
+        }
+      case "pullRequest":
+        switch (step.action) {
+          case "read":
+            return gt`Read ${{ item: pullRequest }}`;
+          case "comment":
+            return gt`Commented on ${{ item: pullRequest }}`;
+          case "label":
+            return gt`Labeled ${{ item: pullRequest }}`;
+          case "merge":
+            return gt`Merged ${{ item: pullRequest }}`;
+          default:
+            return null;
+        }
+      default:
+        return null;
+    }
+  };
+}
+
 /** `nameOf` names a step by its id. */
 export function useTryText(nameOf: (id: string) => string) {
   const gt = useGT();

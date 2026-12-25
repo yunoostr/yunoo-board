@@ -47,7 +47,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
-import { unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { unavailable, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -2749,6 +2749,252 @@ it.effect("runs for real once for a try, and never without one", () =>
         assert.strictEqual(yield* refusedCode(runs.runNow(unused.unused, "test")), "tryForgotten");
         assert.strictEqual(yield* refusedCode(runs.runNow(unused.used, "test")), "tryUsed");
         assert.strictEqual(written(shown!.url), 2);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const urgentOrNot: AutomationGraph = {
+  trigger: { type: "issueOpened", project: "project-1" },
+  steps: [
+    {
+      id: "urgent",
+      title: "",
+      type: "condition",
+      rules: [
+        {
+          left: [{ ref: { step: "trigger", path: ["labels", "name"] } }],
+          operator: "contains",
+          right: text("urgent"),
+        },
+      ],
+    },
+    { ...commentOn([{ ref: { step: "trigger", path: ["url"] } }]), id: "alert" },
+    commentOn([{ ref: { step: "trigger", path: ["url"] } }]),
+  ],
+  links: [
+    { from: "trigger", to: "urgent" },
+    { from: "urgent", to: "alert", branch: "yes" },
+    { from: "urgent", to: "say", branch: "no" },
+  ],
+};
+
+it.effect.each([
+  { name: "its title, which the comment says", change: { title: "Another title" }, runs: false },
+  {
+    name: "a label, which the condition reads",
+    change: { labels: [{ name: "urgent", color: null }] },
+    runs: false,
+  },
+  { name: "what no step reads", change: { commentCount: 3 }, runs: true },
+])("for real once the issue changed $name, writes only what was shown", ({ change, runs: went }) =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Shown" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith(urgentOrNot).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const written = () => tracker.issueComments.get(shown.url)?.map(({ body }) => body) ?? [];
+        const toRun = yield* triedRun({ id });
+        tracker.issues[0] = { ...shown, ...change };
+        if (went) {
+          const { runId } = yield* runs.runNow(toRun, "test");
+          yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+          assert.deepStrictEqual(written(), ["About Shown"]);
+          return;
+        }
+        assert.strictEqual(yield* refusedCode(runs.runNow(toRun, "test")), "itemChanged");
+        assert.deepStrictEqual(written(), []);
+        assert.lengthOf(yield* workflows.list(), 0);
+        // A new try shows it as it is now, and runs.
+        yield* runs.runNow(yield* triedRun({ id }), "test");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("for real, uses the very read it compared to the try", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Shown" });
+    tracker.issues.push(shown);
+    const changes = { after: false };
+    const forge = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...tracker.service.issues,
+        read: (address) =>
+          Effect.tap(tracker.service.issues.read(address), () =>
+            Effect.sync(() => {
+              if (changes.after) tracker.issues[0] = { ...shown, title: "Changed since" };
+            }),
+          ),
+      },
+    });
+    const { boot, storage } = yield* harness(forge);
+    yield* at("2026-12-23T09:00:00Z");
+    const id = yield* automationWith(urgentOrNot).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const toRun = yield* triedRun({ id });
+        changes.after = true;
+        const { runId } = yield* runs.runNow(toRun, "test");
+        yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        assert.strictEqual(tracker.issues[0]?.title, "Changed since");
+        assert.deepStrictEqual(
+          tracker.issueComments.get(shown.url)?.map(({ body }) => body),
+          ["About Shown"],
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["yes", "no"] as const)(
+  "a try with a step that failed after a %s is not run for real, and the next one is",
+  (branch) =>
+    Effect.gen(function* () {
+      const tracker = fakeTracker();
+      const down = { on: false };
+      const forge = WorkflowForge.of({
+        ...tracker.service,
+        issues: {
+          ...tracker.service.issues,
+          read: (address) =>
+            Effect.suspend(() =>
+              down.on
+                ? Effect.fail(new WorkflowForgeError({ reason: "Linear did not answer." }))
+                : tracker.service.issues.read(address),
+            ),
+        },
+      });
+      const { boot, storage } = yield* harness(forge);
+      yield* at("2026-12-23T09:00:00Z");
+      const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "T" });
+      tracker.issues.push(shown);
+      const graph: AutomationGraph = {
+        trigger: { type: "manual" },
+        steps: [
+          { id: "ok", title: "", type: "approval", question: text("On y va ?") },
+          { ...commentOn(text(shown.url)), id: "read", action: "read" },
+          commentOn(text(shown.url)),
+        ],
+        links: [
+          { from: "trigger", to: "ok" },
+          { from: "ok", to: "read", branch },
+          { from: "read", to: "say" },
+        ],
+      };
+      const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          down.on = true;
+          const failed = yield* triedRun({ id });
+          down.on = false;
+          assert.strictEqual(yield* refusedCode(runs.runNow(failed, "test")), "tryStopped");
+          assert.lengthOf(yield* workflows.list(), 0);
+          yield* runs.runNow(yield* triedRun({ id }), "test");
+          assert.lengthOf(yield* workflows.list(), 1);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  { name: "by hand", trigger: { type: "manual" } as const },
+  { name: "on an issue", trigger: { type: "issueOpened", project: "project-1" } as const },
+])("started $name, a try still reading while another ran for real is used up", ({ trigger }) =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const entered = yield* Deferred.make<void>();
+    const gate = yield* Deferred.make<void>();
+    const hold = { on: false };
+    const forge = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...tracker.service.issues,
+        read: (address) =>
+          Effect.andThen(
+            Effect.suspend(() => {
+              if (!hold.on) return Effect.void;
+              hold.on = false;
+              return Effect.andThen(Deferred.succeed(entered, undefined), Deferred.await(gate));
+            }),
+            tracker.service.issues.read(address),
+          ),
+      },
+    });
+    const { boot, storage } = yield* harness(forge);
+    yield* at("2026-12-23T09:00:00Z");
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "T" });
+    tracker.issues.push(shown);
+    const id = yield* automationWith({
+      trigger,
+      steps: [commentOn(text(shown.url))],
+      links: [{ from: "trigger", to: "say" }],
+      whileRunning: "parallel",
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const here = yield* triedRun({ id });
+        hold.on = true;
+        const otherWindow = yield* Effect.forkChild(triedRun({ id }));
+        yield* Deferred.await(entered);
+        const { runId } = yield* runs.runNow(here, "test");
+        yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        yield* Deferred.succeed(gate, undefined);
+        const late = yield* Fiber.join(otherWindow);
+        assert.strictEqual(yield* refusedCode(runs.runNow(late, "test")), "tryUsed");
+        assert.lengthOf(tracker.issueComments.get(shown.url) ?? [], 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("runs for real only what was tried, of its own automation, and not past 500 tries", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const tells = (message: string): AutomationGraph => ({
+      trigger: { type: "manual" },
+      steps: [{ id: "tell", title: "", type: "notify", message: text(message) }],
+      links: [{ from: "trigger", to: "tell" }],
+    });
+    const [id, other] = yield* Effect.all([
+      automationWith(tells("Hi")),
+      automationWith(tells("Hi")),
+    ]).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const { tryId } = yield* runs.tryIt({ id, graph: tells("Something else") });
+        const refused = (run: Parameters<typeof runs.runNow>[0]) =>
+          refusedCode(runs.runNow(run, "test"));
+        assert.strictEqual(yield* refused({ id, version: 1, tryId: tryId ?? "" }), "tryOther");
+        // The same steps, their fields in another order.
+        const { trigger, steps, links } = tells("Hi");
+        const same = yield* runs.tryIt({ id, graph: { links, steps, trigger } });
+        yield* runs.runNow({ id, version: 1, tryId: same.tryId ?? "" }, "test");
+
+        const oldest = yield* triedRun({ id });
+        const theirs = yield* triedRun({ id: other });
+        assert.strictEqual(yield* refused({ ...theirs, id }), "tryForgotten");
+        for (let count = 0; count < 498; count++) {
+          yield* runs.tryIt({ id: other, graph: tells("Hi") });
+        }
+        const kept = yield* triedRun({ id });
+        assert.strictEqual(yield* refused(oldest), "tryForgotten");
+        yield* runs.runNow(kept, "test");
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
