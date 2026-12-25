@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -570,8 +571,16 @@ const published = Effect.fn("published")(function* (options: {
   return { publish, reads, runtime, stored };
 });
 
+/**
+ * Closed, the clock of `ticking` stands still. Writes are real and take no time on it, so a test
+ * where a limit runs during a write closes it: the limit would pass before a slow write ends.
+ */
+const clockRuns = Latch.makeUnsafe(true);
 const ticking = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, Effect.forever(TestClock.adjust("1 second")));
+  effect.pipe(
+    Effect.raceFirst(Effect.forever(clockRuns.whenOpen(TestClock.adjust("1 second")))),
+    Effect.ensuring(clockRuns.open),
+  );
 
 /** Says "go on" to the one run there is, and waits until it is over. */
 const seeThrough = Effect.fn("seeThrough")(function* (key: string) {
@@ -751,7 +760,12 @@ it.effect.each([
   Effect.gen(function* () {
     const starting = yield* Deferred.make<void>();
     const { publish, reads, runtime } = yield* published({
-      store: slowStore(Effect.andThen(Deferred.succeed(starting, undefined), Effect.sleep(lateBy))),
+      store: slowStore(
+        Deferred.succeed(starting, undefined).pipe(
+          Effect.andThen(Effect.sleep(lateBy)),
+          Effect.andThen(clockRuns.close),
+        ),
+      ),
     });
     yield* Effect.gen(function* () {
       const workflows = yield* Workflows.Workflows;
@@ -761,6 +775,7 @@ it.effect.each([
       yield* Deferred.await(starting);
       yield* publish(2);
       yield* Fiber.join(start);
+      yield* clockRuns.open;
       assert.strictEqual(yield* seeThrough("late"), "completed");
       assert.strictEqual(reads.count, readings);
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
@@ -772,7 +787,13 @@ it.effect("waits for a start that came during a reload when another publication 
     const { hold, reached, reading, release } = yield* holding;
     const { publish, reads, runtime } = yield* published({
       reading,
-      store: slowStore(Effect.sleep("2 seconds")),
+      // The start takes two seconds, and nothing else moves the clock until it is over.
+      store: slowStore(
+        clockRuns.open.pipe(
+          Effect.andThen(Effect.sleep("2 seconds")),
+          Effect.andThen(clockRuns.close),
+        ),
+      ),
     });
     yield* Effect.gen(function* () {
       const workflows = yield* Workflows.Workflows;
@@ -784,8 +805,10 @@ it.effect("waits for a start that came during a reload when another publication 
         .pipe(Effect.exit, Effect.forkScoped);
       yield* Effect.sleep("1 second");
       yield* publish(3);
+      yield* clockRuns.close;
       yield* release;
       assert.isTrue(Exit.isSuccess(yield* Fiber.join(start)));
+      yield* clockRuns.open;
       assert.strictEqual(yield* seeThrough("between"), "completed");
       assert.strictEqual(reads.count, 3);
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);

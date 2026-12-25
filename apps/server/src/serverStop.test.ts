@@ -24,9 +24,9 @@ const server = (stopped: Deferred.Deferred<void>, up: Deferred.Deferred<void>) =
 
 it.effect("exits when the server does not stop in time, and names the part that hangs", () => {
   const logged: Array<string> = [];
+  const stopped = Deferred.makeUnsafe<void>();
   return Effect.gen(function* () {
     let exits = 0;
-    const stopped = yield* Deferred.make<void>();
     const up = yield* Deferred.make<void>();
     const running = yield* withinStopLimit(server(stopped, up), () => void exits++).pipe(
       Effect.forkChild,
@@ -43,6 +43,8 @@ it.effect("exits when the server does not stop in time, and names the part that 
     yield* Deferred.succeed(stopped, undefined);
     yield* Fiber.join(stopping);
   }).pipe(
+    // Whatever failed above, the server ends, and the test with it.
+    Effect.ensuring(Deferred.succeed(stopped, undefined)),
     Effect.provide(
       Logger.layer([Logger.make(({ message }) => void logged.push(JSON.stringify(message)))]),
     ),

@@ -528,11 +528,6 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         }
         return null;
       }
-      if (outer.state._tag === "Closed") {
-        // The server stops: the runs are stored, and go on at the next start.
-        yield* Deferred.succeed(next, Workflows.disabled);
-        return null;
-      }
       // What ran before comes back, so definitions that cannot start take nothing down.
       const restored = yield* build(previous);
       if (Exit.isSuccess(restored)) {
