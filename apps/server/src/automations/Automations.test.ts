@@ -113,6 +113,26 @@ describe("Automations", () => {
     }).pipe(Effect.provide(layerWith(true))),
   );
 
+  it.effect("gives the other versions to run when one cannot be read", () =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const sql = yield* SqlClient.SqlClient;
+      const publish = Effect.fnUntraced(function* (name: string) {
+        const { id } = yield* automations.create({ name, graph: LINEAR });
+        yield* automations.publish({ id, baseVersion: null, revision: 0 });
+        return id;
+      });
+      const kept = yield* publish("Tri");
+      const broken = yield* publish("Relances");
+      yield* sql`UPDATE automation_versions SET graph_json = '{}' WHERE automation_id = ${broken}`;
+      const versions = yield* automations.runnable;
+      assert.deepStrictEqual(
+        versions.map((version) => version.id),
+        [kept],
+      );
+    }).pipe(Effect.provide(layerWith(true))),
+  );
+
   it.effect("renames without a revision, so another window's next save is no conflict", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;
