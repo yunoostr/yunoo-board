@@ -206,6 +206,7 @@ it.each([
   using screen = shown();
   expect(screen.button("Resume now").disabled).toBe(true);
   expect(screen.page.textContent).toContain(unread);
+  expect(screen.page.textContent).not.toContain("Look in Linear before you resume");
   await act(async () => screen.button("Try again").click());
   expect(server.refresh).toHaveBeenCalledTimes(1);
 });
