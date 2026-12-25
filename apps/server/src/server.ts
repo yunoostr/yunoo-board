@@ -254,6 +254,7 @@ import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@yunoo/shared/Net";
 import { manageTailscaleServe } from "@yunoo/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
+import { stopsAs } from "./serverStop.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -399,7 +400,10 @@ const layerPlatformServices = DocumentText.layer.pipe(
   ),
 );
 
-const layerPersistence = Layer.empty.pipe(Layer.provideMerge(SqlitePersistence.layerConfig));
+const layerPersistence = Layer.empty.pipe(
+  Layer.provideMerge(SqlitePersistence.layerConfig),
+  stopsAs("database"),
+);
 
 const layerVcsDriverRegistry = VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer));
 
@@ -530,6 +534,7 @@ const layerTerminal = TerminalManager.layer(
   Layer.provide(layerPtyAdapter),
   Layer.provide(layerPortScanner),
   Layer.provide(layerNativeTelemetry),
+  stopsAs("terminals"),
 );
 
 const layerPreview = Layer.empty.pipe(
@@ -1089,7 +1094,11 @@ const layerMakeServer = Layer.unwrap(
         ],
         { concurrency: "unbounded" },
       ).pipe(Effect.asVoid),
-    }).pipe(Layer.provideMerge(layerRuntimeDependencies), Layer.provide(layerLauncher));
+    }).pipe(
+      Layer.provideMerge(layerRuntimeDependencies),
+      Layer.provide(layerLauncher),
+      stopsAs("services"),
+    );
 
     const layerRoutes = HttpRouter.serve(layerMakeRoutes.pipe(Layer.provide(layerLauncher)), {
       disableLogger: !config.logWebSocketEvents,
@@ -1098,6 +1107,7 @@ const layerMakeServer = Layer.unwrap(
       withUntracedRequests,
       withRootRequestSpans,
       Layer.tap(() => Deferred.succeed(routesReady, undefined).pipe(Effect.orDie)),
+      stopsAs("requests"),
     );
     const layerServerApplication = Layer.mergeAll(
       layerRoutes,
