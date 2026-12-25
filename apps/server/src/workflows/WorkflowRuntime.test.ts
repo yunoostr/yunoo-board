@@ -1501,6 +1501,7 @@ it.effect.each([
             until: (read) => read.problems.length > 0,
             schedule: Schedule.spaced("1 second"),
           }),
+          Effect.timeout("5 minutes"),
         );
         assert.include(problems[0]?.message ?? "", why);
       }
