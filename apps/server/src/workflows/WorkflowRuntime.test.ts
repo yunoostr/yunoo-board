@@ -1568,3 +1568,120 @@ it.effect(
       }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
+
+/** A run paused at a step only a person can have tried again, with what the step did so far. */
+const pausedAtStep = Effect.fn("pausedAtStep")(function* () {
+  const seen = { tries: 0, writes: 0, fixed: false, broken: false };
+  const gate: { entered?: Deferred.Deferred<void> } = {};
+  const { publish, runtime } = yield* published({
+    made: (version) => {
+      const definition = workflow(
+        "beside",
+        { version, payload: Schema.Struct({}), returns: Schema.String, resumeAfter: [] },
+        () =>
+          step(
+            "write",
+            { returns: Schema.Number },
+            Effect.gen(function* () {
+              seen.tries += 1;
+              if (!seen.fixed) return yield* Effect.fail("It is not connected.");
+              const { entered } = gate;
+              delete gate.entered;
+              if (entered !== undefined) {
+                yield* Deferred.succeed(entered, undefined);
+                return yield* Effect.never;
+              }
+              return ++seen.writes;
+            }),
+          ).pipe(Effect.as(`done by ${version}`)),
+      );
+      return seen.broken && version === 1 ? breaking(definition) : definition;
+    },
+  });
+  const pause = Effect.gen(function* () {
+    const workflows = yield* Workflows.Workflows;
+    const { runId } = yield* workflows.start("beside", {}, { idempotencyKey: "a", version: 1 });
+    const { updatedAt } = yield* workflows.waitFor(runId, (run) => run.status === "paused");
+    seen.fixed = true;
+    return { runId, pausedAt: updatedAt };
+  });
+  const untouched = Effect.fn("untouched")(function* (runId: string) {
+    const workflows = yield* Workflows.Workflows;
+    yield* Effect.sleep("10 minutes");
+    assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+    assert.deepStrictEqual([seen.tries, seen.writes], [1, 0], "a step ran without being asked");
+  });
+  const ends = Effect.fn("ends")(function* (runId: string) {
+    const workflows = yield* Workflows.Workflows;
+    const done = yield* workflows
+      .waitFor(runId, (run) => run.endedAt !== null)
+      .pipe(Effect.timeout("5 minutes"));
+    assert.strictEqual(done.result, "done by 1");
+    yield* Effect.sleep("5 minutes");
+    assert.strictEqual(seen.writes, 1);
+  });
+  return { ends, gate, pause, publish, runtime, seen, untouched };
+});
+
+it.effect("keeps a run paused as engines and the server start again, until it is resumed", () =>
+  Effect.gen(function* () {
+    const { ends, pause, publish, runtime, untouched } = yield* pausedAtStep();
+    const { runId, pausedAt } = yield* Effect.gen(function* () {
+      const paused = yield* pause;
+      yield* publish(2);
+      yield* untouched(paused.runId);
+      return paused;
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      yield* untouched(runId);
+      assert.isTrue(yield* workflows.resume(runId, { pausedAt }));
+      yield* ends(runId);
+      assert.isFalse(yield* workflows.resume(runId, { pausedAt }));
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["an engine", "the server"] as const)(
+  "goes on with a run resumed just before %s starts again, and writes once",
+  (what) =>
+    Effect.gen(function* () {
+      const { ends, gate, pause, publish, runtime } = yield* pausedAtStep();
+      const resumed = yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId, pausedAt } = yield* pause;
+        const entered = yield* Deferred.make<void>();
+        gate.entered = entered;
+        assert.isTrue(yield* workflows.resume(runId, { pausedAt }));
+        yield* Deferred.await(entered);
+        if (what === "an engine") {
+          yield* publish(2);
+          yield* ends(runId);
+        }
+        return runId;
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+      if (what === "the server") {
+        yield* ends(resumed).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+      }
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("takes no resume of a run whose version is set aside, and one once it is back", () =>
+  Effect.gen(function* () {
+    const { ends, pause, publish, runtime, seen, untouched } = yield* pausedAtStep();
+    const { runId, pausedAt } = yield* pause.pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    seen.broken = true;
+    yield* publish(2);
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      yield* untouched(runId);
+      const refused = yield* Effect.flip(workflows.resume(runId, { pausedAt }));
+      assert.strictEqual(refused._tag, "WorkflowNotRegisteredError");
+      yield* untouched(runId);
+      seen.broken = false;
+      yield* untouched(runId);
+      assert.isTrue(yield* workflows.resume(runId, { pausedAt }));
+      yield* ends(runId);
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

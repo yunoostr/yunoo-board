@@ -1017,6 +1017,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         Stream.unwrap(Effect.map(current, pick)).pipe(Stream.map((value) => [value, at] as const)),
       ),
     );
+  const isParkedNow = (name: string, version: number | undefined) =>
+    running.some((each) => isParked(each) && each.name === name && each.version === version);
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
       return yield* Effect.acquireUseRelease(
@@ -1030,10 +1032,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         (start) =>
           Effect.flatMap(readySoon(start.on, start.gone), (live) => {
             const [name, , { version }] = input;
-            const parkedNow = running.some(
-              (each) => isParked(each) && each.name === name && each.version === version,
-            );
-            return parkedNow ? stopped.start(...input) : live.start(...input);
+            return isParkedNow(name, version) ? stopped.start(...input) : live.start(...input);
           }),
         (start) =>
           Effect.suspend(() => {
@@ -1049,7 +1048,18 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       return yield* (yield* current).answer(...input);
     }),
     resume: Effect.fn("Workflows.resume")(function* (...input) {
-      return yield* (yield* current).resume(...input);
+      const live = yield* current;
+      if (running.some(isParked)) {
+        const { run } = yield* live.get(input[0]);
+        // Taken now, it would wait unseen for its version: the run stays paused, and it is said.
+        if (isParkedNow(run.workflow, run.version)) {
+          return yield* new Workflows.WorkflowNotRegisteredError({
+            workflow: run.workflow,
+            version: run.version,
+          });
+        }
+      }
+      return yield* live.resume(...input);
     }),
     cancel: Effect.fn("Workflows.cancel")(function* (...input) {
       return yield* (yield* current).cancel(...input);
