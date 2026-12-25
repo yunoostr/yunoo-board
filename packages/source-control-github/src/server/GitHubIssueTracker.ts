@@ -143,8 +143,9 @@ export const make = Effect.gen(function* () {
   const api = yield* GitHubRest.GitHubRest;
   const client = yield* GraphQLClient.make(group).pipe(Effect.provide(GitHubGraphQlClient.layer));
 
+  /** `refusedWith`, for an operation's one write: the statuses GitHub documents as a refusal. */
   const fail =
-    (operation: string) =>
+    (operation: string, refusedWith: ReadonlyArray<number> = []) =>
     (error: GitHubRequestPolicy.GitHubApiError | GraphQLClientError.GraphQLClientError) =>
       new IssueTrackerError({
         tracker: KIND,
@@ -153,6 +154,7 @@ export const make = Effect.gen(function* () {
         detail: GraphQLClientError.isGraphQLClientError(error)
           ? `GitHub returned an unreadable ${operation} response.`
           : FAILURE_DETAIL[reasonFor(error)],
+        refusal: GitHubRequestPolicy.writeRefusal(error, refusedWith),
         ...("retryAt" in error && error.retryAt !== undefined ? { retryAt: error.retryAt } : {}),
         cause: error,
       });
@@ -427,7 +429,7 @@ export const make = Effect.gen(function* () {
                 assignees: input.assignees,
               },
             })
-            .pipe(Effect.mapError(fail("create"))),
+            .pipe(Effect.mapError(fail("create", [400, 403, 410, 422]))),
         ),
         Effect.flatMap((response) => {
           const decoded = decodeCreatedIssueJson(response.body);
@@ -460,7 +462,7 @@ export const make = Effect.gen(function* () {
               path: `${path}/comments`,
               body: { body: input.body },
             })
-            .pipe(Effect.asVoid, Effect.mapError(fail("comment"))),
+            .pipe(Effect.asVoid, Effect.mapError(fail("comment", [403, 410, 422]))),
         ),
       ),
 
@@ -479,7 +481,7 @@ export const make = Effect.gen(function* () {
             ...(input.assignees === undefined ? {} : { assignees: input.assignees }),
           },
         })
-        .pipe(Effect.mapError(fail("update")));
+        .pipe(Effect.mapError(fail("update", [403, 410, 422])));
       // Without triage access GitHub drops labels and assignees and still answers with success.
       const applied = decodeIssueMetadataJson(response.body);
       if (
@@ -539,7 +541,7 @@ export const make = Effect.gen(function* () {
             ...(reason === undefined ? {} : { state_reason: reason }),
           },
         })
-        .pipe(Effect.mapError(fail("setState")));
+        .pipe(Effect.mapError(fail("setState", [403, 410, 422])));
     }),
 
     setReaction: Effect.fn("GitHubIssueTracker.setReaction")(function* (input) {

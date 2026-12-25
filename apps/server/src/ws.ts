@@ -3142,7 +3142,7 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.workflowsResume]: (input) =>
           workflows
-            .resume(input.runId, { pausedAt: input.pausedAt })
+            .resume(input.runId, { pausedAt: input.pausedAt, isStepDone: input.isStepDone })
             .pipe(Effect.mapError(toWorkflowRequestError), Effect.flatMap(orMovedOn(input))),
         [WS_METHODS.workflowsCancel]: (input) =>
           workflows

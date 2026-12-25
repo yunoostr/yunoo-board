@@ -1,12 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
-import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
+import {
+  runAtomCommand,
+  squashAtomCommandFailure,
+  type AtomCommandResult,
+} from "@yunoo/client-runtime/state/runtime";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
+  isWorkflowMovedOn,
   readWorkflowQuestion,
   workflowAnswer,
+  workflowMovedOnText,
   workflowPausedBeat,
+  workflowPauseNote,
   workflowResultLines,
+  workflowRunShown,
   workflowRunState,
   type WorkflowBeat,
   type WorkflowQuestionChoice,
@@ -194,9 +202,8 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
   const subjectOpener = useWorkflowSubjectOpener(environmentId);
   const threadTarget = useWorkflowThreadTarget(environmentId);
   const openThread = useOpenWorkflowThread();
-  const detailResult = useAtomValue(
-    serverEnvironment.workflowRun({ environmentId, input: { runId: run.runId } }),
-  );
+  const detailAtom = serverEnvironment.workflowRun({ environmentId, input: { runId: run.runId } });
+  const detailResult = useAtomValue(detailAtom);
   const detail = AsyncResult.getOrElse(detailResult, () => null);
   const detailError =
     detailResult._tag === "Failure" ? workflowQueryError(detailResult.cause, m) : null;
@@ -215,14 +222,29 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     acting.current = false;
     setBusy(false);
   };
-  const target = { environmentId, input: { runId: run.runId } };
-  const resumeRun = () =>
+  const target = { environmentId, input: workflowRunShown(detail?.run ?? run) };
+  const reported = (
+    asked: "resume" | "stop",
+    title: string,
+    result: AtomCommandResult<unknown, unknown>,
+  ) => {
+    if (result._tag !== "Failure" || !isWorkflowMovedOn(squashAtomCommandFailure(result))) {
+      return reportFailure(title, result);
+    }
+    appAtomRegistry.refresh(detailAtom);
+    void showAlert(title, workflowMovedOnText(asked, mNow));
+  };
+  const resumeRun = (isStepDone: boolean) =>
     act(async () =>
-      reportFailure(
+      reported(
+        "resume",
         mNow(msg("Could not resume the run")),
-        await runAtomCommand(appAtomRegistry, serverEnvironment.resumeWorkflowRun, target, {
-          reportFailure: false,
-        }),
+        await runAtomCommand(
+          appAtomRegistry,
+          serverEnvironment.resumeWorkflowRun,
+          isStepDone ? { ...target, input: { ...target.input, isStepDone } } : target,
+          { reportFailure: false },
+        ),
       ),
     );
   const cancelRun = () =>
@@ -236,7 +258,8 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
         ],
       );
       if (choice !== 1) return;
-      reportFailure(
+      reported(
+        "stop",
         mNow(msg("Could not cancel the run")),
         await runAtomCommand(appAtomRegistry, serverEnvironment.cancelWorkflowRun, target, {
           reportFailure: false,
@@ -279,6 +302,11 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     );
   };
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
+  const note = workflowPauseNote(pausedAt?.failure, m);
+  // Until the steps say whether the write may have gone through, there is nothing to decide on.
+  const isLoading = detail === null && detailError === null;
+  const choices = note?.choices ?? null;
+  const cannotResume = busy || !canOperate || run.retired || isLoading;
   const pause = (
     <Card key="pause" tone="failed">
       <Text fontSize={14} fontWeight="medium" color={theme.danger}>
@@ -287,6 +315,16 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
       <Text fontSize={14} color={theme.foreground}>
         {run.detail ?? m(msg("A step failed."))}
       </Text>
+      {note === null ? null : (
+        <Text fontSize={14} color={theme.foreground}>
+          {note.text}
+        </Text>
+      )}
+      {note === null || note.said === null ? null : (
+        <Text fontSize={14} color={theme.foreground}>
+          {note.said}
+        </Text>
+      )}
       <Text fontSize={12} color={theme.muted}>
         {run.retired
           ? m(msg("It cannot go on until its workflow version is registered again."))
@@ -294,11 +332,19 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             ? m(msg("It waits for you to resume it."))
             : m(msg("It tries again by itself, or resume it now."))}
       </Text>
+      {choices === null ? null : (
+        <Button
+          label={choices.done}
+          tone="secondary"
+          disabled={cannotResume}
+          onPress={() => void resumeRun(true)}
+        />
+      )}
       <Button
-        label={m(msg("Resume now"))}
-        tone="primary"
-        disabled={busy || !canOperate || run.retired}
-        onPress={() => void resumeRun()}
+        label={choices?.again ?? m(msg("Resume now"))}
+        tone={choices === null ? "primary" : "secondary"}
+        disabled={cannotResume}
+        onPress={() => void resumeRun(false)}
       />
     </Card>
   );

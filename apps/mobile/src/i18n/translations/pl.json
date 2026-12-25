@@ -4900,6 +4900,37 @@
   "3f4c4394275ba960": ["Czeka na ", ["step"]],
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończone przedwcześnie",
+  "a454b3d98932b588": "Usługa",
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " nie przyjął tego kroku i nic nie zostało zapisane. Wznowienie ponowi tę samą prośbę."
+  ],
+  "fa179709162326ca": [["service"], " odpowiada: „", ["reason"], "”"],
+  "911942606f91a955": "usługa",
+  "7595b3c16551e06c": [
+    ["service"],
+    " nie podał, czy to zostało zrobione, a Yunoo nie może tego sprawdzić. Sprawdź w ",
+    ["at"],
+    ": jeśli to już zrobione, kontynuuj bez powtarzania. Jeśli nie, powtórz krok."
+  ],
+  "4a8907466d136f3a": "To już zrobione, kontynuuj",
+  "28f271e0c436984b": "Powtórz krok",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " nie podał, czy to się udało, a Yunoo nie może tego sprawdzić. Zajrzyj do ",
+    ["at"],
+    " przed wznowieniem: jeśli to już tam jest, wznowienie zrobi to drugi raz."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " nie podał, czy to się udało. Po wznowieniu ta sama zmiana zostanie wprowadzona ponownie, co niczego nie zmieni, jeśli już tam jest."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
+  ],
+  "4eb868e7a22f2530": "Uruchomienie poszło już dalej, więc nie zostało stąd wznowione. Oto jego obecny stan.",
+  "425b7fcd586082d5": "Uruchomienie poszło już dalej, więc nie zostało zatrzymane. Oto jego obecny stan.",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [

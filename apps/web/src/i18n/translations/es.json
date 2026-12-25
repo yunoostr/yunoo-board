@@ -473,6 +473,37 @@
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "a454b3d98932b588": "El servicio",
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " rechazó este paso y no se escribió nada. Al reanudar, se vuelve a pedir lo mismo."
+  ],
+  "fa179709162326ca": [["service"], " responde: «", ["reason"], "»"],
+  "911942606f91a955": "el servicio",
+  "7595b3c16551e06c": [
+    ["service"],
+    " no ha dicho si se hizo, y Yunoo no puede comprobarlo. Mire en ",
+    ["at"],
+    ": si ya está hecho, continúe sin repetirlo. Si no, repita el paso."
+  ],
+  "4a8907466d136f3a": "Ya está hecho, continuar",
+  "28f271e0c436984b": "Repetir el paso",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " no dijo si esto se hizo, y Yunoo no puede comprobarlo. Mire en ",
+    ["at"],
+    " antes de reanudar: si ya está, al reanudar se hará por segunda vez."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " no dijo si esto se hizo. Al reanudar, se hace de nuevo el mismo cambio, lo que no cambia nada si ya está hecho."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
+  ],
+  "4eb868e7a22f2530": "La ejecución ya había continuado, así que no se reanudó desde aquí. Este es su estado actual.",
+  "425b7fcd586082d5": "La ejecución ya había continuado, así que no se detuvo. Este es su estado actual.",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -9765,6 +9796,7 @@
   "72a60e13f5c8ce59": "Mostrar las anteriores",
   "5d6dcaba35aea90b": "Cada vez que se inició",
   "ad12bb645ac898c8": "Nada que escribir: el texto estaba vacío",
+  "0b3aa9010662430d": ["Comentario en ", ["item"], " marcado como ya publicado"],
   "8d5bf9548766c607": [["name"], " ha terminado"],
   "b5152cef75404bae": "Un paso no pudo terminar",
   "217e3cf1f7980d49": [["name"], " espera tu respuesta sobre ", ["item"]],
@@ -9777,7 +9809,6 @@
   "f188695fee2dba31": "Abrir el hilo",
   "fb087026edfdd841": "Abrir la bandeja de entrada",
   "7b0aa21dde485b57": "Abrir",
-  "a454b3d98932b588": "El servicio",
   "7b51f31cae89afa3": [
     "¿Detener esta ejecución aquí? ",
     ["lost"],
@@ -9807,7 +9838,6 @@
   "5462c0f5d9ebe8ac": "listo para reanudar",
   "a109a66fc8f40ba0": "Esta ejecución se ha parado antes del final.",
   "1ebf9c09bfdb2e61": ["Vuelve a intentarlo por sí sola ", ["when"], "."],
-  "4eb868e7a22f2530": "La ejecución ya había continuado, así que no se reanudó desde aquí. Este es su estado actual.",
   "92c6a06c0a215c51": "La ejecución ya había terminado: no quedaba nada que detener.",
   "423d85d939871060": ["Reanudada en «", ["step"], "»."],
   "1e7c0d96a2553ac1": ["Reanudada en «", ["step"], "». Los pasos anteriores no se repitieron."],
@@ -9840,6 +9870,7 @@
   "a3beb22cb87cecca": "La ejecución se detuvo durante este paso",
   "f0109e2aa7ef87f9": ["Empezó ", ["when"]],
   "3201bbb50ecc01f8": ["Inició la ejecución ", ["when"]],
+  "ba78347364095189": ["Marcado como ya hecho ", ["when"]],
   "f3f829fca9b78db4": ["Hecho ", ["when"]],
   "d01855eb7e6dd326": "Lo que hizo la ejecución aquí",
   "f636cd45757698e4": [["service"], " está conectado de nuevo"],
@@ -9875,20 +9906,6 @@
         "other": ["Los ", ["count"], " pasos anteriores funcionaron."]
       }
     ]
-  ],
-  "2c905cba567b41a7": [
-    ["service"],
-    " no dijo si esto se hizo. Al reanudar, se pone de nuevo la misma prioridad, lo que no cambia nada si ya está puesta."
-  ],
-  "b6f5fd4de01f1dcf": [
-    ["service"],
-    " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
-  ],
-  "68227ce64c9bb67a": [
-    ["service"],
-    " no dijo si esto se hizo, y Yunoo no puede comprobarlo. Mire en ",
-    ["service"],
-    " antes de reanudar: si ya está, al reanudar se hará por segunda vez."
   ],
   "cdc79f89cc7f2c36": "Detalles técnicos",
   "cb923db587a27ee4": "Lo que la inició",
@@ -10118,7 +10135,6 @@
   "37fb316d49c6654e": "Guarda una llamada como ejemplo, en los ajustes de lo que la inicia: lo que traiga se mostrará aquí.",
   "b64a8d1aec2d1534": "Ejemplos tomados de la última vez.",
   "cfd7e6c7936126ba": "Insertar un dato",
-  "911942606f91a955": "el servicio",
   "c4ffc10db2241eb9": [["service"], " por reconectar"],
   "f5b664189cf5860b": ["la herramienta para ", ["service"], " no está instalada"],
   "74f065be0e5153c2": [["service"], " no responde"],
@@ -10132,6 +10148,7 @@
   "73656ccc30e12da8": ["“", ["text"], "” no es un número"],
   "027c6bb9809e0a84": "fusión no aprobada",
   "be21580d435dfaba": "nuevos commits desde la aprobación",
+  "af5d13ca738809c4": [["service"], " rechazó el paso"],
   "202b350fb6d6f55c": ["por comprobar en ", ["service"], " antes de reanudar"],
   "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
   "b162f6aadb93cc58": "un paso no pudo terminar",
@@ -10182,6 +10199,16 @@
       {
         "one": "flujo de trabajo ejecutado",
         "other": [["count"], " flujos de trabajo ejecutados"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "comentario marcado como ya publicado",
+        "other": [["count"], " comentarios marcados como ya publicados"]
       }
     ]
   ],

@@ -95,10 +95,19 @@ export const WorkflowStepFailure = Schema.Struct({
   name: Schema.optional(Schema.String),
   /** The text the step was going to write. */
   writes: Schema.optional(Schema.String),
+  /** Why the service turned the write down, in its own words and language. */
+  said: Schema.optional(Schema.String),
   /** The write was sent and no answer said whether it went through. */
   unsure: Schema.optional(Schema.Boolean),
   /** With `unsure`: a next try does nothing twice. Unsaid, a person looks in the service first. */
   checkable: Schema.optional(Schema.Boolean),
+  /** With `checkable`: it makes the same change again, which cannot be looked for first. */
+  repeats: Schema.optional(Schema.Boolean),
+  /**
+   * With `unsure`: nothing after the step needs what it gives, so a person who finds it done may
+   * say so with `isStepDone` of `WorkflowRunResumeInput`.
+   */
+  skippable: Schema.optional(Schema.Boolean),
 });
 export type WorkflowStepFailure = typeof WorkflowStepFailure.Type;
 
@@ -402,6 +411,11 @@ export const WorkflowRunResumeInput = Schema.Struct({
   runId: Schema.String,
   /** The `updatedAt` of the pause to resume: once the run went on from it, nothing is done. */
   pausedAt: Schema.optional(Schema.String),
+  /**
+   * The person found the failed step done: the run goes on after it, without doing it. Only for
+   * the pause at `pausedAt`, on a failure that is `skippable`.
+   */
+  isStepDone: Schema.optional(Schema.Boolean),
 });
 
 export const WorkflowRunCancelInput = Schema.Struct({

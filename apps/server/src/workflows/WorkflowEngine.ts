@@ -841,6 +841,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const resumeRun = Effect.fn("WorkflowEngine.resumeRun")(function* (
     runId: string,
     pause?: WorkflowStore.RunRow,
+    isStepDone = false,
   ) {
     const row = yield* requireRun(runId);
     const engine = byTag.get(row.engine_tag);
@@ -863,7 +864,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         if (!unpaused && pause !== undefined) return false;
         unpausedHere = unpaused;
         if (unpaused) {
-          yield* definitionByTag.get(row.engine_tag)?.onResume?.(runId) ?? Effect.void;
+          yield* (
+            definitionByTag.get(row.engine_tag)?.onResume?.(runId, { isStepDone }) ?? Effect.void
+          );
         }
       }
       // The places its pause gave up come back first, in its old turn.
@@ -895,10 +898,19 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
   const isAtPause = (row: WorkflowStore.RunRow, at: AtPause) =>
     row.status === "paused" && row.updated_at === at.pausedAt;
+  /** Whether the step `runId` is paused on may be taken as done, on a person's word. */
+  const maySkip = Effect.fnUntraced(function* (runId: string) {
+    const failed = (yield* store.steps(runId)).findLast((step) => step.status === "failed");
+    return Option.exists(
+      decodeFailure(failed?.failure_json ?? "null"),
+      (failure) => failure.unsure === true && failure.skippable === true,
+    );
+  });
   const resume: Workflows["Service"]["resume"] = Effect.fn("Workflows.resume")(
     function* (runId, at) {
       const row = yield* requireRun(runId);
-      if (at?.pausedAt !== undefined && !isAtPause(row, at)) return false;
+      const isStepDone = at?.isStepDone === true;
+      if (at?.pausedAt === undefined ? isStepDone : !isAtPause(row, at)) return false;
       // Taken now, it would wait unseen for its version: the run stays paused, and it is said.
       if (row.ended_at === null && definitionByTag.get(row.engine_tag)?.parked) {
         return yield* new WorkflowNotRegisteredError({
@@ -906,7 +918,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           version: Number(row.version),
         });
       }
-      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row);
+      if (isStepDone && !(yield* maySkip(runId))) return false;
+      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, isStepDone);
     },
   );
 
@@ -1529,7 +1542,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     row: WorkflowStore.RunRow,
     reason: string | undefined,
     stopNow: boolean,
-    onlyQueued: boolean | "placed" = false,
+    only?: Parameters<typeof store.runEnded>[4],
   ) {
     const runId = row.run_id;
     if (row.ended_at !== null || cancelling.has(runId)) return false;
@@ -1543,7 +1556,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // midway: the engine would go on with a cancelled run, or its parent wait forever.
       const endedNow = yield* Effect.uninterruptible(
         Effect.gen(function* () {
-          if (!(yield* store.runEnded(runId, "cancelled", reason ?? null, null, onlyQueued))) {
+          if (!(yield* store.runEnded(runId, "cancelled", reason ?? null, null, only))) {
             return false;
           }
           if (engine !== undefined) yield* withEngine(engine.interrupt(runId));
@@ -1571,8 +1584,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const cancel: Workflows["Service"]["cancel"] = Effect.fn("Workflows.cancel")(
     function* (runId, reason, at) {
       const row = yield* requireRun(runId);
-      if (at?.pausedAt !== undefined && !isAtPause(row, at)) return false;
-      return yield* cancelRun(row, reason, true);
+      return yield* cancelRun(row, reason, true, { pausedAt: at?.pausedAt });
     },
   );
   const cancelQueued: Workflows["Service"]["cancelQueued"] = Effect.fn("Workflows.cancelQueued")(
@@ -1585,11 +1597,11 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const definition = definitionByTag.get(row.engine_tag);
       // Without its version it begins nothing, whether or not it has its place.
       if (definition === undefined || definition.parked) {
-        return yield* cancelRun(row, reason, true, "placed");
+        return yield* cancelRun(row, reason, true, { queued: "placed" });
       }
       // Nothing holds it back, so it can begin at any moment.
       if (definition.concurrency === undefined) return false;
-      return yield* cancelRun(row, reason, true, true);
+      return yield* cancelRun(row, reason, true, { queued: true });
     },
   );
 

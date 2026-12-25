@@ -18,9 +18,11 @@ import {
   workflowChip,
   workflowFlowFocus,
   workflowPausedBeat,
+  workflowPauseNote,
   workflowRunInvolves,
   workflowRunLists,
   workflowRunNow,
+  workflowRunShown,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -373,6 +375,53 @@ describe("buildWorkflowTimeline", () => {
     expect(workflowFlowFocus({ rows: caught, status: "paused", ended: false, questions: [] })).toBe(
       "pause",
     );
+  });
+});
+
+describe("workflowPauseNote", () => {
+  it("says what may have been written before a run is resumed", () => {
+    const text = (failure: Parameters<typeof workflowPauseNote>[0]) =>
+      workflowPauseNote(failure)?.text ?? null;
+    const lost = { code: "unavailable", service: "github", unsure: true };
+    expect(text(undefined)).toBeNull();
+    expect(text({ code: "unavailable", service: "github" })).toBeNull();
+    expect(text(lost)).toContain("Look in GitHub before you resume");
+    expect(text({ ...lost, checkable: true })).toContain("Yunoo checks first");
+    expect(text({ ...lost, checkable: true, repeats: true })).toContain(
+      "the same change is made again",
+    );
+    expect(text({ code: "failed", unsure: true })).toContain("Look in the service before");
+  });
+
+  it("offers to take a step as done only when nothing can tell and nothing needs it", () => {
+    const lost = { code: "unavailable", service: "github", unsure: true };
+    const choicesOf = (failure: Parameters<typeof workflowPauseNote>[0]) =>
+      workflowPauseNote(failure)?.choices;
+    expect(workflowPauseNote({ ...lost, skippable: true })).toMatchObject({
+      text: expect.stringMatching(/Look in GitHub: if it is already done, go on without/),
+      choices: { done: "It is already done, go on", again: "Do the step again" },
+    });
+    expect(choicesOf(lost)).toBeNull();
+    expect(choicesOf({ ...lost, skippable: true, checkable: true })).toBeNull();
+    expect(choicesOf({ code: "refused", skippable: true })).toBeNull();
+  });
+
+  it("says a refusal with the service's words, and without them", () => {
+    const refused = { code: "refused", service: "jira" };
+    expect(workflowPauseNote({ ...refused, said: "No." })).toEqual({
+      text: expect.stringMatching(/^Jira refused this step, and nothing was written\./),
+      said: "Jira says: “No.”",
+      choices: null,
+    });
+    expect(workflowPauseNote(refused)?.said).toBeNull();
+  });
+});
+
+describe("workflowRunShown", () => {
+  it("names the pause on screen, and none for a run at work", () => {
+    const paused = run("r", { status: "paused", updatedAt: at(5) });
+    expect(workflowRunShown(paused)).toEqual({ runId: "r", pausedAt: at(5) });
+    expect(workflowRunShown(run("r", { status: "running" }))).toEqual({ runId: "r" });
   });
 });
 

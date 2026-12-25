@@ -283,6 +283,8 @@ export const EVENTS_KEPT = 50;
 export const CALL_EVENTS = ["refused", "duplicate"] as const;
 /** How often a project is read for new issues or pull requests. */
 const LOOK_EVERY = Duration.minutes(1);
+/** A write sent without an answer is made and listed by its tracker within this time, or never. */
+const LOST_WRITE_SHOWS_WITHIN = Duration.toMillis(Duration.minutes(2));
 /**
  * Projects read in one sweep at most, those read longest ago first, so a restart spreads its reads.
  * Two sweeps a minute make 720 reads an hour at most, under a third of the 2,500 requests an hour
@@ -1852,6 +1854,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return { urls, complete: false };
   });
 
+  /** When each automation last saw every changed issue: none since this server started. */
+  const sawAll = new Map<AutomationId, { readonly version: number; readonly at: number }>();
+
   /**
    * For changed issues: the automation knows which issues already match what it waits for. One
    * that comes to match and was not among them is a change, unless an automation made it.
@@ -1862,6 +1867,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       markers.set(version.id, yield* inbox.marker(version.id));
     }
     const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
+    const readAt = DateTime.toEpochMillis(yield* DateTime.now);
     const { items, complete, down } = yield* readSince(
       watched,
       known.map((marker) => marker.at).toSorted()[0],
@@ -1978,7 +1984,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       for (const item of fresh) {
         const now = matchesTarget(trigger, item, names);
         const value = AutomationInbox.changeValue(field, to, names, item.tracker);
-        const traced = traces.has(AutomationInbox.changeKey(item.url, field, value));
+        const trace = traces.get(AutomationInbox.changeKey(item.url, field, value));
+        // A write whose answer was lost would have shown in the look before this one.
+        const isOthers =
+          trace !== undefined &&
+          trace.sentAt !== null &&
+          sawAll.get(version.id)?.version === version.version &&
+          (sawAll.get(version.id)?.at ?? 0) > trace.sentAt + LOST_WRITE_SHOWS_WITHIN;
+        const traced = trace !== undefined && !(now && !set.has(item.url) && isOthers);
         if (!now) {
           if (set.delete(item.url)) yield* inbox.matches(version.id, item.url, false);
           // Seen without it: putting it back is someone's own change.
@@ -2013,6 +2026,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }
       }
       yield* moveMarker(version, marker, read, updatedAt, down);
+      if (complete && down.length === 0 && read === came) {
+        sawAll.set(version.id, { version: version.version, at: readAt });
+      } else sawAll.delete(version.id);
     }
   });
 

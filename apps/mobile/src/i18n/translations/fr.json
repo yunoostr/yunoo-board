@@ -4762,6 +4762,37 @@
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
+  "a454b3d98932b588": "Le service",
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " a refusé cette étape, et rien n'a été écrit. Reprendre refait la même demande."
+  ],
+  "fa179709162326ca": [["service"], " répond : « ", ["reason"], " »"],
+  "911942606f91a955": "le service",
+  "7595b3c16551e06c": [
+    ["service"],
+    " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",
+    ["at"],
+    " : si c'est déjà fait, continuez sans le refaire. Sinon, refaites l'étape."
+  ],
+  "4a8907466d136f3a": "C'est déjà fait, continuer",
+  "28f271e0c436984b": "Refaire l'étape",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",
+    ["at"],
+    " avant de reprendre : si c'est déjà fait, reprendre le fera une seconde fois."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " n'a pas dit si c'était fait. À la reprise, la même modification est refaite, ce qui ne change rien si elle y est déjà."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
+  ],
+  "4eb868e7a22f2530": "L'exécution avait déjà continué, elle n'a donc pas été reprise d'ici. Voici où elle en est.",
+  "425b7fcd586082d5": "L'exécution avait déjà continué, elle n'a donc pas été arrêtée. Voici où elle en est.",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [

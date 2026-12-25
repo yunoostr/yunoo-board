@@ -966,8 +966,11 @@ export interface WorkflowDefinition<P = never, A = unknown> {
     | undefined;
   /** Told of a pause at a step just before it is recorded: again, if the server stops in between. */
   readonly onPause?: (payload: never, pause: RunPause) => Effect.Effect<void>;
-  /** Told when a paused run goes on, by hand or by itself. */
-  readonly onResume?: (runId: string) => Effect.Effect<void>;
+  /** Told when a paused run goes on, by hand or by itself, and if a person said its step is done. */
+  readonly onResume?: (
+    runId: string,
+    options: { readonly isStepDone: boolean },
+  ) => Effect.Effect<void>;
   /** Stands in for a version no engine can run for now: nothing starts on it, and its runs wait. */
   readonly parked?: true;
   // The registry holds workflows of every payload type; `workflow` is where the types are checked.

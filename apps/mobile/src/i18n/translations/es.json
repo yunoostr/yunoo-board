@@ -4746,6 +4746,37 @@
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "a454b3d98932b588": "El servicio",
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " rechazó este paso y no se escribió nada. Al reanudar, se vuelve a pedir lo mismo."
+  ],
+  "fa179709162326ca": [["service"], " responde: «", ["reason"], "»"],
+  "911942606f91a955": "el servicio",
+  "7595b3c16551e06c": [
+    ["service"],
+    " no ha dicho si se hizo, y Yunoo no puede comprobarlo. Mire en ",
+    ["at"],
+    ": si ya está hecho, continúe sin repetirlo. Si no, repita el paso."
+  ],
+  "4a8907466d136f3a": "Ya está hecho, continuar",
+  "28f271e0c436984b": "Repetir el paso",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " no dijo si esto se hizo, y Yunoo no puede comprobarlo. Mire en ",
+    ["at"],
+    " antes de reanudar: si ya está, al reanudar se hará por segunda vez."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " no dijo si esto se hizo. Al reanudar, se hace de nuevo el mismo cambio, lo que no cambia nada si ya está hecho."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
+  ],
+  "4eb868e7a22f2530": "La ejecución ya había continuado, así que no se reanudó desde aquí. Este es su estado actual.",
+  "425b7fcd586082d5": "La ejecución ya había continuado, así que no se detuvo. Este es su estado actual.",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [

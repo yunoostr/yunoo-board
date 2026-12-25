@@ -325,14 +325,18 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const fail = (operation: string) => (error: GitHubPullRequestApi.GitHubPullRequestApiError) =>
-    new PullRequestProviderError({
-      provider: SourceControlProviderKind.make("github"),
-      operation,
-      ...gitHubProviderFailure(error),
-      detail: error.message,
-      cause: error,
-    });
+  /** `refusedWith`, for an operation's one write: the statuses GitHub documents as a refusal. */
+  const fail =
+    (operation: string, refusedWith: ReadonlyArray<number> = []) =>
+    (error: GitHubPullRequestApi.GitHubPullRequestApiError) =>
+      new PullRequestProviderError({
+        provider: SourceControlProviderKind.make("github"),
+        operation,
+        ...gitHubProviderFailure(error),
+        detail: error.message,
+        refusal: GitHubRequestPolicy.writeRefusal(error, refusedWith),
+        cause: error,
+      });
 
   const readChecks = (input: ProviderRepositoryRef & { readonly number: number }) =>
     cli.getPullRequestDetail(input).pipe(
@@ -734,7 +738,8 @@ export const make = Effect.gen(function* () {
           labels: input.labels,
           applied: input.applied,
         })
-        .pipe(Effect.mapError(fail("setLabels"))),
+        // Labels are taken off one request each: some may be off when another is refused.
+        .pipe(Effect.mapError(fail("setLabels", input.applied ? [410, 422] : []))),
 
     runAction: (input) =>
       cli

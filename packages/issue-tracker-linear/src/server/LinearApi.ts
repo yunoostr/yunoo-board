@@ -223,7 +223,11 @@ const fail = (
   operation: string,
   reason: IssueTrackerError["reason"],
   detail: string,
-  extra: { readonly retryAt?: number; readonly cause?: unknown } = {},
+  extra: {
+    readonly retryAt?: number;
+    readonly refusal?: string | undefined;
+    readonly cause?: unknown;
+  } = {},
 ) =>
   new IssueTrackerError({
     tracker: KIND,
@@ -231,11 +235,34 @@ const fail = (
     reason,
     detail,
     ...(extra.retryAt === undefined ? {} : { retryAt: extra.retryAt }),
+    ...(extra.refusal === undefined ? {} : { refusal: extra.refusal }),
     ...(extra.cause === undefined ? {} : { cause: extra.cause }),
   });
 
 const hasCode = (errors: ReadonlyArray<GraphQLClientError.GraphQLError>, code: string) =>
   errors.some((error) => error.extensions?.["code"] === code);
+
+/**
+ * What Linear said of an input it turned down, the one failure it documents as a mutation that was
+ * not made. An answer with data, or with any other error beside it, may have written.
+ * https://linear.app/developers/sdk-errors
+ */
+const refusalOf = (reason: GraphQLClientError.ResponseError): string | undefined => {
+  const [first] = reason.errors;
+  const wrote =
+    typeof reason.data === "object" &&
+    reason.data !== null &&
+    Object.values(reason.data).some((value) => value !== null);
+  if (
+    wrote ||
+    (reason.status ?? 200) >= 500 ||
+    !reason.errors.every((error) => error.extensions?.["type"] === "invalid input")
+  ) {
+    return undefined;
+  }
+  const said = first.extensions?.["userPresentableMessage"];
+  return (typeof said === "string" ? said.trim() : "") || first.message.trim() || undefined;
+};
 
 /** Linear's reset headers are UTC epoch milliseconds, not the seconds-from-now of `Retry-After`. */
 function resetAtFromHeader(value: string | undefined, now: number): number | undefined {
@@ -271,7 +298,9 @@ const toTrackerError = (
     return fail(operation, "unauthenticated", "Linear rejected the API key.");
   }
   if (reason._tag === "ResponseError") {
-    return fail(operation, "failed", errors[0]?.message.trim() || "Linear refused the request.");
+    return fail(operation, "failed", errors[0]?.message.trim() || "Linear refused the request.", {
+      refusal: refusalOf(reason),
+    });
   }
   return reason.status === undefined
     ? fail(operation, "failed", "Linear could not be reached.", { cause: error })

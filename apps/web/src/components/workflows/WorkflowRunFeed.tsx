@@ -64,9 +64,13 @@ import {
   workflowAnswer,
   workflowChip,
   workflowFlowFocus,
+  isWorkflowMovedOn,
+  workflowMovedOnText,
   workflowPausedBeat,
+  workflowPauseNote,
   workflowResultLines,
   workflowRunNow,
+  workflowRunShown,
   workflowRunState,
   workflowWithdrawal,
   workflowSaidStart,
@@ -75,6 +79,7 @@ import {
   workflowOneLine,
   type WorkflowBeat,
   type WorkflowFeedRow,
+  type WorkflowPauseNote,
   type WorkflowQuestionChoice,
   type WorkflowQuickSteps,
   type WorkflowRunNode,
@@ -278,10 +283,27 @@ export function WorkflowRunFeed({
   const parent = listedParent ?? parentDetail.data?.run ?? null;
   const canResume = useAtomValue(serverEnvironment.resumeWorkflowRun.permissionAtom(environmentId));
   const canCancel = useAtomValue(serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId));
-  const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, { label: "workflow resume" });
-  const cancel = useAtomCommand(serverEnvironment.cancelWorkflowRun, { label: "workflow cancel" });
+  const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, {
+    label: "workflow resume",
+    reportFailure: false,
+  });
+  const cancel = useAtomCommand(serverEnvironment.cancelWorkflowRun, {
+    label: "workflow cancel",
+    reportFailure: false,
+  });
   const [busy, setBusy] = useState(false);
-  const target = { environmentId, input: { runId: run.runId } };
+  const target = { environmentId, input: workflowRunShown(detail.data?.run ?? run) };
+  const reported = (
+    asked: "resume" | "stop",
+    title: string,
+    result: AtomCommandResult<unknown, unknown>,
+  ) => {
+    if (result._tag !== "Failure" || !isWorkflowMovedOn(squashAtomCommandFailure(result))) {
+      return reportFailure(title, result);
+    }
+    detail.refresh();
+    toastManager.add(stackedThreadToast({ type: "info", title: workflowMovedOnText(asked, m) }));
+  };
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
   const answerDrafts = {
     get: (key: string) => drafts.get(key) ?? null,
@@ -293,12 +315,14 @@ export function WorkflowRunFeed({
         return next;
       }),
   };
-  const resumeRun = async () => {
+  const resumeRun = async (isStepDone: boolean) => {
     if (busy) return;
     setBusy(true);
-    const result = await resume(target);
+    const result = await resume(
+      isStepDone ? { ...target, input: { ...target.input, isStepDone } } : target,
+    );
     setBusy(false);
-    reportFailure(gt`Could not resume the run`, result);
+    reported("resume", gt`Could not resume the run`, result);
   };
   const cancelRun = async () => {
     if (busy) return;
@@ -311,7 +335,7 @@ export function WorkflowRunFeed({
     if (!confirmed) return setBusy(false);
     const result = await cancel(target);
     setBusy(false);
-    reportFailure(gt`Could not cancel the run`, result);
+    reported("stop", gt`Could not cancel the run`, result);
   };
   const ended = run.endedAt !== null;
   const ranMs = ended
@@ -358,15 +382,18 @@ export function WorkflowRunFeed({
     (question) => !beats.some((beat) => questionOf(beat) === question),
   );
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
+  // Until the steps say whether the write may have gone through, there is nothing to decide on.
+  const isLoading = detail.data === null && detail.error === null;
   const pause = (name: string | null, attempts: number, reason: string | null) => (
     <WorkflowPauseCard
       run={run}
       name={name}
       attempts={attempts}
       reason={reason}
+      note={workflowPauseNote(pausedAt?.failure, m)}
       nowMs={nowMs}
-      disabled={busy || !canResume || run.retired}
-      onResume={() => void resumeRun()}
+      disabled={busy || !canResume || run.retired || isLoading}
+      onResume={(isStepDone) => void resumeRun(isStepDone)}
       kept={(steps ?? []).some((step) => step.status === "completed")}
     />
   );
@@ -1858,6 +1885,7 @@ function WorkflowPauseCard({
   name,
   attempts,
   reason,
+  note,
   nowMs,
   disabled,
   onResume,
@@ -1868,14 +1896,16 @@ function WorkflowPauseCard({
   readonly name: string | null;
   readonly attempts: number;
   readonly reason: string | null;
+  readonly note: WorkflowPauseNote | null;
   readonly nowMs: number;
   readonly disabled: boolean;
-  readonly onResume: () => void;
+  readonly onResume: (isStepDone: boolean) => void;
   /** Steps before it finished, and resuming keeps them. */
   readonly kept: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const choices = note?.choices ?? null;
   const resumes = run.resumesAt === null ? Number.NaN : Date.parse(run.resumesAt);
   const next = run.retired
     ? gt`cannot go on until its workflow version is registered again`
@@ -1900,12 +1930,42 @@ function WorkflowPauseCard({
           </>
         }
         action={
-          <Button size="compact" disabled={disabled} onClick={onResume}>
-            <T>Resume</T>
-          </Button>
+          choices === null ? (
+            <Button size="compact" disabled={disabled} onClick={() => onResume(false)}>
+              <T>Resume</T>
+            </Button>
+          ) : null
         }
       />
       {reason ? <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p> : null}
+      {note === null ? null : (
+        <div className="mt-3 flex flex-col gap-1 text-sm">
+          <p>{note.text}</p>
+          {note.said === null ? null : (
+            <p className="break-words whitespace-pre-wrap">{note.said}</p>
+          )}
+          {choices === null ? null : (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => onResume(true)}
+              >
+                {choices.done}
+              </Button>
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => onResume(false)}
+              >
+                {choices.again}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {kept ? (
         <p className="mt-2 text-xs text-muted-foreground">
           <T>Only the failed step runs again; what finished before it is kept.</T>

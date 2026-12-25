@@ -4743,6 +4743,37 @@
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
+  "a454b3d98932b588": "O serviço",
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " recusou esta etapa, e nada foi gravado. Ao retomar, o mesmo pedido é feito de novo."
+  ],
+  "fa179709162326ca": [["service"], " responde: “", ["reason"], "”"],
+  "911942606f91a955": "o serviço",
+  "7595b3c16551e06c": [
+    ["service"],
+    " não disse se isso foi feito, e o Yunoo não consegue verificar. Olhe em ",
+    ["at"],
+    ": se já estiver feito, continue sem refazer. Se não, refaça a etapa."
+  ],
+  "4a8907466d136f3a": "Já está feito, continuar",
+  "28f271e0c436984b": "Refazer a etapa",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " não disse se isto foi feito, e o Yunoo não consegue verificar. Olhe em ",
+    ["at"],
+    " antes de retomar: se já estiver lá, retomar fará isso uma segunda vez."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " não disse se isto foi feito. Ao retomar, a mesma alteração é feita de novo, o que não muda nada se ela já estiver lá."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " não informou se esta etapa foi concluída. Ao retomar, o Yunoo verifica primeiro, para não fazê-la duas vezes."
+  ],
+  "4eb868e7a22f2530": "A execução já tinha continuado, então não foi retomada daqui. Veja como ela está agora.",
+  "425b7fcd586082d5": "A execução já tinha continuado, então não foi interrompida. Veja como ela está agora.",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [

@@ -380,22 +380,30 @@ type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>
 
 /**
  * What an automation changes starts no automation: noted before it writes, kept once the write
- * went through, dropped if it failed. Stopped in between, the step's resumption settles it.
+ * went through, dropped if the service turned it down. While the answer is lost the note stays,
+ * for as long as an unsettled one does: the change may be there.
  */
-const ownChange = <A, E, R>(
+const ownChange = <A, E extends StepError, R>(
   writing: Writing,
   url: string,
   field: IssueField,
   values: ReadonlyArray<string>,
-  write: Effect.Effect<A, E, R>,
-) =>
-  Effect.forEach(values, (value) => writing.inbox.noteChange(url, field, value), {
+  /** `isFound` when an earlier try's change is there already, and `write` sends nothing. */
+  { isFound, write }: { readonly isFound: boolean; readonly write: Effect.Effect<A, E, R> },
+) => {
+  if (isFound) return Effect.tap(write, () => writing.inbox.foundChange(url, field, values));
+  return Effect.forEach(values, (value) => writing.inbox.noteChange(url, field, value), {
     discard: true,
   }).pipe(
     Effect.andThen(write),
-    Effect.tapError(() => writing.inbox.settleChange(url, field, values, false)),
+    Effect.tapError((error) =>
+      wasRefused(error, { whole: true })
+        ? writing.inbox.settleChange(url, field, values, false)
+        : Effect.void,
+    ),
     Effect.tap(() => writing.inbox.settleChange(url, field, values, true)),
   );
+};
 
 export const addressOf = (
   each: IssueStep | PullRequestStep,
@@ -408,6 +416,8 @@ export const addressOf = (
 /** What the service has now of what a step may have written. */
 interface Seen {
   readonly service: string | undefined;
+  /** The server whose numbers name what is seen; null when an address names it. */
+  readonly server: string | null;
   /** The account signed in now, as the service names it; null when it does not say. */
   readonly viewer: string | null;
   /** Written by the step's account with the step's text, oldest first. */
@@ -446,12 +456,13 @@ const seenOf = (
   items: ReadonlyArray<Written>,
   intent: Intent,
   writer: string | null,
-  options: Pick<Seen, "service" | "viewer"> & { readonly whole: boolean },
+  options: Pick<Seen, "service" | "server" | "viewer"> & { readonly whole: boolean },
 ): Seen => {
   const isOurs = (item: Written) =>
     writer !== null && item.author === writer && sameText(item.text, intent.body);
   return {
     service: options.service,
+    server: options.server,
     viewer: options.viewer,
     ours: items.filter(isOurs).map((item) => item.id),
     doubtful:
@@ -465,12 +476,15 @@ const seenOf = (
   };
 };
 
+const serverOf = (url: string) => (URL.canParse(url) ? new URL(url).host : url);
+
 /**
  * What came after the comment an intent noted, oldest first, and whether all of it was read. Once
  * that comment is gone, what the tracker dates from its time on: never an older twin of the text.
  */
 const seenComments = (
   read: Pick<Seen, "service" | "viewer"> & {
+    readonly url: string;
     readonly comments: ReadonlyArray<{
       readonly id: string;
       readonly createdAt: string;
@@ -505,7 +519,7 @@ const seenComments = (
     newer.map(({ author, body, id }) => ({ id, author: author?.login ?? null, text: body })),
     intent,
     writer,
-    { service, viewer, whole: reached && !partial },
+    { service, server: serverOf(read.url), viewer, whole: reached && !partial },
   );
 };
 
@@ -524,9 +538,15 @@ const issueComments = Effect.fnUntraced(function* (address: ReturnType<typeof ad
 
 const pullRequestComments = Effect.fnUntraced(function* (address: ReturnType<typeof addressOf>) {
   const forge = yield* WorkflowForge;
-  const { comments, service, truncated, viewer } = yield* forge.pullRequests.comments(address);
+  const {
+    comments,
+    service,
+    truncated,
+    url = address.url,
+    viewer,
+  } = yield* forge.pullRequests.comments(address);
   const partial = truncated === true;
-  return { service, viewer: viewer ?? null, url: address.url, comments, cut: partial, partial };
+  return { service, viewer: viewer ?? null, url, comments, cut: partial, partial };
 });
 
 /** Stands for a last comment that could not be read: nothing then tells what came after it. */
@@ -587,7 +607,8 @@ const accountOn = (issue: Issue | undefined) =>
 /**
  * Writes once. A try after the first takes back what an earlier one wrote, unless another step has
  * claimed it: two runs that write the same text each keep their own. When it cannot tell, it writes
- * nothing until the owner, who is asked to look, resumes the run.
+ * nothing until the owner, who is asked to look, resumes the run. When they said it is there
+ * already, it writes nothing and gives `isSaidDone`.
  */
 const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
   writing: Writing,
@@ -597,22 +618,23 @@ const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
 ) {
   const { inbox, runId } = writing;
   const { intent, tries, claimed, sending } = yield* inbox.attempt(runId, step);
-  if (claimed !== null) return claimed;
+  if (claimed !== null) return { item: claimed };
+  if (sending.look === "done") return { item: null, isSaidDone: true as const };
   /** What is known of the last write sent; `at` is null once it is known not to be there. */
   let last = sending;
   let checkable = true;
-  const claimOne = Effect.fnUntraced(function* (items: ReadonlyArray<string>) {
-    for (const item of items) {
-      if (yield* inbox.claim(runId, step, item)) return item;
+  const claimOne = Effect.fnUntraced(function* (seen: Pick<Seen, "ours" | "server">) {
+    for (const item of seen.ours) {
+      if (yield* inbox.claim(runId, step, item, seen.server)) return item;
     }
     return null;
   });
-  return yield* Effect.gen(function* () {
+  const item = yield* Effect.gen(function* () {
     let writer = last.writer;
     if (tries > 0 || writer === null) {
       const seen = yield* look(intent, writer);
       if (last.at !== null) {
-        const earlier = yield* claimOne(seen.ours);
+        const earlier = yield* claimOne(seen);
         if (earlier !== null) return earlier;
         if (seen.doubtful && last.look !== "allowed") {
           checkable = false;
@@ -635,12 +657,11 @@ const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
       last = before;
       return inbox.setSending(runId, step, before);
     });
-    if (written !== null && (yield* inbox.claim(runId, step, written))) return written;
+    if (written !== null && (yield* inbox.claim(runId, step, written, null))) return written;
     // Written without its address: ours is the first of the same no step has yet. The service said
     // it was written, so a read that fails now undoes nothing.
     const readBack = yield* look(intent, writer).pipe(
-      Effect.map((seen) => seen.ours),
-      Effect.orElseSucceed(() => []),
+      Effect.orElseSucceed(() => ({ ours: [], server: null })),
     );
     return (yield* claimOne(readBack)) ?? written;
   }).pipe(
@@ -649,16 +670,20 @@ const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
         if (last.at === null) return yield* error;
         checkable = checkable && last.writer !== null && last.look === null;
         if (!checkable) yield* inbox.setSending(runId, step, { ...last, look: "asked" });
-        return yield* unsureWrite(error, { checkable });
+        return yield* unsureWrite(error, {
+          checkable,
+          skippable: intent.kind !== "issueCreate",
+        });
       }),
     ),
   );
+  return { item };
 });
 
 /**
  * Makes a change that is the same made twice, such as a state or a merge. A try after one that
  * heard no answer first looks whether it `isMade`, null when reading does not show it; `change` is
- * given how to send its write, which does nothing then. A failure says so while it may be made.
+ * given how to send its write, which does nothing then, and whether that is so.
  */
 const changeOnce = Effect.fnUntraced(function* <E extends StepError, A, R>(
   writing: Writing,
@@ -669,6 +694,7 @@ const changeOnce = Effect.fnUntraced(function* <E extends StepError, A, R>(
     send: <F extends StepError, S>(
       write: Effect.Effect<void, F, S>,
     ) => Effect.Effect<void, F | AutomationStorageError, S>,
+    isFound: boolean,
   ) => Effect.Effect<A, E | AutomationStorageError, R>,
 ) {
   const { automationId, inbox, runId } = writing;
@@ -690,16 +716,18 @@ const changeOnce = Effect.fnUntraced(function* <E extends StepError, A, R>(
     if (last.at !== null && made === false) {
       yield* putBack({ at: null, writer: null, look: null });
     }
-    return yield* change((write) =>
-      made === true
-        ? Effect.void
-        : Effect.gen(function* () {
-            const before = last;
-            last = yield* inbox.sent(runId, step);
-            yield* Effect.tapError(write, (error) =>
-              wasRefused(error, { whole: true }) ? putBack(before) : Effect.void,
-            );
-          }),
+    return yield* change(
+      (write) =>
+        made === true
+          ? Effect.void
+          : Effect.gen(function* () {
+              const before = last;
+              last = yield* inbox.sent(runId, step);
+              yield* Effect.tapError(write, (error) =>
+                wasRefused(error, { whole: true }) ? putBack(before) : Effect.void,
+              );
+            }),
+      made === true,
     );
   }).pipe(
     Effect.mapError((error) =>
@@ -742,9 +770,16 @@ const lookAmong = <E, R>(read: Effect.Effect<Parameters<typeof seenComments>[0],
 };
 
 /** What a step that commented gives: with the comment's own address, where the tracker says it. */
-const commentedAt = (posted: string | null, addresses: ReadonlyMap<string, string | null>) => {
-  const url = posted === null ? null : (addresses.get(posted) ?? null);
-  return { commented: true, ...(url === null ? {} : { url }) };
+const commentedAt = (
+  { item, isSaidDone }: { readonly item: string | null; readonly isSaidDone?: true },
+  addresses: ReadonlyMap<string, string | null>,
+) => {
+  const url = item === null ? null : (addresses.get(item) ?? null);
+  return {
+    commented: true,
+    ...(url === null ? {} : { url }),
+    ...(isSaidDone === true ? { isSaidDone } : {}),
+  };
 };
 
 const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writing) {
@@ -773,7 +808,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         each.id,
         address.url,
         isMade,
-        Effect.fnUntraced(function* (send) {
+        Effect.fnUntraced(function* (send, isFound) {
           const detail = yield* forge.issues.read(address);
           const target = detail.states.find((known) => known.name === state);
           if (target === undefined) {
@@ -793,7 +828,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
             detail.url,
             "state",
             [...new Set(names.map((each) => changeValue("state", target, each, detail.tracker)))],
-            send(forge.issues.setState(address, state)),
+            { isFound, write: send(forge.issues.setState(address, state)) },
           );
         }),
       );
@@ -833,7 +868,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         each.id,
         address.url,
         isMade,
-        Effect.fnUntraced(function* (send) {
+        Effect.fnUntraced(function* (send, isFound) {
           const detail = yield* forge.issues.read(address);
           const carried = keysOf(
             detail.labels.map((label) => label.name),
@@ -845,7 +880,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
             detail.url,
             "label",
             [...keysOf(labels, detail.tracker)].filter((label) => !carried.has(label)),
-            send(forge.issues.update(address, { labels })),
+            { isFound, write: send(forge.issues.update(address, { labels })) },
           );
         }),
       );
@@ -858,14 +893,11 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       const isMade = Effect.map(forge.issues.read(address), (detail) =>
         sameSet(new Set(detail.assignees.map(({ login }) => key(login))), new Set([key(assignee)])),
       );
-      yield* changeOnce(writing, each.id, address.url, isMade, (send) =>
-        ownChange(
-          writing,
-          address.url,
-          "assignee",
-          [key(assignee)],
-          send(forge.issues.update(address, { assignees: [assignee] })),
-        ),
+      yield* changeOnce(writing, each.id, address.url, isMade, (send, isFound) =>
+        ownChange(writing, address.url, "assignee", [key(assignee)], {
+          isFound,
+          write: send(forge.issues.update(address, { assignees: [assignee] })),
+        }),
       );
       return { assignee };
     }
@@ -914,12 +946,13 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         }
         return seenOf(titled, intent, writer, {
           service: listed[0]?.tracker,
+          server: null,
           viewer: viewer === undefined ? yield* accountOn(listed[0]) : viewer,
           whole: whole && (intent.after === null || at >= 0 || afterAt !== null),
         });
       });
       // What a run creates is claimed by its step, and starts no automation.
-      const url = yield* writeOnce(writing, each.id, look, (intent) =>
+      const { item: url } = yield* writeOnce(writing, each.id, look, (intent) =>
         Effect.map(
           forge.issues.create({
             project,
@@ -1583,9 +1616,9 @@ export const automationDefinition = (input: {
           ),
         );
     },
-    onResume: (runId) =>
+    onResume: (runId, options) =>
       inbox
-        .runGoesOn(runId)
+        .runGoesOn(runId, options)
         .pipe(
           Effect.catch((error) =>
             Effect.logWarning("A resumed run's message was not put away", error),

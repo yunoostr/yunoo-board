@@ -443,6 +443,37 @@
   "3f4c4394275ba960": ["Waiting for ", ["step"]],
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
+  "a454b3d98932b588": "The service",
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " refused this step, and nothing was written. Resuming asks for the same thing again."
+  ],
+  "fa179709162326ca": [["service"], " says: “", ["reason"], "”"],
+  "911942606f91a955": "the service",
+  "7595b3c16551e06c": [
+    ["service"],
+    " did not say whether this was done, and Yunoo cannot check it. Look in ",
+    ["at"],
+    ": if it is already done, go on without doing it again. If not, do the step again."
+  ],
+  "4a8907466d136f3a": "It is already done, go on",
+  "28f271e0c436984b": "Do the step again",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " did not say whether this went through, and Yunoo cannot check it. Look in ",
+    ["at"],
+    " before you resume: if it is already there, resuming does it a second time."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " did not say whether this went through. When the run resumes, the same change is made again, which does nothing if it is already there."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
+  ],
+  "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
+  "425b7fcd586082d5": "The run had already moved on, so it was not stopped. This is where it is now.",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [
@@ -9637,6 +9668,7 @@
   "72a60e13f5c8ce59": "Show older ones",
   "5d6dcaba35aea90b": "Each time it started",
   "ad12bb645ac898c8": "Nothing to write: its text was empty",
+  "0b3aa9010662430d": ["Comment on ", ["item"], " marked as already posted"],
   "8d5bf9548766c607": [["name"], " has finished"],
   "b5152cef75404bae": "A step could not finish",
   "217e3cf1f7980d49": [["name"], " is waiting for your answer about ", ["item"]],
@@ -9649,7 +9681,6 @@
   "f188695fee2dba31": "Open the thread",
   "fb087026edfdd841": "Open the inbox",
   "7b0aa21dde485b57": "Open",
-  "a454b3d98932b588": "The service",
   "7b51f31cae89afa3": ["Stop this run here? ", ["lost"], " A stopped run cannot be resumed."],
   "c1baf750607109fa": "Stop here",
   "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
@@ -9675,7 +9706,6 @@
   "5462c0f5d9ebe8ac": "ready to resume",
   "a109a66fc8f40ba0": "This run has stopped before the end.",
   "1ebf9c09bfdb2e61": ["It tries again by itself ", ["when"], "."],
-  "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
   "92c6a06c0a215c51": "The run had already ended: there was nothing left to stop.",
   "423d85d939871060": ["Resumed at “", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Resumed at “", ["step"], "”. The steps before it were not done again."],
@@ -9708,6 +9738,7 @@
   "a3beb22cb87cecca": "The run was stopped during this step",
   "f0109e2aa7ef87f9": ["Started ", ["when"]],
   "3201bbb50ecc01f8": ["Started the run ", ["when"]],
+  "ba78347364095189": ["Marked as already done ", ["when"]],
   "f3f829fca9b78db4": ["Done ", ["when"]],
   "d01855eb7e6dd326": "What the run did here",
   "f636cd45757698e4": [["service"], " is reconnected"],
@@ -9747,20 +9778,6 @@
         "other": ["The ", ["count"], " steps before it worked."]
       }
     ]
-  ],
-  "2c905cba567b41a7": [
-    ["service"],
-    " did not say whether this went through. When the run resumes, the same priority is set again, which changes nothing if it is already there."
-  ],
-  "b6f5fd4de01f1dcf": [
-    ["service"],
-    " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
-  ],
-  "68227ce64c9bb67a": [
-    ["service"],
-    " did not say whether this went through, and Yunoo cannot check it. Look in ",
-    ["service"],
-    " before you resume: if it is already there, resuming does it a second time."
   ],
   "cdc79f89cc7f2c36": "Technical details",
   "cb923db587a27ee4": "What started it",
@@ -9986,7 +10003,6 @@
   "37fb316d49c6654e": "Keep a call as the example, in the settings of what starts it: what it brings shows here.",
   "b64a8d1aec2d1534": "Examples taken from the last time.",
   "cfd7e6c7936126ba": "Insert an info",
-  "911942606f91a955": "the service",
   "c4ffc10db2241eb9": [["service"], " to reconnect"],
   "f5b664189cf5860b": ["the tool for ", ["service"], " is not installed"],
   "74f065be0e5153c2": [["service"], " is not answering"],
@@ -10000,6 +10016,7 @@
   "73656ccc30e12da8": ["“", ["text"], "” is not a number"],
   "027c6bb9809e0a84": "merge not approved",
   "be21580d435dfaba": "new commits since the approval",
+  "af5d13ca738809c4": [["service"], " refused the step"],
   "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
   "b162f6aadb93cc58": "a step could not finish",
@@ -10050,6 +10067,16 @@
       {
         "one": "workflow run",
         "other": [["count"], " workflows run"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "comment marked as already posted",
+        "other": [["count"], " comments marked as already posted"]
       }
     ]
   ],
