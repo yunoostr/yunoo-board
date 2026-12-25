@@ -3539,6 +3539,80 @@ describe("a source one read did not find, there again at once", () => {
   );
 });
 
+describe("a source down while the engine is stopped", () => {
+  it.effect.each([
+    { first: "the source", stop: "stopped" },
+    { first: "the source", stop: "unregistered" },
+    { first: "the engine", stop: "stopped" },
+    { first: "the engine", stop: "unregistered" },
+  ] as const)("starts each item once, $first back first ($stop)", ({ first, stop }) =>
+    Effect.gen(function* () {
+      const { started, failing, tracker, layer } = yield* setup();
+      const pullRequest = (number: number, repository: string, createdAt: string) =>
+        tracker.pullRequests.push(pullRequestOf({ number, repository, createdAt }));
+      const names = () => started.map(({ key }) => /acme\/(.+)$/.exec(key)?.[1]);
+      const back = {
+        "the source": () => tracker.muted.clear(),
+        "the engine": () => (failing[stop] = false),
+      };
+      tracker.repositories.push("acme/api");
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith({ type: "pullRequestOpened", project: "project-1" });
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.muted.add("acme/api");
+        failing[stop] = true;
+        pullRequest(1, "acme/web", "2026-12-23T09:02:00.000Z");
+        pullRequest(2, "acme/api", "2026-12-23T09:03:00.000Z");
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 5);
+        assert.deepStrictEqual(names(), []);
+      }).pipe(Effect.provide(layer));
+      // Built anew: a server that restarts, twice.
+      yield* Effect.gen(function* () {
+        back[first]();
+        yield* sweepFor("2026-12-23T09:20:00.000Z", 5);
+        assert.deepStrictEqual(names(), first === "the engine" ? ["web/pull/1"] : []);
+      }).pipe(Effect.provide(layer));
+      yield* Effect.gen(function* () {
+        back["the source"]();
+        back["the engine"]();
+        yield* sweepFor("2026-12-23T09:40:00.000Z", 5);
+        assert.deepStrictEqual(names(), ["web/pull/1", "api/pull/2"]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("starts once what it kept while paused, with what the source held", () =>
+    Effect.gen(function* () {
+      const { started, failing, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        const { id, listed, issuesAt } = yield* pausedBot(tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 3);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        tracker.muted.add("github");
+        failing.unregistered = true;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        tracker.issues.push(
+          issueOf({ key: "50", createdAt: "2026-12-23T09:06:00.000Z", tracker: "github" }),
+        );
+        yield* sweepFor("2026-12-23T09:07:00.000Z", 90);
+        assert.strictEqual((yield* listed)?.heldStarts, 3);
+        tracker.muted.clear();
+        yield* sweepFor("2026-12-23T10:40:00.000Z", 2);
+        assert.deepStrictEqual(startedOn(started), []);
+      }).pipe(Effect.provide(layer));
+      yield* Effect.gen(function* () {
+        failing.unregistered = false;
+        yield* sweepFor("2026-12-23T10:45:00.000Z", 5);
+        assert.deepStrictEqual(startedOn(started), [0, 1, 2, 50]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+});
+
 describe("a service that comes and goes", () => {
   it.effect.each(["one of two", "the only one"])("keeps two lines in the history (%s)", (which) =>
     Effect.gen(function* () {
