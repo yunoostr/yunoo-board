@@ -5,6 +5,7 @@ import {
   AutomationInboxBot,
   AutomationInboxIssue,
   AutomationMergePin,
+  AutomationQuestionPart,
   type AutomationInboxList,
   AutomationStorageError,
   AutomationTryItem,
@@ -24,6 +25,7 @@ import * as Stream from "effect/Stream";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 import { AUTOMATION_PREFIX } from "./Automations.ts";
+import { askedOf, maskedParts } from "./askedQuestion.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
 
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
@@ -46,6 +48,8 @@ export type InboxEntry =
   | {
       readonly kind: "approval";
       readonly question: string;
+      /** `question` in the parts it is made of. */
+      readonly parts?: ReadonlyArray<AutomationQuestionPart>;
       readonly approveLabel: string;
       readonly refuseLabel: string;
       readonly deadline: string | null;
@@ -406,6 +410,7 @@ const Entry = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("approval"),
     question: Schema.String,
+    parts: Schema.optionalKey(Schema.Array(AutomationQuestionPart)),
     approveLabel: Schema.String,
     refuseLabel: Schema.String,
     deadline: Schema.NullOr(Schema.String),
@@ -472,9 +477,13 @@ const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 const maskedEntry = (mask: KnownSecrets.Mask, entry: typeof Entry.Type): typeof Entry.Type => {
   switch (entry.kind) {
     case "message":
-    case "approval":
     case "failure":
       return mask.json(entry);
+    case "approval":
+      return {
+        ...mask.json(entry),
+        ...(entry.parts === undefined ? {} : { parts: maskedParts(mask.text, entry.parts) }),
+      };
     case "runFailed":
       return {
         ...entry,
@@ -519,6 +528,9 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
             ...base,
             kind: "approval",
             question: row.body.question,
+            ...(row.body.parts === undefined
+              ? {}
+              : { asked: askedOf(row.body.parts, row.automationName) }),
             approveLabel: row.body.approveLabel,
             refuseLabel: row.body.refuseLabel,
             deadline: row.body.deadline,

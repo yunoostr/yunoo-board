@@ -1530,6 +1530,38 @@ const duplicates = (steps: AutomationGraph["steps"], links: AutomationGraph["lin
 });
 const twinOf = [{ ref: { step: "study", path: ["answers", "twin"] } }];
 
+it.effect("an approval says which words of its question are the owner's", () =>
+  Effect.gen(function* () {
+    const said = "Is it safe to merge?\nIt touches one file.";
+    const { steps, ...rest } = duplicates([], []);
+    const graph = {
+      ...rest,
+      steps: steps.map((each) =>
+        each.id === "ok"
+          ? {
+              id: "ok",
+              title: "",
+              type: "approval" as const,
+              question: [
+                { ref: { step: "study", path: ["answers", "say"] } },
+                { text: "\n\nClose " },
+                ...twinOf,
+                { text: "?" },
+              ],
+            }
+          : each,
+      ),
+    };
+    const asked = yield* askedBy(graph, fakeTracker(), { twin: "VEL-55", say: said });
+    assert.deepStrictEqual(asked.asked, {
+      title: "Close VEL-55?",
+      body: [{ text: said, from: "bot" }],
+    });
+    // Whole, for an app that reads only this.
+    assert.strictEqual(asked.question, `${said}\n\nClose VEL-55?`);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("an approval names the bot before it and the issues it changes", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();

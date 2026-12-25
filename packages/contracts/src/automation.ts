@@ -1580,10 +1580,33 @@ export const AutomationInboxBot = Schema.Struct({
 });
 export type AutomationInboxBot = typeof AutomationInboxBot.Type;
 
+/** A piece of an approval's question. */
+export const AutomationQuestionPart = Schema.Struct({
+  text: Schema.String,
+  /**
+   * Who wrote it when the owner did not: `bot`, `issue`, `pullRequest` or `other`. Read as text: a
+   * newer server may add one.
+   */
+  from: Schema.optionalKey(Schema.String),
+});
+export type AutomationQuestionPart = typeof AutomationQuestionPart.Type;
+
+/** An approval's question with its title set apart, so no client guesses who wrote a line. */
+export const AutomationAsked = Schema.Struct({
+  title: Schema.String,
+  /** Who wrote the title, when no line has words of the owner's. */
+  titleFrom: Schema.optionalKey(Schema.String),
+  /** The rest of it; the whole question when the title shows only a part of its line. */
+  body: Schema.Array(AutomationQuestionPart),
+});
+export type AutomationAsked = typeof AutomationAsked.Type;
+
 export const AutomationInboxApproval = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("approval"),
   question: Schema.String,
+  /** `question` in parts; absent on one asked before the server kept them. */
+  asked: Schema.optionalKey(AutomationAsked),
   approveLabel: Schema.String,
   refuseLabel: Schema.String,
   /** When no answer counts as `onTimeout`; null for no limit. */

@@ -14728,6 +14728,14 @@
   "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
   "36fd2ec6ad168a2c": "Odpowiedź nie nadeszła na czas. Automatyzacja działała dalej bez niej.",
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "d51b02cd94876e40": "Ten tytuł napisał bot",
+  "502fd68ed19de45f": "Napisane przez bota",
+  "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",
+  "b20da05fdf0522ff": "Ze zgłoszenia",
+  "581cfe30d122d904": "Ten tytuł pochodzi z pull requesta",
+  "4859b4656cbf3213": "Z pull requesta",
+  "118b34e96220c259": "Ten tytuł pochodzi z tego, co odczytała automatyzacja",
+  "136072c9b5d5ee97": "Z tego, co odczytała automatyzacja",
   "259f6eddb55cd0c9": [
     [
       "count",

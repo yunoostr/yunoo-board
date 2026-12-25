@@ -42,6 +42,7 @@ import {
 import { agent, ask } from "../workflows/workflowAgent.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { type Issue, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
+import { partsOf } from "./askedQuestion.ts";
 import {
   type AutomationInbox,
   changeValue,
@@ -1353,6 +1354,7 @@ export const automationDefinition = (input: {
                 entry: {
                   kind: "approval",
                   question,
+                  parts: partsOf(graph, each.question ?? [], (part) => resolve([part], results)),
                   approveLabel: each.approveLabel ?? "",
                   refuseLabel: each.refuseLabel ?? "",
                   deadline,

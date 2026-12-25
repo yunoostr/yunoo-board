@@ -13684,6 +13684,14 @@
   "60a8125f4f35579a": ["Você escolheu “", ["choice"], "”. A automação seguiu o outro caminho."],
   "36fd2ec6ad168a2c": "Nenhuma resposta chegou a tempo. A automação continuou sem ela.",
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
+  "d51b02cd94876e40": "Este título foi escrito por um bot",
+  "502fd68ed19de45f": "Escrito por um bot",
+  "21c538ce28683a88": "Este título vem da issue",
+  "b20da05fdf0522ff": "Da issue",
+  "581cfe30d122d904": "Este título vem do pull request",
+  "4859b4656cbf3213": "Do pull request",
+  "118b34e96220c259": "Este título vem do que a automação leu",
+  "136072c9b5d5ee97": "Do que a automação leu",
   "259f6eddb55cd0c9": [
     [
       "count",
