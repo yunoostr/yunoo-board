@@ -117,8 +117,9 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
     history: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:history",
       tag: WS_METHODS.automationsHistory,
-      // A start that did not happen is no run: the interval brings those.
+      // A start that did not happen is no run: the interval brings those, and opening it again does.
       refreshIntervalMs: 30_000,
+      staleTimeMs: 0,
       refreshTrigger: ({ environmentId, input }) => {
         const live = workflowsLive({ environmentId, input: {} });
         return Atom.make((get) =>

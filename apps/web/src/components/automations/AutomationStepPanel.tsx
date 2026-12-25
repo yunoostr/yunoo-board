@@ -51,6 +51,7 @@ import {
   type StepBots,
   useAnswerText,
 } from "./AutomationBotStep";
+import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
 import { mapValues, runsBefore } from "./automationCanvas.logic";
 import {
   Choice,
@@ -337,6 +338,7 @@ function TimeZoneField(props: {
 }
 
 function TriggerFields(props: {
+  readonly called: CalledAutomation;
   readonly environmentId: EnvironmentId;
   readonly services?: Services;
   readonly trigger: AutomationTrigger | null;
@@ -359,12 +361,14 @@ function TriggerFields(props: {
     ["issueOpened", gt`A new issue`],
     ["issueChanged", gt`An issue changes`],
     ["pullRequestOpened", gt`A new pull request`],
+    ["webhook", gt`When a service calls it`],
   ] as const;
   const fresh = (type: (typeof kinds)[number][0]): AutomationTrigger => {
     const project = trigger !== null && "project" in trigger ? trigger.project : undefined;
     const at = project === undefined || typeof project !== "string" ? {} : { project };
     switch (type) {
       case "manual":
+      case "webhook":
         return { type };
       case "time":
         return { type, time: "09:00", weekdays: [1], timeZone: zone };
@@ -382,9 +386,7 @@ function TriggerFields(props: {
     <div className="flex flex-col gap-4">
       <Choice
         label={gt`What starts it`}
-        value={
-          trigger?.type === "unsupported" || trigger?.type === "webhook" ? undefined : trigger?.type
-        }
+        value={trigger?.type === "unsupported" ? undefined : trigger?.type}
         options={kinds}
         onChange={(type) => props.onChange(fresh(type))}
       />
@@ -483,6 +485,14 @@ function TriggerFields(props: {
           value={trigger.labels ?? []}
           options={triggerNames?.labels}
           onChange={(labels) => props.onChange({ ...trigger, labels })}
+        />
+      ) : null}
+      {trigger?.type === "webhook" ? (
+        <CallTriggerFields
+          environmentId={props.environmentId}
+          called={props.called}
+          trigger={trigger}
+          onChange={props.onChange}
         />
       ) : null}
     </div>
@@ -1077,6 +1087,10 @@ export function useProblemText() {
         return problem.detail === "to"
           ? gt`This state does not exist in the project's tracker.`
           : gt`Yunoo cannot watch this project's service for this yet.`;
+      case "missingKey":
+        return gt`Checking the signature of calls needs the secret key of your service.`;
+      case "blockedByPolicy":
+        return gt`Your organization does not allow a service to start an automation.`;
       case "unsupported":
         return gt`It needs a newer version of Yunoo.`;
       default:
@@ -1098,11 +1112,13 @@ const UNDER_A_FIELD: ReadonlySet<string> = new Set([
   "badAnswer",
   "unknownBot",
   "notBotProject",
+  "missingKey",
 ]);
 
 /** The settings of the trigger or of one step, in one column. */
 export function AutomationStepPanel(props: {
   readonly environmentId: EnvironmentId;
+  readonly called: CalledAutomation;
   readonly bots: StepBots;
   /** What the open bot's step did on the newest run; null for another step, or before one. */
   readonly run: BotStepRun | null;
@@ -1176,8 +1192,8 @@ export function AutomationStepPanel(props: {
   // What each earlier step gives, with what it was on the last run: never logged, only shown.
   const groups = before.flatMap((id): ReadonlyArray<InfoGroup> => {
     const found = lookOfStep(id);
-    const paths = found === null ? [] : infoPaths(found.of);
-    if (found === null || paths.length === 0) return [];
+    const paths = found === null ? [] : infoPaths(found.of, props.examples?.[id]);
+    if (found === null || (paths.length === 0 && found.of?.type !== "webhook")) return [];
     return [
       {
         step: id,
@@ -1217,7 +1233,7 @@ export function AutomationStepPanel(props: {
   return (
     <aside
       aria-label={gt`Settings of the step`}
-      className="flex w-[400px] shrink-0 flex-col border-l bg-background"
+      className="relative flex w-[400px] shrink-0 flex-col border-l bg-background"
     >
       <header className="flex items-start justify-between gap-2 border-b px-5 py-4">
         {step?.type !== "bot" ? null : bot === undefined ? (
@@ -1283,6 +1299,7 @@ export function AutomationStepPanel(props: {
                   >
                     {step === null ? (
                       <TriggerFields
+                        called={props.called}
                         environmentId={props.environmentId}
                         services={props.services}
                         trigger={props.graph.trigger}

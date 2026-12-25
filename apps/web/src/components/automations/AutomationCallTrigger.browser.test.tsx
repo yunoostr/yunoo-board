@@ -1,0 +1,495 @@
+import {
+  type Automation,
+  type AutomationCallWait,
+  type AutomationGraph,
+  AutomationGraphError,
+  AutomationId,
+  type AutomationListResult,
+  type EnvironmentId,
+} from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import type * as Schema from "effect/Schema";
+import { AsyncResult } from "effect/reactivity";
+import { useState } from "react";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { render } from "../../../test/render";
+import {
+  completeConfirmDialogClose,
+  readConfirmDialogState,
+  respondToConfirmDialog,
+  subscribeConfirmDialogHost,
+} from "../../confirmDialog";
+
+const CALLED: AutomationGraph = {
+  trigger: { type: "webhook" },
+  steps: [{ id: "tell", title: "", type: "notify", message: [{ text: "Paid" }] }],
+  links: [{ from: "trigger", to: "tell" }],
+};
+
+const server = vi.hoisted(() => ({
+  graph: null as AutomationGraph | null,
+  published: null as AutomationGraph | null,
+  enabled: false,
+  heldStarts: 0,
+  mayWrite: true,
+  tokens: 1,
+  /** How the next change of address goes wrong: before it is made, or once it is. */
+  changeLost: null as "before" | "after" | null,
+  readsFail: false,
+  hooksRead: 0,
+  key: null as string | null,
+  /** What waiting for a call says; null before the server answers. */
+  wait: null as AutomationCallWait | null,
+  waits: 0,
+  waitFails: false,
+  example: null as Schema.Json,
+  kept: [] as Array<string>,
+  copied: [] as Array<string>,
+  version: 0,
+  listeners: new Set<() => void>(),
+  set(change: () => void) {
+    change();
+    this.version += 1;
+    for (const listener of this.listeners) listener();
+  },
+}));
+
+const automation = (): Automation => ({
+  id: AutomationId.make("a1"),
+  name: "Paiement échoué",
+  enabled: server.enabled,
+  publishedVersion: server.published === null ? null : 1,
+  createdAt: "2026-12-20T09:00:00.000Z",
+  updatedAt: "2026-12-20T09:00:00.000Z",
+  draft: {
+    graph: server.graph ?? CALLED,
+    revision: 1,
+    updatedAt: "2026-12-20T09:00:00.000Z",
+    problems: [],
+  },
+  published: server.published,
+  services: {},
+});
+const hook = () => ({
+  path: `/api/hooks/auto-a1/not-a-real-address-${server.tokens}`,
+  hasKey: server.key !== null,
+});
+
+vi.mock(import("~/state/environments"), async (original) => ({
+  ...(await original()),
+  useConnectedEnvironmentIds: () => ["mac" as EnvironmentId],
+  useEnvironmentHttpBaseUrl: () => "https://home.example/",
+}));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScopeDenied: () => !server.mayWrite,
+}));
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  useBotsOf: (environmentId) => ({ environmentId, bots: [], loaded: true }),
+  useBotLayouts: () => [],
+}));
+vi.mock(import("~/hooks/useCopyToClipboard"), async (original) => ({
+  ...(await original()),
+  useCopyToClipboard: () => ({
+    copyToClipboard: (value: string) => void server.copied.push(value),
+    copyPngToClipboard: () => {},
+    isCopied: false,
+  }),
+}));
+
+vi.mock(import("~/state/query"), async (original) => {
+  const real = await original();
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    server.listeners.add(listener);
+    return () => server.listeners.delete(listener);
+  };
+  const answer = (data: object | null, refresh = () => server.set(() => {})) => ({
+    data: data as never,
+    dataUpdatedAt: 0,
+    error: null,
+    failure: null,
+    isPending: false,
+    isSuccess: data !== null,
+    refresh,
+  });
+  /** What the server says at this `version` of it; null for a query it does not stand in for. */
+  const answerTo = (label: string, _version: number) => {
+    if (label.includes("automations:wait-for-call")) {
+      const refresh = () =>
+        server.set(() => {
+          server.waits += 1;
+          server.waitFails = false;
+          server.wait = { kind: "waiting", until: "2026-12-24T15:44:00.000Z" };
+        });
+      return { ...answer(server.wait, refresh), error: server.waitFails ? "closed" : null };
+    }
+    if (label.includes("automations:examples")) {
+      return answer({ results: server.example === null ? {} : { trigger: server.example } });
+    }
+    if (label.includes("automations:list")) {
+      return answer({
+        automations: [{ ...automation(), problems: [], heldStarts: server.heldStarts }],
+        services: {},
+      } as object as AutomationListResult);
+    }
+    return null;
+  };
+  const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
+    const version = useSyncExternalStore(subscribe, () => server.version);
+    const answered = answerTo(String(atom?.label?.[0] ?? ""), version);
+    const view = real.useEnvironmentQuery(answered === null ? atom : null, resolve);
+    return answered ?? view;
+  };
+  return { ...real, useEnvironmentQuery };
+});
+
+vi.mock("~/state/use-atom-command", () => {
+  const run =
+    (label: string) =>
+    async (call: {
+      readonly input: {
+        readonly graph?: AutomationGraph;
+        readonly key?: string | null;
+        readonly callId?: string;
+      };
+    }) => {
+      const { input } = call;
+      switch (label.split(":").at(-1)) {
+        case "read":
+          return AsyncResult.success(automation());
+        case "update-draft":
+          server.graph = input.graph ?? server.graph;
+          return AsyncResult.success(automation());
+        case "hook":
+          server.hooksRead += 1;
+          if (server.readsFail) return AsyncResult.failure(Cause.die("closed"));
+          return AsyncResult.success(hook());
+        case "rotate-hook":
+          if (server.changeLost !== "before") server.tokens += 1;
+          if (server.changeLost !== null) return AsyncResult.failure(Cause.die("closed"));
+          return AsyncResult.success(hook());
+        case "set-hook-key":
+          server.key = input.key ?? null;
+          return AsyncResult.success(hook());
+        case "keep-example":
+          server.kept.push(input.callId ?? "");
+          if (server.wait?.kind === "received") server.example = server.wait.call;
+          return AsyncResult.success(undefined);
+        case "publish":
+          if (
+            server.graph?.trigger?.type === "webhook" &&
+            server.graph.trigger.verifySignature === true &&
+            server.key === null
+          ) {
+            return AsyncResult.failure(
+              Cause.fail(
+                new AutomationGraphError({
+                  problems: [{ code: "missingKey", step: "trigger", detail: "key", message: "" }],
+                }),
+              ),
+            );
+          }
+          server.published = server.graph;
+          return AsyncResult.success(automation());
+        case "set-enabled":
+          server.enabled = true;
+          return AsyncResult.success(automation());
+        default:
+          throw new Error(label);
+      }
+    };
+  return { useAtomCommand: ({ label }: { readonly label: string }) => run(label) };
+});
+
+import { AutomationEditor } from "./AutomationEditor";
+
+const freshServer = (graph: AutomationGraph = CALLED) =>
+  Object.assign(server, {
+    graph,
+    published: null,
+    enabled: false,
+    heldStarts: 0,
+    mayWrite: true,
+    tokens: 1,
+    changeLost: null,
+    readsFail: false,
+    hooksRead: 0,
+    key: null,
+    wait: null,
+    waits: 0,
+    waitFails: false,
+    example: null,
+    kept: [],
+    copied: [],
+  });
+function RoutedEditor() {
+  const [showHistory, setShowHistory] = useState(false);
+  return (
+    <AutomationEditor
+      environmentId={"mac" as EnvironmentId}
+      automationId="a1"
+      showHistory={showHistory}
+      onHistory={setShowHistory}
+    />
+  );
+}
+const editor = <RoutedEditor />;
+const openTrigger = () =>
+  userEvent.click(page.getByRole("button", { name: /^When a service calls it/ }));
+const received = (
+  over: Partial<Extract<AutomationCallWait, { readonly kind: "received" }>> = {},
+): AutomationCallWait => ({
+  kind: "received",
+  call: {
+    receivedAt: "2026-12-24T15:42:00.000Z",
+    method: "POST",
+    query: {},
+    headers: {},
+    body: { amount: "129 €", customer: { name: "Léa Martin" } },
+  },
+  signature: "notChecked",
+  outcome: "shown",
+  callId: "c1",
+  ...over,
+});
+
+it("gives the address to copy, and never writes it whole on the page", async () => {
+  freshServer({ trigger: null, steps: [], links: [] });
+  await using screen = await render(editor);
+  await userEvent.click(screen.getByRole("combobox", { name: "What starts it" }));
+  await userEvent.click(page.getByRole("option", { name: "When a service calls it" }));
+  await expect.element(screen.getByText("https://home.example/…ss-1")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  expect(server.copied).toEqual(["https://home.example/api/hooks/auto-a1/not-a-real-address-1"]);
+  expect(document.documentElement.outerHTML).not.toContain("not-a-real-address");
+});
+
+it("a call kept as the example fills the list of infos to insert", async () => {
+  freshServer();
+  await using screen = await render(editor);
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Insert an info" }));
+  await expect.element(page.getByText(/^Keep a call as the example/)).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  await expect.element(screen.getByText(/^Waiting for a call/)).toBeVisible();
+  server.set(() => (server.wait = received()));
+  await expect.element(screen.getByText(/^Call received at/)).toBeVisible();
+  await expect.element(screen.getByText("Léa Martin")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Keep as the example" }));
+  await expect.element(screen.getByText(/^Kept as the example/)).toBeVisible();
+  expect(server.kept).toEqual(["c1"]);
+
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Insert an info" }));
+  await userEvent.click(page.getByRole("button", { name: /^Customer › Name/ }));
+  const ref = { step: "trigger", path: ["body", "customer", "name"] };
+  await vi.waitFor(() =>
+    expect(JSON.stringify(server.graph?.steps[0])).toContain(JSON.stringify({ ref })),
+  );
+});
+
+it.each([
+  ["on", { published: CALLED, enabled: true }, /The automation is on, so the call starts it too/],
+  ["paused", { published: CALLED, enabled: false }, /shows here, and starts nothing/],
+  ["never turned on", {}, /shows here, and starts nothing/],
+  [
+    "on with another start",
+    { published: { ...CALLED, trigger: { type: "manual" as const } }, enabled: true },
+    /shows here, and starts nothing/,
+  ],
+  [
+    "paused for starting too often",
+    { published: CALLED, enabled: false, heldStarts: 3 },
+    /paused, so the call waits with the others/,
+  ],
+])("says before a try what a call does: %s", async (_, state, said) => {
+  freshServer();
+  Object.assign(server, state);
+  await using screen = await render(editor);
+  await openTrigger();
+  await expect.element(screen.getByText(said)).toBeVisible();
+});
+
+it("a call signed wrong is refused, and cannot be kept", async () => {
+  freshServer();
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  const { callId: _, ...call } = received({ signature: "invalid", outcome: "refused" }) as Extract<
+    AutomationCallWait,
+    { readonly kind: "received" }
+  >;
+  server.set(() => (server.wait = call));
+  await expect.element(screen.getByText("Wrong signature")).toBeVisible();
+  await expect.element(screen.getByText(/^Refused: its signature/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Keep as the example" }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByText(/^This call is too big/)).not.toBeInTheDocument();
+});
+
+it("says that no call came or that it no longer listens, and waits again", async () => {
+  freshServer();
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  server.set(() => (server.wait = { kind: "ended" }));
+  await expect.element(screen.getByText(/^No call came in two minutes/)).toBeVisible();
+  server.set(() => (server.waitFails = true));
+  await expect.element(screen.getByText(/^Yunoo no longer listens/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Wait for another call" }));
+  expect(server.waits).toBe(1);
+  await expect.element(screen.getByText(/^Waiting for a call/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Stop waiting" }));
+  await expect.element(screen.getByRole("button", { name: "Wait for a call" })).toBeVisible();
+});
+
+it("turned on without a key, says which one it needs and where to put it", async () => {
+  freshServer({ ...CALLED, trigger: { type: "webhook", verifySignature: true } });
+  await using screen = await render(editor);
+  await openTrigger();
+  await expect.element(screen.getByLabelText("Secret key")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("Checking the signature of calls needs the secret key of your service.");
+  await userEvent.fill(screen.getByLabelText("Secret key"), "not-a-real-key");
+  await userEvent.click(screen.getByRole("button", { name: "Save the key" }));
+  await expect.element(screen.getByText(/^The key is saved/)).toBeVisible();
+  await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
+  expect(server.key).toBe("not-a-real-key");
+  expect(document.documentElement.outerHTML).not.toContain("not-a-real-key");
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await expect.element(screen.getByRole("button", { name: "Active" })).toBeVisible();
+});
+
+it("changes the address only once confirmed, then copies the new one", async () => {
+  freshServer();
+  const asked: Array<string> = [];
+  const answers = [false, true];
+  const unsubscribe = subscribeConfirmDialogHost(() => {
+    const state = readConfirmDialogState();
+    if (state.status === "confirming") {
+      asked.push(state.message);
+      queueMicrotask(() => respondToConfirmDialog(answers.shift() ?? false));
+    } else if (state.status === "closing") queueMicrotask(completeConfirmDialogClose);
+  });
+  using _host = { [Symbol.dispose]: unsubscribe };
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+  const change = screen.getByRole("button", { name: "Change the address" });
+  await userEvent.click(change);
+  await vi.waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]).toContain("The old one stops working at once.");
+  expect(server.tokens).toBe(1);
+  await userEvent.click(change);
+  await expect.element(screen.getByText(/^The address has changed/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  expect(server.copied).toEqual(["https://home.example/api/hooks/auto-a1/not-a-real-address-2"]);
+});
+
+it("a device that may only look does not ask for the address", async () => {
+  freshServer();
+  server.mayWrite = false;
+  await using screen = await render(editor);
+  await openTrigger();
+  await expect.element(screen.getByText(/^This device cannot see the address/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Copy" })).not.toBeInTheDocument();
+  expect(server.hooksRead).toBe(0);
+});
+
+const confirming = () => {
+  const unsubscribe = subscribeConfirmDialogHost(() => {
+    const state = readConfirmDialogState();
+    if (state.status === "confirming") queueMicrotask(() => respondToConfirmDialog(true));
+    else if (state.status === "closing") queueMicrotask(completeConfirmDialogClose);
+  });
+  return { [Symbol.dispose]: unsubscribe };
+};
+
+it.each([
+  ["was not made", "before" as const, /the old one still works/, 1],
+  ["was made", "after" as const, /^The address has changed/, 2],
+])(
+  "a change of address whose answer is lost is read again: it %s",
+  async (_, lost, said, token) => {
+    freshServer();
+    using _host = confirming();
+    await using screen = await render(editor);
+    await openTrigger();
+    await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+    server.changeLost = lost;
+    await userEvent.click(screen.getByRole("button", { name: "Change the address" }));
+    await expect.element(screen.getByText(said)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(server.copied).toEqual([
+      `https://home.example/api/hooks/auto-a1/not-a-real-address-${token}`,
+    ]);
+  },
+);
+
+it("never says the old address works while it cannot tell, and settles it once read", async () => {
+  freshServer();
+  using _host = confirming();
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+  server.changeLost = "after";
+  server.readsFail = true;
+  await userEvent.click(screen.getByRole("button", { name: "Change the address" }));
+  await expect.element(screen.getByText(/the address may have changed/)).toBeVisible();
+  await expect.element(screen.getByText(/the old one still works/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Copy" })).not.toBeInTheDocument();
+  server.readsFail = false;
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await expect.element(screen.getByText(/^The address has changed/)).toBeVisible();
+});
+
+it("says that signatures are checked only once the changes are applied", async () => {
+  freshServer();
+  Object.assign(server, { published: CALLED, enabled: true });
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+  const later = screen.getByText("Until you apply your changes, calls are not checked.");
+  await expect.element(later).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("switch", { name: "Check the signature of calls" }));
+  await expect.element(later).toBeVisible();
+});
+
+it("an info cut and pasted keeps its exact path, even with a dot in a name", async () => {
+  const ref = { step: "trigger", path: ["body", "customer.name"] };
+  freshServer({ ...CALLED, steps: [{ ...CALLED.steps[0]!, message: [{ ref }] } as never] });
+  await using screen = await render(editor);
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  const message = screen.getByRole("textbox", { name: "The message" });
+  await expect.element(message).toHaveTextContent("Customer.name");
+  await userEvent.click(message);
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await userEvent.cut();
+  await vi.waitFor(() => expect(JSON.stringify(server.graph?.steps[0])).not.toContain("ref"));
+  await userEvent.paste();
+  await vi.waitFor(() =>
+    expect(JSON.stringify(server.graph?.steps[0])).toContain(JSON.stringify({ ref })),
+  );
+});
+
+it("sends to the history for a call refused for another reason", async () => {
+  freshServer();
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  server.set(() => (server.wait = received({ outcome: "refused" })));
+  await expect.element(screen.getByText("Refused: the history says why.")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "See the history" }));
+  await expect.element(screen.getByRole("complementary", { name: "History" })).toBeVisible();
+});

@@ -115,7 +115,7 @@ export function ValueField(props: {
 }) {
   const groups = use(InfoGroups).flatMap((group) => {
     const infos = group.infos.filter((info) => info.yesNo !== true);
-    return infos.length === 0 ? [] : [{ ...group, infos }];
+    return infos.length === 0 && group.infos.length > 0 ? [] : [{ ...group, infos }];
   });
   return (
     <div className="flex flex-col gap-1.5">

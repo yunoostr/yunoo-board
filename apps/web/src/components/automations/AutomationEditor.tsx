@@ -1262,6 +1262,27 @@ function Editor(props: {
         {open === null || showHistory ? null : (
           <AutomationStepPanel
             environmentId={environmentId}
+            called={{
+              id,
+              onCall:
+                published.graph?.trigger?.type !== "webhook"
+                  ? "shows"
+                  : published.enabled
+                    ? "starts"
+                    : heldStarts > 0
+                      ? "waits"
+                      : "shows",
+              mayWrite,
+              checksNow:
+                published.graph?.trigger?.type === "webhook"
+                  ? published.graph.trigger.verifySignature === true
+                  : null,
+              onHistory: () => props.onHistory(true),
+              onKeySaved: () => {
+                setRefused(refused.filter((problem) => problem.code !== "missingKey"));
+                if (refused.some((problem) => problem.code === "missingKey")) setError(null);
+              },
+            }}
             bots={bots}
             run={runOf(open)}
             services={automation.services}
