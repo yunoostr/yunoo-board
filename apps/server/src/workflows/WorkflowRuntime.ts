@@ -474,7 +474,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     all.filter((entry) => DEFINITION_FILE.test(entry));
   const names = Effect.map(entries, definitionNames);
 
-  /** A fresh engine for these definitions in its own scope, or the failure that stopped it. */
+  /**
+   * A fresh engine for these definitions in its own scope, or the failure that stopped it. Built
+   * in a fiber of `outer`: a server that stops ends it there, though a reload is not interrupted.
+   * An engine built in a closed scope would wait for good for parts that ended at once.
+   */
   const build = Effect.fn("WorkflowRuntime.build")(function* (
     definitions: ReadonlyArray<WorkflowDefinition>,
   ) {
@@ -483,7 +487,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     imported = true;
     const built = yield* Effect.suspend(() =>
       Layer.buildWithScope(layerEngine(definitions), scope),
-    ).pipe(Effect.provideContext(services), Effect.exit);
+    ).pipe(Effect.provideContext(services), Effect.forkIn(outer), Effect.flatMap(Fiber.await));
     if (Exit.isFailure(built)) yield* Scope.close(scope, Exit.void);
     else engineScope = scope;
     return built;
@@ -522,6 +526,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
             workflows: definitions.map(engineTag),
           });
         }
+        return null;
+      }
+      if (outer.state._tag === "Closed") {
+        // The server stops: the runs are stored, and go on at the next start.
+        yield* Deferred.succeed(next, Workflows.disabled);
         return null;
       }
       // What ran before comes back, so definitions that cannot start take nothing down.

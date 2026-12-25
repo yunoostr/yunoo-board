@@ -16,6 +16,7 @@ import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -518,6 +519,8 @@ const waitsForWord = (version: number) =>
 /**
  * Definitions beside the files, as automations give theirs: the version published last, and every
  * one a stored run still needs. `reading` is called once the list is read, before it is taken.
+ * `reads` counts these readings: one at start-up and one a publication, unless a run was left
+ * behind and the check that looks for such runs had to take its version in.
  */
 const published = Effect.fn("published")(function* (options: {
   readonly reading?: Effect.Effect<void, AutomationStorageError>;
@@ -529,6 +532,7 @@ const published = Effect.fn("published")(function* (options: {
 }) {
   const changes = yield* Queue.unbounded<void>();
   const latest = { version: 1 };
+  const reads = { count: 0 };
   let stored: Effect.Effect<ReadonlyArray<number>> = Effect.succeed([]);
   const { database, runtime } = yield* setup(
     undefined,
@@ -540,7 +544,12 @@ const published = Effect.fn("published")(function* (options: {
       definitions: () =>
         Effect.map(stored, (needed) =>
           [...new Set([latest.version, ...needed])].map(waitsForWord),
-        ).pipe(Effect.tap(() => options.reading ?? Effect.void)),
+        ).pipe(
+          Effect.tap(() => {
+            reads.count += 1;
+            return options.reading ?? Effect.void;
+          }),
+        ),
       owns: (name) => name === "beside",
       changes: Stream.fromQueue(changes),
     },
@@ -558,7 +567,7 @@ const published = Effect.fn("published")(function* (options: {
       latest.version = version;
       return Queue.offer(changes, undefined);
     });
-  return { publish, runtime, stored };
+  return { publish, reads, runtime, stored };
 });
 
 const ticking = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -578,29 +587,40 @@ const seeThrough = Effect.fn("seeThrough")(function* (key: string) {
     );
 });
 
+/** Keeps a reading of the definitions from ending, once `hold` ran and until `release` does. */
+const holding = Effect.gen(function* () {
+  const read = yield* Deferred.make<void>();
+  const taken = yield* Deferred.make<void>();
+  let held = false;
+  return {
+    hold: Effect.sync(() => {
+      held = true;
+    }),
+    reached: Deferred.await(read),
+    reading: Effect.suspend(() =>
+      held ? Effect.andThen(Deferred.succeed(read, undefined), Deferred.await(taken)) : Effect.void,
+    ),
+    release: Effect.suspend(() => {
+      held = false;
+      return Deferred.succeed(taken, undefined);
+    }),
+  };
+});
+
 it.effect("leaves no run behind that starts while its version is being replaced", () =>
   Effect.gen(function* () {
-    const read = yield* Deferred.make<void>();
-    const taken = yield* Deferred.make<void>();
-    const reading = { held: false };
-    const { publish, runtime, stored } = yield* published({
-      reading: Effect.suspend(() =>
-        reading.held
-          ? Effect.andThen(Deferred.succeed(read, undefined), Deferred.await(taken))
-          : Effect.void,
-      ),
-    });
+    const { hold, reached, reading, release } = yield* holding;
+    const { publish, reads, runtime, stored } = yield* published({ reading });
     yield* Effect.gen(function* () {
       const workflows = yield* Workflows.Workflows;
-      reading.held = true;
+      yield* hold;
       yield* publish(2);
-      yield* Deferred.await(read);
+      yield* reached;
       const start = yield* workflows
         .start("beside", {}, { idempotencyKey: "during", version: 1 })
         .pipe(Effect.result, Effect.forkScoped);
       yield* Effect.timeoutOption(Fiber.await(start), "1 minute");
-      reading.held = false;
-      yield* Deferred.succeed(taken, undefined);
+      yield* release;
       // Turned down, it stored nothing, and who started it knows.
       if ((yield* Fiber.join(start))._tag === "Failure") {
         assert.deepStrictEqual(yield* stored, []);
@@ -609,6 +629,7 @@ it.effect("leaves no run behind that starts while its version is being replaced"
           .pipe(Effect.retry(Schedule.spaced("1 second")));
       }
       assert.strictEqual(yield* seeThrough("during"), "completed");
+      assert.strictEqual(reads.count, 2);
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
@@ -668,6 +689,33 @@ it.effect("runs the files at start-up when the definitions beside them cannot be
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("stops while its engine is being replaced, and its run goes on at the next start", () =>
+  Effect.gen(function* () {
+    const { hold, reached, reading, release } = yield* holding;
+    const { publish, runtime } = yield* published({ reading });
+    const server = yield* Scope.make();
+    yield* Effect.gen(function* () {
+      const workflows = Context.get(
+        yield* Layer.buildWithScope(runtime, server),
+        Workflows.Workflows,
+      );
+      yield* workflows.start("beside", {}, { idempotencyKey: "kept", version: 1 });
+      yield* hold;
+      yield* publish(2);
+      yield* reached;
+      const stopping = yield* Scope.close(server, Exit.void).pipe(Effect.forkDetach);
+      yield* Effect.sleep("1 second");
+      yield* release;
+      const stopped = yield* Fiber.await(stopping).pipe(Effect.timeoutOption("1 minute"));
+      assert.isTrue(Option.isSome(stopped), "it did not stop");
+    }).pipe(ticking);
+    assert.strictEqual(
+      yield* seeThrough("kept").pipe(Effect.provide(runtime), Effect.scoped, ticking),
+      "completed",
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 /** A store that does `before` ahead of storing the first run, and `after` once it is stored. */
 const slowStore = (before: Effect.Effect<void>, after: Effect.Effect<void> = Effect.void) => {
   let first = true;
@@ -689,15 +737,20 @@ const slowStore = (before: Effect.Effect<void>, after: Effect.Effect<void> = Eff
 };
 
 it.effect.each([
-  { title: "waits for a start under way before it replaces the engine", lateBy: "2 seconds" },
+  {
+    title: "waits for a start under way before it replaces the engine",
+    lateBy: "2 seconds",
+    readings: 2,
+  },
   {
     title: "takes in the version of a run stored long after its engine went",
     lateBy: "30 seconds",
+    readings: 4,
   },
-] as const)("$title", ({ lateBy }) =>
+] as const)("$title", ({ lateBy, readings }) =>
   Effect.gen(function* () {
     const starting = yield* Deferred.make<void>();
-    const { publish, runtime } = yield* published({
+    const { publish, reads, runtime } = yield* published({
       store: slowStore(Effect.andThen(Deferred.succeed(starting, undefined), Effect.sleep(lateBy))),
     });
     yield* Effect.gen(function* () {
@@ -709,6 +762,32 @@ it.effect.each([
       yield* publish(2);
       yield* Fiber.join(start);
       assert.strictEqual(yield* seeThrough("late"), "completed");
+      assert.strictEqual(reads.count, readings);
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("waits for a start that came during a reload when another publication follows", () =>
+  Effect.gen(function* () {
+    const { hold, reached, reading, release } = yield* holding;
+    const { publish, reads, runtime } = yield* published({
+      reading,
+      store: slowStore(Effect.sleep("2 seconds")),
+    });
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      yield* hold;
+      yield* publish(2);
+      yield* reached;
+      const start = yield* workflows
+        .start("beside", {}, { idempotencyKey: "between", version: 2 })
+        .pipe(Effect.exit, Effect.forkScoped);
+      yield* Effect.sleep("1 second");
+      yield* publish(3);
+      yield* release;
+      assert.isTrue(Exit.isSuccess(yield* Fiber.join(start)));
+      assert.strictEqual(yield* seeThrough("between"), "completed");
+      assert.strictEqual(reads.count, 3);
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
