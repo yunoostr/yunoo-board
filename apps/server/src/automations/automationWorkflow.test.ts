@@ -2245,13 +2245,14 @@ it.effect("a merge whose host gives no commit is said to be impossible", () =>
 );
 
 it.effect.each([
-  { name: "what an earlier approval showed", head: "aaaaaaa1111111", said: {} },
+  { name: "what an earlier approval showed", head: "aaaaaaa1111111", said: {}, end: {} },
   {
     name: "nothing once commits came since",
     head: "bbbbbbb2222222",
     said: { blocked: "newCommits" },
+    end: { stops: true },
   },
-])("a refusal says it merges $name", ({ head, said }) =>
+])("a refusal says it merges $name", ({ head, said, end }) =>
   Effect.gen(function* () {
     const { tracker, pullRequest, onPull } = stocked();
     const { boot, storage } = yield* harness(tracker.service, fakeBots([{}]).layer);
@@ -2291,6 +2292,7 @@ it.effect.each([
           targets: [
             { ...onPull, changes: [{ action: "merge", value: "aaaaaaa1111111", ...said }] },
           ],
+          ...end,
         });
       }),
     );
