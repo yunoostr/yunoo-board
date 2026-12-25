@@ -1723,15 +1723,24 @@ export const make = Effect.gen(function* () {
         started_at: string;
         done: number;
         failed: number;
+        code: string | null;
+        service: string | null;
+        unsure: number | null;
       }>`
-        SELECT run_id, name, kind, status, started_at, done, failed FROM (
+        SELECT run_id, name, kind, status, started_at, done, failed,
+          failure ->> '$.code' AS code, failure ->> '$.service' AS service,
+          failure ->> '$.unsure' AS unsure
+        FROM (
           SELECT run_id, name, kind, status, started_at,
             SUM(status = 'completed') OVER (PARTITION BY run_id) AS done,
             SUM(status = 'failed') OVER (PARTITION BY run_id) AS failed,
             -- With steps in parallel, one still running is the current one, not the last started.
             ROW_NUMBER() OVER (
               PARTITION BY run_id ORDER BY status = 'running' DESC, started_at DESC, rowid DESC
-            ) AS latest
+            ) AS latest,
+            FIRST_VALUE(failure_json) OVER (
+              PARTITION BY run_id ORDER BY status = 'failed' DESC, ended_at DESC, rowid DESC
+            ) AS failure
           FROM workflow_steps
           WHERE run_id IN (SELECT value FROM json_each(${jsonText([...new Set(runIds)])}))
             AND kind != 'queue'
@@ -1749,6 +1758,15 @@ export const make = Effect.gen(function* () {
               status: row.status,
               startedAt: row.started_at,
             },
+            ...(row.code === null
+              ? {}
+              : {
+                  failure: {
+                    code: row.code,
+                    ...(row.service === null ? {} : { service: row.service }),
+                    ...(Number(row.unsure) === 1 ? { unsure: true } : {}),
+                  },
+                }),
           },
         ]),
       );

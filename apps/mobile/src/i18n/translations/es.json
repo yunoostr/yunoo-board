@@ -4747,12 +4747,14 @@
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
   "a454b3d98932b588": "El servicio",
+  "b6a0137747022a0b": [["service"], " rechazó este paso y no se escribió nada."],
   "ba2dc3c6bcd49164": [
     ["service"],
     " rechazó este paso y no se escribió nada. Al reanudar, se vuelve a pedir lo mismo."
   ],
   "fa179709162326ca": [["service"], " responde: «", ["reason"], "»"],
   "911942606f91a955": "el servicio",
+  "c1d271399b06019d": [["service"], " no dijo si este paso se completó."],
   "7595b3c16551e06c": [
     ["service"],
     " no ha dicho si se hizo, y Yunoo no puede comprobarlo. Mire en ",

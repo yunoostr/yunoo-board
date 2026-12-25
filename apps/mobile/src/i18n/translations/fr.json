@@ -4763,12 +4763,14 @@
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
   "a454b3d98932b588": "Le service",
+  "b6a0137747022a0b": [["service"], " a refusé cette étape, et rien n'a été écrit."],
   "ba2dc3c6bcd49164": [
     ["service"],
     " a refusé cette étape, et rien n'a été écrit. Reprendre refait la même demande."
   ],
   "fa179709162326ca": [["service"], " répond : « ", ["reason"], " »"],
   "911942606f91a955": "le service",
+  "c1d271399b06019d": [["service"], " n'a pas dit si cette étape a abouti."],
   "7595b3c16551e06c": [
     ["service"],
     " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",

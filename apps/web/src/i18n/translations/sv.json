@@ -469,12 +469,14 @@
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
   "a454b3d98932b588": "Tjänsten",
+  "b6a0137747022a0b": [["service"], " avvisade steget, och ingenting skrevs."],
   "ba2dc3c6bcd49164": [
     ["service"],
     " avvisade steget, och ingenting skrevs. När körningen återupptas görs samma begäran igen."
   ],
   "fa179709162326ca": [["service"], " svarar: ”", ["reason"], "”"],
   "911942606f91a955": "tjänsten",
+  "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],
   "7595b3c16551e06c": [
     ["service"],
     " sa inte om det blev gjort, och Yunoo kan inte kontrollera det. Titta i ",

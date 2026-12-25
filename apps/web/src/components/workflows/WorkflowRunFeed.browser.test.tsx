@@ -136,9 +136,28 @@ it("says what a service refused, in its words", async () => {
     detail: failedOn({ code: "refused", service: "github", said: "Body is too long" }),
   });
   await expect
-    .element(screen.getByText(/^GitHub refused this step, and nothing was written/))
+    .element(screen.getByText(/^GitHub refused this step, .* asks for the same thing again/))
     .toBeVisible();
   await expect.element(screen.getByText("GitHub says: “Body is too long”")).toBeVisible();
+});
+
+it("says what became of a write in place of the error, which it keeps folded", async () => {
+  await using screen = await feed();
+  const error = screen.getByText("Could not comment on the issue");
+  await expect
+    .element(screen.getByText("Linear did not say whether this went through.", { exact: true }))
+    .toBeVisible();
+  await expect.element(error).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Technical details" }));
+  await expect.element(error).toBeVisible();
+});
+
+it("says the error of a step nothing more is known of", async () => {
+  await using screen = await feed({ detail: failedOn({ code: "failed" }) });
+  await expect.element(screen.getByText("Could not comment on the issue").first()).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Technical details" }))
+    .not.toBeInTheDocument();
 });
 
 it("offers to resume only once it knows what to warn about", async () => {

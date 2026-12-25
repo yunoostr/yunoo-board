@@ -163,6 +163,7 @@ beforeEach(() => {
 it("warns beside its button that a step may have written already", () => {
   using screen = shown();
   expect(screen.page.textContent).toContain("Look in Linear before you resume");
+  expect(screen.page.textContent).not.toContain("Could not comment on the issue");
   expect(screen.button("Resume now").disabled).toBe(false);
 });
 
@@ -171,6 +172,12 @@ it("says what a service refused, in its words", () => {
   using screen = shown();
   expect(screen.page.textContent).toContain("Linear refused this step, and nothing was written.");
   expect(screen.page.textContent).toContain("Linear says: “Body is too long”");
+});
+
+it("says the error of a step nothing more is known of", () => {
+  server.steps = [failedStep({ code: "failed" })];
+  using screen = shown();
+  expect(screen.page.textContent).toContain("Could not comment on the issue");
 });
 
 it("offers to resume only once it knows what to warn about", () => {

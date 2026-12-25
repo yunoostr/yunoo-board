@@ -45,6 +45,14 @@ export const WorkflowRunProgress = Schema.Struct({
       startedAt: Schema.String,
     }),
   ),
+  /** What is known of the step that failed last, for a list to say it. The step has the rest. */
+  failure: Schema.optionalKey(
+    Schema.Struct({
+      code: Schema.String,
+      service: Schema.optionalKey(Schema.String),
+      unsure: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
 });
 export type WorkflowRunProgress = typeof WorkflowRunProgress.Type;
 

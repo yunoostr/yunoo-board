@@ -539,7 +539,10 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
   );
   switch (run.status) {
     case "paused":
-      return detail === "" ? resolve(msg("A step failed")) : firstLine(detail);
+      return (
+        workflowPauseNote(run.progress?.failure, resolve)?.outcome ??
+        (detail === "" ? resolve(msg("A step failed")) : firstLine(detail))
+      );
     case "running":
     case "waiting":
       if (holding !== undefined) {
@@ -851,6 +854,9 @@ export const STANDALONE_TRACKER_NAMES: Partial<Record<string, string>> = {
 
 /** What its service made of a paused run's step, to know before the run is resumed. */
 export interface WorkflowPauseNote {
+  /** What became of the write, in a line. */
+  readonly outcome: string;
+  /** The same, with what resuming does. */
   readonly text: string;
   /** What the service said as it refused, in its own language. */
   readonly said: string | null;
@@ -868,6 +874,7 @@ export function workflowPauseNote(
   const service = name ?? resolve(msg("The service"));
   if (failure?.code === "refused") {
     return {
+      outcome: resolve(msg`${{ service }} refused this step, and nothing was written.`),
       text: resolve(
         msg`${{ service }} refused this step, and nothing was written. Resuming asks for the same thing again.`,
       ),
@@ -880,8 +887,10 @@ export function workflowPauseNote(
   }
   if (failure?.unsure !== true) return null;
   const at = name ?? resolve(msg("the service"));
+  const outcome = resolve(msg`${{ service }} did not say whether this went through.`);
   if (failure.checkable !== true && failure.skippable === true) {
     return {
+      outcome,
       text: resolve(
         msg`${{ service }} did not say whether this was done, and Yunoo cannot check it. Look in ${{ at }}: if it is already done, go on without doing it again. If not, do the step again.`,
       ),
@@ -893,6 +902,7 @@ export function workflowPauseNote(
     };
   }
   return {
+    outcome,
     text:
       failure.checkable !== true
         ? resolve(
@@ -909,6 +919,10 @@ export function workflowPauseNote(
     choices: null,
   };
 }
+
+/** Why a step failed, in a line: what became of its write where that is known, else its error. */
+export const workflowBeatProblem = (beat: WorkflowBeat, resolve: M = mFallback): string | null =>
+  workflowPauseNote(beat.failure, resolve)?.outcome ?? beat.detail;
 
 /**
  * The run as its screen shows it, to resume or stop: the server does nothing once a paused one has

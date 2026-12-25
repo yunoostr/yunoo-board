@@ -4718,12 +4718,17 @@
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
   "a454b3d98932b588": "Der Dienst",
+  "b6a0137747022a0b": [
+    ["service"],
+    " hat diesen Schritt abgelehnt, und es wurde nichts geschrieben."
+  ],
   "ba2dc3c6bcd49164": [
     ["service"],
     " hat diesen Schritt abgelehnt, und es wurde nichts geschrieben. Beim Fortsetzen wird dasselbe noch einmal angefragt."
   ],
   "fa179709162326ca": [["service"], " meldet: „", ["reason"], "“"],
   "911942606f91a955": "der Dienst",
+  "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
   "7595b3c16551e06c": [
     ["service"],
     " hat nicht gemeldet, ob das erledigt wurde, und Yunoo kann es nicht prüfen. Sehen Sie in ",

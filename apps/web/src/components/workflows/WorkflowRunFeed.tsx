@@ -18,11 +18,12 @@ import { msg, T, useGT, useMessages, Var, ordinal, part as gtPart, plural } from
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
-  ExternalLinkIcon,
-  ChevronRightIcon,
   BotIcon,
   CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CircleAlertIcon,
+  ExternalLinkIcon,
   HourglassIcon,
   MoonIcon,
   SquareIcon,
@@ -52,6 +53,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -67,6 +69,7 @@ import {
   isWorkflowMovedOn,
   workflowMovedOnText,
   workflowPausedBeat,
+  workflowBeatProblem,
   workflowPauseNote,
   workflowResultLines,
   workflowRunNow,
@@ -389,7 +392,7 @@ export function WorkflowRunFeed({
       run={run}
       name={name}
       attempts={attempts}
-      reason={reason}
+      reason={isLoading ? null : reason}
       note={workflowPauseNote(pausedAt?.failure, m)}
       nowMs={nowMs}
       disabled={busy || !canResume || run.retired || isLoading}
@@ -1352,7 +1355,7 @@ function WorkflowBeatRow({
     }
   })();
   const aside = (() => {
-    if (failed) return workflowOneLine(beat.detail ?? gt`failed`);
+    if (failed) return workflowOneLine(workflowBeatProblem(beat, m) ?? gt`failed`);
     if (under) return null;
     switch (beat.kind) {
       case "agent":
@@ -1788,6 +1791,7 @@ function WorkflowAgentCard({
   const under = beat.status === "running";
   const length = formatDuration(elapsedOf(beat), m);
   const summary = workflowAgentSummary(beat);
+  const problem = beat.status === "failed" ? workflowBeatProblem(beat, m) : null;
   const start = summary.said === null ? null : workflowSaidStart(summary.said, SAID_SHOWN);
   const liveWord = !under
     ? null
@@ -1849,10 +1853,10 @@ function WorkflowAgentCard({
           )
         }
       />
-      {beat.status === "failed" && beat.detail ? (
+      {problem ? (
         <p className="mt-3 flex gap-1.5 text-sm text-destructive">
           <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-          <span className="break-words whitespace-pre-wrap">{beat.detail}</span>
+          <span className="break-words whitespace-pre-wrap">{problem}</span>
         </p>
       ) : null}
       {summary.said === null ? null : (
@@ -1937,8 +1941,11 @@ function WorkflowPauseCard({
           ) : null
         }
       />
-      {reason ? <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p> : null}
-      {note === null ? null : (
+      {note === null ? (
+        reason ? (
+          <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p>
+        ) : null
+      ) : (
         <div className="mt-3 flex flex-col gap-1 text-sm">
           <p>{note.text}</p>
           {note.said === null ? null : (
@@ -1965,6 +1972,20 @@ function WorkflowPauseCard({
             </div>
           )}
         </div>
+      )}
+      {note === null || !reason ? null : (
+        <Collapsible className="mt-3">
+          <CollapsibleTrigger className="group flex items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+            <ChevronDownIcon
+              aria-hidden
+              className="size-3.5 shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0"
+            />
+            {gt`Technical details`}
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <p className="pt-2 text-sm break-words whitespace-pre-wrap">{reason}</p>
+          </CollapsiblePanel>
+        </Collapsible>
       )}
       {kept ? (
         <p className="mt-2 text-xs text-muted-foreground">

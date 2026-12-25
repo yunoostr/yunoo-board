@@ -312,12 +312,9 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
       <Text fontSize={14} fontWeight="medium" color={theme.danger}>
         {m(msg({ context: "workflow run status" })`Paused`)}
       </Text>
-      <Text fontSize={14} color={theme.foreground}>
-        {run.detail ?? m(msg("A step failed."))}
-      </Text>
-      {note === null ? null : (
+      {isLoading ? null : (
         <Text fontSize={14} color={theme.foreground}>
-          {note.text}
+          {note?.text ?? run.detail ?? m(msg("A step failed."))}
         </Text>
       )}
       {note === null || note.said === null ? null : (

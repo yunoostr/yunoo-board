@@ -474,12 +474,14 @@
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
   "a454b3d98932b588": "O serviço",
+  "b6a0137747022a0b": [["service"], " recusou esta etapa, e nada foi gravado."],
   "ba2dc3c6bcd49164": [
     ["service"],
     " recusou esta etapa, e nada foi gravado. Ao retomar, o mesmo pedido é feito de novo."
   ],
   "fa179709162326ca": [["service"], " responde: “", ["reason"], "”"],
   "911942606f91a955": "o serviço",
+  "c1d271399b06019d": [["service"], " não informou se esta etapa foi concluída."],
   "7595b3c16551e06c": [
     ["service"],
     " não disse se isso foi feito, e o Yunoo não consegue verificar. Olhe em ",
