@@ -42,6 +42,7 @@ const automation = (
 const store = vi.hoisted(() => ({
   entries: [] as Array<EnvironmentAutomation>,
   environments: [] as Array<EnvironmentId>,
+  stopped: [] as Array<EnvironmentId>,
   services: new Map<EnvironmentId, AutomationProjectServices>(),
   waiting: new Map<string, WaitingApproval>(),
 }));
@@ -51,6 +52,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
   useAutomations: () => ({
     entries: store.entries,
     environments: store.environments,
+    stopped: store.stopped,
     services: store.services,
     loaded: true,
     waiting: store.waiting,
@@ -284,6 +286,55 @@ it("says what one that is on still has to start, unless its last run failed", as
     await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
   await expect.element(screen.getByText(/the step “Prévenir” failed$/)).toBeVisible();
   await expect.element(screen.getByText(/^7 starts/)).not.toBeInTheDocument();
+});
+
+it("says what cannot start, and on which machine all are stopped", async () => {
+  using _none = { [Symbol.dispose]: () => void (store.stopped = []) };
+  store.environments = [mac];
+  store.stopped = [mac];
+  store.entries = [
+    automation("a1", "Tri", { cannotStart: "publish" }),
+    automation("a2", "Relecture", { cannotStart: "change" }),
+    automation("a3", "Relance", { cannotStart: "unreadable" }),
+    automation("a4", "Envoi", {
+      enabled: false,
+      cannotStart: "publish",
+      pausedAt: "2026-12-20T09:00:00.000Z",
+    }),
+  ].map((each) => ({ environmentId: mac, automation: each }));
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  const stopped = "Automations are stopped for now. Yunoo tries again by itself.";
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText(stopped)).toBeVisible();
+  for (const said of [
+    "Publish it again to put it back to work",
+    "Change its steps, then publish it to put it back to work",
+    "It can no longer be read",
+  ])
+    await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Cannot start", { exact: true }).nth(2)).toBeVisible();
+  await expect.element(screen.getByText(/^Paused since/)).toBeVisible();
+  // The state never pushes the name out, however little room there is.
+  await page.viewport(420, 900);
+  await vi.waitFor(() =>
+    expect(
+      screen.getByText("Relecture", { exact: true }).element().getBoundingClientRect().width,
+    ).toBeGreaterThan(50),
+  );
+});
+
+it("names the machine whose automations are stopped when there are several", async () => {
+  using _none = { [Symbol.dispose]: () => void (store.stopped = []) };
+  seed();
+  store.stopped = [mac];
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect
+    .element(
+      screen.getByText("Automations are stopped for now on Mac. Yunoo tries again by itself."),
+    )
+    .toBeVisible();
 });
 
 it("says how to turn them on while no machine has them", async () => {

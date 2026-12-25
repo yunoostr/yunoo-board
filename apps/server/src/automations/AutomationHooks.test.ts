@@ -123,7 +123,7 @@ const setup = Effect.fnUntraced(function* () {
           read: Effect.succeed({
             directory: "",
             single: false,
-            files: [],
+            files: [{ name: "deploy.ts", source: "", workflows: ["deploy@1"], problems: [] }],
             problems: [],
             revision: 0,
             problem: null,
@@ -155,7 +155,7 @@ const live = Effect.fnUntraced(function* (trigger: Trigger = {}, graph?: Partial
   const hooks = yield* AutomationHooks.AutomationHooks;
   const { id } = yield* automations.create({ name: "Appel", graph: graphOn(trigger, graph) });
   if (trigger.verifySignature === true) yield* hooks.setKey({ id, key: KEY });
-  yield* runs.publish({ id, baseVersion: null, revision: 0 }, false);
+  yield* runs.publish({ id, baseVersion: null, revision: 0 }, true);
   yield* runs.setEnabled({ id, enabled: true });
   return id;
 });
@@ -220,23 +220,14 @@ const heard = Effect.fnUntraced(function* (screen: Effect.Success<ReturnType<typ
   return { signature, outcome, kept: callId !== undefined };
 });
 
-/** Makes the step of every version one of a bot, or no longer: no test here has a bot to name. */
-const stepIs = (sql: SqlClient.SqlClient, type: "bot" | "notify") => {
-  const step = { id: "tell", title: "", type, bot: "bot-1", brief: [{ text: "Trie" }] };
-  return sql`
-    UPDATE automation_versions SET graph_json = json_set(graph_json, '$.steps',
-      json(${JSON.stringify([type === "bot" ? step : graphOn({}).steps[0]])}))
-  `;
-};
+const withBot = {
+  steps: [{ id: "tell", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Trie" }] }],
+} satisfies Partial<AutomationGraph>;
 
 /** Twenty-one calls to an automation with a bot: it pauses on the last, `n: 20`, and keeps it. */
-const pausedByStarts = Effect.fnUntraced(function* (
-  sql: SqlClient.SqlClient,
-  graph?: Partial<AutomationGraph>,
-) {
+const pausedByStarts = Effect.fnUntraced(function* (graph?: Partial<AutomationGraph>) {
   const automations = yield* Automations.Automations;
-  const id = yield* live({}, graph);
-  yield* stepIs(sql, "bot");
+  const id = yield* live({}, { ...withBot, ...graph });
   for (let count = 0; count < 21; count++) {
     assert.strictEqual(yield* send(id, numbered(count)), "accepted");
   }
@@ -743,20 +734,25 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  const onIssue = {
+    type: "issue",
+    project: "project-1",
+    issue: [{ text: "https://linear.app/atelier/issue/VEL-1" }],
+  } as const;
   it.effect.each([
-    { name: "comments", step: { type: "issue", action: "comment" }, pauses: true },
+    {
+      name: "comments",
+      step: { ...onIssue, action: "comment", body: [{ text: "Vu" }] },
+      pauses: true,
+    },
     { name: "starts a workflow", step: { type: "workflow", workflow: "deploy" }, pauses: true },
-    { name: "only reads", step: { type: "issue", action: "read" }, pauses: false },
-  ])("one that $name pauses past twenty starts in an hour: $pauses", ({ step, pauses }) =>
+    { name: "only reads", step: { ...onIssue, action: "read" }, pauses: false },
+  ] as const)("one that $name pauses past twenty starts in an hour: $pauses", ({ step, pauses }) =>
     Effect.gen(function* () {
-      const { server, sql } = yield* setup();
+      const { server } = yield* setup();
       yield* Effect.gen(function* () {
         const automations = yield* Automations.Automations;
-        const id = yield* live();
-        const steps = JSON.stringify([{ id: "tell", title: "", project: "project-1", ...step }]);
-        yield* sql`
-          UPDATE automation_versions SET graph_json = json_set(graph_json, '$.steps', json(${steps}))
-        `;
+        const id = yield* live({}, { steps: [{ id: "tell", title: "", ...step }] });
         for (let count = 0; count < 20; count++) yield* send(id, numbered(count));
         assert.isTrue((yield* automations.find({ id })).enabled);
         assert.strictEqual(yield* send(id, numbered(20)), "accepted");
@@ -771,10 +767,10 @@ describe("AutomationHooks", () => {
 
   it.effect("keeps the calls that come once it paused by itself, each for one start", () =>
     Effect.gen(function* () {
-      const { server, sql, started } = yield* setup();
+      const { server, started } = yield* setup();
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        const id = yield* pausedByStarts(sql);
+        const id = yield* pausedByStarts();
         assert.lengthOf(started, 20);
         const paused = (yield* runs.events({ id })).events.find(({ kind }) => kind === "cancelled");
         assert.include(paused?.reason, "What comes meanwhile waits");
@@ -802,11 +798,18 @@ describe("AutomationHooks", () => {
 
   it.effect("keeps a call to a paused automation whose bot was taken away since", () =>
     Effect.gen(function* () {
-      const { server, sql, started } = yield* setup();
-      const id = yield* pausedByStarts(sql).pipe(Effect.provide(server()));
-      yield* stepIs(sql, "notify");
+      const { server, started } = yield* setup();
+      const id = yield* pausedByStarts().pipe(Effect.provide(server()));
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const { draft } = yield* automations.find({ id });
+        const { revision } = (yield* automations.updateDraft({
+          id,
+          graph: graphOn({}),
+          revision: draft.revision,
+        })).draft;
+        yield* runs.publish({ id, baseVersion: 1, revision }, true);
         assert.strictEqual(yield* send(id, numbered(21)), "accepted");
         assert.lengthOf(started, 20);
         yield* runs.setEnabled({ id, enabled: true, held: "drop" });
@@ -821,10 +824,10 @@ describe("AutomationHooks", () => {
 
   it.effect("refuses for good a call that comes once a person paused it", () =>
     Effect.gen(function* () {
-      const { server, sql, started } = yield* setup();
+      const { server, started } = yield* setup();
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        const id = yield* pausedByStarts(sql);
+        const id = yield* pausedByStarts();
         yield* runs.setEnabled({ id, enabled: false });
         assert.strictEqual(yield* send(id, numbered(21)), "disabled");
         yield* runs.setEnabled({ id, enabled: true });
@@ -845,7 +848,7 @@ describe("AutomationHooks", () => {
         const { server, sql, started } = yield* setup();
         yield* Effect.gen(function* () {
           const runs = yield* AutomationRuns.AutomationRuns;
-          const id = yield* pausedByStarts(sql);
+          const id = yield* pausedByStarts();
           yield* sql`
           INSERT INTO automation_held_starts (
             automation_id, start_key, trigger_json, watched, held_at
@@ -892,7 +895,7 @@ describe("AutomationHooks", () => {
       const { server, sql, started } = yield* setup();
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        const id = yield* pausedByStarts(sql);
+        const id = yield* pausedByStarts();
         for (let count = 21; count < 45; count++) yield* send(id, numbered(count));
         yield* TestClock.adjust("61 seconds");
         yield* runs.setEnabled({ id, enabled: true });
@@ -933,7 +936,7 @@ describe("AutomationHooks", () => {
       const { server, sql, started } = yield* setup();
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        const id = yield* pausedByStarts(sql, { whileRunning: "queue" });
+        const id = yield* pausedByStarts({ whileRunning: "queue" });
         yield* fillQueue(sql, id);
         yield* runs.setEnabled({ id, enabled: true });
         yield* runs.sweep;
@@ -962,8 +965,7 @@ describe("AutomationHooks", () => {
         const { cancelled, engine, server, sql } = yield* setup();
         yield* Effect.gen(function* () {
           const runs = yield* AutomationRuns.AutomationRuns;
-          const id = yield* live();
-          yield* stepIs(sql, "bot");
+          const id = yield* live({}, withBot);
           engine.runsGoOn = true;
           yield* send(id, numbered(0));
           engine.runsGoOn = false;
@@ -1000,10 +1002,10 @@ describe("AutomationHooks", () => {
 
   it.effect("starts what it kept one after the other when it skips a start while one runs", () =>
     Effect.gen(function* () {
-      const { endRuns, engine, server, sql, started } = yield* setup();
+      const { endRuns, engine, server, started } = yield* setup();
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
-        const id = yield* pausedByStarts(sql, { whileRunning: "skip" });
+        const id = yield* pausedByStarts({ whileRunning: "skip" });
         for (let count = 21; count < 26; count++) {
           assert.strictEqual(yield* send(id, numbered(count)), "accepted");
           yield* TestClock.adjust("1 second");

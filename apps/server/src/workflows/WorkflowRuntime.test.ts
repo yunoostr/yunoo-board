@@ -1207,6 +1207,11 @@ const breaking = (definition: WorkflowDefinition): WorkflowDefinition =>
     },
   });
 
+const health = Effect.flatMap(
+  WorkflowRuntime.WorkflowDefinitions,
+  (definitions) => definitions.health,
+);
+
 /** The store, down for as long as `now` is true: no engine starts then. `builds` counts tries. */
 const storeDown = (now: boolean) => {
   const down = { now, builds: 0 };
@@ -1228,7 +1233,7 @@ it.effect.each(["breaks", "was never made"] as const)(
       let written = 0;
       const made = (version: number) => {
         if (broken && version === 1 && how === "was never made") {
-          return { name: "beside", version, problem: "It does not read." };
+          return { name: "beside", version, problem: "It does not read.", unreadable: true };
         }
         const definition = workflow(
           "beside",
@@ -1260,6 +1265,12 @@ it.effect.each(["breaks", "was never made"] as const)(
       yield* Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
         assert.isTrue(yield* starts("beside", 2), "the sound version does not run");
+        assert.deepStrictEqual(yield* health, {
+          stopped: false,
+          aside: new Map<string, "broken" | "unreadable">([
+            ["beside@1", how === "breaks" ? "broken" : "unreadable"],
+          ]),
+        });
         yield* Effect.sleep("1 minute");
         const before = down.builds;
         yield* Effect.sleep("10 minutes");
@@ -1276,6 +1287,7 @@ it.effect.each(["breaks", "was never made"] as const)(
           .waitFor(begun, (run) => run.endedAt !== null)
           .pipe(Effect.timeout("5 minutes"));
         assert.strictEqual(done.result, "done by 1");
+        assert.strictEqual((yield* health).aside.size, 0);
         assert.strictEqual(written, 2, "a step that had written was done again");
         yield* start;
       }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
@@ -1321,7 +1333,13 @@ it.effect("starts again by itself after no engine could, and its waiting run goe
       const start = workflows.start("beside", {}, { idempotencyKey: "b", version: 2 });
       assert.strictEqual((yield* Effect.flip(start))._tag, "WorkflowNotRegisteredError");
       assert.include((yield* Effect.flip(workflows.get(runId))).message, "stopped for now");
-      yield* Effect.sleep("2 hours");
+      // Tried again and again, it never says it runs in between.
+      const said = new Set<boolean>();
+      for (let minute = 0; minute < 120; minute++) {
+        said.add((yield* health).stopped);
+        yield* Effect.sleep("1 minute");
+      }
+      assert.deepStrictEqual([...said], [true]);
       // Every five minutes at most, and it never gives up.
       const before = down.builds;
       yield* Effect.sleep("1 hour");
@@ -1330,6 +1348,7 @@ it.effect("starts again by itself after no engine could, and its waiting run goe
       down.now = false;
       yield* Effect.sleep("6 minutes");
       yield* start;
+      assert.isFalse((yield* health).stopped);
       yield* workflows.signal({ runId, wait: "go" }, "go on", { id: "s" });
       const done = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
       assert.deepStrictEqual([done.version, done.result], [1, "go on"]);
@@ -1985,6 +2004,10 @@ it.effect("takes no resume of a run whose version is set aside, and one once it 
       yield* untouched(runId);
       const refused = yield* Effect.flip(workflows.resume(runId, { pausedAt }));
       assert.strictEqual(refused._tag, "WorkflowNotRegisteredError");
+      assert.strictEqual(
+        refused.message,
+        "This run cannot go on for now: its version cannot run. It stays paused.",
+      );
       yield* untouched(runId);
       seen.broken = false;
       yield* untouched(runId);

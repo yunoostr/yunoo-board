@@ -1051,6 +1051,15 @@ export const AutomationSummary = Schema.Struct({
    * read as text. Absent while all is well.
    */
   problem: Schema.optionalKey(Schema.String),
+  /**
+   * What gives the published version back its starts, while it cannot start: `publish` it again as
+   * it is, or `change` it first. `unreadable` when its draft cannot be read either. Read as text.
+   */
+  cannotStart: Schema.optionalKey(Schema.String),
+  /** Publishing it now gives up what came while it could not start. */
+  publishGivesUp: Schema.optionalKey(Schema.Boolean),
+  /** Not the starts a pause kept, though: those can go once it is on. */
+  publishKeepsHeld: Schema.optionalKey(Schema.Boolean),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -1105,7 +1114,7 @@ export type AutomationProjectServices = typeof AutomationProjectServices.Type;
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
-  /** The graph of `publishedVersion`, which is what runs. */
+  /** The graph of `publishedVersion`, which is what runs; null too when it cannot be read. */
   published: Schema.NullOr(AutomationGraph),
   /**
    * The services of the server's projects, and of those its draft names, by kind (`linear`,
@@ -1131,6 +1140,8 @@ export const AutomationListResult = Schema.Struct({
   automations: Schema.Array(AutomationSummary),
   /** Every project's services: what a template can use before any automation does. */
   services: Schema.optionalKey(AutomationProjectServices),
+  /** No automation runs for now: the engine did not start, and is tried again by itself. */
+  stopped: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationListResult = typeof AutomationListResult.Type;
 

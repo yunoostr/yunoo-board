@@ -43,6 +43,31 @@ const LINEAR: AutomationGraph = {
 const failureTag = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flip(effect).pipe(Effect.map((error) => error._tag));
 
+/** Stored graphs the schema refuses: no JSON, or JSON with a field missing or of another type. */
+const UNREADABLE = [
+  "no JSON",
+  "",
+  "{}",
+  "[]",
+  "null",
+  "12",
+  '"x"',
+  '{"trigger":null}',
+  '{"trigger":"x"}',
+  '{"trigger":{"type":5}}',
+  '{"trigger":{"type":["a"]}}',
+  '{"trigger":{"type":"issueOpened","project":{"a":1}},"steps":[]}',
+  '{"trigger":{"type":"issueOpened","project":5},"steps":[]}',
+  '{"steps":["x"]}',
+  '{"steps":"abc"}',
+  '{"steps":{"a":{"type":"bot"}}}',
+  '{"steps":[null]}',
+  '{"steps":[{"type":3}]}',
+  '{"steps":[{"type":"issue","project":["a"]}]}',
+  '{"steps":[{"type":"issue","project":5}]}',
+  "{'a':1}",
+];
+
 describe("Automations", () => {
   it.effect("reads back the graph it saved, identical", () =>
     Effect.gen(function* () {
@@ -134,6 +159,46 @@ describe("Automations", () => {
         ],
       );
     }).pipe(Effect.provide(layerWith(true))),
+  );
+
+  it.effect.each(UNREADABLE)(
+    "opens, lists and publishes again one whose version reads %s, and starts the others",
+    (graph) =>
+      Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const sql = yield* SqlClient.SqlClient;
+        const live = Effect.fnUntraced(function* (name: string) {
+          const { id } = yield* automations.create({ name, graph: LINEAR });
+          yield* automations.publish({ id, baseVersion: null, revision: 0 });
+          yield* automations.setEnabled({ id, enabled: true });
+          return id;
+        });
+        const kept = yield* live("Tri");
+        const broken = yield* live("Relances");
+        yield* sql`
+          UPDATE automation_versions SET graph_json = ${graph} WHERE automation_id = ${broken}
+        `;
+        const trigger = LINEAR.trigger?.type ?? "";
+        const startingOn = Effect.map(automations.startingOn([trigger]), (versions) =>
+          versions.map((version) => version.id),
+        );
+        assert.deepStrictEqual(yield* startingOn, [kept]);
+        // Its line shows what the draft holds.
+        const lines = (yield* automations.list).automations.map(({ trigger, steps }) => [
+          trigger,
+          steps,
+        ]);
+        assert.deepStrictEqual(lines[1], lines[0]);
+        const opened = yield* automations.find({ id: broken });
+        assert.isNull(opened.published);
+        assert.strictEqual(opened.publishedVersion, 1);
+        yield* automations.publish({
+          id: broken,
+          baseVersion: 1,
+          revision: opened.draft.revision,
+        });
+        assert.sameMembers(yield* startingOn, [kept, broken]);
+      }).pipe(Effect.provide(layerWith(true))),
   );
 
   it.effect("renames without a revision, so another window's next save is no conflict", () =>

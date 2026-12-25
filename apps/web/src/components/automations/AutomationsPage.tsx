@@ -107,7 +107,7 @@ function StepApps(props: {
   ];
   const used = apps.filter(([type]) => props.services.includes(type) || props.steps.includes(type));
   return (
-    <span className="flex w-[116px] shrink-0 items-center justify-end gap-2">
+    <span className="flex w-[116px] shrink-0 items-center justify-end gap-2 max-sm:hidden">
       {used.length === 0 ? null : (
         <span
           role="img"
@@ -147,6 +147,14 @@ function AutomationState(props: {
       <Button variant="outline" size="sm" onClick={props.onReply}>
         {props.waiting === 1 ? gt`Reply` : gt`Reply (${{ count: props.waiting }})`}
       </Button>
+    );
+  }
+  // Its line says what to do: it does not look as if it works.
+  if (automation.enabled && automation.cannotStart !== undefined) {
+    return (
+      <span className="flex items-center gap-1.5 text-sm text-warning-foreground">
+        <T>Cannot start</T>
+      </span>
     );
   }
   if (automation.problem === "disconnected") {
@@ -267,6 +275,18 @@ function useAutomationLine() {
   );
   return (automation: AutomationSummary, question: string | undefined): ReactNode => {
     if (question !== undefined) return gt`Waits for your approval: ${{ question }}`;
+    if (automation.enabled) {
+      switch (automation.cannotStart) {
+        case undefined:
+          break;
+        case "publish":
+          return warning(gt`Publish it again to put it back to work`);
+        case "unreadable":
+          return warning(gt`It can no longer be read`);
+        default:
+          return warning(gt`Change its steps, then publish it to put it back to work`);
+      }
+    }
     switch (automation.problem) {
       case undefined:
         break;
@@ -450,7 +470,7 @@ function AutomationsBreadcrumb() {
 export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { entries, environments, services, loaded, waiting } = useAutomations();
+  const { entries, environments, services, stopped, loaded, waiting } = useAutomations();
   const build = useCreate();
   // ponytail: templates and the empty card go to the first server; a choice when several matters.
   const home = environments[0];
@@ -621,6 +641,18 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
           </>
         }
       />
+      {stopped.map((id) => (
+        <p
+          key={id}
+          role="status"
+          className="flex items-center gap-1.5 px-2 text-sm text-warning-foreground"
+        >
+          <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
+          {environments.length > 1
+            ? gt`Automations are stopped for now on ${{ machine: labelOf(id) }}. Yunoo tries again by itself.`
+            : gt`Automations are stopped for now. Yunoo tries again by itself.`}
+        </p>
+      ))}
       {body}
       {home === undefined || !loaded ? null : (
         <AutomationTemplates
