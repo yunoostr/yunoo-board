@@ -12,12 +12,13 @@ import {
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
 import { part, plural, useGT, useLocale } from "gt-react";
-import { ArrowUpRightIcon, CheckIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
   botOf,
   BotStepResult,
@@ -102,6 +103,19 @@ export function useRanLine() {
     }
   };
 }
+
+/** Causes Yunoo found by itself: nothing answered more than its sentence says. */
+const SAID_IN_FULL: ReadonlySet<string> = new Set([
+  "notConnected",
+  "missingProject",
+  "missingState",
+  "missingWorkflow",
+  "notANumber",
+  "notApproved",
+  "newCommits",
+  "unverified",
+  "unsupported",
+]);
 
 const titleOf = (step: string) => ({ step, path: ["title"] });
 
@@ -270,9 +284,9 @@ export function AutomationRunStep(props: {
   const restingBots = done.flatMap((each) =>
     each.type === "bot" ? (botOf(props.bots, each)?.name ?? []) : [],
   );
-  // A cause this version has no words for still says what the app or the bot answered.
+  /** What the app or the bot answered, to look for the cause. */
   const raw =
-    !ready && state === "failed" && (failure === undefined || failure.code === "failed")
+    !ready && state === "failed" && !SAID_IN_FULL.has(failure?.code ?? "")
       ? (failed?.detail ?? "").trim()
       : "";
   const said =
@@ -391,7 +405,22 @@ export function AutomationRunStep(props: {
                     : gt`${{ service }} did not say whether this went through, and Yunoo cannot check it. Look in ${{ service }} before you resume: if it is already there, resuming does it a second time.`}
               </p>
             ) : null}
-            {raw === "" ? null : <Words text={raw} />}
+            {raw === "" ? null : (
+              <Collapsible>
+                <CollapsibleTrigger className="group flex items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                  <ChevronDownIcon
+                    aria-hidden
+                    className="size-3.5 shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0"
+                  />
+                  {gt`Technical details`}
+                </CollapsibleTrigger>
+                <CollapsiblePanel>
+                  <div className="pt-2">
+                    <Words text={raw} />
+                  </div>
+                </CollapsiblePanel>
+              </Collapsible>
+            )}
           </Part>
         )}
         {step !== null || props.item === undefined ? null : (

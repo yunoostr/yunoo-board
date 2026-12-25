@@ -9683,6 +9683,11 @@
   "81a1bd68f5f270a9": [["service"], " n'est pas connecté : elle ne voit pas ce qu'elle surveille."],
   "9bc89d1a217c6cc5": "Elle ne voit pas ce qu'elle surveille pour le moment : le service demande d'attendre.",
   "f6570b3057a490f7": "Elle ne voit pas ce qu'elle surveille pour le moment : le service ne répond pas.",
+  "c5860f9e30b63668": [
+    "Elle est partie trop souvent et s'est mise en pause. ",
+    ["count"],
+    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",
@@ -9700,11 +9705,6 @@
         ]
       }
     ]
-  ],
-  "c5860f9e30b63668": [
-    "Elle est partie trop souvent et s'est mise en pause. ",
-    ["count"],
-    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
   ],
   "2f826dc9c0e3b153": "Elle est active, mais sa dernière exécution s'est arrêtée : une étape a échoué.",
   "be44a94543902b37": [
@@ -9747,6 +9747,8 @@
   "b743e5dd20ee0dc0": "Terminée",
   "456b8387dd2ccfed": "Échec",
   "9408a96bae574366": "L'historique n'a pas pu être lu.",
+  "5c3b903582b26a75": "Les plus anciennes n'ont pas pu être lues.",
+  "6c9de16c15be7c81": "Cette automatisation a été supprimée.",
   "b1e8f96532981e3d": [
     "Parmi les départs qui n'ont pas eu lieu, seuls les ",
     ["count"],
@@ -9885,6 +9887,7 @@
     ["service"],
     " avant de reprendre : si c'est déjà fait, reprendre le fera une seconde fois."
   ],
+  "cdc79f89cc7f2c36": "Détails techniques",
   "cb923db587a27ee4": "Ce qui l'a lancée",
   "677f72d5b862fa12": "L'exécution a continué par le chemin « Oui ».",
   "76a1dd6e91d0a04e": "L'exécution a continué par le chemin « Non ».",
@@ -10200,6 +10203,8 @@
   "90496d8a34284b13": "libellés changés",
   "3cb6a17902e56c0d": "personne assignée",
   "7694774f30bd06d2": "fusionnée",
+  "207d3770a3e6e292": "pas lancée, elle a été mise en pause avant",
+  "0c0f7d6ebb1ecbaf": "ignoré, ne correspond plus à ce qui la lance",
   "3f978d4b156da42c": "terminée, rien à écrire",
   "2de8c7e425630d6a": [
     [
@@ -10216,7 +10221,6 @@
   "e5edc6e20534ba24": "attend son tour",
   "4ec6ceda1d2dd6f9": "arrêtée avant la fin",
   "5b48d414b9fa23be": [["problem"], ", réessaie ", ["when"]],
-  "0c0f7d6ebb1ecbaf": "ignoré, ne correspond plus à ce qui la lance",
   "41859eab166b6f39": "dans un état que cette version de Yunoo ne connaît pas",
   "347b078ab81da55d": "le projet",
   "b13c5303c7477c5b": "ignoré, une exécution était encore en cours",
@@ -10236,7 +10240,6 @@
   "e9469d554dcbd66d": ["ignoré, pas ouvert par ", ["author"]],
   "d63a33bf64b7d4c3": ["ignoré, plus dans l'équipe ", ["team"]],
   "26bdf82b119a691c": ["ignoré, plus assigné à ", ["person"]],
-  "207d3770a3e6e292": "pas lancée, elle a été mise en pause avant",
   "4189ee4e1669e5b6": "une exécution en attente n'a pas pu être arrêtée, elle peut encore démarrer",
   "5fb54bb0fbd08277": [
     "mise en pause toute seule, elle s'est lancée ",

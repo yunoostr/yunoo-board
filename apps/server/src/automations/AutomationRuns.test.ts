@@ -1900,6 +1900,81 @@ describe("an issue that changes", () => {
     }),
   );
 
+  it.effect("reads again soon after an account lost for long is back, and clears its message", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith(changedTo("Triage"));
+        tracker.failing.reads = "Could not list issues: unauthenticated";
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 60);
+        tracker.failing.reads = null;
+        yield* sweepFor("2026-12-23T10:00:30.000Z", 5);
+        const [lists] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+        assert.lengthOf(lists!.items, 1);
+        assert.isNotNull(lists!.items[0]?.doneAt);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("does not tell an outage again once put away, until it is over", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const first = yield* automationWith(changedTo("Triage"));
+        const second = yield* automationWith(opened("project-2"));
+        const fails = (id: AutomationId, hour: string, trouble = "disconnected") =>
+          inbox.watchFailed({
+            account: "linear.app",
+            service: "linear",
+            trouble,
+            items: "issues",
+            project: "atelier",
+            automations: [{ id, name: "" }],
+            at: `2026-12-23T${hour}:00:00.000Z`,
+          });
+        const items = inbox.list.pipe(
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.map((lists) => lists[0]!.items),
+        );
+        const open = Effect.map(items, (all) => all.filter((item) => item.doneAt === null));
+
+        yield* fails(first, "09");
+        const [told] = yield* open;
+        yield* inbox.done([told!.id]);
+        yield* fails(first, "10");
+        yield* fails(first, "11", "unavailable");
+        // Another automation meets it, and the first no longer waits: the same outage.
+        yield* fails(second, "12");
+        yield* inbox.watchRecovered([first]);
+        yield* fails(second, "13");
+        assert.lengthOf(yield* open, 0);
+        assert.lengthOf(yield* items, 1);
+
+        yield* inbox.watchRecovered([second]);
+        yield* fails(second, "14");
+        assert.lengthOf(yield* open, 1, "a new outage is told");
+        yield* inbox.watchRecovered([second]);
+        assert.lengthOf(yield* open, 0);
+
+        // Down long enough to be told, put away; then something the owner has to do.
+        yield* fails(first, "15", "unavailable");
+        yield* fails(first, "16", "unavailable");
+        yield* inbox.done((yield* open).map((item) => item.id));
+        yield* fails(first, "17", "waiting");
+        assert.lengthOf(yield* open, 0);
+        yield* fails(first, "18");
+        assert.lengthOf(yield* open, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("says nothing of a service down for less than ten minutes, then says it once", () =>
     Effect.gen(function* () {
       const { tracker, layer } = yield* setup();

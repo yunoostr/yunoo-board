@@ -2,6 +2,7 @@
 // such as a key someone pasted in an issue, cannot be told from other text.
 import type {
   AutomationEventAbout,
+  AutomationGraph,
   AutomationTryItem,
   WorkflowStepFailure,
 } from "@yunoo/contracts";
@@ -67,6 +68,33 @@ export const maskedAbout = <About extends AutomationEventAbout>(mask: Mask, abou
   ...(about.name === undefined ? {} : { name: mask.text(about.name) }),
   ...(about.item === undefined ? {} : { item: maskedItem(mask, about.item) }),
 });
+
+/** What a graph is held together by: names the app looks up, never text a person reads. */
+const GRAPH_NAMES: ReadonlySet<string> = new Set(["id", "type", "ref", "key"]);
+
+/**
+ * `graph` to be read, its links and names as they are. A text grows no longer than its field may
+ * hold.
+ */
+export const maskedGraph = (mask: Mask, graph: AutomationGraph): AutomationGraph => {
+  const text = (value: string) => {
+    const masked = mask.text(value);
+    return masked === value ? value : masked.slice(0, value.length);
+  };
+  const masked = (value: Schema.Json): Schema.Json => {
+    if (typeof value === "string") return text(value);
+    if (typeof value !== "object" || value === null) return value;
+    if (Array.isArray(value)) return value.map(masked);
+    return Object.fromEntries(
+      Object.entries(value).map(([name, each]) => [
+        name,
+        GRAPH_NAMES.has(name) ? each : masked(each),
+      ]),
+    );
+  };
+  const part = <Value extends Schema.Json>(value: Value) => masked(value) as typeof value;
+  return { ...graph, trigger: part(graph.trigger), steps: part(graph.steps) };
+};
 
 /** Shorter, a value is as likely a word of the text as the secret. */
 const SHORTEST = 8;

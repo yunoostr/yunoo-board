@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import type { AutomationGraph, AutomationValue } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -184,6 +185,32 @@ it.effect(
         assert.deepStrictEqual(on.json(value), { a: [`x ${WITHHELD}`], [WITHHELD]: 3 });
       }),
     ),
+);
+
+it.effect("a graph shown keeps the names that hold it together, whatever is withheld", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write("key", "tell-everyone");
+      const { mask } = yield* KnownSecrets.KnownSecrets;
+      const graph = (said: string): AutomationGraph => ({
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps: [
+          {
+            id: "tell-everyone",
+            title: said,
+            type: "notify",
+            message: [
+              { text: said },
+              { ref: { step: "tell-everyone", path: ["title"] } },
+            ] as AutomationValue,
+          },
+        ],
+        links: [{ from: "trigger", to: "tell-everyone" }],
+      });
+      const shown = KnownSecrets.maskedGraph(yield* mask, graph("tell-everyone"));
+      assert.deepStrictEqual(shown, graph(WITHHELD.slice(0, "tell-everyone".length)));
+    }),
+  ),
 );
 
 /** A scheduled task `id` whose address and signing key are these. */

@@ -53,6 +53,42 @@ const isIssueOperation = Schema.is(IssueOperationError);
 const isPullRequestUnavailable = Schema.is(PullRequestUnavailableError);
 const isPullRequestOperation = Schema.is(PullRequestOperationError);
 
+/** What a service's client says of an error it wraps, whichever client it is. */
+const Wrapped = Schema.Struct({
+  _tag: Schema.optional(Schema.String),
+  /** A word, or the error of the library that sent the request. */
+  reason: Schema.optional(
+    Schema.Union([
+      Schema.String,
+      Schema.Struct({ _tag: Schema.String, status: Schema.optional(Schema.Number) }),
+    ]),
+  ),
+  tracker: Schema.optional(Schema.String),
+  provider: Schema.optional(Schema.String),
+  cause: Schema.optional(Schema.Defect()),
+});
+const isWrapped = Schema.is(Wrapped);
+const WRAPPED_AT_MOST = 10;
+
+/** The service `error` came from, and whether the request got no answer from it at all. */
+const sentTo = (error: WorkflowForgeError) => {
+  let service: string | undefined;
+  let unanswered = false;
+  let { cause } = error;
+  for (let depth = 0; depth < WRAPPED_AT_MOST && isWrapped(cause); depth++) {
+    const { _tag: tag, reason } = cause;
+    service ??= cause.tracker ?? cause.provider;
+    unanswered ||=
+      tag === "TimeoutError" ||
+      reason === "unreachable" ||
+      (typeof reason === "object" &&
+        reason._tag === "TransportError" &&
+        reason.status === undefined);
+    cause = cause.cause;
+  }
+  return { service, unanswered };
+};
+
 const causeOf = (error: WorkflowForgeError): Cause => {
   const { cause, service } = error;
   const at = {
@@ -77,9 +113,12 @@ const causeOf = (error: WorkflowForgeError): Cause => {
           : "notConnected",
     };
   }
+  const sent = sentTo(error);
+  const on = sent.service === undefined ? at : { service: sent.service, ...at };
+  const otherwise = sent.unanswered ? "unavailable" : "failed";
   if (isIssueOperation(cause)) {
     return {
-      ...at,
+      ...on,
       code:
         cause.reason === "rate-limited"
           ? "waiting"
@@ -87,21 +126,21 @@ const causeOf = (error: WorkflowForgeError): Cause => {
             ? "missingItem"
             : cause.reason === "read-only"
               ? "readOnly"
-              : "failed",
+              : otherwise,
     };
   }
   if (isPullRequestOperation(cause)) {
     return {
-      ...at,
+      ...on,
       code:
         cause.reason === "not-found"
           ? "missingItem"
           : cause.reason === "head-moved"
             ? "newCommits"
-            : "failed",
+            : otherwise,
     };
   }
-  return { ...at, code: "failed" };
+  return { ...on, code: otherwise };
 };
 
 export type StepError = WorkflowForgeError | AutomationStorageError | StepFailure;

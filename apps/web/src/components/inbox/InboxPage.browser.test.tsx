@@ -539,6 +539,32 @@ describe("an automation's request", () => {
     await expect.poll(() => store.putAway).toEqual(["m1", "r1"]);
   });
 
+  it("keeps the message of a service that is down once it is left, until it is put away", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    const down = {
+      ...message("f1", "2026-01-01T10:00:00.000Z"),
+      kind: "failure",
+      service: "linear",
+      trouble: "disconnected",
+      items: "issues",
+      projects: ["atelier"],
+      automations: ["Triage"],
+    } as AutomationInboxItem;
+    store.automations = [down, message("m1", "2026-01-01T09:00:00.000Z")];
+    await using screen = await render(<InboxPage />);
+    const reconnect = screen.getByRole("link", { name: "Reconnect Linear" });
+    await expect.element(reconnect).toBeVisible();
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
+    await userEvent.keyboard("k");
+    await expect.element(reconnect).toBeVisible();
+    await expect.poll(() => store.putAway).toEqual(["m1"]);
+    await userEvent.click(screen.getByRole("button", { name: "Put away" }));
+    await expect.poll(() => store.putAway).toEqual(["m1", "f1"]);
+  });
+
   it("after an answer, opens what the run writes next, not an older message", async () => {
     seed();
     store.connected = true;

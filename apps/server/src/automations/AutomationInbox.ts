@@ -382,6 +382,8 @@ const Entry = Schema.Union([
     projects: Schema.Array(Schema.String),
     automations: Schema.Array(Schema.String),
     gone: Schema.optionalKey(Schema.String),
+    /** The owner put it away while it lasted: it is not told again before that is over. */
+    putAway: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
     kind: Schema.Literal("runFailed"),
@@ -409,6 +411,9 @@ const Entry = Schema.Union([
 const AWAY_SAID_AFTER_MS = 60 * 60_000;
 /** A service down or asking to wait for less than this is not worth a message; a lost account is. */
 const SHORT_OUTAGE_MS = 10 * 60_000;
+
+/** Troubles that end by themselves; for any other, the owner has something to do. */
+const PASSING: ReadonlySet<string> = new Set(["unavailable", "waiting"]);
 
 const EntryJson = Schema.fromJsonString(Entry);
 const encodeEntry = Schema.encodeEffect(EntryJson);
@@ -594,12 +599,18 @@ const make = Effect.gen(function* () {
       yield* sql`DELETE FROM automation_failures WHERE ${where}`;
       const now = yield* nowIso;
       for (const { account } of accounts) {
+        const still = yield* failingNames(account);
+        if (still.length === 0) {
+          yield* sql`
+          UPDATE automation_inbox SET body_json = json_remove(body_json, '$.putAway')
+          WHERE run_id = ${`watch:${account}`} AND json_extract(body_json, '$.putAway') IS NOT NULL
+        `;
+        }
         const [open] = yield* sql<{ readonly id: string; readonly body: string }>`
         SELECT item_id AS "id", body_json AS "body" FROM automation_inbox
         WHERE run_id = ${`watch:${account}`} AND done_at IS NULL LIMIT 1
       `;
         if (open === undefined) continue;
-        const still = yield* failingNames(account);
         const entry = yield* decodeEntry(open.body);
         if (still.length === 0) {
           yield* sql`UPDATE automation_inbox SET done_at = ${now} WHERE item_id = ${open.id}`;
@@ -913,12 +924,15 @@ const make = Effect.gen(function* () {
       if (ids.length === 0) return;
       // An approval leaves the list by its answer, never by being put away.
       yield* sql`
-        UPDATE automation_inbox SET done_at = ${yield* nowIso}
+        UPDATE automation_inbox SET done_at = ${yield* nowIso},
+          body_json = CASE WHEN kind = 'failure'
+            THEN json_set(body_json, '$.putAway', json('true')) ELSE body_json END
         WHERE item_id IN ${sql.in(ids)} AND kind != 'approval' AND done_at IS NULL
       `.pipe(Effect.mapError(failed("write")));
       // The messages put away are kept a while, the newest first, and then go.
       yield* sql`
         DELETE FROM automation_inbox WHERE kind != 'approval' AND done_at IS NOT NULL
+          AND json_extract(body_json, '$.putAway') IS NULL
           AND item_id NOT IN (
             SELECT item_id FROM automation_inbox
             WHERE kind != 'approval' AND done_at IS NOT NULL
@@ -1107,10 +1121,7 @@ const make = Effect.gen(function* () {
         SELECT item_id AS "id", body_json AS "body" FROM automation_inbox
         WHERE run_id = ${runId} AND done_at IS NULL LIMIT 1
       `;
-        if (
-          open === undefined &&
-          (failure.trouble === "unavailable" || failure.trouble === "waiting")
-        ) {
+        if (open === undefined && PASSING.has(failure.trouble)) {
           const [first] = yield* sql<{ readonly since: string }>`
           SELECT MIN(failing_since) AS "since" FROM automation_failures
           WHERE account = ${failure.account}
@@ -1121,6 +1132,15 @@ const make = Effect.gen(function* () {
               : DateTime.toEpochMillis(DateTime.makeUnsafe(failure.at)) -
                 DateTime.toEpochMillis(DateTime.makeUnsafe(first.since));
           if (lasted < SHORT_OUTAGE_MS) return;
+        }
+        if (open === undefined) {
+          const told = yield* sql<{ readonly trouble: string }>`
+          SELECT json_extract(body_json, '$.trouble') AS "trouble" FROM automation_inbox
+          WHERE run_id = ${runId} AND json_extract(body_json, '$.putAway') IS NOT NULL
+        `;
+          if (told.some(({ trouble }) => !PASSING.has(trouble) || PASSING.has(failure.trouble))) {
+            return;
+          }
         }
         const before = open === undefined ? undefined : yield* decodeEntry(open.body);
         const known = before?.kind === "failure" ? before : undefined;

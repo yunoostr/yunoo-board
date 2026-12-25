@@ -202,12 +202,24 @@ export function useDidText() {
 /** How a line of the history looks: its mark, and whether it is faded. */
 export type LineTone = "done" | "failed" | "waiting" | "running" | "nothing";
 
+/** Why a run did none of its steps; null for one that had begun. */
+export function useNotBegunText() {
+  const gt = useGT();
+  return (run: Pick<AutomationHistoryRun, "status" | "pausedBeforeStart">): string | null =>
+    run.pausedBeforeStart === true
+      ? gt`not started, it was paused first`
+      : run.status === "skipped"
+        ? gt`ignored, it no longer suits what starts it`
+        : null;
+}
+
 /** What came of a run, in a line: "VEL-52: 2 comments posted". */
 export function useRunLine(environmentId: EnvironmentId) {
   const gt = useGT();
   const locale = useLocale();
   const did = useDidText();
   const failure = useFailureText();
+  const notBegun = useNotBegunText();
   const { moment } = useMoments();
   const { bots } = useBotsOf(environmentId);
   /** Bots alone at work: what they wrote is not known here. */
@@ -221,6 +233,8 @@ export function useRunLine(environmentId: EnvironmentId) {
   };
   return (run: AutomationHistoryRun): { readonly tone: LineTone; readonly text: string } => {
     const said = ((): { readonly tone: LineTone; readonly text: string } => {
+      const never = notBegun(run);
+      if (never !== null) return { tone: "nothing", text: never };
       switch (run.status) {
         case "running":
           return { tone: "running", text: gt`running…` };
@@ -249,8 +263,6 @@ export function useRunLine(environmentId: EnvironmentId) {
           return { tone: "failed", text: gt`stopped before the end` };
         case "cancelled":
           return { tone: "nothing", text: gt`stopped before the end` };
-        case "skipped":
-          return { tone: "nothing", text: gt`ignored, it no longer suits what starts it` };
         case "completed": {
           const all = run.did.flatMap((each) => did(each) ?? []);
           return {

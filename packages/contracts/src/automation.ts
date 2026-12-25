@@ -1376,6 +1376,8 @@ export const AutomationHistoryRun = Schema.Struct({
   status: Schema.String,
   startedAt: IsoDateTime,
   endedAt: Schema.NullOr(IsoDateTime),
+  /** Its turn never came: the automation was paused while it waited. */
+  pausedBeforeStart: Schema.optionalKey(Schema.Literal(true)),
   /** When a run that stopped on a step is tried again by itself; null when it waits for a person. */
   resumesAt: Schema.NullOr(IsoDateTime),
   /** The issue or pull request that started it. */
@@ -1410,10 +1412,26 @@ export type AutomationHistoryEvent = typeof AutomationHistoryEvent.Type;
 export const AutomationHistoryEntry = Schema.Union([AutomationHistoryRun, AutomationHistoryEvent]);
 export type AutomationHistoryEntry = typeof AutomationHistoryEntry.Type;
 
+/**
+ * Where an entry stands in the history, which goes from the greatest place to the least, compared as
+ * text. A page starts and ends on one.
+ */
+export const automationHistoryPlace = (entry: AutomationHistoryEntry) =>
+  entry.kind === "run"
+    ? `${entry.startedAt} run:${entry.runId}`
+    : `${entry.event.lastAt} event:${entry.id}`;
+
+const HistoryPlace = Schema.String.check(Schema.isMaxLength(300));
+
 export const AutomationHistoryInput = Schema.Struct({
   id: AutomationId,
   /** `next` of the page before; absent for the latest. */
-  before: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(300))),
+  before: Schema.optionalKey(HistoryPlace),
+  /**
+   * The last place of the page, its own entry included. One that no longer fits `limit` gives the
+   * first half, and `next` says where the rest starts.
+   */
+  until: Schema.optionalKey(HistoryPlace),
   limit: Schema.optionalKey(PositiveInt.check(Schema.isLessThanOrEqualTo(100))),
 });
 export type AutomationHistoryInput = typeof AutomationHistoryInput.Type;
@@ -1421,7 +1439,7 @@ export type AutomationHistoryInput = typeof AutomationHistoryInput.Type;
 /** The latest first. A kind of entry this client does not know is left out, not the page. */
 export const AutomationHistoryResult = Schema.Struct({
   entries: ForwardCompatibleUnionArray(AutomationHistoryEntry.members, "kind"),
-  /** Where the next page starts; null when this one is the last. */
+  /** Where the next page starts; null when nothing more comes, before `until` if there is one. */
   next: Schema.NullOr(Schema.String),
   /**
    * Set once as many starts that did not happen, or calls turned away, are listed as are kept of
@@ -1443,6 +1461,8 @@ export const AutomationRunSource = Schema.Struct({
   /** What the trigger gave, null for a run that kept none. */
   trigger: Schema.NullOr(Schema.Record(Schema.String, Schema.Json)),
   item: Schema.optionalKey(AutomationTryItem),
+  /** Its turn never came: the automation was paused while it waited. */
+  pausedBeforeStart: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AutomationRunSource = typeof AutomationRunSource.Type;
 

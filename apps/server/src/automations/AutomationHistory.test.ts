@@ -3,15 +3,20 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type {
-  AutomationGraph,
-  AutomationHistoryEntry,
-  AutomationId,
-  AutomationValue,
-  IssueDetail,
+import {
+  type AutomationGraph,
+  type AutomationHistoryEntry,
+  type AutomationId,
+  automationHistoryPlace,
+  type AutomationValue,
+  type IssueDetail,
+  IssueOperationError,
+  IssueTrackerKind,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -1059,6 +1064,226 @@ it.effect(
 const keyOf = (entry: AutomationHistoryEntry) =>
   entry.kind === "run" ? entry.runId : `event ${entry.id}`;
 
+it.effect("a run a pause stopped has one line, whether its turn had come or not", () => {
+  const tracker = tracked();
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [
+        { id: "tell", title: "", type: "notify", message: text("Vue") },
+        { id: "ok", title: "", type: "approval", question: text("On continue ?") },
+      ],
+      links: [
+        { from: "trigger", to: "tell" },
+        { from: "tell", to: "ok" },
+      ],
+      whileRunning: "queue",
+    },
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const workflows = yield* Workflows.Workflows;
+      const begun = yield* openedIssue(tracker, "Première");
+      yield* workflows.waitFor(begun, (run) => run.detail === "ok");
+      tracker.issues.push(
+        issueOf({ key: "2", createdAt: "2026-12-23T09:03:00.000Z", title: "Deuxième" }),
+        issueOf({ key: "3", createdAt: "2026-12-23T09:03:30.000Z", title: "Troisième" }),
+      );
+      yield* at("2026-12-23T09:04:00Z");
+      yield* runs.sweep;
+      yield* runs.setEnabled({ id, enabled: false });
+      yield* workflows.cancel(begun, "Stopped by hand.");
+
+      const { entries } = yield* pageOf(id);
+      const lines = entries.flatMap((entry) =>
+        entry.kind === "run"
+          ? [
+              {
+                item: entry.item?.name,
+                status: entry.status,
+                pausedBeforeStart: entry.pausedBeforeStart ?? false,
+                did: entry.did.map((each) => each.type),
+              },
+            ]
+          : [],
+      );
+      assert.lengthOf(entries, 3);
+      assert.sameDeepMembers(lines, [
+        { item: "VEL-3", status: "cancelled", pausedBeforeStart: true, did: [] },
+        { item: "VEL-2", status: "cancelled", pausedBeforeStart: true, did: [] },
+        { item: "VEL-1", status: "cancelled", pausedBeforeStart: false, did: ["notify"] },
+      ]);
+      const history = yield* AutomationHistory.AutomationHistory;
+      for (const entry of entries) {
+        if (entry.kind !== "run") continue;
+        const source = yield* history.run({ id, runId: entry.runId });
+        assert.strictEqual(source.pausedBeforeStart, entry.pausedBeforeStart);
+      }
+    }),
+  );
+});
+
+/** Runs of `id` that ended long ago, from `from` on, three to each second. */
+const addRuns = Effect.fnUntraced(function* (id: AutomationId, from: number, count: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = Arr.makeBy(count, (index) => {
+    const number = from + index;
+    const started_at = DateTime.formatIso(
+      DateTime.add(DateTime.makeUnsafe("2026-12-23T10:00:00Z"), {
+        seconds: Math.floor(number / 3),
+      }),
+    );
+    return {
+      run_id: `past-${String(number * 7919).padStart(9, "0")}`,
+      workflow: Automations.workflowName(id),
+      version: 1,
+      engine_tag: "none",
+      idempotency_key: `past-${number}`,
+      title: "",
+      status: "completed",
+      started_at,
+      updated_at: started_at,
+      ended_at: started_at,
+    };
+  });
+  for (const some of Arr.chunksOf(rows, 1_000)) {
+    yield* sql`INSERT INTO workflow_runs ${sql.insert(some)}`;
+  }
+});
+
+it.effect("a page that ends on a place takes the new runs, and gives half once it is full", () =>
+  withAutomation(
+    commenting(),
+    tracked().service,
+    Effect.fnUntraced(function* (id) {
+      const { page } = yield* AutomationHistory.AutomationHistory;
+      yield* addRuns(id, 0, 30);
+      const first = yield* page({ id, limit: 10 });
+      const until = first.next!;
+      const again = page({ id, until, limit: 20 });
+      assert.deepStrictEqual((yield* again).entries, first.entries);
+      assert.isNull((yield* again).next);
+
+      // Some at the very second the page ends on, and up to the limit: still one page.
+      yield* addRuns(id, 30, 10);
+      const full = yield* again;
+      assert.lengthOf(full.entries, 20);
+      assert.isNull(full.next);
+      assert.deepStrictEqual(full.entries.slice(10), first.entries);
+
+      yield* addRuns(id, 40, 1);
+      const top = yield* again;
+      assert.lengthOf(top.entries, 10);
+      const rest = yield* page({ id, before: top.next!, until, limit: 20 });
+      assert.isNull(rest.next);
+      const whole = yield* page({ id, limit: 21 });
+      assert.deepStrictEqual([...top.entries, ...rest.entries], whole.entries);
+      const older = yield* page({ id, before: until, limit: 100 });
+      assert.lengthOf(older.entries, 20);
+    }),
+  ),
+);
+
+it.effect("five thousand runs are read page by page, each once, however full the history", () =>
+  withAutomation(
+    commenting(),
+    tracked().service,
+    Effect.fnUntraced(function* (id) {
+      const { page } = yield* AutomationHistory.AutomationHistory;
+      yield* addRuns(id, 0, 5_000);
+      const seen = new Set<string>();
+      let before: string | undefined;
+      let pages = 0;
+      do {
+        const read = yield* page({ id, limit: 100, ...(before === undefined ? {} : { before }) });
+        for (const entry of read.entries) {
+          const key = automationHistoryPlace(entry);
+          assert.isFalse(seen.has(key));
+          seen.add(key);
+        }
+        pages += 1;
+        before = read.next ?? undefined;
+      } while (before !== undefined);
+      assert.strictEqual(seen.size, 5_000);
+      assert.strictEqual(pages, 50);
+    }),
+  ),
+);
+
+it.effect("a secret written in a step is withheld from the page of a run, and still used", () => {
+  const tracker = tracked();
+  tracker.comments.failure = down("unavailable");
+  return withAutomation(
+    commenting([{ text: `Clé : ${SECRET}, ` }, ...fromTrigger("title")]),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const history = yield* AutomationHistory.AutomationHistory;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "Bonjour");
+      yield* paused(runId, 1);
+      const before = yield* sql`SELECT graph_json FROM automation_versions`;
+      const { graph } = yield* history.run({ id, runId });
+      assert.notInclude(JSON.stringify(graph), SECRET);
+      const written = commenting([{ text: `Clé : ${WITHHELD}, ` }, ...fromTrigger("title")]);
+      assert.deepStrictEqual(graph, written);
+
+      assert.deepStrictEqual(yield* sql`SELECT graph_json FROM automation_versions`, before);
+      tracker.comments.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(
+        [...tracker.issueComments.values()].flat()[0]?.body,
+        `Clé : ${SECRET}, Bonjour`,
+      );
+    }),
+  );
+});
+
+it.effect(
+  "a service that gives no answer is named, and one that refuses is not called down",
+  () => {
+    const tracker = tracked();
+    const failing = (reason: { readonly _tag: string; readonly status?: number }) =>
+      new WorkflowForgeError({
+        reason: "Could not comment on the issue",
+        cause: new IssueOperationError({
+          operation: "comment",
+          detail: "Linear could not be reached.",
+          cause: new IssueTrackerError({
+            tracker: IssueTrackerKind.make("linear"),
+            operation: "createComment",
+            reason: "failed",
+            detail: "Linear could not be reached.",
+            cause: { _tag: "GraphQLClientError", reason },
+          }),
+        }),
+      });
+    tracker.comments.failure = failing({ _tag: "TransportError" });
+    return withAutomation(
+      commenting(),
+      tracker.service,
+      Effect.fnUntraced(function* (id) {
+        const workflows = yield* Workflows.Workflows;
+        const failure = Effect.map(pageOf(id), ({ entries: [line] }) =>
+          line?.kind === "run" ? line.failed?.failure : undefined,
+        );
+        const runId = yield* openedIssue(tracker, "Bonjour");
+        yield* paused(runId, 1);
+        assert.deepInclude(yield* failure, {
+          code: "unavailable",
+          service: "linear",
+          unsure: true,
+        });
+        tracker.comments.failure = failing({ _tag: "ResponseError", status: 200 });
+        yield* workflows.resume(runId);
+        yield* paused(runId, 2);
+        assert.deepInclude(yield* failure, { code: "failed", service: "linear" });
+      }),
+    );
+  },
+);
+
 it.effect("the history comes page by page, and a run keeps the version it was made of", () => {
   const saying = (last: string): AutomationGraph => ({
     trigger: { type: "manual" },
@@ -1248,10 +1473,7 @@ it.effect("a pause that cannot stop a waiting run says so as data", () => {
       const events = (yield* pageOf(id)).entries.flatMap((entry) =>
         entry.kind === "event" ? [[entry.event.kind, entry.event.about?.code]] : [],
       );
-      assert.sameDeepMembers(events, [
-        ["failed", "notStopped"],
-        ["cancelled", "pausedBeforeStart"],
-      ]);
+      assert.deepStrictEqual(events, [["failed", "notStopped"]]);
       const ends = yield* Effect.forEach([second!, third!], (each) => workflows.get(each));
       assert.deepStrictEqual(
         ends.map((end) => end.run.status),
