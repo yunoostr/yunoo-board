@@ -1389,6 +1389,20 @@ it("confirms what a yes and a no each write, apart", async () => {
   expect(host.buttons).toEqual(["Write for real"]);
 });
 
+it("says a refusal leads somewhere when the try did not tell where", async () => {
+  freshServer();
+  const { refusals: _untold, ...trial } = eitherWay();
+  server.trial = trial;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").slice(-2)).toEqual([
+    "If you say no to “Ask me”:",
+    "• What comes next, which this try did not show",
+  ]);
+});
+
 it.each(["yes", "no"] as const)(
   "offers nothing for real once a step failed after a %s, and says where, with a new try",
   async (branch) => {

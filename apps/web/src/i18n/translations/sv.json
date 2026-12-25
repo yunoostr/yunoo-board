@@ -9556,6 +9556,7 @@
   "05a5688d34b5f6e1": "Ett steg behöver fortfarande ställas in: inget kördes.",
   "9637b13b94830827": "Ett steg i den här automatiseringen kan den här versionen inte utföra: inget kördes.",
   "549ba4351917f15e": "Arbetsytan som visas körs inte än. Tillämpa ändringarna och sedan göra det på riktigt?",
+  "3884d98138946866": "Det som följer, vilket testet inte visade",
   "54ff636b4ed94347": ["Sedan fortsätter det beroende på vad ”", ["name"], "” svarar"],
   "56f3c35a172a6a33": ["Sedan fortsätter det beroende på vad ”", ["name"], "” ändrar"],
   "68ae36fca20ce4c1": ["Sedan det som följer, beroende på vad ”", ["name"], "” ger just då"],

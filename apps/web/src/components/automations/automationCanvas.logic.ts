@@ -237,7 +237,8 @@ export function mapValues(
 /** Why the run can leave what the try showed: what `step` answers, does or reads that time. */
 export interface Doubt {
   readonly step: string;
-  readonly by: "answers" | "does" | "reads";
+  /** `untold`: the try, made by another version, did not say it. */
+  readonly by: "answers" | "does" | "reads" | "untold";
 }
 
 /** A step the run takes for sure; its text is another one when `textBy` gives another then. */
@@ -343,6 +344,17 @@ export function forRealPaths(
         if (refusal.step !== tried.step) continue;
         left.delete(refusal);
         follow(refusal.step, led, refusal.steps);
+      }
+      const untold =
+        graph.links.some((link) => link.from === tried.step && link.branch === "no") &&
+        graph.steps.some(isApproval(tried.step)) &&
+        !(trial.refusals ?? []).some((refusal) => refusal.step === tried.step);
+      if (untold) {
+        paths.push({
+          refused: tried.step,
+          sure: [],
+          doubt: { step: tried.step, by: "untold" },
+        });
       }
     }
   };

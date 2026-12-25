@@ -35,9 +35,15 @@ describe("dialog initial focus", () => {
     await using _screen = await render(<ConfirmDialogHost />);
     let confirmation: Promise<boolean> | undefined;
     await act(() => {
-      confirmation = requestConfirmDialog("Continue?", { confirmLabel: "Write on VEL-52" });
+      confirmation = requestConfirmDialog("Continue?", {
+        confirmLabel: "Write on VEL-52",
+        initialFocus: "confirm",
+      });
     });
-    await userEvent.click(page.getByRole("button", { name: "Write on VEL-52", exact: true }));
+    await expect
+      .element(page.getByRole("button", { name: "Write on VEL-52", exact: true }))
+      .toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     await expect(confirmation).resolves.toBe(true);
   });
 });

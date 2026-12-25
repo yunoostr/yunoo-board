@@ -646,11 +646,13 @@ function Editor(props: {
     }
     const goesBy = ({ step, by }: Doubt) =>
       `• ${
-        by === "answers"
-          ? gt`Then what comes next, by what “${{ name: stepName(step) }}” answers`
-          : by === "does"
-            ? gt`Then what comes next, by what “${{ name: stepName(step) }}” changes`
-            : gt`Then what comes next, by what “${{ name: stepName(step) }}” gives at that moment`
+        by === "untold"
+          ? gt`What comes next, which this try did not show`
+          : by === "answers"
+            ? gt`Then what comes next, by what “${{ name: stepName(step) }}” answers`
+            : by === "does"
+              ? gt`Then what comes next, by what “${{ name: stepName(step) }}” changes`
+              : gt`Then what comes next, by what “${{ name: stepName(step) }}” gives at that moment`
       }`;
     const linesOf = ({ sure, doubt }: ForRealPath) => {
       const lines = sure.flatMap(({ tried, step, textBy }) => {

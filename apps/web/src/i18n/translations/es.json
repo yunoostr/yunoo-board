@@ -9604,6 +9604,7 @@
   "05a5688d34b5f6e1": "Aún falta configurar un paso: no se ejecutó nada.",
   "9637b13b94830827": "Un paso de esta automatización es uno que esta versión no sabe hacer: no se ejecutó nada.",
   "549ba4351917f15e": "El lienzo mostrado aún no se ejecuta. ¿Aplicar los cambios y luego hacerlo de verdad?",
+  "3884d98138946866": "Lo que sigue, que esta prueba no mostró",
   "54ff636b4ed94347": ["Luego lo que sigue, según lo que responda «", ["name"], "»"],
   "56f3c35a172a6a33": ["Luego lo que sigue, según lo que cambie «", ["name"], "»"],
   "68ae36fca20ce4c1": ["Después lo que sigue, según lo que dé «", ["name"], "» en ese momento"],

@@ -9489,6 +9489,7 @@
   "05a5688d34b5f6e1": "A step is still to set up: nothing was run.",
   "9637b13b94830827": "A step of this automation is one this version cannot do: nothing was run.",
   "549ba4351917f15e": "The canvas shown does not run yet. Apply the changes, then do it for real?",
+  "3884d98138946866": "What comes next, which this try did not show",
   "54ff636b4ed94347": ["Then what comes next, by what “", ["name"], "” answers"],
   "56f3c35a172a6a33": ["Then what comes next, by what “", ["name"], "” changes"],
   "68ae36fca20ce4c1": ["Then what comes next, by what “", ["name"], "” gives at that moment"],

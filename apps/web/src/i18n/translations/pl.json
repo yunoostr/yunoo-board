@@ -10538,6 +10538,7 @@
   "05a5688d34b5f6e1": "Jeden krok wymaga jeszcze ustawienia: nic nie zostało uruchomione.",
   "9637b13b94830827": "Ta wersja nie potrafi wykonać jednego z kroków tej automatyzacji: nic nie zostało uruchomione.",
   "549ba4351917f15e": "Wyświetlany schemat jeszcze nie działa. Zastosować zmiany, a potem wykonać naprawdę?",
+  "3884d98138946866": "To, co dalej, czego ta próba nie pokazała",
   "54ff636b4ed94347": ["Potem dalszy ciąg, zależnie od odpowiedzi kroku „", ["name"], "”"],
   "56f3c35a172a6a33": ["Potem dalszy ciąg, zależnie od tego, co zmieni krok „", ["name"], "”"],
   "68ae36fca20ce4c1": ["Potem to, co dalej, zależnie od tego, co wtedy da „", ["name"], "”"],
