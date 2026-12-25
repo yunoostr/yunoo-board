@@ -10699,6 +10699,9 @@
   "b743e5dd20ee0dc0": "Zakończone",
   "456b8387dd2ccfed": "Niepowodzenie",
   "9408a96bae574366": "Nie udało się odczytać historii.",
+  "5c3b903582b26a75": "Nie udało się odczytać starszych.",
+  "8f7e0c7b509557d1": "Nie udało się odczytać części tego, co się tu wydarzyło.",
+  "6c9de16c15be7c81": "Ta automatyzacja została usunięta.",
   "b1e8f96532981e3d": [
     "Ze startów, które się nie odbyły, przechowywanych jest tylko ",
     ["count"],
@@ -10842,6 +10845,7 @@
     ["service"],
     " przed wznowieniem: jeśli to już tam jest, wznowienie zrobi to drugi raz."
   ],
+  "cdc79f89cc7f2c36": "Szczegóły techniczne",
   "cb923db587a27ee4": "Co ją uruchomiło",
   "677f72d5b862fa12": "Uruchomienie poszło ścieżką „Tak”.",
   "76a1dd6e91d0a04e": "Uruchomienie poszło ścieżką „Nie”.",
@@ -11174,6 +11178,8 @@
   "90496d8a34284b13": "zmieniono etykiety",
   "3cb6a17902e56c0d": "przypisano",
   "7694774f30bd06d2": "scalono",
+  "207d3770a3e6e292": "nie uruchomiono, wcześniej ją wstrzymano",
+  "0c0f7d6ebb1ecbaf": "zignorowano, nie pasuje już do tego, co ją uruchamia",
   "3f978d4b156da42c": "zakończone, nic do zapisania",
   "2de8c7e425630d6a": [
     [
@@ -11192,7 +11198,6 @@
   "e5edc6e20534ba24": "czeka na swoją kolej",
   "4ec6ceda1d2dd6f9": "zatrzymano przed końcem",
   "5b48d414b9fa23be": [["problem"], ", ponowna próba ", ["when"]],
-  "0c0f7d6ebb1ecbaf": "zignorowano, nie pasuje już do tego, co ją uruchamia",
   "41859eab166b6f39": "w stanie nieznanym tej wersji Yunoo",
   "347b078ab81da55d": "projekt",
   "b13c5303c7477c5b": "zignorowano, poprzednie uruchomienie jeszcze trwało",
@@ -11214,7 +11219,6 @@
   "e9469d554dcbd66d": ["zignorowano, autorem nie jest ", ["author"]],
   "d63a33bf64b7d4c3": ["zignorowano, nie należy już do zespołu ", ["team"]],
   "26bdf82b119a691c": ["zignorowano, osobą przypisaną nie jest już ", ["person"]],
-  "207d3770a3e6e292": "nie uruchomiono, wcześniej ją wstrzymano",
   "4189ee4e1669e5b6": "nie udało się zatrzymać oczekującego uruchomienia, może się jeszcze rozpocząć",
   "d1662f802f09036b": ["wstrzymała się sama – liczba startów w ciągu godziny: ", ["count"]],
   "c1522632c311caf5": [

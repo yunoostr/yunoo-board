@@ -9624,6 +9624,9 @@
   "b743e5dd20ee0dc0": "Finished",
   "456b8387dd2ccfed": "Failed",
   "9408a96bae574366": "The history could not be read.",
+  "5c3b903582b26a75": "The older ones could not be read.",
+  "8f7e0c7b509557d1": "Some of what happened here could not be read.",
+  "6c9de16c15be7c81": "This automation was deleted.",
   "b1e8f96532981e3d": [
     "Of the starts that did not happen, only the latest ",
     ["count"],
@@ -9759,6 +9762,7 @@
     ["service"],
     " before you resume: if it is already there, resuming does it a second time."
   ],
+  "cdc79f89cc7f2c36": "Technical details",
   "cb923db587a27ee4": "What started it",
   "677f72d5b862fa12": "The run went on with the “Yes” path.",
   "76a1dd6e91d0a04e": "The run went on with the “No” path.",
@@ -10080,6 +10084,8 @@
   "90496d8a34284b13": "labels changed",
   "3cb6a17902e56c0d": "assigned",
   "7694774f30bd06d2": "merged",
+  "207d3770a3e6e292": "not started, it was paused first",
+  "0c0f7d6ebb1ecbaf": "ignored, it no longer suits what starts it",
   "3f978d4b156da42c": "finished, nothing to write",
   "2de8c7e425630d6a": [
     [
@@ -10096,7 +10102,6 @@
   "e5edc6e20534ba24": "waiting for its turn",
   "4ec6ceda1d2dd6f9": "stopped before the end",
   "5b48d414b9fa23be": [["problem"], ", tries again ", ["when"]],
-  "0c0f7d6ebb1ecbaf": "ignored, it no longer suits what starts it",
   "41859eab166b6f39": "in a state this version of Yunoo does not know",
   "347b078ab81da55d": "the project",
   "b13c5303c7477c5b": "ignored, a run was still going on",
@@ -10116,7 +10121,6 @@
   "e9469d554dcbd66d": ["ignored, not opened by ", ["author"]],
   "d63a33bf64b7d4c3": ["ignored, no longer in the team ", ["team"]],
   "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
-  "207d3770a3e6e292": "not started, it was paused first",
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
   "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
   "f979daeed7c999f2": [

@@ -1,9 +1,10 @@
 // The secrets this server holds, to withhold them wherever a run is shown. One it does not hold,
 // such as a key someone pasted in an issue, cannot be told from other text.
-import type {
-  AutomationEventAbout,
-  AutomationTryItem,
-  WorkflowStepFailure,
+import {
+  type AutomationEventAbout,
+  AutomationGraph,
+  type AutomationTryItem,
+  type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -70,6 +71,38 @@ export const maskedAbout = <About extends AutomationEventAbout>(mask: Mask, abou
     ? {}
     : { busiest: about.busiest.map((each) => ({ ...each, name: mask.text(each.name) })) }),
 });
+
+/** What a graph is held together by: names the app looks up, never text a person reads. */
+const GRAPH_NAMES: ReadonlySet<string> = new Set(["id", "type", "ref", "key"]);
+
+const graphWith = (text: (value: string) => string, graph: AutomationGraph): AutomationGraph => {
+  const masked = (value: Schema.Json): Schema.Json => {
+    if (typeof value === "string") return text(value);
+    if (typeof value !== "object" || value === null) return value;
+    if (Array.isArray(value)) return value.map(masked);
+    return Object.fromEntries(
+      Object.entries(value).map(([name, each]) => [
+        name,
+        GRAPH_NAMES.has(name) ? each : masked(each),
+      ]),
+    );
+  };
+  const part = <Value extends Schema.Json>(value: Value) => masked(value) as typeof value;
+  return { ...graph, trigger: part(graph.trigger), steps: part(graph.steps) };
+};
+
+const isGraph = Schema.is(AutomationGraph);
+
+/**
+ * `graph` to be read, its links and names as they are. Where a secret shorter than what stands for
+ * it makes a text more than its field may hold, that text ends early.
+ */
+export const maskedGraph = (mask: Mask, graph: AutomationGraph): AutomationGraph => {
+  const whole = graphWith(mask.text, graph);
+  return isGraph(whole)
+    ? whole
+    : graphWith((value) => mask.text(value).slice(0, value.length), graph);
+};
 
 /** Shorter, a value is as likely a word of the text as the secret. */
 const SHORTEST = 8;

@@ -9796,6 +9796,9 @@
   "b743e5dd20ee0dc0": "Concluída",
   "456b8387dd2ccfed": "Falhou",
   "9408a96bae574366": "Não foi possível ler o histórico.",
+  "5c3b903582b26a75": "Não foi possível ler as mais antigas.",
+  "8f7e0c7b509557d1": "Não foi possível ler parte do que aconteceu aqui.",
+  "6c9de16c15be7c81": "Esta automação foi excluída.",
   "b1e8f96532981e3d": [
     "Dos inícios que não aconteceram, só os últimos ",
     ["count"],
@@ -9931,6 +9934,7 @@
     ["service"],
     " antes de retomar: se já estiver lá, retomar fará isso uma segunda vez."
   ],
+  "cdc79f89cc7f2c36": "Detalhes técnicos",
   "cb923db587a27ee4": "O que a iniciou",
   "677f72d5b862fa12": "A execução seguiu pelo caminho “Sim”.",
   "76a1dd6e91d0a04e": "A execução seguiu pelo caminho “Não”.",
@@ -10255,6 +10259,8 @@
   "90496d8a34284b13": "rótulos alterados",
   "3cb6a17902e56c0d": "responsável definido",
   "7694774f30bd06d2": "mesclado",
+  "207d3770a3e6e292": "não iniciada, foi pausada antes",
+  "0c0f7d6ebb1ecbaf": "ignorado, não corresponde mais ao que a inicia",
   "3f978d4b156da42c": "concluída, nada a escrever",
   "2de8c7e425630d6a": [
     [
@@ -10271,7 +10277,6 @@
   "e5edc6e20534ba24": "aguarda sua vez",
   "4ec6ceda1d2dd6f9": "interrompida antes do fim",
   "5b48d414b9fa23be": [["problem"], ", tenta de novo ", ["when"]],
-  "0c0f7d6ebb1ecbaf": "ignorado, não corresponde mais ao que a inicia",
   "41859eab166b6f39": "em um estado que esta versão do Yunoo não conhece",
   "347b078ab81da55d": "o projeto",
   "b13c5303c7477c5b": "ignorado, uma execução ainda estava em andamento",
@@ -10291,7 +10296,6 @@
   "e9469d554dcbd66d": ["ignorado, não foi aberto por ", ["author"]],
   "d63a33bf64b7d4c3": ["ignorado, não está mais na equipe ", ["team"]],
   "26bdf82b119a691c": ["ignorado, não está mais atribuído a ", ["person"]],
-  "207d3770a3e6e292": "não iniciada, foi pausada antes",
   "4189ee4e1669e5b6": "não foi possível parar uma execução em espera, ela ainda pode começar",
   "d1662f802f09036b": ["pausada sozinha: foi iniciada ", ["count"], " vezes em uma hora"],
   "c1522632c311caf5": [

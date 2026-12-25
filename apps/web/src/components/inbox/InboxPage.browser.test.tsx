@@ -71,6 +71,8 @@ const store = vi.hoisted(() => ({
   offline: false,
   /** Every automation message put away, once per call. */
   putAway: [] as Array<string>,
+  /** Those put away by hand, not for having been read. */
+  byHand: [] as Array<string>,
 }));
 
 const automationEntries = new WeakMap<
@@ -128,7 +130,7 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
   // automation put away comes back done.
   useAtomCommand: vi
     .fn()
-    .mockReturnValue(async (input: { input: { ids?: ReadonlyArray<string> } }) => {
+    .mockReturnValue(async (input: { input: { ids?: ReadonlyArray<string>; putAway?: true } }) => {
       const ids = input.input.ids ?? [];
       store.items = store.items.map((item) =>
         ids.includes(item.id) ? { ...item, readAt: "2026-01-01T12:00:00.000Z" } : item,
@@ -136,6 +138,7 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
       store.automations = store.automations.map((item) => {
         if (!ids.includes(item.id)) return item;
         store.putAway.push(item.id);
+        if (input.input.putAway === true) store.byHand.push(item.id);
         return { ...item, doneAt: "2026-01-01T12:00:00.000Z" };
       });
       return { _tag: "Success" };
@@ -211,6 +214,7 @@ const seed = () => {
   store.offline = false;
   store.elsewhere = [];
   store.putAway = [];
+  store.byHand = [];
   store.hidden = [];
   store.items = [pr(1), pr(2), pr(3)];
   store.done = [pr(4, { doneAt: "2026-01-02T10:00:00.000Z", outcome: "merged" })];
@@ -537,6 +541,33 @@ describe("an automation's request", () => {
     await expect.poll(() => store.putAway).toEqual(["m1"]);
     await userEvent.click(screen.getByRole("button", { name: "Put away" }));
     await expect.poll(() => store.putAway).toEqual(["m1", "r1"]);
+  });
+
+  it("keeps the message of a service that is down once it is left, until it is put away", async () => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    const down = {
+      ...message("f1", "2026-01-01T10:00:00.000Z"),
+      kind: "failure",
+      service: "linear",
+      trouble: "disconnected",
+      items: "issues",
+      projects: ["atelier"],
+      automations: ["Triage"],
+    } as AutomationInboxItem;
+    store.automations = [down, message("m1", "2026-01-01T09:00:00.000Z")];
+    await using screen = await render(<InboxPage />);
+    const reconnect = screen.getByRole("link", { name: "Reconnect Linear" });
+    await expect.element(reconnect).toBeVisible();
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
+    await userEvent.keyboard("k");
+    await expect.element(reconnect).toBeVisible();
+    await expect.poll(() => store.putAway).toEqual(["m1"]);
+    await userEvent.click(screen.getByRole("button", { name: "Put away" }));
+    await expect.poll(() => store.putAway).toEqual(["m1", "f1"]);
+    expect(store.byHand).toEqual(["f1"]);
   });
 
   it("after an answer, opens what the run writes next, not an older message", async () => {

@@ -2143,6 +2143,227 @@ describe("an issue that changes", () => {
     }),
   );
 
+  it.effect("reads again soon after an account lost for long is back, and clears its message", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        yield* automationWith(changedTo("Triage"));
+        tracker.failing.reads = "Could not list issues: unauthenticated";
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 60);
+        tracker.failing.reads = null;
+        yield* sweepFor("2026-12-23T10:00:30.000Z", 5);
+        const [lists] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+        assert.lengthOf(lists!.items, 1);
+        assert.isNotNull(lists!.items[0]?.doneAt);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  /** Linear cut off for some automations, and what the inbox then says of it, still open. */
+  const outage = Effect.gen(function* () {
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    const fails = (
+      id: AutomationId,
+      clock: string,
+      { trouble = "disconnected", project = "atelier", account = "linear.app" } = {},
+    ) =>
+      inbox.watchFailed({
+        account,
+        service: "linear",
+        trouble,
+        items: "issues",
+        project,
+        automations: [{ id, name: "" }],
+        at: `2026-12-23T${clock}:00.000Z`,
+      });
+    const open = inbox.list.pipe(
+      Stream.take(1),
+      Stream.runCollect,
+      Effect.map((lists) =>
+        lists[0]!.items.flatMap((item) =>
+          item.kind === "failure" && item.doneAt === null ? [item] : [],
+        ),
+      ),
+    );
+    const putAway = Effect.flatMap(open, (items) => inbox.done(items.map((item) => item.id)));
+    return { inbox, fails, open, putAway };
+  });
+
+  it.effect("does not tell an outage again once put away, until it is over", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const first = yield* automationWith(changedTo("Triage"));
+        const second = yield* automationWith(opened("project-1"));
+        const { inbox, fails, open, putAway } = yield* outage;
+
+        yield* fails(first, "09:00");
+        assert.lengthOf(yield* open, 1);
+        yield* putAway;
+        yield* fails(first, "10:00");
+        yield* fails(first, "11:00", { trouble: "unavailable" });
+        // Another automation of the project meets it, and the first no longer waits.
+        yield* fails(second, "12:00");
+        yield* inbox.watchRecovered([first]);
+        yield* fails(second, "13:00");
+        assert.lengthOf(yield* open, 0);
+
+        yield* inbox.watchRecovered([second]);
+        yield* fails(second, "14:00");
+        assert.lengthOf(yield* open, 1, "a new outage is told");
+        yield* inbox.watchRecovered([second]);
+        assert.lengthOf(yield* open, 0);
+
+        // Down long enough to be told, put away; then something the owner has to do.
+        yield* fails(first, "15:00", { trouble: "unavailable" });
+        yield* fails(first, "16:00", { trouble: "unavailable" });
+        yield* putAway;
+        yield* fails(first, "17:00", { trouble: "waiting" });
+        assert.lengthOf(yield* open, 0);
+        yield* fails(first, "18:00");
+        assert.lengthOf(yield* open, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("puts away only the projects told of: another one cut off is told", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const first = yield* automationWith(opened("project-1"));
+        const second = yield* automationWith(opened("project-2"));
+        const third = yield* automationWith(opened("project-3"));
+        const { inbox, fails, open, putAway } = yield* outage;
+        yield* fails(first, "09:00", { project: "one" });
+        yield* putAway;
+
+        // Down for a moment, it is not told yet, however long the first has been.
+        yield* fails(second, "10:00", { project: "two", trouble: "unavailable" });
+        assert.lengthOf(yield* open, 0);
+        yield* fails(second, "10:02", { project: "two" });
+        assert.lengthOf((yield* open)[0]!.automations, 1);
+        yield* fails(third, "10:03", { project: "three" });
+        yield* fails(first, "10:04", { project: "one" });
+        const [both] = yield* open;
+        assert.deepStrictEqual(both?.projects, ["two", "three"]);
+        assert.lengthOf(both!.automations, 2);
+
+        yield* inbox.watchRecovered([third]);
+        assert.deepStrictEqual((yield* open)[0]?.projects, ["two"]);
+        yield* inbox.watchRecovered([second]);
+        assert.lengthOf(yield* open, 0, "what is left was put away");
+        yield* fails(first, "11:00", { project: "one" });
+        assert.lengthOf(yield* open, 0);
+        yield* fails(second, "11:00", { project: "two" });
+        assert.lengthOf(yield* open, 1, "cut off once more");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect.each([
+    { over: "deleted" },
+    { over: "paused" },
+    { over: "publishedElsewhere" },
+    { over: "readElsewhere" },
+  ] as const)("forgets what was put away once nothing waits on it: $over", ({ over }) =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        // It carries the message, and stays cut off throughout.
+        const other = yield* automationWith(opened("project-3"));
+        const first = yield* automationWith(opened("project-1"));
+        const { fails, open, putAway } = yield* outage;
+        yield* fails(other, "09:00", { project: "three" });
+        yield* fails(first, "09:00");
+        yield* putAway;
+        if (over === "deleted") yield* automations.delete({ id: first });
+        if (over === "paused") yield* runs.setEnabled({ id: first, enabled: false });
+        if (over === "publishedElsewhere") {
+          const { draft } = yield* automations.updateDraft({
+            id: first,
+            revision: 0,
+            graph: {
+              trigger: opened("project-2"),
+              steps: [{ id: "tell", title: "", type: "notify", message: [{ text: "Bonjour" }] }],
+              links: [{ from: "trigger", to: "tell" }],
+            },
+          });
+          yield* runs.publish({ id: first, baseVersion: 1, revision: draft.revision }, false);
+        }
+        // Its state is gone: said by reading the project, which works again.
+        if (over === "readElsewhere") {
+          yield* fails(first, "10:00", {
+            trouble: "missingState",
+            account: AutomationInbox.targetAccount(first),
+          });
+        }
+        const next = yield* automationWith(opened("project-1"));
+        yield* fails(next, "12:00");
+        const told = (yield* open).filter((item) => item.trouble === "disconnected");
+        assert.lengthOf(told, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("leaves an outage to another automation when the one it was told on is deleted", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const automations = yield* Automations.Automations;
+        const first = yield* automationWith(opened("project-1"));
+        const second = yield* automationWith(opened("project-2"));
+        const third = yield* automationWith(opened("project-2"));
+        const { fails, open, putAway } = yield* outage;
+        yield* fails(first, "09:00", { project: "one" });
+        yield* fails(second, "09:00", { project: "two" });
+        yield* fails(third, "09:00", { project: "two" });
+        yield* automations.delete({ id: first });
+        assert.lengthOf(yield* open, 1, "still there for the others");
+        yield* fails(second, "10:00", { project: "two" });
+        assert.deepStrictEqual((yield* open)[0]?.projects, ["two"]);
+
+        yield* putAway;
+        yield* automations.delete({ id: second });
+        yield* fails(third, "11:00", { project: "two" });
+        assert.lengthOf(yield* open, 0);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("takes a message an app only says was read for no more than that", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const first = yield* automationWith(opened("project-1"));
+        const { fails, open } = yield* outage;
+        const ids = Effect.map(open, (items) => items.map((item) => item.id));
+        yield* fails(first, "09:00");
+        yield* runs.inboxDone({ ids: yield* ids });
+        yield* fails(first, "10:00");
+        assert.lengthOf(yield* open, 1);
+        yield* runs.inboxDone({ ids: yield* ids, putAway: true });
+        yield* fails(first, "11:00");
+        assert.lengthOf(yield* open, 0);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("says nothing of a service down for less than ten minutes, then says it once", () =>
     Effect.gen(function* () {
       const { tracker, layer } = yield* setup();

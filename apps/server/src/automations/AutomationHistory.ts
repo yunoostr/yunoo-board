@@ -29,7 +29,7 @@ import type * as SqlError from "effect/sql/SqlError";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as Automations from "./Automations.ts";
-import { CALL_EVENTS, EVENTS_KEPT } from "./AutomationRuns.ts";
+import { CALL_EVENTS, EVENTS_KEPT, PAUSED_BEFORE_START } from "./AutomationRuns.ts";
 import { itemOf } from "./automationWorkflow.ts";
 
 type HistoryError = Automations.AutomationError;
@@ -103,6 +103,8 @@ const RunSourceRow = Schema.Struct({
   version: Schema.Number,
   graph: Schema.fromJsonString(AutomationGraph),
   input: Schema.NullOr(Schema.fromJsonString(Schema.Json)),
+  status: Schema.String,
+  detail: Schema.NullOr(Schema.String),
 });
 const decodeSource = Schema.decodeUnknownEffect(Schema.Array(RunSourceRow));
 
@@ -123,6 +125,22 @@ const touchedItem = (row: typeof TouchedRow.Type): AutomationTryItem | null => {
           )
         : Option.none();
   return Option.isNone(name) ? null : { name: name.value, title: row.title, url: row.url };
+};
+
+const pausedFirst = (
+  mask: KnownSecrets.Mask,
+  run: { readonly status: string; readonly detail: string | null },
+) =>
+  run.status === "cancelled" && run.detail === mask.text(PAUSED_BEFORE_START)
+    ? { pausedBeforeStart: true as const }
+    : {};
+
+/** A place of the history, as `automationHistoryPlace` writes it. */
+const placeOf = (place: string | undefined) => {
+  const cut = place?.indexOf(" ") ?? -1;
+  return place === undefined || cut < 0
+    ? null
+    : { at: place.slice(0, cut), key: place.slice(cut + 1) };
 };
 
 /** The step of the graph an engine's step belongs to: `ask/open` is a part of `ask`. */
@@ -236,6 +254,7 @@ const make = Effect.gen(function* () {
           status: run.status,
           startedAt: run.startedAt,
           endedAt: run.endedAt,
+          ...pausedFirst(mask, run),
           resumesAt,
           ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
           did,
@@ -261,17 +280,18 @@ const make = Effect.gen(function* () {
   const page = Effect.fn("AutomationHistory.page")(function* (input: AutomationHistoryInput) {
     yield* automations.find(input);
     const limit = input.limit ?? PAGE;
-    const cut = input.before?.indexOf(" ") ?? -1;
-    const at = cut < 0 ? null : (input.before?.slice(0, cut) ?? null);
-    const key = cut < 0 ? "" : (input.before?.slice(cut + 1) ?? "");
+    const from = placeOf(input.before);
+    const until = placeOf(input.until);
     const name = Automations.workflowName(input.id);
+    // The run a pause stopped first has its own line: the event told with it is not a second one.
     // One more than asked of each, so a page knows whether another follows.
     const runs = yield* sql`
       SELECT run_id AS "runId", version, status, detail, input_json AS "input",
         started_at AS "startedAt", ended_at AS "endedAt"
       FROM workflow_runs
       WHERE workflow = ${name}
-        ${at === null ? sql`` : sql`AND started_at <= ${at} AND (started_at < ${at} OR 'run:' || run_id < ${key})`}
+        ${from === null ? sql`` : sql`AND started_at <= ${from.at} AND (started_at < ${from.at} OR 'run:' || run_id < ${from.key})`}
+        ${until === null ? sql`` : sql`AND started_at >= ${until.at} AND (started_at > ${until.at} OR 'run:' || run_id >= ${until.key})`}
       ORDER BY started_at DESC, run_id DESC LIMIT ${limit + 1}
     `.pipe(Effect.flatMap(decodeRuns), Effect.mapError(readFailed));
     const events = yield* sql`
@@ -279,7 +299,9 @@ const make = Effect.gen(function* () {
         first_at AS "firstAt", last_at AS "lastAt", count
       FROM automation_events
       WHERE automation_id = ${input.id}
-        ${at === null ? sql`` : sql`AND last_at <= ${at} AND (last_at < ${at} OR 'event:' || event_id < ${key})`}
+        AND json_extract(about_json, '$.code') IS NOT 'pausedBeforeStart'
+        ${from === null ? sql`` : sql`AND last_at <= ${from.at} AND (last_at < ${from.at} OR 'event:' || event_id < ${from.key})`}
+        ${until === null ? sql`` : sql`AND last_at >= ${until.at} AND (last_at > ${until.at} OR 'event:' || event_id >= ${until.key})`}
       ORDER BY last_at DESC, 'event:' || event_id DESC LIMIT ${limit + 1}
     `.pipe(Effect.flatMap(decodeEvents), Effect.mapError(readFailed));
     const mask = yield* secrets;
@@ -292,7 +314,11 @@ const make = Effect.gen(function* () {
         event,
       })),
     ].toSorted((a, b) => (a.at === b.at ? (a.key < b.key ? 1 : -1) : a.at < b.at ? 1 : -1));
-    const shown = lines.slice(0, limit);
+    // Half of a page that is full, so the next starts do not cut it again one by one.
+    const shown = lines.slice(
+      0,
+      until !== null && lines.length > limit ? Math.ceil(limit / 2) : limit,
+    );
     const told = new Map(
       (yield* toldRuns(
         input.id,
@@ -324,7 +350,7 @@ const make = Effect.gen(function* () {
           },
         ];
       }),
-      next: lines.length > limit && last !== undefined ? `${last.at} ${last.key}` : null,
+      next: lines.length > shown.length && last !== undefined ? `${last.at} ${last.key}` : null,
       ...(Math.max(kept?.calls ?? 0, kept?.others ?? 0) >= EVENTS_KEPT
         ? { eventsKept: EVENTS_KEPT }
         : {}),
@@ -334,7 +360,8 @@ const make = Effect.gen(function* () {
   const run = Effect.fn("AutomationHistory.run")(function* (input: AutomationRunGetInput) {
     const { publishedVersion } = yield* automations.find({ id: input.id });
     const [row] = yield* sql`
-      SELECT runs.version, versions.graph_json AS "graph", runs.input_json AS "input"
+      SELECT runs.version, versions.graph_json AS "graph", runs.input_json AS "input",
+        runs.status, runs.detail
       FROM workflow_runs AS runs JOIN automation_versions AS versions
         ON versions.automation_id = ${input.id} AND versions.version = runs.version
       WHERE runs.run_id = ${input.runId}
@@ -349,9 +376,10 @@ const make = Effect.gen(function* () {
     return {
       version: row.version,
       publishedVersion,
-      graph: row.graph,
+      graph: KnownSecrets.maskedGraph(mask, row.graph),
       trigger: fired === null ? null : mask.json(fired),
       ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
+      ...pausedFirst(mask, row),
     } satisfies AutomationRunSource;
   });
 
