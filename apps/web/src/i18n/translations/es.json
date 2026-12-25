@@ -9639,6 +9639,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Se inició demasiadas veces y se pausó. ",
+    ["count"],
+    " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
+  ],
   "2f826dc9c0e3b153": "Está activa, pero su última ejecución se detuvo: falló un paso.",
   "be44a94543902b37": [
     "Está activa, pero su última ejecución se detuvo: falló el paso «",
@@ -10043,6 +10048,7 @@
     ]
   ],
   "653d9e6191fdc915": "estado cambiado",
+  "ed1e91854f51f203": ["pasó a ", ["state"]],
   "371e27ce1822cfad": "prioridad puesta en Urgente",
   "3b554ab3d09d2902": "prioridad puesta en Alta",
   "8c4744b18bad99b8": "prioridad puesta en Media",
@@ -13468,7 +13474,6 @@
   "94128d51e27389a8": "quizá se asigne",
   "9d818c7dccf7e29b": ["se asignó a ", ["name"]],
   "f3371f4fb640d105": ["se asigna a ", ["name"]],
-  "ed1e91854f51f203": ["pasó a ", ["state"]],
   "a2e6d8bfb02b98b1": ["pasa a ", ["state"]],
   "ecda106ca55dda7b": ["prioridad: ", ["priority"]],
   "73328dd2612ccf16": ["etiquetas: ", ["labels"]],

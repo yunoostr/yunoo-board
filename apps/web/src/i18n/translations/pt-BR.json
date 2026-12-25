@@ -9687,6 +9687,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Ela iniciou vezes demais e foi pausada. ",
+    ["count"],
+    " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
+  ],
   "2f826dc9c0e3b153": "Está ativa, mas a última execução parou: uma etapa falhou.",
   "be44a94543902b37": ["Está ativa, mas a última execução parou: a etapa “", ["step"], "” falhou."],
   "eef12c5005ac98a2": "Uma etapa desta automação vem de uma versão mais recente do Yunoo. Atualize o Yunoo para alterá-la.",
@@ -10087,6 +10092,7 @@
     ]
   ],
   "653d9e6191fdc915": "estado alterado",
+  "ed1e91854f51f203": ["passou para ", ["state"]],
   "371e27ce1822cfad": "prioridade definida como Urgente",
   "3b554ab3d09d2902": "prioridade definida como Alta",
   "8c4744b18bad99b8": "prioridade definida como Média",
@@ -13511,7 +13517,6 @@
   "94128d51e27389a8": "talvez seja atribuída",
   "9d818c7dccf7e29b": ["foi atribuída a ", ["name"]],
   "f3371f4fb640d105": ["atribuída a ", ["name"]],
-  "ed1e91854f51f203": ["passou para ", ["state"]],
   "a2e6d8bfb02b98b1": ["passa para ", ["state"]],
   "ecda106ca55dda7b": ["prioridade: ", ["priority"]],
   "73328dd2612ccf16": ["rótulos: ", ["labels"]],

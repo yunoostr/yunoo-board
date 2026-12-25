@@ -9713,6 +9713,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Sie ist zu oft gestartet und wurde angehalten. ",
+    ["count"],
+    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
+  ],
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
     "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Der Schritt „",
@@ -10126,6 +10131,7 @@
     ]
   ],
   "653d9e6191fdc915": "Status geändert",
+  "ed1e91854f51f203": ["zu ", ["state"], " gewechselt"],
   "371e27ce1822cfad": "Priorität auf Dringend gesetzt",
   "3b554ab3d09d2902": "Priorität auf Hoch gesetzt",
   "8c4744b18bad99b8": "Priorität auf Mittel gesetzt",
@@ -13605,7 +13611,6 @@
   "94128d51e27389a8": "wird vielleicht zugewiesen",
   "9d818c7dccf7e29b": [["name"], " zugewiesen"],
   "f3371f4fb640d105": ["wird ", ["name"], " zugewiesen"],
-  "ed1e91854f51f203": ["zu ", ["state"], " gewechselt"],
   "a2e6d8bfb02b98b1": ["wechselt zu ", ["state"]],
   "ecda106ca55dda7b": ["Priorität: ", ["priority"]],
   "73328dd2612ccf16": ["Labels: ", ["labels"]],

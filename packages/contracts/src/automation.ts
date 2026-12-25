@@ -1057,6 +1057,8 @@ export const AutomationSummary = Schema.Struct({
   pausedAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),
   /** Starts kept while it was paused for starting too often, waiting for it to be on again. */
   heldStarts: Schema.optionalKey(NonNegativeInt),
+  /** It keeps as many as it can: what comes next is read once there is room. */
+  heldFull: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 
