@@ -11,6 +11,10 @@
       "types": "./src/shared/threadPullRequests.ts",
       "import": "./src/shared/threadPullRequests.ts"
     },
+    "./server/serviceClock": {
+      "types": "./src/server/serviceClock.ts",
+      "import": "./src/server/serviceClock.ts"
+    },
     "./server/diffFileRevisions": {
       "types": "./src/server/diffFileRevisions.ts",
       "import": "./src/server/diffFileRevisions.ts"

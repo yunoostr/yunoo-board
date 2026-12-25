@@ -10172,13 +10172,18 @@
   ],
   "522e9e6851b87d1a": "ignored, an automation created it",
   "d7b4e30a267122f7": "ignored, an automation made this change",
-  "e2cbeffeed572ad0": [
-    "the older issues of ",
+  "bf213356b48032f3": [
+    "some older issues of ",
     ["project"],
-    " could not all be listed, they start nothing"
+    " may have matched already, those start nothing for now"
   ],
-  "a2fd31b5a0e8fe24": [["project"], " could not be read yet"],
+  "479a791da6472ce3": [
+    ["project"],
+    " could not be read yet, what is created meanwhile will start it later"
+  ],
   "e26bed9a34f43223": [["service"], " did not answer for ", ["project"]],
+  "acc5e99b66a970b8": [["project"], " can be read again"],
+  "b3c5588e814a0982": [["service"], " answers again for ", ["project"]],
   "9c568d78127faf6b": [["service"], " was not connected, so ", ["project"], " was not read"],
   "f7a364331c8f2092": [
     "the tool for ",

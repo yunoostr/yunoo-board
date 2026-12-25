@@ -153,7 +153,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const forge = WorkflowForge.of({
     issues: {
       list: plain(trackers.issues.list),
-      listPage: plain(trackers.issues.listPage),
+      sourcePage: plain(trackers.issues.sourcePage),
       listsByCreation: plain(trackers.issues.listsByCreation),
       stateNames: plain(trackers.issues.stateNames),
       labelNames: plain(trackers.issues.labelNames),
@@ -171,6 +171,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     pullRequests: {
       list: plain(trackers.pullRequests.list),
       listPage: plain(trackers.pullRequests.listPage),
+      sourcePage: plain(trackers.pullRequests.sourcePage),
       notListingByCreation: plain(trackers.pullRequests.notListingByCreation),
       read: plain(trackers.pullRequests.read),
       comment: plain(trackers.pullRequests.comment),

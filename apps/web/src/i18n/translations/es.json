@@ -10303,13 +10303,19 @@
   ],
   "522e9e6851b87d1a": "ignorada, la creó una automatización",
   "d7b4e30a267122f7": "ignorado, este cambio lo hizo una automatización",
-  "e2cbeffeed572ad0": [
-    "no se pudieron listar todas las incidencias antiguas de ",
+  "bf213356b48032f3": [
+    "puede que algunas incidencias antiguas de ",
     ["project"],
-    ", no inician nada"
+    " ya cumplieran, esas no inician nada por ahora"
   ],
-  "a2fd31b5a0e8fe24": ["aún no se pudo leer ", ["project"]],
+  "479a791da6472ce3": [
+    "todavía no se ha podido leer ",
+    ["project"],
+    ", lo que se cree mientras tanto la iniciará más tarde"
+  ],
   "e26bed9a34f43223": [["service"], " no respondió para ", ["project"]],
+  "acc5e99b66a970b8": ["se puede volver a leer ", ["project"]],
+  "b3c5588e814a0982": [["service"], " vuelve a responder para ", ["project"]],
   "9c568d78127faf6b": [["service"], " no estaba conectado, no se leyó ", ["project"]],
   "f7a364331c8f2092": [
     "la herramienta para ",

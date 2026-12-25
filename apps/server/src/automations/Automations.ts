@@ -446,7 +446,8 @@ const make = Effect.gen(function* () {
             ORDER BY ws.ended_at DESC LIMIT 1
           ) AS "runFailedStep",
           EXISTS (
-            SELECT 1 FROM automation_watches w WHERE w.automation_id = g.automation_id
+            SELECT 1 FROM automation_watches w
+            WHERE w.automation_id = g.automation_id AND (w.settled = 1 OR w.since IS NULL)
           ) AS "watching",
           f.failure AS "problem"
         FROM automations g

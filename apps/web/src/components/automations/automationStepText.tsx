@@ -45,6 +45,10 @@ export const servicePresentation = (kind: string) => {
   return kind === "linear" ? { ...presentation, Icon: LinearColorIcon } : presentation;
 };
 
+/** What did not answer, as its name reads: a repository's own, such as "acme/api", or its service's. */
+export const sourceName = (name: string) =>
+  name.includes("/") ? name : servicePresentation(name).providerName;
+
 /** What a card shows: its name, one line of what it does, and its logo or icon. */
 export interface StepText {
   readonly name: string;

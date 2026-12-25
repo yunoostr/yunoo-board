@@ -1746,20 +1746,32 @@ export const make = Effect.gen(function* () {
         ({ host, api }) =>
           viewers[host] === undefined || (byCreation && api.listsByCreation !== true),
       )
-      .map(({ project, repository, host }) => ({
-        projectId: project.id,
-        projectTitle: project.title,
-        message:
-          viewers[host] === undefined
-            ? `${repository} could not be read.`
-            : `${host} cannot list pull requests newest created first.`,
-      }));
+      .map(({ project, repository, host }): PullRequestListProjectError => {
+        const failure = viewerResults.find((result) => result.host === host)?.error?.reason;
+        return {
+          projectId: project.id,
+          projectTitle: project.title,
+          host,
+          repository,
+          ...(viewers[host] !== undefined
+            ? {
+                message: `${host} cannot list pull requests newest created first.`,
+                reason: "invalid",
+              }
+            : {
+                message: `${repository} could not be read.`,
+                ...(failure === undefined || failure === "failed" ? {} : { reason: failure }),
+              }),
+        };
+      });
+    const repositories = selected.map(({ host, repository }) => ({ host, repository }));
     if (readable.length === 0) {
       const listResult: PullRequestListResult = {
         viewers: viewers as PullRequestListResult["viewers"],
         providers,
         entries: [],
         errors: unreadable,
+        repositories,
         truncated: false,
         nextCursors: {},
       };
@@ -1854,6 +1866,8 @@ export const make = Effect.gen(function* () {
                   {
                     projectId: project.project.id,
                     projectTitle: project.project.title,
+                    host: project.host,
+                    repository: project.repository,
                     message:
                       error.accessHint === undefined
                         ? `${project.repository} could not be read.`
@@ -2036,6 +2050,7 @@ export const make = Effect.gen(function* () {
       providers,
       entries,
       errors: [...unreadable, ...batches.flatMap((batch) => batch.errors)],
+      repositories,
       truncated: batches.some((batch) => batch.truncated) || Object.keys(nextCursors).length > 0,
       nextCursors,
     };
