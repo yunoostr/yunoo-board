@@ -61,7 +61,11 @@ const waitingApprovalsAtom = Atom.make((get) => {
       const oldest = known === undefined || item.createdAt < known.createdAt;
       waiting.set(key, {
         ...(oldest
-          ? { itemId: item.id, question: item.question, createdAt: item.createdAt }
+          ? {
+              itemId: item.id,
+              question: item.asked?.title ?? item.question,
+              createdAt: item.createdAt,
+            }
           : known),
         count: (known?.count ?? 0) + 1,
       });

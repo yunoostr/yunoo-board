@@ -13600,6 +13600,14 @@
   "60a8125f4f35579a": ["Du valde ”", ["choice"], "”. Automatiseringen tog den andra vägen."],
   "36fd2ec6ad168a2c": "Inget svar kom i tid. Automatiseringen fortsatte utan det.",
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
+  "d51b02cd94876e40": "Den här titeln har skrivits av en bot",
+  "502fd68ed19de45f": "Skrivet av en bot",
+  "21c538ce28683a88": "Den här titeln kommer från ärendet",
+  "b20da05fdf0522ff": "Från ärendet",
+  "581cfe30d122d904": "Den här titeln kommer från pull requesten",
+  "4859b4656cbf3213": "Från pull requesten",
+  "118b34e96220c259": "Den här titeln kommer från det automatiseringen läste",
+  "136072c9b5d5ee97": "Från det automatiseringen läste",
   "259f6eddb55cd0c9": [
     [
       "count",
