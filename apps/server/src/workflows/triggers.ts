@@ -130,6 +130,53 @@ export const webhook = (
   return { kind: "webhook", name, key: options?.key };
 };
 
+const Weekday = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 }));
+const TimeOfDay = Schema.String.check(
+  Schema.makeFilter((time: string) => parseTimeOfDay(time) !== null),
+);
+const isReadable = {
+  schedule: Schema.is(
+    Schema.Struct({
+      id: Schema.String,
+      schedule: Schema.Union([
+        Schema.Struct({ type: Schema.Literal("interval"), everyMs: Schema.Finite }),
+        Schema.Struct({
+          type: Schema.Literal("fixed_time"),
+          timeOfDay: TimeOfDay,
+          weekdays: Schema.optional(Schema.Array(Weekday)),
+        }),
+      ]),
+    }),
+  ),
+  webhook: Schema.is(Schema.Struct({ name: Schema.String })),
+  opened: Schema.is(
+    Schema.Struct({
+      id: Schema.String,
+      project: Schema.String,
+      labels: Schema.optional(Schema.Array(Schema.String)),
+      query: Schema.optional(Schema.String),
+    }),
+  ),
+};
+const MADE_BY = {
+  schedule: "Make it with yunoo.every(…) or yunoo.daily(…).",
+  webhook: "Make it with yunoo.webhook(…).",
+  issues: "Make it with yunoo.issues.opened(…).",
+  pullRequests: "Make it with yunoo.pullRequests.opened(…).",
+};
+
+/** Why the engine could not go by `trigger`: one written by hand can lack what it reads. */
+export const triggerProblem = (
+  trigger: ScheduleTrigger | WebhookTrigger | OpenedTrigger,
+): string | undefined => {
+  const { kind } = trigger;
+  if (!Object.hasOwn(MADE_BY, kind)) return undefined;
+  const readable = kind === "issues" || kind === "pullRequests" ? "opened" : kind;
+  return isReadable[readable](trigger)
+    ? undefined
+    : `One of its triggers, of the kind "${kind}", cannot be read. ${MADE_BY[kind]}`;
+};
+
 /** Refuses two hooks of one name, or two triggers that would fire on the same thing. */
 export const checkTriggers = (
   workflow: string,
@@ -137,6 +184,11 @@ export const checkTriggers = (
 ) => {
   const seen = new Set<string>();
   for (const trigger of triggers) {
+    if (trigger === null || trigger === undefined) {
+      throw new Error(
+        `workflow("${workflow}")'s triggers are what yunoo.every(…), yunoo.daily(…), yunoo.webhook(…), yunoo.issues.opened(…) or yunoo.pullRequests.opened(…) return.`,
+      );
+    }
     // Labels are all-of, so repeats match the same issues; saved ids keep them to keep cursors.
     const id =
       trigger.kind === "webhook"

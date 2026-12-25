@@ -103,13 +103,17 @@ const harness = Effect.fnUntraced(function* (
       const inbox = yield* AutomationInbox.AutomationInbox;
       const childOf = (name: string) => children.find((each) => each.name === name);
       const definitions = [
-        ...(yield* automations.runnable).map((version) =>
-          automationDefinition({
-            ...version,
-            inbox,
-            workflowOf: () => undefined,
-            ...(children.length === 0 ? {} : { workflowOf: childOf }),
-          }),
+        ...(yield* automations.runnable).flatMap((version) =>
+          "graph" in version
+            ? [
+                automationDefinition({
+                  ...version,
+                  inbox,
+                  workflowOf: () => undefined,
+                  ...(children.length === 0 ? {} : { workflowOf: childOf }),
+                }),
+              ]
+            : [],
         ),
         ...children,
       ];
@@ -252,13 +256,6 @@ it.effect(
             (item) => item.kind === "approval",
           );
           assert.isDefined(approval);
-          // Up again, the engine takes the run back before its question is open to an answer.
-          yield* workflows.get(runId).pipe(
-            Effect.repeat({
-              until: (run) => run.questions.some((question) => question.name === "ok"),
-              schedule: Schedule.spaced("100 millis"),
-            }),
-          );
           yield* runs.answer(
             { id: approval!.id, approve: true },
             { label: "test", sessionId: "s" },

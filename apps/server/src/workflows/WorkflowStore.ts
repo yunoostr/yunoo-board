@@ -335,8 +335,11 @@ export class WorkflowStore extends Context.Service<
       status: "completed" | "stopped" | "skipped" | "cancelled",
       detail: string | null,
       result: Schema.Json,
-      /** Only while it did nothing but queue: looked at in the same write that ends it. */
-      onlyQueued?: boolean,
+      /**
+       * Only while it did nothing but queue: looked at in the same write that ends it. `placed`
+       * takes one given its place too, for a run that cannot begin.
+       */
+      onlyQueued?: boolean | "placed",
     ) => Effect.Effect<boolean>;
     readonly runTitle: (runId: string, title: string) => Effect.Effect<void>;
     /** The run's tags from now on, in place of any it had. */
@@ -1151,10 +1154,10 @@ export const make = Effect.gen(function* () {
               WHERE run_id = ${runId} AND ended_at IS NULL ${
                 onlyQueued
                   ? sql`
-                      AND NOT EXISTS (
+                      AND (${onlyQueued === "placed" ? 1 : 0} = 1 OR NOT EXISTS (
                         SELECT 1 FROM workflow_pool_places
                         WHERE run_id = ${runId} AND state != 'queued'
-                      )
+                      ))
                       AND NOT EXISTS (
                         SELECT 1 FROM workflow_steps WHERE run_id = ${runId} AND kind != 'queue'
                       )
