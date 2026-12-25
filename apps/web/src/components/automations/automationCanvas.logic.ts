@@ -4,11 +4,15 @@ import {
   type AutomationBranch,
   type AutomationGraph,
   type AutomationStep,
+  automationGraphText,
   automationStepValues,
   type AutomationTryResult,
+  type AutomationTryStep,
   type AutomationValue,
   isAutomationReferencePart,
 } from "@yunoo/contracts";
+
+import { randomUUID } from "~/lib/utils";
 
 /** Where a path goes on: after a step, and on a branching step's `yes` or `no`. */
 export interface Place {
@@ -74,14 +78,9 @@ export function canvasTree(graph: AutomationGraph): {
   return { root, loose };
 }
 
-/** An id no step of the graph has, from its type: `notify`, `notify-2`… */
-export function freshStepId(graph: AutomationGraph, type: string): string {
-  const taken = new Set(graph.steps.map((step) => step.id));
-  for (let n = 1; ; n++) {
-    const id = n === 1 ? type : `${type}-${n}`;
-    if (!taken.has(id)) return id;
-  }
-}
+/** Never one a step had before: a later step, or a run, can still name a step taken out. */
+export const freshStepId = (type: string) =>
+  `${type}-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
 /**
  * Puts a step at a place: at the end of a path, or between a step and the one it led to, which
@@ -150,19 +149,9 @@ export const updateStep = (graph: AutomationGraph, step: AutomationStep): Automa
   steps: graph.steps.map((each) => (each.id === step.id ? step : each)),
 });
 
-/** A value as text with each object's fields in one order, so the order they were set in is moot. */
-const canonical = (value: AutomationGraph | null) =>
-  JSON.stringify(value, (_key, field) =>
-    typeof field === "object" && field !== null && !Array.isArray(field)
-      ? Object.fromEntries(
-          Object.entries(field).toSorted(([left], [right]) => left.localeCompare(right)),
-        )
-      : field,
-  );
-
 /** Whether two graphs say the same, whatever order their fields were written in. */
 export const sameGraph = (left: AutomationGraph | null, right: AutomationGraph | null) =>
-  canonical(left) === canonical(right);
+  automationGraphText(left) === automationGraphText(right);
 /**
  * The trigger and the steps that run before `id` on every path to it, in the order they run: the
  * only ones whose infos it can use. None for a step nothing leads to.
@@ -245,29 +234,178 @@ export function mapValues(
   }
 }
 
+/** Why the run can leave what the try showed: what `step` answers, does or reads that time. */
+export interface Doubt {
+  readonly step: string;
+  /** `untold`: the try, made by another version, did not say it. */
+  readonly by: "answers" | "does" | "reads" | "untold";
+}
+
+/** A step the run takes for sure; its text is another one when `textBy` gives another then. */
+export interface SureStep {
+  readonly tried: AutomationTryStep;
+  readonly step: AutomationStep;
+  readonly textBy?: string;
+}
+
+/** Steps one after the other, up to where they stop being sure. */
+export interface ForRealPath {
+  /** The approval whose refusal leads here; null for the way everything is approved. */
+  readonly refused: string | null;
+  readonly sure: ReadonlyArray<SureStep>;
+  readonly doubt: Doubt | null;
+  /** Every step that may write past the doubt, whichever way the run goes. */
+  readonly maybe: ReadonlyArray<AutomationStep>;
+}
+
+/** What a step gives a run: an answer, the effect of what it does, or what it reads then. */
+const doubtOn = (graph: AutomationGraph, id: string): Doubt => {
+  const step = graph.steps.find((each) => each.id === id);
+  if (step?.type === "bot" || step?.type === "approval") return { step: id, by: "answers" };
+  const reads =
+    step === undefined ||
+    step.type === "notify" ||
+    ((step.type === "issue" || step.type === "pullRequest") && step.action === "read");
+  return { step: id, by: reads ? "reads" : "does" };
+};
+
+/** The steps a run can reach from `from`, itself first, that write or let something write. */
+function writesFrom(graph: AutomationGraph, from: string) {
+  const reached = new Set([from]);
+  for (const at of reached) {
+    for (const link of graph.links) if (link.from === at) reached.add(link.to);
+  }
+  return [...reached].flatMap((id) => {
+    const step = graph.steps.find((each) => each.id === id);
+    return step === undefined ||
+      step.type === "condition" ||
+      step.type === "wait" ||
+      ((step.type === "issue" || step.type === "pullRequest") && step.action === "read")
+      ? []
+      : [step];
+  });
+}
+
 /**
- * Where what a try shows stops being sure, by its place, and the step it hangs on; null when all of
- * it is. A try starts no bot and no workflow: a step that uses what one gives goes by the last run
- * at best, and one that reads after it may find what it changed. `answers`: it hangs on what a bot
- * answers; `does`: on what the step does.
+ * The steps of `path` a run takes for sure, `before` being the ones that led to it, and what
+ * decides once they stop being so. A try starts no bot and no workflow and writes nothing: what
+ * hangs on what one gives is a guess, as is what reads after it. What a step reads on the way is
+ * read again then: it can change a text, and which path is taken.
  */
-export function firstGuess(graph: AutomationGraph, trial: AutomationTryResult) {
-  const reused = new Set<string>();
+function sureSteps(
+  graph: AutomationGraph,
+  before: ReadonlyArray<AutomationTryStep>,
+  path: ReadonlyArray<AutomationTryStep>,
+) {
+  const unknown = new Map<string, Doubt["by"]>();
+  const trigger = graph.trigger?.type;
+  // Started by hand or by the clock, who and when are not those of the try.
+  const readThen = new Set<string>(
+    trigger === "manual" || trigger === "time" || trigger === "interval"
+      ? [AUTOMATION_TRIGGER_ID]
+      : [],
+  );
+  const sure: Array<SureStep> = [];
+  const steps = [...before, ...path];
   let acted: string | null = null;
-  for (const [at, tried] of trial.steps.entries()) {
+  for (const [at, tried] of steps.entries()) {
     const step = graph.steps.find((each) => each.id === tried.step);
     if (step === undefined) continue;
-    const used = automationStepValues(step)
+    const refs = automationStepValues(step)
       .flatMap((value) => value ?? [])
-      .find((part) => isAutomationReferencePart(part) && reused.has(part.ref.step));
-    if (used !== undefined && isAutomationReferencePart(used)) {
-      const bot = graph.steps.some((each) => each.id === used.ref.step && each.type === "bot");
-      return { at, step: used.ref.step, by: bot ? ("answers" as const) : ("does" as const) };
+      .filter(isAutomationReferencePart);
+    const hung = refs.find(
+      ({ ref }) =>
+        unknown.has(ref.step) &&
+        // Which path it takes is what the approval gives: only the rest is not known.
+        !(ref.path[0] === "approved" && graph.steps.some(isApproval(ref.step))),
+    );
+    if (hung !== undefined) {
+      return {
+        sure,
+        doubt: { step: hung.ref.step, by: unknown.get(hung.ref.step) ?? "does" },
+        from: step.id,
+      };
     }
-    const reads = tried.outcome === "read" && at < trial.steps.length - 1;
-    if (reads && acted !== null) return { at, step: acted, by: "does" as const };
-    if (tried.lastAnswers === true || step.type === "workflow") reused.add(step.id);
+    if (tried.needs !== undefined) {
+      const doubt =
+        tried.needs === step.id
+          ? { step: step.id, by: "untold" as const }
+          : doubtOn(graph, tried.needs);
+      return { sure, doubt, from: step.id };
+    }
+    if (tried.outcome === "read" && at < steps.length - 1 && acted !== null) {
+      return { sure, doubt: { step: acted, by: "does" as const }, from: step.id };
+    }
+    const target =
+      step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : [];
+    const read = refs.find(({ ref }) => readThen.has(ref.step))?.ref.step;
+    const chosenBy =
+      step.type === "condition"
+        ? read
+        : (target ?? []).filter(isAutomationReferencePart).find(({ ref }) => readThen.has(ref.step))
+            ?.ref.step;
+    if (chosenBy !== undefined) {
+      return { sure, doubt: { step: chosenBy, by: "reads" as const }, from: step.id };
+    }
+    if (at >= before.length) {
+      sure.push({ tried, step, ...(read === undefined ? {} : { textBy: read }) });
+    }
+    if (tried.outcome === "read") readThen.add(step.id);
     if (step.type === "bot" || step.type === "workflow") acted = step.id;
+    if (step.type === "bot" || step.type === "approval") unknown.set(step.id, "answers");
+    else if (step.type === "workflow" || (tried.outcome === "held" && step.type !== "notify")) {
+      unknown.set(step.id, "does");
+    }
+    if (read !== undefined && step.type === "notify") readThen.add(step.id);
   }
-  return null;
+  return { sure, doubt: null, from: null };
 }
+const isApproval = (id: string) => (step: AutomationStep) =>
+  step.id === id && step.type === "approval";
+
+/** What a run for real does, by what the try showed: approved all along, then each refusal. */
+export function forRealPaths(
+  graph: AutomationGraph,
+  trial: AutomationTryResult,
+): ReadonlyArray<ForRealPath> {
+  const paths: Array<ForRealPath> = [];
+  const left = new Set(trial.refusals ?? []);
+  const follow = (
+    refused: string | null,
+    before: ReadonlyArray<AutomationTryStep>,
+    path: ReadonlyArray<AutomationTryStep>,
+  ) => {
+    const { sure, doubt, from } = sureSteps(graph, before, path);
+    paths.push({ refused, sure, doubt, maybe: from === null ? [] : writesFrom(graph, from) });
+    for (const { tried } of sure) {
+      const led = [...before, ...path.slice(0, path.indexOf(tried) + 1)];
+      for (const refusal of left) {
+        if (refusal.step !== tried.step) continue;
+        left.delete(refusal);
+        follow(refusal.step, led, refusal.steps);
+      }
+      const untold =
+        graph.steps.some(isApproval(tried.step)) &&
+        !(trial.refusals ?? []).some((refusal) => refusal.step === tried.step)
+          ? graph.links.find((link) => link.from === tried.step && link.branch === "no")?.to
+          : undefined;
+      if (untold !== undefined) {
+        paths.push({
+          refused: tried.step,
+          sure: [],
+          doubt: { step: tried.step, by: "untold" },
+          maybe: writesFrom(graph, untold),
+        });
+      }
+    }
+  };
+  follow(null, [], trial.steps);
+  return paths;
+}
+
+/** Every step a try met, on the way everything is approved first. */
+export const triedSteps = (trial: AutomationTryResult) => [
+  ...trial.steps,
+  ...(trial.refusals ?? []).flatMap((refusal) => refusal.steps),
+];

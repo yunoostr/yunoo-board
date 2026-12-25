@@ -27,8 +27,8 @@ import {
 } from "./AutomationBotStep";
 import { SIDE_PANEL } from "./AutomationHistory";
 import { itemName } from "./AutomationLastRun";
-import { branchTaken, doneSteps, ranStep } from "./automationRun.logic";
 import { RunActions, useServiceName } from "./AutomationRunActions";
+import { branchTaken, commentUrl, doneSteps, ranStep } from "./automationRun.logic";
 import { useDidText, useFailureText, useMoments } from "./automationRunText";
 import { exampleOf, infoPaths, useInfoNames } from "./automationInfos";
 import type { StepText } from "./automationStepText";
@@ -215,7 +215,9 @@ export function AutomationRunStep(props: {
     step === null
       ? props.item?.url
       : step.type === "issue" || step.type === "pullRequest"
-        ? (touched?.url ?? (webAddress(addressOf(step, results)) || undefined))
+        ? (commentUrl(detail, step) ??
+          touched?.url ??
+          (webAddress(addressOf(step, results)) || undefined))
         : undefined;
   const linked = step === null || touched !== undefined ? name : on;
   /** A new issue whose filing is not known to have worked is looked for among the project's. */

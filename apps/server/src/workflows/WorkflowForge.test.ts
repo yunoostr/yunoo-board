@@ -143,7 +143,9 @@ it.effect("says what a workflow made, where something keeps it", () =>
 
 const listing = (
   errors: ReadonlyArray<"github" | "linear">,
-  reason: IssueListProjectError["reason"] = "unauthenticated",
+  reason:
+    | IssueListProjectError["reason"]
+    | Record<"github" | "linear", IssueListProjectError["reason"]> = "unauthenticated",
 ) =>
   WorkflowForge.layer.pipe(
     Layer.provide(
@@ -165,7 +167,7 @@ const listing = (
                 projectId,
                 projectTitle: "app",
                 message: `${tracker} authentication is unavailable.`,
-                reason,
+                reason: typeof reason === "string" ? reason : reason[tracker],
                 tracker: IssueTrackerKind.make(tracker),
               })),
               nextCursors: {},
@@ -207,11 +209,38 @@ it.effect("fails a listing where no tracker answered", () =>
   }).pipe(Effect.provide(listing(["github", "linear"]))),
 );
 
-it.effect("says a host that is not signed in is not connected, and which one", () =>
+it.effect("says the tool a tracker is read through is missing, not that it is disconnected", () =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.trouble, "missingTool");
+    assert.strictEqual(failed.service, "github");
+  }).pipe(Effect.provide(listing(["github", "linear"], "missing-tool"))),
+);
+
+it.effect.each([
+  { linear: "failed", trouble: "unavailable" },
+  { linear: "rate-limited", trouble: "waiting" },
+  { linear: "unauthenticated", trouble: "disconnected" },
+] as const)("tells the tracker that is $linear before one whose tool is missing", (told) =>
+  Effect.gen(function* () {
+    const { issues } = yield* WorkflowForge.WorkflowForge;
+    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    assert.strictEqual(failed.service, "linear");
+    assert.strictEqual(failed.trouble, told.trouble);
+  }).pipe(
+    Effect.provide(listing(["github", "linear"], { github: "missing-tool", linear: told.linear })),
+  ),
+);
+
+it.effect.each([
+  { reason: "cli-unauthenticated", trouble: "disconnected" },
+  { reason: "cli-missing", trouble: "missingTool" },
+] as const)("says why a host cannot be read, and which one ($reason)", ({ reason, trouble }) =>
   Effect.gen(function* () {
     const { pullRequests } = yield* WorkflowForge.WorkflowForge;
     const failed = yield* Effect.flip(pullRequests.listPage({ project: "/home/me/app" }));
-    assert.strictEqual(failed.trouble, "disconnected");
+    assert.strictEqual(failed.trouble, trouble);
     assert.strictEqual(failed.service, "github");
   }).pipe(
     Effect.provide(
@@ -223,7 +252,7 @@ it.effect("says a host that is not signed in is not connected, and which one", (
               list: () =>
                 Effect.fail(
                   new PullRequestUnavailableError({
-                    reason: "cli-unauthenticated",
+                    reason,
                     provider: SourceControlProviderKind.make("github"),
                   }),
                 ),
@@ -237,3 +266,56 @@ it.effect("says a host that is not signed in is not connected, and which one", (
     ),
   ),
 );
+
+it.effect("reads an issue or a pull request anew when asked, past the copy held", () => {
+  const asked: Array<string> = [];
+  const url = "https://github.com/me/app/pull/7";
+  const layer = WorkflowForge.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(IssueService.IssueService)({
+          detail: (input) =>
+            Effect.sync(() => {
+              asked.push(input.refresh === true ? "issue anew" : "issue");
+              return { title: "", url: "", state: { category: "started" } } as never;
+            }),
+        }),
+        Layer.mock(PullRequestService.PullRequestService)({
+          ownsRepository: () => Effect.succeed(true),
+          invalidate: ({ reference }) =>
+            Effect.sync(() => void asked.push(`forget ${reference?.number}`)),
+          detail: () =>
+            Effect.sync(() => {
+              asked.push("pull request");
+              return { projectId, repository: "me/app", number: 7, title: "", url } as never;
+            }),
+        }),
+        Layer.mock(ProjectService.ProjectService)({
+          getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+        }),
+      ),
+    ),
+  );
+  return Effect.gen(function* () {
+    const { issues, pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const issue = {
+      projectId,
+      tracker: IssueTrackerKind.make("github"),
+      host: "github.com",
+      scope: "me/app",
+      key: "3",
+    };
+    const pullRequest = { project: "/home/me/app", url };
+    yield* issues.read(issue);
+    yield* issues.read(issue, { anew: true });
+    yield* pullRequests.read(pullRequest);
+    yield* pullRequests.read(pullRequest, { anew: true });
+    assert.deepStrictEqual(asked, [
+      "issue",
+      "issue anew",
+      "pull request",
+      "forget 7",
+      "pull request",
+    ]);
+  }).pipe(Effect.provide(layer));
+});

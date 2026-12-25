@@ -9629,6 +9629,7 @@
   "8418062393002da8": "Hier wurde sie angehalten",
   "3ba631dea5335b9c": "Läuft gerade",
   "f01991c90d5e89b3": "Der Test hat hier gestoppt",
+  "5720adb7685abf3b": "Vorab nicht bekannt",
   "9837760fcc366780": "Der Test lief hier durch",
   "f534f0a31bee9139": "Etwas fehlt",
   "e41ca0c0c13ad401": ["Geht weiter mit „", ["name"], "“"],
@@ -9639,6 +9640,8 @@
   "79be67c8885af022": "Neu verbinden",
   "dcd97a85fbe92bb6": "PRs, Issues",
   "b16cb59232fdf8b9": "Issues, Kommentare",
+  "344bdf8dd60cd25b": "Keiner bei den Diensten, die geantwortet haben.",
+  "0eda8fef88ae2378": "Noch keines passt zu dem, was sie startet.",
   "7cfcf58331390206": "Adresse eines Tickets oder Pull Requests",
   "7974a1ee63ea7f63": "Die Änderung wurde nicht gespeichert.",
   "4666ca4799f8c86f": "So kann sie noch nicht laufen.",
@@ -9647,6 +9650,11 @@
   "289ff57a344e4a9f": "Der neue Name wurde nicht gespeichert.",
   "6de01d40e2e37d35": "Diese Adresse ist kein Ticket und kein Pull Request, der sie startet.",
   "8c9542a6291f6eab": "Der Tracker",
+  "14240fbd0c331f48": [
+    "Der Test konnte ",
+    ["service"],
+    " nicht lesen: Das Werkzeug dafür ist auf diesem Computer nicht installiert. Installieren Sie es und versuchen Sie es dann erneut."
+  ],
   "8ecba6642861b31e": [
     "Der Test konnte ",
     ["service"],
@@ -9668,20 +9676,43 @@
   "05a5688d34b5f6e1": "Ein Schritt ist noch einzurichten: Es wurde nichts ausgeführt.",
   "9637b13b94830827": "Ein Schritt dieser Automatisierung ist dieser Version unbekannt: Es wurde nichts ausgeführt.",
   "549ba4351917f15e": "Die angezeigte Arbeitsfläche läuft noch nicht. Änderungen übernehmen und dann wirklich ausführen?",
+  "3884d98138946866": "Was danach kommt; dieser Test hat es nicht gezeigt",
   "54ff636b4ed94347": ["Danach geht es weiter, je nachdem, was „", ["name"], "“ antwortet"],
-  "23e1af7069cb6b6d": "ein Test startet ihn nicht, und er kann schreiben",
-  "026f914651f28fc0": "arbeitet wirklich und kann mit seinen Werkzeugen schreiben",
-  "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "56f3c35a172a6a33": ["Danach geht es weiter, je nachdem, was „", ["name"], "“ ändert"],
+  "68ae36fca20ce4c1": ["Dann, was folgt, je nachdem, was „", ["name"], "“ in dem Moment ergibt"],
+  "aa68d5d3b8f18d46": ["Wenn Sie bei „", ["name"], "“ Ja sagen:"],
+  "d8bf52041e4d5dde": ["vielleicht: ", ["line"]],
+  "6c1317c06aa5ee85": ["Wenn Sie bei „", ["name"], "“ Nein sagen:"],
+  "dc7e7191d4d0f65e": "es wird nichts weiter geschrieben",
   "4a22f0d1ddcf24d9": "Wirklich ausführen?",
   "aa64c127765f0573": "Die Automatisierung läuft so, wie sie eingeschaltet ist. Nichts davon schreibt.",
   "ee128422e7b0ef25": "Sie schreibt wirklich:",
   "70c07aa6b2be6b28": ["Sie schreibt wirklich in ", ["item"], ":"],
-  "56f3c35a172a6a33": ["Danach geht es weiter, je nachdem, was „", ["name"], "“ ändert"],
+  "5845a29c8e314266": "Starten",
+  "c53908eb9dba0dcb": "Wirklich schreiben",
+  "e26d7cfbcd88d760": ["In ", ["item"], " schreiben"],
+  "590e6542eae411c3": "Sie wurde in einem anderen Fenster erneut veröffentlicht: Es wurde nichts geschrieben. Laden Sie sie neu und versuchen Sie es dann erneut.",
+  "ffa41270c9af65c0": [
+    ["service"],
+    " konnte nicht gelesen werden: Es wurde nichts geschrieben. Führen Sie es gleich noch einmal wirklich aus."
+  ],
   "0e22c9b797212e4b": [
     ["item"],
     " passt nicht mehr zu dem, was sie startet: Es wurde nichts geschrieben."
   ],
-  "590e6542eae411c3": "Sie wurde in einem anderen Fenster erneut veröffentlicht: Es wurde nichts geschrieben. Laden Sie sie neu und versuchen Sie es dann erneut.",
+  "d26ef2ec00a147b6": [
+    ["item"],
+    " hat sich seit dem Test geändert: Es wurde nichts geschrieben. Machen Sie einen neuen Test, um zu sehen, was geschrieben wird."
+  ],
+  "4a2e3515ea319444": "Sie wurde seit diesem Test schon wirklich ausgeführt. Machen Sie einen neuen Test, um sie noch einmal auszuführen.",
+  "a9213a3db38d1afc": "Yunoo wurde seit diesem Test neu gestartet: Es wurde nichts geschrieben. Machen Sie zuerst einen neuen Test.",
+  "c50b12f1488f07b2": "Ein Schritt dieses Tests ist fehlgeschlagen: Es wurde nichts geschrieben. Machen Sie zuerst einen neuen Test.",
+  "5710c8249ab860f4": "Getestet wurde nicht das, was läuft: Es wurde nichts geschrieben. Machen Sie zuerst einen neuen Test.",
+  "c9a3db80cc0b95b4": "Es wurde nichts ausgeführt. Machen Sie zuerst einen Test und führen Sie sie dann wirklich aus.",
+  "31ab2c9c824c3201": "Der Aufruf dieses Tests ist nicht mehr gespeichert: Es wurde nichts geschrieben. Machen Sie zuerst einen neuen Test.",
+  "f1b9fd97214a0c6b": "Es läuft noch eine Ausführung: Es wurde nichts geschrieben, und später startet auch nichts. Führen Sie es erneut wirklich aus, wenn sie fertig ist.",
+  "404be65e484039dc": "Es warten bereits zu viele Ausführungen: Es wurde nichts geschrieben, und später startet auch nichts. Führen Sie es erneut wirklich aus, wenn weniger warten.",
+  "2379f863c3f3590d": "Sie ist vielleicht nicht gestartet. Sie können sie gefahrlos noch einmal wirklich ausführen: Derselbe Test läuft nie zweimal.",
   "8b1c7dc8062e563d": "Sie konnte nicht ausgeführt werden.",
   "e0dc937e9d3d1f60": ["„", ["name"], "“ löschen? Ein laufender Durchlauf würde sofort stoppen."],
   "f50e56546d8236b4": ["„", ["name"], "“ löschen? Der laufende Durchlauf stoppt sofort."],
@@ -9697,12 +9728,46 @@
   "944e2e8c1bcfe80d": ["„", ["name"], "“ umbenennen"],
   "ebda38bf734e98b0": "Testen",
   "bf4630b0adb59ac6": ["Test mit ", ["item"]],
-  "5845a29c8e314266": "Starten",
+  "3310304df7775e18": "So wird es installiert",
   "54696ff0d5fe1b8e": "Verbinden",
+  "2b25d1e1ff0fc60e": [
+    "Der Test ist bei „",
+    ["name"],
+    "“ stehen geblieben: Was danach kommt, ist nicht bekannt. Machen Sie einen neuen Test, bevor Sie es wirklich ausführen."
+  ],
+  "f688d52f2952c5b1": "Noch kein Ticket und kein Pull Request passt zu dem, was sie startet",
+  "da60688c417a672c": "Test: In Ihren Apps wurde nichts geschrieben",
+  "78dee485e82478d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["services"],
+          " hat nicht geantwortet: Seine Issues fehlen in diesem Test. Versuchen Sie es gleich noch einmal."
+        ],
+        "other": [
+          ["services"],
+          " haben nicht geantwortet: Ihre Issues fehlen in diesem Test. Versuchen Sie es gleich noch einmal."
+        ]
+      }
+    ]
+  ],
   "c6bf9a1c54204423": "Ihr Konto ist nicht verbunden: Sie sieht nicht, was sie beobachtet.",
   "81a1bd68f5f270a9": [["service"], " ist nicht verbunden: Sie sieht nicht, was sie beobachtet."],
+  "416d867bba320b95": "Ein Werkzeug ist auf diesem Computer nicht installiert: Sie sieht nicht, was sie beobachtet.",
+  "917c320f667cc57e": [
+    "Das Werkzeug für ",
+    ["service"],
+    " ist auf diesem Computer nicht installiert: Sie sieht nicht, was sie beobachtet."
+  ],
   "9bc89d1a217c6cc5": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten.",
   "f6570b3057a490f7": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht.",
+  "c5860f9e30b63668": [
+    "Sie ist zu oft gestartet und wurde angehalten. ",
+    ["count"],
+    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",
@@ -9712,11 +9777,6 @@
         "other": ["Sie ist zu oft gestartet und wurde angehalten. ", ["count"], " Starts warten."]
       }
     ]
-  ],
-  "c5860f9e30b63668": [
-    "Sie ist zu oft gestartet und wurde angehalten. ",
-    ["count"],
-    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
   ],
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
@@ -9729,11 +9789,8 @@
   "beb5e887d05e6b3a": "Wiederholen",
   "9dc22774232e58d9": "Diese Automatisierung konnte nicht gelesen werden.",
   "f65a5f58a1a1ca3d": "An einem anderen testen",
-  "665343455d971eda": "Noch keines passt zu dem, was sie startet.",
   "9136d176885f47ad": "Daran testen",
   "a3bf9c945c7318bb": "Automatisierungen",
-  "5f0a4754bba9dc32": "Noch kein Ticket und kein Pull Request passt zu dem, was sie startet",
-  "6d4958225c011d7d": "Test: In Ihren Apps wurde nichts geschrieben",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
   "1634284963571239": "Verlauf",
@@ -9752,6 +9809,7 @@
   "08d1795a916cb673": "Diese Automatisierung wurde in einem anderen Fenster geändert.",
   "22039ec2757b28f9": "Meine Version behalten",
   "6e32f8f1015a0a7a": "Die andere übernehmen",
+  "c8358fa8f2841a40": "Neuen Test machen",
   "dd4f92a41dd071fc": "Aktivieren, ohne sie zu starten",
   "8e4fa05dd7fb18e3": "Aktivieren und sie starten",
   "06e48a8df82c12a8": "Durchlauf ansehen",
@@ -9768,6 +9826,7 @@
   "525d322b7d640dc7": "Sie wurde noch nicht gestartet. Jeder Start erscheint hier mit dem, was sie getan hat.",
   "72a60e13f5c8ce59": "Ältere anzeigen",
   "5d6dcaba35aea90b": "Jedes Mal, wenn sie gestartet ist",
+  "ad12bb645ac898c8": "Nichts zu schreiben: Der Text war leer",
   "8d5bf9548766c607": [["name"], " ist fertig"],
   "b5152cef75404bae": "Ein Schritt konnte nicht fertig werden",
   "217e3cf1f7980d49": [["name"], " wartet auf Ihre Antwort zu ", ["item"]],
@@ -10049,6 +10108,8 @@
   "43bf8936159fc7ae": "Was eine Automatisierung tut, startet keine andere.",
   "ee0d365eb4330a5f": "Dieser Test lief nicht durch diesen Schritt.",
   "0c18dc820b81c77d": "Die folgenden Schritte richten sich nach den Antworten der letzten Ausführung.",
+  "f73c8d7bf7b73232": ["Erstellt ein Ticket in ", ["project"]],
+  "43fd78982dfdb01f": "Beschreibung",
   "d356535efd6915eb": ["Leer bei diesem Element: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Eine Info, die sie nutzt, stammt aus einem entfernten Schritt: Sie wurde weggelassen.",
   "b20ecb0c50fbe86d": "Schritt testen",
@@ -10071,6 +10132,8 @@
   "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
   "7fc107b7cd837e7b": "Sieht nicht, was sie beobachtet: Ihr Konto ist nicht verbunden",
   "7b20edcf86001346": [["service"], " ist nicht verbunden"],
+  "7b67d054b8fb9da9": "Sieht nicht, was sie beobachtet: Ein Werkzeug ist nicht installiert",
+  "019484f65693f3d2": ["Das Werkzeug für ", ["service"], " ist nicht installiert"],
   "d78269d366176513": "Sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht",
   "21f88aa0b1bdfea0": "Sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten",
   "e53ff4b8e487b23f": "Der beobachtete Status existiert nicht mehr",
@@ -10114,7 +10177,6 @@
   "969e6adce536dcf0": "Ihre Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
   "b8280dcc9dac7ca8": "Titel",
-  "43fd78982dfdb01f": "Beschreibung",
   "a3d330ab723946ff": "Kennung",
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
@@ -10132,6 +10194,7 @@
   "cfd7e6c7936126ba": "Angabe einfügen",
   "911942606f91a955": "der Dienst",
   "c4ffc10db2241eb9": [["service"], " neu verbinden"],
+  "f5b664189cf5860b": ["das Werkzeug für ", ["service"], " ist nicht installiert"],
   "74f065be0e5153c2": [["service"], " antwortet nicht"],
   "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
   "40fc7281be218f43": "keine App mit dem Projekt verbunden",
@@ -10149,6 +10212,11 @@
   "b3e4e57da36818d9": [
     ["service"],
     " hat den Schritt abgelehnt: Das Konto ist nicht mehr verbunden."
+  ],
+  "089b55530c9397e7": [
+    "Das Werkzeug, das Yunoo für ",
+    ["service"],
+    " braucht, ist auf diesem Computer nicht installiert."
   ],
   "49659c12cef790e4": [["service"], " hat nicht geantwortet."],
   "a32a0227bc5e882f": [["service"], " hat zu viele Anfragen erhalten und bittet um Geduld."],
@@ -10295,6 +10363,13 @@
   "a2fd31b5a0e8fe24": [["project"], " konnte noch nicht gelesen werden"],
   "e26bed9a34f43223": [["service"], " hat für ", ["project"], " nicht geantwortet"],
   "9c568d78127faf6b": [["service"], " war nicht verbunden, ", ["project"], " wurde nicht gelesen"],
+  "f7a364331c8f2092": [
+    "das Werkzeug für ",
+    ["service"],
+    " war nicht installiert, ",
+    ["project"],
+    " wurde nicht gelesen"
+  ],
   "fb5ee4e04655693f": [["service"], " bat um Geduld, ", ["project"], " wurde nicht gelesen"],
   "102d10b6ff5a5ed4": ["mit ", ["project"], " ist keine App verbunden"],
   "48560f12e066a594": "ihr Projekt wurde nicht gefunden",
@@ -10365,13 +10440,41 @@
   "e609b88c32ddf0ce": "Legt ein Ticket an",
   "b21b1bb316c49b74": ["Versieht ", ["item"], " mit Labels"],
   "a444ed86286cd946": ["Führt ", ["item"], " zusammen"],
+  "61fc0e09e4dbb3b4": "Nachricht in Ihren Posteingang geschrieben",
+  "b5d1608f507758cd": "Frage in Ihrem Posteingang gestellt",
+  "8929b4fce476ab41": ["Workflow ", ["workflow"], " ausgeführt"],
+  "4c979668da02007c": [["item"], " gelesen"],
+  "a39a7db7056ba060": [["item"], " kommentiert"],
+  "53395ab337649a6b": [["item"], " nach ", ["state"], " verschoben"],
+  "9a9d3e55b26fe1f9": ["Priorität von ", ["item"], " festgelegt"],
+  "944d44b8c0896864": ["Labels von ", ["item"], " festgelegt"],
+  "ae7dc7432b84df5e": [["item"], " zugewiesen"],
+  "e8519cac1f0ffd2e": "Ticket erstellt",
+  "7320a0976cf33a42": [["item"], " mit Labels versehen"],
+  "52aebe432a59210c": [["item"], " zusammengeführt"],
+  "5a2c9a176168d33a": ["das Ticket, das „", ["name"], "“ liefert"],
+  "22cf98025d032530": ["der Pull Request, den „", ["name"], "“ liefert"],
+  "23e1af7069cb6b6d": "ein Test startet ihn nicht, und er kann schreiben",
+  "026f914651f28fc0": "arbeitet wirklich und kann mit seinen Werkzeugen schreiben",
+  "224f4fa34b28cef0": ["Keine Antwort innerhalb von ", ["duration"], " gilt als Ja"],
+  "fbc469d02ed85bad": [
+    ["action"],
+    ": mit dem, was „",
+    ["name"],
+    "“ in dem Moment ergibt; der Text kann also vom Test abweichen"
+  ],
+  "8dcef898f6611599": [["action"], ": nichts zu schreiben, also wird nichts geschrieben"],
+  "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "9056fd0312873c7e": ["Beschreibung: ", ["text"]],
   "e2879f006ebefa6f": "Hier hat er gestoppt.",
-  "eb5741fa4adb2f72": ["Hängt von der Antwort von „", ["name"], "“ ab: noch keine Antwort"],
+  "2df4d69c55b811c2": "Zu viele Wege führen hierher: Der Test ging nicht weiter",
+  "071eacc8ce9f42db": ["Vorab nicht bekannt: Es hängt davon ab, was „", ["name"], "“ liefert"],
   "11e8df860bd4b920": "Ein Test wartet nicht",
   "70f18a99d0c638f1": "Auftrag bereit, Bot nicht gestartet",
   "9aab07384bef70fa": "Ein Test startet ihn nicht",
   "1bc24e583bd63a62": "Nachricht bereit, nicht gesendet",
   "bd6eaff750112e8a": "Frage bereit, nicht gestellt; weiter, als hätten Sie zugestimmt",
+  "3172fc5a0f13d819": "Nichts zu schreiben, also wird nichts geschrieben",
   "7c6ff2565a0eebb7": "Ticket bereit, nicht angelegt",
   "a443cc9d113f0ecd": ["Würde nach ", ["state"], " verschieben"],
   "8957f6997ddca2de": "Merge bereit, nicht ausgeführt",
@@ -10416,6 +10519,7 @@
   "52be793779c2e2f6": "Vorlagen zum Ausprobieren",
   "7498d2db00a51d90": "Noch kein Projekt hat Tickets.",
   "143c08b46c0b3802": "Noch kein Projekt hat Pull Requests.",
+  "241e46e1f0300cb6": ["Das Werkzeug für ", ["service"], " ist nicht installiert."],
   "da3b756717fe1866": [["service"], " ist nicht verbunden."],
   "2a387d9b2eb2c654": [
     ["label"],
@@ -13775,6 +13879,46 @@
           " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
           ["service"],
           " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald das Werkzeug installiert ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald das Werkzeug installiert ist."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald das Werkzeug installiert ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald das Werkzeug installiert ist."
         ]
       }
     ]

@@ -29,6 +29,11 @@ vi.mock(import("~/state/bots"), async (original) => ({
   }),
 }));
 
+vi.mock(import("~/state/entities"), async (original) => ({
+  ...(await original()),
+  useProjects: () => [{ id: "project-1", title: "atelier-velo" }] as never,
+}));
+
 const store = vi.hoisted(() => ({ run: null as object | null, reads: 0 }));
 vi.mock(import("~/state/server"), async (original) => {
   const actual = await original();
@@ -348,6 +353,40 @@ const failure = (
   items: "issues",
   projects: ["atelier-velo"],
   automations,
+});
+
+it("says a service's tool is not installed, and where to see how to install it", async () => {
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: failure("missingTool", ["Triage"]) }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("heading", { name: "The tool for Linear is not installed" }))
+    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "See how to install it" })).toBeVisible();
+});
+
+it("names a project by its title, once, when the server only has its id", async () => {
+  const item = { ...failure("missingTool", ["Triage"]), projects: ["project-1", "atelier-velo"] };
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(
+      screen.getByText(
+        "“Triage” can no longer see the issues in atelier-velo. It starts again by itself once the tool is installed.",
+      ),
+    )
+    .toBeVisible();
 });
 
 it("names every automation a disconnected account holds, and offers to reconnect it", async () => {

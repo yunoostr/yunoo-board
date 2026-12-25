@@ -9510,6 +9510,7 @@
   "8418062393002da8": "Den stoppades här",
   "3ba631dea5335b9c": "Pågår nu",
   "f01991c90d5e89b3": "Testet stannade här",
+  "5720adb7685abf3b": "Inte känt i förväg",
   "9837760fcc366780": "Testet gick igenom här",
   "f534f0a31bee9139": "Något saknas",
   "e41ca0c0c13ad401": ["Fortsätter med ”", ["name"], "”"],
@@ -9520,6 +9521,8 @@
   "79be67c8885af022": "Återanslut",
   "dcd97a85fbe92bb6": "PR, ärenden",
   "b16cb59232fdf8b9": "Ärenden, kommentarer",
+  "344bdf8dd60cd25b": "Inget hos de tjänster som svarade.",
+  "0eda8fef88ae2378": "Inget passar ännu det som startar den.",
   "7cfcf58331390206": "Adress till ett ärende eller en pull request",
   "7974a1ee63ea7f63": "Ändringen sparades inte.",
   "4666ca4799f8c86f": "Den kan inte köras så här än.",
@@ -9528,6 +9531,11 @@
   "289ff57a344e4a9f": "Det nya namnet sparades inte.",
   "6de01d40e2e37d35": "Den här adressen är inte ett ärende eller en pull request som startar den.",
   "8c9542a6291f6eab": "Ärendehanteraren",
+  "14240fbd0c331f48": [
+    "Testet kunde inte läsa ",
+    ["service"],
+    ": verktyget för den är inte installerat på den här datorn. Installera det och försök igen."
+  ],
   "8ecba6642861b31e": [
     "Testet kunde inte läsa ",
     ["service"],
@@ -9549,17 +9557,40 @@
   "05a5688d34b5f6e1": "Ett steg behöver fortfarande ställas in: inget kördes.",
   "9637b13b94830827": "Ett steg i den här automatiseringen kan den här versionen inte utföra: inget kördes.",
   "549ba4351917f15e": "Arbetsytan som visas körs inte än. Tillämpa ändringarna och sedan göra det på riktigt?",
+  "3884d98138946866": "Det som följer, vilket testet inte visade",
   "54ff636b4ed94347": ["Sedan fortsätter det beroende på vad ”", ["name"], "” svarar"],
-  "23e1af7069cb6b6d": "ett test startar det inte, och det kan skriva",
-  "026f914651f28fc0": "arbetar på riktigt och kan skriva med sina verktyg",
-  "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "56f3c35a172a6a33": ["Sedan fortsätter det beroende på vad ”", ["name"], "” ändrar"],
+  "68ae36fca20ce4c1": ["Sedan det som följer, beroende på vad ”", ["name"], "” ger just då"],
+  "aa68d5d3b8f18d46": ["Om du säger ja till ”", ["name"], "”:"],
+  "d8bf52041e4d5dde": ["kanske: ", ["line"]],
+  "6c1317c06aa5ee85": ["Om du säger nej till ”", ["name"], "”:"],
+  "dc7e7191d4d0f65e": "inget mer skrivs",
   "4a22f0d1ddcf24d9": "Göra det på riktigt?",
   "aa64c127765f0573": "Den kör automatiseringen som den är påslagen. Inget den gör skriver.",
   "ee128422e7b0ef25": "Den kommer verkligen att skriva:",
   "70c07aa6b2be6b28": ["Den kommer verkligen att skriva på ", ["item"], ":"],
-  "56f3c35a172a6a33": ["Sedan fortsätter det beroende på vad ”", ["name"], "” ändrar"],
-  "0e22c9b797212e4b": [["item"], " passar inte längre det som startar den: inget skrevs."],
+  "5845a29c8e314266": "Kör",
+  "c53908eb9dba0dcb": "Skriv på riktigt",
+  "e26d7cfbcd88d760": ["Skriv i ", ["item"]],
   "590e6542eae411c3": "Den publicerades igen i ett annat fönster: inget skrevs. Läs in den igen och försök sedan igen.",
+  "ffa41270c9af65c0": [
+    ["service"],
+    " kunde inte läsas: inget skrevs. Försök göra det på riktigt igen om en stund."
+  ],
+  "0e22c9b797212e4b": [["item"], " passar inte längre det som startar den: inget skrevs."],
+  "d26ef2ec00a147b6": [
+    ["item"],
+    " har ändrats sedan testet: inget skrevs. Gör ett nytt test för att se vad som kommer att skrivas."
+  ],
+  "4a2e3515ea319444": "Den har redan körts på riktigt sedan det här testet. Gör ett nytt test för att köra den en gång till.",
+  "a9213a3db38d1afc": "Yunoo har startat om sedan det här testet: inget skrevs. Gör först ett nytt test.",
+  "c50b12f1488f07b2": "Ett steg i testet misslyckades: inget skrevs. Gör ett nytt test först.",
+  "5710c8249ab860f4": "Det som testades är inte det som körs: inget skrevs. Gör ett nytt test först.",
+  "c9a3db80cc0b95b4": "Inget kördes. Gör först ett test och gör det sedan på riktigt.",
+  "31ab2c9c824c3201": "Anropet som testet använde finns inte kvar: inget skrevs. Gör först ett nytt test.",
+  "f1b9fd97214a0c6b": "En körning pågår fortfarande: inget skrevs, och inget startar senare. Gör det på riktigt igen när den är klar.",
+  "404be65e484039dc": "För många körningar väntar redan på sin tur: inget skrevs, och inget startar senare. Gör det på riktigt igen när färre väntar.",
+  "2379f863c3f3590d": "Den kanske inte startade. Du kan tryggt göra det på riktigt igen: samma test körs aldrig två gånger.",
   "8b1c7dc8062e563d": "Den kunde inte köras.",
   "e0dc937e9d3d1f60": ["Ta bort ”", ["name"], "”? En pågående körning skulle stoppas nu."],
   "f50e56546d8236b4": ["Ta bort ”", ["name"], "”? Körningen som pågår stoppas nu."],
@@ -9575,12 +9606,46 @@
   "944e2e8c1bcfe80d": ["Byt namn på ”", ["name"], "”"],
   "ebda38bf734e98b0": "Testa",
   "bf4630b0adb59ac6": ["Test med ", ["item"]],
-  "5845a29c8e314266": "Kör",
+  "3310304df7775e18": "Se hur du installerar det",
   "54696ff0d5fe1b8e": "Anslut",
+  "2b25d1e1ff0fc60e": [
+    "Testet stannade vid ”",
+    ["name"],
+    "”: vad som följer är inte känt. Gör ett nytt test innan du gör det på riktigt."
+  ],
+  "f688d52f2952c5b1": "Inget ärende eller pull request passar ännu det som startar den",
+  "da60688c417a672c": "Test: inget skrevs i dina appar",
+  "78dee485e82478d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["services"],
+          " svarade inte: dess ärenden finns inte i det här testet. Försök igen om en stund."
+        ],
+        "other": [
+          ["services"],
+          " svarade inte: deras ärenden finns inte i det här testet. Försök igen om en stund."
+        ]
+      }
+    ]
+  ],
   "c6bf9a1c54204423": "Dess konto är inte anslutet: den ser inte det den bevakar.",
   "81a1bd68f5f270a9": [["service"], " är inte ansluten: den ser inte det den bevakar."],
+  "416d867bba320b95": "Ett verktyg är inte installerat på den här datorn: den ser inte det den bevakar.",
+  "917c320f667cc57e": [
+    "Verktyget för ",
+    ["service"],
+    " är inte installerat på den här datorn: den ser inte det den bevakar."
+  ],
   "9bc89d1a217c6cc5": "Den ser inte det den bevakar just nu: tjänsten ber dig vänta.",
   "f6570b3057a490f7": "Den ser inte det den bevakar just nu: tjänsten svarar inte.",
+  "c5860f9e30b63668": [
+    "Den startade för ofta och pausades. ",
+    ["count"],
+    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",
@@ -9590,11 +9655,6 @@
         "other": ["Den startade för ofta och pausades. ", ["count"], " starter väntar."]
       }
     ]
-  ],
-  "c5860f9e30b63668": [
-    "Den startade för ofta och pausades. ",
-    ["count"],
-    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
   ],
   "2f826dc9c0e3b153": "Den är på, men den senaste körningen stannade: ett steg misslyckades.",
   "be44a94543902b37": [
@@ -9607,11 +9667,8 @@
   "beb5e887d05e6b3a": "Gör om",
   "9dc22774232e58d9": "Den här automatiseringen kunde inte läsas.",
   "f65a5f58a1a1ca3d": "Testa på ett annat",
-  "665343455d971eda": "Inget passar ännu det som startar den.",
   "9136d176885f47ad": "Testa på det",
   "a3bf9c945c7318bb": "Automatiseringar",
-  "5f0a4754bba9dc32": "Inget ärende eller pull request passar ännu det som startar den",
-  "6d4958225c011d7d": "Test: inget skrevs i dina appar",
   "d6a2fed7345a37c6": "Gör det på riktigt",
   "ab8d20793d6873ff": "Stäng testet",
   "1634284963571239": "Historik",
@@ -9630,6 +9687,7 @@
   "08d1795a916cb673": "Den här automatiseringen ändrades i ett annat fönster.",
   "22039ec2757b28f9": "Behåll min version",
   "6e32f8f1015a0a7a": "Ta den andra",
+  "c8358fa8f2841a40": "Gör ett nytt test",
   "dd4f92a41dd071fc": "Aktivera utan att starta dem",
   "8e4fa05dd7fb18e3": "Aktivera och starta dem",
   "06e48a8df82c12a8": "Visa körningen",
@@ -9642,6 +9700,7 @@
   "525d322b7d640dc7": "Den har inte startat än. Varje gång den gör det visas det här, med vad den gjorde.",
   "72a60e13f5c8ce59": "Visa äldre",
   "5d6dcaba35aea90b": "Varje gång den startade",
+  "ad12bb645ac898c8": "Inget att skriva: texten var tom",
   "8d5bf9548766c607": [["name"], " är klar"],
   "b5152cef75404bae": "Ett steg kunde inte bli klart",
   "217e3cf1f7980d49": [["name"], " väntar på ditt svar om ", ["item"]],
@@ -9915,6 +9974,8 @@
   "43bf8936159fc7ae": "Det en automatisering gör startar ingen annan.",
   "ee0d365eb4330a5f": "Det här testet gick inte igenom det här steget.",
   "0c18dc820b81c77d": "Stegen efter går på svaren från den senaste körningen.",
+  "f73c8d7bf7b73232": ["Skapar ett ärende i ", ["project"]],
+  "43fd78982dfdb01f": "Beskrivning",
   "d356535efd6915eb": ["Tomt för det här objektet: ", ["infos"]],
   "083fe4ba9f4a1fe1": "En uppgift den använder kommer från ett steg som är borta: den utelämnades.",
   "b20ecb0c50fbe86d": "Testa steget",
@@ -9937,6 +9998,8 @@
   "8bd1c56b4e098eec": ["Väntar på ditt godkännande: ", ["question"]],
   "7fc107b7cd837e7b": "Ser inte det den bevakar: kontot är inte anslutet",
   "7b20edcf86001346": [["service"], " är inte ansluten"],
+  "7b67d054b8fb9da9": "Ser inte det den bevakar: ett verktyg är inte installerat",
+  "019484f65693f3d2": ["Verktyget för ", ["service"], " är inte installerat"],
   "d78269d366176513": "Ser inte det den bevakar just nu: tjänsten svarar inte",
   "21f88aa0b1bdfea0": "Ser inte det den bevakar just nu: tjänsten ber oss vänta",
   "e53ff4b8e487b23f": "Statusen den bevakar finns inte längre",
@@ -9974,7 +10037,6 @@
   "969e6adce536dcf0": "Dina automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
   "b8280dcc9dac7ca8": "Titel",
-  "43fd78982dfdb01f": "Beskrivning",
   "a3d330ab723946ff": "Id",
   "83e7fe6401f0176f": "Länk",
   "61de31c970e377fb": "Författare",
@@ -9992,6 +10054,7 @@
   "cfd7e6c7936126ba": "Infoga en uppgift",
   "911942606f91a955": "tjänsten",
   "c4ffc10db2241eb9": [["service"], " behöver anslutas igen"],
+  "f5b664189cf5860b": ["verktyget för ", ["service"], " är inte installerat"],
   "74f065be0e5153c2": [["service"], " svarar inte"],
   "2d749c6c8e11cbad": [["service"], " ber oss vänta"],
   "40fc7281be218f43": "ingen app ansluten till projektet",
@@ -10007,6 +10070,11 @@
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
   "b162f6aadb93cc58": "ett steg kunde inte slutföras",
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
+  "089b55530c9397e7": [
+    "Verktyget som Yunoo behöver för ",
+    ["service"],
+    " är inte installerat på den här datorn."
+  ],
   "49659c12cef790e4": [["service"], " svarade inte."],
   "a32a0227bc5e882f": [["service"], " har fått för många förfrågningar och ber att få vänta."],
   "7e759d098cf2d583": "Projektet för det här steget har ingen app ansluten för sina ärenden eller pull requests.",
@@ -10152,6 +10220,13 @@
   "a2fd31b5a0e8fe24": [["project"], " kunde inte läsas än"],
   "e26bed9a34f43223": [["service"], " svarade inte för ", ["project"]],
   "9c568d78127faf6b": [["service"], " var inte anslutet, så ", ["project"], " lästes inte"],
+  "f7a364331c8f2092": [
+    "verktyget för ",
+    ["service"],
+    " var inte installerat, så ",
+    ["project"],
+    " lästes inte"
+  ],
   "fb5ee4e04655693f": [["service"], " bad att få vänta, så ", ["project"], " lästes inte"],
   "102d10b6ff5a5ed4": [["project"], " har ingen app ansluten"],
   "48560f12e066a594": "dess projekt hittades inte",
@@ -10222,13 +10297,41 @@
   "e609b88c32ddf0ce": "Skapar ett ärende",
   "b21b1bb316c49b74": ["Sätter etiketter på ", ["item"]],
   "a444ed86286cd946": ["Slår ihop ", ["item"]],
+  "61fc0e09e4dbb3b4": "Skrev ett meddelande i din inkorg",
+  "b5d1608f507758cd": "Ställde en fråga i din inkorg",
+  "8929b4fce476ab41": ["Körde arbetsflödet ", ["workflow"]],
+  "4c979668da02007c": ["Läste ", ["item"]],
+  "a39a7db7056ba060": ["Kommenterade ", ["item"]],
+  "53395ab337649a6b": ["Flyttade ", ["item"], " till ", ["state"]],
+  "9a9d3e55b26fe1f9": ["Ställde in prioriteten för ", ["item"]],
+  "944d44b8c0896864": ["Ställde in etiketterna för ", ["item"]],
+  "ae7dc7432b84df5e": ["Tilldelade ", ["item"]],
+  "e8519cac1f0ffd2e": "Skapade ett ärende",
+  "7320a0976cf33a42": ["Satte etikett på ", ["item"]],
+  "52aebe432a59210c": ["Slog ihop ", ["item"]],
+  "5a2c9a176168d33a": ["ärendet som ”", ["name"], "” ger"],
+  "22cf98025d032530": ["pull requesten som ”", ["name"], "” ger"],
+  "23e1af7069cb6b6d": "ett test startar det inte, och det kan skriva",
+  "026f914651f28fc0": "arbetar på riktigt och kan skriva med sina verktyg",
+  "224f4fa34b28cef0": ["Inget svar inom ", ["duration"], " räknas som ett ja"],
+  "fbc469d02ed85bad": [
+    ["action"],
+    ": med det som ”",
+    ["name"],
+    "” ger just då, så texten kan skilja sig från testet"
+  ],
+  "8dcef898f6611599": [["action"], ": inget att skriva, så inget skrivs"],
+  "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
+  "9056fd0312873c7e": ["Beskrivning: ", ["text"]],
   "e2879f006ebefa6f": "Det stannade här.",
-  "eb5741fa4adb2f72": ["Beror på vad ”", ["name"], "” svarar: inget svar än"],
+  "2df4d69c55b811c2": "För många vägar leder hit: testet gick inte längre",
+  "071eacc8ce9f42db": ["Inte känt i förväg: det beror på vad ”", ["name"], "” ger"],
   "11e8df860bd4b920": "Ett test väntar inte",
   "70f18a99d0c638f1": "Instruktionen klar, boten inte startad",
   "9aab07384bef70fa": "Ett test startar det inte",
   "1bc24e583bd63a62": "Meddelandet klart, inte skickat",
   "bd6eaff750112e8a": "Frågan klar, inte ställd; fortsätter som om du godkände",
+  "3172fc5a0f13d819": "Inget att skriva, så inget skrivs",
   "7c6ff2565a0eebb7": "Ärendet klart, inte skapat",
   "a443cc9d113f0ecd": ["Skulle flyttas till ", ["state"]],
   "8957f6997ddca2de": "Sammanslagningen klar, inte gjord",
@@ -10273,6 +10376,7 @@
   "52be793779c2e2f6": "Mallar att prova",
   "7498d2db00a51d90": "Inget projekt har ärenden än.",
   "143c08b46c0b3802": "Inget projekt har pull requests än.",
+  "241e46e1f0300cb6": ["Verktyget för ", ["service"], " är inte installerat."],
   "da3b756717fe1866": [["service"], " är inte ansluten."],
   "2a387d9b2eb2c654": [["label"], " är frånkopplad. Dess botar är dolda tills den återansluter."],
   "a6462a3ec66aef12": "t.ex. Utveckling",
@@ -13563,6 +13667,46 @@
           ". De startar igen av sig själva när ",
           ["service"],
           " är anslutet igen."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". Den startar igen av sig själv när verktyget är installerat."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". De startar igen av sig själva när verktyget är installerat."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". Den startar igen av sig själv när verktyget är installerat."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". De startar igen av sig själva när verktyget är installerat."
         ]
       }
     ]

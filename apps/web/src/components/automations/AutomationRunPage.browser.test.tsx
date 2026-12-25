@@ -455,6 +455,15 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
   await expect.element(screen.getByText(/^Resumed at/), { timeout: 1_000 }).not.toBeInTheDocument();
 });
 
+it("offers to resume, not to reconnect, when the tool that reads a service is missing", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({ ...lostAccount, code: "missingTool", service: "github" });
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByText(/GitHub with is not installed on this/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
+  await expect.element(panel().getByRole("link", { name: /connect/i })).not.toBeInTheDocument();
+});
+
 it("says a step may have written before it is resumed", async () => {
   await using _window = await seed();
   const lost = { code: "unavailable", service: "linear", unsure: true };
