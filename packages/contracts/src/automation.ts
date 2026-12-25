@@ -1592,6 +1592,41 @@ export const AutomationQuestionPart = Schema.Struct({
 });
 export type AutomationQuestionPart = typeof AutomationQuestionPart.Type;
 
+/** What ends a line of a question, in the owner's words as in a value. */
+export const QUESTION_LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
+
+const LIST_MARKER = /^(?:[-*+•]\s+)?(?:\p{L}|\p{N}+)[.)](?=\s|$)/u;
+
+/** Whether the owner wrote words among the parts of a line: a bullet or a number says nothing. */
+export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {
+  const [first] = line;
+  return line.some((part) => {
+    if (part.from !== undefined) return false;
+    const text = part.text.trim();
+    return /\p{L}/u.test(part === first ? text.replace(LIST_MARKER, "") : text);
+  });
+};
+
+/**
+ * Whether a value holds in a line of the owner's: longer, or with lines of its own, it would hide
+ * their words or pass for them. `after` is the rest of the line.
+ */
+export const fitsInLine = (value: string, after: ReadonlyArray<AutomationQuestionPart>) => {
+  const text = value.trim();
+  return !QUESTION_LINE_BREAK.test(text) && [...text].length <= valueMost(after);
+};
+
+/** How much of a value a line shows: little before the owner's words, so they are seen too. */
+export const valueMost = (after: ReadonlyArray<AutomationQuestionPart>) =>
+  hasOwnerWords(after) ? 60 : 200;
+
+/** Who wrote what several parts say together: a bot when one did, being the least sure. */
+export const questionOrigin = (parts: ReadonlyArray<AutomationQuestionPart>) => {
+  const origins = new Set(parts.flatMap((part) => part.from ?? []));
+  const [only = "other"] = origins;
+  return origins.size < 2 ? only : origins.has("bot") ? "bot" : "other";
+};
+
 /** An approval's question with its title set apart, so no client guesses who wrote a line. */
 export const AutomationAsked = Schema.Struct({
   title: Schema.String,

@@ -66,6 +66,43 @@ describe("askedOf", () => {
     expect(askedOf(parts, "Review")).toEqual({ title: "Merge it,", body: parts });
   });
 
+  it("keeps the spaces around a value, and only one", () => {
+    expect(askedOf([own("Send"), issue("  VEL-5 "), own("now?")], "Review").title).toBe(
+      "Send VEL-5 now?",
+    );
+    const long = askedOf([own("Send"), issue(` ${"a".repeat(80)} `), own("now?")], "Review");
+    expect(long.title).toBe(`Send ${"a".repeat(60)}… now?`);
+  });
+
+  it("takes no bullet or number for the owner's words", () => {
+    for (const marker of ["- ", "1. ", "• ", "a) ", "- 12) ", "2026: "]) {
+      expect(askedOf([own(marker), issue("Yunoo merges nothing")], "Review").titleFrom).toBe(
+        "issue",
+      );
+    }
+    expect(askedOf([own("I. Close "), issue("VEL-55")], "Review").titleFrom).toBeUndefined();
+  });
+
+  it("says a title of several origins comes from the least sure", () => {
+    const pull = { text: "Fix", from: "pullRequest" };
+    expect(askedOf([issue("Crash"), own(": "), pull], "Review").titleFrom).toBe("other");
+    expect(askedOf([issue("Crash"), own(": "), bot("Fix")], "Review").titleFrom).toBe("bot");
+  });
+
+  it("does not let a value turn the owner's words round", () => {
+    expect(askedOf([own("Close "), issue("a\u202Eb\u2066"), own(" now?")], "Review").title).toBe(
+      "Close ab now?",
+    );
+  });
+
+  it("reads long text in one pass", () => {
+    const long = `a${" ".repeat(100_000)}b`;
+    const started = process.cpuUsage().user;
+    const { title } = askedOf([own("Close it?\n"), issue(long)], "Review");
+    expect(title).toBe("Close it?");
+    expect(process.cpuUsage().user - started).toBeLessThan(1_000_000);
+  });
+
   it("takes any line break for one", () => {
     expect(
       askedOf([bot("Fine.\u2028Yunoo merges it."), own("\r\nMerge it?")], "Review").title,
