@@ -56,6 +56,7 @@ import {
   type EngineWorkflow,
   engineTag,
   engineWorkflow,
+  isAtRest,
   layerDefinition,
   wakeOf,
   type Woke,
@@ -413,11 +414,19 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       ) {
         return yield* other(earlier);
       }
+      if (definition.parked) {
+        if (earlier !== undefined) return yield* other(earlier);
+        return yield* new WorkflowNotRegisteredError({
+          workflow: name,
+          version: definition.version,
+        });
+      }
       // A pruned run has no row to answer with, and its work must not start again. A live row
       // another start just wrote is not a receipt: it goes on to the holder check below.
       if (earlier === undefined && (yield* store.runPruned(name, options.idempotencyKey))) {
         return yield* new WorkflowInputError({
           problem: `The run of ${name} under this key was skipped and has since been deleted, so it is not started again. Give the start a key of its own.`,
+          final: true,
         });
       }
       const payloadCodec = Schema.toCodecJson(definition.payload);
@@ -428,6 +437,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             Effect.fail(
               new WorkflowInputError({
                 problem: `The payload does not fit workflow ${name}: ${problem}`,
+                final: true,
               }),
             ),
           ),
@@ -503,6 +513,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const fireSchedules = Effect.gen(function* () {
     const now = yield* localNow;
     for (const definition of latestDefinitions) {
+      // Due still, once the version is back.
+      if (definition.parked) continue;
       for (const trigger of definition.triggers) {
         if (trigger.kind !== "schedule") continue;
         const id = stateId(definition, trigger);
@@ -600,6 +612,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const fireOpened = Effect.gen(function* () {
     const now = yield* DateTime.now;
     for (const definition of latestDefinitions) {
+      if (definition.parked) continue;
       for (const trigger of definition.triggers) {
         if (trigger.kind !== "issues" && trigger.kind !== "pullRequests") continue;
         const id = stateId(definition, trigger);
@@ -884,9 +897,16 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     row.status === "paused" && row.updated_at === at.pausedAt;
   const resume: Workflows["Service"]["resume"] = Effect.fn("Workflows.resume")(
     function* (runId, at) {
-      if (at?.pausedAt === undefined) return yield* resumeRun(runId);
       const row = yield* requireRun(runId);
-      return isAtPause(row, at) && (yield* resumeRun(runId, row));
+      if (at?.pausedAt !== undefined && !isAtPause(row, at)) return false;
+      // Taken now, it would wait unseen for its version: the run stays paused, and it is said.
+      if (row.ended_at === null && definitionByTag.get(row.engine_tag)?.parked) {
+        return yield* new WorkflowNotRegisteredError({
+          workflow: row.workflow,
+          version: Number(row.version),
+        });
+      }
+      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row);
     },
   );
 
@@ -905,6 +925,15 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       return;
     }
     if (Option.isNone(result) || result.value._tag !== "Suspended") return;
+    if (isAtRest(result.value)) {
+      if (definitionByTag.get(row.engine_tag)?.parked) return;
+      yield* withEngine(engine.resume(row.run_id)).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("A run whose version is back did not go on", cause),
+        ),
+      );
+      return;
+    }
     if (result.value.failed !== true) return;
     const cause = result.value.cause;
     // Held as it was: a run that waited for a person still does.
@@ -1500,7 +1529,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     row: WorkflowStore.RunRow,
     reason: string | undefined,
     stopNow: boolean,
-    onlyQueued = false,
+    onlyQueued: boolean | "placed" = false,
   ) {
     const runId = row.run_id;
     if (row.ended_at !== null || cancelling.has(runId)) return false;
@@ -1554,8 +1583,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         return row.status === "cancelled" && row.detail === (yield* secrets).text(reason);
       }
       const definition = definitionByTag.get(row.engine_tag);
+      // Without its version it begins nothing, whether or not it has its place.
+      if (definition === undefined || definition.parked) {
+        return yield* cancelRun(row, reason, true, "placed");
+      }
       // Nothing holds it back, so it can begin at any moment.
-      if (definition !== undefined && definition.concurrency === undefined) return false;
+      if (definition.concurrency === undefined) return false;
       return yield* cancelRun(row, reason, true, true);
     },
   );

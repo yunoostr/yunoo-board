@@ -26,6 +26,7 @@ import {
 } from "./stepServices.ts";
 import {
   checkTriggers,
+  triggerProblem,
   type OpenedTrigger,
   type ScheduleTrigger,
   type Trigger,
@@ -967,6 +968,8 @@ export interface WorkflowDefinition<P = never, A = unknown> {
   readonly onPause?: (payload: never, pause: RunPause) => Effect.Effect<void>;
   /** Told when a paused run goes on, by hand or by itself. */
   readonly onResume?: (runId: string) => Effect.Effect<void>;
+  /** Stands in for a version no engine can run for now: nothing starts on it, and its runs wait. */
+  readonly parked?: true;
   // The registry holds workflows of every payload type; `workflow` is where the types are checked.
   readonly body: (
     payload: never,
@@ -1185,7 +1188,87 @@ export const engineWorkflow = (definition: WorkflowDefinition) =>
   }).annotate(Workflow.SuspendOnFailure, true);
 export type EngineWorkflow = ReturnType<typeof engineWorkflow>;
 
+/** Why no engine can run `definition`; null when one can. One that breaks stops every other. */
+export const unsound = (definition: WorkflowDefinition): string | null => {
+  try {
+    for (const trigger of definition.triggers) {
+      const problem = triggerProblem(trigger);
+      if (problem !== undefined) return problem;
+    }
+    for (const rest of definition.resumeAfter) {
+      durationOf(`workflow("${definition.name}")'s resumeAfter`, rest);
+    }
+    layerDefinition(definition, engineWorkflow(definition));
+    return null;
+  } catch (error) {
+    return text(error);
+  }
+};
+
+/** A version that could not be made into a definition. */
+export type UnmadeVersion = Pick<WorkflowDefinition, "name" | "version"> &
+  Partial<Pick<WorkflowDefinition, "onEnd">>;
+
+/**
+ * Stands in for `version`, which no engine can run. The engine ends for good, after a minute, a
+ * run whose version it does not know (`entityRegistrationTimeout` of effect's cluster): under this
+ * its runs rest, keep what comes for them, and go on once the version is back. It has the settings
+ * of the version that can still be read, as the engine goes by them outside of a run.
+ */
+export const parked = (version: WorkflowDefinition | UnmadeVersion): WorkflowDefinition => {
+  const made = "body" in version ? version : undefined;
+  const read = <A>(setting: (from: WorkflowDefinition) => A): A | undefined => {
+    if (made === undefined) return undefined;
+    try {
+      return setting(made);
+    } catch {
+      return undefined;
+    }
+  };
+  const payload = read((from) => {
+    Schema.toCodecJson(from.payload);
+    return from.payload;
+  });
+  return {
+    name: version.name,
+    version: version.version,
+    parked: true,
+    payload: payload ?? Schema.Json,
+    returns: ANY_JSON,
+    // None is resumed: it would only come to rest again.
+    resumeAfter: [],
+    triggers:
+      read((from) => from.triggers.filter((each) => triggerProblem(each) === undefined)) ?? [],
+    asks: read((from) => checkAskKinds(from.name, from.asks)) ?? {},
+    concurrency: read((from) => from.concurrency),
+    // Not on a payload that cannot be read: the cleanup is then for the version to run.
+    onEnd:
+      made === undefined
+        ? version.onEnd
+        : payload === undefined
+          ? undefined
+          : read((from) => from.onEnd),
+    body: () => Effect.never,
+  };
+};
+
+const AT_REST = "Its version cannot run for now.";
+/** The run is at rest under `parked`, and nothing else wakes it but its engine being resumed. */
+export const isAtRest = (result: Workflow.Result<unknown, unknown>) =>
+  result._tag === "Suspended" &&
+  result.cause !== undefined &&
+  result.cause.reasons.some((reason) => Cause.isDieReason(reason) && reason.defect === AT_REST);
+
+/** At once: an engine that stops waits for every run under way. */
+const rest = Effect.flatMap(WorkflowEngine.WorkflowInstance, (instance) => {
+  // Marked as a failure, so what comes for the run is kept without waking it each time.
+  instance.failed = true;
+  instance.cause = Cause.die(AT_REST);
+  return Workflow.suspend(instance);
+});
+
 export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWorkflow) => {
+  if (definition.parked) return engine.toLayer(() => rest);
   const payloadCodec = Schema.toCodecJson(definition.payload);
   const decodePayload = Schema.decodeEffect(payloadCodec);
   const returnsCodec = Schema.toCodecJson(definition.returns);

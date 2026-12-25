@@ -36,6 +36,7 @@ import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_Wo
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
 import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
+import { every, Tick } from "./triggers.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowRuntime from "./WorkflowRuntime.ts";
 import { step, wait, workflow, type WorkflowDefinition } from "./workflow.ts";
@@ -1346,6 +1347,304 @@ it.effect("starts by itself when no engine could as the server started", () =>
       down.now = false;
       yield* Effect.sleep("3 minutes");
       assert.isTrue(yield* starts("beside", 1));
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["as the server starts", "while it runs"] as const)(
+  "tries for as long as it takes when nothing runs, %s",
+  (when) =>
+    Effect.gen(function* () {
+      const seen = { down: when === "as the server starts", builds: 0 };
+      const { publish, runtime } = yield* published({
+        engine: (definitions) =>
+          Layer.effect(
+            Workflows.Workflows,
+            Effect.suspend(() => {
+              if (definitions.length === 0) return Effect.succeed(Workflows.disabled);
+              seen.builds += 1;
+              return seen.down
+                ? Effect.die(new Error("No engine starts for now."))
+                : Effect.succeed(
+                    Workflows.Workflows.of({
+                      ...Workflows.disabled,
+                      start: () => Effect.succeed({ runId: "started" }),
+                    }),
+                  );
+            }),
+          ),
+      });
+      yield* Effect.gen(function* () {
+        yield* Workflows.Workflows;
+        seen.down = true;
+        yield* publish(2);
+        yield* Effect.sleep("2 hours");
+        const before = seen.builds;
+        yield* Effect.sleep("1 hour");
+        assert.isAtLeast(seen.builds - before, 10);
+        seen.down = false;
+        yield* Effect.sleep("6 minutes");
+        assert.isTrue(yield* starts("beside", 2));
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("counts its tries though another version stays aside", () =>
+  Effect.gen(function* () {
+    const seen = { broken: [1, 5], refused: 0 };
+    const changes = yield* Queue.unbounded<void>();
+    const { runtime } = yield* setup(
+      undefined,
+      (definitions) =>
+        Layer.effect(
+          Workflows.Workflows,
+          Effect.suspend(() => {
+            if (
+              seen.broken.length === 2 ||
+              definitions.some((each) => each.version === 1 && each.parked)
+            ) {
+              return Effect.succeed(Workflows.disabled);
+            }
+            seen.refused += 1;
+            return Effect.die(new Error("No engine starts with version 1."));
+          }),
+        ),
+      undefined,
+      undefined,
+      {
+        files: false,
+        definitions: () =>
+          Effect.sync(() =>
+            [1, 5, 9].map((version) =>
+              seen.broken.includes(version)
+                ? breaking(waitsForWord(version))
+                : waitsForWord(version),
+            ),
+          ),
+        owns: (name) => name === "beside",
+        changes: Stream.fromQueue(changes),
+      },
+      true,
+    );
+    yield* Effect.gen(function* () {
+      yield* Workflows.Workflows;
+      yield* Effect.sleep("1 minute");
+      seen.broken = [5];
+      yield* Effect.sleep("2 hours");
+      assert.strictEqual(seen.refused, 6);
+      yield* Queue.offer(changes, undefined);
+      yield* Effect.sleep("1 minute");
+      assert.isAbove(seen.refused, 6);
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["an answer", "its deadline"] as const)(
+  "starts the next engine at once after %s came for a run whose version is set aside",
+  (what) =>
+    Effect.gen(function* () {
+      let broken = false;
+      const { publish, runtime } = yield* published({
+        made: (version) => {
+          const definition = workflow(
+            "beside",
+            { version, payload: Schema.Struct({}), returns: Schema.String },
+            () =>
+              wait("go", {
+                returns: Schema.String,
+                ...(what === "an answer" ? {} : { timeout: "2 minutes" }),
+              }).pipe(Effect.map(Option.getOrElse(() => "over time"))),
+          );
+          return broken && version === 1 ? breaking(definition) : definition;
+        },
+      });
+      const runId = yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const run = yield* workflows.start("beside", {}, { idempotencyKey: "a", version: 1 });
+        yield* workflows.waitFor(run.runId, (at) => at.status === "waiting");
+        return run.runId;
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+      broken = true;
+      yield* publish(2);
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        assert.isTrue(yield* starts("beside", 2));
+        if (what === "an answer") {
+          yield* workflows.signal({ runId, wait: "go" }, "go on", { id: "s" });
+        }
+        yield* Effect.sleep("5 minutes");
+        const before = yield* Clock.currentTimeMillis;
+        yield* publish(3);
+        assert.isTrue(yield* starts("beside", 3));
+        assert.isBelow((yield* Clock.currentTimeMillis) - before, 8_000);
+        broken = false;
+        const done = yield* workflows
+          .waitFor(runId, (run) => run.endedAt !== null)
+          .pipe(Effect.timeout("5 minutes"));
+        assert.strictEqual(done.result, what === "an answer" ? "go on" : "over time");
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["breaks", "was never made"] as const)(
+  "stops the runs of a version that %s, which start nothing once it is back",
+  (how) =>
+    Effect.gen(function* () {
+      const seen = { broken: false, ended: [] as Array<string>, ran: [] as Array<string> };
+      const onEnd: NonNullable<WorkflowRuntime.UnsoundDefinition["onEnd"]> = (_payload, end) =>
+        Effect.sync(() => void seen.ended.push(`${end.id} ${end.outcome}`));
+      const { publish, runtime } = yield* published({
+        made: (version) => {
+          if (seen.broken && version === 1 && how === "was never made") {
+            return { name: "beside", version, problem: "It does not read.", onEnd };
+          }
+          const definition = workflow(
+            "beside",
+            {
+              version,
+              payload: Schema.Struct({}),
+              returns: Schema.String,
+              concurrency: 1,
+              onEnd,
+            },
+            (_input, run) =>
+              Effect.gen(function* () {
+                yield* step(
+                  "write",
+                  { returns: Schema.Number },
+                  Effect.sync(() => seen.ran.push(run.id)),
+                );
+                yield* wait("go", { returns: Schema.String });
+                return "done";
+              }),
+          );
+          return seen.broken && version === 1 ? breaking(definition) : definition;
+        },
+      });
+      const [first, second, third] = yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const started = yield* Effect.forEach(["a", "b", "c"], (key) =>
+          workflows
+            .start("beside", {}, { idempotencyKey: key, version: 1 })
+            .pipe(Effect.tap(() => Effect.sleep("3 seconds"))),
+        );
+        yield* workflows.waitFor(started[0]!.runId, (run) => run.status === "waiting");
+        return started.map((run) => run.runId) as [string, string, string];
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+      assert.deepStrictEqual(seen.ran, [first]);
+      seen.broken = true;
+      yield* publish(2);
+      yield* Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* Effect.sleep("1 minute");
+        const paused = "The automation was paused before this run started.";
+        assert.isFalse(yield* workflows.cancelQueued(first, paused), "it had begun");
+        assert.isTrue(yield* workflows.cancelQueued(second, paused));
+        assert.isTrue(yield* workflows.cancel(first));
+        const told = seen.ended.filter((each) => each === `${first} cancelled`);
+        // A cleanup is given its payload: one that cannot be read is for the version to read.
+        assert.lengthOf(told, how === "breaks" ? 0 : 1);
+        // The third has its place now, and still did nothing.
+        yield* Effect.sleep("1 minute");
+        assert.isTrue(yield* workflows.cancelQueued(third, paused));
+        seen.broken = false;
+        yield* publish(1);
+        yield* Effect.sleep("5 minutes");
+        assert.deepStrictEqual(seen.ran, [first], "a run began after it was stopped");
+        assert.sameMembers(
+          seen.ended,
+          [first, second, third].map((runId) => `${runId} cancelled`),
+        );
+      }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("starts what came due while its version was set aside, once it is back", () =>
+  Effect.gen(function* () {
+    let broken = false;
+    const { runtime } = yield* published({
+      made: (version) => {
+        const definition = workflow(
+          "beside",
+          { version, payload: Tick, returns: Schema.String, triggers: [every("1 hour")] },
+          () => Effect.succeed("done"),
+        );
+        return broken ? breaking(definition) : definition;
+      },
+    });
+    const runs = Effect.flatMap(Workflows.Workflows, (workflows) =>
+      Effect.map(workflows.list(), (all) => all.length),
+    );
+    yield* Effect.gen(function* () {
+      yield* Effect.sleep("30 minutes");
+      assert.strictEqual(yield* runs, 0);
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    broken = true;
+    yield* Effect.gen(function* () {
+      yield* Effect.sleep("1 hour");
+      assert.strictEqual(yield* runs, 0);
+      broken = false;
+      yield* Effect.sleep("2 minutes");
+      assert.strictEqual(yield* runs, 1);
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("sets aside only what the engine cannot run of a file, and says why", () =>
+  Effect.gen(function* () {
+    const { fileSystem, at, runtime } = yield* setup(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        files: true,
+        definitions: () => Effect.succeed([waitsForWord(1)]),
+        owns: (name) => name === "beside",
+        changes: Stream.empty,
+      },
+      true,
+    );
+    const file = (triggers: string) =>
+      ["fine", "oops"]
+        .map(
+          (name) =>
+            `yunoo.workflow("${name}", { version: 1, payload: Schema.Struct({}), returns: Schema.String, triggers: [${name === "oops" ? triggers : ""}] }, () => yunoo.wait("go", { returns: Schema.String }).pipe(Effect.map(Option.getOrElse(() => "nobody"))));\n`,
+        )
+        .join("");
+    const wrong = file('{ kind: "schedule", id: "a" }');
+    const runId = yield* Effect.gen(function* () {
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      const refused = yield* definitions.save("mixed.ts", wrong);
+      assert.isFalse(refused.changed);
+      assert.include(refused.problems[0]?.message, "yunoo.every");
+      assert.deepStrictEqual((yield* definitions.save("mixed.ts", file(""))).problems, []);
+      const workflows = yield* Workflows.Workflows;
+      const run = yield* workflows.start("oops", {}, { idempotencyKey: "a" });
+      yield* workflows.waitFor(run.runId, (row) => row.status === "waiting");
+      return run.runId;
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    yield* fileSystem.writeFileString(at("mixed.ts"), wrong);
+    yield* Effect.gen(function* () {
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      const workflows = yield* Workflows.Workflows;
+      assert.isTrue(yield* starts("beside", 1), "the automations do not run");
+      assert.isTrue(yield* starts("fine", 1), "the other workflow of the file does not run");
+      const start = workflows.start("oops", {}, { idempotencyKey: "b" });
+      assert.strictEqual((yield* Effect.flip(start))._tag, "WorkflowNotRegisteredError");
+      assert.include(
+        (yield* definitions.read).files.find((file) => file.name === "mixed.ts")?.problems[0]
+          ?.message,
+        "yunoo.every",
+      );
+      yield* Effect.sleep("10 minutes");
+      assert.isNull((yield* workflows.get(runId)).run.endedAt);
+      yield* definitions.save("mixed.ts", file(""));
+      yield* workflows.signal({ runId, wait: "go" }, "go on", { id: "s" });
+      const done = yield* workflows
+        .waitFor(runId, (run) => run.endedAt !== null)
+        .pipe(Effect.timeout("5 minutes"));
+      assert.strictEqual(done.result, "go on");
     }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

@@ -887,27 +887,29 @@ describe("AutomationHooks", () => {
     }),
   );
 
-  it.effect("runs the calls accepted before it paused by itself, not before a person did", () =>
-    Effect.gen(function* () {
-      const { cancelled, engine, server, sql } = yield* setup();
-      yield* Effect.gen(function* () {
-        const runs = yield* AutomationRuns.AutomationRuns;
-        const id = yield* live();
-        yield* stepIs(sql, "bot");
-        engine.runsGoOn = true;
-        yield* send(id, numbered(0));
-        engine.runsGoOn = false;
-        yield* sql`
+  it.effect.each(["queued", "held"])(
+    "runs the calls accepted before it paused by itself, not before a person did (place %s)",
+    (state) =>
+      Effect.gen(function* () {
+        const { cancelled, engine, server, sql } = yield* setup();
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const id = yield* live();
+          yield* stepIs(sql, "bot");
+          engine.runsGoOn = true;
+          yield* send(id, numbered(0));
+          engine.runsGoOn = false;
+          yield* sql`
           INSERT INTO workflow_pool_places (pool, size, run_id, name, state)
-          SELECT workflow, 1, run_id, 'run', 'queued' FROM workflow_runs
+          SELECT workflow, 1, run_id, 'run', ${state} FROM workflow_runs
         `;
-        for (let count = 1; count < 21; count++) yield* send(id, numbered(count));
-        assert.isFalse((yield* (yield* Automations.Automations).find({ id })).enabled);
-        assert.lengthOf(cancelled, 0);
-        yield* runs.setEnabled({ id, enabled: false });
-        assert.lengthOf(cancelled, 1);
-      }).pipe(Effect.provide(server()));
-    }),
+          for (let count = 1; count < 21; count++) yield* send(id, numbered(count));
+          assert.isFalse((yield* (yield* Automations.Automations).find({ id })).enabled);
+          assert.lengthOf(cancelled, 0);
+          yield* runs.setEnabled({ id, enabled: false });
+          assert.lengthOf(cancelled, 1);
+        }).pipe(Effect.provide(server()));
+      }),
   );
 
   it.effect("says when a pause could not stop a run that was waiting", () =>

@@ -95,8 +95,10 @@ const harness = Effect.fnUntraced(function* (
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;
       const inbox = yield* AutomationInbox.AutomationInbox;
-      const definitions = (yield* automations.runnable).map((version) =>
-        automationDefinition({ ...version, inbox, workflowOf: () => undefined }),
+      const definitions = (yield* automations.runnable).flatMap((version) =>
+        "graph" in version
+          ? [automationDefinition({ ...version, inbox, workflowOf: () => undefined })]
+          : [],
       );
       const server = AutomationRuns.layerTest.pipe(
         Layer.provide(threads),

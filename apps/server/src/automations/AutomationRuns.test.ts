@@ -72,7 +72,7 @@ const setup = Effect.fnUntraced(function* (
   const database = yield* Layer.build(SqlitePersistence.layerMemory);
   const sql = Context.get(database, SqlClient.SqlClient);
   /** Starts that fail before one goes through, as an engine busy restarting does. */
-  const failing = { starts: 0, unregistered: false, registeredAfter: Infinity };
+  const failing = { starts: 0, refused: 0, unregistered: false, registeredAfter: Infinity };
   /** The question of every run, as the engine has it, and the answers it took. */
   const asked: { at: "soon" | "open" | "stopped" | "retired"; answers: Array<string> } = {
     at: "open",
@@ -92,6 +92,13 @@ const setup = Effect.fnUntraced(function* (
               failing.registeredAfter -= 1;
               failing.unregistered = failing.registeredAfter > 0;
               return yield* new Workflows.WorkflowNotRegisteredError({ workflow });
+            }
+            if (failing.refused > 0) {
+              failing.refused -= 1;
+              return yield* new Workflows.WorkflowInputError({
+                problem: "It does not fit.",
+                final: true,
+              });
             }
             if (failing.starts > 0) {
               failing.starts -= 1;
@@ -1828,7 +1835,7 @@ describe("an issue that changes", () => {
     }),
   );
 
-  it.effect("gives up a start only after an hour of failing, and says so", () =>
+  it.effect("gives up a start only after it is turned down for an hour, and says so", () =>
     Effect.gen(function* () {
       const { started, failing, tracker, layer } = yield* setup();
       yield* Effect.gen(function* () {
@@ -1841,8 +1848,8 @@ describe("an issue that changes", () => {
         yield* automationWith(changedTo("Triage"));
         yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
         tracker.issues[0] = moved("1", "2026-12-20T00:00:00.000Z", "2026-12-23T09:01:10.000Z");
-        failing.starts = 1_000;
-        // Down for three minutes: still waiting, nothing lost.
+        failing.refused = 1_000;
+        // Turned down for three minutes: still waiting, nothing lost.
         yield* sweepFor("2026-12-23T09:02:00.000Z", 3);
         assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 1);
         yield* sweepFor("2026-12-23T09:05:00.000Z", 60);
@@ -1858,6 +1865,36 @@ describe("an issue that changes", () => {
         );
       }).pipe(Effect.provide(layer));
     }),
+  );
+
+  it.effect.each(["starts", "unregistered"] as const)(
+    "loses nothing to an engine that fails for more than an hour (%s), and says so once",
+    (how) =>
+      Effect.gen(function* () {
+        const { started, failing, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const sql = yield* SqlClient.SqlClient;
+          yield* at("2026-12-23T09:00:00.000Z");
+          yield* automationWith(opened("project-1"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          if (how === "starts") failing.starts = 1_000;
+          else failing.unregistered = true;
+          for (const key of ["1", "2"]) {
+            tracker.issues.push(issueOf({ key, createdAt: `2026-12-23T09:01:0${key}.000Z` }));
+          }
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 90);
+          assert.lengthOf(started, 0);
+          // Back, it turns the first down once, then fails once more.
+          failing.unregistered = false;
+          failing.refused = 1;
+          failing.starts = 1;
+          yield* sweepFor("2026-12-23T10:33:00.000Z", 5);
+          assert.deepStrictEqual(startedOn(started).toSorted(byNumber), [1, 2]);
+          assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
+          assert.deepStrictEqual(yield* events, [{ kind: "missed", count: 1 }]);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect("starts on what came while no engine had its version, however long, and says so", () =>
@@ -1935,6 +1972,23 @@ describe("an issue that changes", () => {
         yield* TestClock.adjust("1 second");
         assert.strictEqual(errorOf(yield* Fiber.join(held)), "taken");
         assert.deepStrictEqual(asked.answers, ["ok"]);
+        // Taken, and its run cannot go on yet: it is not to be given again.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          INSERT INTO workflow_waits (
+            run_id, name, workflow, token, schema_json, opened_at, signalled_at
+          ) VALUES (
+            'held-0', 'ok', 'w', 't', '{}', '2026-12-23T09:00:00.000Z', '2026-12-23T09:01:00.000Z'
+          )
+        `;
+        asked.at = "soon";
+        const again = yield* Effect.forkChild(
+          Effect.flip(
+            runs.answer({ id: "held-0:ok", approve: true }, { label: "test", sessionId: "s" }),
+          ),
+        );
+        yield* TestClock.adjust("10 seconds");
+        assert.include((yield* Fiber.join(again)).message, "It is kept");
         yield* inbox.close("held-0", "ok", "approved");
         assert.strictEqual(errorOf(yield* answer), "AutomationAnswerClosedError");
       }).pipe(Effect.provide(layer));
@@ -2316,6 +2370,23 @@ describe("what comes while a bot step's automation paused by itself", () => {
           (yield* events).filter((event) => event.kind !== "cancelled"),
           [],
         );
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("starts in its order though the engine starts again meanwhile", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        const { id, issuesAt } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 5);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.starts = 1;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(harness.started), numbers(0, 5));
       }).pipe(Effect.provide(harness.layer));
     }),
   );
