@@ -4341,6 +4341,59 @@ describe("a version that cannot be read", () => {
       }),
   );
 
+  it.effect.each(["no JSON", "{}", '{"steps":["x"]}', '{"steps":"abc"}'])(
+    "still counts among the sixty bot starts an hour of this machine: %s",
+    (graph) =>
+      Effect.gen(function* () {
+        const harness = yield* setup({ recordRuns: true });
+        const { id, issuesAt } = yield* Effect.gen(function* () {
+          const paused = yield* pausedBot(harness.tracker);
+          const automations = yield* Automations.Automations;
+          const sql = yield* SqlClient.SqlClient;
+          const loop = yield* automations.find({ id: paused.id });
+          const other = yield* automations.create({ name: "Relecture", graph: loop.draft.graph });
+          yield* automations.publish({ id: other.id, baseVersion: null, revision: 0 });
+          yield* automations.setEnabled({ id: other.id, enabled: true });
+          // Twenty already, and thirty-nine more: one short of what the machine takes.
+          yield* sql`
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 39)
+            INSERT INTO workflow_runs (
+              run_id, workflow, version, engine_tag, idempotency_key, title, status,
+              started_at, updated_at, ended_at
+            )
+            SELECT 'more-' || i, ${Automations.workflowName(paused.id)}, 1, 'tag', 'more-' || i,
+              'loop', 'succeeded', '2026-12-23T09:00:30.000Z', '2026-12-23T09:00:30.000Z',
+              '2026-12-23T09:00:30.000Z'
+            FROM n
+          `;
+          yield* unreadable(paused.id, graph);
+          return { id: other.id, issuesAt: paused.issuesAt };
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+          issuesAt("2026-12-23T09:05:00.000Z", 1, 2);
+          yield* sweepFor("2026-12-23T09:06:00.000Z", 1);
+          assert.deepStrictEqual(startedOn(harness.started), [1]);
+          const { enabled } = yield* (yield* Automations.Automations).find({ id });
+          assert.isFalse(enabled);
+          assert.deepStrictEqual(
+            (yield* runs.events({ id })).events.map(({ about }) => about),
+            [
+              {
+                code: "tooManyStartsHere",
+                count: 60,
+                busiest: [
+                  { name: "Tri", count: 59 },
+                  { name: "Relecture", count: 1 },
+                ],
+              },
+            ],
+          );
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
   it.effect.each(["no JSON", '{"trigger":{"type":5}}'])(
     "keeps no other from telling that its service came back: %s",
     (graph) =>

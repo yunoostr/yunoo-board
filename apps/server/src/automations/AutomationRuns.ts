@@ -1111,13 +1111,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         rows.reduce((sum, { count }) => sum + count, 0);
       const count = total(started.filter(({ id }) => id === version.id));
       // Every automation's runs with a bot step: two that start each other stop too. A version that
-      // cannot be read starts nothing more, so it is part of no such loop.
+      // cannot be read may have had one, so its runs count.
       const byBots = !withBot
         ? []
         : yield* Effect.filter(started, (row) =>
             Effect.map(
               automations.version(row.id, row.version),
-              Option.exists((graph) => graph.steps.some((step) => step.type === "bot")),
+              Option.match({
+                onNone: () => true,
+                onSome: (graph) => graph.steps.some((step) => step.type === "bot"),
+              }),
             ),
           );
       if (count >= STARTS_PER_HOUR || total(byBots) >= BOT_STARTS_PER_HOUR_HERE) {
