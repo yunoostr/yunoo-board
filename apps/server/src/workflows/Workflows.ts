@@ -31,9 +31,17 @@ export const hookId = (workflow: string, name: string) =>
 
 export class WorkflowNotRegisteredError extends Schema.TaggedError<WorkflowNotRegisteredError>()(
   "WorkflowNotRegisteredError",
-  { workflow: Schema.String, version: Schema.optional(Schema.Number) },
+  {
+    workflow: Schema.String,
+    version: Schema.optional(Schema.Number),
+    /** A run that is there already asked for it, to go on. */
+    ofRun: Schema.optional(Schema.Literal(true)),
+  },
 ) {
   override get message(): string {
+    // Whoever reads it sees the run, and the workflow of an automation is named by an id.
+    if (this.ofRun)
+      return "This run cannot go on for now: its version cannot run. It stays paused.";
     return this.version === undefined
       ? `No workflow named ${this.workflow} is registered.`
       : `Version ${this.version} of workflow ${this.workflow} is not registered.`;

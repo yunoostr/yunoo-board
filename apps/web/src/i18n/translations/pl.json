@@ -10652,6 +10652,11 @@
       }
     ]
   ],
+  "d4fd3a61a1912093": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, aby znów działała.",
+  "3e857ea92e98e44e": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki, a potem ją opublikuj, aby znów działała.",
+  "10d111f3bca5e174": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, zanim ją włączysz.",
+  "a1ed4b487744fd78": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki i opublikuj ją, zanim ją włączysz.",
+  "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
   "c6bf9a1c54204423": "Jej konto nie jest połączone: nie widzi tego, co obserwuje.",
   "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
   "416d867bba320b95": "Na tym komputerze brakuje narzędzia: nie widzi tego, co obserwuje.",
@@ -10727,6 +10732,8 @@
   "22039ec2757b28f9": "Zachowaj moją wersję",
   "6e32f8f1015a0a7a": "Weź tamtą",
   "c8358fa8f2841a40": "Zrób nową próbę",
+  "6ff5e2b2c74346dc": "Automatyzacje są na razie zatrzymane. Yunoo samo próbuje ponownie.",
+  "9269b0b5b909d804": "Opublikuj",
   "dd4f92a41dd071fc": "Włącz bez uruchamiania ich",
   "8e4fa05dd7fb18e3": "Włącz i uruchom je",
   "06e48a8df82c12a8": "Zobacz uruchomienie",
@@ -11037,6 +11044,9 @@
   "94462360aca2f916": "wczoraj",
   "4a748b93515e6632": ["dzisiaj o ", ["time"]],
   "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
+  "b5259d81113f81e0": "Opublikuj ją ponownie, aby znów działała",
+  "60157f05686757d0": "Nie można jej już odczytać",
+  "0cee1ccd8a4e4953": "Zmień jej kroki, a potem ją opublikuj, aby znów działała",
   "7fc107b7cd837e7b": "Nie widzi tego, co obserwuje: konto nie jest połączone",
   "7b20edcf86001346": [["service"], " nie jest połączony"],
   "7b67d054b8fb9da9": "Nie widzi tego, co obserwuje: brakuje narzędzia",
@@ -11065,6 +11075,13 @@
   "a69c03101cfa0656": "Wszystkie",
   "d8a0a7fd37718444": "Aktywne",
   "ff9744622d869d5a": "Wstrzymane",
+  "69cf720ee00801c7": [
+    "Automatyzacje na ",
+    ["machine"],
+    " są na razie zatrzymane. Yunoo samo próbuje ponownie."
+  ],
+  "4449771e792b8878": "Automatyzacje są na razie zatrzymane. Yunoo samo próbuje ponownie.",
+  "c37b200b45311c79": "Nie może się uruchomić",
   "779e636a691a3427": "Zobacz",
   "a94f4f487f873c7c": "Szkic",
   "80bbda74ee500b82": "Komputer",
@@ -11273,6 +11290,9 @@
     ["count"]
   ],
   "db8da7f38d5e950a": "nie uruchomiono, błędy trwały przez godzinę",
+  "526f7d8229febde6": "jeszcze nie uruchomiono, od godziny kończy się błędem: uruchomi się, gdy tylko będzie to możliwe",
+  "322c6b92db96bad5": "porzucono, wersji, na którą czekało, nie dało się już odczytać",
+  "74e5ec583e518cb4": "to, co pojawiło się, gdy automatyzacji nie dało się odczytać, niczego nie uruchamia",
   "19bdf1a226d109ac": [
     ["project"],
     " ma zbyt wiele etykiet, by sprawdzić, czy „",
@@ -14767,6 +14787,14 @@
   "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
   "36fd2ec6ad168a2c": "Odpowiedź nie nadeszła na czas. Automatyzacja działała dalej bez niej.",
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "d51b02cd94876e40": "Ten tytuł napisał bot",
+  "502fd68ed19de45f": "Napisane przez bota",
+  "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",
+  "b20da05fdf0522ff": "Ze zgłoszenia",
+  "581cfe30d122d904": "Ten tytuł pochodzi z pull requesta",
+  "4859b4656cbf3213": "Z pull requesta",
+  "118b34e96220c259": "Ten tytuł pochodzi z tego, co odczytała automatyzacja",
+  "136072c9b5d5ee97": "Z tego, co odczytała automatyzacja",
   "259f6eddb55cd0c9": [
     [
       "count",

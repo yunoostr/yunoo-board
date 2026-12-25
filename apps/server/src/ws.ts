@@ -3192,7 +3192,7 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
-        [WS_METHODS.automationsList]: (_input) => automations.list,
+        [WS_METHODS.automationsList]: (_input) => automationRuns.list,
         [WS_METHODS.automationsGet]: (input) => automations.get(input),
         [WS_METHODS.automationsNames]: (input) => automations.names(input),
         [WS_METHODS.automationsCreate]: (input) => automations.create(input),

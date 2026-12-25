@@ -137,34 +137,81 @@ it("titles an approval with the first line of its question, and explains it with
   await expect.element(screen.getByText("Les deux décrivent le même bug.")).toBeVisible();
 });
 
-it("asks the owner's question in the list and the title, and sets a bot's answer apart", async () => {
+it("asks the owner's question in the list and the title, and says who wrote the rest", async () => {
   const study = "Les deux se valent ?\nMerges acme/web#7 at commit bbbbbbb, and no later one.";
   const item = approval({
-    bot: { id: "kiki" },
-    question: `${study}\n\nFermer VEL-55 ?`,
+    question: `${study}\n\nFermer VEL-55 ?\n\nTitre :\nCrash`,
+    asked: {
+      title: "Fermer VEL-55 ?",
+      body: [
+        { text: study, from: "bot" },
+        { text: "\n\nTitre :\n" },
+        { text: "Crash", from: "issue" },
+      ],
+    },
     merges: [
       { url: "https://github.com/acme/web/pull/7", name: "acme/web#7", headSha: "aaaaaaa1" },
     ],
   });
-  using _run = runOf({ run: { status: "waiting" }, steps: [{ result: { answers: { study } } }] });
   await using screen = await render(<Row item={item} />);
   await expect.element(screen.getByText("Fermer VEL-55 ?", { exact: true })).toBeVisible();
   await expect.element(screen.getByText(/Les deux se valent/)).not.toBeInTheDocument();
   await screen.rerender(<Detail item={item} />);
   await expect.element(screen.getByRole("heading", { name: "Fermer VEL-55 ?" })).toBeVisible();
-  const said = screen.getByRole("blockquote");
-  await expect.element(said).toHaveTextContent(study.replace("\n", " "));
+  const apart = screen.getByRole("blockquote");
+  await expect
+    .element(apart.nth(0))
+    .toHaveTextContent(`Written by a bot${study.replace("\n", " ")}`);
+  await expect.element(apart.nth(1)).toHaveTextContent("From the issueCrash");
+  expect(apart.elements()).toHaveLength(2);
+  await expect.element(screen.getByText("Titre :", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/wrote this title|title comes/)).not.toBeInTheDocument();
   await expect.element(screen.getByText(/at commit aaaaaaa, and no later one/)).toBeVisible();
 });
 
-it("reads no run for an approval of one line, nor for the rows of those that ended", async () => {
+it("keeps the owner's words in their order around a value that runs the other way", async () => {
+  const item = approval({
+    asked: {
+      title: "On ferme ?",
+      body: [
+        { text: "Fermer " },
+        { text: "a\u202Eb", from: "issue" },
+        { text: " puis prévenir l'équipe" },
+      ],
+    },
+  });
+  await using screen = await render(<Detail item={item} />);
+  const line = screen.getByText(/puis prévenir/);
+  await expect.element(line).toBeVisible();
+  const words = line.element().lastChild!;
+  const at = (offset: number) => {
+    const range = document.createRange();
+    range.setStart(words, offset);
+    range.setEnd(words, offset + 1);
+    return range.getBoundingClientRect().left;
+  };
+  const from = (words.textContent ?? "").indexOf("prévenir");
+  expect(at(from)).toBeLessThan(at(from + 5));
+});
+
+it.each([
+  { from: "bot", said: "A bot wrote this title" },
+  { from: "issue", said: "This title comes from the issue" },
+  { from: "later", said: "This title comes from what the automation read" },
+])("says when the title is not the owner's ($from)", async ({ from, said }) => {
+  const item = approval({ asked: { title: "On merge ?", titleFrom: from, body: [] } });
+  await using screen = await render(<Detail item={item} />);
+  await expect.element(screen.getByRole("heading", { name: "On merge ?" })).toBeVisible();
+  await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+});
+
+it("reads the run of an approval only once it is given", async () => {
   using _run = runOf(null);
-  const ended = { outcome: "approved", doneAt: "2026-12-23T11:00:00.000Z" } as const;
-  await using screen = await render(<Row item={approval({ bot: { id: "kiki" } })} />);
-  await screen.rerender(
-    <Row item={approval({ bot: { id: "kiki" }, question: "Un\nDeux ?", ...ended })} />,
+  await using screen = await render(
+    <Detail item={approval({ bot: { id: "kiki" }, question: "Un\nDeux ?" })} />,
   );
-  await expect.element(screen.getByText("Un", { exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "Un", exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("blockquote")).toHaveTextContent("Deux ?");
   expect(store.reads).toBe(0);
 });
 

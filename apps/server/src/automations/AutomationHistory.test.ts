@@ -373,6 +373,37 @@ const paused = (runId: string, pauses: number) =>
     workflows.waitFor(runId, (run) => run.status === "paused" && run.pauses === pauses),
   );
 
+it.effect("a run of a version that cannot be read is a line, and hides no other", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+      yield* sql`
+        INSERT INTO automation_versions (automation_id, version, graph_json, published_at)
+        VALUES (${id}, 7, '{"steps":["x"]}', '2026-12-23T08:00:00.000Z')
+      `;
+      yield* sql`
+        INSERT INTO workflow_runs (
+          run_id, workflow, version, engine_tag, idempotency_key, title, status,
+          started_at, updated_at, ended_at
+        ) VALUES (
+          'older', ${Automations.workflowName(id)}, 7, 'tag', 'older', 'older', 'succeeded',
+          '2026-12-23T08:30:00.000Z', '2026-12-23T08:31:00.000Z', '2026-12-23T08:31:00.000Z'
+        )
+      `;
+      const { entries } = yield* pageOf(id);
+      assert.lengthOf(entries, 2);
+      assert.deepInclude(entries[0], { kind: "run", runId });
+      assert.deepInclude(entries[1], { kind: "run", runId: "older", status: "succeeded", did: [] });
+    }),
+  );
+});
+
 it.effect("a disconnected account stops the tries and tells the owner at once", () => {
   const tracker = tracked();
   tracker.comments.failure = down("disconnected");
@@ -1949,6 +1980,39 @@ it.effect("a comment left empty is not told as written", () => {
       assert.strictEqual(tracker.comments.tried, 0);
       const [line] = (yield* pageOf(id)).entries;
       assert.deepInclude(line, { kind: "run", runId, did: [] });
+    }),
+  );
+});
+
+it.effect("a secret that two parts of a question make together is withheld", () => {
+  const tracker = tracked();
+  const [start, end] = [SECRET.slice(0, 12), SECRET.slice(12)];
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+      steps: [
+        {
+          id: "ok",
+          title: "",
+          type: "approval",
+          question: [{ text: `Send ${start}` }, ...fromTrigger("title")],
+        },
+      ],
+      links: [{ from: "trigger", to: "ok" }],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      yield* openedIssue(tracker, end);
+      yield* workflows.watch.pipe(
+        Stream.filter((list) => list.questions.length > 0),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      const asked = (yield* inboxNow).flatMap((item) =>
+        item.kind === "approval" ? [item.asked] : [],
+      );
+      assert.deepStrictEqual(asked, [{ title: `Send ${WITHHELD}`, titleFrom: "issue", body: [] }]);
     }),
   );
 });

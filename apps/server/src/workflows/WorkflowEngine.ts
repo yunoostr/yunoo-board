@@ -848,7 +848,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     const row = yield* requireRun(runId);
     const engine = byTag.get(row.engine_tag);
     if (engine === undefined) {
-      return yield* new WorkflowNotRegisteredError({ workflow: row.engine_tag });
+      return yield* new WorkflowNotRegisteredError({ workflow: row.engine_tag, ofRun: true });
     }
     if (row.ended_at !== null) return false;
     resuming.add(runId);
@@ -915,6 +915,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         return yield* new WorkflowNotRegisteredError({
           workflow: row.workflow,
           version: Number(row.version),
+          ofRun: true,
         });
       }
       const failure =

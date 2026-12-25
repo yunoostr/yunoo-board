@@ -9,8 +9,8 @@ import {
   type AutomationInboxChange,
   type AutomationInboxIssue,
   type AutomationInboxItem,
+  type AutomationQuestionPart,
   EnvironmentId,
-  type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { plural, part as gtPart, useGT, useLocale } from "gt-react";
@@ -31,8 +31,8 @@ import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
-import { questionParts, stepTexts } from "./approvalQuestion";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
+import { askedIn, questionBlocks } from "./questionBlocks";
 
 function AutomationIcon(props: { readonly className: string }) {
   return (
@@ -99,17 +99,13 @@ function useRequestRun({ environmentId, item }: EnvironmentAutomationItem, neede
   ).data;
 }
 
-/** Whether a bot's answer may stand before the question: its run says which lines are the bot's. */
-const mayQuoteBot = (item: AutomationInboxItem) =>
-  item.kind === "approval" && item.bot !== undefined && item.question.trim().includes("\n");
-
 /** The line that names a request. */
-function useItemTitle(item: AutomationInboxItem, run: WorkflowRunDetail | null) {
+function useItemTitle(item: AutomationInboxItem) {
   const gt = useGT();
   const failure = useFailureText();
   switch (item.kind) {
     case "approval":
-      return questionParts(item.question, stepTexts(run)).title;
+      return askedIn(item).title;
     case "message":
       return item.text;
     case "failure":
@@ -119,6 +115,56 @@ function useItemTitle(item: AutomationInboxItem, run: WorkflowRunDetail | null) 
         ? gt`It is on, but its last run stopped: a step failed.`
         : gt`It is on, but its last run stopped: the step “${{ step: item.stepTitle }}” failed.`;
   }
+}
+
+/** Says who wrote what the owner did not, a title or a part of a question. */
+function useOriginText() {
+  const gt = useGT();
+  return (from: string, title: boolean) => {
+    switch (from) {
+      case "bot":
+        return title ? gt`A bot wrote this title` : gt`Written by a bot`;
+      case "issue":
+        return title ? gt`This title comes from the issue` : gt`From the issue`;
+      case "pullRequest":
+        return title ? gt`This title comes from the pull request` : gt`From the pull request`;
+      default:
+        return title
+          ? gt`This title comes from what the automation read`
+          : gt`From what the automation read`;
+    }
+  };
+}
+
+/** The rest of a question. What the owner did not write is set apart and says where it is from. */
+function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionPart> }) {
+  const originText = useOriginText();
+  return questionBlocks(props.parts).map(({ parts, from }, at) =>
+    from === undefined ? (
+      // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
+      <p key={at} className="text-sm whitespace-pre-line wrap-anywhere">
+        {/* A value whose letters run the other way does not turn the owner's words round. */}
+        {parts.map((part, index) =>
+          part.from === undefined ? (
+            part.text
+          ) : (
+            // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
+            <bdi key={index}>{part.text}</bdi>
+          ),
+        )}
+      </p>
+    ) : (
+      // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
+      <blockquote key={at} className="flex flex-col gap-1 border-s-2 ps-3 text-sm">
+        {from === "" ? null : (
+          <span className="text-xs text-muted-foreground">{originText(from, false)}</span>
+        )}
+        <bdi className="whitespace-pre-line wrap-anywhere">
+          {parts.map((part) => part.text).join("")}
+        </bdi>
+      </blockquote>
+    ),
+  );
 }
 
 type AutomationInboxFailure = Extract<AutomationInboxItem, { kind: "failure" }>;
@@ -418,8 +464,7 @@ export function AutomationInboxRow(props: {
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
   const waiting = item.kind === "approval" && item.outcome === null;
-  // Only for what waits: a long list of ended ones would read as many runs.
-  const title = useItemTitle(item, useRequestRun(props.entry, waiting && mayQuoteBot(item)));
+  const title = useItemTitle(item);
   const asker = useRequestBot(props.entry);
   const excerpt = props.done
     ? (outcome ?? "")
@@ -498,11 +543,11 @@ export function AutomationInboxDetail(props: {
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
   const approved = item.kind === "approval" && item.outcome === "approved";
-  const run = useRequestRun(props.entry, mayQuoteBot(item) || approved);
-  const title = useItemTitle(item, run);
+  const run = useRequestRun(props.entry, approved);
+  const title = useItemTitle(item);
+  const originText = useOriginText();
+  const asked = item.kind === "approval" ? askedIn(item) : null;
   const asker = useRequestBot(props.entry);
-  const explanation =
-    item.kind === "approval" ? questionParts(item.question, stepTexts(run)).explanation : "";
   // A run that ended well did every step it was sure to do; one still going, stopped or gone from
   // the server does not say so.
   const made = approved && run?.run.status === "completed";
@@ -545,13 +590,13 @@ export function AutomationInboxDetail(props: {
               <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
             ) : null}
           </p>
-          <h2 className="text-lg font-semibold wrap-anywhere">{title}</h2>
-          {/* Set apart from what Yunoo says below: a bot, or a stranger it read, may have written it. */}
-          {explanation === "" ? null : (
-            <blockquote className="border-s-2 ps-3 text-sm whitespace-pre-line wrap-anywhere">
-              {explanation}
-            </blockquote>
-          )}
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg font-semibold wrap-anywhere">{title}</h2>
+            {asked?.titleFrom === undefined ? null : (
+              <p className="text-xs text-muted-foreground">{originText(asked.titleFrom, true)}</p>
+            )}
+          </div>
+          <QuestionBody parts={asked?.body ?? []} />
           {/* Two requests of one automation say which issue or pull request each is about. */}
           {item.kind === "failure" || item.about === undefined ? null : (
             <a

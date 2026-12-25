@@ -86,6 +86,8 @@ const setup = Effect.fnUntraced(function* (
     at: "open",
     answers: [],
   };
+  /** What does not run now though it should. */
+  const health = { stopped: false, aside: new Map<string, "unreadable" | "broken">() };
   const tracker = fakeTracker();
   const settings = ServerSettings.layerTest({ automationsEnabled: options.on ?? true });
   const layer = AutomationRuns.layerTest.pipe(
@@ -158,6 +160,7 @@ const setup = Effect.fnUntraced(function* (
     ),
     Layer.provide(
       Layer.mock(WorkflowDefinitions)({
+        health: Effect.succeed(health),
         read: Effect.succeed({
           directory: "",
           single: false,
@@ -173,7 +176,7 @@ const setup = Effect.fnUntraced(function* (
     Layer.provide(Layer.merge(SecureRandom.layerWebCrypto, Digest.layerWebCrypto)),
     Layer.provideMerge(Layer.succeedContext(database)),
   );
-  return { started, cancelled, failing, asked, gate, tracker, layer };
+  return { health, started, cancelled, failing, asked, gate, tracker, layer };
 });
 
 const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(iso)));
@@ -2083,12 +2086,16 @@ describe("an issue that changes", () => {
         }
         yield* sweepFor("2026-12-23T09:02:00.000Z", 90);
         assert.lengthOf(started, 0);
-        const told = yield* sql<{ readonly reason: string; readonly count: number }>`
-          SELECT reason, count FROM automation_events
+        const told = yield* sql<{
+          readonly reason: string;
+          readonly code: string;
+          readonly count: number;
+        }>`
+          SELECT reason, json_extract(about_json, '$.code') AS code, count FROM automation_events
         `;
         assert.deepStrictEqual(
-          told.map((row) => [row.reason.includes("cannot run for now"), row.count]),
-          [[true, 1]],
+          told.map((row) => [row.reason.includes("cannot run for now"), row.code, row.count]),
+          [[true, "stillFailing", 1]],
         );
         failing.unregistered = false;
         yield* sweepFor("2026-12-23T10:33:00.000Z", 1);
@@ -4206,5 +4213,307 @@ describe("a watch from before each source had its own mark", () => {
         );
       }).pipe(Effect.provide(layer));
     }),
+  );
+});
+
+describe("the list of automations", () => {
+  it.effect("says what cannot start and how to mend it, and that all is stopped", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const cure = Effect.map(runs.list, ({ automations: [first] }) => first?.cannotStart);
+        const tag = `${Automations.workflowName(id)}@1`;
+        assert.isUndefined(yield* cure);
+        assert.notProperty(yield* runs.list, "stopped");
+        harness.health.aside.set(tag, "broken");
+        assert.strictEqual(yield* cure, "change");
+        harness.health.aside.set(tag, "unreadable");
+        assert.strictEqual(yield* cure, "publish");
+        yield* sql`UPDATE automations SET draft_json = '{}'`;
+        assert.strictEqual(yield* cure, "unreadable");
+        // An older version set aside, whose runs wait, keeps the newest from nothing.
+        harness.health.aside.clear();
+        harness.health.aside.set(`${Automations.workflowName(id)}@0`, "broken");
+        assert.isUndefined(yield* cure);
+
+        harness.health.stopped = true;
+        assert.isTrue((yield* runs.list).stopped);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("asks to change a draft that publishing would refuse, not to publish it", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const id = yield* automationWith(opened("project-1"));
+        yield* unreadable(id, "{}");
+        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "unreadable");
+        const cure = Effect.map(runs.list, ({ automations: [first] }) => first?.cannotStart);
+        assert.strictEqual(yield* cure, "publish");
+        const { draft } = yield* automations.find({ id });
+        yield* automations.updateDraft({
+          id,
+          graph: {
+            ...draft.graph,
+            steps: [{ id: "tell", title: "", type: "notify", message: [] }],
+          },
+          revision: draft.revision,
+        });
+        assert.strictEqual(yield* cure, "change");
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+});
+
+/** Makes the versions of `id` what a server cannot read. The next one to start reads them anew. */
+const unreadable = (id: AutomationId, graph: string) =>
+  Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`UPDATE automation_versions SET graph_json = ${graph} WHERE automation_id = ${id}`,
+  );
+
+describe("a version that cannot be read", () => {
+  const notes = Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql<{ readonly code: string; readonly item: string | null }>`
+      SELECT json_extract(about_json, '$.code') AS "code",
+        json_extract(about_json, '$.item.name') AS "item"
+      FROM automation_events ORDER BY event_id
+    `,
+  );
+  const stillWatches = JSON.stringify({ trigger: opened("project-1"), steps: ["x"] });
+
+  it.effect.each([
+    ["what it watches is read", stillWatches, "project-1", ["1", "2", "4"]],
+    ["the draft watches another project", stillWatches, "project-2", ["4"]],
+    ["nothing of it is read", "{}", "project-1", ["4"]],
+  ] as const)("published over, loses no start without a word: %s", ([, graph, project, keys]) =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      const issue = (key: string, createdAt: string, on: string) =>
+        harness.tracker.issues.push(issueOf({ key, createdAt, project: on }));
+      const id = yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        harness.failing.unregistered = true;
+        issue("1", "2026-12-23T09:02:00.000Z", "project-1");
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 3);
+        yield* unreadable(id, graph);
+        return id;
+      }).pipe(Effect.provide(harness.layer));
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        issue("2", "2026-12-23T09:10:00.000Z", "project-1");
+        yield* sweepFor("2026-12-23T09:11:00.000Z", 3);
+        harness.failing.unregistered = false;
+        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "unreadable");
+        const { draft } = yield* automations.find({ id });
+        const saved = yield* automations.updateDraft({
+          id,
+          graph: { ...draft.graph, trigger: opened(project) },
+          revision: draft.revision,
+        });
+        const isLost = keys.length === 1;
+        const [line] = (yield* runs.list).automations;
+        assert.deepInclude(line, { cannotStart: "publish" });
+        assert.strictEqual(line?.publishGivesUp, isLost ? true : undefined);
+        yield* runs.publish({ id, baseVersion: 1, revision: saved.draft.revision }, true);
+        yield* sweepFor("2026-12-23T09:15:00.000Z", 3);
+        issue("4", "2026-12-23T09:20:00.000Z", project);
+        yield* sweepFor("2026-12-23T09:21:00.000Z", 3);
+        assert.deepStrictEqual(startedOn(harness.started), keys.map(Number));
+        assert.deepStrictEqual(
+          yield* notes,
+          isLost
+            ? [
+                { code: "givenUpByPublishing", item: "VEL-1" },
+                { code: "notReadMeanwhile", item: null },
+              ]
+            : [],
+        );
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("published over, keeps the place of each source, one of them down", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      const { started, tracker } = harness;
+      const open = (number: number, repository: string, createdAt: string) =>
+        tracker.pullRequests.push(pullRequestOf({ number, repository, createdAt }));
+      const trigger = { type: "pullRequestOpened", project: "project-1" } as const;
+      const places = Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`SELECT * FROM automation_watch_sources ORDER BY source`,
+      );
+      tracker.repositories.push("acme/api");
+      const { id, kept } = yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(trigger);
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.muted.add("acme/api");
+        open(1, "acme/web", "2026-12-23T09:02:00.000Z");
+        open(2, "acme/api", "2026-12-23T09:03:00.000Z");
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 2);
+        yield* unreadable(id, JSON.stringify({ trigger, steps: ["x"] }));
+        return { id, kept: yield* places };
+      }).pipe(Effect.provide(harness.layer));
+      assert.lengthOf(kept, 2);
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        open(3, "acme/web", "2026-12-23T09:10:00.000Z");
+        yield* sweepFor("2026-12-23T09:11:00.000Z", 2);
+        yield* runs.publish({ id, baseVersion: 1, revision: 0 }, true);
+        assert.deepStrictEqual(yield* places, kept);
+        yield* sweepFor("2026-12-23T09:20:00.000Z", 2);
+        tracker.muted.clear();
+        yield* sweepFor("2026-12-23T09:40:00.000Z", 5);
+        assert.deepStrictEqual(
+          started.map(({ key }) => /acme\/(.+)$/.exec(key)?.[1]),
+          ["web/pull/1", "web/pull/3", "api/pull/2"],
+        );
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("paused by a person, says nothing is given up", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup();
+      const id = yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        yield* (yield* AutomationRuns.AutomationRuns).setEnabled({ id, enabled: false });
+        yield* unreadable(id, "{}");
+        return id;
+      }).pipe(Effect.provide(harness.layer));
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        harness.health.aside.set(`${Automations.workflowName(id)}@1`, "unreadable");
+        assert.notProperty((yield* runs.list).automations[0], "publishGivesUp");
+        yield* runs.publish({ id, baseVersion: 1, revision: 0 }, true);
+        assert.deepStrictEqual(yield* notes, []);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect.each(["no JSON", "{}", '{"steps":["x"]}', '{"steps":"abc"}'])(
+    "that ran within the hour stops no other with a bot: %s",
+    (graph) =>
+      Effect.gen(function* () {
+        const harness = yield* setup({ recordRuns: true });
+        const issuesAt = yield* Effect.gen(function* () {
+          const { id, issuesAt } = yield* pausedBot(harness.tracker);
+          const automations = yield* Automations.Automations;
+          const other = yield* automations.create({
+            name: "Relecture",
+            graph: (yield* automations.find({ id })).draft.graph,
+          });
+          yield* automations.publish({ id: other.id, baseVersion: null, revision: 0 });
+          yield* automations.setEnabled({ id: other.id, enabled: true });
+          yield* unreadable(id, graph);
+          return issuesAt;
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+          issuesAt("2026-12-23T09:05:00.000Z", 1, 1);
+          yield* sweepFor("2026-12-23T09:06:00.000Z", 1);
+          assert.deepStrictEqual(startedOn(harness.started), [1]);
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
+  it.effect.each(["no JSON", "{}", '{"steps":["x"]}', '{"steps":"abc"}'])(
+    "still counts among the sixty bot starts an hour of this machine: %s",
+    (graph) =>
+      Effect.gen(function* () {
+        const harness = yield* setup({ recordRuns: true });
+        const { id, issuesAt } = yield* Effect.gen(function* () {
+          const paused = yield* pausedBot(harness.tracker);
+          const automations = yield* Automations.Automations;
+          const sql = yield* SqlClient.SqlClient;
+          const loop = yield* automations.find({ id: paused.id });
+          const other = yield* automations.create({ name: "Relecture", graph: loop.draft.graph });
+          yield* automations.publish({ id: other.id, baseVersion: null, revision: 0 });
+          yield* automations.setEnabled({ id: other.id, enabled: true });
+          // Twenty already, and thirty-nine more: one short of what the machine takes.
+          yield* sql`
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 39)
+            INSERT INTO workflow_runs (
+              run_id, workflow, version, engine_tag, idempotency_key, title, status,
+              started_at, updated_at, ended_at
+            )
+            SELECT 'more-' || i, ${Automations.workflowName(paused.id)}, 1, 'tag', 'more-' || i,
+              'loop', 'succeeded', '2026-12-23T09:00:30.000Z', '2026-12-23T09:00:30.000Z',
+              '2026-12-23T09:00:30.000Z'
+            FROM n
+          `;
+          yield* unreadable(paused.id, graph);
+          return { id: other.id, issuesAt: paused.issuesAt };
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+          issuesAt("2026-12-23T09:05:00.000Z", 1, 2);
+          yield* sweepFor("2026-12-23T09:06:00.000Z", 1);
+          assert.deepStrictEqual(startedOn(harness.started), [1]);
+          const { enabled } = yield* (yield* Automations.Automations).find({ id });
+          assert.isFalse(enabled);
+          assert.deepStrictEqual(
+            (yield* runs.events({ id })).events.map(({ about }) => about),
+            [
+              {
+                code: "tooManyStartsHere",
+                count: 60,
+                busiest: [
+                  { name: "Tri", count: 59 },
+                  { name: "Relecture", count: 1 },
+                ],
+              },
+            ],
+          );
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
+  it.effect.each(["no JSON", '{"trigger":{"type":5}}'])(
+    "keeps no other from telling that its service came back: %s",
+    (graph) =>
+      Effect.gen(function* () {
+        const harness = yield* setup();
+        const id = yield* Effect.gen(function* () {
+          yield* runMigrations();
+          yield* at("2026-12-23T09:00:00.000Z");
+          const id = yield* automationWith(opened("project-1"));
+          yield* automationWith(opened("project-1"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          harness.tracker.failing.reads = "The Linear account was disconnected.";
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 5);
+          yield* unreadable(id, graph);
+          return id;
+        }).pipe(Effect.provide(harness.layer));
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          harness.tracker.failing.reads = null;
+          yield* sweepFor("2026-12-23T09:20:00.000Z", 40);
+          const others = (yield* runs.list).automations.filter((each) => each.id !== id);
+          assert.deepStrictEqual(
+            others.map((each) => each.problem),
+            [undefined],
+          );
+        }).pipe(Effect.provide(harness.layer));
+      }),
   );
 });

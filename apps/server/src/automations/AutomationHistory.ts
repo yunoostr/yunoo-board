@@ -95,11 +95,6 @@ const TouchedRow = Schema.Struct({
   steps: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 const decodeTouched = Schema.decodeUnknownEffect(Schema.Array(TouchedRow));
-const VersionRow = Schema.Struct({
-  version: Schema.Number,
-  graph: Schema.fromJsonString(AutomationGraph),
-});
-const decodeVersions = Schema.decodeUnknownEffect(Schema.Array(VersionRow));
 const RunSourceRow = Schema.Struct({
   version: Schema.Number,
   graph: Schema.fromJsonString(AutomationGraph),
@@ -169,18 +164,19 @@ const make = Effect.gen(function* () {
         COALESCE(json_extract(result_json, '$.empty') = 1, 0) AS "empty",
         COALESCE(json_extract(result_json, '$.isSaidDone') = 1, 0) AS "saidDone"
       FROM workflow_steps WHERE run_id IN ${sql.in(ids)} ORDER BY started_at, rowid
-    `.pipe(Effect.flatMap(decodeSteps));
+    `.pipe(Effect.flatMap(decodeSteps), Effect.mapError(readFailed));
     const touched = yield* sql`
       SELECT run_id AS "runId", kind, address_json AS "address", title, url, steps_json AS "steps"
       FROM workflow_run_references
       WHERE run_id IN ${sql.in(ids)} AND url IS NOT NULL
         AND kind IN ${sql.in([WorkflowReferenceKind.issue, WorkflowReferenceKind.pullRequest])}
-    `.pipe(Effect.flatMap(decodeTouched));
-    const versions = yield* sql`
-      SELECT version, graph_json AS "graph" FROM automation_versions
-      WHERE automation_id = ${id} AND version IN ${sql.in([...new Set(runs.map((run) => run.version))])}
-    `.pipe(Effect.flatMap(decodeVersions));
-    const graphs = new Map(versions.map((row) => [row.version, row.graph]));
+    `.pipe(Effect.flatMap(decodeTouched), Effect.mapError(readFailed));
+    // A run of a version that cannot be read is still a line, which says less.
+    const graphs = new Map<number, AutomationGraph>();
+    for (const version of new Set(runs.map((run) => run.version))) {
+      const graph = yield* automations.version(id, version);
+      if (Option.isSome(graph)) graphs.set(version, graph.value);
+    }
 
     return yield* Effect.forEach(runs, (run) =>
       Effect.gen(function* () {
@@ -331,7 +327,7 @@ const make = Effect.gen(function* () {
       (yield* toldRuns(
         input.id,
         shown.flatMap(({ run }) => (run === undefined ? [] : [run])),
-      ).pipe(Effect.mapError(readFailed))).map((run) => [run.runId, run]),
+      )).map((run) => [run.runId, run]),
     );
     const last = shown.at(-1);
     const [kept] = yield* sql<{ readonly calls: number; readonly others: number }>`

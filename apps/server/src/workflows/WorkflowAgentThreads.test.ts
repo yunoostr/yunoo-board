@@ -20,6 +20,7 @@ import {
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -36,6 +37,7 @@ import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { filesShown } from "./shellFilesShown.ts";
 import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { WorkflowForge, unavailable as unavailableForge } from "./WorkflowForge.ts";
@@ -308,6 +310,33 @@ it.each([
   "false || cat /bots/hugo/skills/research/SKILL.md",
   "true && cat /bots/hugo/skills/research/SKILL.md # the rules",
   "false && ls || cat /bots/hugo/skills/research/SKILL.md",
+  "( cd /bots/hugo/skills/research && cat SKILL.md )",
+  "(cat /bots/hugo/skills/research/SKILL.md) | head -n 40",
+  "(cd /tmp && ls); cat ../bots/hugo/skills/research/SKILL.md",
+  "pushd /bots/hugo/skills && cat research/SKILL.md",
+  "pushd /tmp && ls && popd && cat ../bots/hugo/skills/research/SKILL.md",
+  "LC_ALL=C cat /bots/hugo/skills/research/SKILL.md",
+  "env LC_ALL=C cat /bots/hugo/skills/research/SKILL.md",
+  "if [ -f notes.md ]; then cat /bots/hugo/skills/research/SKILL.md; fi",
+  "if false; then ls; else cat /bots/hugo/skills/research/SKILL.md; fi",
+  'for f in notes.md /bots/hugo/skills/research/SKILL.md; do cat "$f"; done',
+  "for s in research other; do\n  sed -n 1,80p /bots/hugo/skills/${s}/SKILL.md\ndone",
+  'dir=/bots/hugo/skills/research; cat "$dir/SKILL.md"',
+  'dir=/bots/hugo/skills/research && cd "$dir" && cat SKILL.md',
+  "dir=$(dirname $(which hugo)); cat $dir/skills/research/SKILL.md",
+  "case $1 in a) cat /bots/hugo/skills/research/SKILL.md;; esac",
+  "{ echo rules; cat /bots/hugo/skills/research/SKILL.md; } | head -n 40",
+  "awk 'NR<=80' /bots/hugo/skills/research/SKILL.md",
+  "awk -F: '{print $1} END {print NR}' /bots/hugo/skills/research/SKILL.md",
+  "rtk cat /bots/hugo/skills/research/SKILL.md",
+  "rtk read /bots/hugo/skills/research/SKILL.md",
+  "cat /bots/hugo/skills/research/SKILL.md | tee /tmp/copy",
+  "cat > notes <<'EOF'\nit's (here\nEOF\ncat /bots/hugo/skills/research/SKILL.md",
+  "cat <<A <<-B\na\nA\nb\n\tB\ncat /bots/hugo/skills/research/SKILL.md",
+  "wc -l <<< text\ncat /bots/hugo/skills/research/SKILL.md",
+  "echo $((1 << 2))\ncat /bots/hugo/skills/research/SKILL.md",
+  "ls &&\n  cat /bots/hugo/skills/research/SKILL.md |\n  head -n 40",
+  "ls && \\\n  cat /bots/hugo/skills/research/SKILL.md",
 ])("counts a skill read by %s", (command) => {
   assert.deepStrictEqual(read(command), { research: 1 });
 });
@@ -328,13 +357,73 @@ it.each([
   "false && cat /bots/hugo/skills/research/SKILL.md",
   "false && cat /bots/hugo/skills/research/SKILL.md | head -n 40",
   "true || cat /bots/hugo/skills/research/SKILL.md",
+  "(cat /bots/hugo/skills/research/SKILL.md) | wc -l",
+  "( cat /bots/hugo/skills/research/SKILL.md ) > /tmp/copy",
+  "false && ( cat /bots/hugo/skills/research/SKILL.md )",
+  "false &&\n cat /bots/hugo/skills/research/SKILL.md",
+  "(cd /bots/hugo/skills/research); cat SKILL.md",
+  "pushd /bots/hugo/skills/research && popd && cat SKILL.md",
+  "{ cat /bots/hugo/skills/research/SKILL.md; } > /tmp/copy",
+  "for f in /bots/hugo/skills/research/SKILL.md; do echo $f; done",
+  "for f in /bots/hugo/skills/research/SKILL.md; do cat $f; done | wc -l",
+  "if false; then cat /bots/hugo/skills/research/SKILL.md; fi",
+  "file=/bots/hugo/skills/research/SKILL.md; echo $file",
+  "FILE=/bots/hugo/skills/research/SKILL.md cat notes.md",
+  "text=$(cat /bots/hugo/skills/research/SKILL.md)",
+  "echo $(cat $(ls) /bots/hugo/skills/research/SKILL.md)",
+  "wc -l <(cat /bots/hugo/skills/research/SKILL.md)",
+  "files=(cat /bots/hugo/skills/research/SKILL.md)",
+  "echo \\(cat /bots/hugo/skills/research/SKILL.md\\)",
+  "awk -i inplace 1 /bots/hugo/skills/research/SKILL.md",
+  "awk 'END {print NR}' /bots/hugo/skills/research/SKILL.md",
+  "awk '{n++} END {print n}' /bots/hugo/skills/research/SKILL.md",
+  "awk -v f=/bots/hugo/skills/research/SKILL.md 1 notes.md",
+  "rtk ls /bots/hugo/skills/research/SKILL.md",
+  "read /bots/hugo/skills/research/SKILL.md",
+  "cat /tmp/new | tee /bots/hugo/skills/research/SKILL.md",
+  "cat /bots/hugo/skills/research/SKILL.md | tee /tmp/copy | wc -l",
+  "cat /bots/hugo/skills/research/SKILL.md | tee /tmp/copy > /dev/null",
+  "cat > notes <<EOF\ncat /bots/hugo/skills/research/SKILL.md\nEOF\nls",
 ])("counts no skill for %s", (command) => {
   assert.deepStrictEqual(read(command), {});
 });
 
 it("reads a command of any length", () => {
   const file = "/bots/hugo/skills/research/SKILL.md";
-  assert.deepStrictEqual(read(`cat ${file}${" | cat".repeat(50_000)}`), { research: 1 });
+  const many = 50_000;
+  for (const command of [
+    `cat ${file}${" | cat".repeat(many)}`,
+    `${"(".repeat(many)}cat ${file}${")".repeat(many)}`,
+    `${"( ".repeat(many)}cat ${file}`,
+    `${"echo $(".repeat(many)}${")".repeat(many)}; cat ${file}`,
+    `${"cat <<A\nb\nA\n".repeat(many)}cat ${file}`,
+    `${"cd a; ".repeat(many)}cat ${file}`,
+    `cd /${"x".repeat(4000)}; ${"pushd ../a; ".repeat(many)}cat ${file}`,
+    `cd /${"x".repeat(4000)}; ${"(cd ../a; ".repeat(many)}cat ${file}`,
+    `${"a=$a$a; a=b$a$a; ".repeat(many)}cat ${file}`,
+    `for f in ${"a ".repeat(many)}; do ${"cat $f; ".repeat(many)}done; cat ${file}`,
+  ]) {
+    assert.deepStrictEqual(read(command), { research: 1 }, command.slice(0, 40));
+  }
+  // The text it unfolds to is bounded, however short the command is.
+  const long = "x".repeat(4000);
+  for (const command of [
+    `v=${long}; for f in ${"a ".repeat(50)}; do cat ${"$v".repeat(700)}/SKILL.md; done`,
+    `v=${long}; ${"cat $v/SKILL.md; ".repeat(2000)}`,
+    `cd /${long}; cat ${"SKILL.md ".repeat(20_000)}`,
+  ]) {
+    const files = filesShown(command, "/shop", "SKILL.md");
+    const unfolded = files.reduce((sum, path) => sum + path.length, 0);
+    assert.isAtMost(unfolded, 5_000_000, command.slice(-40));
+    assert.deepStrictEqual(read(`cat ${file}; ${command}`), { research: 1 }, command.slice(-40));
+  }
+});
+
+it("counts each skill a loop reads", () => {
+  assert.deepStrictEqual(
+    read("for s in research release; do cat /bots/hugo/skills/$s/SKILL.md; done"),
+    { research: 1, release: 1 },
+  );
 });
 
 it("counts the version the thread was given, and no other of that name", () => {
@@ -653,23 +742,42 @@ it.layer(NodeServices.layer)("the skills a bot's thread used", (it) => {
           "no turn was noted",
           "the server restarted",
           "a turn had no plan",
+          "a turn's plan failed",
           "it was forgotten",
+          "it was forgotten while a turn was planned",
         ] as const
       ).map((what) => ({ driver, what })),
     ),
   )("goes by the skill's name on $driver when $what", ({ driver, what }) =>
     Effect.gen(function* () {
       if ((yield* HostProcess.Platform) === "win32") return;
-      const { path, worktree, write, thread, layer, makeHugo } = yield* makeShop;
+      const { fs, path, worktree, write, thread, layer, makeHugo } = yield* makeShop;
       if (what === "the server restarted") yield* TestClock.adjust("1 minute");
       yield* Effect.gen(function* () {
         const { bots, own, turn, usesAfter } = yield* makeHugo;
         const file = yield* write(own);
         yield* write(path.join(worktree, inProject));
+        if (what === "it was forgotten while a turn was planned") {
+          const planned = yield* Effect.forkChild(turn(driver, worktree), {
+            startImmediately: true,
+          });
+          yield* bots.forgetSkillsGiven(thread.id);
+          yield* Fiber.join(planned);
+          assert.isUndefined(yield* bots.skillsGiven(thread));
+          return;
+        }
         // Every turn known here was given the project's version, not the one it read.
         if (what !== "no turn was noted") yield* turn(driver, worktree);
         if (what === "a turn had no plan") {
           yield* bots.noteUnplanned(thread.id);
+          yield* turn(driver, worktree);
+        }
+        if (what === "a turn's plan failed") {
+          const sheet = path.join(path.dirname(own), "bot.json");
+          const kept = yield* fs.readFileString(sheet);
+          yield* fs.writeFileString(sheet, "{");
+          yield* Effect.flip(turn(driver, worktree));
+          yield* fs.writeFileString(sheet, kept);
           yield* turn(driver, worktree);
         }
         if (what === "it was forgotten") yield* bots.forgetSkillsGiven(thread.id);

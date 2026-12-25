@@ -2544,6 +2544,62 @@ it.each(["start", "drop"] as const)(
   },
 );
 
+it("offers to publish again one that cannot start, and says so once it can", async () => {
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, cannotStart: "publish" }] };
+  await using screen = await render(editor());
+  const said = screen.getByText(
+    "This automation cannot start. Publish it again to put it back to work.",
+  );
+  await expect.element(said).toBeVisible();
+  const before = automation().publishedVersion ?? 0;
+  server.list = { automations: [summary] };
+  await userEvent.click(screen.getByRole("button", { name: "Publish", exact: true }));
+  await vi.waitFor(() => expect(automation().publishedVersion).toBe(before + 1));
+  await expect.element(said).not.toBeInTheDocument();
+});
+
+it("promises no start to one that is paused, and says what publishing gives up", async () => {
+  freshServer();
+  published(onIssue([]));
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = {
+    automations: [{ ...summary, cannotStart: "publish", publishGivesUp: true }],
+  };
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByText(
+        "This automation cannot start. Publish it again before you turn it on. What came in meanwhile will start nothing.",
+      ),
+    )
+    .toBeVisible();
+});
+
+it("asks to change one that would break again, and says when all are stopped", async () => {
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, cannotStart: "change" }], stopped: true };
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByText(
+        "This automation cannot start. Change its steps, then publish it to put it back to work.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("Automations are stopped for now. Yunoo tries again by itself."))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Publish", exact: true }))
+    .not.toBeInTheDocument();
+});
+
 it("shows the history in place of a step's settings, and a step in place of the history", async () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(1280, 800);
