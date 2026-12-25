@@ -1909,6 +1909,24 @@ it.each([
   expect(host.asked[0]?.split("\n").slice(2)).toEqual(said);
 });
 
+it("says once, in the confirmation, the state a run for real moves an issue to", async () => {
+  freshServer();
+  published(onIssue([close]));
+  server.trial = {
+    ...twoIssues,
+    steps: [
+      { step: "trigger", outcome: "read", text: "Paid twice" },
+      { step: "close", outcome: "held", text: "Done" },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").slice(2)).toEqual(["• Moves VEL-52 to Done"]);
+});
+
 const botRan = (status: "running" | "completed"): WorkflowRunDetail => {
   const ran = ranOn(status === "running" ? null : "2026-12-24T11:58:12.000Z");
   const [first] = ran.steps;

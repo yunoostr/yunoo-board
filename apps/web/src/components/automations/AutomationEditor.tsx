@@ -656,7 +656,9 @@ function Editor(props: {
       // The action on its item, then what it writes: "Comments on YB-498: …".
       const on = tried.on?.name ?? (onTrigger(step) ? trial.on : null);
       const action = stepAction(step, on) ?? name;
-      const said = (tried.text ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+      // A move already names its state.
+      const moves = step.type === "issue" && step.action === "setState";
+      const said = (moves ? "" : (tried.text ?? "")).replace(/\s+/g, " ").trim().slice(0, 120);
       return [`• ${said === "" ? action : gt`${{ action }}: ${{ text: said }}`}`];
     });
     // One that writes on another item than the one that starts it: each line says where.
@@ -1017,13 +1019,15 @@ function Editor(props: {
             <>
               <span
                 role="status"
-                className="sr-only min-w-0 truncate text-sm text-muted-foreground md:not-sr-only"
+                className="sr-only min-w-0 text-sm text-muted-foreground md:not-sr-only"
               >
-                {trial.items !== undefined && trial.on === null && silent.length === 0 ? (
-                  <T>No issue or pull request suits what starts it yet</T>
-                ) : (
-                  <T>Try: nothing was written in your apps</T>
-                )}
+                <span className="block truncate">
+                  {trial.items !== undefined && trial.on === null && silent.length === 0 ? (
+                    <T>No issue or pull request suits what starts it yet</T>
+                  ) : (
+                    <T>Try: nothing was written in your apps</T>
+                  )}
+                </span>
               </span>
               {trial.items === undefined ? null : (
                 <TryItemPicker
