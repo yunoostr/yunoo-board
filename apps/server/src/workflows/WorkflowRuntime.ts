@@ -92,6 +92,15 @@ export class WorkflowDefinitionsLoadError extends Schema.TaggedError<WorkflowDef
   }
 }
 
+/** What does not run now though it should. */
+export interface WorkflowHealth {
+  /** No engine could start: nothing runs, and it is tried again. */
+  readonly stopped: boolean;
+  /** The versions beside the files that no engine can take, by engine tag. */
+  readonly aside: ReadonlyMap<string, "unreadable" | "broken">;
+}
+const HEALTHY: WorkflowHealth = { stopped: false, aside: new Map() };
+
 /** The definition files of this server, for a person to read and change. */
 export class WorkflowDefinitions extends Context.Service<
   WorkflowDefinitions,
@@ -105,6 +114,8 @@ export class WorkflowDefinitions extends Context.Service<
     readonly save: (name: string, source: string) => Effect.Effect<WorkflowDefinitionChangeResult>;
     /** Take a file away, unless runs still need what it defines. */
     readonly remove: (name: string) => Effect.Effect<WorkflowDefinitionChangeResult>;
+    /** Never waits for an engine that is starting: nothing is known to be wrong yet. */
+    readonly health: Effect.Effect<WorkflowHealth>;
   }
 >()("yunoo/workflows/WorkflowRuntime/WorkflowDefinitions") {}
 
@@ -360,6 +371,8 @@ const definitionProblems = (
 /** A version that could not be made into a definition, and why. */
 export interface UnsoundDefinition extends UnmadeVersion {
   readonly problem: string;
+  /** What it is made from cannot be read, whatever this server would make of it. */
+  readonly unreadable?: boolean;
 }
 
 const STOPPED = "Workflows are stopped for now. Yunoo tries to start them again by itself.";
@@ -499,6 +512,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   let unstarted = false;
   /** Set while an engine did not start: the tries since the last change, and when the next is. */
   let failing: { readonly tries: number; readonly at: number; readonly down: boolean } | undefined;
+  /** Nothing runs since an engine did not start; kept while the next try is under way. */
+  let down = false;
   /** What the last engine that did not start was asked to run. */
   let failedWith: string | undefined;
   /** Why the last engine did not start, when no file's change is what waits for it. */
@@ -585,6 +600,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       notStarted = null;
       if (definitions.length === 0 && !imported && !(yield* kept)) {
         lastRan = [];
+        down = false;
         yield* Deferred.succeed(next, Workflows.disabled);
         return null;
       }
@@ -592,6 +608,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       if (Exit.isSuccess(built)) {
         running = definitions;
         lastRan = definitions;
+        down = false;
         yield* Deferred.succeed(next, Context.get(built.value, Workflows.Workflows));
         if (definitions.length > 0) {
           yield* Effect.logInfo("Workflows registered", {
@@ -615,6 +632,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         // Nobody may be left waiting on an engine that never came up.
         yield* Deferred.succeed(next, stopped);
       }
+      // An engine with nothing to run starts when no other does: it runs none of what is asked.
+      down = running.length === 0;
       const wait = Math.min(
         Duration.toMillis(BOOT_RETRY) * 2 ** tries,
         Duration.toMillis(BOOT_RETRY_AT_MOST),
@@ -622,8 +641,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       failing = {
         tries: tries + 1,
         at: (yield* Clock.currentTimeMillis) + wait,
-        // An engine with nothing to run starts when no other does: it runs none of what is asked.
-        down: running.length === 0,
+        down,
       };
       failedWith = asked(definitions);
       return `The workflow engine did not start: ${text(Cause.squash(built.cause))}`;
@@ -640,7 +658,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   /** They could not be read since. */
   let unread = false;
   /** The versions among them that no engine can take, by tag: their runs wait. */
-  let aside: ReadonlySet<string> = new Set();
+  let aside: WorkflowHealth["aside"] = new Map();
   /**
    * The definitions an engine can take. One that breaks would keep every engine from starting: its
    * version as last read runs on, as a version never changes, or its runs wait.
@@ -649,7 +667,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     read: ReadonlyArray<WorkflowDefinition | UnsoundDefinition>,
   ) {
     const wasAside = aside;
-    const nowAside = new Set<string>();
+    const nowAside = new Map<string, "unreadable" | "broken">();
     const sound: Array<WorkflowDefinition> = [];
     for (const each of read) {
       const tag = engineTag(each);
@@ -661,7 +679,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       const known = others.find((other) => engineTag(other) === tag && !other.parked);
       sound.push(known ?? parked(each));
       if (known !== undefined) continue;
-      nowAside.add(tag);
+      nowAside.set(tag, "unreadable" in each && each.unreadable ? "unreadable" : "broken");
       if (!wasAside.has(tag)) {
         yield* Effect.logWarning("A version of an automation cannot run", {
           version: tag,
@@ -1230,6 +1248,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         remove: Effect.fn("WorkflowDefinitions.remove")(function* (name) {
           return yield* lock.withPermits(1)(remove(name));
         }),
+        health: Effect.sync(() => ({ stopped: down, aside })),
       }),
     ),
   );
@@ -1271,6 +1290,7 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     remove: Effect.fn("WorkflowDefinitions.remove")(function* () {
       return yield* Effect.succeed({ changed: false, problems: [off] });
     }),
+    health: Effect.succeed(HEALTHY),
   });
   const offContext = Context.make(Workflows.Workflows, Workflows.off).pipe(
     Context.add(WorkflowDefinitions, offDefinitions),
@@ -1406,6 +1426,12 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
           remove: Effect.fn("WorkflowDefinitions.remove")(function* (name) {
             return yield* (yield* definitions).remove(name);
           }),
+          // Of the engine, which automations run on with the files off.
+          health: Effect.suspend(() =>
+            Deferred.isDoneUnsafe(ready)
+              ? Effect.flatMap(live, (context) => Context.get(context, WorkflowDefinitions).health)
+              : Effect.succeed(HEALTHY),
+          ),
         }),
       ),
     ),
@@ -1457,6 +1483,7 @@ export const layer = Layer.effectContext(
                     name: Automations.workflowName(version.id),
                     version: version.version,
                     problem: text(cause),
+                    unreadable: !("graph" in version),
                     onEnd: closesRequests(inbox),
                   }),
                 }).pipe(Effect.catch(Effect.succeed)),

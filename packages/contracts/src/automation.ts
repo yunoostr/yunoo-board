@@ -1051,6 +1051,13 @@ export const AutomationSummary = Schema.Struct({
    * read as text. Absent while all is well.
    */
   problem: Schema.optionalKey(Schema.String),
+  /**
+   * What gives the published version back its starts, while it cannot start: `publish` it again as
+   * it is, or `change` it first. `unreadable` when its draft cannot be read either. Read as text.
+   */
+  cannotStart: Schema.optionalKey(Schema.String),
+  /** Publishing it now gives up what came while it could not start. */
+  publishGivesUp: Schema.optionalKey(Schema.Boolean),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -1095,7 +1102,7 @@ export type AutomationProjectServices = typeof AutomationProjectServices.Type;
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
-  /** The graph of `publishedVersion`, which is what runs. */
+  /** The graph of `publishedVersion`, which is what runs; null too when it cannot be read. */
   published: Schema.NullOr(AutomationGraph),
   /**
    * The services of the server's projects, and of those its draft names, by kind (`linear`,
@@ -1121,6 +1128,8 @@ export const AutomationListResult = Schema.Struct({
   automations: Schema.Array(AutomationSummary),
   /** Every project's services: what a template can use before any automation does. */
   services: Schema.optionalKey(AutomationProjectServices),
+  /** No automation runs for now: the engine did not start, and is tried again by itself. */
+  stopped: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationListResult = typeof AutomationListResult.Type;
 
@@ -1581,10 +1590,72 @@ export const AutomationInboxBot = Schema.Struct({
 });
 export type AutomationInboxBot = typeof AutomationInboxBot.Type;
 
+/** A piece of an approval's question. */
+export const AutomationQuestionPart = Schema.Struct({
+  text: Schema.String,
+  /**
+   * Who wrote it when the owner did not: `bot`, `issue`, `pullRequest` or `other`. Read as text: a
+   * newer server may add one.
+   */
+  from: Schema.optionalKey(Schema.String),
+});
+export type AutomationQuestionPart = typeof AutomationQuestionPart.Type;
+
+/** What ends a line of a question, in the owner's words as in a value. */
+export const QUESTION_LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
+
+const LIST_MARKER = /^(?:[-*+•]\s+)?(?:\p{L}|\p{N}+)[.)](?=\s|$)/u;
+
+/** Whether the owner wrote words among the parts of a line: a bullet or a number says nothing. */
+export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {
+  const value = line.findIndex((part) => part.from !== undefined);
+  const start = value === -1 ? line.length : value;
+  const opening = line
+    .slice(0, start)
+    .map((part) => part.text)
+    .join("")
+    .trim()
+    .replace(LIST_MARKER, "");
+  const others = line.slice(start).flatMap((part) => (part.from === undefined ? part.text : []));
+  return [opening, ...others].some((text) => /\p{L}/u.test(text));
+};
+
+/**
+ * Whether a value holds in a line of the owner's: longer, or with lines of its own, it would hide
+ * their words or pass for them. `after` is the rest of the line.
+ */
+export const fitsInLine = (value: string, after: ReadonlyArray<AutomationQuestionPart>) => {
+  const text = value.trim();
+  return !QUESTION_LINE_BREAK.test(text) && [...text].length <= valueMost(after);
+};
+
+/** How much of a value a line shows: little before the owner's words, so they are seen too. */
+export const valueMost = (after: ReadonlyArray<AutomationQuestionPart>) =>
+  hasOwnerWords(after) ? 60 : 200;
+
+/** Who wrote what several parts say together: a bot when one did, being the least sure. */
+export const questionOrigin = (parts: ReadonlyArray<AutomationQuestionPart>) => {
+  const origins = new Set(parts.flatMap((part) => part.from ?? []));
+  const [only = "other"] = origins;
+  return origins.size < 2 ? only : origins.has("bot") ? "bot" : "other";
+};
+
+/** An approval's question with its title set apart, so no client guesses who wrote a line. */
+export const AutomationAsked = Schema.Struct({
+  title: Schema.String,
+  /** Who wrote the title, when no line has words of the owner's. */
+  titleFrom: Schema.optionalKey(Schema.String),
+  /** The rest of it; the whole question when the title shows only a part of its line. */
+  body: Schema.Array(AutomationQuestionPart),
+});
+export type AutomationAsked = typeof AutomationAsked.Type;
+
 export const AutomationInboxApproval = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("approval"),
   question: Schema.String,
+  /** `question` in parts; absent on one asked before the server kept them. */
+  asked: Schema.optionalKey(AutomationAsked),
   approveLabel: Schema.String,
   refuseLabel: Schema.String,
   /** When no answer counts as `onTimeout`; null for no limit. */
