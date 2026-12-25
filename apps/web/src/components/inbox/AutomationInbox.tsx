@@ -21,6 +21,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { formatDateTimeTimestamp } from "~/timestampFormat";
 import { useBotsOf } from "~/state/bots";
+import { useProjects } from "~/state/entities";
 import { automationInbox } from "~/state/inbox";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -100,14 +101,14 @@ const mayQuoteBot = (item: AutomationInboxItem) =>
 /** The line that names a request. */
 function useItemTitle(item: AutomationInboxItem, run: WorkflowRunDetail | null) {
   const gt = useGT();
-  const locale = useLocale();
+  const failure = useFailureText();
   switch (item.kind) {
     case "approval":
       return questionParts(item.question, stepTexts(run)).title;
     case "message":
       return item.text;
     case "failure":
-      return failureText(gt, locale, item).title;
+      return failure(item).title;
     case "runFailed":
       return item.stepTitle === ""
         ? gt`It is on, but its last run stopped: a step failed.`
@@ -118,12 +119,17 @@ function useItemTitle(item: AutomationInboxItem, run: WorkflowRunDetail | null) 
 type AutomationInboxFailure = Extract<AutomationInboxItem, { kind: "failure" }>;
 
 /** What a watch that cannot read says: a title by trouble, and who waits on it. */
-function failureText(gt: ReturnType<typeof useGT>, locale: string, item: AutomationInboxFailure) {
+function failureText(
+  gt: ReturnType<typeof useGT>,
+  locale: string,
+  item: AutomationInboxFailure,
+  projectNames: ReadonlyArray<string>,
+) {
   const service = issueTrackerPresentation(item.service).providerName;
   const list = (names: ReadonlyArray<string>) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
   const names = list(item.automations.map((name) => gt`“${{ name }}”`));
-  const projects = list(item.projects);
+  const projects = list(projectNames);
   const count = item.automations.length;
   const pullRequests = item.items === "pullRequests";
   switch (item.trouble) {
@@ -214,12 +220,22 @@ function failureText(gt: ReturnType<typeof useGT>, locale: string, item: Automat
   }
 }
 
-function FailureBody(props: { readonly item: AutomationInboxFailure }) {
+/** What a failure says, its projects by their titles: the server may only know their ids. */
+function useFailureText() {
   const gt = useGT();
   const locale = useLocale();
-  return (
-    <p className="text-sm text-muted-foreground">{failureText(gt, locale, props.item).body}</p>
-  );
+  const projects = useProjects();
+  return (item: AutomationInboxFailure) => {
+    const titles = item.projects.map(
+      (project) => projects.find((each) => each.id === project)?.title ?? project,
+    );
+    return failureText(gt, locale, item, [...new Set(titles)]);
+  };
+}
+
+function FailureBody(props: { readonly item: AutomationInboxFailure }) {
+  const failure = useFailureText();
+  return <p className="text-sm text-muted-foreground">{failure(props.item).body}</p>;
 }
 
 /** What an approval does to an issue, or did once `made`, in a few words. */
