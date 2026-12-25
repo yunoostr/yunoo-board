@@ -11,6 +11,14 @@ const masking = (text: Text) => {
   const maskedValue = <Value>(value: Value, depth = 0): Value => {
     if (typeof value === "string") return text(value) as typeof value;
     if (typeof value !== "object" || value === null || depth === DEEPEST) return value;
+    // Bytes hold no text as such, and there can be a great many.
+    if (ArrayBuffer.isView(value)) return value;
+    // An address keeps its parts where no field shows them.
+    if (value instanceof URL) {
+      const href = text(value.href);
+      if (href === value.href) return value;
+      return (URL.canParse(href) ? new URL(href) : href) as typeof value;
+    }
     if (seen.has(value)) return seen.get(value) as Value;
     // What holds itself is met again before it is done: the copy is what it finds.
     const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));

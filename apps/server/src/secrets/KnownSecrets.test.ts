@@ -1,7 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -28,6 +30,8 @@ const withSecrets = <A, E>(
     | ServerSecretStore.ServerSecretStore
     | FileSystem.FileSystem
   >,
+  /** Runs each time the folder was listed, before what it names is read. */
+  onListed: Effect.Effect<void> = Effect.void,
 ) =>
   Effect.gen(function* () {
     const files = yield* FileSystem.FileSystem;
@@ -48,6 +52,12 @@ const withSecrets = <A, E>(
       Layer.provideMerge(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
       Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
       Layer.provideMerge(LogMask.layer),
+      Layer.provide(
+        Layer.succeed(FileSystem.FileSystem, {
+          ...files,
+          readDirectory: (...asked) => Effect.tap(files.readDirectory(...asked), () => onListed),
+        }),
+      ),
     );
     return yield* Effect.andThen(runMigrations(), use(write)).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
@@ -259,4 +269,33 @@ it.effect("the logs withhold a secret as soon as they are told of it", () =>
       assert.strictEqual(logs.text("tok-second-123456"), WITHHELD);
     }),
   ),
+);
+
+it.effect("a read begun before a secret was stored does not put back the mask of before", () =>
+  Effect.gen(function* () {
+    const listed = yield* Deferred.make<void>();
+    const go = yield* Deferred.make<void>();
+    let held = false;
+    yield* withSecrets(
+      Effect.fnUntraced(function* (write) {
+        const logs = yield* LogMask.LogMask;
+        yield* write("first", "tok-first-123456");
+        held = true;
+        const slow = yield* Effect.forkChild(logs.refresh);
+        yield* Deferred.await(listed);
+        held = false;
+        yield* write("second", "tok-second-123456");
+        yield* logs.refresh;
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(slow);
+        assert.strictEqual(logs.text("tok-second-123456"), WITHHELD);
+        assert.strictEqual(yield* masked("tok-second-123456"), WITHHELD);
+      }),
+      Effect.suspend(() =>
+        held
+          ? Effect.andThen(Deferred.succeed(listed, undefined), Deferred.await(go))
+          : Effect.void,
+      ),
+    );
+  }),
 );

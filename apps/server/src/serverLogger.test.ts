@@ -204,6 +204,28 @@ describe("ServerLoggerLive", () => {
     }).pipe(Effect.provide(TestConsole.layer)),
   );
 
+  it.effect("writes a line whose object has a field that cannot be read", () =>
+    Effect.gen(function* () {
+      const broken = {
+        kept: "a field that stays",
+        get lost(): string {
+          throw new Error("no longer there");
+        },
+      };
+      const { requests } = yield* logInSpanThrough(
+        { otlpLogsUrl: "https://collector.example.com/v1/logs" },
+        Effect.logInfo("a line that stays", broken).pipe(Effect.annotateLogs({ broken })),
+      );
+      const exported = requests.map((request) => request.body).join("\n");
+      const printed = NodeUtil.inspect(yield* TestConsole.logLines, { depth: null });
+      for (const text of [exported, printed]) {
+        assert.include(text, "a line that stays");
+        assert.include(text, "a field that stays");
+        assert.include(text, "[unreadable]");
+      }
+    }).pipe(Effect.provide(TestConsole.layer)),
+  );
+
   describe("startup pairing URL", () => {
     const pairingToken = "PAIRTOKEN7Q4K9";
     const pairingUrl = `http://localhost:3773/pair#token=${pairingToken}`;

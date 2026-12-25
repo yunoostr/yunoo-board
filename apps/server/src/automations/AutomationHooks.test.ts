@@ -457,6 +457,39 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect("reads what a call says only once its signature is good", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        const [hookId = "", token = ""] = (yield* hooks.address({ id })).path
+          .replace("/api/hooks/", "")
+          .split("/");
+        const bodyText = '{"action":"opened"}';
+        let reads = 0;
+        const call = (headers: Record<string, string>) =>
+          hooks.deliver({
+            hookId,
+            token,
+            method: "POST",
+            query: "",
+            headers,
+            body: new TextEncoder().encode(bodyText),
+            get bodyText() {
+              reads += 1;
+              return bodyText;
+            },
+          });
+        assert.strictEqual(yield* call(signed(bodyText, "another")), "rejected_signature");
+        assert.strictEqual(reads, 0);
+        assert.strictEqual(yield* call(signed(bodyText)), "accepted");
+        assert.isAbove(reads, 0);
+        assert.deepStrictEqual(started[0]?.call.body, { action: "opened" });
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   it.effect("wants a key before it checks signatures, and keeps it while it does", () =>
     Effect.gen(function* () {
       const { server, sql } = yield* setup();

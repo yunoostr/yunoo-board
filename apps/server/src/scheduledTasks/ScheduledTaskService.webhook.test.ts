@@ -11,6 +11,7 @@ import {
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -102,7 +103,11 @@ const withService = <A, E>(
       readonly release: Deferred.Deferred<void>;
     };
     readonly completedLaunches?: Set<string>;
-    readonly failLaunches?: { remaining: number; readonly saying?: string };
+    readonly failLaunches?: {
+      remaining: number;
+      readonly saying?: string;
+      readonly error?: Error;
+    };
     readonly gate?: Deferred.Deferred<void>;
     readonly gateForTask?: (input: LaunchInput) => Deferred.Deferred<void> | undefined;
     readonly sql?: SqlClient.SqlClient;
@@ -163,7 +168,10 @@ const withService = <A, E>(
               Effect.andThen(
                 Effect.sync(() => {
                   if (options.failLaunches && options.failLaunches.remaining-- > 0)
-                    throw new Error(options.failLaunches.saying ?? "injected start failure");
+                    throw (
+                      options.failLaunches.error ??
+                      new Error(options.failLaunches.saying ?? "injected start failure")
+                    );
                 }),
               ),
               Effect.as({ threadId: "thread-1", resumed: false } as never),
@@ -955,3 +963,73 @@ it.effect("checks filters after the signature and max age, and runs only matchin
     }),
   ),
 );
+
+it.effect("an error kept before its secret was known is withheld in every answer", () => {
+  const secret = "planted-9f27c1d4";
+  return withService(
+    ({ service, sql }) =>
+      Effect.gen(function* () {
+        const input = yield* webhookTaskInput();
+        const { task } = yield* service.upsert(input);
+        yield* sql`UPDATE scheduled_tasks SET last_run_error = ${`Before ${secret}`}`;
+        const answers = {
+          "turned off": yield* service.setEnabled({ id: task.id, enabled: false }),
+          "already off": yield* service.setEnabled({ id: task.id, enabled: false }),
+          rotated: yield* service.rotateWebhookToken({ id: task.id }),
+          saved: yield* service.upsert(input),
+        };
+        for (const [name, answer] of Object.entries(answers)) {
+          assert.strictEqual(answer.task.lastRunError, `Before ${WITHHELD}`, name);
+        }
+        const [row] = yield* sql`SELECT last_run_error FROM scheduled_tasks`;
+        assert.deepStrictEqual(row, { last_run_error: `Before ${secret}` });
+      }),
+    { secrets: [secret] },
+  );
+});
+
+it.effect("a run started by hand answers with no secret of the error stored meanwhile", () =>
+  Effect.gen(function* () {
+    const secret = "planted-9f27c1d4";
+    const gate = yield* Deferred.make<void>();
+    yield* withService(
+      ({ service, sql, launches }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({ schedule: { type: "interval", everyMs: 60_000 } }),
+          );
+          const run = yield* Effect.forkChild(service.runNow({ id: task.id }));
+          yield* Queue.take(launches);
+          yield* sql`UPDATE scheduled_tasks
+            SET last_run_at = NULL, last_run_error = ${`Before ${secret}`}`;
+          yield* Deferred.succeed(gate, undefined);
+          assert.strictEqual((yield* Fiber.join(run)).task.lastRunError, `Before ${WITHHELD}`);
+        }),
+      { secrets: [secret], gate },
+    );
+  }),
+);
+
+it.effect("a run that breaks before it is recorded keeps no secret in its error", () => {
+  const secret = "planted-9f27c1d4";
+  const unreadable = Object.defineProperty(new Error(), "message", {
+    get: () => {
+      throw new Error(`Broke on ${secret}.`);
+    },
+  });
+  return withService(
+    ({ service, sql }) =>
+      Effect.gen(function* () {
+        const { task } = yield* service.upsert(
+          yield* webhookTaskInput({ schedule: { type: "interval", everyMs: 60_000 } }),
+        );
+        yield* Effect.exit(service.runNow({ id: task.id }));
+        const [row] = yield* sql`SELECT last_run_status, last_run_error FROM scheduled_tasks`;
+        assert.deepStrictEqual(row, {
+          last_run_status: "failed",
+          last_run_error: `Broke on ${WITHHELD}.`,
+        });
+      }),
+    { secrets: [secret], failLaunches: { remaining: 1, error: unreadable } },
+  );
+});

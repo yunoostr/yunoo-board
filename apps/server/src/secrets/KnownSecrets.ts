@@ -189,36 +189,46 @@ const make = Effect.gen(function* () {
   const { directory } = yield* ServerSecretStore.ServerSecretStore;
   const logs = yield* Effect.serviceOption(LogMask.LogMask);
 
-  let stored: { readonly at: number; readonly secrets: ReadonlyArray<string> } | undefined;
+  // Reads overlap, and one begun before a secret was stored can end last: each has its turn, and
+  // what an older one found never takes the place of what a newer one did.
+  let turns = 0;
+  /** What the reads up to this turn found of the folder is no longer trusted. */
+  let staleUpTo = 0;
+  let stored:
+    | { readonly at: number; readonly turn: number; readonly secrets: ReadonlyArray<string> }
+    | undefined;
   /** A secret is written beside its place and renamed, so a change to any changes the folder. */
-  const readStored = Effect.gen(function* () {
-    if (directory === undefined) return [];
-    const { mtime } = yield* files.stat(directory);
-    const at = Option.match(mtime, { onNone: () => -1, onSome: (date) => date.getTime() });
-    if (stored !== undefined && stored.at === at) return stored.secrets;
-    const names = (yield* files.readDirectory(directory)).filter((name) => name.endsWith(".bin"));
-    const secrets = yield* Effect.forEach(names, (name) =>
-      files.readFile(path.join(directory, name)).pipe(
-        Effect.map((bytes) => {
-          const text = textOf(bytes);
-          if (text === null) return [];
-          const json = decodeJson(text);
-          const held = Option.isNone(json)
-            ? [text]
-            : typeof json.value === "string"
-              ? credentialsOf(json.value, "certain")
-              : typeof json.value === "object" && json.value !== null
-                ? credentialsOf(json.value, "unsure")
-                : [text];
-          return held.flatMap(withoutScheme);
-        }),
-        // Removed since it was listed.
-        Effect.orElseSucceed((): ReadonlyArray<string> => []),
-      ),
-    );
-    stored = { at, secrets: secrets.flat() };
-    return stored.secrets;
-  }).pipe(
+  const readStored = Effect.fnUntraced(
+    function* (turn: number) {
+      if (directory === undefined) return [];
+      const { mtime } = yield* files.stat(directory);
+      const at = Option.match(mtime, { onNone: () => -1, onSome: (date) => date.getTime() });
+      if (stored !== undefined && stored.at === at && stored.turn > staleUpTo)
+        return stored.secrets;
+      const names = (yield* files.readDirectory(directory)).filter((name) => name.endsWith(".bin"));
+      const secrets = yield* Effect.forEach(names, (name) =>
+        files.readFile(path.join(directory, name)).pipe(
+          Effect.map((bytes) => {
+            const text = textOf(bytes);
+            if (text === null) return [];
+            const json = decodeJson(text);
+            const held = Option.isNone(json)
+              ? [text]
+              : typeof json.value === "string"
+                ? credentialsOf(json.value, "certain")
+                : typeof json.value === "object" && json.value !== null
+                  ? credentialsOf(json.value, "unsure")
+                  : [text];
+            return held.flatMap(withoutScheme);
+          }),
+          // Removed since it was listed.
+          Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        ),
+      );
+      const found = { at, turn, secrets: secrets.flat() };
+      if (stored === undefined || stored.turn < turn) stored = found;
+      return found.secrets;
+    },
     Effect.catch((cause) =>
       Effect.as(
         Effect.logWarning("The stored secrets could not be read to mask them", cause),
@@ -244,15 +254,18 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  let last: { readonly key: string; readonly mask: Mask } | undefined;
+  let last: { readonly key: string; readonly turn: number; readonly mask: Mask } | undefined;
   const mask = Effect.gen(function* () {
+    const turn = ++turns;
     const pieces = [
-      ...new Set([...(yield* hooks), ...(yield* readStored)].flatMap(piecesOf)),
+      ...new Set([...(yield* hooks), ...(yield* readStored(turn))].flatMap(piecesOf)),
       // The longest first, so one that holds another is withheld whole.
     ].toSorted((a, b) => b.length - a.length || (a < b ? -1 : 1));
+    if (last !== undefined && last.turn > turn) return last.mask;
     const key = pieces.join("\n");
-    if (last?.key !== key) {
-      last = { key, mask: maskOf(secretMask(pieces)) };
+    if (last?.key === key) last = { ...last, turn };
+    else {
+      last = { key, turn, mask: maskOf(secretMask(pieces)) };
       if (Option.isSome(logs)) logs.value.set(last.mask.text);
     }
     return last.mask;
@@ -260,7 +273,7 @@ const make = Effect.gen(function* () {
   if (Option.isSome(logs)) {
     // The folder changes twice in one tick of its clock when two secrets are stored at once.
     const again = Effect.suspend(() => {
-      stored = undefined;
+      staleUpTo = turns;
       return Effect.asVoid(mask);
     });
     yield* logs.value.follow(again);

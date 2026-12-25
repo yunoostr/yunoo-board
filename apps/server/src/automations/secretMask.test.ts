@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeVM from "node:vm";
+
 import { assert, it } from "@effect/vitest";
 
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
@@ -39,6 +42,24 @@ it("a text with escapes that hold no secret stays as it is", () => {
       secret.replace(/[^\x20-\x7e]/g, (each) => `\\u00${each.charCodeAt(0).toString(16)}`),
     ]) {
       assert.strictEqual(mask.text(`% ${written}!`), `% ${WITHHELD}!`);
+    }
+  }
+});
+
+it("masking takes a time proportional to the size of the text", () => {
+  const mask = secretMask([SECRET, "another-5a63", String.raw`C:\\part\\9f27`]);
+  const singles = [...String.raw`\%u250c{+"a `];
+  const pairs = singles.flatMap((first) => singles.map((second) => first + second));
+  const nearly = Object.values(escaped).map((written) => written.slice(0, -1));
+  for (const [size, units] of [
+    [1 << 17, [...singles, ...pairs, ...nearly]],
+    [1 << 20, [...singles, ...nearly]],
+  ] as const) {
+    for (const unit of units) {
+      const text = `${unit.repeat(Math.ceil(size / unit.length))}%`;
+      const work = () => [mask.text(text), mask.cut(text, size / 2)];
+      // A limit that stops the work itself, some 50 times what the longest text takes.
+      NodeVM.runInNewContext("work()", { work }, { timeout: 4_000 });
     }
   }
 });

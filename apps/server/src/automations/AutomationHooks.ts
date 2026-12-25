@@ -405,7 +405,9 @@ const make = Effect.gen(function* () {
             : [],
         ),
       );
-    let call = readBy(published);
+    let call: AutomationCall | undefined;
+    // Read once it is asked for: a call signed wrong costs no more than its signature.
+    const readCall = () => (call ??= readBy(published));
     // Taken before anything is waited for, so one call and no other answers these screens.
     const screens = waiting.get(id);
     waiting.delete(id);
@@ -414,7 +416,7 @@ const make = Effect.gen(function* () {
       const good = yield* signedFor(onScreen, key, request, place.at);
       const signature =
         onScreen.verifySignature !== true ? "notChecked" : good ? "verified" : "invalid";
-      yield* show(id, screens, { call, signature, outcome }, place.at);
+      yield* show(id, screens, { call: readCall(), signature, outcome }, place.at);
     });
     if (version === undefined || published?.type !== "webhook") {
       if (screens === undefined) {
@@ -459,11 +461,12 @@ const make = Effect.gen(function* () {
               return null;
             call = readBy(trigger);
           }
+          const read = readCall();
           const same =
             trigger.ignoreDuplicates === false
               ? { callKey: null, sameFor: SAME_CONTENT_FOR }
-              : yield* sameness(request, call.body, trigger);
-          return { call, ...same };
+              : yield* sameness(request, read.body, trigger);
+          return { call: read, ...same };
         }),
       })
       .pipe(

@@ -49,7 +49,7 @@ const unescaped = (text: string) =>
       String.fromCharCode(Number.parseInt(byte, 16)),
     )
     .replace(
-      /\\+u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]{1,6})\})/g,
+      /\\u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]{1,6})\})/g,
       (_, unit: string | undefined, point: string | undefined) => {
         const code = Number.parseInt(unit ?? point ?? "", 16);
         return code < 128 ? String.fromCharCode(code) : "";

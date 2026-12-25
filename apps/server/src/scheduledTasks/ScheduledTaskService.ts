@@ -575,6 +575,15 @@ export const layer = Layer.effect(
       Effect.asVoid,
     );
 
+    /** A task for whoever asked: its last error may be older than a secret known now. */
+    const shownBy =
+      (mask: KnownSecrets.Mask) =>
+      (task: ScheduledTask): ScheduledTask => ({
+        ...task,
+        lastRunError: mask.json(task.lastRunError),
+      });
+    const shown = (task: ScheduledTask) => Effect.map(secrets, (mask) => shownBy(mask)(task));
+
     const selectAllRows = () =>
       sql<ScheduledTaskRow>`
       SELECT
@@ -613,15 +622,7 @@ export const layer = Layer.effect(
       const mask = yield* secrets;
       return yield* Effect.forEach(
         rows,
-        (row) =>
-          decodeRow(row).pipe(
-            Effect.map(withPolicy),
-            Effect.map((task) =>
-              task.lastRunError === null
-                ? task
-                : { ...task, lastRunError: mask.text(task.lastRunError) },
-            ),
-          ),
+        (row) => decodeRow(row).pipe(Effect.map(withPolicy), Effect.map(shownBy(mask))),
         { concurrency: 1 },
       );
     });
@@ -1917,14 +1918,14 @@ export const layer = Layer.effect(
         webhook,
       );
       yield* notifyChanged;
-      return { task: (yield* findTask(id)) ?? task };
+      return { task: yield* shown((yield* findTask(id)) ?? task) };
     });
 
     const setEnabled: ScheduledTaskService["Service"]["setEnabled"] = Effect.fn(
       "ScheduledTaskService.setEnabled",
     )(function* (input) {
       const existing = yield* loadTask(input.id);
-      if (existing.enabled === input.enabled) return { task: existing };
+      if (existing.enabled === input.enabled) return { task: yield* shown(existing) };
       if (
         input.enabled &&
         existing.schedule.type === "webhook" &&
@@ -1965,7 +1966,12 @@ export const layer = Layer.effect(
       }
       yield* notifyChanged;
       return {
-        task: { ...existing, enabled: input.enabled, nextRunAt: next, updatedAt: iso(now) },
+        task: yield* shown({
+          ...existing,
+          enabled: input.enabled,
+          nextRunAt: next,
+          updatedAt: iso(now),
+        }),
       };
     });
 
@@ -2083,13 +2089,14 @@ export const layer = Layer.effect(
           taskId: input.id,
         });
       }
-      return yield* runTask(task, "manual").pipe(
+      const ran = yield* runTask(task, "manual").pipe(
         Effect.mapError((cause) =>
           isScheduledTaskError(cause)
             ? cause
             : taskError("Could not run schedule task.", { taskId: input.id, cause }),
         ),
       );
+      return { ...ran, task: yield* shown(ran.task) };
     });
 
     const rotateWebhookToken: ScheduledTaskService["Service"]["rotateWebhookToken"] = Effect.fn(
@@ -2118,7 +2125,7 @@ export const layer = Layer.effect(
       }
       yield* refreshLogMask;
       yield* notifyChanged;
-      return { task: yield* loadTask(input.id) };
+      return { task: yield* shown(yield* loadTask(input.id)) };
     });
 
     const deliveryHeaders = (row: WebhookDeliveryRow): Readonly<Record<string, string>> =>
