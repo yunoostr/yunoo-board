@@ -1218,15 +1218,20 @@ export const AutomationTryStep = Schema.Struct({
    */
   outcome: Schema.Literals(["read", "held", "decided", "skipped", "failed"]),
   branch: Schema.optionalKey(AUTOMATION_BRANCH.schema),
-  /** What it would write, the item it read, or why it failed. */
+  /** What it would write, the item it read, or why it failed. The title of a new issue. */
   text: Schema.optionalKey(Schema.String),
+  /** The description of a new issue. */
+  body: Schema.optionalKey(Schema.String),
   /** On a step that writes: the issue or pull request it would write on. */
   on: Schema.optionalKey(AutomationTryItem),
   /** The infos it uses that are empty on this item, as `step:path.to.it`. */
   empty: Schema.optionalKey(Schema.Array(Schema.String)),
   /** On a bot's step: the steps after it use the answers it gave the last run. */
   lastAnswers: Schema.optionalKey(Schema.Boolean),
-  /** The bot's step whose answers it needs and no run gave yet: the try stops here. */
+  /**
+   * The step whose result it needs and only a run knows, or itself when the ways to it are too
+   * many: what it does is not known in advance, and past a condition nothing is shown.
+   */
   needs: Schema.optionalKey(Schema.String),
 });
 export type AutomationTryStep = typeof AutomationTryStep.Type;

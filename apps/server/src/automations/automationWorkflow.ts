@@ -703,7 +703,7 @@ const sameSet = (left: ReadonlySet<string>, right: ReadonlySet<string>) =>
 const ISSUES_LOOKED_AT = 50;
 
 /** Whether infos left empty leave a step nothing to write: it then writes nothing. */
-const writesNothing = (
+export const writesNothing = (
   each: IssueStep | PullRequestStep,
   results: ReadonlyMap<string, Schema.Json>,
 ) => {

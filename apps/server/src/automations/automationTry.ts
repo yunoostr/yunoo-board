@@ -17,6 +17,7 @@ import {
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -31,6 +32,7 @@ import {
   nameOf,
   resolve,
   textOf,
+  writesNothing,
 } from "./automationWorkflow.ts";
 
 /** What each action does to its app: a try runs those that read and holds those that write. */
@@ -66,6 +68,11 @@ export const writesOutside = (each: AutomationStep) =>
   each.type === "workflow" ||
   ((each.type === "issue" || each.type === "pullRequest") && actionOf(each) === "writes");
 
+/** Whether this version cannot do the step at all, whatever it uses. */
+const isBeyond = (each: AutomationStep) =>
+  each.type === "unsupported" ||
+  ((each.type === "issue" || each.type === "pullRequest") && actionOf(each) === undefined);
+
 /** What a step that writes would write, as its settings say it on this run. */
 const heldText = (
   each: Extract<AutomationStep, { readonly type: "issue" | "pullRequest" }>,
@@ -98,6 +105,8 @@ const isFired = Schema.is(Fired);
 interface Done {
   readonly shown: AutomationTryStep;
   readonly result: Schema.Json;
+  /** What it gives is known on a run only: a try starts nothing and writes nothing. */
+  readonly isGuess?: true;
 }
 
 /** What a step would write on, as people name it; by its address alone when it cannot be read. */
@@ -136,7 +145,7 @@ const tryStep = Effect.fnUntraced(function* (
       return { shown: { step, outcome: "skipped" }, result: null };
     case "workflow":
       // Its code can write anywhere: a try does not start it.
-      return { shown: { step, outcome: "skipped" }, result: null };
+      return { shown: { step, outcome: "skipped" }, result: null, isGuess: true };
     case "bot":
       // It writes wherever its apps reach: a try never launches it, and shows the brief it would
       // get, its infos in place.
@@ -148,6 +157,7 @@ const tryStep = Effect.fnUntraced(function* (
           ...(answered === undefined ? {} : { lastAnswers: true }),
         },
         result: answered ?? null,
+        isGuess: true,
       };
     case "notify": {
       const text = resolve(each.message, results);
@@ -157,7 +167,8 @@ const tryStep = Effect.fnUntraced(function* (
       // Nobody is asked: the try goes on as if the owner approved.
       return {
         shown: { step, outcome: "held", branch: "yes", text: resolve(each.question, results) },
-        result: { approved: true, answered: false, heads: {} },
+        result: { approved: true },
+        isGuess: true,
       };
     case "issue":
     case "pullRequest": {
@@ -167,15 +178,18 @@ const tryStep = Effect.fnUntraced(function* (
       }
       if (does === "writes") {
         const on = yield* writtenOn(each, results, fired);
-        return {
-          shown: {
-            step,
-            outcome: "held",
-            text: heldText(each, results),
-            ...(on === null ? {} : { on }),
-          },
-          result: null,
+        const shown = {
+          step,
+          outcome: "held" as const,
+          text: heldText(each, results),
+          ...(each.type === "issue" && each.action === "create"
+            ? { body: resolve(each.body, results) }
+            : {}),
+          ...(on === null ? {} : { on }),
         };
+        return writesNothing(each, results)
+          ? { shown, result: { empty: true } }
+          : { shown, result: null, isGuess: true };
       }
       const forge = yield* WorkflowForge;
       const address = addressOf(each, results);
@@ -196,22 +210,36 @@ const tryStep = Effect.fnUntraced(function* (
   }
 });
 
-/** The bot's step whose answer this one uses, when none was given yet. */
-const botAwaited = (
-  each: AutomationStep,
-  steps: ReadonlyMap<string, AutomationStep>,
-  results: ReadonlyMap<string, Schema.Json>,
-) => {
-  return automationStepValues(each)
-    .flatMap((value) => value ?? [])
-    .flatMap((part) =>
-      isAutomationReferencePart(part) &&
-      steps.get(part.ref.step)?.type === "bot" &&
-      lookup(results.get(part.ref.step), part.ref.path) === undefined
-        ? [part.ref.step]
-        : [],
-    )[0];
+/**
+ * The settings a step goes by. One whose action was changed keeps what the other action used: it
+ * counts for nothing.
+ */
+const settingsOf = (each: AutomationStep): ReadonlyArray<AutomationValue | undefined> => {
+  switch (each.type) {
+    case "issue":
+      switch (each.action) {
+        case "create":
+          return [each.issueTitle, each.body];
+        case "comment":
+          return [each.issue, each.body];
+        case "replaceAssignees":
+          return [each.issue, each.assignee];
+        default:
+          return [each.issue];
+      }
+    case "pullRequest":
+      return each.action === "comment" ? [each.pullRequest, each.body] : [each.pullRequest];
+    default:
+      return automationStepValues(each);
+  }
 };
+
+/** The infos a step uses, each with what it gives so far. */
+const infosOf = (each: AutomationStep, results: ReadonlyMap<string, Schema.Json>) =>
+  settingsOf(each)
+    .flatMap((value) => value ?? [])
+    .filter(isAutomationReferencePart)
+    .map(({ ref }) => ({ ...ref, value: lookup(results.get(ref.step), ref.path) }));
 
 /** Whether a value names the same as `to`, as a tracker reads a label, a login or a state. */
 const sameName = (value: Schema.Json | undefined, to: string) =>
@@ -379,11 +407,20 @@ export const readOf = (graph: AutomationGraph, fired: typeof Fired.Type) => {
   for (const step of graph.steps) {
     const target =
       step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : null;
-    for (const value of automationStepValues(step)) {
+    for (const value of settingsOf(step)) {
       if (value === target && isTriggerAddress(value)) continue;
       for (const part of value ?? []) {
         if (!isAutomationReferencePart(part) || part.ref.step !== AUTOMATION_TRIGGER_ID) continue;
-        read.set(JSON.stringify(part.ref.path), lookup(fired, part.ref.path) ?? null);
+        const found = lookup(fired, part.ref.path) ?? null;
+        // A tracker gives an item's labels and people in no set order.
+        read.set(
+          JSON.stringify(part.ref.path),
+          Array.isArray(found)
+            ? found.toSorted((left, right) =>
+                JSON.stringify(left).localeCompare(JSON.stringify(right)),
+              )
+            : found,
+        );
       }
     }
   }
@@ -410,7 +447,7 @@ const usedAfter = (
   return JSON.stringify(
     graph.steps
       .filter((each) => reached.has(each.id))
-      .flatMap(automationStepValues)
+      .flatMap(settingsOf)
       .flatMap((value) => value ?? [])
       .flatMap((part) =>
         isAutomationReferencePart(part)
@@ -420,7 +457,7 @@ const usedAfter = (
   );
 };
 
-/** Past this many steps, all the ways through a graph are too many to show. */
+/** Past this many steps, all the ways through a graph are too many: the next one needs itself. */
 const STEPS_SHOWN = 1_000;
 
 /**
@@ -449,6 +486,10 @@ export const tryGraph = Effect.fnUntraced(function* (
     },
   ];
   const refusals: Array<{ readonly step: string; readonly steps: Array<AutomationTryStep> }> = [];
+  // By hand or by the clock, who starts it and when are those of the run, not of the last one.
+  const startedBy = graph.trigger?.type;
+  const isTriggerGuess =
+    fired === null || startedBy === "manual" || startedBy === "time" || startedBy === "interval";
   const told = new Set<string>();
   let walked = 0;
   const walk = Effect.fnUntraced(function* (
@@ -456,65 +497,84 @@ export const tryGraph = Effect.fnUntraced(function* (
     before: ReadonlyMap<string, Schema.Json>,
     shown: Array<AutomationTryStep>,
     passed: ReadonlySet<string>,
+    /** The steps whose result only a run knows. */
+    unsure: ReadonlySet<string>,
   ): Effect.fn.Return<void, never, WorkflowForge> {
     const results = new Map(before);
     const seen = new Set(passed);
+    const guesses = new Set(unsure);
     for (let at = from; at !== undefined && !seen.has(at);) {
       seen.add(at);
       const each = steps.get(at);
       if (each === undefined) return;
       walked += 1;
       if (walked > STEPS_SHOWN) {
-        shown.push({ step: each.id, outcome: "failed", text: "It has too many paths to try." });
+        shown.push({ step: each.id, outcome: "skipped", needs: each.id });
         return;
       }
       // An info that is empty here, or whose step is gone, is said: the step would go on without it.
+      const infos = infosOf(each, results);
       const empty = [
         ...new Set(
-          automationStepValues(each)
-            .flatMap((value) => value ?? [])
-            .flatMap((part) =>
-              isAutomationReferencePart(part) &&
-              textOf(lookup(results.get(part.ref.step), part.ref.path)).trim() === ""
-                ? [`${part.ref.step}:${part.ref.path.join(".")}`]
-                : [],
-            ),
+          infos.flatMap(({ step, path, value }) =>
+            textOf(value).trim() === "" ? [`${step}:${path.join(".")}`] : [],
+          ),
         ),
       ];
       const said = empty.length === 0 ? {} : { empty };
-      const awaited = botAwaited(each, steps, results);
-      if (awaited !== undefined) {
-        shown.push({ step: each.id, outcome: "skipped", needs: awaited });
+      // What the owner said to an approval is known on each way out of it; the rest of it is not.
+      const guessed = infos.filter(
+        ({ step, path }) =>
+          guesses.has(step) && !(steps.get(step)?.type === "approval" && path[0] === "approved"),
+      );
+      const missing = guessed.find(
+        ({ step, value }) =>
+          value === undefined && (step !== AUTOMATION_TRIGGER_ID || each.type === "condition"),
+      );
+      const tried: Result.Result<Done, string> =
+        missing !== undefined && !isBeyond(each)
+          ? Result.fail("")
+          : yield* tryStep(each, results, answered[each.id], fired).pipe(Effect.result);
+      // It fails, or cannot be said, only for what a run alone knows: that is no failure.
+      const guess = isBeyond(each) ? undefined : (missing ?? guessed[0]);
+      if (Result.isFailure(tried) && guess === undefined) {
+        shown.push({ step: each.id, outcome: "failed", text: tried.failure, ...said });
         return;
       }
-      const done = yield* tryStep(each, results, answered[each.id], fired).pipe(Effect.result);
-      if (done._tag === "Failure") {
-        shown.push({ step: each.id, outcome: "failed", text: done.failure, ...said });
-        return;
-      }
-      shown.push({ ...done.success.shown, ...said });
+      const isApproval = each.type === "approval";
+      const done: Done = Result.isSuccess(tried)
+        ? tried.success
+        : {
+            shown: { step: each.id, outcome: "skipped", needs: guess?.step ?? each.id },
+            result: isApproval ? { approved: true } : null,
+          };
+      shown.push(Result.isSuccess(tried) ? { ...done.shown, ...said } : done.shown);
+      if (Result.isFailure(tried) && each.type === "condition") return;
+      if (done.isGuess === true || guess !== undefined) guesses.add(each.id);
       const refused = each.type === "approval" ? next(each.id, "no") : undefined;
       if (refused !== undefined) {
-        const without = new Map(results).set(each.id, {
-          approved: false,
-          answered: false,
-          heads: {},
-        });
+        const without = new Map(results).set(each.id, { approved: false });
         // Met again on another path, it is told again only if something there reads otherwise.
         const key = `${each.id} ${usedAfter(graph, refused, without)}`;
         if (!told.has(key)) {
           told.add(key);
           const refusal = { step: each.id, steps: [] };
           refusals.push(refusal);
-          yield* walk(refused, without, refusal.steps, seen);
+          yield* walk(refused, without, refusal.steps, seen, guesses);
         }
       }
-      results.set(each.id, done.success.result);
-      const branch = done.success.shown.branch;
+      results.set(each.id, done.result);
+      const branch = isApproval ? "yes" : done.shown.branch;
       at = next(each.id, branch === "yes" || branch === "no" ? branch : undefined);
     }
   });
-  yield* walk(next("trigger"), new Map([["trigger", fired ?? {}]]), shown, new Set());
+  yield* walk(
+    next("trigger"),
+    new Map([["trigger", fired ?? {}]]),
+    shown,
+    new Set(),
+    new Set(isTriggerGuess ? [AUTOMATION_TRIGGER_ID] : []),
+  );
   const url = fired === null ? undefined : fired["url"];
   return {
     on: fired === null ? null : nameOf(fired),

@@ -49,6 +49,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
+import { type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -69,6 +70,8 @@ const harness = Effect.fnUntraced(function* (
   agents: Layer.Layer<WorkflowAgents> = Layer.mock(WorkflowAgents)({}),
   /** Threads as the server reads them, for what only a thread knows, as its bot. */
   threads: Layer.Layer<never> = Layer.empty,
+  /** The project's own workflows, which a step can run. */
+  children: ReadonlyArray<WorkflowDefinition<Schema.Json>> = [],
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -98,9 +101,18 @@ const harness = Effect.fnUntraced(function* (
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;
       const inbox = yield* AutomationInbox.AutomationInbox;
-      const definitions = (yield* automations.runnable).map((version) =>
-        automationDefinition({ ...version, inbox, workflowOf: () => undefined }),
-      );
+      const childOf = (name: string) => children.find((each) => each.name === name);
+      const definitions = [
+        ...(yield* automations.runnable).map((version) =>
+          automationDefinition({
+            ...version,
+            inbox,
+            workflowOf: () => undefined,
+            ...(children.length === 0 ? {} : { workflowOf: childOf }),
+          }),
+        ),
+        ...children,
+      ];
       const server = AutomationRuns.layerTest.pipe(
         Layer.provide(threads),
         Layer.provide(ManagedPolicy.layerTest()),
@@ -2041,6 +2053,139 @@ it.effect("a try goes by what the bot answered the last run, and stops there wit
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** A workflow that gives a number, which nothing says before it runs. */
+const countsSeven = workflow("counts", { version: 1, payload: Schema.Json }, () =>
+  Effect.succeed(7),
+);
+const files: AutomationGraph["steps"][number] = {
+  id: "file",
+  title: "",
+  type: "issue",
+  action: "create",
+  project: "project-1",
+  issueTitle: text("New one"),
+  body: text("All of it"),
+};
+const onFiled = (id: string, action: "read" | "comment"): AutomationGraph["steps"][number] => ({
+  id,
+  title: "",
+  type: "issue",
+  action,
+  project: "project-1",
+  issue: [{ ref: { step: "file", path: ["url"] } }],
+  ...(action === "comment" ? { body: text("Next") } : {}),
+});
+
+it.effect.each([
+  {
+    goesBy: "the number a workflow gives",
+    steps: [
+      { id: "count", title: "", type: "workflow", workflow: "counts" },
+      {
+        id: "big",
+        title: "",
+        type: "condition",
+        rules: [
+          {
+            left: [{ ref: { step: "count", path: ["value"] } }],
+            operator: "greaterThan",
+            right: text("5"),
+          },
+        ],
+      },
+      { id: "say", title: "", type: "notify", message: text("Big") },
+    ] satisfies AutomationGraph["steps"],
+    links: [
+      { from: "trigger", to: "count" },
+      { from: "count", to: "big" },
+      { from: "big", to: "say", branch: "yes" },
+    ],
+    shown: [
+      { step: "count", outcome: "skipped" },
+      { step: "big", outcome: "skipped", needs: "count" },
+    ],
+    told: ["Big"],
+  },
+  {
+    goesBy: "the issue it files, read back",
+    steps: [
+      files,
+      onFiled("look", "read"),
+      {
+        id: "say",
+        title: "",
+        type: "notify",
+        message: [{ text: "Filed: " }, { ref: { step: "look", path: ["title"] } }],
+      },
+    ] satisfies AutomationGraph["steps"],
+    links: [
+      { from: "trigger", to: "file" },
+      { from: "file", to: "look" },
+      { from: "look", to: "say" },
+    ],
+    shown: [
+      { step: "file", outcome: "held", text: "New one", body: "All of it" },
+      { step: "look", outcome: "skipped", needs: "file" },
+      { step: "say", outcome: "skipped", needs: "look" },
+    ],
+    told: ["Filed: New one"],
+  },
+  {
+    goesBy: "the issue it files, commented on",
+    steps: [
+      files,
+      onFiled("comment", "comment"),
+      { id: "say", title: "", type: "notify", message: text("Done") },
+    ] satisfies AutomationGraph["steps"],
+    links: [
+      { from: "trigger", to: "file" },
+      { from: "file", to: "comment" },
+      { from: "comment", to: "say" },
+    ],
+    shown: [
+      { step: "file", outcome: "held", text: "New one", body: "All of it" },
+      { step: "comment", outcome: "skipped", needs: "file" },
+      { step: "say", outcome: "held", text: "Done" },
+    ],
+    told: ["Done"],
+  },
+])("runs for real, time after time, what goes by $goesBy", ({ steps, links, shown, told }) =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness(fakeTracker().service, undefined, undefined, [
+      countsSeven,
+    ]);
+    const graph: AutomationGraph = {
+      trigger: { type: "manual" },
+      steps,
+      links: links as AutomationGraph["links"],
+    };
+    const id = yield* automationWith(graph).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        for (const time of [1, 2]) {
+          const tried = yield* runs.tryIt({ id, graph });
+          assert.deepStrictEqual(tried.steps.slice(1), shown as typeof tried.steps);
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.status === "completed");
+          const list = yield* inboxWhen((current) => messages(current).length === time);
+          assert.deepStrictEqual(messages(list), time === 1 ? told : [...told, ...told]);
+        }
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a last answer the next rule cannot compare leaves it not known, not failed", () =>
+  Effect.gen(function* () {
+    const { steps } = yield* tryGraph(answeredGraph("https://linear.app/acme/issue/98"), null, [], {
+      study: { answers: { days: "a few", say: "Hello" } },
+    }).pipe(Effect.provideService(WorkflowForge, unavailable));
+    assert.deepStrictEqual(steps.slice(2), [{ step: "long", outcome: "skipped", needs: "study" }]);
+  }),
 );
 
 it.effect("runs of a bot step side by side open three threads at most, the rest wait", () =>
