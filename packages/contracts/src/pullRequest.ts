@@ -447,6 +447,9 @@ export const PullRequestListProjectError = Schema.Struct({
   projectTitle: TrimmedNonEmptyString,
   message: TrimmedNonEmptyString,
   reason: Schema.optional(SourceControlFailureReason),
+  /** The repository that was not read; absent from older servers. */
+  host: Schema.optional(TrimmedNonEmptyString),
+  repository: Schema.optional(TrimmedNonEmptyString),
 });
 export type PullRequestListProjectError = typeof PullRequestListProjectError.Type;
 
@@ -457,6 +460,10 @@ export const PullRequestListResult = Schema.Struct({
   /** Re-sort after appending: one repository's older slice may outrank another's existing rows. */
   entries: Schema.Array(PullRequestListEntry),
   errors: Schema.Array(PullRequestListProjectError),
+  /** Every repository this answer covers, read or not; absent from older servers. */
+  repositories: Schema.optional(
+    Schema.Array(Schema.Struct({ host: TrimmedNonEmptyString, repository: TrimmedNonEmptyString })),
+  ),
   truncated: Schema.Boolean,
   nextCursors: PullRequestListCursors,
 });

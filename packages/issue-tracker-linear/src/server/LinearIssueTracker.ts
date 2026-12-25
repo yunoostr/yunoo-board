@@ -495,9 +495,9 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, LinearApi.Lin
             orderBy: input.sort === "created" ? "createdAt" : "updatedAt",
           })
           .pipe(
-            Effect.map((page) => ({
-              items: page.nodes.map((node) => toSummary(node)),
-              nextCursor: page.nextCursor,
+            Effect.map(({ nodes, ...page }) => ({
+              ...page,
+              items: nodes.map((node) => toSummary(node)),
             })),
           );
       }),

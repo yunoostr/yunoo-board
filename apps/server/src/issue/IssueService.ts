@@ -504,6 +504,7 @@ const make = Effect.gen(function* () {
     const entries: IssueListEntry[] = [];
     const errors: IssueListProjectError[] = [];
     const nextCursors: Record<string, string> = {};
+    const clocks = new Map<string, number>();
 
     const involvement = input.involvement ?? "all";
     const sort = input.sort ?? "updated";
@@ -604,10 +605,13 @@ const make = Effect.gen(function* () {
               message: trackerDetail(page.failure),
               reason: page.failure.reason,
               tracker: project.tracker,
+              host: project.host,
+              scope: project.scope,
             });
             return;
           }
           usable.add(project.host);
+          if (page.success.clockAhead !== undefined) clocks.set(key, page.success.clockAhead);
           for (const item of page.success.items) {
             entries.push({
               ...item,
@@ -656,11 +660,12 @@ const make = Effect.gen(function* () {
       entries,
       errors,
       nextCursors,
-      scopes: [...scopes.values()].map((project) => ({
+      scopes: [...scopes].map(([key, project]) => ({
         projectId: project.project.id,
         tracker: project.tracker,
         host: project.host,
         scope: project.scope,
+        clockAhead: clocks.get(key),
       })),
     };
   });
