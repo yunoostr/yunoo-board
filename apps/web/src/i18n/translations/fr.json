@@ -13431,14 +13431,46 @@
   ],
   "36fd2ec6ad168a2c": "Aucune réponse n'est arrivée à temps. L'automatisation a continué sans elle.",
   "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
-  "e3207c0c853080c4": "peut-être à commenter",
-  "0c2ff0ecd02cb342": "à commenter",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "peut-être à commenter",
+        "other": ["peut-être ", ["count"], " commentaires"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "commenté",
+        "other": [["count"], " commentaires ajoutés"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "à commenter",
+        "other": [["count"], " commentaires à ajouter"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "peut-être à assigner",
+  "9d818c7dccf7e29b": ["assigné à ", ["name"]],
   "f3371f4fb640d105": ["à assigner à ", ["name"]],
+  "ed1e91854f51f203": ["passé en ", ["state"]],
   "a2e6d8bfb02b98b1": ["à passer en ", ["state"]],
   "ecda106ca55dda7b": ["priorité : ", ["priority"]],
-  "96465f8e57b8473a": "libellés à retirer",
   "73328dd2612ccf16": ["libellés : ", ["labels"]],
+  "d5467d62619c287e": "libellés retirés",
+  "96465f8e57b8473a": "libellés à retirer",
+  "5e903ad8b646ff26": "modifié",
   "8c64acb67c8d85ce": "à modifier",
   "a856af2f0fc30fe4": "Tickets que cet accord modifie",
   "b463cedc21b0b33a": "D'autres changements sont possibles sur des tickets, selon la suite.",
@@ -13657,6 +13689,7 @@
   "f0e3133bccf7e0fa": "Rien n’attend votre décision.",
   "05871c78886ca013": "Les décisions que vous prenez apparaissent ici avec ce que vous avez décidé.",
   "3159c4f6f80940f4": "Boîte de réception",
+  "7934a79b6cf5cf3e": "Retour à la liste",
   "a4d08a11dcd58d02": "Cette demande a déjà été traitée.",
   "9289a7073069737f": "Aucun commentaire non résolu",
   "bcc9d5522b4692de": [
@@ -23239,7 +23272,6 @@
       "c": "Retour aux exécutions"
     }
   ],
-  "7934a79b6cf5cf3e": "Retour à la liste",
   "783e616cb0476c17": [
     "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un dans",
     " ",

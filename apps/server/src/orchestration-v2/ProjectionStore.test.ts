@@ -2648,7 +2648,7 @@ const runlessNativeSubagentNeedsRecovery = Effect.gen(function* () {
 });
 
 const recordsAt = (second: number) => DateTime.makeUnsafe(Date.UTC(2026, 0, 1, 0, 0, second));
-const recordsThreadCreated = (threadId: ThreadId) =>
+const recordsThreadCreated = (threadId: ThreadId, extra: object = {}) =>
   ({
     id: EventId.make(`event:${threadId}:created`),
     type: "thread.created",
@@ -2677,6 +2677,7 @@ const recordsThreadCreated = (threadId: ThreadId) =>
       settledAt: null,
       lastVisitedAt: null,
       deletedAt: null,
+      ...extra,
     },
   }) as never;
 
@@ -3288,6 +3289,34 @@ it.effect("previews the latest finished message in SQL and memory shells", () =>
       yield* previews("not-hidden"),
       shown("not-hidden", "echo", 4, ATTACHMENT_ONLY_BOOTSTRAP_PROMPT),
     );
+
+    // Only the brief an automation gave its bot is read back as its owner wrote it: from here, or
+    // through a linked machine's tools.
+    const brief = "Study [data 1]";
+    const started = {
+      environmentId: "environment:here",
+      runId: "run-1",
+      workflow: "automation:a",
+      step: "study",
+    };
+    for (const [thread, workflowRun, fields, text] of [
+      ["brief", started, { createdBy: "system", creationSource: "server" }, "Study …"],
+      ["linked-brief", started, { createdBy: "agent", creationSource: "mcp" }, "Study …"],
+      ["asked-in-its-thread", started, {}, brief],
+      ["answered", started, { role: "assistant", createdBy: "agent" }, brief],
+      ["from-a-workflow", { ...started, workflow: "triage" }, { createdBy: "system" }, brief],
+      ["ordinary", undefined, { createdBy: "agent", creationSource: "mcp" }, brief],
+    ] as const) {
+      yield* store.apply(
+        recordsThreadCreated(threadOf(thread), workflowRun === undefined ? {} : { workflowRun }),
+      );
+      yield* message(thread, "said", 1, { role: "user", text: brief, ...fields });
+      assert.deepEqual(
+        (yield* previews(thread)).map((shown) => shown?.text),
+        [text, text, text],
+        thread,
+      );
+    }
 
     // A quote reads as its words; its link alone can outrun the text head the row query reads.
     const quoted = `${"é".repeat(90)} test`;

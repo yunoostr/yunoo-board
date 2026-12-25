@@ -944,6 +944,10 @@ describe("compactItemBodies wire projection", () => {
     ).toBe(
       "Ok I fixed the date picker in src/date_picker.ts, see the run. ran *.ts tests kept snake_case_names, 2 * 3 and *stars* const ok = true; a b",
     );
+    const ordinary = "See [data 1].\n\nEach [data N] above is given below in its <data> tag. Why?";
+    expect(messagePreviewText(ordinary)).toBe(
+      "See [data 1]. Each [data N] above is given below in its tag. Why?",
+    );
     expect(messagePreviewText(`${"word ".repeat(40)}`)).toBe(`${"word ".repeat(27)}word…`);
     expect(messagePreviewText(`${"a".repeat(138)} 👩‍👩‍👧‍👦👩‍👩‍👧‍👦`)).toBe(`${"a".repeat(138)}…`);
   });

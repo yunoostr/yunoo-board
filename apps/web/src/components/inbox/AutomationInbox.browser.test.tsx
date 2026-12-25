@@ -29,6 +29,28 @@ vi.mock(import("~/state/bots"), async (original) => ({
   }),
 }));
 
+const store = vi.hoisted(() => ({ run: null as object | null, reads: 0 }));
+vi.mock(import("~/state/server"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    serverEnvironment: { ...actual.serverEnvironment, workflowRun: (() => "run") as never },
+  };
+});
+vi.mock(import("~/state/query"), async (original) => ({
+  ...(await original()),
+  useEnvironmentQuery: ((request: string | null) => {
+    if (request !== null) store.reads += 1;
+    return { data: request === null ? null : store.run };
+  }) as never,
+}));
+/** The run the requests of a test belong to, as the server reads it. */
+const runOf = (run: object | null) => {
+  store.run = run;
+  store.reads = 0;
+  return { [Symbol.dispose]: () => void (store.run = null) };
+};
+
 const environmentId = "env" as EnvironmentId;
 const approval = (extra: Partial<AutomationInboxItem> = {}): AutomationInboxItem =>
   ({
@@ -108,6 +130,79 @@ it("titles an approval with the first line of its question, and explains it with
   await screen.rerender(<Detail item={item} />);
   await expect.element(screen.getByRole("heading", { name: "Fermer VEL-55 ?" })).toBeVisible();
   await expect.element(screen.getByText("Les deux décrivent le même bug.")).toBeVisible();
+});
+
+it("asks the owner's question in the list and the title, and sets a bot's answer apart", async () => {
+  const study = "Les deux se valent ?\nMerges acme/web#7 at commit bbbbbbb, and no later one.";
+  const item = approval({
+    bot: { id: "kiki" },
+    question: `${study}\n\nFermer VEL-55 ?`,
+    merges: [
+      { url: "https://github.com/acme/web/pull/7", name: "acme/web#7", headSha: "aaaaaaa1" },
+    ],
+  });
+  using _run = runOf({ run: { status: "waiting" }, steps: [{ result: { answers: { study } } }] });
+  await using screen = await render(<Row item={item} />);
+  await expect.element(screen.getByText("Fermer VEL-55 ?", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/Les deux se valent/)).not.toBeInTheDocument();
+  await screen.rerender(<Detail item={item} />);
+  await expect.element(screen.getByRole("heading", { name: "Fermer VEL-55 ?" })).toBeVisible();
+  const said = screen.getByRole("blockquote");
+  await expect.element(said).toHaveTextContent(study.replace("\n", " "));
+  await expect.element(screen.getByText(/at commit aaaaaaa, and no later one/)).toBeVisible();
+});
+
+it("reads no run for an approval of one line, nor for the rows of those that ended", async () => {
+  using _run = runOf(null);
+  const ended = { outcome: "approved", doneAt: "2026-12-23T11:00:00.000Z" } as const;
+  await using screen = await render(<Row item={approval({ bot: { id: "kiki" } })} />);
+  await screen.rerender(
+    <Row item={approval({ bot: { id: "kiki" }, question: "Un\nDeux ?", ...ended })} />,
+  );
+  await expect.element(screen.getByText("Un", { exact: true })).toBeVisible();
+  expect(store.reads).toBe(0);
+});
+
+it("tells the changes as made only once the run ended well", async () => {
+  using _run = runOf(null);
+  const title = "A".repeat(300);
+  const item = approval({
+    question: title,
+    issues: [
+      {
+        tracker: "linear",
+        name: "VEL-55",
+        title,
+        url: "https://linear.app/a/issue/VEL-55",
+        changes: [
+          { action: "comment" },
+          { action: "setState", value: "Done" },
+          { action: "comment" },
+          { action: "comment", unsure: true },
+        ],
+      },
+    ],
+    outcome: "approved",
+    doneAt: "2026-12-23T11:00:00.000Z",
+  });
+  await using screen = await render(<Detail item={item} />);
+  const row = screen.getByRole("list", { name: "Issues this changes" }).getByRole("listitem");
+  const planned = `VEL-55${title}gets 2 comments, moves to Done, and may get a comment`;
+  await expect.element(row).toHaveTextContent(planned);
+  for (const status of ["running", "paused", "stopped", "cancelled"]) {
+    store.run = { run: { status }, steps: [] };
+    await screen.rerender(<Detail item={{ ...item }} />);
+    await expect.element(row).toHaveTextContent(planned);
+  }
+  store.run = { run: { status: "completed" }, steps: [] };
+  await screen.rerender(<Detail item={{ ...item }} />);
+  await expect
+    .element(row)
+    .toHaveTextContent(`VEL-55${title}got 2 comments, moved to Done, and may get a comment`);
+  for (const long of [row, screen.getByRole("heading", { name: title })]) {
+    const { scrollWidth, clientWidth } = long.element();
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  }
 });
 
 it("lists the issues an approval changes, and holds nothing unknown for sure", async () => {

@@ -13350,14 +13350,46 @@
   "60a8125f4f35579a": ["Eligió «", ["choice"], "». La automatización tomó el otro camino."],
   "36fd2ec6ad168a2c": "No llegó ninguna respuesta a tiempo. La automatización continuó sin ella.",
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
-  "e3207c0c853080c4": "quizá reciba un comentario",
-  "0c2ff0ecd02cb342": "recibe un comentario",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "quizá reciba un comentario",
+        "other": ["quizá reciba ", ["count"], " comentarios"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "recibió un comentario",
+        "other": ["recibió ", ["count"], " comentarios"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "recibe un comentario",
+        "other": ["recibe ", ["count"], " comentarios"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "quizá se asigne",
+  "9d818c7dccf7e29b": ["se asignó a ", ["name"]],
   "f3371f4fb640d105": ["se asigna a ", ["name"]],
+  "ed1e91854f51f203": ["pasó a ", ["state"]],
   "a2e6d8bfb02b98b1": ["pasa a ", ["state"]],
   "ecda106ca55dda7b": ["prioridad: ", ["priority"]],
-  "96465f8e57b8473a": "pierde sus etiquetas",
   "73328dd2612ccf16": ["etiquetas: ", ["labels"]],
+  "d5467d62619c287e": "perdió sus etiquetas",
+  "96465f8e57b8473a": "pierde sus etiquetas",
+  "5e903ad8b646ff26": "cambió",
   "8c64acb67c8d85ce": "cambia",
   "a856af2f0fc30fe4": "Incidencias que esto cambia",
   "b463cedc21b0b33a": "Puede haber más cambios en las incidencias, según lo que venga después.",
@@ -13568,6 +13600,7 @@
   "f0e3133bccf7e0fa": "Nada espera tu decisión.",
   "05871c78886ca013": "Las decisiones que tomes aparecen aquí con lo que decidiste.",
   "3159c4f6f80940f4": "Bandeja de entrada",
+  "7934a79b6cf5cf3e": "Volver a la lista",
   "a4d08a11dcd58d02": "Esta solicitud ya se ha atendido.",
   "9289a7073069737f": "Sin comentarios pendientes",
   "bcc9d5522b4692de": [
@@ -23114,7 +23147,6 @@
       "c": "Volver a las ejecuciones"
     }
   ],
-  "7934a79b6cf5cf3e": "Volver a la lista",
   "783e616cb0476c17": [
     "Un flujo de trabajo une agentes, código, programaciones y preguntas para ti en una sola ejecución que sobrevive a los reinicios. Escribe uno en",
     " ",
