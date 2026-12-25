@@ -29,21 +29,31 @@ const ROOTED = /^(?:[\\/~$]|[A-Za-z]:)/;
 const LONGEST_PATH = 4096;
 const MOST_VALUES = 10_000;
 
+/** Goes along `path` from `folder`, without the `.` and `..`. */
+const under = (folder: string, path: string) => {
+  let at = folder;
+  for (const part of path.split(/[\\/]/)) {
+    if (part === "..") at = at.slice(0, Math.max(0, at.lastIndexOf("/")));
+    else if (part !== "" && part !== ".") at += `/${part}`;
+  }
+  return at;
+};
+const fromRoot = (path: string) =>
+  under(
+    "",
+    path
+      .replace(/^\/?\$(?:HOME\b|\{HOME\})/, "~")
+      .replace(/^\/?([A-Za-z]):?(?=[\\/])/, (_drive, letter: string) => `/${letter.toLowerCase()}`),
+  );
+/** `path` seen from a folder already located. */
+const seenFrom = (folder: string, path: string) =>
+  ROOTED.test(path) ? fromRoot(path) : under(folder, path);
+
 /**
  * `path` seen from `folder`, without its `.` and `..`, its home, drive and separators written one
  * way on any system.
  */
-export const located = (folder: string, path: string) => {
-  const parts: Array<string> = [];
-  const whole = (ROOTED.test(path) ? path : `${folder}/${path}`)
-    .replace(/^\/?\$(?:HOME\b|\{HOME\})/, "~")
-    .replace(/^\/?([A-Za-z]):?(?=[\\/])/, (_drive, letter: string) => `/${letter.toLowerCase()}`);
-  for (const part of whole.split(/[\\/]/)) {
-    if (part === "..") parts.pop();
-    else if (part !== "" && part !== ".") parts.push(part);
-  }
-  return `/${parts.join("/")}`;
-};
+export const located = (folder: string, path: string) => seenFrom(fromRoot(folder), path);
 
 const unquoted = (word: string) =>
   word.replaceAll(
@@ -213,7 +223,7 @@ const makeVariables = () => {
  * its output. As many, in the same order, whatever `cwd` is.
  */
 export const filesShown = (script: string, cwd: string, name: string) => {
-  const root = { ...makeGroup(""), folders: [cwd] };
+  const root = { ...makeGroup(""), folders: [fromRoot(cwd)] };
   const commands = commandsOf(script, root).map((command) => ({ command, ran: ranBy(command) }));
   /** The commands whose output comes out of the pipes they are in. */
   const shown = new Set<Command>();
@@ -255,7 +265,7 @@ export const filesShown = (script: string, cwd: string, name: string) => {
       variables.set(first, ran.args.slice(2));
     } else if ((ran.name === "cd" || ran.name === "pushd") && first !== undefined) {
       const [to = first, ...others] = variables.expand(first);
-      const next = located(folder, others.length === 0 ? to : first);
+      const next = seenFrom(folder, others.length === 0 ? to : first);
       if (ran.name === "cd") within.folders.pop();
       within.folders.push(next.length > LONGEST_PATH ? folder : next);
     } else if (ran.name === "popd" && within.folders.length > 1) within.folders.pop();
@@ -263,7 +273,7 @@ export const filesShown = (script: string, cwd: string, name: string) => {
       for (const arg of ran.args) {
         if (arg.startsWith("-") || ASSIGNS.test(arg)) continue;
         for (const file of variables.expand(arg)) {
-          if (file.endsWith(name)) files.push(located(folder, file));
+          if (file.endsWith(name)) files.push(seenFrom(folder, file));
         }
       }
     }
