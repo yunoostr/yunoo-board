@@ -29,6 +29,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
+import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { type RateWindow, takeRateSlot } from "../scheduledTasks/webhookRateLimit.ts";
@@ -167,7 +168,7 @@ const callOf = (
   secrets: ReadonlyArray<string>,
   signatureHeaders: ReadonlyArray<string>,
 ): AutomationCall => {
-  const masked = secretMask(secrets);
+  const masked = secretMask(secrets).text;
   const bodyText = masked(request.bodyText);
   const headers = Object.fromEntries(
     Object.entries(request.headers).flatMap(([name, value]) =>
@@ -222,6 +223,7 @@ const make = Effect.gen(function* () {
   const automations = yield* Automations.Automations;
   const runs = yield* AutomationRuns.AutomationRuns;
   const secrets = yield* KnownSecrets.mask;
+  const refreshLogMask = yield* LogMask.refresh;
 
   // In memory, as scheduled tasks count theirs. `arrivals` gives its place back once a call is
   // found good, so it counts the bad ones; `accepted` counts the good ones.
@@ -294,7 +296,7 @@ const make = Effect.gen(function* () {
       SELECT automation_id, ${`${HOOK_PREFIX}${id}`}, ${yield* newToken}
       FROM automations WHERE automation_id = ${id}
       ON CONFLICT DO NOTHING
-    `.pipe(Effect.mapError(writeFailed));
+    `.pipe(Effect.mapError(writeFailed), Effect.andThen(refreshLogMask));
   });
 
   const address: AutomationHooks["Service"]["address"] = Effect.fn("AutomationHooks.address")(
@@ -517,7 +519,7 @@ const make = Effect.gen(function* () {
       yield* address(input);
       yield* sql`
         UPDATE automation_hooks SET token = ${yield* newToken} WHERE automation_id = ${input.id}
-      `.pipe(Effect.mapError(writeFailed));
+      `.pipe(Effect.mapError(writeFailed), Effect.andThen(refreshLogMask));
       return yield* read(input.id);
     }),
 
@@ -543,7 +545,7 @@ const make = Effect.gen(function* () {
       yield* ensure(input.id);
       yield* sql`
         UPDATE automation_hooks SET signing_key = ${input.key} WHERE automation_id = ${input.id}
-      `.pipe(Effect.mapError(writeFailed));
+      `.pipe(Effect.mapError(writeFailed), Effect.andThen(refreshLogMask));
       return yield* read(input.id);
     }),
 

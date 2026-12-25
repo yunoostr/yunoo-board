@@ -27,6 +27,7 @@ import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -506,6 +507,30 @@ describe("AutomationHooks", () => {
         assert.strictEqual(yield* send(id, { path }), "not_found");
       }).pipe(Effect.provide(server({ on: false })));
       assert.lengthOf(started, 1);
+    }),
+  );
+
+  it.effect("tells the logs of each address and key once it is stored", () =>
+    Effect.gen(function* () {
+      const { server, sql } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const logs = yield* LogMask.LogMask;
+        const id = yield* live();
+        let known = "";
+        yield* logs.follow(
+          sql`SELECT token, signing_key FROM automation_hooks`.pipe(
+            Effect.map((rows) => void (known = JSON.stringify(rows))),
+            Effect.orDie,
+          ),
+        );
+        for (const make of [hooks.address({ id }), hooks.rotate({ id })]) {
+          const { path } = yield* make;
+          assert.include(known, path.split("/").at(-1)!);
+        }
+        yield* hooks.setKey({ id, key: KEY });
+        assert.include(known, KEY);
+      }).pipe(Effect.provide(server().pipe(Layer.provideMerge(LogMask.layer))));
     }),
   );
 

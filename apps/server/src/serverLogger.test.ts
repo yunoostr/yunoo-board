@@ -1,6 +1,7 @@
 import * as NodePath from "@effect/platform-node/NodePath";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeOS from "node:os";
+import * as NodeUtil from "node:util";
 
 import { ExternalLauncherBrowserSpawnError } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
@@ -19,6 +20,7 @@ import * as OtelEnvironment from "@yunoo/shared/otelEnvironment";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
+import * as LogMask from "./observability/LogMask.ts";
 import * as ServerLogger from "./serverLogger.ts";
 import {
   announceStartupPairingUrl,
@@ -102,6 +104,7 @@ const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =
 const logInSpanThrough = (
   overrides: Partial<ServerConfig.ServerConfig["Service"]>,
   program: Effect.Effect<void> = Effect.log("server logger under test"),
+  secret?: string,
 ) =>
   Effect.gen(function* () {
     const requests: Array<ExportedRequest> = [];
@@ -123,6 +126,18 @@ const logInSpanThrough = (
           ServerLogger.layer.pipe(
             Layer.provide(layerConfig(overrides)),
             Layer.provide(layerCollector(requests)),
+            Layer.provide(
+              Layer.effect(
+                LogMask.LogMask,
+                Effect.tap(LogMask.LogMask, (mask) =>
+                  Effect.sync(() =>
+                    mask.set((text) =>
+                      secret === undefined ? text : text.replaceAll(secret, "[withheld]"),
+                    ),
+                  ),
+                ),
+              ).pipe(Layer.provide(LogMask.layer)),
+            ),
           ),
           layerTracer,
         ),
@@ -148,6 +163,45 @@ describe("ServerLoggerLive", () => {
       assert.notInclude(body, "ticket-secret");
       assert.notInclude(body, "proof-secret");
     }),
+  );
+
+  it.effect("withholds a secret in all a line says, printed or exported, and keeps the line", () =>
+    Effect.gen(function* () {
+      const secret = "planted-9f27c1d4";
+      const refused = Object.assign(new Error(`error ${secret}`), {
+        answer: { deep: [{ said: `body ${secret}` }] },
+      });
+      const program = Effect.logError(
+        `message ${secret}`,
+        { "a field": [`value ${secret}`], [secret]: 1 },
+        refused,
+        new Map([["entry", `mapped ${secret}`]]),
+        Cause.fail(new Error(`cause ${secret}`)),
+        { untouched: "a sentence that stays" },
+      ).pipe(Effect.annotateLogs({ "a note": `annotation ${secret}` }));
+      const { requests } = yield* logInSpanThrough(
+        { otlpLogsUrl: "https://collector.example.com/v1/logs" },
+        program,
+        secret,
+      );
+      const exported = requests.map((request) => request.body).join("\n");
+      const printed = NodeUtil.inspect(yield* TestConsole.logLines, { depth: null });
+      for (const text of [exported, printed]) {
+        assert.notInclude(text, secret);
+        for (const kept of [
+          "message [withheld]",
+          "value [withheld]",
+          "error [withheld]",
+          "body [withheld]",
+          "mapped [withheld]",
+          "cause [withheld]",
+          "annotation [withheld]",
+          "a sentence that stays",
+        ]) {
+          assert.include(text, kept);
+        }
+      }
+    }).pipe(Effect.provide(TestConsole.layer)),
   );
 
   describe("startup pairing URL", () => {

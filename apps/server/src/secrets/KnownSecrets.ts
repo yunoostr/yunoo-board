@@ -19,15 +19,22 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { secretMask } from "../automations/secretMask.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import { isCredentialName } from "../scheduledTasks/webhookTemplate.ts";
 
 export interface Mask {
   readonly text: (text: string) => string;
   /** Every text in it, and the names of its fields. */
   readonly json: <Value extends Schema.Json>(value: Value) => Value;
+  /**
+   * The last place, `at` or before, that cuts a text through no secret. For a text cut before it
+   * is masked: a part of a secret is no longer known as one.
+   */
+  readonly cut: (text: string, at: number) => number;
 }
 
-const maskOf = (text: (text: string) => string): Mask => {
+/** @public */
+export const maskOf = ({ text, cut }: Pick<Mask, "text" | "cut">): Mask => {
   const masked = (value: Schema.Json): Schema.Json => {
     if (typeof value === "string") return text(value);
     if (typeof value !== "object" || value === null) return value;
@@ -36,10 +43,13 @@ const maskOf = (text: (text: string) => string): Mask => {
       Object.entries(value).map(([name, each]) => [text(name), masked(each)]),
     );
   };
-  return { text, json: (value) => masked(value) as typeof value };
+  return { text, cut, json: (value) => masked(value) as typeof value };
 };
 
-const NO_MASK = maskOf((text) => text);
+const NO_MASK = maskOf({
+  text: (text) => text,
+  cut: (text, at) => Math.min(text.length, at),
+});
 
 /** `failure` with the texts it holds masked. */
 export const maskedFailure = (mask: Mask, failure: WorkflowStepFailure): WorkflowStepFailure => ({
@@ -103,6 +113,10 @@ const isPublicName = (name: string) =>
       .at(-1) ?? "",
   );
 
+/** Where a credential is exchanged, such as `tokenEndpoint`: an address with none in it. */
+const isPlainEndpoint = (name: string, value: unknown) =>
+  /endpoint$/i.test(name) && typeof value === "string" && /^https?:\/\/[^\s@?#]+$/i.test(value);
+
 /** Words, a date, an email or the address of a site: what a text can hold without a secret. */
 const ORDINARY = [
   /^(?:\p{Lu}?\p{Ll}{1,20}|\p{Lu}{1,20})(?:[\s_.,:/-]+(?:\p{Lu}?\p{Ll}{1,20}|\p{Lu}{1,20}))*$/u,
@@ -129,7 +143,13 @@ const credentialsOf = (value: Schema.Json, named: Named): ReadonlyArray<string> 
   if (Array.isArray(value)) return value.flatMap((each) => credentialsOf(each, named));
   if (!Predicate.isObject(value)) return [];
   return Object.entries(value).flatMap(([name, each]) => {
-    const own = isCredentialName(name) ? "certain" : isPublicName(name) ? "public" : named;
+    const own = isPlainEndpoint(name, each)
+      ? "public"
+      : isCredentialName(name)
+        ? "certain"
+        : isPublicName(name)
+          ? "public"
+          : named;
     return credentialsOf(each as Schema.Json, own);
   });
 };
@@ -167,6 +187,7 @@ const make = Effect.gen(function* () {
   const files = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { directory } = yield* ServerSecretStore.ServerSecretStore;
+  const logs = yield* Effect.serviceOption(LogMask.LogMask);
 
   let stored: { readonly at: number; readonly secrets: ReadonlyArray<string> } | undefined;
   /** A secret is written beside its place and renamed, so a change to any changes the folder. */
@@ -205,33 +226,46 @@ const make = Effect.gen(function* () {
       ),
     ),
   );
-  const hooks = sql<{ readonly token: string; readonly key: string | null }>`
+  let addressed: ReadonlyArray<string> = [];
+  const hooks = sql<{ readonly token: string | null; readonly key: string | null }>`
     SELECT token, signing_key AS "key" FROM automation_hooks
     UNION ALL SELECT token, NULL FROM workflow_hooks
+    UNION ALL SELECT webhook_token, webhook_secret FROM scheduled_tasks
   `.pipe(
-    Effect.map((rows) =>
-      rows.flatMap((row) => (row.key === null ? [row.token] : [row.token, row.key])),
-    ),
+    Effect.map((rows) => {
+      addressed = rows.flatMap((row) => [row.token, row.key]).filter((each) => each !== null);
+      return addressed;
+    }),
     Effect.catch((cause) =>
       Effect.as(
         Effect.logWarning("The addresses that start runs could not be read to mask them", cause),
-        [] as ReadonlyArray<string>,
+        addressed,
       ),
     ),
   );
 
   let last: { readonly key: string; readonly mask: Mask } | undefined;
-  return KnownSecrets.of({
-    mask: Effect.gen(function* () {
-      const pieces = [
-        ...new Set([...(yield* hooks), ...(yield* readStored)].flatMap(piecesOf)),
-        // The longest first, so one that holds another is withheld whole.
-      ].toSorted((a, b) => b.length - a.length || (a < b ? -1 : 1));
-      const key = pieces.join("\n");
-      if (last?.key !== key) last = { key, mask: maskOf(secretMask(pieces)) };
-      return last.mask;
-    }).pipe(Effect.withSpan("KnownSecrets.mask")),
-  });
+  const mask = Effect.gen(function* () {
+    const pieces = [
+      ...new Set([...(yield* hooks), ...(yield* readStored)].flatMap(piecesOf)),
+      // The longest first, so one that holds another is withheld whole.
+    ].toSorted((a, b) => b.length - a.length || (a < b ? -1 : 1));
+    const key = pieces.join("\n");
+    if (last?.key !== key) {
+      last = { key, mask: maskOf(secretMask(pieces)) };
+      if (Option.isSome(logs)) logs.value.set(last.mask.text);
+    }
+    return last.mask;
+  }).pipe(Effect.withSpan("KnownSecrets.mask"));
+  if (Option.isSome(logs)) {
+    // The folder changes twice in one tick of its clock when two secrets are stored at once.
+    const again = Effect.suspend(() => {
+      stored = undefined;
+      return Effect.asVoid(mask);
+    });
+    yield* logs.value.follow(again);
+  }
+  return KnownSecrets.of({ mask });
 });
 
 export const layer = Layer.effect(KnownSecrets, make);

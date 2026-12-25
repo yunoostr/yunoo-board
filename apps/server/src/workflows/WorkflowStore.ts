@@ -24,6 +24,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 
 export { WorkflowRun, WorkflowRunStatus, WorkflowStep };
@@ -502,6 +503,11 @@ export class WorkflowStore extends Context.Service<
     ) => Effect.Effect<void>;
     /** Say something about a step that is under way, such as when its sleep ends. */
     readonly stepDetail: (runId: string, name: string, detail: string) => Effect.Effect<void>;
+    /**
+     * A reason the run goes on with, no longer than one it shows. Not masked, as the run may use
+     * it, and cut through no secret, so it is still masked whole wherever it is shown.
+     */
+    readonly cut: (reason: string) => Effect.Effect<string>;
     readonly mailPut: (mail: {
       readonly signalId: string;
       readonly address: SignalAddress;
@@ -622,6 +628,7 @@ export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const changes = yield* PubSub.unbounded<string>();
   const secrets = yield* KnownSecrets.mask;
+  const refreshLogMask = yield* LogMask.refresh;
   // A write here is bookkeeping for a run the engine already journaled: failing it would park a
   // healthy run, so a database that cannot take it is a defect of the process instead.
   const write = <A, E>(runId: string, effect: Effect.Effect<A, E>) =>
@@ -1754,18 +1761,23 @@ export const make = Effect.gen(function* () {
       const full =
         whole.length <= STEP_RESULT_MASKED
           ? jsonText(mask.json(value))
-          : mask.text(whole.slice(0, STEP_RESULT_MASKED));
+          : mask.text(whole.slice(0, mask.cut(whole, STEP_RESULT_MASKED)));
       const kept =
         whole.length <= STEP_RESULT_MASKED && full.length <= STEP_RESULT_KEPT
           ? full
           : jsonText(stepResultCut(full));
-      const words = mask.text((said ?? "").slice(0, STEP_RESULT_MASKED)).trim();
+      const spoken = said ?? "";
+      const words = mask.text(spoken.slice(0, mask.cut(spoken, STEP_RESULT_MASKED))).trim();
       const keptSaid =
         words === "" ? null : words.length <= STEP_RESULT_KEPT ? words : stepResultCut(words);
       yield* sql`
         UPDATE workflow_steps SET result_json = ${kept}, said = ${keptSaid}
         WHERE run_id = ${runId} AND name = ${name}
       `.pipe(Effect.orDie);
+    }),
+    cut: Effect.fnUntraced(function* (reason) {
+      const kept = detailCut(reason);
+      return kept === reason ? reason : reason.slice(0, (yield* secrets).cut(reason, kept.length));
     }),
     stepDetail: Effect.fn("WorkflowStore.stepDetail")(function* (runId, name, detail) {
       const shown = detailCut((yield* secrets).text(detail));
@@ -2023,6 +2035,7 @@ export const make = Effect.gen(function* () {
       const rows = yield* sql<{ token: string }>`
         SELECT token FROM workflow_hooks WHERE hook_id = ${hookId}
       `;
+      yield* refreshLogMask;
       return rows[0]?.token ?? fresh;
     }, Effect.orDie),
     queuesForPlace: Effect.fn("WorkflowStore.queuesForPlace")(function* (runId, name) {

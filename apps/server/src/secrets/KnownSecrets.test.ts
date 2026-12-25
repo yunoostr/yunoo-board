@@ -4,11 +4,13 @@ import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "./KnownSecrets.ts";
@@ -17,7 +19,15 @@ import * as KnownSecrets from "./KnownSecrets.ts";
 const withSecrets = <A, E>(
   use: (
     write: (name: string, value: string | Uint8Array) => Effect.Effect<void>,
-  ) => Effect.Effect<A, E, KnownSecrets.KnownSecrets | SqlClient.SqlClient>,
+  ) => Effect.Effect<
+    A,
+    E,
+    | KnownSecrets.KnownSecrets
+    | SqlClient.SqlClient
+    | LogMask.LogMask
+    | ServerSecretStore.ServerSecretStore
+    | FileSystem.FileSystem
+  >,
 ) =>
   Effect.gen(function* () {
     const files = yield* FileSystem.FileSystem;
@@ -35,8 +45,9 @@ const withSecrets = <A, E>(
         yield* files.utimes(directory, written, written);
       }).pipe(Effect.orDie);
     const layer = KnownSecrets.layer.pipe(
-      Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
+      Layer.provideMerge(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
       Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+      Layer.provideMerge(LogMask.layer),
     );
     return yield* Effect.andThen(runMigrations(), use(write)).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
@@ -163,4 +174,89 @@ it.effect(
         assert.deepStrictEqual(on.json(value), { a: [`x ${WITHHELD}`], [WITHHELD]: 3 });
       }),
     ),
+);
+
+/** A scheduled task `id` whose address and signing key are these. */
+const scheduled = (id: string, token: string, secret: string | null) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const columns = yield* sql<{ readonly name: string; readonly type: string }>`
+      SELECT name, type FROM pragma_table_info('scheduled_tasks')
+      WHERE "notnull" = 1 AND dflt_value IS NULL AND name <> 'task_id'
+    `;
+    yield* sql`INSERT INTO scheduled_tasks ${sql.insert({
+      ...Object.fromEntries(columns.map(({ name, type }) => [name, type === "INTEGER" ? 0 : "{}"])),
+      task_id: id,
+      webhook_token: token,
+      webhook_secret: secret,
+    })}`;
+  });
+
+it.effect("the address of a scheduled task and its signing key are secrets too", () =>
+  withSecrets(
+    Effect.fnUntraced(function* () {
+      yield* scheduled("one", "task-token-123456", "task-key-abcdef");
+      yield* scheduled("two", "task-token-789012", null);
+      assert.strictEqual(
+        yield* masked("task-token-123456 task-key-abcdef task-token-789012"),
+        `${WITHHELD} ${WITHHELD} ${WITHHELD}`,
+      );
+    }),
+  ),
+);
+
+it.effect("while the database cannot be read, the addresses known before stay withheld", () =>
+  withSecrets(
+    Effect.fnUntraced(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* scheduled("one", "task-token-123456", null);
+      assert.strictEqual(yield* masked("task-token-123456"), WITHHELD);
+      yield* sql`ALTER TABLE scheduled_tasks RENAME TO away`;
+      assert.strictEqual(yield* masked("task-token-123456"), WITHHELD);
+    }),
+  ),
+);
+
+it.effect("the address where a token is exchanged is shown, unless it holds a secret itself", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write(
+        "registration",
+        JSON.stringify({
+          tokenEndpoint: "https://auth.example.com/oauth/token",
+          token_endpoint: "https://auth.example.com/oauth/other",
+          secretEndpoint: "https://auth.example.com/hook?key=tok-in-address-1",
+          clientSecret: "tok-client-123456",
+        }),
+      );
+      const shown = "https://auth.example.com/oauth/token https://auth.example.com/oauth/other";
+      assert.strictEqual(yield* masked(shown), shown);
+      assert.strictEqual(
+        yield* masked("https://auth.example.com/hook?key=tok-in-address-1 tok-client-123456"),
+        `${WITHHELD} ${WITHHELD}`,
+      );
+    }),
+  ),
+);
+
+it.effect("the logs withhold a secret as soon as they are told of it", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      const logs = yield* LogMask.LogMask;
+      const files = yield* FileSystem.FileSystem;
+      yield* write("first", "tok-first-123456");
+      assert.strictEqual(logs.text("tok-first-123456"), "tok-first-123456");
+      yield* logs.refresh;
+      assert.strictEqual(logs.text("tok-first-123456"), WITHHELD);
+
+      // Stored in the same tick of the disk's clock: the folder reads as unchanged.
+      const { directory = "" } = yield* ServerSecretStore.ServerSecretStore;
+      const { mtime } = yield* files.stat(directory);
+      const at = Option.getOrThrow(mtime);
+      yield* write("second", "tok-second-123456");
+      yield* files.utimes(directory, at, at);
+      yield* logs.refresh;
+      assert.strictEqual(logs.text("tok-second-123456"), WITHHELD);
+    }),
+  ),
 );

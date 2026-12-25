@@ -18,14 +18,18 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
+import { secretMask } from "../automations/secretMask.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as LogMask from "../observability/LogMask.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import { WITHHELD } from "./webhookUrlToken.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
 
@@ -98,12 +102,14 @@ const withService = <A, E>(
       readonly release: Deferred.Deferred<void>;
     };
     readonly completedLaunches?: Set<string>;
-    readonly failLaunches?: { remaining: number };
+    readonly failLaunches?: { remaining: number; readonly saying?: string };
     readonly gate?: Deferred.Deferred<void>;
     readonly gateForTask?: (input: LaunchInput) => Deferred.Deferred<void> | undefined;
     readonly sql?: SqlClient.SqlClient;
     readonly workers?: Map<string, Effect.Effect<void>>;
     readonly policy?: ManagedPolicyDocument;
+    readonly secrets?: ReadonlyArray<string>;
+    readonly onSecretStored?: () => void;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -157,7 +163,7 @@ const withService = <A, E>(
               Effect.andThen(
                 Effect.sync(() => {
                   if (options.failLaunches && options.failLaunches.remaining-- > 0)
-                    throw new Error("injected start failure");
+                    throw new Error(options.failLaunches.saying ?? "injected start failure");
                 }),
               ),
               Effect.as({ threadId: "thread-1", resumed: false } as never),
@@ -179,6 +185,14 @@ const withService = <A, E>(
         },
       }),
       ManagedPolicy.layerTest(options.policy),
+      Layer.effectDiscard(
+        Effect.flatMap(LogMask.LogMask, (logs) =>
+          logs.follow(Effect.sync(() => options.onSecretStored?.())),
+        ),
+      ).pipe(Layer.provideMerge(LogMask.layer)),
+      Layer.succeed(KnownSecrets.KnownSecrets, {
+        mask: Effect.succeed(KnownSecrets.maskOf(secretMask(options.secrets ?? []))),
+      }),
     );
     return yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
@@ -751,6 +765,93 @@ it.effect("start failures release replay keys for redelivery", () =>
       }),
     { failLaunches: { remaining: 1 } },
   ),
+);
+
+it.effect("the logs are told of each address and key a task stores", () => {
+  let reads = 0;
+  return withService(
+    ({ service }) =>
+      Effect.gen(function* () {
+        const begun = reads;
+        const { task } = yield* service.upsert(yield* webhookTaskInput());
+        const saved = reads;
+        assert.isAbove(saved, begun);
+        yield* service.rotateWebhookToken({ id: task.id });
+        assert.isAbove(reads, saved);
+      }),
+    { onSecretStored: () => void (reads += 1) },
+  );
+});
+
+it.effect(
+  "a secret in a delivery reaches the agent and is withheld wherever the task is read",
+  () => {
+    const secret = "planted-9f27c1d4";
+    return withService(
+      ({ service, sql, launches }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({ prompt: "Look: {{body}}" }),
+          );
+          // Cut in the middle of the secret, in the body and in the prompt that quotes it.
+          const limit = 64 * 1024;
+          // The prompt has 33 characters before what it quotes.
+          const said = `${secret} ${"-".repeat(limit - 41 - 17)}${secret}${"-".repeat(12)}`;
+          const bodyText = `${said}${secret}${"-".repeat(1_000)}`;
+          yield* waitForSpan(
+            service.triggerWebhook(
+              requestFor(task, {
+                headers: { "content-type": `text/plain; ${secret}`, "x-note": secret },
+                query: `note=${secret}`,
+                body: new TextEncoder().encode(bodyText),
+                bodyText,
+              }),
+            ),
+            "ScheduledTaskService.runWebhookDelivery",
+          );
+          const { initialMessage } = yield* Queue.take(launches);
+          assert.include(initialMessage?.text, bodyText);
+
+          const list = yield* service.listWebhookDeliveries({
+            id: task.id,
+            acceptAnyOutcome: true,
+          });
+          const { delivery } = yield* service.getWebhookDelivery({
+            id: task.id,
+            deliveryId: list.deliveries[0]!.id,
+          });
+          for (const field of ["contentType", "query", "body", "renderedPrompt"] as const) {
+            assert.include(delivery[field], WITHHELD, field);
+          }
+          assert.strictEqual(delivery.headers["x-note"], WITHHELD);
+          assert.isTrue(delivery.bodyTruncated);
+          assert.isAbove(delivery.body?.length ?? 0, limit - 100);
+          assert.isAbove(delivery.renderedPrompt?.length ?? 0, limit - 100);
+          const read = JSON.stringify([
+            list,
+            delivery,
+            (yield* service.list()).tasks[0]!.lastRunError,
+          ]);
+          assert.include(read, `Refused with ${WITHHELD}.`);
+          assert.notInclude(read, "plant");
+
+          const [row] = yield* sql`SELECT last_run_error FROM scheduled_tasks`;
+          assert.deepStrictEqual(row, { last_run_error: `Refused with ${WITHHELD}.` });
+          // What was kept before the secret was known is withheld when it is read.
+          yield* sql`UPDATE scheduled_task_webhook_deliveries SET
+          error = ${`Before ${secret}`}, missing_fields_json = ${JSON.stringify([secret])}`;
+          const [kept] = (yield* service.listWebhookDeliveries({
+            id: task.id,
+            acceptAnyOutcome: true,
+          })).deliveries;
+          assert.strictEqual(kept?.error, `Before ${WITHHELD}`);
+          assert.deepStrictEqual(kept?.missingFields, [WITHHELD]);
+          yield* sql`UPDATE scheduled_tasks SET last_run_error = ${`Before ${secret}`}`;
+          assert.strictEqual((yield* service.list()).tasks[0]!.lastRunError, `Before ${WITHHELD}`);
+        }),
+      { secrets: [secret], failLaunches: { remaining: 1, saying: `Refused with ${secret}.` } },
+    );
+  },
 );
 
 it.effect("main retention keeps fifty runs and preserves filtered and dedupe buckets", () =>

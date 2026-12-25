@@ -13,6 +13,8 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { routineSpan } from "@yunoo/shared/observability";
 
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+
 // Enough for a client that was away for a while to catch up; older news is in the stores.
 const KEPT = 1_000;
 // Ids outlive the events they name, so a late repeat of an evicted milestone is still one.
@@ -90,12 +92,23 @@ export class MilestoneHub extends Context.Service<
   }
 >()("yunoo/milestones/MilestoneHub") {}
 
+/** Its texts for a reader. What was published before a secret was stored can hold it too. */
+const maskedMilestone = (mask: KnownSecrets.Mask, event: MilestoneEvent): MilestoneEvent => ({
+  ...event,
+  ...("runTitle" in event ? { runTitle: mask.text(event.runTitle) } : {}),
+  ...("question" in event ? { question: mask.text(event.question) } : {}),
+  ...("reason" in event ? { reason: mask.text(event.reason) } : {}),
+  ...("summary" in event ? { summary: mask.text(event.summary) } : {}),
+  ...("detail" in event && event.detail !== null ? { detail: mask.text(event.detail) } : {}),
+});
+
 interface Kept {
   readonly event: MilestoneEvent;
   readonly seq: number;
 }
 
 const make = Effect.gen(function* () {
+  const secrets = yield* KnownSecrets.mask;
   const pubsub = yield* PubSub.sliding<Kept>(SUBSCRIBER_BACKLOG);
   const kept: Array<Kept> = [];
   const seen = new Set<MilestoneId>();
@@ -138,8 +151,8 @@ const make = Effect.gen(function* () {
     return { entries, truncated };
   };
 
-  const positioned = (entry: Kept): PositionedMilestone => ({
-    event: entry.event,
+  const positioned = (mask: KnownSecrets.Mask, entry: Kept): PositionedMilestone => ({
+    event: maskedMilestone(mask, entry.event),
     cursor: cursorAt(entry.seq),
   });
 
@@ -148,6 +161,7 @@ const make = Effect.gen(function* () {
     return Stream.fromSubscription(subscription).pipe(
       Stream.map((entry) => entry.event),
       Stream.filter((event) => milestoneMatches(event, filter)),
+      Stream.mapEffect((event) => Effect.map(secrets, (mask) => maskedMilestone(mask, event))),
     );
   });
 
@@ -167,7 +181,11 @@ const make = Effect.gen(function* () {
     // Paging forward from a known id; otherwise the newest, as there is no place to start.
     const events =
       options.sinceId !== undefined && !gap ? matching.slice(0, limit) : matching.slice(-limit);
-    return yield* Effect.succeed({ events, truncated: gap || events.length < matching.length });
+    const mask = yield* secrets;
+    return {
+      events: events.map((event) => maskedMilestone(mask, event)),
+      truncated: gap || events.length < matching.length,
+    };
   });
 
   const read: MilestoneHub["Service"]["read"] = Effect.fn("MilestoneHub.read")(function* (options) {
@@ -175,8 +193,9 @@ const make = Effect.gen(function* () {
     const matching = from.entries.filter((entry) => milestoneMatches(entry.event, options.filter));
     const events = matching.slice(0, Math.max(1, options.limit));
     const hasMore = events.length < matching.length;
+    const mask = yield* secrets;
     return {
-      events: events.map(positioned),
+      events: events.map((entry) => positioned(mask, entry)),
       cursor: hasMore ? cursorAt(events.at(-1)!.seq) : cursorAt(seq),
       truncated: from.truncated,
       hasMore,
@@ -199,13 +218,14 @@ const make = Effect.gen(function* () {
       const first = caught.events[0];
       let last = seqOf(caught.cursor)!;
       const items = live.pipe(
-        Stream.flatMap((entry) => {
+        Stream.mapEffect((entry) => Effect.map(secrets, (mask) => ({ entry, mask }))),
+        Stream.flatMap(({ entry, mask }) => {
           if (entry.seq <= last) return Stream.empty;
           // A follower that fell behind the subscriber backlog lost the milestones in between.
           const gap = entry.seq > last + 1;
           last = entry.seq;
           const item: MilestoneFollowItem = milestoneMatches(entry.event, options.filter)
-            ? { _tag: "Milestone", ...positioned(entry) }
+            ? { _tag: "Milestone", ...positioned(mask, entry) }
             : { _tag: "Position", cursor: cursorAt(entry.seq) };
           return Stream.fromIterable(
             gap ? [{ _tag: "Gap" as const, cursor: cursorAt(entry.seq - 1) }, item] : [item],
