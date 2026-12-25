@@ -10243,6 +10243,12 @@
     ["count"],
     " fois en une heure"
   ],
+  "7a212b59bac8a07d": [
+    "mise en pause toute seule, vos automatisations se sont lancées ",
+    ["count"],
+    " fois en une heure. Les plus actives : ",
+    ["automations"]
+  ],
   "206d5eeed0191662": [
     "mise en pause toute seule, vos automatisations se sont lancées ",
     ["count"],

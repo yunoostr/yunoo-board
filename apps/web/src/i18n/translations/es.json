@@ -10174,6 +10174,12 @@
   "207d3770a3e6e292": "no se inició, se pausó antes",
   "4189ee4e1669e5b6": "no se pudo detener una ejecución en espera, aún puede empezar",
   "5fb54bb0fbd08277": ["se pausó sola, se inició ", ["count"], " veces en una hora"],
+  "7a212b59bac8a07d": [
+    "se pausó sola, tus automatizaciones se iniciaron ",
+    ["count"],
+    " veces en una hora. Las más activas: ",
+    ["automations"]
+  ],
   "206d5eeed0191662": [
     "se pausó sola, tus automatizaciones se iniciaron ",
     ["count"],

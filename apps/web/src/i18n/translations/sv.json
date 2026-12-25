@@ -10121,6 +10121,12 @@
   "207d3770a3e6e292": "startades inte, den pausades först",
   "4189ee4e1669e5b6": "en väntande körning kunde inte stoppas, den kan fortfarande starta",
   "5fb54bb0fbd08277": ["pausades av sig själv, den startade ", ["count"], " gånger på en timme"],
+  "7a212b59bac8a07d": [
+    "pausades av sig själv, dina automatiseringar startade ",
+    ["count"],
+    " gånger på en timme. De mest aktiva: ",
+    ["automations"]
+  ],
   "206d5eeed0191662": [
     "pausades av sig själv, dina automatiseringar startade ",
     ["count"],

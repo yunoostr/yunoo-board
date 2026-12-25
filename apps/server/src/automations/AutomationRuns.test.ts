@@ -532,19 +532,29 @@ describe("AutomationRuns", () => {
             yield* runs.setEnabled({ id: created.id, enabled: true });
             return created.id;
           });
-        const busy = yield* withBot("Ping", { type: "manual" });
+        const others: Array<AutomationId> = [];
+        for (const name of ["Rare", "Watch", "Sort", "Remind"]) {
+          others.push(yield* withBot(name, { type: "manual" }));
+        }
+        const [rare, watch, sort, remind] = others;
         const quiet = yield* withBot("Pong", daily);
         yield* runs.sweep;
-        // Sixty starts of another automation with a bot step, none of this one.
+        // Sixty starts of other automations with a bot step, none of this one.
+        const startedBy = [
+          ...Array.from({ length: 1 }, () => rare!),
+          ...Array.from({ length: 11 }, () => watch!),
+          ...Array.from({ length: 30 }, () => sort!),
+          ...Array.from({ length: 18 }, () => remind!),
+        ].map((id, index) => ({ id, key: `ping-${index}` }));
         yield* Effect.forEach(
-          Array.from({ length: 60 }, (_, index) => `ping-${index}`),
-          (key) =>
+          startedBy,
+          ({ id, key }) =>
             sql`
             INSERT INTO workflow_runs (
               run_id, workflow, version, engine_tag, idempotency_key, title, status,
               started_at, updated_at, ended_at
             ) VALUES (
-              ${key}, ${Automations.workflowName(busy)}, 1, 'tag', ${key}, 'ping', 'succeeded',
+              ${key}, ${Automations.workflowName(id)}, 1, 'tag', ${key}, 'ping', 'succeeded',
               '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z'
             )
           `,
@@ -554,6 +564,18 @@ describe("AutomationRuns", () => {
         assert.lengthOf(started, 0);
         const listed = (yield* automations.list).automations.find((each) => each.id === quiet);
         assert.deepStrictEqual([listed?.enabled, listed?.heldStarts], [false, 1]);
+        const paused = (yield* runs.events({ id: quiet })).events.find(
+          ({ kind }) => kind === "cancelled",
+        );
+        assert.deepStrictEqual(paused?.about, {
+          code: "tooManyStartsHere",
+          count: 60,
+          busiest: [
+            { name: "Sort", count: 30 },
+            { name: "Remind", count: 18 },
+            { name: "Watch", count: 11 },
+          ],
+        });
       }).pipe(Effect.provide(layer));
     }),
   );

@@ -13,6 +13,7 @@ import {
   ProviderInstanceId,
   type RuntimeMode,
   type ServerProvider,
+  ThreadId,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -162,24 +163,26 @@ it.effect("sends a bot only to its own projects", () =>
   }),
 );
 
+const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 11, 24, 9, minute));
+const request = (
+  id: string,
+  kind: OrchestrationV2RuntimeRequest["kind"],
+  opened: number,
+  closed: number | null,
+  status: OrchestrationV2RuntimeRequest["status"] = closed === null ? "pending" : "resolved",
+): OrchestrationV2RuntimeRequest => ({
+  id: RuntimeRequestId.make(id),
+  nodeId: NodeId.make("node"),
+  providerTurnId: null,
+  nativeRequestRef: null,
+  kind,
+  status,
+  responseCapability: { type: "message" },
+  createdAt: at(opened),
+  resolvedAt: closed === null ? null : at(closed),
+});
+
 it("counts two questions open together once, and says since when it waits", () => {
-  const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 11, 24, 9, minute));
-  const request = (
-    id: string,
-    kind: OrchestrationV2RuntimeRequest["kind"],
-    opened: number,
-    closed: number | null,
-  ): OrchestrationV2RuntimeRequest => ({
-    id: RuntimeRequestId.make(id),
-    nodeId: NodeId.make("node"),
-    providerTurnId: null,
-    nativeRequestRef: null,
-    kind,
-    status: closed === null ? "pending" : "resolved",
-    responseCapability: { type: "message" },
-    createdAt: at(opened),
-    resolvedAt: closed === null ? null : at(closed),
-  });
   const requests = [
     // 9:00 to 9:10 and 9:05 to 9:15 overlap: fifteen minutes, not twenty.
     request("a", "user_input", 0, 10),
@@ -200,6 +203,41 @@ it("counts two questions open together once, and says since when it waits", () =
   });
 });
 
+it("waits anew from the last answer or the latest question, when several overlap", () => {
+  const waitingSince = (...requests: ReadonlyArray<OrchestrationV2RuntimeRequest>) => {
+    const asked = WorkflowAgentThreads.waitedFor(
+      requests,
+      DateTime.toEpochMillis(at(0)),
+      DateTime.toEpochMillis(at(50)),
+    );
+    assert.strictEqual(asked.waitedMs, 50 * 60_000, "the time it waited stays the whole of it");
+    return asked.waitingSince;
+  };
+  const open = request("open", "user_input", 0, null);
+  assert.strictEqual(
+    waitingSince(open, request("answered", "user_input", 5, 20)),
+    DateTime.toEpochMillis(at(20)),
+  );
+  assert.strictEqual(
+    waitingSince(open, request("later", "user_input", 30, null)),
+    DateTime.toEpochMillis(at(30)),
+  );
+  // One that ran out was answered by nobody.
+  assert.strictEqual(
+    waitingSince(open, request("expired", "user_input", 5, 20, "expired")),
+    DateTime.toEpochMillis(at(0)),
+  );
+});
+
+/** A thread of the bot in the project `/shop`, with the bot's own skills in its folder. */
+const inShop = {
+  cwd: "/shop",
+  project: ["/shop"],
+  own: new Map(
+    ["research", "release"].map((name) => [name, [`/bots/hugo/skills/${name}/SKILL.md`]]),
+  ),
+};
+
 it("counts a skill of the bot only when its file is opened, never when it is named", () => {
   const used = WorkflowAgentThreads.skillsUsed(
     [
@@ -213,6 +251,7 @@ it("counts a skill of the bot only when its file is opened, never when it is nam
       { tool: "Skill", input: { skill: "someone-else" } },
     ],
     ["research", "release"],
+    inShop,
   );
   assert.deepStrictEqual(Object.fromEntries(used), { research: 2, release: 1 });
 });
@@ -240,6 +279,107 @@ it("counts a skill Codex reads through its shell wrapper", () => {
       { command: `/bin/zsh -lc "rg -n todo /bots/hugo/skills/release/SKILL.md"` },
     ],
     ["research", "release"],
+    inShop,
   );
   assert.deepStrictEqual(Object.fromEntries(used), { research: 2, release: 1 });
 });
+
+const read = (command: string, mine = ["research", "release"], places = inShop) =>
+  Object.fromEntries(WorkflowAgentThreads.skillsUsed([{ command }], mine, places));
+
+it.each([
+  "cat ../bots/hugo/skills/research/SKILL.md",
+  "cat /bots/hugo/skills/research/SKILL.md | head -n 40",
+  "tail -n +1 /bots/hugo/skills/research/SKILL.md",
+  "sed -n 1,200p /bots/hugo/skills/research/SKILL.md",
+  "cd /bots/hugo/skills/research && cat SKILL.md",
+  `cd "/bots/hugo/skills" && sed -n '1,200p' ./research/SKILL.md 2>/dev/null`,
+  `/bin/bash -lc "cd /bots/hugo && cat skills/research/SKILL.md | sed -n '1,80p'"`,
+  "pwd; cat ~/.yunoo/bots/hugo/skills/research/SKILL.md",
+])("counts a skill read by %s", (command) => {
+  assert.deepStrictEqual(read(command), { research: 1 });
+});
+
+it.each([
+  "echo 'cat /bots/hugo/skills/research/SKILL.md'",
+  "sed -i s/a/b/ /bots/hugo/skills/research/SKILL.md",
+  "sed -n -i.bak 1p /bots/hugo/skills/research/SKILL.md",
+  "cat /bots/hugo/skills/research/SKILL.md | wc -l",
+  "cat /bots/hugo/skills/research/SKILL.md > /tmp/copy",
+  "cat /tmp/new > /bots/hugo/skills/research/SKILL.md",
+  "cat > notes <<EOF\ncat /bots/hugo/skills/research/SKILL.md\nEOF",
+  "ls /bots/hugo/skills/research && cat README.md",
+])("counts no skill for %s", (command) => {
+  assert.deepStrictEqual(read(command), {});
+});
+
+it("tells the project's skill from the bot's own of that name", () => {
+  assert.deepStrictEqual(read("cat .claude/skills/research/SKILL.md"), {});
+  assert.deepStrictEqual(read("cd .claude/skills && cat research/SKILL.md"), {});
+  assert.deepStrictEqual(
+    Object.fromEntries(
+      WorkflowAgentThreads.skillsUsed(
+        [{ tool: "Read", input: { file_path: "/shop/.claude/skills/research/SKILL.md" } }],
+        ["research"],
+        inShop,
+      ),
+    ),
+    {},
+  );
+  // Switched on for the bot, and found in the project alone: that is the one it has.
+  assert.deepStrictEqual(read("cat .claude/skills/lint/SKILL.md", ["lint"]), { lint: 1 });
+  // The bot's own folder inside the project's.
+  assert.deepStrictEqual(
+    read("cat /bots/hugo/skills/research/SKILL.md", ["research"], { ...inShop, project: ["/"] }),
+    { research: 1 },
+  );
+});
+
+it.effect("tells them apart by where the thread works and where the bot's skills are", () =>
+  Effect.gen(function* () {
+    const hugo = { ...setup("full-access").bot, skills: ["research", "lint"] };
+    const usesOf = yield* WorkflowAgentThreads.makeUsesOf.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(ThreadManagementService.ThreadManagementService)({
+            getThreadRecords: () =>
+              Effect.succeed({
+                thread: { projectId: shop, worktreePath: "/worktrees/shop-1" },
+                turnItems: [
+                  "cat .claude/skills/research/SKILL.md",
+                  "cat /shop/.claude/skills/research/SKILL.md",
+                  "cat .claude/skills/lint/SKILL.md",
+                ].map((input) => ({ type: "command_execution", input })),
+              } as never),
+          }),
+          Layer.mock(ProjectService.ProjectService)({
+            getById: () => Effect.succeedSome({ workspaceRoot: "/shop" } as never),
+          }),
+          Layer.mock(Bots.Bots)({
+            get: () => Effect.succeed(hugo),
+            skillLibrary: () =>
+              Effect.succeed([
+                {
+                  name: "research",
+                  description: "",
+                  category: "other",
+                  botIds: [hugo.id],
+                  versions: [
+                    {
+                      path: "/bots/hugo/skills/research/SKILL.md",
+                      source: "bot",
+                      origin: "bot",
+                      botId: hugo.id,
+                    },
+                  ],
+                },
+              ]),
+          }),
+        ),
+      ),
+    );
+    const { used, unused } = yield* usesOf(ThreadId.make("thread"), "hugo");
+    assert.deepStrictEqual(used, [{ kind: "skill", name: "lint", count: 1 }]);
+    assert.deepStrictEqual(unused, [{ kind: "skill", name: "research" }]);
+  }),
+);

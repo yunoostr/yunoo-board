@@ -1,5 +1,6 @@
 // Agent steps as threads: a step's turn is an ordinary thread turn that was asked for a result.
 import {
+  type BotDetails,
   BotId,
   CommandId,
   MessageId,
@@ -8,6 +9,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   type RunId,
+  type SkillLibrary,
   ThreadId,
 } from "@yunoo/contracts";
 import {
@@ -75,10 +77,75 @@ const refusalOf = (cause: unknown): string | undefined =>
 const decodeJson = Schema.decodeUnknownOption(Schema.Json);
 // A skill's file, which reading opens the skill.
 const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md$/;
-// A command that only reads one file, as Codex reads a skill: its options, then the file. An
-// option that edits in place (`sed -i`) is not reading.
-const READ_COMMAND =
-  /^\s*(?:cat|head|tail|less|more|bat|nl|sed)(?:\s+(?:-(?!i)\S+|\d+|'[^']*'|"[^"]*"))*\s+(['"]?)([^\s'"]+)\1\s*$/;
+const READERS = ["cat", "head", "tail", "less", "more", "bat", "nl", "sed"];
+const EDITS_IN_PLACE = /^-(?:-in-place|[nErsuz]*i)/;
+// What a script is made of: what separates or redirects its commands, then its words. A backslash
+// before a letter is kept, as in a Windows path.
+const SHELL_TOKEN =
+  /(&&|\|\||[;|&\n]|\d*[<>]+&?)|((?:"(?:\\.|[^"\\])*"|'[^']*'|\\[\s"'\\]|[^\s"';|&<>])+)/g;
+const SHELL_QUOTED = /"((?:\\.|[^"\\])*)"|'([^']*)'|\\([\s"'\\])/g;
+// From a root, a home or a variable: not from the folder the command runs in.
+const ROOTED = /^(?:[\\/~$]|[A-Za-z]:)/;
+
+/** `path` seen from `folder`, without its `.` and `..`, its separators those of any system. */
+const located = (folder: string, path: string) => {
+  const parts: Array<string> = [];
+  for (const part of (ROOTED.test(path) ? path : `${folder}/${path}`).split(/[\\/]/)) {
+    if (part === "..") parts.pop();
+    else if (part !== "" && part !== ".") parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+};
+
+/** The files `script`, run in `cwd`, shows: read by a command that only reads, to its output. */
+const filesShown = (script: string, cwd: string) => {
+  const commands: Array<{ words: Array<string>; piped: boolean; toFile: boolean }> = [
+    { words: [], piped: false, toFile: false },
+  ];
+  let skipsTarget = false;
+  for (const [, operator, word] of script.matchAll(SHELL_TOKEN)) {
+    const command = commands.at(-1)!;
+    if (word !== undefined) {
+      if (!skipsTarget) {
+        command.words.push(
+          word.replaceAll(
+            SHELL_QUOTED,
+            (_whole, double?: string, single?: string, escaped?: string) =>
+              double?.replaceAll(/\\(["\\$`])/g, "$1") ?? single ?? escaped ?? "",
+          ),
+        );
+      }
+      skipsTarget = false;
+      continue;
+    }
+    if (operator === undefined) continue;
+    // What follows is a text given to the command, not commands.
+    if (operator.includes("<<")) break;
+    if (operator.includes(">")) {
+      skipsTarget = true;
+      if (!operator.startsWith("2")) command.toFile = true;
+    } else if (!operator.includes("<")) {
+      command.piped = operator === "|";
+      commands.push({ words: [], piped: false, toFile: false });
+    }
+  }
+  const reads = commands.map(({ words }) => {
+    const name = words[0]?.split("/").at(-1) ?? "";
+    return (
+      READERS.includes(name) && !(name === "sed" && words.some((word) => EDITS_IN_PLACE.test(word)))
+    );
+  });
+  const shows = (at: number): boolean =>
+    reads[at] === true && commands[at]?.toFile === false && (!commands[at].piped || shows(at + 1));
+  const files: Array<string> = [];
+  let folder = cwd;
+  for (const [at, { words }] of commands.entries()) {
+    if (words[0] === "cd" && words[1] !== undefined) folder = located(folder, words[1]);
+    if (shows(at)) files.push(...words.slice(1).map((word) => located(folder, word)));
+  }
+  return files;
+};
+
 /** The skill Claude's Skill tool was called with. */
 const skillNamed = (input: Schema.Json | undefined) => {
   if (typeof input !== "object" || input === null) return undefined;
@@ -93,29 +160,55 @@ export type ToolUse =
   | { readonly tool: string | null; readonly input: Schema.Json | undefined }
   | { readonly command: string };
 
+/** Where a thread works, to tell a project's skill from the bot's own of the same name. */
+export interface SkillPlaces {
+  /** The folder its commands run in. */
+  readonly cwd: string;
+  /** The folders of its project. */
+  readonly project: ReadonlyArray<string>;
+  /** The files of each of the bot's skills found outside a project, by name. */
+  readonly own: ReadonlyMap<string, ReadonlyArray<string>>;
+}
+
 /**
  * The bot's skills a thread really opened, and how often: by the Skill tool, or by reading the
- * skill's file. A path only named in a command or a message opens nothing.
+ * skill's file. A path only named in a command or a message opens nothing, and a skill of the
+ * project is not the bot's own of that name.
  */
-export const skillsUsed = (uses: ReadonlyArray<ToolUse>, mine: ReadonlyArray<string>) => {
+export const skillsUsed = (
+  uses: ReadonlyArray<ToolUse>,
+  mine: ReadonlyArray<string>,
+  { cwd, project, own }: SkillPlaces,
+) => {
   const counted = new Map<string, number>();
-  for (const use of uses) {
-    const path =
-      "command" in use
-        ? READ_COMMAND.exec(shellScript(use.command))?.[2]
-        : use.tool === "Read" &&
-            typeof use.input === "object" &&
-            use.input !== null &&
-            !Array.isArray(use.input)
-          ? Object.entries(use.input).find(([key]) => key === "file_path")?.[1]
-          : undefined;
-    const name =
-      "tool" in use && use.tool === "Skill"
-        ? skillNamed(use.input)
-        : typeof path === "string"
-          ? SKILL_FILE_PATH.exec(path)?.[1]
-          : undefined;
+  const count = (name: string | undefined) => {
     if (name !== undefined && mine.includes(name)) counted.set(name, (counted.get(name) ?? 0) + 1);
+  };
+  const roots = project.map((root) => `${located("", root)}/`);
+  const opened = (file: string) => {
+    const name = SKILL_FILE_PATH.exec(file)?.[1];
+    const files = name === undefined ? undefined : own.get(name);
+    const isProjects =
+      files !== undefined &&
+      files.length > 0 &&
+      !files.some((each) => located("", each) === file) &&
+      roots.some((root) => file.startsWith(root));
+    if (!isProjects) count(name);
+  };
+  for (const use of uses) {
+    if ("command" in use) {
+      filesShown(shellScript(use.command), cwd).forEach(opened);
+    } else if (use.tool === "Skill") {
+      count(skillNamed(use.input));
+    } else if (
+      use.tool === "Read" &&
+      typeof use.input === "object" &&
+      use.input !== null &&
+      !Array.isArray(use.input)
+    ) {
+      const path = Object.entries(use.input).find(([key]) => key === "file_path")?.[1];
+      if (typeof path === "string") opened(located(cwd, path));
+    }
   }
   return counted;
 };
@@ -127,7 +220,8 @@ const failed = (reason: string) => (cause: unknown) =>
 
 /**
  * How long a thread waited for a person since `since`, two requests open together counting once,
- * and since when it has waited without a break, while it still does.
+ * and, while it still waits, since when nobody has answered: its last answer, or its latest
+ * question when that came after.
  */
 export const waitedFor = (
   requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
@@ -135,8 +229,8 @@ export const waitedFor = (
   now: number,
 ) => {
   // Approvals, questions and sign-ins wait for a person; a tool call the app answers does not.
-  const spans = requests
-    .filter((request) => request.kind !== "dynamic_tool_call")
+  const asked = requests.filter((request) => request.kind !== "dynamic_tool_call");
+  const spans = asked
     .map((request) => {
       const opened = Math.max(DateTime.toEpochMillis(request.createdAt), since);
       const closed =
@@ -145,23 +239,30 @@ export const waitedFor = (
           : request.resolvedAt === null
             ? opened
             : DateTime.toEpochMillis(request.resolvedAt);
-      return { opened, closed: Math.max(opened, closed), open: request.status === "pending" };
+      return { opened, closed: Math.max(opened, closed) };
     })
     .toSorted((left, right) => left.opened - right.opened);
   // Two asked at once count once: the time is that of their spans joined.
   let waitedMs = 0;
-  let current: { opened: number; closed: number; open: boolean } | undefined;
+  let current: { opened: number; closed: number } | undefined;
   for (const span of spans) {
     if (current !== undefined && span.opened <= current.closed) {
       current.closed = Math.max(current.closed, span.closed);
-      current.open ||= span.open;
       continue;
     }
     if (current !== undefined) waitedMs += current.closed - current.opened;
     current = { ...span };
   }
   if (current !== undefined) waitedMs += current.closed - current.opened;
-  return { waitedMs, waitingSince: current?.open === true ? current.opened : null };
+  const waits = asked.some((request) => request.status === "pending");
+  const heard = asked.flatMap((request) =>
+    request.status === "pending"
+      ? [DateTime.toEpochMillis(request.createdAt)]
+      : request.status === "resolved" && request.resolvedAt !== null
+        ? [DateTime.toEpochMillis(request.resolvedAt)]
+        : [],
+  );
+  return { waitedMs, waitingSince: waits ? Math.max(since, ...heard) : null };
 };
 
 /**
@@ -173,6 +274,36 @@ export const makeUsesOf = Effect.gen(function* () {
   const bots = yield* Effect.serviceOption(Bots.Bots);
   const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
   const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
+  const projects = yield* Effect.serviceOption(ProjectService.ProjectService);
+  /** Where a thread of `bot` works, and the files of its skills outside a project. */
+  const placesOf = Effect.fnUntraced(function* (
+    thread: { readonly projectId: ProjectId; readonly worktreePath: string | null },
+    bot: BotDetails | undefined,
+  ) {
+    const root = Option.isNone(projects)
+      ? undefined
+      : yield* projects.value.getById(thread.projectId).pipe(
+          Effect.map(Option.map((project) => project.workspaceRoot)),
+          Effect.map(Option.getOrUndefined),
+          Effect.orElseSucceed(() => undefined),
+        );
+    const library =
+      Option.isNone(bots) || bot === undefined || bot.skills.length === 0
+        ? []
+        : yield* bots.value
+            .skillLibrary({ projectRoots: [] })
+            .pipe(Effect.orElseSucceed((): SkillLibrary => []));
+    const own = new Map(
+      library.map((entry) => [
+        entry.name,
+        entry.versions
+          .filter((version) => version.botId === undefined || version.botId === bot?.id)
+          .flatMap((version) => [version.path, version.realPath ?? version.path]),
+      ]),
+    );
+    const project = [thread.worktreePath, root].flatMap((folder) => folder ?? []);
+    return { cwd: project[0] ?? "", project, own };
+  });
   return Effect.fn("WorkflowAgentThreads.uses")(function* (threadId: ThreadId, botName: string) {
     const records = yield* threads
       .getThreadRecords(threadId, ["turnItems"], {
@@ -198,6 +329,7 @@ export const makeUsesOf = Effect.gen(function* () {
             : [],
       ),
       bot?.skills ?? [],
+      yield* placesOf(records.thread, bot),
     );
     // The apps it may use: its accounts, by the app they are on.
     const mine =

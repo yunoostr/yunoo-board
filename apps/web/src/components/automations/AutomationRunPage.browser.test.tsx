@@ -914,6 +914,25 @@ it("lists by day what came of each run, and why others did not start", async () 
       },
       {
         kind: "event",
+        id: "4b",
+        event: {
+          kind: "cancelled",
+          reason: "Paused: bots on this machine started 60 times in an hour.",
+          about: {
+            code: "tooManyStartsHere",
+            count: 60,
+            busiest: [
+              { name: "Sort", count: 30 },
+              { name: "Remind", count: 18 },
+            ],
+          },
+          firstAt: at(21, 8, 30),
+          lastAt: at(21, 8, 30),
+          count: 1,
+        },
+      },
+      {
+        kind: "event",
         id: "4",
         event: {
           kind: "skipped",
@@ -942,6 +961,9 @@ it("lists by day what came of each run, and why others did not start", async () 
     .element(monday.getByText(/^no run started, for a reason .* does not know \(4 times\)$/i))
     .toBeVisible();
   await expect.element(monday.getByText(/a waiting run could not be stopped/i)).toBeVisible();
+  await expect
+    .element(monday.getByText(/60 times in an hour\. The most active: Sort \(30\), Remind \(18\)$/))
+    .toBeVisible();
   await expect.element(monday.getByText("Said by an older server.")).toBeVisible();
   await expect.element(monday.getByRole("link")).not.toBeInTheDocument();
   await expect.element(history.getByText(/only the latest 50 are kept/)).toBeVisible();

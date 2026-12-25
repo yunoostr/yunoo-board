@@ -275,12 +275,16 @@ export function useRunLine(environmentId: EnvironmentId) {
 /** Why a start did not happen, in a line: "VEL-47: ignored, no longer in Triage". */
 export function useEventLine() {
   const gt = useGT();
+  const locale = useLocale();
   const projects = useProjects();
   const why = ({ about, reason }: AutomationEvent): string => {
     const count = about?.count ?? 0;
     const name = about?.name ?? "";
     const project = projects.find((each) => each.id === about?.project)?.title ?? about?.project;
     const at = project ?? gt`the project`;
+    const busiest = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(
+      (about?.busiest ?? []).map((each) => `${each.name} (${each.count})`),
+    );
     const service = servicePresentation(name).providerName || gt`the service`;
     switch (about?.code) {
       case "running":
@@ -317,7 +321,9 @@ export function useEventLine() {
       case "tooManyStarts":
         return gt`paused by itself, it started ${{ count }} times in an hour`;
       case "tooManyStartsHere":
-        return gt`paused by itself, your automations started ${{ count }} times in an hour`;
+        return busiest === ""
+          ? gt`paused by itself, your automations started ${{ count }} times in an hour`
+          : gt`paused by itself, your automations started ${{ count }} times in an hour. The most active: ${{ automations: busiest }}`;
       case "skippedWhileOff":
         return gt`not started, Yunoo was off at that time`;
       case "offTooLong":

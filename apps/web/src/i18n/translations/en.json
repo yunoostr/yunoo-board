@@ -10051,6 +10051,12 @@
   "207d3770a3e6e292": "not started, it was paused first",
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
   "5fb54bb0fbd08277": ["paused by itself, it started ", ["count"], " times in an hour"],
+  "7a212b59bac8a07d": [
+    "paused by itself, your automations started ",
+    ["count"],
+    " times in an hour. The most active: ",
+    ["automations"]
+  ],
   "206d5eeed0191662": [
     "paused by itself, your automations started ",
     ["count"],

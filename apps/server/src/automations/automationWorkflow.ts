@@ -269,6 +269,17 @@ const BOT_RUNS_AT_ONCE = 3;
 // A sentence the bot gives stays a sentence.
 const WHY_MAX = 200;
 
+/** What the bot said `use` was for. It may name it with its kind: "greeting (skill)". */
+const whyOf = (
+  said: ReadonlyArray<{ readonly name: string; readonly why: string }> | undefined,
+  use: { readonly kind: string; readonly name: string },
+) => {
+  const name = use.name.toLowerCase();
+  const named = (label: string) =>
+    said?.find((entry) => entry.name.trim().toLowerCase() === label)?.why;
+  return named(`${name} (${use.kind})`) ?? named(name) ?? "";
+};
+
 const jsonOf = Schema.decodeUnknownOption(Schema.Json);
 const parsed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
@@ -1464,14 +1475,7 @@ export const automationDefinition = (input: {
                 ),
                 used: usage.used.map((use) => ({
                   ...use,
-                  why: mask
-                    .text(
-                      said?.find((entry) => entry.name.toLowerCase() === use.name.toLowerCase())
-                        ?.why ?? "",
-                    )
-                    .replaceAll(/\s+/g, " ")
-                    .trim()
-                    .slice(0, WHY_MAX),
+                  why: mask.text(whyOf(said, use)).replaceAll(/\s+/g, " ").trim().slice(0, WHY_MAX),
                 })),
                 unused: usage.unused,
                 threadId: done.thread.threadId,
