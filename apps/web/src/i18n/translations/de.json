@@ -9695,14 +9695,15 @@
     ["lost"],
     " Eine gestoppte Ausführung kann nicht fortgesetzt werden."
   ],
+  "c1baf750607109fa": "Hier stoppen",
   "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
   "86092ddb4fb64662": "App verbinden",
   "5ebe53feccf06c05": "Bei diesem Schritt fortsetzen",
-  "c1baf750607109fa": "Hier stoppen",
   "ca7135a674434d6e": "Die Ausführung konnte nicht fortgesetzt werden. Versuche es erneut.",
   "a72ff024fbe3da9f": "Die Ausführung konnte nicht gestoppt werden. Versuche es erneut.",
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "5462c0f5d9ebe8ac": "bereit zum Fortsetzen",
   "a109a66fc8f40ba0": "Dieser Durchlauf ist vor dem Ende stehen geblieben.",
   "1ebf9c09bfdb2e61": ["Er versucht es von selbst erneut: ", ["when"], "."],
   "423d85d939871060": ["Fortgesetzt bei „", ["step"], "“."],
@@ -9745,22 +9746,22 @@
   "f636cd45757698e4": [["service"], " ist wieder verbunden"],
   "16001dc86b606203": "Was passiert ist",
   "444bc82ea8f86cec": "Die Verbindung funktioniert wieder.",
-  "4f890789e0df8c15": "Die Ausführung geht hier weiter.",
-  "ff3c0387d94d682f": [
+  "403c5ccf24e316fd": "Sie können hier fortsetzen.",
+  "c55d87a32ea691de": [
     [
       "count",
       "plural",
       {
-        "one": "Die Ausführung geht hier weiter: Der Schritt davor wird nicht wiederholt.",
+        "one": "Sie können hier fortsetzen: Der Schritt davor wird nicht wiederholt.",
         "other": [
-          "Die Ausführung geht hier weiter: Die ",
+          "Sie können hier fortsetzen: Die ",
           ["count"],
           " Schritte davor werden nicht wiederholt."
         ]
       }
     ]
   ],
-  "897d4ef3f6296766": [
+  "5264b3c7c5a2c183": [
     [
       "count",
       "plural",
@@ -10091,6 +10092,7 @@
     ]
   ],
   "653d9e6191fdc915": "Status geändert",
+  "ed1e91854f51f203": ["zu ", ["state"], " gewechselt"],
   "371e27ce1822cfad": "Priorität auf Dringend gesetzt",
   "3b554ab3d09d2902": "Priorität auf Hoch gesetzt",
   "8c4744b18bad99b8": "Priorität auf Mittel gesetzt",
@@ -13571,7 +13573,6 @@
   "94128d51e27389a8": "wird vielleicht zugewiesen",
   "9d818c7dccf7e29b": [["name"], " zugewiesen"],
   "f3371f4fb640d105": ["wird ", ["name"], " zugewiesen"],
-  "ed1e91854f51f203": ["zu ", ["state"], " gewechselt"],
   "a2e6d8bfb02b98b1": ["wechselt zu ", ["state"]],
   "ecda106ca55dda7b": ["Priorität: ", ["priority"]],
   "73328dd2612ccf16": ["Labels: ", ["labels"]],

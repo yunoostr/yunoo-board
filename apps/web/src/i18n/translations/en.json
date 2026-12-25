@@ -9502,14 +9502,15 @@
   "7b0aa21dde485b57": "Open",
   "a454b3d98932b588": "The service",
   "7b51f31cae89afa3": ["Stop this run here? ", ["lost"], " A stopped run cannot be resumed."],
+  "c1baf750607109fa": "Stop here",
   "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
   "86092ddb4fb64662": "Connect an app",
   "5ebe53feccf06c05": "Resume at this step",
-  "c1baf750607109fa": "Stop here",
   "ca7135a674434d6e": "The run could not be resumed. Try again.",
   "a72ff024fbe3da9f": "The run could not be stopped. Try again.",
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "5462c0f5d9ebe8ac": "ready to resume",
   "a109a66fc8f40ba0": "This run has stopped before the end.",
   "1ebf9c09bfdb2e61": ["It tries again by itself ", ["when"], "."],
   "423d85d939871060": ["Resumed at “", ["step"], "”."],
@@ -9548,24 +9549,28 @@
   "f636cd45757698e4": [["service"], " is reconnected"],
   "16001dc86b606203": "What happened",
   "444bc82ea8f86cec": "The connection works again.",
-  "4f890789e0df8c15": "The run resumes here.",
-  "ff3c0387d94d682f": [
+  "403c5ccf24e316fd": "You can resume here.",
+  "c55d87a32ea691de": [
     [
       "count",
       "plural",
       {
-        "one": "The run resumes here: the step before it is not done again.",
-        "other": ["The run resumes here: the ", ["count"], " steps before it are not done again."]
+        "one": "You can resume here: the step before it will not be done again.",
+        "other": [
+          "You can resume here: the ",
+          ["count"],
+          " steps before it will not be done again."
+        ]
       }
     ]
   ],
-  "897d4ef3f6296766": [
+  "5264b3c7c5a2c183": [
     [
       "count",
       "plural",
       {
-        "one": [["bots"], " is not started again."],
-        "other": [["bots"], " are not started again."]
+        "one": [["bots"], " will not be started again."],
+        "other": [["bots"], " will not be started again."]
       }
     ]
   ],
@@ -9878,6 +9883,7 @@
     ]
   ],
   "653d9e6191fdc915": "state changed",
+  "ed1e91854f51f203": ["moved to ", ["state"]],
   "371e27ce1822cfad": "priority set to Urgent",
   "3b554ab3d09d2902": "priority set to High",
   "8c4744b18bad99b8": "priority set to Medium",
@@ -13247,7 +13253,6 @@
   "94128d51e27389a8": "may be assigned",
   "9d818c7dccf7e29b": ["was assigned to ", ["name"]],
   "f3371f4fb640d105": ["assigned to ", ["name"]],
-  "ed1e91854f51f203": ["moved to ", ["state"]],
   "a2e6d8bfb02b98b1": ["moves to ", ["state"]],
   "ecda106ca55dda7b": ["priority: ", ["priority"]],
   "73328dd2612ccf16": ["labels: ", ["labels"]],

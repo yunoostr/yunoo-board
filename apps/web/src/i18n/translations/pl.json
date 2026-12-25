@@ -10574,14 +10574,15 @@
     ["lost"],
     " Zatrzymanego uruchomienia nie można wznowić."
   ],
+  "c1baf750607109fa": "Zatrzymaj tutaj",
   "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
   "86092ddb4fb64662": "Połącz aplikację",
   "5ebe53feccf06c05": "Wznów od tego kroku",
-  "c1baf750607109fa": "Zatrzymaj tutaj",
   "ca7135a674434d6e": "Nie udało się wznowić uruchomienia. Spróbuj ponownie.",
   "a72ff024fbe3da9f": "Nie udało się zatrzymać uruchomienia. Spróbuj ponownie.",
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "5462c0f5d9ebe8ac": "gotowy do wznowienia",
   "a109a66fc8f40ba0": "To uruchomienie zatrzymało się przed końcem.",
   "1ebf9c09bfdb2e61": ["Ponowi próbę samo ", ["when"], "."],
   "423d85d939871060": ["Wznowiono od „", ["step"], "”."],
@@ -10622,32 +10623,24 @@
   "f636cd45757698e4": [["service"], ": połączono ponownie"],
   "16001dc86b606203": "Co się stało",
   "444bc82ea8f86cec": "Połączenie znowu działa.",
-  "4f890789e0df8c15": "Uruchomienie jest wznawiane tutaj.",
-  "ff3c0387d94d682f": [
+  "403c5ccf24e316fd": "Możesz wznowić tutaj.",
+  "c55d87a32ea691de": [
     [
       "count",
       "plural",
       {
-        "one": "Uruchomienie jest wznawiane tutaj: poprzedni krok nie jest powtarzany.",
-        "few": [
-          "Uruchomienie jest wznawiane tutaj: ",
-          ["count"],
-          " poprzednie kroki nie są powtarzane."
-        ],
+        "one": "Możesz wznowić tutaj: poprzedni krok nie będzie powtórzony.",
+        "few": ["Możesz wznowić tutaj: ", ["count"], " poprzednie kroki nie będą powtórzone."],
         "many": [
-          "Uruchomienie jest wznawiane tutaj: ",
+          "Możesz wznowić tutaj: ",
           ["count"],
-          " poprzednich kroków nie jest powtarzanych."
+          " poprzednich kroków nie będzie powtórzonych."
         ],
-        "other": [
-          "Uruchomienie jest wznawiane tutaj: ",
-          ["count"],
-          " poprzedniego kroku nie jest powtarzane."
-        ]
+        "other": ["Możesz wznowić tutaj: ", ["count"], " poprzedniego kroku nie będzie powtórzone."]
       }
     ]
   ],
-  "897d4ef3f6296766": [
+  "5264b3c7c5a2c183": [
     [
       "count",
       "plural",
@@ -10981,6 +10974,7 @@
     ]
   ],
   "653d9e6191fdc915": "zmieniono stan",
+  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
   "371e27ce1822cfad": "ustawiono priorytet Pilny",
   "3b554ab3d09d2902": "ustawiono priorytet Wysoki",
   "8c4744b18bad99b8": "ustawiono priorytet Średni",
@@ -14538,7 +14532,6 @@
   "94128d51e27389a8": "może zostać przypisane",
   "9d818c7dccf7e29b": ["przypisano do: ", ["name"]],
   "f3371f4fb640d105": ["przypisane do: ", ["name"]],
-  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
   "a2e6d8bfb02b98b1": ["przechodzi do ", ["state"]],
   "ecda106ca55dda7b": ["priorytet: ", ["priority"]],
   "73328dd2612ccf16": ["etykiety: ", ["labels"]],

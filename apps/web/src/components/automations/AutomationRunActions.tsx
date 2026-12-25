@@ -53,7 +53,7 @@ export function RunActions(props: {
       props.lost === null ||
       (await (requestConfirmDialog(
         gt`Stop this run here? ${{ lost: props.lost }} A stopped run cannot be resumed.`,
-        { variant: "destructive" },
+        { variant: "destructive", confirmLabel: gt`Stop here` },
       ) ?? Promise.resolve(false)));
     const result = sure ? await stop({ environmentId, input }) : null;
     setBusy(false);

@@ -30,13 +30,14 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { botStepRun, useAnswerText, useStepBots } from "./AutomationBotStep";
 import { CanvasView, NodeView, type RanCard } from "./AutomationCanvas";
-import { type CanvasNode, canvasTree } from "./automationCanvas.logic";
+import { type CanvasNode, canvasTree, type Place } from "./automationCanvas.logic";
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
 import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
-import { AutomationRunStep, useRanLine, WorkflowsLink } from "./AutomationRunStep";
+import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments } from "./automationRunText";
 import { useStepText } from "./automationStepText";
+import { useServiceConnection } from "./serviceConnection";
 
 interface RunPageProps {
   readonly environmentId: EnvironmentId;
@@ -72,7 +73,14 @@ function RunCanvas(
   const answerText = useAnswerText();
   /** The step chosen; undefined before a choice, when the one that failed opens by itself. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  const selected = chosen === undefined ? (failedStep(graph, detail)?.id ?? null) : chosen;
+  const failed = failedStep(graph, detail);
+  const selected = chosen === undefined ? (failed?.id ?? null) : chosen;
+  const connection = useServiceConnection(
+    environmentId,
+    failed === null ? undefined : ranStep(detail, failed).failed?.failure,
+    detail.run.pauses,
+  );
+  const ready = failed !== null && awaitsResume(detail, connection);
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const { root } = canvasTree(graph);
   const item = source.item;
@@ -95,11 +103,17 @@ function RunCanvas(
           line: item === undefined ? null : gt`${{ item: item.name }}: ${{ title: item.title }}`,
           answers: [],
         }
-      : {
-          state: ranStep(detail, step).state,
-          line: ranLine(step, detail),
-          answers: answersOf(step),
-        };
+      : ready && step.id === failed.id
+        ? { state: "waiting", line: gt`ready to resume`, answers: [] }
+        : {
+            state: ranStep(detail, step).state,
+            line: ranLine(step, detail),
+            answers: answersOf(step),
+          };
+  const link = (place: Place) => {
+    const state = ranPath(graph, detail, place);
+    return ready && state === "failed" ? "waiting" : state;
+  };
   const select = (id: string) => {
     setChosen(id);
     if (showHistory) props.onHistory(false);
@@ -130,7 +144,7 @@ function RunCanvas(
         <p role="status" className="border-b px-6 py-2 text-sm">
           <T>This run was stopped before the end. What came next was not done.</T>
         </p>
-      ) : detail.run.status === "paused" && failedStep(graph, detail) === null ? (
+      ) : detail.run.status === "paused" && failed === null ? (
         <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 border-b px-6 py-2 text-sm">
           <p>
             {[
@@ -151,7 +165,7 @@ function RunCanvas(
             problems={NO_PROBLEMS}
             readOnly
             afterName={() => ""}
-            ran={{ card, link: (place) => ranPath(graph, detail, place) }}
+            ran={{ card, link }}
             choices={[]}
             bots={bots}
             runOf={(id) => botStepRun(detail, id, environmentId)}
@@ -175,6 +189,7 @@ function RunCanvas(
             bots={bots}
             step={open}
             text={open === null ? text.trigger(graph.trigger) : text.step(open)}
+            connection={connection}
             onResumed={() => {
               if (open === null) return;
               setResumed({

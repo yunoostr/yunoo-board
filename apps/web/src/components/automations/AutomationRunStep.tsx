@@ -31,9 +31,13 @@ import { RunActions, useServiceName } from "./AutomationRunActions";
 import { useDidText, useFailureText, useMoments } from "./automationRunText";
 import { exampleOf, infoPaths, useInfoNames } from "./automationInfos";
 import type { StepText } from "./automationStepText";
-import { useServiceConnection } from "./serviceConnection";
+import type { ServiceConnection } from "./serviceConnection";
 
 type Results = Readonly<Record<string, Schema.Json>>;
+
+/** Whether what stopped the run is fixed: it goes on once its owner says so. */
+export const awaitsResume = (detail: WorkflowRunDetail, connection: ServiceConnection) =>
+  detail.run.status === "paused" && connection === "connected";
 
 /** What came of a step in a few words, for its card; null where what it does says it. */
 export function useRanLine() {
@@ -166,6 +170,8 @@ export function AutomationRunStep(props: {
   /** The step, or null for what started the run. */
   readonly step: AutomationStep | null;
   readonly text: StepText;
+  /** Of the account the failed step was turned down for. */
+  readonly connection: ServiceConnection;
   /** The run went on from its failure. */
   readonly onResumed: () => void;
   readonly onClose: () => void;
@@ -177,7 +183,7 @@ export function AutomationRunStep(props: {
   const locale = useLocale();
   const names = (all: ReadonlyArray<string>) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(new Set(all));
-  const { detail, graph, results, step, text } = props;
+  const { connection, detail, graph, results, step, text } = props;
   const ran = step === null ? null : ranStep(detail, step);
   const state = ran?.state ?? "done";
   const { failed, main } = ran ?? {};
@@ -239,10 +245,9 @@ export function AutomationRunStep(props: {
   const done = doneSteps(graph, detail);
   const before = done.length;
   const failure = failed?.failure;
-  const connection = useServiceConnection(props.environmentId, failure);
   const service = useServiceName(failure);
   /** Its account works again: what is left is to resume it. */
-  const ready = state === "failed" && detail.run.status === "paused" && connection === "connected";
+  const ready = state === "failed" && awaitsResume(detail, connection);
   const restingBots = done.flatMap((each) =>
     each.type === "bot" ? (botOf(props.bots, each)?.name ?? []) : [],
   );
@@ -317,12 +322,12 @@ export function AutomationRunStep(props: {
                 ? [
                     gt`The connection works again.`,
                     before === 0
-                      ? gt`The run resumes here.`
+                      ? gt`You can resume here.`
                       : gt`${plural(
                           { count: before },
                           {
-                            one: "The run resumes here: the step before it is not done again.",
-                            other: part`The run resumes here: the ${{ count: before }} steps before it are not done again.`,
+                            one: "You can resume here: the step before it will not be done again.",
+                            other: part`You can resume here: the ${{ count: before }} steps before it will not be done again.`,
                           },
                         )}`,
                     ...(restingBots.length === 0
@@ -331,8 +336,8 @@ export function AutomationRunStep(props: {
                           gt`${plural(
                             { count: restingBots.length },
                             {
-                              one: part`${{ bots: names(restingBots) }} is not started again.`,
-                              other: part`${{ bots: names(restingBots) }} are not started again.`,
+                              one: part`${{ bots: names(restingBots) }} will not be started again.`,
+                              other: part`${{ bots: names(restingBots) }} will not be started again.`,
                             },
                           )}`,
                         ]),

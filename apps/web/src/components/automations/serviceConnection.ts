@@ -54,10 +54,14 @@ const hostConnection = (
     : "disconnected";
 };
 
-/** Whether the account a step was turned down for works now; asked only for that failure. */
+/**
+ * Whether the account a step was turned down for works now; asked only for that failure. `pause` is
+ * which stop of the run it is: each asks anew.
+ */
 export function useServiceConnection(
   environmentId: EnvironmentId,
   failure: WorkflowStepFailure | undefined,
+  pause: number,
 ): ServiceConnection {
   const service = failure?.code === "disconnected" ? failure.service : undefined;
   const host = service !== undefined && isHost(service);
@@ -67,7 +71,8 @@ export function useServiceConnection(
   );
   const hosts = useEnvironmentQuery(host ? sourceControlEnvironment.discovery(target) : null);
   const query = host ? hosts : trackers;
-  const [openedAt] = useState(() => Date.now());
+  const [stopped, setStopped] = useState(() => ({ pause, seenAt: Date.now() }));
+  if (stopped.pause !== pause) setStopped(() => ({ pause, seenAt: Date.now() }));
   // An account connected outside the app says nothing here: coming back to the window asks again.
   useLiveRefresh(query.isPending ? null : query.refresh, {
     enabled: service !== undefined,
@@ -77,7 +82,7 @@ export function useServiceConnection(
   });
   if (service === undefined) return "unknown";
   // What was read before may be from before the account was lost.
-  if (query.dataUpdatedAt < openedAt - LIVE_REFRESH_MIN_INTERVAL_MS) {
+  if (query.dataUpdatedAt < stopped.seenAt - LIVE_REFRESH_MIN_INTERVAL_MS) {
     return query.error === null ? "checking" : "unknown";
   }
   return hosts.data !== null

@@ -402,6 +402,8 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
     .toHaveAttribute("href", "/settings/source-control?machine=mac#issue-tracker-linear");
   const resume = panel().getByRole("button", { name: "Resume at this step" });
   await expect.element(resume).not.toBeInTheDocument();
+  const failedCard = card(screen, /^Poser les questions/);
+  await expect.element(failedCard).toHaveAccessibleName(/Linear to reconnect.*It stopped here/);
 
   // The project's own account, not the first one, which worked all along.
   setConnected(true);
@@ -409,11 +411,13 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
   await expect
     .element(
       panel().getByText(
-        "The connection works again. The run resumes here: the step before it is not done again.",
+        "The connection works again. You can resume here: the step before it will not be done again.",
       ),
     )
     .toBeVisible();
   await expect.element(panel().getByText("Bonjour")).toBeVisible();
+  await expect.element(failedCard).toHaveAccessibleName(/ready to resume.*Waiting/);
+  await expect.element(failedCard).not.toHaveAccessibleName(/reconnect|stopped/);
   // It waits for the click.
   expect(server.asked).toEqual([]);
 
@@ -440,6 +444,7 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
     }),
   );
   await expect.element(panel().getByText(/can read there, not write/)).toBeVisible();
+  await expect.element(failedCard).toHaveAccessibleName(/It stopped here/);
 });
 
 it("says a step may have written before it is resumed", async () => {
@@ -467,6 +472,7 @@ it("asks before a stop that loses a text, and not before one that loses nothing"
   await expect
     .element(question.getByText(/What it was going to write on VEL-50 is not written\./))
     .toBeVisible();
+  await expect.element(question.getByRole("button", { name: "Stop here" })).toBeVisible();
   await userEvent.click(question.getByRole("button", { name: "Cancel" }));
   await expect.element(question).not.toBeInTheDocument();
   expect(server.asked).toEqual([]);

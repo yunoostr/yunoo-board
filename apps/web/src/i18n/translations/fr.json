@@ -9683,14 +9683,15 @@
     ["lost"],
     " Une exécution arrêtée ne peut pas reprendre."
   ],
+  "c1baf750607109fa": "Arrêter là",
   "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
   "86092ddb4fb64662": "Connecter une app",
   "5ebe53feccf06c05": "Reprendre à cette étape",
-  "c1baf750607109fa": "Arrêter là",
   "ca7135a674434d6e": "L'exécution n'a pas pu reprendre. Réessayez.",
   "a72ff024fbe3da9f": "L'exécution n'a pas pu être arrêtée. Réessayez.",
   "1d940046a255ddc9": [["item"], " : ", ["result"]],
   "37663e39bca47f43": [["item"], " : ", ["title"]],
+  "5462c0f5d9ebe8ac": "prête à reprendre",
   "a109a66fc8f40ba0": "Cette exécution s'est arrêtée avant la fin.",
   "1ebf9c09bfdb2e61": ["Elle réessaie toute seule ", ["when"], "."],
   "423d85d939871060": ["Repris à « ", ["step"], " »."],
@@ -9729,28 +9730,28 @@
   "f636cd45757698e4": [["service"], " est reconnecté"],
   "16001dc86b606203": "Ce qui s’est passé",
   "444bc82ea8f86cec": "La connexion marche de nouveau.",
-  "4f890789e0df8c15": "L'exécution reprend ici.",
-  "ff3c0387d94d682f": [
+  "403c5ccf24e316fd": "Vous pouvez reprendre ici.",
+  "c55d87a32ea691de": [
     [
       "count",
       "plural",
       {
-        "one": "L'exécution reprend ici : l'étape d'avant n'est pas refaite.",
+        "one": "Vous pouvez reprendre ici : l'étape d'avant ne sera pas refaite.",
         "other": [
-          "L'exécution reprend ici : les ",
+          "Vous pouvez reprendre ici : les ",
           ["count"],
-          " étapes d'avant ne sont pas refaites."
+          " étapes d'avant ne seront pas refaites."
         ]
       }
     ]
   ],
-  "897d4ef3f6296766": [
+  "5264b3c7c5a2c183": [
     [
       "count",
       "plural",
       {
-        "one": [["bots"], " n'est pas relancé."],
-        "other": [["bots"], " ne sont pas relancés."]
+        "one": [["bots"], " ne sera pas relancé."],
+        "other": [["bots"], " ne seront pas relancés."]
       }
     ]
   ],
@@ -10066,6 +10067,7 @@
     ]
   ],
   "653d9e6191fdc915": "état changé",
+  "ed1e91854f51f203": ["passé en ", ["state"]],
   "371e27ce1822cfad": "priorité mise à Urgente",
   "3b554ab3d09d2902": "priorité mise à Élevée",
   "8c4744b18bad99b8": "priorité mise à Moyenne",
@@ -13515,7 +13517,6 @@
   "94128d51e27389a8": "peut-être à assigner",
   "9d818c7dccf7e29b": ["assigné à ", ["name"]],
   "f3371f4fb640d105": ["à assigner à ", ["name"]],
-  "ed1e91854f51f203": ["passé en ", ["state"]],
   "a2e6d8bfb02b98b1": ["à passer en ", ["state"]],
   "ecda106ca55dda7b": ["priorité : ", ["priority"]],
   "73328dd2612ccf16": ["libellés : ", ["labels"]],

@@ -9569,14 +9569,15 @@
     ["lost"],
     " En stoppad körning kan inte återupptas."
   ],
+  "c1baf750607109fa": "Stoppa här",
   "93d642cf5e6ff1e1": ["Anslut ", ["service"], " igen"],
   "86092ddb4fb64662": "Anslut en app",
   "5ebe53feccf06c05": "Återuppta vid det här steget",
-  "c1baf750607109fa": "Stoppa här",
   "ca7135a674434d6e": "Körningen kunde inte återupptas. Försök igen.",
   "a72ff024fbe3da9f": "Körningen kunde inte stoppas. Försök igen.",
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "37663e39bca47f43": [["item"], ": ", ["title"]],
+  "5462c0f5d9ebe8ac": "redo att återuppta",
   "a109a66fc8f40ba0": "Den här körningen har stannat före slutet.",
   "1ebf9c09bfdb2e61": ["Den försöker igen av sig själv ", ["when"], "."],
   "423d85d939871060": ["Återupptagen vid ”", ["step"], "”."],
@@ -9615,18 +9616,18 @@
   "f636cd45757698e4": [["service"], " är ansluten igen"],
   "16001dc86b606203": "Vad som hände",
   "444bc82ea8f86cec": "Anslutningen fungerar igen.",
-  "4f890789e0df8c15": "Körningen fortsätter här.",
-  "ff3c0387d94d682f": [
+  "403c5ccf24e316fd": "Du kan återuppta här.",
+  "c55d87a32ea691de": [
     [
       "count",
       "plural",
       {
-        "one": "Körningen fortsätter här: steget före görs inte om.",
-        "other": ["Körningen fortsätter här: de ", ["count"], " stegen före görs inte om."]
+        "one": "Du kan återuppta här: steget före görs inte om.",
+        "other": ["Du kan återuppta här: de ", ["count"], " stegen före görs inte om."]
       }
     ]
   ],
-  "897d4ef3f6296766": [
+  "5264b3c7c5a2c183": [
     [
       "count",
       "plural",
@@ -9948,6 +9949,7 @@
     ]
   ],
   "653d9e6191fdc915": "status ändrad",
+  "ed1e91854f51f203": ["flyttades till ", ["state"]],
   "371e27ce1822cfad": "prioritet satt till Brådskande",
   "3b554ab3d09d2902": "prioritet satt till Hög",
   "8c4744b18bad99b8": "prioritet satt till Medel",
@@ -13369,7 +13371,6 @@
   "94128d51e27389a8": "kan bli tilldelat",
   "9d818c7dccf7e29b": ["tilldelades ", ["name"]],
   "f3371f4fb640d105": ["tilldelas ", ["name"]],
-  "ed1e91854f51f203": ["flyttades till ", ["state"]],
   "a2e6d8bfb02b98b1": ["flyttas till ", ["state"]],
   "ecda106ca55dda7b": ["prioritet: ", ["priority"]],
   "73328dd2612ccf16": ["etiketter: ", ["labels"]],
