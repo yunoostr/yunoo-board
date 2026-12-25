@@ -94,7 +94,10 @@ const historyOf = (props: HistoryProps, { before, until }: HistoryRange) =>
     },
   });
 
-/** Reads a page as long as it can change. Shows nothing but its first read, or that it failed. */
+/**
+ * Reads a page as long as it can change. Shows its first read, and when a page has lines to show
+ * that a read never gave: some of its own may be missing above them.
+ */
 function PageRead(
   props: HistoryProps & {
     readonly page: HistoryPage;
@@ -102,7 +105,7 @@ function PageRead(
   },
 ) {
   const gt = useGT();
-  const { before, until, entries } = props.page;
+  const { before, until, entries, isRead } = props.page;
   const query = useEnvironmentQuery(historyOf(props, props.page));
   const { data } = query;
   const read = useEffectEvent(props.onRead);
@@ -117,7 +120,7 @@ function PageRead(
       data,
     );
   }, [data, before, until]);
-  if (entries !== null || data !== null) return null;
+  if (data !== null || (entries !== null && (isRead || query.error === null))) return null;
   return query.error === null || query.isPending ? (
     <div className="flex justify-center py-6">
       <Spinner tone="muted" size="md" />
@@ -127,7 +130,9 @@ function PageRead(
       <span className="min-w-0 flex-1 text-muted-foreground">
         {before === undefined
           ? gt`The history could not be read.`
-          : gt`The older ones could not be read.`}
+          : entries === null
+            ? gt`The older ones could not be read.`
+            : gt`Some of what happened here could not be read.`}
       </span>
       <Button size="xs" variant="outline" onClick={query.refresh}>
         <T>Try again</T>
@@ -239,13 +244,6 @@ function Pages(props: HistoryProps) {
           ?.at(-1);
         return (
           <Fragment key={page.before ?? ""}>
-            <Lines
-              environmentId={environmentId}
-              automationId={automationId}
-              current={current}
-              entries={lines[index] ?? []}
-              after={above === undefined ? undefined : day(startOf(above))}
-            />
             {isSettled(page) ? null : (
               <PageRead
                 environmentId={environmentId}
@@ -254,6 +252,13 @@ function Pages(props: HistoryProps) {
                 onRead={(range, result) => setPages((now) => withRead(now, range, result))}
               />
             )}
+            <Lines
+              environmentId={environmentId}
+              automationId={automationId}
+              current={current}
+              entries={lines[index] ?? []}
+              after={above === undefined ? undefined : day(startOf(above))}
+            />
           </Fragment>
         );
       })}

@@ -1050,6 +1050,41 @@ it("keeps every line in place as new runs come above", async () => {
   ]);
 });
 
+it("says where lines are missing when half of a page cannot be read", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const old = line("run-8", at(24, 8));
+  const latest = cutAfter(old);
+  server.pages = {
+    "": latest,
+    [latest.next!]: { entries: [line("run-7", at(24, 7))], next: null },
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await userEvent.click(history.getByRole("button", { name: "Show older ones" }));
+  await expect.element(history.getByRole("link")).toHaveLength(2);
+
+  const first = cutAfter(line("run-11", at(24, 11)));
+  server.pages = {
+    ...server.pages,
+    "": first,
+    [first.next!]: { entries: [line("run-10", at(24, 10)), old], next: null },
+  };
+  server.unreadPages = new Set([first.next!]);
+  nowRan(ran("completed", approved, { updatedAt: at(24, 11) }));
+  const missing = history.getByText("Some of what happened here could not be read.");
+  await expect.element(missing).toBeVisible();
+  const [above, ...below] = history.getByRole("link").elements();
+  expect(below).toHaveLength(2);
+  expect(above!.compareDocumentPosition(missing.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(missing.element().compareDocumentPosition(below[0]!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  await userEvent.click(history.getByRole("button", { name: "Try again" }));
+  await expect.element(history.getByRole("link")).toHaveLength(4);
+  await expect.element(missing).not.toBeInTheDocument();
+});
+
 it("says an automation was deleted, on the page of its run and in its history", async () => {
   await using _window = await seed();
   server.deleted = true;

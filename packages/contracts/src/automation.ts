@@ -1627,6 +1627,8 @@ export type AutomationAnswerInput = typeof AutomationAnswerInput.Type;
 
 export const AutomationInboxDoneInput = Schema.Struct({
   ids: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(500)),
+  /** The owner chose to. Without it, as from an earlier app, they may only have been read. */
+  putAway: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AutomationInboxDoneInput = typeof AutomationInboxDoneInput.Type;
 

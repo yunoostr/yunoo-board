@@ -645,6 +645,17 @@ const make = Effect.gen(function* () {
       const row = yield* transaction(
         Effect.gen(function* () {
           const found = yield* rowOf(input.id);
+          // What an outage says, or was put away of it, stays with another that waits on it.
+          yield* sql`
+            UPDATE automation_inbox SET automation_id = heir.id
+            FROM (
+              SELECT f.automation_id AS id, 'watch:' || f.account AS run_id
+              FROM automation_failures f WHERE f.automation_id != ${input.id}
+              ORDER BY f.failing_since
+            ) AS heir
+            WHERE automation_inbox.automation_id = ${input.id}
+              AND automation_inbox.kind = 'failure' AND automation_inbox.run_id = heir.run_id
+          `;
           yield* sql`DELETE FROM automation_versions WHERE automation_id = ${input.id}`;
           yield* sql`DELETE FROM automations WHERE automation_id = ${input.id}`;
           return found;

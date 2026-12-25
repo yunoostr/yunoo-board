@@ -1270,7 +1270,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** The account a missing state stands for: one automation's own, never a service's. */
   /** The failure of a trigger whose state or label is gone: its own, not its account's. */
-  const targetAccount = (id: AutomationId) => `target:${id}`;
 
   type ChangeTrigger = Extract<AutomationGraph["trigger"], { readonly type: "issueChanged" }>;
 
@@ -1805,7 +1804,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         // reach further and further back for it.
         if (marker !== undefined) yield* moveMarker(version, marker, came, updatedAt, down);
         yield* inbox.watchFailed({
-          account: targetAccount(version.id),
+          account: AutomationInbox.targetAccount(version.id),
           service: watched.service ?? "",
           trouble: field === "state" ? "missingState" : "missingLabel",
           items: "issues",
@@ -2445,7 +2444,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     inboxDone: Effect.fn("AutomationRuns.inboxDone")(function* (input) {
       yield* requireOn;
-      yield* inbox.done(input.ids);
+      yield* inbox.done(input.ids, input.putAway === true ? "person" : "reading");
     }),
 
     sweep,

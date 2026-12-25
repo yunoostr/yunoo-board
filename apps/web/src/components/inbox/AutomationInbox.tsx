@@ -626,7 +626,11 @@ export function AutomationInboxDetail(props: {
             <Button
               variant={item.kind === "message" ? "outline" : "ghost"}
               disabled={!canRespond || sending}
-              onClick={() => void send(() => putAway({ environmentId, input: { ids: [item.id] } }))}
+              onClick={() =>
+                void send(() =>
+                  putAway({ environmentId, input: { ids: [item.id], putAway: true } }),
+                )
+              }
             >
               {gt`Put away`}
             </Button>
