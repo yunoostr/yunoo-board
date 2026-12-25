@@ -9806,6 +9806,11 @@
   ],
   "9bc89d1a217c6cc5": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten.",
   "f6570b3057a490f7": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht.",
+  "b9f033b9ebe47354": [
+    "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
+    ["count"],
+    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
+  ],
   "3932dfbcfee2be38": [
     [
       "count",
@@ -9823,11 +9828,6 @@
         ]
       }
     ]
-  ],
-  "b9f033b9ebe47354": [
-    "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
-    ["count"],
-    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
   ],
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
@@ -10395,16 +10395,16 @@
   "26bdf82b119a691c": ["ignoriert, nicht mehr ", ["person"], " zugewiesen"],
   "4189ee4e1669e5b6": "ein wartender Lauf konnte nicht angehalten werden, er kann noch starten",
   "d1662f802f09036b": ["von selbst pausiert: sie startete ", ["count"], "-mal in einer Stunde"],
+  "f979daeed7c999f2": [
+    "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
+    ["count"],
+    "-mal in einer Stunde"
+  ],
   "c1522632c311caf5": [
     "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
     ["count"],
     "-mal in einer Stunde. Am aktivsten: ",
     ["automations"]
-  ],
-  "f979daeed7c999f2": [
-    "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
-    ["count"],
-    "-mal in einer Stunde"
   ],
   "51a79cd943da43c5": "nicht gestartet, Yunoo war zu dieser Zeit aus",
   "a568f6c960c97825": "nicht gestartet, Yunoo war mehr als zwölf Stunden aus",
@@ -13832,26 +13832,12 @@
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
-  "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
-  "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
-  "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
-  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
-  "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
-  "60a8125f4f35579a": [
-    "Sie haben „",
-    ["choice"],
-    "“ gewählt. Die Automatisierung nahm den anderen Weg."
-  ],
-  "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
-  "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
-  "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
-  "502fd68ed19de45f": "Von einem Bot geschrieben",
-  "21c538ce28683a88": "Dieser Titel stammt aus dem Ticket",
-  "b20da05fdf0522ff": "Aus dem Ticket",
-  "581cfe30d122d904": "Dieser Titel stammt aus dem Pull Request",
-  "4859b4656cbf3213": "Aus dem Pull Request",
-  "118b34e96220c259": "Dieser Titel stammt aus dem, was die Automatisierung gelesen hat",
-  "136072c9b5d5ee97": "Aus dem, was die Automatisierung gelesen hat",
+  "babb2176ac8074b8": ["kann nicht zu ", ["state"], " wechseln: Diesen Status gibt es nicht mehr"],
+  "d17e005d21ae1d58": "wurde nicht gefunden",
+  "323f68f83011e573": "kann nicht zusammengeführt werden: Der Commit ist nicht bekannt",
+  "fc8c859d5ad918ae": "kann nicht zusammengeführt werden: Es gibt neuere Commits als den freigegebenen",
+  "34e56c261669a6f5": "kann nicht zusammengeführt werden: Er ist geschlossen",
+  "c218affc8ee8db93": "kann derzeit nicht geändert werden",
   "259f6eddb55cd0c9": [
     [
       "count",
@@ -13890,24 +13876,67 @@
   "73328dd2612ccf16": ["Labels: ", ["labels"]],
   "d5467d62619c287e": "Labels entfernt",
   "96465f8e57b8473a": "verliert seine Labels",
+  "44b769eace8cdee5": ["hat diese Labels bekommen: ", ["labels"]],
+  "6e31d6ec2eb141db": ["bekommt diese Labels: ", ["labels"]],
+  "27d44f16a712d3a9": "wird vielleicht erstellt",
+  "599befd8f248db4f": "wurde erstellt",
+  "84651609c1744eb2": "wird erstellt",
+  "4a0b94cdda0e1408": ["wurde beim Commit ", ["commit"], " zusammengeführt"],
+  "f0b65813aec60dc8": ["wird beim Commit ", ["commit"], " zusammengeführt, und keinem späteren"],
   "5e903ad8b646ff26": "geändert",
   "8c64acb67c8d85ce": "wird geändert",
-  "a856af2f0fc30fe4": "Issues, die das ändert",
-  "b463cedc21b0b33a": "Je nachdem, was danach kommt, können weitere Änderungen an Issues folgen.",
+  "7ff4bc4ef6b53354": [["change"], " (war bei der Anfrage schon so)"],
+  "1c9f4dc6d6554720": "Yunoo konnte es nicht prüfen.",
+  "5935e555d36c954e": ["Yunoo konnte es nicht prüfen: ", ["service"], " ist nicht verbunden."],
+  "976469de09655fd5": ["Yunoo konnte es nicht prüfen: ", ["service"], " bittet zu warten."],
+  "329d67fc77d64054": ["Yunoo konnte es nicht prüfen: ", ["service"], " antwortet nicht."],
+  "1f4a649a55a78b9a": ["Yunoo konnte es auf ", ["service"], " nicht prüfen."],
+  "4c2cd9cc5b2f23ed": "Neues Issue",
+  "12bea37f6f90c141": ["Neues Issue: ", ["title"]],
+  "535943ddadd9ae9b": "Ein noch nicht bekannter Pull Request",
+  "cc599fc3fb66e427": "Ein noch nicht bekanntes Issue",
+  "6b4e6664d432c5a0": "Was sich dadurch ändert",
   "669ccbbef8db71b5": "Danach kann ein Bot an die Arbeit gehen und anderes ändern.",
   "7bfda3d6ce3a9e76": ["Danach kann ", ["name"], " an die Arbeit gehen und anderes ändern."],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " kann beim Commit ",
+    ["commit"],
+    " zusammengeführt werden, und keinem späteren."
+  ],
+  "475e91f8b7e45661": ["Wenn du „", ["choice"], "“ wählst"],
+  "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
+  "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
   "d7511c4634917897": ["Danach kann der Workflow ", ["name"], " laufen und anderes ändern."],
+  "dc5e28e99854e201": "Eine Nachricht kann in deinem Posteingang ankommen.",
+  "7eca2b4333932ba6": "Die Automatisierung fragt dich noch einmal, bevor sie weitermacht.",
+  "63a41326a3a23950": "Die Automatisierung fragt dich später vielleicht noch einmal.",
+  "06bebf565e02fedd": "Je nachdem, was danach kommt, kann sich noch mehr ändern.",
+  "64c0e6c7e4f560e1": "Anderes kann sich ändern, und Yunoo kann nicht sagen, was.",
+  "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
+  "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
+  "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
+  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
+  "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
+  "60a8125f4f35579a": [
+    "Sie haben „",
+    ["choice"],
+    "“ gewählt. Die Automatisierung nahm den anderen Weg."
+  ],
+  "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
+  "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
+  "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
+  "502fd68ed19de45f": "Von einem Bot geschrieben",
+  "21c538ce28683a88": "Dieser Titel stammt aus dem Ticket",
+  "b20da05fdf0522ff": "Aus dem Ticket",
+  "581cfe30d122d904": "Dieser Titel stammt aus dem Pull Request",
+  "4859b4656cbf3213": "Aus dem Pull Request",
+  "118b34e96220c259": "Dieser Titel stammt aus dem, was die Automatisierung gelesen hat",
+  "136072c9b5d5ee97": "Aus dem, was die Automatisierung gelesen hat",
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f1542f9c3b9e65a7": [["name"], " wartet auf Ihre Zustimmung, um weiterzumachen."],
   "f9069de91ef70184": "Die Antwort wurde nicht gesendet",
   "4b572219b313cbf6": ["Gestartet durch ", ["item"]],
-  "35bab78f54133aeb": [
-    "Führt ",
-    ["name"],
-    " beim Commit ",
-    ["commit"],
-    " zusammen, und keinen späteren."
-  ],
   "0f0751de08d59c6a": [
     "Ohne Antwort bis ",
     ["deadline"],

@@ -96,7 +96,8 @@ const sentTo = (error: WorkflowForgeError) => {
   return { service, refusal, unanswered };
 };
 
-const causeOf = (error: WorkflowForgeError): Cause => {
+/** Why a tracker or a host refused or did not answer. */
+export const causeOf = (error: WorkflowForgeError): Cause => {
   const { cause, service } = error;
   const at = {
     ...(service === undefined ? {} : { service }),

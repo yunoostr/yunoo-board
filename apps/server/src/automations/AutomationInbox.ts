@@ -2,6 +2,7 @@ import {
   AutomationId,
   type AutomationInboxItem,
   AutomationInboxAbout,
+  AutomationInboxAhead,
   AutomationInboxBot,
   AutomationInboxIssue,
   AutomationMergePin,
@@ -62,6 +63,8 @@ export type InboxEntry =
       readonly mayChangeMore?: true;
       readonly botsAfter?: ReadonlyArray<AutomationInboxBot>;
       readonly workflowsAfter?: ReadonlyArray<string>;
+      readonly ifApproved?: AutomationInboxAhead;
+      readonly ifRefused?: AutomationInboxAhead;
     };
 
 /** What an automation changes on an issue: a field and the value it sets. */
@@ -532,6 +535,8 @@ const Entry = Schema.Union([
     mayChangeMore: Schema.optionalKey(Schema.Literal(true)),
     botsAfter: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
     workflowsAfter: Schema.optionalKey(Schema.Array(Schema.String)),
+    ifApproved: Schema.optionalKey(AutomationInboxAhead),
+    ifRefused: Schema.optionalKey(AutomationInboxAhead),
   }),
 ]);
 /** A run that waits for a machine that is off says so after this. */
@@ -655,6 +660,8 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
             ...(row.body.workflowsAfter === undefined
               ? {}
               : { workflowsAfter: row.body.workflowsAfter }),
+            ...(row.body.ifApproved === undefined ? {} : { ifApproved: row.body.ifApproved }),
+            ...(row.body.ifRefused === undefined ? {} : { ifRefused: row.body.ifRefused }),
           };
 };
 
