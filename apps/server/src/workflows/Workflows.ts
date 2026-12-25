@@ -125,13 +125,14 @@ export class Workflows extends Context.Service<
       /** Who answered, as the server knows them; kept with the answer. */
       answeredBy?: { readonly label: string; readonly sessionId?: string | undefined },
     ) => Effect.Effect<void, WorkflowInputError>;
-    /** Run a paused run's failed step again. */
-    readonly resume: (runId: string, at?: AtPause) => Effect.Effect<void, WorkflowError>;
+    /** Run a paused run's failed step again: false when it was not paused, or no longer `at`. */
+    readonly resume: (runId: string, at?: AtPause) => Effect.Effect<boolean, WorkflowError>;
+    /** Stop a run for good: false when it had ended, or went on from the pause `at`. */
     readonly cancel: (
       runId: string,
       reason?: string,
       at?: AtPause,
-    ) => Effect.Effect<void, WorkflowError>;
+    ) => Effect.Effect<boolean, WorkflowError>;
     /**
      * Cancel a run only while it waits for its workflow's `concurrency` to let it in: true once it
      * is cancelled. One that was let in, or that waits for nobody, goes on and gives false.

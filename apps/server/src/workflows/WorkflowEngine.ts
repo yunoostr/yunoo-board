@@ -819,8 +819,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     if (engine === undefined) {
       return yield* new WorkflowNotRegisteredError({ workflow: row.engine_tag });
     }
-    if (row.ended_at !== null) return;
+    if (row.ended_at !== null) return false;
     resuming.add(runId);
+    let unpausedHere = false;
     const resumed = yield* Effect.gen(function* () {
       // Marked first: once the engine is resumed, the step may fail again and pause the run, and
       // that must be the last word. A crash in between leaves `running`, which the sweep corrects.
@@ -832,6 +833,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
             : { pauses: Number(pause.pauses), updatedAt: pause.updated_at },
         );
         if (!unpaused && pause !== undefined) return false;
+        unpausedHere = unpaused;
         if (unpaused) {
           yield* definitionByTag.get(row.engine_tag)?.onResume?.(runId) ?? Effect.void;
         }
@@ -852,12 +854,16 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       yield* store.runUnheld(runId);
       return true;
     }).pipe(Effect.ensuring(Effect.sync(() => resuming.delete(runId))));
-    if (resumed === "queued") return yield* placesFreed;
+    if (resumed === "queued") {
+      yield* placesFreed;
+      return unpausedHere;
+    }
     // Read once `resuming` is clear, so a wake held back meanwhile is among them.
-    if (!resumed) return;
+    if (!resumed) return false;
     for (const wait of yield* store.waitsClaimed(runId)) {
       yield* send(wait, WorkflowStore.jsonValue(wait.woke_json ?? "null") as typeof Woke.Type);
     }
+    return unpausedHere;
   });
   const isAtPause = (row: WorkflowStore.RunRow, at: AtPause) =>
     row.status === "paused" && row.updated_at === at.pausedAt;
@@ -865,7 +871,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     function* (runId, at) {
       if (at?.pausedAt === undefined) return yield* resumeRun(runId);
       const row = yield* requireRun(runId);
-      if (isAtPause(row, at)) yield* resumeRun(runId, row);
+      return isAtPause(row, at) && (yield* resumeRun(runId, row));
     },
   );
 
@@ -1521,7 +1527,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const cancel: Workflows["Service"]["cancel"] = Effect.fn("Workflows.cancel")(
     function* (runId, reason, at) {
       const row = yield* requireRun(runId);
-      if (at?.pausedAt === undefined || isAtPause(row, at)) yield* cancelRun(row, reason, true);
+      if (at?.pausedAt !== undefined && !isAtPause(row, at)) return false;
+      return yield* cancelRun(row, reason, true);
     },
   );
   const cancelQueued: Workflows["Service"]["cancelQueued"] = Effect.fn("Workflows.cancelQueued")(

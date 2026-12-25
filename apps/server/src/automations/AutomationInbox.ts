@@ -86,15 +86,39 @@ export interface WatchMarker {
 
 /** What a step is about to write, and the last item the tracker had before it. */
 export interface Intent {
-  readonly kind: "issueComment" | "pullRequestComment" | "issueCreate";
-  /** The issue or pull request it comments on, or the project it files the issue in. */
+  readonly kind: "issueComment" | "pullRequestComment" | "issueCreate" | "change";
+  /** The issue or pull request it comments on or changes, or the project it files the issue in. */
   readonly target: string;
-  /** The comment, or the new issue's title. */
+  /** The comment, or the new issue's title; empty for a change, which reading again shows. */
   readonly body: string;
   readonly after: string | null;
   /** The tracker's date of `after`, to know what came after it once it is gone. */
   readonly afterAt: string | null;
 }
+
+/** What is known of the write a step sent. */
+export interface Sending {
+  /** When it last sent a write that nothing said was refused. */
+  readonly at: string | null;
+  /** The account that writes, as the service names it; null when it does not say. */
+  readonly writer: string | null;
+  /**
+   * `asked` while the owner is to look whether it went through, `allowed` once they resumed the
+   * run after that: the step may then write again.
+   */
+  readonly look: "asked" | "allowed" | null;
+}
+
+/** Kept in a row of its own beside the intent's, under a name no step has. */
+const sendingStep = (step: string) => `${step}/sending`;
+const SENDING = "sending";
+const SendingNote = Schema.fromJsonString(
+  Schema.Struct({
+    writer: Schema.NullOr(Schema.String),
+    look: Schema.NullOr(Schema.Literals(["asked", "allowed"])),
+  }),
+);
+const encodeSending = Schema.encodeSync(SendingNote);
 
 const Ids = Schema.fromJsonString(Schema.Array(Schema.String));
 const encodeIds = Schema.encodeSync(Ids);
@@ -104,7 +128,7 @@ const decodeMarkers = Schema.decodeUnknownEffect(
 const decodeAttempts = Schema.decodeUnknownEffect(
   Schema.Array(
     Schema.Struct({
-      kind: Schema.Literals(["issueComment", "pullRequestComment", "issueCreate"]),
+      kind: Schema.Literals(["issueComment", "pullRequestComment", "issueCreate", "change"]),
       target: Schema.String,
       body: Schema.String,
       after: Schema.NullOr(Schema.String),
@@ -112,6 +136,7 @@ const decodeAttempts = Schema.decodeUnknownEffect(
       tries: Schema.Number,
       claimed: Schema.NullOr(Schema.String),
       sentAt: Schema.NullOr(Schema.String),
+      sending: Schema.NullOr(SendingNote),
     }),
   ),
 );
@@ -254,11 +279,10 @@ export class AutomationInbox extends Context.Service<
       readonly step: string;
       readonly automationId: AutomationId;
       readonly intent: Intent;
+      /** The account it is about to write as; none when the service does not say. */
+      readonly writer?: string | null;
     }) => Effect.Effect<void, AutomationStorageError>;
-    /**
-     * A try of the step: its intent, how many tries came before, what it claimed, and when it last
-     * sent a write that nothing said was refused.
-     */
+    /** A try of the step: its intent, how many tries came before, what it claimed and sent. */
     readonly attempt: (
       runId: string,
       step: string,
@@ -267,15 +291,21 @@ export class AutomationInbox extends Context.Service<
         readonly intent: Intent;
         readonly tries: number;
         readonly claimed: string | null;
-        readonly sentAt: string | null;
+        readonly sending: Sending;
       },
       AutomationStorageError
     >;
-    /** The step sends its write now; or, with what `attempt` gave, the write was refused. */
+    /** The step sends its write now, as `writer`. */
     readonly sent: (
       runId: string,
       step: string,
-      refused?: { readonly sentAt: string | null },
+      writer?: string | null,
+    ) => Effect.Effect<Sending, AutomationStorageError>;
+    /** Puts back what was known of the write: this one was refused, or the owner is to look. */
+    readonly setSending: (
+      runId: string,
+      step: string,
+      sending: Sending,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Takes `item` for the step, unless a step has it already: false then. */
     readonly claim: (
@@ -584,6 +614,26 @@ const make = Effect.gen(function* () {
     `;
   });
 
+  const setSending: AutomationInbox["Service"]["setSending"] = Effect.fn(
+    "AutomationInbox.setSending",
+  )(
+    function* (runId, step, { at, writer, look }) {
+      yield* sql`
+        UPDATE automation_intents SET attempted_at = ${at}
+        WHERE run_id = ${runId} AND step = ${step}
+      `;
+      yield* sql`
+        INSERT INTO automation_intents (run_id, step, automation_id, kind, target, body, created_at)
+        SELECT run_id, ${sendingStep(step)}, automation_id, ${SENDING}, '',
+          ${encodeSending({ writer, look })}, ${yield* nowIso}
+        FROM automation_intents WHERE run_id = ${runId} AND step = ${step}
+        ON CONFLICT (run_id, step) DO UPDATE SET body = excluded.body
+      `;
+    },
+    (effect) => sql.withTransaction(effect),
+    Effect.mapError(failed("write")),
+  );
+
   return AutomationInbox.of({
     put: Effect.fn("AutomationInbox.put")(function* (item) {
       const body = yield* encodeEntry(maskedEntry(yield* secrets, item.entry)).pipe(
@@ -630,6 +680,11 @@ const make = Effect.gen(function* () {
     ),
     runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(function* (runId) {
       yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
+      // A run whose owner is to look is only resumed by a person: they looked.
+      yield* sql`
+        UPDATE automation_intents SET body = json_set(body, '$.look', 'allowed')
+        WHERE run_id = ${runId} AND kind = ${SENDING} AND json_extract(body, '$.look') = 'asked'
+      `.pipe(Effect.mapError(failed("write")));
       yield* tell;
     }),
     closeRun: Effect.fn("AutomationInbox.closeRun")(function* (runId) {
@@ -891,28 +946,44 @@ const make = Effect.gen(function* () {
         )
         ON CONFLICT (run_id, step) DO NOTHING
       `.pipe(Effect.mapError(failed("write")));
+      yield* sql`
+        INSERT INTO automation_intents (run_id, step, automation_id, kind, target, body, created_at)
+        VALUES (
+          ${input.runId}, ${sendingStep(input.step)}, ${input.automationId}, ${SENDING}, '',
+          ${encodeSending({ writer: input.writer ?? null, look: null })}, ${yield* nowIso}
+        )
+        ON CONFLICT (run_id, step) DO NOTHING
+      `.pipe(Effect.mapError(failed("write")));
     }),
     attempt: Effect.fn("AutomationInbox.attempt")(function* (runId, step) {
       const rows = yield* sql`
         UPDATE automation_intents SET tries = tries + 1
         WHERE run_id = ${runId} AND step = ${step}
         RETURNING kind, target, body, after, after_at AS "afterAt", tries - 1 AS "tries", claimed,
-          attempted_at AS "sentAt"
+          attempted_at AS "sentAt",
+          (
+            SELECT note.body FROM automation_intents note
+            WHERE note.run_id = ${runId} AND note.step = ${sendingStep(step)}
+          ) AS "sending"
       `.pipe(Effect.flatMap(decodeAttempts), Effect.mapError(failed("write")));
       const row = rows[0];
       if (row === undefined) {
         return yield* new AutomationStorageError({ operation: "read", cause: "no intent" });
       }
-      const { tries, claimed, sentAt, ...intent } = row;
-      return { intent, tries, claimed, sentAt };
+      const { tries, claimed, sentAt, sending, ...intent } = row;
+      return {
+        intent,
+        tries,
+        claimed,
+        sending: { at: sentAt, writer: sending?.writer ?? null, look: sending?.look ?? null },
+      };
     }),
-    sent: Effect.fn("AutomationInbox.sent")(function* (runId, step, refused) {
-      yield* sql`
-        UPDATE automation_intents
-        SET attempted_at = ${refused === undefined ? yield* nowIso : refused.sentAt}
-        WHERE run_id = ${runId} AND step = ${step}
-      `.pipe(Effect.mapError(failed("write")));
+    sent: Effect.fn("AutomationInbox.sent")(function* (runId, step, writer) {
+      const sending: Sending = { at: yield* nowIso, writer: writer ?? null, look: null };
+      yield* setSending(runId, step, sending);
+      return sending;
     }),
+    setSending,
     claim: Effect.fn("AutomationInbox.claim")(function* (runId, step, item) {
       const rows = yield* sql`
         UPDATE automation_intents SET claimed = ${item}

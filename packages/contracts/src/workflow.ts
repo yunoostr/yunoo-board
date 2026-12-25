@@ -97,6 +97,8 @@ export const WorkflowStepFailure = Schema.Struct({
   writes: Schema.optional(Schema.String),
   /** The write was sent and no answer said whether it went through. */
   unsure: Schema.optional(Schema.Boolean),
+  /** With `unsure`: a next try can tell. Unsaid, a person looks in the service before resuming. */
+  checkable: Schema.optional(Schema.Boolean),
 });
 export type WorkflowStepFailure = typeof WorkflowStepFailure.Type;
 
@@ -398,16 +400,26 @@ export const WorkflowAnswerInput = Schema.Struct({
 
 export const WorkflowRunResumeInput = Schema.Struct({
   runId: Schema.String,
-  /** The `updatedAt` of the pause to resume: once the run went on from it, nothing happens. */
+  /** The `updatedAt` of the pause to resume: once the run went on from it, nothing is done. */
   pausedAt: Schema.optional(Schema.String),
 });
 
 export const WorkflowRunCancelInput = Schema.Struct({
   runId: Schema.String,
   reason: Schema.optional(Schema.String),
-  /** The `updatedAt` of the pause to stop it at: once the run went on from it, nothing happens. */
+  /** The `updatedAt` of the pause to stop it at: once the run went on from it, nothing is done. */
   pausedAt: Schema.optional(Schema.String),
 });
+
+/** Nothing was done: the run went on from the pause it was asked for, or ended since. */
+export class WorkflowMovedOnError extends Schema.TaggedError<WorkflowMovedOnError>()(
+  "WorkflowMovedOnError",
+  {},
+) {
+  override get message(): string {
+    return "The run went on in the meantime, so nothing was done.";
+  }
+}
 
 export class WorkflowRequestError extends Schema.TaggedError<WorkflowRequestError>()(
   "WorkflowRequestError",

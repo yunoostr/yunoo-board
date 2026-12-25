@@ -426,6 +426,8 @@ export class WorkflowForge extends Context.Service<
         {
           readonly comments: ReadonlyArray<PullRequestComment>;
           readonly viewer: string | undefined;
+          /** Some of it was left out. */
+          readonly truncated?: boolean;
         },
         WorkflowForgeError
       >;
@@ -949,7 +951,11 @@ export const layer = Layer.effect(
             .detail({ ...ref, allowStale: false })
             .pipe(Effect.mapError(failed));
           const activity = yield* pullRequests.activity(ref).pipe(Effect.mapError(failed));
-          return { comments: activity.comments, viewer: detail.viewer };
+          return {
+            comments: activity.comments,
+            viewer: detail.viewer,
+            truncated: activity.commentsTruncated,
+          };
         }),
         label: Effect.fn("WorkflowForge.pullRequests.label")(function* (pullRequest, labels) {
           const ref = yield* pullRequestRef(pullRequest);

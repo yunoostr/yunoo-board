@@ -38,6 +38,8 @@ export type StepFailureCode =
   | "notApproved"
   /** Commits came after the approval. */
   | "newCommits"
+  /** The service cannot tell whether an earlier try wrote: a person has to look. */
+  | "unverified"
   | "unsupported"
   | "failed";
 
@@ -133,10 +135,13 @@ export const wasRefused = (error: StepError, options: { readonly whole: boolean 
   return REFUSED.has(code) || (options.whole && REFUSED_WHOLE.has(code));
 };
 
-/** The failure of a write that may have gone through all the same. */
-export const unsureWrite = (error: StepError) => {
+/** The failure of a write that may have gone through all the same, and whether a try can tell. */
+export const unsureWrite = (error: StepError, options: { readonly checkable: boolean }) => {
   const { reason, failure } = failureOf(error);
-  return new StepFailure({ reason, failure: { ...failure, unsure: true } });
+  return new StepFailure({
+    reason,
+    failure: { ...failure, unsure: true, ...(options.checkable ? { checkable: true } : {}) },
+  });
 };
 
 /** `error` with what the step knows of itself: its project, and the text it was going to write. */
@@ -150,8 +155,12 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
       ...known.failure,
       ...(writes === undefined || writes.trim() === "" ? {} : { writes }),
     },
-    // Trying again changes nothing until a person reconnects the account.
-    ...(known.failure.code === "disconnected" ? { held: true } : {}),
+    // Trying again changes nothing until a person reconnects the account, and could write twice
+    // until one has looked whether the write went through.
+    ...(known.failure.code === "disconnected" ||
+    (known.failure.unsure === true && known.failure.checkable !== true)
+      ? { held: true }
+      : {}),
   });
 };
 
