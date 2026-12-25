@@ -763,7 +763,8 @@ it.effect("a write noted before its account was kept is not made again by itself
   tracker.cut.afterNextWrite = true;
   return withAutomation(
     commenting(),
-    tracker.service,
+    // Not even its text tells: it could be anyone's.
+    readingAs(tracker, reworded),
     Effect.fnUntraced(function* () {
       const sql = yield* SqlClient.SqlClient;
       const runId = yield* openedIssue(tracker, "La page est vide");
