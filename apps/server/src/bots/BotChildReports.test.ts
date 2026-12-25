@@ -45,6 +45,7 @@ const hugo = BotId.make("hugo");
 const main = ThreadId.make("bot-main:hugo:1");
 const project = ProjectId.make("project:scratch");
 
+const forgotten: Array<ThreadId> = [];
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerTest = BotChildReports.layer.pipe(
   Layer.provideMerge(
@@ -60,6 +61,7 @@ const layerTest = BotChildReports.layer.pipe(
         { databaseLayer: layerDatabase, runEffectWorker: false },
       ),
       Layer.mock(Bots.Bots)({
+        forgetSkillsGiven: (threadId) => Effect.sync(() => void forgotten.push(threadId)),
         get: (id) =>
           Effect.succeed({
             id,
@@ -375,6 +377,23 @@ it.effect("reports no finish while the thread has work left, and nothing to an a
       ),
       0,
     );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("lets go of what a deleted thread was given", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const reactor = yield* BotChildReports.BotChildReports;
+    const done = ThreadId.make("thread:done");
+    yield* createThread(done, "Done", undefined, "Work");
+    const deletion = yield* orchestrator.dispatch({
+      type: "thread.delete",
+      commandId: CommandId.make("delete:done"),
+      threadId: done,
+    });
+    forgotten.length = 0;
+    for (const stored of deletion.storedEvents) yield* reactor.handle(stored.event);
+    assert.deepStrictEqual(forgotten, [done]);
   }).pipe(Effect.provide(layerTest)),
 );
 

@@ -273,6 +273,7 @@ export const layerFromProjectStore: Layer.Layer<
                                     ? "codex"
                                     : undefined;
                               if (agent === undefined) {
+                                yield* bots.value.noteUnplanned(input.thread.id);
                                 return {
                                   task,
                                   replacedOwn: [] as ReadonlyArray<string>,
@@ -291,6 +292,7 @@ export const layerFromProjectStore: Layer.Layer<
                                     draftThread.draft.trial !== undefined
                                       ? draftThread.draft.trial.threadId
                                       : input.thread.id,
+                                  givenTo: input.thread.id,
                                 })
                                 .pipe(
                                   // Unplanned, the bot keeps its instructions and its own lists,
@@ -371,6 +373,7 @@ export const layerFromProjectStore: Layer.Layer<
                 })),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {
+                    yield* bots.value.noteUnplanned(input.thread.id);
                     if (!loggedBotFailures.has(input.thread.id)) {
                       loggedBotFailures.add(input.thread.id);
                       const log =

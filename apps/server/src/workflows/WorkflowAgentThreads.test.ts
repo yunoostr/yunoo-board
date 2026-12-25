@@ -8,6 +8,7 @@ import {
   type BotDetails,
   BotNotFoundError,
   BotId,
+  BotSkillName,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -22,6 +23,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as Bots from "../bots/Bots.ts";
 import * as ServerConfig from "../config.ts";
@@ -236,7 +238,7 @@ it("waits anew from the last answer or the latest question, when several overlap
 
 /** A thread of the bot in the project `/shop`, given the bot's own skills. */
 const inShop = {
-  cwd: "/shop",
+  cwds: ["/shop"],
   given: new Map(
     ["research", "release"].map((name) => [name, [`/bots/hugo/skills/${name}/SKILL.md`]]),
   ),
@@ -337,7 +339,7 @@ it("reads a command of any length", () => {
 
 it("counts the version the thread was given, and no other of that name", () => {
   const given = (...files: ReadonlyArray<string>) => ({
-    cwd: "/shop",
+    cwds: ["/shop"],
     given: new Map([["research", files]]),
   });
   const project = given("/shop/.claude/skills/research/SKILL.md");
@@ -366,12 +368,26 @@ it("counts the version the thread was given, and no other of that name", () => {
   }
   // Nothing chose a version for the thread: each of that name is the bot's.
   const command = "cat .claude/skills/research/SKILL.md";
-  assert.deepStrictEqual(read(command, ["research"], { cwd: "/shop", given: undefined }), {
+  assert.deepStrictEqual(read(command, ["research"], { cwds: ["/shop"], given: undefined }), {
     research: 1,
   });
 });
 
-const cases = (["claudeAgent", "codex"] as const).flatMap((driver) =>
+it("counts one read once, whichever folder the thread was in", () => {
+  const file = ".claude/skills/research/SKILL.md";
+  const places = {
+    cwds: ["/shop", "/trees/shop-1"],
+    given: new Map([["research", [`/shop/${file}`, `/trees/shop-1/${file}`]]]),
+  };
+  assert.deepStrictEqual(read(`cat ${file}`, ["research"], places), { research: 1 });
+  const only = { ...places, given: new Map([["research", [`/trees/shop-1/${file}`]]]) };
+  assert.deepStrictEqual(read(`cat ${file}`, ["research"], only), { research: 1 });
+  assert.deepStrictEqual(read(`cat ../${file}`, ["research"], places), {});
+});
+
+const agents = ["claudeAgent", "codex"] as const;
+type Agent = (typeof agents)[number];
+const cases = agents.flatMap((driver) =>
   (["the project's folder", "a worktree"] as const).flatMap((where) =>
     (["bot", "claude", "agents", "link", "project only", "bot only"] as const).map((places) => ({
       driver,
@@ -381,112 +397,284 @@ const cases = (["claudeAgent", "codex"] as const).flatMap((driver) =>
   ),
 );
 
+/** A home with the project `shop`, one of its worktrees, and the bot Hugo with its skill. */
+const makeShop = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-uses-" }));
+  const root = path.join(home, "work", "shop");
+  const worktree = path.join(home, "trees", "shop-1");
+  yield* fs.makeDirectory(root, { recursive: true });
+  yield* fs.makeDirectory(worktree, { recursive: true });
+  /** Writes the skill in a folder of skills, and says its file. */
+  const write = Effect.fnUntraced(function* (skills: string, body = "") {
+    const folder = path.join(skills, "research");
+    yield* fs.makeDirectory(folder, { recursive: true });
+    yield* fs.writeFileString(path.join(folder, "SKILL.md"), `---\nname: research\n---\n${body}`);
+    return path.join(folder, "SKILL.md");
+  });
+  const thread = { id: ThreadId.make("thread"), createdAt: yield* DateTime.now };
+  const layer = Bots.layer.pipe(
+    Layer.provideMerge(
+      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-uses-" })),
+    ),
+    Layer.provide(Layer.succeed(HostProcess.HomeDirectory, home)),
+    Layer.provide(Layer.succeed(HostProcess.Environment, {})),
+  );
+  const makeHugo = Effect.gen(function* () {
+    const bots = yield* Bots.Bots;
+    const { id } = yield* bots.create({ name: "Hugo", skills: ["research"], projects: [shop] });
+    const own = path.join((yield* bots.get(id)).folder, "skills");
+    /** A turn of the thread in `cwd`, as the runtime policy plans it. */
+    const turn = (driver: Agent, cwd: string) =>
+      bots.skillPlan({
+        id,
+        agent: driver === "codex" ? "codex" : "claude",
+        projectRoot: cwd,
+        projectRoots: [root],
+        givenTo: thread.id,
+      });
+    /** What the thread used, now in `cwd`, once it has read `files`. */
+    const usesAfter = (driver: Agent, cwd: string, files: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const usesOf = yield* WorkflowAgentThreads.makeUsesOf;
+        return yield* usesOf(thread.id, id);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              getThreadRecords: () =>
+                Effect.succeed({
+                  thread: {
+                    ...thread,
+                    projectId: shop,
+                    worktreePath: cwd === root ? null : cwd,
+                    providerInstanceId: "agent",
+                  },
+                  turnItems: files.map((file) => ({
+                    type: "command_execution",
+                    input: `sed -n '1,200p' ${file}`,
+                  })),
+                } as never),
+            }),
+            Layer.mock(ProjectService.ProjectService)({
+              getById: () => Effect.succeedSome({ workspaceRoot: root } as never),
+            }),
+            Layer.mock(ProviderRegistry.ProviderRegistry)({
+              getProviders: Effect.succeed([
+                {
+                  ...claude,
+                  instanceId: ProviderInstanceId.make("agent"),
+                  driver: ProviderDriverKind.make(driver),
+                },
+              ]),
+            }),
+          ),
+        ),
+      );
+    return { bots, id, own, turn, usesAfter };
+  });
+  return { fs, path, home, root, worktree, write, thread, layer, makeHugo };
+});
+type Shop = Effect.Success<typeof makeShop>;
+type Hugo = Effect.Success<Shop["makeHugo"]>;
+
+const inProject = ".claude/skills";
+const readsOf = (count: number) => ({
+  used: [{ kind: "skill" as const, name: "research", count }],
+  unused: [],
+});
+
+/** What moves the skill's versions once the bot has read `file`, which its turn was given. */
+const changes: ReadonlyArray<{
+  readonly what: string;
+  readonly change: (
+    shop: Shop,
+    hugo: Hugo,
+    driver: Agent,
+  ) => Effect.Effect<
+    { readonly file: string; readonly after: Effect.Effect<void, Error>; readonly now?: Agent },
+    Error
+  >;
+}> = [
+  {
+    what: "a version appears in the project",
+    change: Effect.fnUntraced(function* ({ worktree, write, path }, { own }) {
+      const file = yield* write(own);
+      return { file, after: Effect.asVoid(write(path.join(worktree, inProject))) };
+    }),
+  },
+  {
+    what: "the thread goes to a branch without it",
+    change: Effect.fnUntraced(function* ({ fs, root, worktree, write, path }) {
+      yield* write(path.join(root, inProject));
+      const file = yield* write(path.join(worktree, inProject));
+      return { file, after: fs.remove(path.join(worktree, ".claude"), { recursive: true }) };
+    }),
+  },
+  {
+    what: "the version is removed, and the bot has its own",
+    change: Effect.fnUntraced(function* ({ fs, worktree, write, path }, { own }) {
+      yield* write(own);
+      const file = yield* write(path.join(worktree, inProject));
+      return { file, after: fs.remove(path.dirname(file), { recursive: true }) };
+    }),
+  },
+  {
+    what: "the worktree is deleted",
+    change: Effect.fnUntraced(function* ({ fs, root, worktree, write, path }) {
+      yield* write(path.join(root, inProject));
+      const file = yield* write(path.join(worktree, inProject));
+      return { file, after: fs.remove(worktree, { recursive: true }) };
+    }),
+  },
+  {
+    what: "a person shares it",
+    change: Effect.fnUntraced(function* ({ write }, { bots, id, own }) {
+      const file = yield* write(own);
+      return { file, after: bots.shareSkill({ id, name: BotSkillName.make("research") }) };
+    }),
+  },
+  {
+    what: "the bot gets its own",
+    change: Effect.fnUntraced(function* ({ home, write, path }, { own }) {
+      const file = yield* write(path.join(home, ".agents", "skills"));
+      return { file, after: Effect.asVoid(write(own)) };
+    }),
+  },
+  {
+    what: "the thread goes to the other agent",
+    change: Effect.fnUntraced(function* ({ home, worktree, write, path }, { turn }, driver) {
+      const files = {
+        claudeAgent: yield* write(path.join(home, ".claude", "skills")),
+        codex: yield* write(path.join(home, ".codex", "skills")),
+      };
+      const now = driver === "codex" ? "claudeAgent" : "codex";
+      return { file: files[driver], after: Effect.asVoid(turn(now, worktree)), now };
+    }),
+  },
+  {
+    what: "its text changes",
+    change: Effect.fnUntraced(function* ({ worktree, write, path }, { own }) {
+      yield* write(own);
+      const file = yield* write(path.join(worktree, inProject));
+      return { file, after: Effect.asVoid(write(path.join(worktree, inProject), "Other.")) };
+    }),
+  },
+  {
+    what: "its header breaks",
+    change: Effect.fnUntraced(function* ({ fs, worktree, write, path }, { own }) {
+      yield* write(own);
+      const file = yield* write(path.join(worktree, inProject));
+      return { file, after: fs.writeFileString(file, "no header") };
+    }),
+  },
+];
+
 it.layer(NodeServices.layer)("the skills a bot's thread used", (it) => {
   it.effect.each(cases)(
     "counts the version $driver gets in $where, found at: $places",
     ({ driver, where, places }) =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const home = yield* fs.realPath(
-          yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-uses-" }),
-        );
-        const root = path.join(home, "work", "shop");
-        const worktree = path.join(home, "trees", "shop-1");
+        const { fs, path, home, root, worktree, write, layer, makeHugo } = yield* makeShop;
         const cwd = where === "a worktree" ? worktree : root;
-        const write = Effect.fnUntraced(function* (skills: string) {
-          const folder = path.join(skills, "research");
-          yield* fs.makeDirectory(folder, { recursive: true });
-          yield* fs.writeFileString(path.join(folder, "SKILL.md"), "---\nname: research\n---\n");
-          return path.join(folder, "SKILL.md");
-        });
-        yield* fs.makeDirectory(root, { recursive: true });
-        yield* fs.makeDirectory(worktree, { recursive: true });
         yield* Effect.gen(function* () {
-          const bots = yield* Bots.Bots;
-          const created = yield* bots.create({
-            name: "Hugo",
-            skills: ["research"],
-            projects: [shop],
-          });
-          const { folder } = yield* bots.get(created.id);
+          const { own, turn, usesAfter } = yield* makeHugo;
           const others: Array<string> = [];
           if (places !== "bot only") {
             for (const each of [root, worktree]) {
-              const file = yield* write(path.join(each, ".claude", "skills"));
+              const file = yield* write(path.join(each, inProject));
               if (each !== cwd) others.push(file);
             }
           }
-          let given = path.join(cwd, ".claude", "skills", "research", "SKILL.md");
-          if (places === "bot only") given = yield* write(path.join(folder, "skills"));
-          if (places === "bot") others.push(yield* write(path.join(folder, "skills")));
+          let given = path.join(cwd, inProject, "research", "SKILL.md");
+          if (places === "bot only") given = yield* write(own);
+          if (places === "bot") others.push(yield* write(own));
           if (places === "claude" || places === "agents") {
             others.push(yield* write(path.join(home, `.${places}`, "skills")));
           }
           const opened = [given];
           if (places === "link") {
-            const skills = path.join(home, ".claude", "skills");
+            const skills = path.join(home, inProject);
             yield* fs.makeDirectory(skills, { recursive: true });
             yield* fs.symlink(path.dirname(given), path.join(skills, "research"));
             opened.push(path.join(skills, "research", "SKILL.md"));
             opened.push("~/.claude/skills/research/SKILL.md");
           }
-          const usesAfter = (files: ReadonlyArray<string>) =>
-            Effect.gen(function* () {
-              const usesOf = yield* WorkflowAgentThreads.makeUsesOf;
-              return yield* usesOf(ThreadId.make("thread"), created.id);
-            }).pipe(
-              Effect.provide(
-                Layer.mergeAll(
-                  Layer.mock(ThreadManagementService.ThreadManagementService)({
-                    getThreadRecords: () =>
-                      Effect.succeed({
-                        thread: {
-                          projectId: shop,
-                          worktreePath: cwd === root ? null : worktree,
-                          providerInstanceId: "agent",
-                        },
-                        turnItems: files.map((file) => ({
-                          type: "command_execution",
-                          input: `sed -n '1,200p' ${file}`,
-                        })),
-                      } as never),
-                  }),
-                  Layer.mock(ProjectService.ProjectService)({
-                    getById: () => Effect.succeedSome({ workspaceRoot: root } as never),
-                  }),
-                  Layer.mock(ProviderRegistry.ProviderRegistry)({
-                    getProviders: Effect.succeed([
-                      {
-                        ...claude,
-                        instanceId: ProviderInstanceId.make("agent"),
-                        driver: ProviderDriverKind.make(driver),
-                      },
-                    ]),
-                  }),
-                ),
-              ),
-            );
-          assert.deepStrictEqual(yield* usesAfter(opened), {
-            used: [{ kind: "skill", name: "research", count: opened.length }],
-            unused: [],
-          });
-          assert.deepStrictEqual(yield* usesAfter(others), {
+          yield* turn(driver, cwd);
+          assert.deepStrictEqual(yield* usesAfter(driver, cwd, opened), readsOf(opened.length));
+          assert.deepStrictEqual(yield* usesAfter(driver, cwd, others), {
             used: [],
             unused: [{ kind: "skill", name: "research" }],
           });
-        }).pipe(
-          Effect.provide(
-            Bots.layer.pipe(
-              Layer.provideMerge(
-                Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-uses-" })),
-              ),
-              Layer.provide(Layer.succeed(HostProcess.HomeDirectory, home)),
-              Layer.provide(Layer.succeed(HostProcess.Environment, {})),
-            ),
-          ),
-        );
+        }).pipe(Effect.provide(layer));
       }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(
+    agents.flatMap((driver) => changes.map(({ what, change }) => ({ driver, what, change }))),
+  )("still counts what $driver read when $what", ({ driver, change }) =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const place = yield* makeShop;
+      yield* Effect.gen(function* () {
+        const hugo = yield* place.makeHugo;
+        const { file, after, now = driver } = yield* change(place, hugo, driver);
+        yield* hugo.turn(driver, place.worktree);
+        yield* after;
+        // The library is read again only seconds later.
+        yield* TestClock.adjust("1 minute");
+        assert.deepStrictEqual(yield* hugo.usesAfter(now, place.worktree, [file]), readsOf(1));
+      }).pipe(Effect.provide(place.layer));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(agents)("knows a file %s read from a folder the thread left", (driver) =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const { path, root, worktree, write, layer, makeHugo } = yield* makeShop;
+      yield* Effect.gen(function* () {
+        const { own, turn, usesAfter } = yield* makeHugo;
+        yield* write(own);
+        yield* write(path.join(worktree, inProject));
+        yield* turn(driver, worktree);
+        yield* turn(driver, root);
+        const file = `${inProject}/research/SKILL.md`;
+        assert.deepStrictEqual(yield* usesAfter(driver, root, [file]), readsOf(1));
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(
+    agents.flatMap((driver) =>
+      (
+        [
+          "no turn was noted",
+          "the server restarted",
+          "a turn had no plan",
+          "it was forgotten",
+        ] as const
+      ).map((what) => ({ driver, what })),
+    ),
+  )("goes by the skill's name on $driver when $what", ({ driver, what }) =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const { path, worktree, write, thread, layer, makeHugo } = yield* makeShop;
+      if (what === "the server restarted") yield* TestClock.adjust("1 minute");
+      yield* Effect.gen(function* () {
+        const { bots, own, turn, usesAfter } = yield* makeHugo;
+        const file = yield* write(own);
+        yield* write(path.join(worktree, inProject));
+        // Every turn known here was given the project's version, not the one it read.
+        if (what !== "no turn was noted") yield* turn(driver, worktree);
+        if (what === "a turn had no plan") {
+          yield* bots.noteUnplanned(thread.id);
+          yield* turn(driver, worktree);
+        }
+        if (what === "it was forgotten") yield* bots.forgetSkillsGiven(thread.id);
+        assert.deepStrictEqual(yield* usesAfter(driver, worktree, [file]), readsOf(1));
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.scoped),
   );
 });
