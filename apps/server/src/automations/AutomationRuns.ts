@@ -524,7 +524,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     locks.set(id, made);
     return made;
   };
-  /** Whether the automation is still there, read under that lock. */
   const isOn = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.automationsEnabled),
     Effect.orElseSucceed(() => false),
@@ -734,16 +733,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (!(yield* isStored(id, start.key)) && (yield* turnedDown(id, version.graph)) !== null) {
       return false;
     }
-    const outcome = yield* fireNow(version, trigger, start.key).pipe(
+    const outcome = yield* fireNow(version, trigger, start.key, true).pipe(
       Effect.catchCause((cause) =>
         Effect.as(Effect.logWarning("A kept start did not start", cause), "failed" as const),
       ),
     );
-    // Paused again, by itself or by a person: it waits with its first time.
-    if (outcome === "held" || outcome === "heldFull" || outcome === "paused") return false;
+    if (outcome === "failed") return true;
+    // Paused again, by itself or by a person, or turned down: it waits with its first time.
+    if (outcome !== "started" && outcome !== "already" && outcome !== "gone") return false;
     // Each row goes once its start is made: a release cut short leaves the rest, and its start
     // key keeps the next one from starting any twice.
-    if (outcome !== "failed") yield* forget;
+    yield* forget;
     return true;
   });
 
@@ -834,11 +834,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const { published } = yield* automations.find(input);
     const problems = published === null ? [] : yield* callProblems(input.id, published);
     if (problems.length > 0) return yield* new AutomationGraphError({ problems });
-    // Before it is on: a sweep would start them. What it had no room to read is dropped too.
+    // Before it is on: a sweep would start them. What it had no room to read is dropped too, all
+    // under the lock, so a read under way keeps no more in between.
     if (input.held === "drop") {
-      yield* dropHeld(input.id);
-      yield* inbox.forgetWatch(input.id);
-      yield* inbox.forgetIssues(input.id);
+      yield* dropHeld(input.id).pipe(
+        Effect.andThen(inbox.forgetWatch(input.id)),
+        Effect.andThen(inbox.forgetIssues(input.id)),
+        lockOf(input.id).withPermits(1),
+      );
     }
     const reading = (yield* inbox.marker(input.id)) !== undefined;
     const automation = yield* automations.setEnabled(input);
@@ -853,19 +856,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** How many starts are kept for it, and whether that is all it can keep. */
   const keptFor = (id: AutomationId) =>
-    sql<{ readonly count: number; readonly bytes: number }>`
-      SELECT COUNT(*) AS count, COALESCE(SUM(octet_length(trigger_json)), 0) AS bytes
+    sql<{ readonly count: number; readonly bytes: number; readonly last: string | null }>`
+      SELECT COUNT(*) AS count, COALESCE(SUM(octet_length(trigger_json)), 0) AS bytes,
+        MAX(held_at) AS last
       FROM automation_held_starts WHERE automation_id = ${id}
     `.pipe(
       Effect.map(([kept]) => ({
         count: kept?.count ?? 0,
+        last: kept?.last ?? null,
         full:
           kept !== undefined &&
           (kept.count >= Automations.HELD_AT_MOST || kept.bytes > Automations.HELD_BYTES_AT_MOST),
       })),
     );
 
-  /** Keeps a start for when the automation is on again, up to a bound. */
+  /** Keeps a start for when the automation is on again, or those kept before it are made. */
   const hold = Effect.fn("AutomationRuns.hold")(function* (
     version: Automations.RunnableVersion,
     trigger: AutomationRunInput["trigger"],
@@ -891,11 +896,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       }
       return "heldFull" as const;
     }
+    // Always after the one before, so those kept in the same moment start in the order they came.
+    const now = yield* nowIso;
+    const heldAt =
+      kept.last !== null && kept.last >= now
+        ? DateTime.formatIso(DateTime.add(DateTime.makeUnsafe(kept.last), { milliseconds: 1 }))
+        : now;
     yield* sql`
       INSERT INTO automation_held_starts (
         automation_id, start_key, trigger_json, watched, held_at
       ) VALUES (
-        ${version.id}, ${key}, ${fired}, ${watchedOf(version.graph.trigger)}, ${yield* nowIso}
+        ${version.id}, ${key}, ${fired}, ${watchedOf(version.graph.trigger)}, ${heldAt}
       )
     `;
     return "held" as const;
@@ -914,11 +925,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       Effect.mapError(storageFailed),
     );
 
-  /** A start by a trigger, unless what goes on already says otherwise. */
+  /**
+   * A start by a trigger, unless what goes on already says otherwise. `kept` for one that waited:
+   * it does not wait behind the others.
+   */
   const fireNow = Effect.fn("AutomationRuns.fire")(function* (
     version: Automations.RunnableVersion,
     trigger: AutomationRunInput["trigger"],
     key: string,
+    kept = false,
   ) {
     // Deleted since its version was read, it starts nothing; paused since by a person, neither.
     const [now] = yield* sql<{ readonly enabled: number; readonly pausedBy: string | null }>`
@@ -930,6 +945,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (yield* isStored(version.id, key)) return "already" as const;
     // Paused by itself, it keeps the start whatever its steps are now.
     if (now.enabled === 0) return yield* hold(version, trigger, key);
+    // On again, an item read since waits behind those kept before it.
+    const isItem = kindOf(version.graph.trigger) !== null;
+    if (isItem && !kept) {
+      const waiting = yield* keptFor(version.id).pipe(Effect.mapError(storageFailed));
+      if (waiting.count > 0) return yield* hold(version, trigger, key);
+    }
     // A bot can make what starts its own automation again, by tools Yunoo does not see: past
     // this many starts in an hour, the automation pauses and says so, whatever made them.
     if (version.graph.steps.some((each) => each.type === "bot")) {
@@ -989,6 +1010,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     const refused = yield* turnedDown(version.id, version.graph);
     if (refused !== null) {
+      // An item is read again once there is room: it is not lost, so nothing is said.
+      if (isItem && refused.kind === "queueFull") return refused.kind;
       yield* noted(version.id, refused.kind, refused.reason, {
         ...refused.about,
         ...itemIn(trigger),
@@ -1300,6 +1323,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return { at, ids: items.filter((item) => dated(item) === at).map((item) => item.url) };
   };
 
+  const isSameMarker = (left: AutomationInbox.WatchMarker, right: AutomationInbox.WatchMarker) =>
+    left.at === right.at &&
+    left.ids.length === right.ids.length &&
+    left.ids.every((id, index) => id === right.ids[index]);
+
   /** What came after a marker, oldest first. */
   const after = <A extends Issue | PullRequest>(
     items: ReadonlyArray<A>,
@@ -1338,7 +1366,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           ? last
           : { at: marker.at, ids: [...new Set([...marker.ids, ...last.ids])] };
     if (next.at !== marker.at || next.ids.length !== marker.ids.length) {
-      yield* inbox.setMarker(id, next, version);
+      yield* inbox.setMarker(id, next, version, marker);
     }
   });
 
@@ -1379,40 +1407,59 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       { code: "readIncomplete", count, project: watched.project },
     );
 
+  /** The automations whose last read stopped at an item their queue had no room for. */
+  const waitsForRoom = new Set<AutomationId>();
+
   /**
-   * Starts a run on an item: "failed" when it could not, so it is tried again, and "full" when it
-   * is paused and has no room to keep it, so it is read again later.
+   * Starts a run on an item read from `marker`: "failed" when it could not, so it is tried again,
+   * and "stop" when it has no room to start or keep it, so it is read again later. Nor does it
+   * start once the marker is another: turned on again meanwhile, it starts from that one.
    */
-  const startOn = (version: Automations.RunnableVersion, item: Issue | PullRequest, key: string) =>
-    fire(
-      version,
-      Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
-      key,
-    ).pipe(
-      Effect.map((outcome) => (outcome === "heldFull" ? "full" : "done")),
-      Effect.catchCause((cause) =>
-        Effect.as(
-          Effect.logWarning("An item did not start its automation", cause),
-          "failed" as const,
-        ),
+  const startOn = Effect.fn("AutomationRuns.startOn")(
+    function* (
+      version: Automations.RunnableVersion,
+      marker: AutomationInbox.WatchMarker,
+      item: Issue | PullRequest,
+      key: string,
+    ) {
+      const now = yield* inbox.marker(version.id);
+      if (now === undefined || !isSameMarker(now, marker)) return "stop";
+      const trigger = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
+      const outcome = yield* fireNow(version, trigger, key);
+      if (outcome === "queueFull") waitsForRoom.add(version.id);
+      return outcome === "started" ||
+        outcome === "already" ||
+        outcome === "held" ||
+        outcome === "skipped"
+        ? "done"
+        : "stop";
+    },
+    Effect.catchCause((cause) =>
+      Effect.as(
+        Effect.logWarning("An item did not start its automation", cause),
+        "failed" as const,
       ),
-    );
+    ),
+  );
 
   /**
    * Starts a run on an item. One that fails is kept to be tried again at each read, and the items
-   * after it start meanwhile. False when there is no room for it, nor for the items after it.
+   * after it start meanwhile. False when the read stops there, for it and the items after it.
+   * All under its lock: nothing is left to try again once a person dropped what waits.
    */
-  const tryStart = Effect.fn("AutomationRuns.tryStart")(function* (
-    version: Automations.RunnableVersion,
-    item: Issue | PullRequest,
-    key: string,
-  ) {
-    const outcome = yield* startOn(version, item, key);
-    if (outcome !== "failed") return outcome === "done";
-    const trigger = yield* encodeFired(
-      Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
-    ).pipe(Effect.mapError(storageFailed));
-    yield* sql`
+  const tryStart = Effect.fn("AutomationRuns.tryStart")(
+    function* (
+      version: Automations.RunnableVersion,
+      marker: AutomationInbox.WatchMarker,
+      item: Issue | PullRequest,
+      key: string,
+    ) {
+      const outcome = yield* startOn(version, marker, item, key);
+      if (outcome !== "failed") return outcome === "done";
+      const trigger = yield* encodeFired(
+        Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
+      ).pipe(Effect.mapError(storageFailed));
+      yield* sql`
       INSERT INTO automation_retries (
         automation_id, start_key, url, trigger_json, failed_since, watched
       ) VALUES (
@@ -1421,8 +1468,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       )
       ON CONFLICT DO NOTHING
     `.pipe(Effect.mapError(storageFailed));
-    return true;
-  });
+      return true;
+    },
+    (effect, version) => lockOf(version.id).withPermits(1)(effect),
+  );
 
   /** Tries again the starts that failed; one still failing after an hour is given up, and said. */
   const retryStarts = Effect.fn("AutomationRuns.retryStarts")(function* (
@@ -1462,7 +1511,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         );
         continue;
       }
-      const outcome = yield* fire(version, trigger, retry.key).pipe(
+      const outcome = yield* Effect.gen(function* () {
+        // Dropped by whoever turned it on again since it was listed.
+        const [still] = yield* sql`
+          SELECT 1 FROM automation_retries
+          WHERE automation_id = ${version.id} AND start_key = ${retry.key}
+        `;
+        return still === undefined ? "gone" : yield* fireNow(version, trigger, retry.key);
+      }).pipe(
+        lockOf(version.id).withPermits(1),
         Effect.catchCause((cause) =>
           Effect.sync(() => {
             failedAgain++;
@@ -1471,8 +1528,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           }),
         ),
       );
-      // Paused with no room left for it: it waits here.
-      if (outcome === "heldFull") break;
+      // No room left for it: it waits here.
+      if (outcome === "heldFull" || outcome === "queueFull") break;
       const started = outcome !== "failed";
       const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
       if (!started && failingFor < RETRIES_FOR_MS) continue;
@@ -1573,6 +1630,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           version.id,
           first.at >= floor ? first : { at: floor, ids: [] },
           version.version,
+          marker,
         );
         continue;
       }
@@ -1590,7 +1648,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               `An automation created ${item.url}: it starts none.`,
               { code: "ownItem", ...itemIn(fired) },
             );
-          } else if (!(yield* tryStart(version, item, `opened:${version.id}:${item.url}`))) {
+          } else if (
+            !(yield* tryStart(version, marker, item, `opened:${version.id}:${item.url}`))
+          ) {
             read = came.slice(0, index);
             break;
           }
@@ -1766,7 +1826,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         // What a silent service holds is older than the start, however little the others gave.
         const floor = yield* startFloor;
         yield* inbox.setMatching(version.id, { ...start, at: mark.at >= floor ? mark.at : floor });
-        yield* inbox.setMarker(version.id, mark, version.version);
+        yield* inbox.setMarker(version.id, mark, version.version, marker);
         continue;
       }
       if (!complete) yield* notedIncomplete(version.id, watched, items.length);
@@ -1800,7 +1860,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           } else if (startKnown) {
             // A start that fails is tried again from its own list: it matches all the same.
             const key = `changed:${version.id}:${item.url}:${item.updatedAt}`;
-            if (!(yield* tryStart(version, item, key))) {
+            if (!(yield* tryStart(version, marker, item, key))) {
               read = came.slice(0, came.indexOf(item));
               break;
             }
@@ -1842,15 +1902,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         continue;
       }
       if (trigger.project === undefined) continue;
-      // Paused with no room left, it leaves its place where it is, and reads on from there later.
-      // One that has no place yet still learns where it starts from.
-      if (
-        version.pausedByStarts &&
-        (yield* keptFor(version.id).pipe(Effect.mapError(storageFailed))).full &&
-        (yield* inbox.marker(version.id)) !== undefined
-      ) {
-        continue;
-      }
+      // With no room left, it leaves its place where it is, and reads on from there later. One
+      // that has no place yet still learns where it starts from.
+      const full =
+        (yield* keptFor(version.id).pipe(Effect.mapError(storageFailed))).full ||
+        (waitsForRoom.has(version.id) &&
+          (yield* turnedDown(version.id, version.graph))?.kind === "queueFull");
+      if (full && (yield* inbox.marker(version.id)) !== undefined) continue;
+      waitsForRoom.delete(version.id);
       const kind =
         trigger.type === "pullRequestOpened"
           ? "pullRequests"

@@ -341,8 +341,10 @@ const make = Effect.gen(function* () {
             SELECT COUNT(*) FROM automation_held_starts h WHERE h.automation_id = g.automation_id
           ) AS "heldStarts",
           (
-            SELECT COUNT(*) >= ${HELD_AT_MOST}
+            SELECT g.enabled = 0 AND g.paused_by IS 'starts' AND (
+              COUNT(*) >= ${HELD_AT_MOST}
               OR COALESCE(SUM(octet_length(trigger_json)), 0) > ${HELD_BYTES_AT_MOST}
+            )
             FROM automation_held_starts h WHERE h.automation_id = g.automation_id
           ) AS "heldFull",
           json_extract(g.graph, '$.trigger.type') AS "trigger",
