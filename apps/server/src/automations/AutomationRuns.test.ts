@@ -7,6 +7,7 @@ import {
   type BotDetails,
 } from "@yunoo/contracts";
 import { assert, describe, it } from "@effect/vitest";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
@@ -29,6 +30,7 @@ import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
+import { triedRun } from "./testing/launch.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as Option from "effect/Option";
 
@@ -110,7 +112,7 @@ const setup = Effect.fnUntraced(function* (
     ),
     Layer.provide(Layer.succeed(WorkflowForge, tracker.service)),
     Layer.provideMerge(settings),
-    Layer.provide(SecureRandom.layerWebCrypto),
+    Layer.provide(Layer.merge(SecureRandom.layerWebCrypto, Digest.layerWebCrypto)),
     Layer.provideMerge(Layer.succeedContext(database)),
   );
   return { started, cancelled, failing, gate, tracker, layer };
@@ -518,13 +520,17 @@ describe("AutomationRuns", () => {
         const automations = yield* Automations.Automations;
         const sql = yield* SqlClient.SqlClient;
         yield* at("2026-12-23T07:00:00.000Z");
-        const withBot = (name: string, trigger: AutomationGraph["trigger"]) =>
+        const live = (
+          name: string,
+          trigger: AutomationGraph["trigger"],
+          step: AutomationGraph["steps"][number],
+        ) =>
           Effect.gen(function* () {
             const created = yield* automations.create({
               name,
               graph: {
                 trigger,
-                steps: [{ id: "s", title: "", type: "bot", bot: "bot-1", brief: [{ text: "Go" }] }],
+                steps: [step],
                 links: [{ from: "trigger", to: "s" }],
               },
             });
@@ -532,19 +538,38 @@ describe("AutomationRuns", () => {
             yield* runs.setEnabled({ id: created.id, enabled: true });
             return created.id;
           });
+        const works = {
+          id: "s",
+          title: "",
+          type: "bot",
+          bot: "bot-1",
+          brief: [{ text: "Go" }],
+        } as const;
         const others: Array<AutomationId> = [];
         for (const name of ["Rare", "Watch", "Sort", "Remind"]) {
-          others.push(yield* withBot(name, { type: "manual" }));
+          others.push(yield* live(name, { type: "manual" }, works));
         }
         const [rare, watch, sort, remind] = others;
-        const quiet = yield* withBot("Pong", daily);
+        const quiet = yield* live("Pong", daily, works);
+        // It writes in an app and has no bot: the bots' own limit is not its own.
+        const writer = yield* live("Note", daily, {
+          id: "s",
+          title: "",
+          type: "issue",
+          action: "comment",
+          project: "project-1",
+          issue: [{ text: "https://linear.app/atelier/issue/VEL-1" }],
+          body: [{ text: "Hi" }],
+        });
         yield* runs.sweep;
-        // Sixty starts of other automations with a bot step, none of this one.
+        // Sixty starts of other automations with a bot step, none of this one, and nineteen of the
+        // one that writes.
         const startedBy = [
           ...Array.from({ length: 1 }, () => rare!),
           ...Array.from({ length: 11 }, () => watch!),
           ...Array.from({ length: 30 }, () => sort!),
           ...Array.from({ length: 18 }, () => remind!),
+          ...Array.from({ length: 19 }, () => writer),
         ].map((id, index) => ({ id, key: `ping-${index}` }));
         yield* Effect.forEach(
           startedBy,
@@ -561,12 +586,22 @@ describe("AutomationRuns", () => {
         );
         yield* at("2026-12-23T08:00:20.000Z");
         yield* runs.sweep;
-        assert.lengthOf(started, 0);
-        const listed = (yield* automations.list).automations.find((each) => each.id === quiet);
-        assert.deepStrictEqual([listed?.enabled, listed?.heldStarts], [false, 1]);
+        assert.lengthOf(started, 1);
+        const { automations: all } = yield* automations.list;
+        assert.deepStrictEqual(
+          [quiet, writer].map((id) => {
+            const listed = all.find((each) => each.id === id);
+            return [listed?.enabled, listed?.heldStarts ?? 0];
+          }),
+          [
+            [false, 1],
+            [true, 0],
+          ],
+        );
         const paused = (yield* runs.events({ id: quiet })).events.find(
           ({ kind }) => kind === "cancelled",
         );
+        // Only those with a bot are counted: the one that writes is not among them.
         assert.deepStrictEqual(paused?.about, {
           code: "tooManyStartsHere",
           count: 60,
@@ -2164,6 +2199,45 @@ describe("a read under way", () => {
 });
 
 describe("what comes while a bot step's automation paused by itself", () => {
+  it.effect("a run for real is refused, or starts at once: it is never kept for later", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: "open" });
+      yield* Effect.gen(function* () {
+        const { id, listed, issuesAt } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 1);
+        const tried = yield* triedRun({ id, item: "https://linear.app/atelier/issue/VEL-0" });
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        const kept = Effect.map(listed, (each) => [each?.enabled, each?.heldStarts]);
+        assert.deepStrictEqual(yield* kept, [false, 1]);
+
+        const paused = yield* Effect.flip(runs.runNow(tried, "test"));
+        assert.strictEqual(paused._tag, "AutomationPausedError");
+        assert.deepStrictEqual(yield* kept, [false, 1]);
+
+        // On again without what it kept, its queue is full: refused with why, and kept nowhere.
+        yield* running(id, AutomationRuns.QUEUED_AT_MOST + 1);
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true, held: "drop" });
+        const full = yield* Effect.flip(runs.runNow(tried, "test"));
+        assert.deepInclude(full, { _tag: "AutomationRunError", code: "queueFull" });
+        assert.deepStrictEqual(yield* kept, [true, 0]);
+
+        // Once there is room nothing starts by itself; asked again, it starts once.
+        yield* endRuns;
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 3);
+        assert.lengthOf(harness.started, 0);
+        const first = yield* runs.runNow(tried, "test");
+        assert.lengthOf(harness.started, 1);
+        assert.deepStrictEqual(yield* kept, [true, 0]);
+        yield* endRuns;
+        yield* sweepFor("2026-12-23T09:10:00.000Z", 3);
+        assert.lengthOf(harness.started, 1);
+        assert.isNotEmpty(first.runId);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
   it.effect("all starts, in the order it came, turned on while its queue is almost full", () =>
     Effect.gen(function* () {
       const harness = yield* setup({ recordRuns: "open" });

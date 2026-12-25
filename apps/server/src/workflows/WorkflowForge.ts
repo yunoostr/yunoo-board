@@ -7,6 +7,8 @@ import {
   type IssueCreateResult,
   type IssueError,
   type IssueListCursors,
+  type IssueListProjectError,
+  type IssueListResult,
   type IssueListState,
   type IssuePriority,
   IssueRef,
@@ -46,7 +48,13 @@ import { isProjectPath } from "./WorkflowAgents.ts";
 import type { ReferenceInput } from "./WorkflowStore.ts";
 
 /** Why a tracker or a host could not be read, as a person would put it. */
-export const ForgeTrouble = Schema.Literals(["disconnected", "unavailable", "waiting"]);
+export const ForgeTrouble = Schema.Literals([
+  "disconnected",
+  /** The tool it is read through is not installed on this machine. */
+  "missingTool",
+  "unavailable",
+  "waiting",
+]);
 export type ForgeTrouble = typeof ForgeTrouble.Type;
 
 export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()(
@@ -372,7 +380,11 @@ export class WorkflowForge extends Context.Service<
         >,
         WorkflowForgeError
       >;
-      readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
+      /** `anew` asks the tracker itself, never the copy the server holds for a moment. */
+      readonly read: (
+        issue: IssueAddress,
+        options?: { readonly anew?: boolean },
+      ) => Effect.Effect<IssueDetail, WorkflowForgeError>;
       /** Whether the issue at an address is in the project's own team or repository. */
       readonly owns: (issue: {
         readonly project: string;
@@ -414,8 +426,10 @@ export class WorkflowForge extends Context.Service<
       readonly notListingByCreation: (
         project: string,
       ) => Effect.Effect<ReadonlyArray<string>, WorkflowForgeError>;
+      /** `anew` asks the host itself, never the copy the server holds for a moment. */
       readonly read: (
         pullRequest: PullRequestAddress,
+        options?: { readonly anew?: boolean },
       ) => Effect.Effect<PullRequestDetail, WorkflowForgeError>;
       readonly comment: (
         pullRequest: PullRequestAddress,
@@ -458,23 +472,36 @@ const isIssueUnavailable = Schema.is(IssueUnavailableError);
  * A call that failed. A host or tracker that is not signed in, or whose tool is missing, says so
  * with its service, so the person is told in their language rather than in the server's words.
  */
-const forgeFailure = (reason: string, cause: object) => {
-  const disconnected =
-    (isPullRequestUnavailable(cause) &&
-      (cause.reason === "cli-missing" || cause.reason === "cli-unauthenticated")) ||
-    (isIssueUnavailable(cause) &&
-      (cause.reason === "tool-missing" || cause.reason === "unauthenticated"));
+const forgeFailure = (said: string, cause: object) => {
+  const reason = isPullRequestUnavailable(cause) || isIssueUnavailable(cause) ? cause.reason : null;
+  const trouble =
+    reason === "cli-missing" || reason === "tool-missing"
+      ? "missingTool"
+      : reason === "cli-unauthenticated" || reason === "unauthenticated"
+        ? "disconnected"
+        : undefined;
   const service = isPullRequestUnavailable(cause)
     ? cause.provider
     : isIssueUnavailable(cause)
       ? cause.tracker
       : undefined;
   return new WorkflowForgeError({
-    reason,
+    reason: said,
     cause,
-    ...(disconnected ? { trouble: "disconnected" as const } : {}),
-    ...(disconnected && service !== undefined ? { service } : {}),
+    ...(trouble === undefined ? {} : { trouble }),
+    ...(trouble === undefined || service === undefined ? {} : { service }),
   });
+};
+
+/**
+ * The error to tell of a listing nothing answered: a tracker that is down, before an account to
+ * connect, before a tool to install. They come in no order, and a repository's own issues can lack
+ * their tool while the tracker its project uses is the one that is down.
+ */
+const toTell = (errors: IssueListResult["errors"]) => {
+  const rank = ({ reason }: IssueListProjectError) =>
+    reason === "missing-tool" ? 2 : reason === "unauthenticated" ? 1 : 0;
+  return errors.toSorted((left, right) => rank(left) - rank(right))[0];
 };
 
 const missing = (what: string) => () =>
@@ -629,13 +656,13 @@ export const layer = Layer.effect(
           reason: `Could not list pull requests: ${problem.message}`,
           cause: problem,
           trouble:
-            problem.reason === "unauthenticated" ||
-            problem.reason === "forbidden" ||
             problem.reason === "missing-tool"
-              ? "disconnected"
-              : problem.reason === "rate-limited"
-                ? "waiting"
-                : "unavailable",
+              ? "missingTool"
+              : problem.reason === "unauthenticated" || problem.reason === "forbidden"
+                ? "disconnected"
+                : problem.reason === "rate-limited"
+                  ? "waiting"
+                  : "unavailable",
           ...(provider === undefined ? {} : { service: provider.kind, account: provider.host }),
           project: problem.projectTitle,
         });
@@ -665,7 +692,7 @@ export const layer = Layer.effect(
       // A listing answers with what it could read. It fails only when no tracker answered: a
       // project's Linear team that has none yet is an answer, even while its repository's own
       // GitHub issues cannot be read.
-      const problem = result.errors[0];
+      const problem = toTell(result.errors);
       const answered = result.trackers.some(
         (each) =>
           !result.errors.some(
@@ -678,11 +705,13 @@ export const layer = Layer.effect(
           reason: `Could not list issues: ${problem.message}`,
           cause: problem,
           trouble:
-            problem.reason === "unauthenticated" || problem.reason === "missing-tool"
-              ? "disconnected"
-              : problem.reason === "rate-limited"
-                ? "waiting"
-                : "unavailable",
+            problem.reason === "missing-tool"
+              ? "missingTool"
+              : problem.reason === "unauthenticated"
+                ? "disconnected"
+                : problem.reason === "rate-limited"
+                  ? "waiting"
+                  : "unavailable",
           ...(service === undefined ? {} : { service }),
           ...(service === undefined
             ? {}
@@ -824,10 +853,10 @@ export const layer = Layer.effect(
             result.trackers.every((tracker) => tracker.capabilities?.listsByCreation !== false)
           );
         }),
-        read: Effect.fn("WorkflowForge.issues.read")(function* (issue) {
+        read: Effect.fn("WorkflowForge.issues.read")(function* (issue, options) {
           const ref = yield* issueRef(issue);
           const detail = yield* issues
-            .detail(ref)
+            .detail(options?.anew === true ? { ...ref, refresh: true } : ref)
             .pipe(Effect.mapError((cause) => forgeFailure("Could not read the issue", cause)));
           yield* noteReference(issueReference(ref, detail));
           return detail;
@@ -921,8 +950,9 @@ export const layer = Layer.effect(
               .map((provider) => provider.host);
           },
         ),
-        read: Effect.fn("WorkflowForge.pullRequests.read")(function* (pullRequest) {
+        read: Effect.fn("WorkflowForge.pullRequests.read")(function* (pullRequest, options) {
           const ref = yield* pullRequestRef(pullRequest);
+          if (options?.anew === true) yield* pullRequests.invalidate({ reference: ref });
           // Fresh, not a held copy: checks that passed before a push must not end a wait after it.
           const detail = yield* pullRequests
             .detail({ ...ref, allowStale: false })

@@ -44,6 +44,7 @@ import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker } from "./testing/fakeTracker.ts";
+import { launch, refusedCode, triedRun } from "./testing/launch.ts";
 
 const FORBIDS_WEBHOOKS: ManagedPolicyDocument = {
   schemaVersion: 1,
@@ -92,12 +93,12 @@ const setup = Effect.fnUntraced(function* () {
               const made = yield* sql`
                 INSERT INTO workflow_runs (
                   run_id, workflow, version, engine_tag, idempotency_key, title, status,
-                  started_at, updated_at, ended_at
+                  started_at, updated_at, ended_at, input_json
                 ) VALUES (
                   ${start.idempotencyKey}, ${workflow}, ${start.version ?? 1}, 'tag',
                   ${start.idempotencyKey}, ${start.idempotencyKey},
                   ${engine.runsGoOn ? "running" : "succeeded"}, ${at}, ${at},
-                  ${engine.runsGoOn ? null : at}
+                  ${engine.runsGoOn ? null : at}, ${JSON.stringify(input)}
                 ) ON CONFLICT DO NOTHING RETURNING run_id
               `.pipe(Effect.orDie);
               if (made.length > 0) {
@@ -742,6 +743,32 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect.each([
+    { name: "comments", step: { type: "issue", action: "comment" }, pauses: true },
+    { name: "starts a workflow", step: { type: "workflow", workflow: "deploy" }, pauses: true },
+    { name: "only reads", step: { type: "issue", action: "read" }, pauses: false },
+  ])("one that $name pauses past twenty starts in an hour: $pauses", ({ step, pauses }) =>
+    Effect.gen(function* () {
+      const { server, sql } = yield* setup();
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const id = yield* live();
+        const steps = JSON.stringify([{ id: "tell", title: "", project: "project-1", ...step }]);
+        yield* sql`
+          UPDATE automation_versions SET graph_json = json_set(graph_json, '$.steps', json(${steps}))
+        `;
+        for (let count = 0; count < 20; count++) yield* send(id, numbered(count));
+        assert.isTrue((yield* automations.find({ id })).enabled);
+        assert.strictEqual(yield* send(id, numbered(20)), "accepted");
+        assert.strictEqual((yield* automations.find({ id })).enabled, !pauses);
+        assert.deepStrictEqual(
+          yield* causes(id),
+          pauses ? [{ code: "tooManyWrites", count: 20 }] : [],
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   it.effect("keeps the calls that come once it paused by itself, each for one start", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
@@ -1101,7 +1128,7 @@ describe("AutomationHooks", () => {
         }
         yield* runs.publish({ id, baseVersion: null, revision: 0 }, false);
         yield* runs.setEnabled({ id, enabled: true });
-        yield* runs.runNow({ id }, "test");
+        yield* launch({ id });
         assert.deepStrictEqual(
           started.map((run) => run.call),
           [call],
@@ -1113,6 +1140,83 @@ describe("AutomationHooks", () => {
         );
       }).pipe(Effect.provide(server()));
     }),
+  );
+
+  it.effect("runs for real on the call its try was on, never on another", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live();
+        const bodies = () => started.map(({ call }) => call.body);
+        yield* send(id, numbered(1));
+        const onFirst = yield* triedRun({ id });
+        const again = yield* triedRun({ id });
+        yield* TestClock.adjust("1 second");
+        yield* send(id, numbered(2));
+        yield* TestClock.adjust("1 second");
+        const onSecond = yield* triedRun({ id });
+        yield* runs.runNow(onFirst, "test");
+        assert.deepStrictEqual(bodies(), [{ n: 1 }, { n: 2 }, { n: 1 }]);
+        assert.strictEqual(yield* refusedCode(runs.runNow(again, "test")), "tryUsed");
+        yield* TestClock.adjust("1 second");
+        yield* runs.runNow(onSecond, "test");
+        assert.deepStrictEqual(bodies(), [{ n: 1 }, { n: 2 }, { n: 1 }, { n: 2 }]);
+
+        const keep = (n: number) => sql`
+          UPDATE automation_hooks SET example_json = (
+            SELECT json_extract(input_json, '$.trigger') FROM workflow_runs
+            WHERE json_extract(input_json, '$.trigger.body.n') = ${n}
+          )
+        `;
+        yield* keep(1);
+        const onExample = yield* triedRun({ id });
+        yield* keep(2);
+        assert.strictEqual(yield* refusedCode(runs.runNow(onExample, "test")), "callGone");
+        yield* sql`UPDATE automation_hooks SET example_json = NULL`;
+        const onRun = yield* triedRun({ id });
+        yield* sql`DELETE FROM workflow_runs`;
+        yield* TestClock.adjust("1 second");
+        yield* send(id, numbered(3));
+        assert.strictEqual(yield* refusedCode(runs.runNow(onRun, "test")), "callGone");
+        assert.lengthOf(started, 5);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect(
+    "a try can still run once the engine refused, and writes once when it did not say",
+    () =>
+      Effect.gen(function* () {
+        const { server, started, next } = yield* setup();
+        yield* Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const id = yield* live();
+          yield* send(id, numbered(1));
+          const all = (fate: "notReady" | "fails") => Array.from({ length: 21 }, () => fate);
+          const refusedLate = Effect.fnUntraced(function* (run: typeof here) {
+            const running = yield* Effect.forkChild(refusedCode(runs.runNow(run, "test")));
+            yield* TestClock.adjust("6 seconds");
+            return yield* Fiber.join(running);
+          });
+          const here = yield* triedRun({ id });
+          const otherWindow = yield* triedRun({ id });
+          next.push(...all("notReady"));
+          assert.isUndefined(yield* refusedLate(here));
+          next.push(...all("fails"));
+          assert.strictEqual(yield* refusedLate(otherWindow), "startUnknown");
+          assert.lengthOf(started, 1);
+          // Whether that one started is not known: only it can run again, under the same key.
+          assert.strictEqual(yield* refusedCode(runs.runNow(here, "test")), "tryUsed");
+          next.push("startsThenFails");
+          const running = yield* Effect.forkChild(runs.runNow(otherWindow, "test"));
+          yield* TestClock.adjust("1 second");
+          yield* Fiber.join(running);
+          assert.lengthOf(started, 2);
+          assert.strictEqual(yield* refusedCode(runs.runNow(otherWindow, "test")), "tryUsed");
+          assert.lengthOf(started, 2);
+        }).pipe(Effect.provide(server()));
+      }),
   );
 
   it.effect("stops listening when its screen closes, and after two minutes", () =>

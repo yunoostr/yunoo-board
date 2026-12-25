@@ -40,8 +40,13 @@ const issue = (reason?: "not-found" | "read-only" | "rate-limited") =>
 it.effect.each([
   ["waiting", forge({ trouble: "waiting", service: "linear" }), "linear"],
   [
-    "disconnected",
+    "missingTool",
     forge({ cause: new IssueUnavailableError({ reason: "tool-missing", tracker: linear }) }),
+    "linear",
+  ],
+  [
+    "disconnected",
+    forge({ cause: new IssueUnavailableError({ reason: "unauthenticated", tracker: linear }) }),
     "linear",
   ],
   [
@@ -79,8 +84,9 @@ it.effect.each([
     assert.strictEqual(told.failure.service, service);
     assert.strictEqual(told.failure.project, "project-1");
     assert.strictEqual(told.failure.writes, "Bonjour");
-    // Only a person can connect an account again: nothing else holds the run's own tries back.
-    assert.strictEqual(told.held, code === "disconnected" ? true : undefined);
+    // Only a person can connect an account or install a tool: nothing else holds the run's tries.
+    const held = code === "disconnected" || code === "missingTool";
+    assert.strictEqual(told.held, held ? true : undefined);
   }),
 );
 

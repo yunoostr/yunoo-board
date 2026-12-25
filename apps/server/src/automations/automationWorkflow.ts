@@ -473,6 +473,7 @@ const seenComments = (
     readonly comments: ReadonlyArray<{
       readonly id: string;
       readonly createdAt: string;
+      readonly url: string | null;
       readonly body: string;
       readonly author: { readonly login: string } | null;
     }>;
@@ -713,7 +714,7 @@ const sameSet = (left: ReadonlySet<string>, right: ReadonlySet<string>) =>
 const ISSUES_LOOKED_AT = 50;
 
 /** Whether infos left empty leave a step nothing to write: it then writes nothing. */
-const writesNothing = (
+export const writesNothing = (
   each: IssueStep | PullRequestStep,
   results: ReadonlyMap<string, Schema.Json>,
 ) => {
@@ -728,6 +729,23 @@ const writesNothing = (
   return written !== undefined && resolve(written, results).trim() === "";
 };
 
+/** Looks for what a step wrote among the comments `read` gives, and keeps the address of each. */
+const lookAmong = <E, R>(read: Effect.Effect<Parameters<typeof seenComments>[0], E, R>) => {
+  const addresses = new Map<string, string | null>();
+  const look = (intent: Intent, writer: string | null) =>
+    Effect.map(read, (found) => {
+      for (const { id, url } of found.comments) addresses.set(id, url);
+      return seenComments(found, intent, writer);
+    });
+  return { look, addresses };
+};
+
+/** What a step that commented gives: with the comment's own address, where the tracker says it. */
+const commentedAt = (posted: string | null, addresses: ReadonlyMap<string, string | null>) => {
+  const url = posted === null ? null : (addresses.get(posted) ?? null);
+  return { commented: true, ...(url === null ? {} : { url }) };
+};
+
 const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writing) {
   const { results } = writing;
   const forge = yield* WorkflowForge;
@@ -737,12 +755,11 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
     case "read":
       return jsonOfDetail(yield* forge.issues.read(address));
     case "comment": {
-      const look = (intent: Intent, writer: string | null) =>
-        Effect.map(issueComments(address), (read) => seenComments(read, intent, writer));
-      yield* writeOnce(writing, each.id, look, (intent) =>
+      const { look, addresses } = lookAmong(issueComments(address));
+      const posted = yield* writeOnce(writing, each.id, look, (intent) =>
         Effect.as(forge.issues.comment(address, intent.body), null),
       );
-      return { commented: true };
+      return commentedAt(posted, addresses);
     }
     case "setState": {
       const state = each.state ?? "";
@@ -945,12 +962,11 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
     case "read":
       return jsonOfDetail(yield* forge.pullRequests.read(address));
     case "comment": {
-      const look = (intent: Intent, writer: string | null) =>
-        Effect.map(pullRequestComments(address), (read) => seenComments(read, intent, writer));
-      yield* writeOnce(writing, each.id, look, (intent) =>
+      const { look, addresses } = lookAmong(pullRequestComments(address));
+      const posted = yield* writeOnce(writing, each.id, look, (intent) =>
         Effect.as(forge.pullRequests.comment(address, intent.body), null),
       );
-      return { commented: true };
+      return commentedAt(posted, addresses);
     }
     case "label": {
       const labels = each.labels ?? [];
