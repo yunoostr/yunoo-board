@@ -190,7 +190,8 @@ it("keeps the owner's words in their order around a value that runs the other wa
     range.setEnd(words, offset + 1);
     return range.getBoundingClientRect().left;
   };
-  expect(at(1)).toBeLessThan(at(6));
+  const from = (words.textContent ?? "").indexOf("prévenir");
+  expect(at(from)).toBeLessThan(at(from + 5));
 });
 
 it.each([
