@@ -48,6 +48,7 @@ import {
   WorkflowAgents,
 } from "./WorkflowAgents.ts";
 import { noteReference } from "./runReferences.ts";
+import { filesShown, located } from "./shellFilesShown.ts";
 import {
   type IssueAddress,
   linkedPullRequestReferences,
@@ -77,94 +78,6 @@ const refusalOf = (cause: unknown): string | undefined =>
 const decodeJson = Schema.decodeUnknownOption(Schema.Json);
 // A skill's file, which reading opens the skill.
 const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md$/;
-const READERS = ["cat", "head", "tail", "less", "more", "bat", "nl", "sed"];
-const EDITS_IN_PLACE = /^-(?:-in-place|[nErsuz]*i)/;
-// What a script is made of: what separates or redirects its commands, then its words. A backslash
-// before a letter is kept, as in a Windows path. A comment is none of them.
-const SHELL_TOKEN =
-  /#[^\n]*|(&>>?|&&|\|\||[;|&\n]|\d*[<>]+&?)|((?:"(?:\\.|[^"\\])*"|'[^']*'|\\[\s"'\\]|[^\s"';|&<>])+)/g;
-const SHELL_QUOTED = /"((?:\\.|[^"\\])*)"|'([^']*)'|\\([\s"'\\])/g;
-// From a root, a home or a variable: not from the folder the command runs in.
-const ROOTED = /^(?:[\\/~$]|[A-Za-z]:)/;
-
-/**
- * `path` seen from `folder`, without its `.` and `..`, its home, drive and separators written one
- * way on any system.
- */
-const located = (folder: string, path: string) => {
-  const parts: Array<string> = [];
-  const whole = (ROOTED.test(path) ? path : `${folder}/${path}`)
-    .replace(/^\/?\$(?:HOME\b|\{HOME\})/, "~")
-    .replace(/^\/?([A-Za-z]):?(?=[\\/])/, (_drive, letter: string) => `/${letter.toLowerCase()}`);
-  for (const part of whole.split(/[\\/]/)) {
-    if (part === "..") parts.pop();
-    else if (part !== "" && part !== ".") parts.push(part);
-  }
-  return `/${parts.join("/")}`;
-};
-
-/** The files `script`, run in `cwd`, shows: read by a command that only reads, to its output. */
-const filesShown = (script: string, cwd: string) => {
-  const commands: Array<{
-    words: Array<string>;
-    after: string;
-    piped: boolean;
-    toFile: boolean;
-  }> = [{ words: [], after: "", piped: false, toFile: false }];
-  let skipsTarget = false;
-  for (const [, operator, word] of script.matchAll(SHELL_TOKEN)) {
-    const command = commands.at(-1)!;
-    if (word !== undefined) {
-      if (!skipsTarget) {
-        command.words.push(
-          word.replaceAll(
-            SHELL_QUOTED,
-            (_whole, double?: string, single?: string, escaped?: string) =>
-              double?.replaceAll(/\\(["\\$`])/g, "$1") ?? single ?? escaped ?? "",
-          ),
-        );
-      }
-      skipsTarget = false;
-      continue;
-    }
-    if (operator === undefined) continue;
-    // What follows is a text given to the command, not commands.
-    if (operator.includes("<<")) break;
-    if (operator.includes(">")) {
-      skipsTarget = true;
-      if (!operator.startsWith("2")) command.toFile = true;
-    } else if (!operator.includes("<")) {
-      command.piped = operator === "|";
-      commands.push({ words: [], after: operator, piped: false, toFile: false });
-    }
-  }
-  const reads = commands.map(({ words }) => {
-    const name = words[0]?.split("/").at(-1) ?? "";
-    return (
-      READERS.includes(name) && !(name === "sed" && words.some((word) => EDITS_IN_PLACE.test(word)))
-    );
-  });
-  const shows: Array<boolean> = [];
-  for (let at = commands.length - 1; at >= 0; at -= 1) {
-    const { piped, toFile } = commands[at]!;
-    shows[at] = reads[at] === true && !toFile && (!piped || shows[at + 1] === true);
-  }
-  const files: Array<string> = [];
-  let folder = cwd;
-  // How what came before ended, when its own name says so: `false && cat …` reads nothing.
-  let ended: "true" | "false" | undefined;
-  let skipped = false;
-  for (const [at, { words, after }] of commands.entries()) {
-    if (after !== "|") {
-      skipped = (after === "&&" && ended === "false") || (after === "||" && ended === "true");
-    }
-    if (skipped) continue;
-    ended = words[0] === "true" || words[0] === "false" ? words[0] : undefined;
-    if (words[0] === "cd" && words[1] !== undefined) folder = located(folder, words[1]);
-    if (shows[at] === true) files.push(...words.slice(1).map((word) => located(folder, word)));
-  }
-  return files;
-};
 
 /** The skill Claude's Skill tool was called with. */
 const skillNamed = (input: Schema.Json | undefined) => {
@@ -219,7 +132,7 @@ export const skillsUsed = (
   for (const use of uses) {
     if ("command" in use) {
       const script = shellScript(use.command);
-      const [first = [], ...others] = cwds.map((cwd) => filesShown(script, cwd));
+      const [first = [], ...others] = cwds.map((cwd) => filesShown(script, cwd, "SKILL.md"));
       first.forEach((file, at) => opened([file, ...others.map((files) => files[at] ?? "")]));
     } else if (use.tool === "Skill") {
       count(skillNamed(use.input));

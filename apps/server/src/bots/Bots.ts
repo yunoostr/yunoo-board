@@ -1826,6 +1826,10 @@ const make = Effect.gen(function* () {
     threadId,
     givenTo,
   }: Parameters<Bots["Service"]["skillPlan"]>[0]) {
+    // Noted from the start: a thread deleted while its turn is planned stays forgotten.
+    if (givenTo !== undefined && !turnsGiven.has(givenTo)) {
+      turnsGiven.set(givenTo, { folders: new Set(), files: new Map() });
+    }
     const bot = yield* readBot(id);
     const tried =
       threadId === undefined
@@ -1851,11 +1855,8 @@ const make = Effect.gen(function* () {
     if (givenTo !== undefined) {
       const chosen = yield* filesOf({ bot, agent, projectRoot, projectRoots, placed });
       const before = turnsGiven.get(givenTo);
-      if (before === null) return plan;
-      const { folders, files } = before ?? {
-        folders: new Set<string>(),
-        files: new Map<string, Set<string>>(),
-      };
+      if (before === null || before === undefined) return plan;
+      const { folders, files } = before;
       if (projectRoot !== null) folders.add(projectRoot);
       for (const [name, paths] of [
         ...chosen,
@@ -1863,7 +1864,6 @@ const make = Effect.gen(function* () {
       ]) {
         files.set(name, new Set([...(files.get(name) ?? []), ...paths]));
       }
-      turnsGiven.set(givenTo, { folders, files });
     }
     return plan;
   });
@@ -1874,7 +1874,9 @@ const make = Effect.gen(function* () {
   const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")((input) =>
     planSkills(input).pipe(
       Effect.tapError(() =>
-        input.givenTo === undefined ? Effect.void : noteUnplanned(input.givenTo),
+        input.givenTo === undefined || !turnsGiven.has(input.givenTo)
+          ? Effect.void
+          : noteUnplanned(input.givenTo),
       ),
     ),
   );

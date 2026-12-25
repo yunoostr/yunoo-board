@@ -112,7 +112,7 @@ function heredocOpener(script: string, at: number) {
 }
 
 /** Where a heredoc body starting after the newline at `lineStart` ends, or at EOF. */
-function heredocBodyEnd(script: string, lineStart: number, tag: string): number {
+export function heredocBodyEnd(script: string, lineStart: number, tag: string): number {
   while (lineStart !== -1) {
     const lineEnd = script.indexOf("\n", lineStart + 1);
     const end = lineEnd === -1 ? script.length : lineEnd;
