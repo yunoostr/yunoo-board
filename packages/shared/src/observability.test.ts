@@ -342,6 +342,89 @@ describe("observability", () => {
       }),
     );
 
+    it.effect("withholds a secret in every text of a span before it is cut, in both copies", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-trace-mask-" });
+        const filePath = path.join(tempDir, "shared.trace.ndjson");
+        const options = { filePath, maxBytes: 1024 * 1024, maxFiles: 2, batchWindowMs: 10_000 };
+        const sink = yield* makeTraceSink(options);
+        const redact = (text: string) => text.replaceAll("planted-9f27c1d4", "[withheld]");
+        // Nothing is exported from this one, and its file is masked all the same.
+        const local = yield* makeLocalFileTracer({ ...options, sink, redact });
+        const delegates: Array<Tracer.NativeSpan> = [];
+        const tracer = yield* makeLocalFileTracer({
+          ...options,
+          sink,
+          redact,
+          delegate: Tracer.make({
+            span: (spanOptions) => {
+              const span = new Tracer.NativeSpan(spanOptions);
+              delegates.push(span);
+              return span;
+            },
+          }),
+        });
+        const linked = Tracer.externalSpan({ spanId: "linked", traceId: "linked" });
+
+        yield* Effect.void.pipe(
+          Effect.withSpan("local planted-9f27c1d4"),
+          Effect.provideService(Tracer.Tracer, local),
+        );
+        yield* Effect.logWarning("Said planted-9f27c1d4 aloud").pipe(
+          Effect.annotateLogs({ note: "event planted-9f27c1d4" }),
+          Effect.andThen(
+            Effect.annotateCurrentSpan({
+              text: "attribute planted-9f27c1d4",
+              nested: { "planted-9f27c1d4": ["deep planted-9f27c1d4"] },
+              // Cut at 500 characters, in the middle of the secret.
+              long: `${"-".repeat(490)}planted-9f27c1d4${"-".repeat(500)}`,
+              plain: "a sentence that stays",
+            }),
+          ),
+          Effect.andThen(Effect.die(new Error("Refused with planted-9f27c1d4."))),
+          Effect.withSpan("ask planted-9f27c1d4", {
+            links: [{ span: linked, attributes: { why: "link planted-9f27c1d4" } }],
+          }),
+          Effect.provideService(Tracer.Tracer, tracer),
+          Effect.provide(Logger.layer([Logger.tracerLogger], { mergeWithExisting: false })),
+          Effect.exit,
+        );
+        yield* sink.close();
+
+        const written = yield* fileSystem.readFileString(filePath);
+        const exported = JSON.stringify(
+          delegates.map((span) => ({
+            name: span.name,
+            attributes: Object.fromEntries(span.attributes),
+            events: span.events.map(([name, , attributes]) => [name, attributes]),
+            links: span.links.map((link) => link.attributes),
+            exit:
+              span.status._tag === "Ended" && Exit.isFailure(span.status.exit)
+                ? Cause.pretty(span.status.exit.cause)
+                : "",
+          })),
+        );
+        assert.include(written, "local [withheld]");
+        for (const text of [written, exported]) {
+          assert.notInclude(text, "plant");
+          for (const kept of [
+            "ask [withheld]",
+            "Said [withheld] aloud",
+            "event [withheld]",
+            "attribute [withheld]",
+            '{"[withheld]":["deep [withheld]"]}',
+            "link [withheld]",
+            "Refused with [withheld].",
+            "a sentence that stays",
+          ]) {
+            assert.include(text, kept);
+          }
+        }
+      }),
+    );
+
     it.effect("writes nested spans to disk and captures log messages as span events", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;

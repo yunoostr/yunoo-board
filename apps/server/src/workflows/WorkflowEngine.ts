@@ -57,10 +57,10 @@ import {
   engineTag,
   engineWorkflow,
   layerDefinition,
-  text,
   wakeOf,
   type Woke,
   type WorkflowDefinition,
+  wholeText,
 } from "./workflow.ts";
 import { issueReference, noteFor, stepReferences, subjectSet } from "./runReferences.ts";
 import { forStep, KeyValues, layerKeyValues, EngineLink, layerEngineLink } from "./stepServices.ts";
@@ -250,6 +250,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     updatedAt: row.updated_at,
     endedAt: row.ended_at,
   });
+  /** Read with its secrets withheld, a key sent back would name another entry. */
+  const withheldKey = new WorkflowInputError({
+    problem: `The key has ${WITHHELD} in it, which stands for a secret this server does not show, so it names no entry. Nothing was changed.`,
+  });
+  /** An error for whoever reads why something was refused: masked, then cut. */
+  const shown = (error: unknown) =>
+    Effect.map(secrets, (mask) => WorkflowStore.detailCut(mask.text(wholeText(error))));
   const requireRun = Effect.fn("WorkflowEngine.requireRun")(function* (runId: string) {
     const row = yield* store.run(runId);
     if (row === undefined) return yield* new WorkflowRunNotFoundError({ runId });
@@ -293,9 +300,12 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       watch.value,
       (asking) => store.runAsking(wait.run_id, step, asking),
       (machine) => store.runAway(wait.run_id, step, machine, startedAt),
+      (error) => store.cut(wholeText(error)),
     ).pipe(
       Effect.flatMap(encodeTurnEnd),
-      Effect.catch((error) => encodeTurnEnd({ lost: text(error) })),
+      Effect.catch((error) =>
+        Effect.flatMap(store.cut(wholeText(error)), (lost) => encodeTurnEnd({ lost })),
+      ),
       Effect.flatMap(
         Effect.fnUntraced(function* (end) {
           const woke = { expired: false, value: end as Schema.Json };
@@ -413,11 +423,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const payloadCodec = Schema.toCodecJson(definition.payload);
       const encode = Schema.encodeUnknownEffect(payloadCodec);
       const encoded = yield* encode(input).pipe(
-        Effect.mapError(
-          (error) =>
-            new WorkflowInputError({
-              problem: `The payload does not fit workflow ${name}: ${text(error)}`,
-            }),
+        Effect.catch((error) =>
+          Effect.flatMap(shown(error), (problem) =>
+            Effect.fail(
+              new WorkflowInputError({
+                problem: `The payload does not fit workflow ${name}: ${problem}`,
+              }),
+            ),
+          ),
         ),
       );
       const payload = { idempotencyKey: options.idempotencyKey, input: encoded as Schema.Json };
@@ -742,7 +755,9 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const refusalMasked = <A, E, R>(effect: Effect.Effect<A, E | WorkflowInputError, R>) =>
     Effect.catchIf(effect, isInputError, ({ problem }) =>
       Effect.flatMap(secrets, (mask) =>
-        Effect.fail(new WorkflowInputError({ problem: mask.text(problem) })),
+        Effect.fail(
+          new WorkflowInputError({ problem: WorkflowStore.detailCut(mask.text(problem)) }),
+        ),
       ),
     );
   const deliver: Workflows["Service"]["deliver"] = Effect.fn("Workflows.deliver")(function* (
@@ -761,7 +776,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       try: () => hook.trigger.key?.(delivery.request),
       catch: (error) =>
         new WorkflowInputError({
-          problem: `The key of hook ${hook.name} could not be read from the request: ${text(error)}`,
+          problem: `The key of hook ${hook.name} could not be read from the request: ${wholeText(error)}`,
         }),
     });
     // A sender's own delivery id is kept on its retry, so the retry is the same run.
@@ -895,7 +910,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     // Held as it was: a run that waited for a person still does.
     yield* store.runPaused(
       row.run_id,
-      cause === undefined ? "A step failed." : text(Cause.squash(cause)),
+      cause === undefined ? "A step failed." : wholeText(Cause.squash(cause)),
     );
     yield* placesFreed;
   });
@@ -940,7 +955,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         Effect.matchCauseEffect({
           onSuccess: () => store.stepEnded(row.run_id, END_STEP, "completed", null),
           onFailure: (cause) =>
-            store.stepEnded(row.run_id, END_STEP, "failed", text(Cause.squash(cause))),
+            store.stepEnded(row.run_id, END_STEP, "failed", wholeText(Cause.squash(cause))),
         }),
       );
     }).pipe(Effect.ensuring(Effect.sync(() => ending.delete(row.run_id))));
@@ -1738,12 +1753,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     stored: Effect.fn("Workflows.stored")(function* (prefix) {
       const mask = yield* secrets;
       return (yield* keyValues.list(prefix)).map((row) => ({
-        key: row.key,
+        key: mask.text(row.key),
         value: mask.json(WorkflowStore.jsonValue(row.valueJson)),
       }));
     }),
     storeSet: Effect.fn("Workflows.storeSet")(function* (key, value) {
       // Read with its secrets withheld, a value sent back would replace them with the mark.
+      if (key.includes(WITHHELD)) return yield* withheldKey;
       if (WorkflowStore.jsonText(value).includes(WITHHELD)) {
         return yield* new WorkflowInputError({
           problem: `The value has ${WITHHELD} in it, which stands for a secret this server does not show. Nothing was saved. Put the real text there, then set the value again.`,
@@ -1752,6 +1768,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       yield* keyValues.set(key, WorkflowStore.jsonText(value));
     }),
     storeDelete: Effect.fn("Workflows.storeDelete")(function* (key) {
+      if (key.includes(WITHHELD)) return yield* withheldKey;
       yield* keyValues.delete(key);
     }),
     watch,

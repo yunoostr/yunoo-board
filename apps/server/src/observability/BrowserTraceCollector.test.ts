@@ -34,7 +34,9 @@ const collect = (records: ReadonlyArray<TraceRecord>, sampleRoutineSpans: boolea
       flushSync: () => {},
       close: () => Effect.void,
     };
-    yield* BrowserTraceCollector.make(sink, { sampleRoutineSpans }).record(records);
+    yield* BrowserTraceCollector.make(sink, { sampleRoutineSpans, redact: (text) => text }).record(
+      records,
+    );
     return written;
   });
 

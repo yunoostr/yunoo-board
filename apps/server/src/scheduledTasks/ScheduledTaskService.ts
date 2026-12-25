@@ -61,6 +61,8 @@ import {
   OrchestratorThreadMovedError,
 } from "../orchestration-v2/Orchestrator.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
+import * as LogMask from "../observability/LogMask.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
@@ -116,13 +118,10 @@ const WEBHOOK_DEDUPE_LOG_PER_MINUTE = 10;
 const WEBHOOK_FILTERED_LOG_PER_MINUTE = 10;
 const WEBHOOK_DELIVERY_LOG_BODY_LIMIT = 64 * 1024;
 const WEBHOOK_DELIVERY_LOG_PROMPT_LIMIT = 64 * 1024;
-const loggedWebhookPrompt = (prompt: string) =>
-  prompt.slice(
-    0,
-    splitsSurrogatePair(prompt, WEBHOOK_DELIVERY_LOG_PROMPT_LIMIT)
-      ? WEBHOOK_DELIVERY_LOG_PROMPT_LIMIT - 1
-      : WEBHOOK_DELIVERY_LOG_PROMPT_LIMIT,
-  );
+const loggedWebhookPrompt = (mask: KnownSecrets.Mask, prompt: string) => {
+  const end = mask.cut(prompt, WEBHOOK_DELIVERY_LOG_PROMPT_LIMIT);
+  return prompt.slice(0, splitsSurrogatePair(prompt, end) ? end - 1 : end);
+};
 const WEBHOOK_MAX_QUEUED_PER_TASK = 20;
 const LEGACY_DELIVERY_OUTCOMES: ReadonlySet<string> = new Set([
   "accepted",
@@ -515,6 +514,8 @@ export const layer = Layer.effect(
     const mac = yield* Mac.Mac;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+    const secrets = yield* KnownSecrets.mask;
+    const refreshLogMask = yield* LogMask.refresh;
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const secretRequests = yield* SecretRequests.SecretRequests;
@@ -574,6 +575,15 @@ export const layer = Layer.effect(
       Effect.asVoid,
     );
 
+    /** A task for whoever asked: its last error may be older than a secret known now. */
+    const shownBy =
+      (mask: KnownSecrets.Mask) =>
+      (task: ScheduledTask): ScheduledTask => ({
+        ...task,
+        lastRunError: mask.json(task.lastRunError),
+      });
+    const shown = (task: ScheduledTask) => Effect.map(secrets, (mask) => shownBy(mask)(task));
+
     const selectAllRows = () =>
       sql<ScheduledTaskRow>`
       SELECT
@@ -609,9 +619,12 @@ export const layer = Layer.effect(
 
     const listRows = Effect.fn("ScheduledTaskService.listRows")(function* () {
       const rows = yield* selectAllRows();
-      return yield* Effect.forEach(rows, (row) => decodeRow(row).pipe(Effect.map(withPolicy)), {
-        concurrency: 1,
-      });
+      const mask = yield* secrets;
+      return yield* Effect.forEach(
+        rows,
+        (row) => decodeRow(row).pipe(Effect.map(withPolicy), Effect.map(shownBy(mask))),
+        { concurrency: 1 },
+      );
     });
 
     const getRows = (id: ScheduledTaskId) =>
@@ -802,7 +815,7 @@ export const layer = Layer.effect(
         ),
         Effect.flatMap((rows) =>
           rows.length > 0
-            ? Effect.void
+            ? refreshLogMask
             : taskError("Schedule task not found.", { taskId: task.id }),
         ),
       );
@@ -1332,7 +1345,9 @@ export const layer = Layer.effect(
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
-        const lastRunError = runSucceeded ? null : dispatchErrorMessage(result.cause);
+        const lastRunError = runSucceeded
+          ? null
+          : (yield* secrets).text(dispatchErrorMessage(result.cause));
         const threadId = runSucceeded ? result.value : null;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
         const gone = result._tag === "Failure" && botGone(result.cause);
@@ -1410,7 +1425,14 @@ export const layer = Layer.effect(
         return { task: recorded, threadId, dispatchFailed: !runSucceeded };
       }).pipe(
         Effect.onError((cause) =>
-          releaseStuckRun(task, startedAtIso, errorMessage(cause), webhook?.deliveryId),
+          Effect.flatMap(secrets, (mask) =>
+            releaseStuckRun(
+              task,
+              startedAtIso,
+              mask.text(errorMessage(cause)),
+              webhook?.deliveryId,
+            ),
+          ),
         ),
       );
 
@@ -1896,14 +1918,14 @@ export const layer = Layer.effect(
         webhook,
       );
       yield* notifyChanged;
-      return { task: (yield* findTask(id)) ?? task };
+      return { task: yield* shown((yield* findTask(id)) ?? task) };
     });
 
     const setEnabled: ScheduledTaskService["Service"]["setEnabled"] = Effect.fn(
       "ScheduledTaskService.setEnabled",
     )(function* (input) {
       const existing = yield* loadTask(input.id);
-      if (existing.enabled === input.enabled) return { task: existing };
+      if (existing.enabled === input.enabled) return { task: yield* shown(existing) };
       if (
         input.enabled &&
         existing.schedule.type === "webhook" &&
@@ -1944,7 +1966,12 @@ export const layer = Layer.effect(
       }
       yield* notifyChanged;
       return {
-        task: { ...existing, enabled: input.enabled, nextRunAt: next, updatedAt: iso(now) },
+        task: yield* shown({
+          ...existing,
+          enabled: input.enabled,
+          nextRunAt: next,
+          updatedAt: iso(now),
+        }),
       };
     });
 
@@ -2062,13 +2089,14 @@ export const layer = Layer.effect(
           taskId: input.id,
         });
       }
-      return yield* runTask(task, "manual").pipe(
+      const ran = yield* runTask(task, "manual").pipe(
         Effect.mapError((cause) =>
           isScheduledTaskError(cause)
             ? cause
             : taskError("Could not run schedule task.", { taskId: input.id, cause }),
         ),
       );
+      return { ...ran, task: yield* shown(ran.task) };
     });
 
     const rotateWebhookToken: ScheduledTaskService["Service"]["rotateWebhookToken"] = Effect.fn(
@@ -2095,24 +2123,27 @@ export const layer = Layer.effect(
       if (updated.length === 0) {
         return yield* taskError("Schedule task was deleted or replaced.", { taskId: input.id });
       }
+      yield* refreshLogMask;
       yield* notifyChanged;
-      return { task: yield* loadTask(input.id) };
+      return { task: yield* shown(yield* loadTask(input.id)) };
     });
 
     const deliveryHeaders = (row: WebhookDeliveryRow): Readonly<Record<string, string>> =>
       Option.getOrElse(decodeHeadersJson(row.headers_json), () => ({}));
-    const decodeDeliverySummary = (row: WebhookDeliveryRow) => ({
+    const decodeDeliverySummary = (mask: KnownSecrets.Mask, row: WebhookDeliveryRow) => ({
       id: ScheduledTaskWebhookDeliveryId.make(row.delivery_id),
       taskId: ScheduledTaskId.make(row.task_id),
       receivedAt: row.received_at,
       method: row.method,
-      contentType: deliveryHeaders(row)["content-type"] ?? null,
+      contentType: mask.json(deliveryHeaders(row)["content-type"] ?? null),
       bodyBytes: row.body_bytes,
       outcome: row.outcome as ScheduledTaskWebhookDeliveryOutcome,
       signatureVerified: row.signature_verified === 1,
       pendingWindow: row.outcome === "accepted" && row.pending_window === 1,
-      missingFields: Option.getOrElse(decodeMissingFieldsJson(row.missing_fields_json), () => []),
-      error: row.error,
+      missingFields: mask.json(
+        Option.getOrElse(decodeMissingFieldsJson(row.missing_fields_json), () => []),
+      ),
+      error: mask.json(row.error),
     });
 
     const listWebhookDeliveries: ScheduledTaskService["Service"]["listWebhookDeliveries"] = (
@@ -2125,12 +2156,13 @@ export const layer = Layer.effect(
         ORDER BY received_at DESC, rowid DESC
       `.pipe(
         NodeSqliteClient.readOnly,
-        Effect.map((rows) => ({
+        Effect.zip(secrets),
+        Effect.map(([rows, mask]) => ({
           deliveries: rows
             .filter(
               (row) => input.acceptAnyOutcome === true || LEGACY_DELIVERY_OUTCOMES.has(row.outcome),
             )
-            .map(decodeDeliverySummary),
+            .map((row) => decodeDeliverySummary(mask, row)),
         })),
         Effect.mapError((cause) =>
           taskError("Could not list webhook deliveries.", { taskId: input.id, cause }),
@@ -2157,38 +2189,44 @@ export const layer = Layer.effect(
       ) {
         return yield* taskError("Webhook delivery not found.", { taskId: input.id });
       }
+      const mask = yield* secrets;
       return {
         delivery: {
-          ...decodeDeliverySummary(row),
-          query: row.query,
-          headers: deliveryHeaders(row),
-          body: row.body,
+          ...decodeDeliverySummary(mask, row),
+          query: mask.text(row.query),
+          headers: mask.json(deliveryHeaders(row)),
+          body: mask.json(row.body),
           bodyTruncated: row.body_truncated === 1,
-          renderedPrompt: row.rendered_prompt,
+          renderedPrompt: mask.json(row.rendered_prompt),
         },
       };
     });
 
-    const deliveryRequestBody = (request: WebhookTriggerRequest) => {
+    const deliveryRequestBody = (mask: KnownSecrets.Mask, request: WebhookTriggerRequest) => {
       const truncated = request.body.byteLength > WEBHOOK_DELIVERY_LOG_BODY_LIMIT;
+      const start = new TextDecoder().decode(
+        request.body.subarray(0, WEBHOOK_DELIVERY_LOG_BODY_LIMIT),
+        // Streaming decode drops a character the byte limit split, instead of ending in U+FFFD.
+        { stream: true },
+      );
       return {
         truncated,
-        // Streaming decode drops a character the byte limit split, instead of ending in U+FFFD.
         body: truncated
-          ? new TextDecoder().decode(request.body.subarray(0, WEBHOOK_DELIVERY_LOG_BODY_LIMIT), {
-              stream: true,
-            })
+          ? start.slice(0, mask.cut(request.bodyText, start.length))
           : request.bodyText,
       };
     };
-    const replaceDeliveryRequest = (deliveryId: string, request: WebhookTriggerRequest) => {
-      const logged = deliveryRequestBody(request);
-      return sql`UPDATE scheduled_task_webhook_deliveries SET
+    const replaceDeliveryRequest = Effect.fnUntraced(function* (
+      deliveryId: string,
+      request: WebhookTriggerRequest,
+    ) {
+      const logged = deliveryRequestBody(yield* secrets, request);
+      yield* sql`UPDATE scheduled_task_webhook_deliveries SET
         method = ${request.method}, query = ${redactQuery(request.query)},
         headers_json = ${encodeHeadersJson(redactHeaders(request.headers))}, body = ${logged.body},
         body_bytes = ${request.body.byteLength}, body_truncated = ${logged.truncated ? 1 : 0}
-        WHERE delivery_id = ${deliveryId}`.pipe(Effect.asVoid, Effect.mapError(dedupeError));
-    };
+        WHERE delivery_id = ${deliveryId}`.pipe(Effect.mapError(dedupeError));
+    });
 
     // Each suppression bucket retains its own rows, never real run history.
     const deliveryBucket = (outcome: string, error: string | undefined) =>
@@ -2219,7 +2257,7 @@ export const layer = Layer.effect(
       `;
     };
 
-    const recordDelivery = (input: {
+    const recordDelivery = Effect.fnUntraced(function* (input: {
       readonly id: string;
       readonly taskId: ScheduledTaskId;
       readonly receivedAt: string;
@@ -2229,9 +2267,10 @@ export const layer = Layer.effect(
       readonly missing: ReadonlyArray<string>;
       readonly renderedPrompt: string | null;
       readonly error?: string;
-    }) => {
-      const { truncated, body: loggedBody } = deliveryRequestBody(input.request);
-      return sql
+    }) {
+      const mask = yield* secrets;
+      const { truncated, body: loggedBody } = deliveryRequestBody(mask, input.request);
+      yield* sql
         .withTransaction(
           Effect.gen(function* () {
             // Require the task to exist so deletes cannot leave deliveries for a recreated task.
@@ -2248,7 +2287,7 @@ export const layer = Layer.effect(
                 ${loggedBody},
                 ${input.request.body.byteLength}, ${truncated ? 1 : 0}, ${input.outcome},
                 ${input.signatureVerified ? 1 : 0}, ${encodeMissingFieldsJson(input.missing)},
-                ${input.renderedPrompt === null ? null : loggedWebhookPrompt(input.renderedPrompt)},
+                ${input.renderedPrompt === null ? null : loggedWebhookPrompt(mask, input.renderedPrompt)},
                 ${input.error ?? null}
               WHERE EXISTS (SELECT 1 FROM scheduled_tasks WHERE task_id = ${input.taskId})
               ON CONFLICT (delivery_id) DO UPDATE SET
@@ -2266,7 +2305,7 @@ export const layer = Layer.effect(
             taskError("Could not record webhook delivery.", { taskId: input.taskId, cause }),
           ),
         );
-    };
+    });
 
     const markDeliveryFailed = (deliveryId: string, message: string) =>
       sql
@@ -2834,7 +2873,7 @@ export const layer = Layer.effect(
               } else {
                 if (taskJson !== null)
                   yield* sql`UPDATE scheduled_task_webhook_pending SET task_json = ${taskJson} WHERE delivery_id = ${entry.delivery_id}`;
-                yield* sql`UPDATE scheduled_task_webhook_deliveries SET outcome = 'accepted', error = NULL, rendered_prompt = ${loggedWebhookPrompt(rendered.prompt)}, missing_fields_json = ${encodeMissingFieldsJson(rendered.missing)} WHERE delivery_id = ${entry.delivery_id}`;
+                yield* sql`UPDATE scheduled_task_webhook_deliveries SET outcome = 'accepted', error = NULL, rendered_prompt = ${loggedWebhookPrompt(yield* secrets, rendered.prompt)}, missing_fields_json = ${encodeMissingFieldsJson(rendered.missing)} WHERE delivery_id = ${entry.delivery_id}`;
                 if (!(yield* runWebhookDelivery(task, entry.delivery_id, rendered.prompt))) return;
               }
               yield* remove;

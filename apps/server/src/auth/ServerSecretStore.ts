@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import { routineSpan } from "@yunoo/shared/observability";
 
 const secretStoreErrorContext = {
@@ -170,6 +171,7 @@ export const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const serverConfig = yield* ServerConfig.ServerConfig;
+  const refreshLogMask = yield* LogMask.refresh;
 
   yield* fileSystem.makeDirectory(serverConfig.secretsDir, { recursive: true });
   yield* fileSystem.chmod(serverConfig.secretsDir, 0o700).pipe(
@@ -223,6 +225,7 @@ export const make = Effect.gen(function* () {
   const set: ServerSecretStore["Service"]["set"] = (name, value) =>
     resolveSecretPath(name).pipe(
       Effect.flatMap((secretPath) => setAt(name, secretPath, value)),
+      Effect.tap(refreshLogMask),
       Effect.withSpan("ServerSecretStore.set"),
     );
 
@@ -271,7 +274,10 @@ export const make = Effect.gen(function* () {
   // `link` publishes the fully written temp file under the final name, or fails with
   // AlreadyExists, so a concurrent reader never observes a partially written secret.
   const create: ServerSecretStore["Service"]["create"] = (name, value) =>
-    resolveSecretPath(name).pipe(Effect.flatMap((secretPath) => createAt(name, secretPath, value)));
+    resolveSecretPath(name).pipe(
+      Effect.flatMap((secretPath) => createAt(name, secretPath, value)),
+      Effect.tap(refreshLogMask),
+    );
 
   const createAt = (name: string, secretPath: string, value: Uint8Array) =>
     crypto.uuidV4().pipe(
