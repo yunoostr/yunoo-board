@@ -1770,6 +1770,39 @@ it.effect("a comment left empty is not told as written", () => {
   );
 });
 
+it.effect("a secret that two parts of a question make together is withheld", () => {
+  const tracker = tracked();
+  const [start, end] = [SECRET.slice(0, 12), SECRET.slice(12)];
+  return withAutomation(
+    {
+      trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
+      steps: [
+        {
+          id: "ok",
+          title: "",
+          type: "approval",
+          question: [{ text: `Send ${start}` }, ...fromTrigger("title")],
+        },
+      ],
+      links: [{ from: "trigger", to: "ok" }],
+    },
+    tracker.service,
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      yield* openedIssue(tracker, end);
+      yield* workflows.watch.pipe(
+        Stream.filter((list) => list.questions.length > 0),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      const asked = (yield* inboxNow).flatMap((item) =>
+        item.kind === "approval" ? [item.asked] : [],
+      );
+      assert.deepStrictEqual(asked, [{ title: `Send ${WITHHELD}`, titleFrom: "issue", body: [] }]);
+    }),
+  );
+});
+
 it.effect("a secret in what an older server kept comes out nowhere a run is told", () => {
   const tracker = tracked();
   return withAutomation(

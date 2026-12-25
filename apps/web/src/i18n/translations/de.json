@@ -13861,6 +13861,14 @@
   ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
+  "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
+  "502fd68ed19de45f": "Von einem Bot geschrieben",
+  "21c538ce28683a88": "Dieser Titel stammt aus dem Ticket",
+  "b20da05fdf0522ff": "Aus dem Ticket",
+  "581cfe30d122d904": "Dieser Titel stammt aus dem Pull Request",
+  "4859b4656cbf3213": "Aus dem Pull Request",
+  "118b34e96220c259": "Dieser Titel stammt aus dem, was die Automatisierung gelesen hat",
+  "136072c9b5d5ee97": "Aus dem, was die Automatisierung gelesen hat",
   "259f6eddb55cd0c9": [
     [
       "count",

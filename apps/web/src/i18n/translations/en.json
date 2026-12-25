@@ -13521,6 +13521,14 @@
   "60a8125f4f35579a": ["You chose “", ["choice"], "”. The automation took the other path."],
   "36fd2ec6ad168a2c": "No answer came in time. The automation went on without it.",
   "7c7598069241141c": "The run ended before anyone answered.",
+  "d51b02cd94876e40": "A bot wrote this title",
+  "502fd68ed19de45f": "Written by a bot",
+  "21c538ce28683a88": "This title comes from the issue",
+  "b20da05fdf0522ff": "From the issue",
+  "581cfe30d122d904": "This title comes from the pull request",
+  "4859b4656cbf3213": "From the pull request",
+  "118b34e96220c259": "This title comes from what the automation read",
+  "136072c9b5d5ee97": "From what the automation read",
   "259f6eddb55cd0c9": [
     [
       "count",

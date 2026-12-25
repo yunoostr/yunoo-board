@@ -13797,6 +13797,14 @@
   ],
   "36fd2ec6ad168a2c": "Aucune réponse n'est arrivée à temps. L'automatisation a continué sans elle.",
   "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
+  "d51b02cd94876e40": "Ce titre a été écrit par un bot",
+  "502fd68ed19de45f": "Écrit par un bot",
+  "21c538ce28683a88": "Ce titre vient du ticket",
+  "b20da05fdf0522ff": "Vient du ticket",
+  "581cfe30d122d904": "Ce titre vient de la pull request",
+  "4859b4656cbf3213": "Vient de la pull request",
+  "118b34e96220c259": "Ce titre vient de ce que l'automatisation a lu",
+  "136072c9b5d5ee97": "Vient de ce que l'automatisation a lu",
   "259f6eddb55cd0c9": [
     [
       "count",
