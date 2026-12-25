@@ -2,6 +2,7 @@ import {
   AUTOMATION_TRIGGER_ID,
   type Automation,
   type AutomationGraph,
+  type AutomationReference,
   isAutomationReferencePart,
   type AutomationStep,
   type AutomationTrigger,
@@ -59,25 +60,20 @@ export interface StepText {
  * A setting as one line: its text, with the name of each info an earlier step gives, as `named`
  * writes it among the owner's words.
  */
-function useValueText(
-  graph: AutomationGraph | undefined,
-  named: (name: string) => string = (name) => name,
-) {
+function useValueText(graph: AutomationGraph | undefined, named?: (name: string) => string) {
   const infoName = useInfoNames();
+  const nameOf = ({ step: from, path }: AutomationReference) => {
+    const name = infoName(
+      path,
+      from === AUTOMATION_TRIGGER_ID
+        ? graph?.trigger
+        : graph?.steps.find((step) => step.id === from),
+    );
+    return named === undefined ? name : named(name);
+  };
   return (value: AutomationValue | undefined) =>
     (value ?? [])
-      .map((part) =>
-        isAutomationTextPart(part)
-          ? part.text
-          : named(
-              infoName(
-                part.ref.path,
-                part.ref.step === AUTOMATION_TRIGGER_ID
-                  ? graph?.trigger
-                  : graph?.steps.find((step) => step.id === part.ref.step),
-              ),
-            ),
-      )
+      .map((part) => (isAutomationTextPart(part) ? part.text : nameOf(part.ref)))
       .join("")
       .replace(/\s+/g, " ")
       .trim();
@@ -521,18 +517,9 @@ export const writesElsewhere = (
   return tried?.on === undefined ? !isOnTrigger(step) : tried.on.url !== trial.url;
 };
 
-/**
- * What a step will write when the automation runs for real, whole: "Comments on YB-498: …". Null
- * for one that writes nothing by itself; `writes` is false for one left with nothing to write.
- */
-export function useToWrite(
-  { projectName, duration, step: textOfStep }: ReturnType<typeof useStepText>,
-  graph: AutomationGraph,
-  bots: StepBots,
-  nameOf: (id: string) => string,
-) {
+/** What the settings of a step say it writes and on what, its infos by their names. */
+function useStepSettings(graph: AutomationGraph, nameOf: (id: string) => string) {
   const gt = useGT();
-  const stepAction = useStepAction(bots);
   const valueText = useValueText(graph, (name) => `[${name}]`);
   const priorities: Readonly<Record<string, string>> = {
     urgent: gt`Urgent`,
@@ -541,7 +528,6 @@ export function useToWrite(
     low: gt`Low`,
     none: gt`None`,
   };
-  const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
   /** The item a step the try did not show acts on, as its settings name it. */
   const itemOf = (step: AutomationStep, trial: AutomationTryResult) => {
     if (isOnTrigger(step)) return trial.on;
@@ -555,8 +541,57 @@ export function useToWrite(
       ? gt`the issue “${{ name: nameOf(from) }}” gives`
       : gt`the pull request “${{ name: nameOf(from) }}” gives`;
   };
+  /** What it writes, as the try showed it or by its settings; empty when its action says it all. */
+  const writtenBy = (step: AutomationStep, tried: AutomationTryStep | null): string => {
+    switch (step.type) {
+      case "notify":
+        return tried?.text ?? valueText(step.message);
+      case "approval":
+        return tried?.text ?? valueText(step.question);
+      case "pullRequest":
+        if (step.action === "merge") return step.mergeMethod ?? "";
+        if (step.action === "label") return tried?.text ?? (step.labels ?? []).join(", ");
+        return tried?.text ?? valueText(step.body);
+      case "issue":
+        switch (step.action) {
+          // Its action already names the state.
+          case "setState":
+            return "";
+          case "setPriority":
+            return priorities[step.priority ?? ""] ?? step.priority ?? "";
+          case "replaceLabels":
+            return (tried?.text ?? (step.labels ?? []).join(", ")) || gt`None`;
+          case "comment":
+            return tried?.text ?? valueText(step.body);
+          case "create":
+            return tried?.text ?? valueText(step.issueTitle);
+          default:
+            return tried?.text ?? valueText(step.assignee);
+        }
+      default:
+        return "";
+    }
+  };
+  return { valueText, itemOf, writtenBy };
+}
+
+const said = (...lines: ReadonlyArray<string>) => ({ lines, writes: true });
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * What a step will write when the automation runs for real, whole: "Comments on YB-498: …". Null
+ * for one that writes nothing by itself; `writes` is false for one left with nothing to write.
+ */
+export function useToWrite(
+  { projectName, duration, step: textOfStep }: ReturnType<typeof useStepText>,
+  graph: AutomationGraph,
+  bots: StepBots,
+  nameOf: (id: string) => string,
+) {
+  const gt = useGT();
+  const stepAction = useStepAction(bots);
+  const { valueText, itemOf, writtenBy } = useStepSettings(graph, nameOf);
   return ({ step, tried, textBy }: ToWrite, trial: AutomationTryResult) => {
-    const said = (...lines: ReadonlyArray<string>) => ({ lines, writes: true });
     switch (step.type) {
       case "workflow":
         return said(`${textOfStep(step).name}: ${gt`a try does not start it, and it can write`}`);
@@ -592,35 +627,7 @@ export function useToWrite(
         ...unasked,
       );
     }
-    const written = (() => {
-      switch (step.type) {
-        case "notify":
-          return tried?.text ?? valueText(step.message);
-        case "approval":
-          return tried?.text ?? valueText(step.question);
-        case "pullRequest":
-          if (step.action === "merge") return step.mergeMethod ?? "";
-          if (step.action === "label") return tried?.text ?? (step.labels ?? []).join(", ");
-          return tried?.text ?? valueText(step.body);
-        case "issue":
-          switch (step.action) {
-            // Its action already names the state.
-            case "setState":
-              return "";
-            case "setPriority":
-              return priorities[step.priority ?? ""] ?? step.priority ?? "";
-            case "replaceLabels":
-              return (tried?.text ?? (step.labels ?? []).join(", ")) || gt`None`;
-            case "comment":
-              return tried?.text ?? valueText(step.body);
-            case "create":
-              return tried?.text ?? valueText(step.issueTitle);
-            default:
-              return tried?.text ?? valueText(step.assignee);
-          }
-      }
-    })();
-    const text = oneLine(written);
+    const text = oneLine(writtenBy(step, tried));
     if (text === "") {
       return mayBeEmpty
         ? { lines: [gt`${{ action }}: nothing to write, so nothing is written`], writes: false }

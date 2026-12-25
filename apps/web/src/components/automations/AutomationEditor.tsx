@@ -667,7 +667,7 @@ function Editor(props: {
       for (const { tried, step, textBy } of sure) {
         const does = tried.outcome === "read" ? null : toWrite({ step, tried, textBy }, trial);
         if (does === null) continue;
-        writes ||= does.writes;
+        if (does.writes) writes = true;
         const [first = "", ...more] = does.lines;
         say(`• ${first}`, ...more.map((line) => `– ${line}`));
         if (step.type === "approval") {
@@ -679,7 +679,7 @@ function Editor(props: {
       for (const step of maybe) {
         const does = toWrite({ step, tried: null }, trial);
         if (does === null) continue;
-        writes ||= does.writes;
+        if (does.writes) writes = true;
         const [first = "", ...more] = does.lines;
         say(`– ${gt`maybe: ${{ line: first }}`}`, ...more.map((line) => `– ${line}`));
       }
