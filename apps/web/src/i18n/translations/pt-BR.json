@@ -13735,6 +13735,7 @@
   "f0b65813aec60dc8": ["será mesclado no commit ", ["commit"], ", e nenhum posterior"],
   "5e903ad8b646ff26": "mudou",
   "8c64acb67c8d85ce": "muda",
+  "7ff4bc4ef6b53354": [["change"], " (já era assim quando o pedido foi feito)"],
   "1c9f4dc6d6554720": "O Yunoo não conseguiu verificar.",
   "5935e555d36c954e": ["O Yunoo não conseguiu verificar: ", ["service"], " não está conectado."],
   "976469de09655fd5": ["O Yunoo não conseguiu verificar: ", ["service"], " pede para esperar."],
@@ -13751,6 +13752,12 @@
     ["name"],
     " pode começar a trabalhar e alterar outras coisas."
   ],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " poderá ser mesclado no commit ",
+    ["commit"],
+    ", e nenhum posterior."
+  ],
   "475e91f8b7e45661": ["Se você escolher “", ["choice"], "”"],
   "d59ce8b06c9fac47": "Nada muda: a automação termina aí.",
   "72ebe8d19a29eb03": "Como está, a automação para aí: uma etapa não pode ser feita.",
@@ -13759,14 +13766,9 @@
     ["name"],
     " pode ser executado e alterar outras coisas."
   ],
-  "b5f4f3771bc265fd": [
-    ["name"],
-    " poderá ser mesclado no commit ",
-    ["commit"],
-    ", e nenhum posterior."
-  ],
   "dc5e28e99854e201": "Uma mensagem pode chegar à sua caixa de entrada.",
   "7eca2b4333932ba6": "A automação pergunta a você de novo antes de continuar.",
+  "63a41326a3a23950": "A automação pode perguntar a você de novo mais adiante.",
   "06bebf565e02fedd": "Outras mudanças podem vir, dependendo do que acontecer depois.",
   "64c0e6c7e4f560e1": "Outras coisas podem mudar, e o Yunoo não sabe dizer quais.",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",

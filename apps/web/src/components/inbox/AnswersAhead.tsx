@@ -35,7 +35,7 @@ interface CountedChange extends AutomationInboxChange {
 /** What an answer does to an item, or did once `made`, in a few words. */
 function useChangeText(made: boolean) {
   const gt = useGT();
-  return ({ action, value = "", unsure, blocked, count }: CountedChange) => {
+  const textOf = ({ action, value = "", unsure, blocked, count }: CountedChange) => {
     if (blocked !== undefined && !made) {
       switch (blocked) {
         case "missingState":
@@ -103,6 +103,10 @@ function useChangeText(made: boolean) {
         return made ? gt`changed` : gt`changes`;
     }
   };
+  return (change: CountedChange) =>
+    change.already === true
+      ? gt`${{ change: textOf(change) }} (already so when you were asked)`
+      : textOf(change);
 }
 
 /** The changes of one item, its comments told once with their number. */
@@ -235,11 +239,23 @@ function BotAfter(props: {
   );
 }
 
+/** Pull requests a "yes" lets merge further on, by what is not known yet: never told as sure. */
+function MayMerge(props: { readonly merges: ReadonlyArray<AutomationMergePin> }) {
+  const gt = useGT();
+  return props.merges.map((merge) => (
+    <p key={merge.url}>
+      {gt`${{ name: merge.name }} may be merged at commit ${{ commit: merge.headSha.slice(0, 7) }}, and no later one.`}
+    </p>
+  ));
+}
+
 /** What an answer leads to, as told by a server that may not know all of it. */
 interface Told extends AutomationInboxAhead {
   /** An older server told only some of it. */
   readonly partial?: true;
 }
+
+const LINES = "flex flex-col gap-1 text-sm text-muted-foreground wrap-anywhere empty:hidden";
 
 function Answer(props: {
   readonly environmentId: EnvironmentId;
@@ -251,17 +267,18 @@ function Answer(props: {
   const gt = useGT();
   const heading = useId();
   const { told, merges } = props;
-  const { targets, bots = [], workflows = [], more, asksAgain, tells, stops, partial } = told;
+  const { targets, bots = [], workflows = [], more, asksAgain, mayAskAgain } = told;
+  const { tells, stops, partial } = told;
   const isNothing =
     targets.length + bots.length + workflows.length + merges.length === 0 &&
-    [more, asksAgain, tells, stops, partial].every((each) => each !== true);
+    [more, asksAgain, mayAskAgain, tells, stops, partial].every((each) => each !== true);
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-2">
       <h3 id={heading} className="text-sm font-medium wrap-anywhere">
         {gt`If you choose “${{ choice: props.choice }}”`}
       </h3>
       <Targets targets={targets} made={false} />
-      <div className="flex flex-col gap-1 text-sm text-muted-foreground wrap-anywhere empty:hidden">
+      <div className={LINES}>
         {isNothing ? <p>{gt`Nothing changes: the automation ends there.`}</p> : null}
         {stops ? (
           <p>{gt`As things are, the automation stops there: a step cannot be done.`}</p>
@@ -278,13 +295,10 @@ function Answer(props: {
             {gt`After that, the workflow ${{ name }} may run and change other things.`}
           </p>
         ))}
-        {merges.map((merge) => (
-          <p key={merge.url}>
-            {gt`${{ name: merge.name }} may be merged at commit ${{ commit: merge.headSha.slice(0, 7) }}, and no later one.`}
-          </p>
-        ))}
+        <MayMerge merges={merges} />
         {tells ? <p>{gt`A message may reach your inbox.`}</p> : null}
         {asksAgain ? <p>{gt`The automation asks you again before it goes on.`}</p> : null}
+        {mayAskAgain ? <p>{gt`The automation may ask you again further on.`}</p> : null}
         {more ? <p>{gt`More may change, depending on what comes next.`}</p> : null}
         {partial ? <p>{gt`Other things may change, and Yunoo cannot tell which.`}</p> : null}
       </div>
@@ -292,21 +306,16 @@ function Answer(props: {
   );
 }
 
-/** A "yes" as a server told it before it told both answers: a part of it. */
+/**
+ * A "yes" as a server told it before it told both answers: a part of it. The merges it named may
+ * all depend on a condition, so none is told as a change.
+ */
 const olderYes = (item: Approval): Told => ({
-  targets: [
-    ...(item.issues ?? []).map(({ tracker: service, ...issue }) => ({
-      ...issue,
-      kind: "issue",
-      service,
-    })),
-    ...(item.merges ?? []).map(({ name, url, headSha }) => ({
-      kind: "pullRequest",
-      name,
-      url,
-      changes: [{ action: "merge", value: headSha }],
-    })),
-  ],
+  targets: (item.issues ?? []).map(({ tracker: service, ...issue }) => ({
+    ...issue,
+    kind: "issue",
+    service,
+  })),
   ...(item.botsAfter === undefined ? {} : { bots: item.botsAfter }),
   ...(item.workflowsAfter === undefined ? {} : { workflows: item.workflowsAfter }),
   partial: true,
@@ -323,17 +332,31 @@ export function AnswersAhead(props: {
   const { environmentId, item, made } = props;
   const yes: Told = item.ifApproved ?? olderYes(item);
   const no: Told = item.ifRefused ?? { targets: [], partial: true };
-  if (item.outcome === "approved") return <Targets targets={yes.targets} made={made} />;
+  const told = new Set(
+    yes.targets.flatMap(({ url, changes }) =>
+      changes.some((change) => change.action === "merge") ? [url] : [],
+    ),
+  );
+  const merges = (item.merges ?? []).filter((merge) => !told.has(merge.url));
+  if (item.outcome === "approved") {
+    return (
+      <div className="flex flex-col gap-2">
+        <Targets targets={yes.targets} made={made} />
+        <div className={LINES}>
+          <MayMerge merges={merges} />
+        </div>
+      </div>
+    );
+  }
   if (item.outcome === "refused") return <Targets targets={no.targets} made={made} />;
   if (item.outcome !== null) return null;
-  const known = new Set(yes.targets.map((target) => target.url));
   return (
     <div className="flex flex-col gap-5">
       <Answer
         environmentId={environmentId}
         choice={item.approveLabel === "" ? gt`Approve` : item.approveLabel}
         told={yes}
-        merges={(item.merges ?? []).filter((merge) => !known.has(merge.url))}
+        merges={merges}
       />
       <Answer
         environmentId={environmentId}

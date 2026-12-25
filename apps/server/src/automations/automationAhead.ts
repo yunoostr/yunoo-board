@@ -334,7 +334,7 @@ const seenBy = Effect.fnUntraced(function* (each: ItemStep, results: Results) {
   );
 });
 
-/** Whether the item is as the step would leave it already, by what was read and changed so far. */
+/** Whether the item, as `seen`, is already as the step would leave it. */
 const isDone = (each: ItemStep, { value = "" }: AutomationInboxChange, seen: Seen) => {
   const labels = each.labels ?? [];
   switch (each.action) {
@@ -442,13 +442,31 @@ const toldAhead = ({ met, later, end }: Path, known: Known): AutomationInboxAhea
       add(key, { kind: each.type, ...(service === undefined ? {} : { service }) }, change);
       continue;
     }
-    if (fresh && change.unsure !== true && isDone(each, change, seen)) continue;
+    // Made already by a step just before it.
+    const isRepeated = targets
+      .find((target) => target.key === key)
+      ?.told.changes.some((made) => made.action === change.action && made.value === change.value);
+    if (fresh && isRepeated === true && isDone(each, change, seen)) continue;
+    // It may have moved by the time the owner answers: the change is told, never left out.
+    const asked = known.items.get(key);
+    const already =
+      change.unsure !== true &&
+      asked !== undefined &&
+      [asked, seen].every((item) => isDone(each, change, item))
+        ? { already: true as const }
+        : {};
     const isGone =
       each.action === "setState" &&
       seen.states !== undefined &&
       !seen.states.includes(change.value ?? "");
     const blocked = seen.blocked ?? (isGone ? "missingState" : undefined);
-    if (add(key, seen.target, blocked === undefined ? change : { ...change, blocked })) {
+    if (
+      add(key, seen.target, {
+        ...change,
+        ...already,
+        ...(blocked === undefined ? {} : { blocked }),
+      })
+    ) {
       stoppedAt = index;
       break;
     }
@@ -477,6 +495,9 @@ const toldAhead = ({ met, later, end }: Path, known: Known): AutomationInboxAhea
     ...(workflows.size === 0 ? {} : { workflows: [...workflows] }),
     ...(!stops && later.some(writes) ? { more: true } : {}),
     ...(!stops && end === "asks" ? { asksAgain: true } : {}),
+    ...(!stops && end === "undecided" && later.some((each) => each.type === "approval")
+      ? { mayAskAgain: true }
+      : {}),
     ...(reached.some((each) => each.type === "notify") ? { tells: true } : {}),
     ...(stops ? { stops: true } : {}),
   };

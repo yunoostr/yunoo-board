@@ -1567,6 +1567,8 @@ export const AutomationInboxChange = Schema.Struct({
    * `missingItem`, `notApproved`, `newCommits`, `closed`. Read as text: a newer server may add one.
    */
   blocked: Schema.optionalKey(Schema.String),
+  /** The item was so already when the owner was asked. It is made all the same. */
+  already: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AutomationInboxChange = typeof AutomationInboxChange.Type;
 
@@ -1619,6 +1621,8 @@ export const AutomationInboxAhead = Schema.Struct({
   more: Schema.optionalKey(Schema.Literal(true)),
   /** It asks the owner again before what comes next. */
   asksAgain: Schema.optionalKey(Schema.Literal(true)),
+  /** It may ask the owner again, by a condition not known yet. */
+  mayAskAgain: Schema.optionalKey(Schema.Literal(true)),
   /** It may write in the owner's inbox. */
   tells: Schema.optionalKey(Schema.Literal(true)),
   /** As things are, a step fails and the run stops there. */

@@ -1942,7 +1942,7 @@ it.effect("an approval says what a yes and a no each lead to", () =>
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("an approval leaves out what is already so, unless time may change it first", () =>
+it.effect("an approval says what is already so, and that it is made all the same", () =>
   Effect.gen(function* () {
     const { tracker, issue, pullRequest, onIssue, onPull } = stocked();
     tracker.issues[0] = { ...issue, assignees: [{ login: "Ada", name: null, avatarUrl: null }] };
@@ -1956,29 +1956,35 @@ it.effect("an approval leaves out what is already so, unless time may change it 
       asking(same, [hugoWorks, ...same.map((each) => ({ ...each, id: `${each.id}-no` }))]),
       tracker,
     );
-    assert.deepStrictEqual(asked.ifApproved, { targets: [] });
-    assert.deepStrictEqual(asked.ifRefused?.targets, [
+    const already = true as const;
+    const targets = [
       {
         ...onIssue,
         changes: [
-          { action: "setState", value: "Triage" },
-          { action: "replaceLabels", value: "Bug" },
-          { action: "replaceAssignees", value: "ada" },
+          { action: "setState", value: "Triage", already },
+          { action: "replaceLabels", value: "Bug", already },
+          { action: "replaceAssignees", value: "ada", already },
         ],
       },
-      { ...onPull, changes: [{ action: "label", value: "ready" }] },
-    ]);
+      { ...onPull, changes: [{ action: "label", value: "ready", already }] },
+    ];
+    assert.deepStrictEqual(asked.ifApproved, { targets });
+    assert.deepStrictEqual(asked.ifRefused, { targets, bots: [HUGO] });
 
     const back = yield* askedBy(
       asking([
         act("there", text(issue.url), { action: "setState", state: "Todo" }),
+        act("twice", text(issue.url), { action: "setState", state: "Todo" }),
         act("back", text(issue.url), { action: "setState", state: "Triage" }),
       ]),
       tracker,
     );
     assert.deepStrictEqual(
-      back.ifApproved?.targets.flatMap((target) => target.changes.map((change) => change.value)),
-      ["Todo", "Triage"],
+      back.ifApproved?.targets.flatMap((target) => target.changes),
+      [
+        { action: "setState", value: "Todo" },
+        { action: "setState", value: "Triage" },
+      ],
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
@@ -2074,6 +2080,40 @@ it.effect("an approval follows a condition the run can decide already, and only 
       bots: [HUGO],
       more: true,
     });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval says another one may come after a condition, with nothing behind it", () =>
+  Effect.gen(function* () {
+    const { tracker, issue } = stocked();
+    const { steps, links, ...rest } = asking(
+      [],
+      [
+        act("look", text(issue.url), { action: "read" }),
+        {
+          id: "which",
+          title: "",
+          type: "condition",
+          rules: [
+            {
+              left: [{ ref: { step: "look", path: ["title"] } }],
+              operator: "equals",
+              right: text("a"),
+            },
+          ],
+        },
+      ],
+    );
+    const asked = yield* askedBy(
+      {
+        ...rest,
+        steps: [...steps, { ...asks, id: "again" }],
+        links: [...links, { from: "which", to: "again", branch: "yes" }],
+      },
+      tracker,
+    );
+    assert.deepStrictEqual(asked.ifRefused, { targets: [], mayAskAgain: true });
+    assert.deepStrictEqual(asked.ifApproved, { targets: [] });
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
