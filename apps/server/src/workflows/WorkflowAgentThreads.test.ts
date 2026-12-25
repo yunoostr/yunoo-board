@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   NodeId,
@@ -13,12 +14,17 @@ import {
   ProviderInstanceId,
   type RuntimeMode,
   type ServerProvider,
+  ThreadId,
 } from "@yunoo/contracts";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 
 import * as Bots from "../bots/Bots.ts";
+import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -162,24 +168,26 @@ it.effect("sends a bot only to its own projects", () =>
   }),
 );
 
+const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 11, 24, 9, minute));
+const request = (
+  id: string,
+  kind: OrchestrationV2RuntimeRequest["kind"],
+  opened: number,
+  closed: number | null,
+  status: OrchestrationV2RuntimeRequest["status"] = closed === null ? "pending" : "resolved",
+): OrchestrationV2RuntimeRequest => ({
+  id: RuntimeRequestId.make(id),
+  nodeId: NodeId.make("node"),
+  providerTurnId: null,
+  nativeRequestRef: null,
+  kind,
+  status,
+  responseCapability: { type: "message" },
+  createdAt: at(opened),
+  resolvedAt: closed === null ? null : at(closed),
+});
+
 it("counts two questions open together once, and says since when it waits", () => {
-  const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 11, 24, 9, minute));
-  const request = (
-    id: string,
-    kind: OrchestrationV2RuntimeRequest["kind"],
-    opened: number,
-    closed: number | null,
-  ): OrchestrationV2RuntimeRequest => ({
-    id: RuntimeRequestId.make(id),
-    nodeId: NodeId.make("node"),
-    providerTurnId: null,
-    nativeRequestRef: null,
-    kind,
-    status: closed === null ? "pending" : "resolved",
-    responseCapability: { type: "message" },
-    createdAt: at(opened),
-    resolvedAt: closed === null ? null : at(closed),
-  });
   const requests = [
     // 9:00 to 9:10 and 9:05 to 9:15 overlap: fifteen minutes, not twenty.
     request("a", "user_input", 0, 10),
@@ -200,6 +208,40 @@ it("counts two questions open together once, and says since when it waits", () =
   });
 });
 
+it("waits anew from the last answer or the latest question, when several overlap", () => {
+  const waitingSince = (...requests: ReadonlyArray<OrchestrationV2RuntimeRequest>) => {
+    const asked = WorkflowAgentThreads.waitedFor(
+      requests,
+      DateTime.toEpochMillis(at(0)),
+      DateTime.toEpochMillis(at(50)),
+    );
+    assert.strictEqual(asked.waitedMs, 50 * 60_000, "the time it waited stays the whole of it");
+    return asked.waitingSince;
+  };
+  const open = request("open", "user_input", 0, null);
+  assert.strictEqual(
+    waitingSince(open, request("answered", "user_input", 5, 20)),
+    DateTime.toEpochMillis(at(20)),
+  );
+  assert.strictEqual(
+    waitingSince(open, request("later", "user_input", 30, null)),
+    DateTime.toEpochMillis(at(30)),
+  );
+  // One that ran out was answered by nobody.
+  assert.strictEqual(
+    waitingSince(open, request("expired", "user_input", 5, 20, "expired")),
+    DateTime.toEpochMillis(at(0)),
+  );
+});
+
+/** A thread of the bot in the project `/shop`, given the bot's own skills. */
+const inShop = {
+  cwd: "/shop",
+  given: new Map(
+    ["research", "release"].map((name) => [name, [`/bots/hugo/skills/${name}/SKILL.md`]]),
+  ),
+};
+
 it("counts a skill of the bot only when its file is opened, never when it is named", () => {
   const used = WorkflowAgentThreads.skillsUsed(
     [
@@ -213,6 +255,7 @@ it("counts a skill of the bot only when its file is opened, never when it is nam
       { tool: "Skill", input: { skill: "someone-else" } },
     ],
     ["research", "release"],
+    inShop,
   );
   assert.deepStrictEqual(Object.fromEntries(used), { research: 2, release: 1 });
 });
@@ -240,6 +283,210 @@ it("counts a skill Codex reads through its shell wrapper", () => {
       { command: `/bin/zsh -lc "rg -n todo /bots/hugo/skills/release/SKILL.md"` },
     ],
     ["research", "release"],
+    inShop,
   );
   assert.deepStrictEqual(Object.fromEntries(used), { research: 2, release: 1 });
+});
+
+const read = (
+  command: string,
+  mine = ["research", "release"],
+  places: WorkflowAgentThreads.SkillPlaces = inShop,
+) => Object.fromEntries(WorkflowAgentThreads.skillsUsed([{ command }], mine, places));
+
+it.each([
+  "cat ../bots/hugo/skills/research/SKILL.md",
+  "cat /bots/hugo/skills/research/SKILL.md | head -n 40",
+  "tail -n +1 /bots/hugo/skills/research/SKILL.md",
+  "sed -n 1,200p /bots/hugo/skills/research/SKILL.md",
+  "cd /bots/hugo/skills/research && cat SKILL.md",
+  `cd "/bots/hugo/skills" && sed -n '1,200p' ./research/SKILL.md 2>/dev/null`,
+  `/bin/bash -lc "cd /bots/hugo && cat skills/research/SKILL.md | sed -n '1,80p'"`,
+  `cat "$BOT_DIR/skills/research/SKILL.md"`,
+  "false || cat /bots/hugo/skills/research/SKILL.md",
+  "true && cat /bots/hugo/skills/research/SKILL.md # the rules",
+  "false && ls || cat /bots/hugo/skills/research/SKILL.md",
+])("counts a skill read by %s", (command) => {
+  assert.deepStrictEqual(read(command), { research: 1 });
+});
+
+it.each([
+  "echo 'cat /bots/hugo/skills/research/SKILL.md'",
+  "sed -i s/a/b/ /bots/hugo/skills/research/SKILL.md",
+  "sed -n -i.bak 1p /bots/hugo/skills/research/SKILL.md",
+  "cat /bots/hugo/skills/research/SKILL.md | wc -l",
+  "cat /bots/hugo/skills/research/SKILL.md > /tmp/copy",
+  "cat /tmp/new > /bots/hugo/skills/research/SKILL.md",
+  "cat > notes <<EOF\ncat /bots/hugo/skills/research/SKILL.md\nEOF",
+  "ls /bots/hugo/skills/research && cat README.md",
+  "cat /bots/hugo/skills/research/SKILL.md &> /dev/null",
+  "cat /bots/hugo/skills/research/SKILL.md &>> /tmp/copy",
+  "# cat /bots/hugo/skills/research/SKILL.md",
+  "echo hi # ; cat /bots/hugo/skills/research/SKILL.md",
+  "false && cat /bots/hugo/skills/research/SKILL.md",
+  "false && cat /bots/hugo/skills/research/SKILL.md | head -n 40",
+  "true || cat /bots/hugo/skills/research/SKILL.md",
+])("counts no skill for %s", (command) => {
+  assert.deepStrictEqual(read(command), {});
+});
+
+it("reads a command of any length", () => {
+  const file = "/bots/hugo/skills/research/SKILL.md";
+  assert.deepStrictEqual(read(`cat ${file}${" | cat".repeat(50_000)}`), { research: 1 });
+});
+
+it("counts the version the thread was given, and no other of that name", () => {
+  const given = (...files: ReadonlyArray<string>) => ({
+    cwd: "/shop",
+    given: new Map([["research", files]]),
+  });
+  const project = given("/shop/.claude/skills/research/SKILL.md");
+  for (const command of [
+    "cat .claude/skills/research/SKILL.md",
+    "cd .claude/skills && cat research/SKILL.md",
+    "cat /shop/.claude/skills/research/SKILL.md",
+  ]) {
+    assert.deepStrictEqual(read(command, ["research"], project), { research: 1 }, command);
+    assert.deepStrictEqual(read(command), {}, command);
+  }
+  assert.deepStrictEqual(
+    read("cat /bots/hugo/skills/research/SKILL.md", ["research"], project),
+    {},
+  );
+  // A home and a drive are written in several ways.
+  const home = given("~/.claude/skills/research/SKILL.md");
+  for (const start of ["~", "$HOME", '"${HOME}"']) {
+    const command = `cat ${start}/.claude/skills/research/SKILL.md`;
+    assert.deepStrictEqual(read(command, ["research"], home), { research: 1 }, command);
+  }
+  const windows = given("C:\\Users\\me\\.claude\\skills\\research\\SKILL.md");
+  for (const start of ["C:", "c:", "/c"]) {
+    const command = `cat ${start}/Users/me/.claude/skills/research/SKILL.md`;
+    assert.deepStrictEqual(read(command, ["research"], windows), { research: 1 }, command);
+  }
+  // Nothing chose a version for the thread: each of that name is the bot's.
+  const command = "cat .claude/skills/research/SKILL.md";
+  assert.deepStrictEqual(read(command, ["research"], { cwd: "/shop", given: undefined }), {
+    research: 1,
+  });
+});
+
+const cases = (["claudeAgent", "codex"] as const).flatMap((driver) =>
+  (["the project's folder", "a worktree"] as const).flatMap((where) =>
+    (["bot", "claude", "agents", "link", "project only", "bot only"] as const).map((places) => ({
+      driver,
+      where,
+      places,
+    })),
+  ),
+);
+
+it.layer(NodeServices.layer)("the skills a bot's thread used", (it) => {
+  it.effect.each(cases)(
+    "counts the version $driver gets in $where, found at: $places",
+    ({ driver, where, places }) =>
+      Effect.gen(function* () {
+        if ((yield* HostProcess.Platform) === "win32") return;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-uses-" }),
+        );
+        const root = path.join(home, "work", "shop");
+        const worktree = path.join(home, "trees", "shop-1");
+        const cwd = where === "a worktree" ? worktree : root;
+        const write = Effect.fnUntraced(function* (skills: string) {
+          const folder = path.join(skills, "research");
+          yield* fs.makeDirectory(folder, { recursive: true });
+          yield* fs.writeFileString(path.join(folder, "SKILL.md"), "---\nname: research\n---\n");
+          return path.join(folder, "SKILL.md");
+        });
+        yield* fs.makeDirectory(root, { recursive: true });
+        yield* fs.makeDirectory(worktree, { recursive: true });
+        yield* Effect.gen(function* () {
+          const bots = yield* Bots.Bots;
+          const created = yield* bots.create({
+            name: "Hugo",
+            skills: ["research"],
+            projects: [shop],
+          });
+          const { folder } = yield* bots.get(created.id);
+          const others: Array<string> = [];
+          if (places !== "bot only") {
+            for (const each of [root, worktree]) {
+              const file = yield* write(path.join(each, ".claude", "skills"));
+              if (each !== cwd) others.push(file);
+            }
+          }
+          let given = path.join(cwd, ".claude", "skills", "research", "SKILL.md");
+          if (places === "bot only") given = yield* write(path.join(folder, "skills"));
+          if (places === "bot") others.push(yield* write(path.join(folder, "skills")));
+          if (places === "claude" || places === "agents") {
+            others.push(yield* write(path.join(home, `.${places}`, "skills")));
+          }
+          const opened = [given];
+          if (places === "link") {
+            const skills = path.join(home, ".claude", "skills");
+            yield* fs.makeDirectory(skills, { recursive: true });
+            yield* fs.symlink(path.dirname(given), path.join(skills, "research"));
+            opened.push(path.join(skills, "research", "SKILL.md"));
+            opened.push("~/.claude/skills/research/SKILL.md");
+          }
+          const usesAfter = (files: ReadonlyArray<string>) =>
+            Effect.gen(function* () {
+              const usesOf = yield* WorkflowAgentThreads.makeUsesOf;
+              return yield* usesOf(ThreadId.make("thread"), created.id);
+            }).pipe(
+              Effect.provide(
+                Layer.mergeAll(
+                  Layer.mock(ThreadManagementService.ThreadManagementService)({
+                    getThreadRecords: () =>
+                      Effect.succeed({
+                        thread: {
+                          projectId: shop,
+                          worktreePath: cwd === root ? null : worktree,
+                          providerInstanceId: "agent",
+                        },
+                        turnItems: files.map((file) => ({
+                          type: "command_execution",
+                          input: `sed -n '1,200p' ${file}`,
+                        })),
+                      } as never),
+                  }),
+                  Layer.mock(ProjectService.ProjectService)({
+                    getById: () => Effect.succeedSome({ workspaceRoot: root } as never),
+                  }),
+                  Layer.mock(ProviderRegistry.ProviderRegistry)({
+                    getProviders: Effect.succeed([
+                      {
+                        ...claude,
+                        instanceId: ProviderInstanceId.make("agent"),
+                        driver: ProviderDriverKind.make(driver),
+                      },
+                    ]),
+                  }),
+                ),
+              ),
+            );
+          assert.deepStrictEqual(yield* usesAfter(opened), {
+            used: [{ kind: "skill", name: "research", count: opened.length }],
+            unused: [],
+          });
+          assert.deepStrictEqual(yield* usesAfter(others), {
+            used: [],
+            unused: [{ kind: "skill", name: "research" }],
+          });
+        }).pipe(
+          Effect.provide(
+            Bots.layer.pipe(
+              Layer.provideMerge(
+                Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-uses-" })),
+              ),
+              Layer.provide(Layer.succeed(HostProcess.HomeDirectory, home)),
+              Layer.provide(Layer.succeed(HostProcess.Environment, {})),
+            ),
+          ),
+        );
+      }).pipe(Effect.scoped),
+  );
 });

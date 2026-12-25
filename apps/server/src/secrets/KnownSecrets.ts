@@ -66,6 +66,9 @@ export const maskedAbout = <About extends AutomationEventAbout>(mask: Mask, abou
   ...about,
   ...(about.name === undefined ? {} : { name: mask.text(about.name) }),
   ...(about.item === undefined ? {} : { item: maskedItem(mask, about.item) }),
+  ...(about.busiest === undefined
+    ? {}
+    : { busiest: about.busiest.map((each) => ({ ...each, name: mask.text(each.name) })) }),
 });
 
 /** Shorter, a value is as likely a word of the text as the secret. */

@@ -182,6 +182,13 @@ it.effect(
         const on = yield* mask;
         const value: Schema.Json = { a: ["x hook-token-123456"], "whsec-abcdef123": 3 };
         assert.deepStrictEqual(on.json(value), { a: [`x ${WITHHELD}`], [WITHHELD]: 3 });
+        assert.deepStrictEqual(
+          KnownSecrets.maskedAbout(on, {
+            code: "tooManyStartsHere",
+            busiest: [{ name: "Sort hook-token-123456", count: 3 }],
+          }).busiest,
+          [{ name: `Sort ${WITHHELD}`, count: 3 }],
+        );
       }),
     ),
 );

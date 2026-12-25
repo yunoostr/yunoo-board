@@ -2458,7 +2458,7 @@ it("follows the pause its server made while it is open", async () => {
   await userEvent.click(screen.getByRole("region").getByRole("button").first());
   await expect.element(screen.getByRole("button", { name: "Paused" })).toBeVisible();
   await expect
-    .element(screen.getByText("It started too often and was paused. 1 start is waiting."))
+    .element(screen.getByText("Too many starts in an hour: it was paused. 1 start is waiting."))
     .toBeVisible();
 });
 
@@ -2466,12 +2466,12 @@ it.each([
   [
     "reads the rest later",
     onIssue([]),
-    "It started too often and was paused. 200 starts are waiting, which is the most it keeps. The rest will be read once there is room.",
+    "Too many starts in an hour: it was paused. 200 starts are waiting, which is the most it keeps. The rest will be read once there is room.",
   ],
   [
     "refuses the calls after",
     { ...onIssue([]), trigger: { type: "webhook" } },
-    "It started too often and was paused. 200 starts are waiting.",
+    "Too many starts in an hour: it was paused. 200 starts are waiting.",
   ],
 ] as const)("paused with as many starts as it keeps, %s", async (_, graph, said) => {
   freshServer();
@@ -2506,7 +2506,7 @@ it.each(["start", "drop"] as const)(
     server.list = { automations: [{ ...summary, heldStarts: 3 }] };
     await using screen = await render(editor());
     await expect
-      .element(screen.getByText("It started too often and was paused. 3 starts are waiting."))
+      .element(screen.getByText("Too many starts in an hour: it was paused. 3 starts are waiting."))
       .toBeVisible();
     await userEvent.click(
       screen.getByRole("button", {

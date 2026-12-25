@@ -1357,6 +1357,10 @@ export const AutomationEventAbout = Schema.Struct({
    */
   field: Schema.optionalKey(Schema.String),
   name: Schema.optionalKey(Schema.String),
+  /** The automations that started most in that hour, the most active first. */
+  busiest: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: Schema.String, count: NonNegativeInt })),
+  ),
 });
 export type AutomationEventAbout = typeof AutomationEventAbout.Type;
 

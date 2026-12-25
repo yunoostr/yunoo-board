@@ -9738,24 +9738,28 @@
   ],
   "9bc89d1a217c6cc5": "Por enquanto ela não vê o que observa: o serviço pede para esperar.",
   "f6570b3057a490f7": "Por enquanto ela não vê o que observa: o serviço não responde.",
-  "c5860f9e30b63668": [
-    "Ela iniciou vezes demais e foi pausada. ",
-    ["count"],
-    " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
-  ],
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
-        "one": ["Ela iniciou vezes demais e foi pausada. ", ["count"], " início está em espera."],
+        "one": [
+          "Inícios demais em uma hora: ela foi pausada. ",
+          ["count"],
+          " início está em espera."
+        ],
         "other": [
-          "Ela iniciou vezes demais e foi pausada. ",
+          "Inícios demais em uma hora: ela foi pausada. ",
           ["count"],
           " inícios estão em espera."
         ]
       }
     ]
+  ],
+  "b9f033b9ebe47354": [
+    "Inícios demais em uma hora: ela foi pausada. ",
+    ["count"],
+    " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
   ],
   "2f826dc9c0e3b153": "Está ativa, mas a última execução parou: uma etapa falhou.",
   "be44a94543902b37": ["Está ativa, mas a última execução parou: a etapa “", ["step"], "” falhou."],
@@ -10289,9 +10293,15 @@
   "26bdf82b119a691c": ["ignorado, não está mais atribuído a ", ["person"]],
   "207d3770a3e6e292": "não iniciada, foi pausada antes",
   "4189ee4e1669e5b6": "não foi possível parar uma execução em espera, ela ainda pode começar",
-  "5fb54bb0fbd08277": ["pausada sozinha, foi iniciada ", ["count"], " vezes em uma hora"],
-  "206d5eeed0191662": [
-    "pausada sozinha, suas automações foram iniciadas ",
+  "d1662f802f09036b": ["pausada sozinha: foi iniciada ", ["count"], " vezes em uma hora"],
+  "c1522632c311caf5": [
+    "pausada sozinha: suas automações com um bot foram iniciadas ",
+    ["count"],
+    " vezes em uma hora. As mais ativas: ",
+    ["automations"]
+  ],
+  "f979daeed7c999f2": [
+    "pausada sozinha: suas automações com um bot foram iniciadas ",
     ["count"],
     " vezes em uma hora"
   ],

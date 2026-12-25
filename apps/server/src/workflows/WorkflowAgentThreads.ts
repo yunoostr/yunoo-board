@@ -1,9 +1,11 @@
 // Agent steps as threads: a step's turn is an ordinary thread turn that was asked for a result.
 import {
+  type BotDetails,
   BotId,
   CommandId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2AppThread,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
@@ -75,10 +77,95 @@ const refusalOf = (cause: unknown): string | undefined =>
 const decodeJson = Schema.decodeUnknownOption(Schema.Json);
 // A skill's file, which reading opens the skill.
 const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md$/;
-// A command that only reads one file, as Codex reads a skill: its options, then the file. An
-// option that edits in place (`sed -i`) is not reading.
-const READ_COMMAND =
-  /^\s*(?:cat|head|tail|less|more|bat|nl|sed)(?:\s+(?:-(?!i)\S+|\d+|'[^']*'|"[^"]*"))*\s+(['"]?)([^\s'"]+)\1\s*$/;
+const READERS = ["cat", "head", "tail", "less", "more", "bat", "nl", "sed"];
+const EDITS_IN_PLACE = /^-(?:-in-place|[nErsuz]*i)/;
+// What a script is made of: what separates or redirects its commands, then its words. A backslash
+// before a letter is kept, as in a Windows path. A comment is none of them.
+const SHELL_TOKEN =
+  /#[^\n]*|(&>>?|&&|\|\||[;|&\n]|\d*[<>]+&?)|((?:"(?:\\.|[^"\\])*"|'[^']*'|\\[\s"'\\]|[^\s"';|&<>])+)/g;
+const SHELL_QUOTED = /"((?:\\.|[^"\\])*)"|'([^']*)'|\\([\s"'\\])/g;
+// From a root, a home or a variable: not from the folder the command runs in.
+const ROOTED = /^(?:[\\/~$]|[A-Za-z]:)/;
+
+/**
+ * `path` seen from `folder`, without its `.` and `..`, its home, drive and separators written one
+ * way on any system.
+ */
+const located = (folder: string, path: string) => {
+  const parts: Array<string> = [];
+  const whole = (ROOTED.test(path) ? path : `${folder}/${path}`)
+    .replace(/^\/?\$(?:HOME\b|\{HOME\})/, "~")
+    .replace(/^\/?([A-Za-z]):?(?=[\\/])/, (_drive, letter: string) => `/${letter.toLowerCase()}`);
+  for (const part of whole.split(/[\\/]/)) {
+    if (part === "..") parts.pop();
+    else if (part !== "" && part !== ".") parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+};
+
+/** The files `script`, run in `cwd`, shows: read by a command that only reads, to its output. */
+const filesShown = (script: string, cwd: string) => {
+  const commands: Array<{
+    words: Array<string>;
+    after: string;
+    piped: boolean;
+    toFile: boolean;
+  }> = [{ words: [], after: "", piped: false, toFile: false }];
+  let skipsTarget = false;
+  for (const [, operator, word] of script.matchAll(SHELL_TOKEN)) {
+    const command = commands.at(-1)!;
+    if (word !== undefined) {
+      if (!skipsTarget) {
+        command.words.push(
+          word.replaceAll(
+            SHELL_QUOTED,
+            (_whole, double?: string, single?: string, escaped?: string) =>
+              double?.replaceAll(/\\(["\\$`])/g, "$1") ?? single ?? escaped ?? "",
+          ),
+        );
+      }
+      skipsTarget = false;
+      continue;
+    }
+    if (operator === undefined) continue;
+    // What follows is a text given to the command, not commands.
+    if (operator.includes("<<")) break;
+    if (operator.includes(">")) {
+      skipsTarget = true;
+      if (!operator.startsWith("2")) command.toFile = true;
+    } else if (!operator.includes("<")) {
+      command.piped = operator === "|";
+      commands.push({ words: [], after: operator, piped: false, toFile: false });
+    }
+  }
+  const reads = commands.map(({ words }) => {
+    const name = words[0]?.split("/").at(-1) ?? "";
+    return (
+      READERS.includes(name) && !(name === "sed" && words.some((word) => EDITS_IN_PLACE.test(word)))
+    );
+  });
+  const shows: Array<boolean> = [];
+  for (let at = commands.length - 1; at >= 0; at -= 1) {
+    const { piped, toFile } = commands[at]!;
+    shows[at] = reads[at] === true && !toFile && (!piped || shows[at + 1] === true);
+  }
+  const files: Array<string> = [];
+  let folder = cwd;
+  // How what came before ended, when its own name says so: `false && cat …` reads nothing.
+  let ended: "true" | "false" | undefined;
+  let skipped = false;
+  for (const [at, { words, after }] of commands.entries()) {
+    if (after !== "|") {
+      skipped = (after === "&&" && ended === "false") || (after === "||" && ended === "true");
+    }
+    if (skipped) continue;
+    ended = words[0] === "true" || words[0] === "false" ? words[0] : undefined;
+    if (words[0] === "cd" && words[1] !== undefined) folder = located(folder, words[1]);
+    if (shows[at] === true) files.push(...words.slice(1).map((word) => located(folder, word)));
+  }
+  return files;
+};
+
 /** The skill Claude's Skill tool was called with. */
 const skillNamed = (input: Schema.Json | undefined) => {
   if (typeof input !== "object" || input === null) return undefined;
@@ -93,29 +180,57 @@ export type ToolUse =
   | { readonly tool: string | null; readonly input: Schema.Json | undefined }
   | { readonly command: string };
 
+/** Where a thread works, and which skills it was given there. */
+export interface SkillPlaces {
+  /** The folder its commands run in. */
+  readonly cwd: string;
+  /**
+   * The files of the version it was given of each skill, by name. Left out where nothing chose
+   * one: any version of the name is then the bot's.
+   */
+  readonly given: ReadonlyMap<string, ReadonlyArray<string>> | undefined;
+}
+
 /**
  * The bot's skills a thread really opened, and how often: by the Skill tool, or by reading the
- * skill's file. A path only named in a command or a message opens nothing.
+ * skill's file. A path only named in a command or a message opens nothing, and neither does a
+ * version of the skill the thread was not given.
  */
-export const skillsUsed = (uses: ReadonlyArray<ToolUse>, mine: ReadonlyArray<string>) => {
+export const skillsUsed = (
+  uses: ReadonlyArray<ToolUse>,
+  mine: ReadonlyArray<string>,
+  { cwd, given }: SkillPlaces,
+) => {
   const counted = new Map<string, number>();
-  for (const use of uses) {
-    const path =
-      "command" in use
-        ? READ_COMMAND.exec(shellScript(use.command))?.[2]
-        : use.tool === "Read" &&
-            typeof use.input === "object" &&
-            use.input !== null &&
-            !Array.isArray(use.input)
-          ? Object.entries(use.input).find(([key]) => key === "file_path")?.[1]
-          : undefined;
-    const name =
-      "tool" in use && use.tool === "Skill"
-        ? skillNamed(use.input)
-        : typeof path === "string"
-          ? SKILL_FILE_PATH.exec(path)?.[1]
-          : undefined;
+  const count = (name: string | undefined) => {
     if (name !== undefined && mine.includes(name)) counted.set(name, (counted.get(name) ?? 0) + 1);
+  };
+  const skillOf = new Map(
+    [...(given ?? [])].flatMap(([name, files]) =>
+      files.map((file) => [located("", file), name] as const),
+    ),
+  );
+  // A path held in a variable cannot be compared: its name says which skill it is.
+  const opened = (file: string) =>
+    count(
+      given === undefined || file.includes("$")
+        ? SKILL_FILE_PATH.exec(file)?.[1]
+        : skillOf.get(file),
+    );
+  for (const use of uses) {
+    if ("command" in use) {
+      filesShown(shellScript(use.command), cwd).forEach(opened);
+    } else if (use.tool === "Skill") {
+      count(skillNamed(use.input));
+    } else if (
+      use.tool === "Read" &&
+      typeof use.input === "object" &&
+      use.input !== null &&
+      !Array.isArray(use.input)
+    ) {
+      const path = Object.entries(use.input).find(([key]) => key === "file_path")?.[1];
+      if (typeof path === "string") opened(located(cwd, path));
+    }
   }
   return counted;
 };
@@ -127,7 +242,8 @@ const failed = (reason: string) => (cause: unknown) =>
 
 /**
  * How long a thread waited for a person since `since`, two requests open together counting once,
- * and since when it has waited without a break, while it still does.
+ * and, while it still waits, since when nobody has answered: its last answer, or its latest
+ * question when that came after.
  */
 export const waitedFor = (
   requests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
@@ -135,8 +251,8 @@ export const waitedFor = (
   now: number,
 ) => {
   // Approvals, questions and sign-ins wait for a person; a tool call the app answers does not.
-  const spans = requests
-    .filter((request) => request.kind !== "dynamic_tool_call")
+  const asked = requests.filter((request) => request.kind !== "dynamic_tool_call");
+  const spans = asked
     .map((request) => {
       const opened = Math.max(DateTime.toEpochMillis(request.createdAt), since);
       const closed =
@@ -145,23 +261,30 @@ export const waitedFor = (
           : request.resolvedAt === null
             ? opened
             : DateTime.toEpochMillis(request.resolvedAt);
-      return { opened, closed: Math.max(opened, closed), open: request.status === "pending" };
+      return { opened, closed: Math.max(opened, closed) };
     })
     .toSorted((left, right) => left.opened - right.opened);
   // Two asked at once count once: the time is that of their spans joined.
   let waitedMs = 0;
-  let current: { opened: number; closed: number; open: boolean } | undefined;
+  let current: { opened: number; closed: number } | undefined;
   for (const span of spans) {
     if (current !== undefined && span.opened <= current.closed) {
       current.closed = Math.max(current.closed, span.closed);
-      current.open ||= span.open;
       continue;
     }
     if (current !== undefined) waitedMs += current.closed - current.opened;
     current = { ...span };
   }
   if (current !== undefined) waitedMs += current.closed - current.opened;
-  return { waitedMs, waitingSince: current?.open === true ? current.opened : null };
+  const waits = asked.some((request) => request.status === "pending");
+  const heard = asked.flatMap((request) =>
+    request.status === "pending"
+      ? [DateTime.toEpochMillis(request.createdAt)]
+      : request.status === "resolved" && request.resolvedAt !== null
+        ? [DateTime.toEpochMillis(request.resolvedAt)]
+        : [],
+  );
+  return { waitedMs, waitingSince: waits ? Math.max(since, ...heard) : null };
 };
 
 /**
@@ -173,6 +296,40 @@ export const makeUsesOf = Effect.gen(function* () {
   const bots = yield* Effect.serviceOption(Bots.Bots);
   const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
   const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
+  const projects = yield* Effect.serviceOption(ProjectService.ProjectService);
+  const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+  const rootOf = (id: ProjectId) =>
+    Option.isNone(projects)
+      ? Effect.succeedNone
+      : projects.value.getById(id).pipe(
+          Effect.map(Option.map((project) => project.workspaceRoot)),
+          Effect.orElseSucceed(() => Option.none<string>()),
+        );
+  /** Where a thread of `bot` works, and the skills it was given there, as its turns were. */
+  const placesOf = Effect.fnUntraced(function* (
+    thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath" | "providerInstanceId">,
+    bot: BotDetails | undefined,
+  ) {
+    const cwd = thread.worktreePath ?? Option.getOrNull(yield* rootOf(thread.projectId));
+    const driver = Option.isNone(providers)
+      ? undefined
+      : (yield* providers.value.getProviders).find(
+          (provider) => provider.instanceId === thread.providerInstanceId,
+        )?.driver;
+    const agent = driver === "claudeAgent" ? "claude" : driver === "codex" ? "codex" : undefined;
+    const given =
+      Option.isNone(bots) || bot === undefined || bot.skills.length === 0 || agent === undefined
+        ? undefined
+        : yield* bots.value
+            .givenSkillFiles({
+              id: bot.id,
+              agent,
+              projectRoot: cwd,
+              projectRoots: (yield* Effect.forEach(bot.projects, rootOf)).flatMap(Option.toArray),
+            })
+            .pipe(Effect.orElseSucceed(() => undefined));
+    return { cwd: cwd ?? "", given };
+  });
   return Effect.fn("WorkflowAgentThreads.uses")(function* (threadId: ThreadId, botName: string) {
     const records = yield* threads
       .getThreadRecords(threadId, ["turnItems"], {
@@ -198,6 +355,7 @@ export const makeUsesOf = Effect.gen(function* () {
             : [],
       ),
       bot?.skills ?? [],
+      yield* placesOf(records.thread, bot),
     );
     // The apps it may use: its accounts, by the app they are on.
     const mine =

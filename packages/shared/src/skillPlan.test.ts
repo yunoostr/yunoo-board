@@ -1,7 +1,7 @@
 import { BotId, type SkillLibraryEntry, type SkillVersion } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { planBotSkills } from "./skillPlan.ts";
+import { givenSkillFiles, planBotSkills } from "./skillPlan.ts";
 
 const hugo = BotId.make("hugo");
 const project = "/work/shop";
@@ -128,6 +128,44 @@ describe("planBotSkills", () => {
       library,
     });
     expect(codex.prompt).toEqual([{ name: "plan", path: "/home/me/.claude/skills/plan/SKILL.md" }]);
+  });
+
+  it("lists every path of the version it gives, and none of the others'", () => {
+    const linked = (path: string, origin: string, realPath: string) => ({
+      ...version(path, origin),
+      realPath,
+    });
+    const library = [
+      entry("review", [
+        version("/bots/hugo/skills/review/SKILL.md", "bot", hugo),
+        version("/bots/ada/skills/review/SKILL.md", "bot", BotId.make("ada")),
+        linked("/home/me/.claude/skills/review/SKILL.md", "claude", "/store/review/SKILL.md"),
+        linked("/work/shop/.claude/skills/review/SKILL.md", "project", "/store/review/SKILL.md"),
+      ]),
+      entry("solo", [version("/home/me/.agents/skills/solo/SKILL.md", "agents")]),
+      entry("gone", []),
+      entry("not-on", [version("/home/me/.claude/skills/not-on/SKILL.md", "claude")]),
+    ];
+    const given = (projectRoot: string | null) =>
+      Object.fromEntries(
+        givenSkillFiles({
+          agent: "claude",
+          botId: hugo,
+          botSkills: ["review", "solo", "gone"],
+          projectRoot,
+          library,
+        }),
+      );
+    const solo = ["/home/me/.agents/skills/solo/SKILL.md"];
+    expect(given(null)).toEqual({ review: ["/bots/hugo/skills/review/SKILL.md"], solo });
+    expect(given(project)).toEqual({
+      review: [
+        "/home/me/.claude/skills/review/SKILL.md",
+        "/work/shop/.claude/skills/review/SKILL.md",
+        "/store/review/SKILL.md",
+      ],
+      solo,
+    });
   });
 
   it("gives a trial the draft over every version of its name", () => {

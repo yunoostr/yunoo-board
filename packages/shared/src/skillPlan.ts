@@ -97,6 +97,55 @@ function nativeVersions(
       );
 }
 
+/** The versions of a name a bot may get, and the one it gets; nothing for a skill it has not. */
+function versionsForBot(
+  entry: SkillLibraryEntry,
+  input: {
+    readonly agent: BotAgent;
+    readonly botId: BotId;
+    readonly botSkills: ReadonlyArray<string>;
+    readonly projectRoot: string | null;
+  },
+) {
+  const own = entry.versions.some((version) => version.botId === input.botId);
+  if (!own && !input.botSkills.includes(entry.name)) return undefined;
+  // Another bot's own version never reaches this one.
+  const versions = entry.versions.filter(
+    (version) => version.botId === undefined || version.botId === input.botId,
+  );
+  // One file found at several paths is one version: the path placed highest for this thread
+  // stands for it.
+  const files = new Map<string, Array<SkillVersion>>();
+  for (const version of versions) {
+    files.set(realOf(version), [...(files.get(realOf(version)) ?? []), version]);
+  }
+  const candidates = [...files.values()].map(
+    (found) => pickSkillVersion(found, input) ?? found[0]!,
+  );
+  const winner = candidates.length === 1 ? candidates[0] : pickSkillVersion(candidates, input);
+  return winner === undefined
+    ? undefined
+    : { own, versions, winner, alone: candidates.length === 1 };
+}
+
+/** For each skill a bot has, every path its version for this thread is found at. */
+export const givenSkillFiles = (
+  input: Parameters<typeof versionsForBot>[1] & {
+    readonly library: ReadonlyArray<SkillLibraryEntry>;
+  },
+): ReadonlyMap<string, ReadonlyArray<string>> =>
+  new Map(
+    input.library.flatMap((entry) => {
+      const found = versionsForBot(entry, input);
+      if (found === undefined) return [];
+      const file = realOf(found.winner);
+      const paths = found.versions
+        .filter((version) => realOf(version) === file)
+        .map((version) => version.path);
+      return [[entry.name, [...new Set([...paths, file])]] as const];
+    }),
+  );
+
 /**
  * For each skill a bot has, the version it gets and what that takes: nothing when its agent would
  * load that version anyway, or a name or paths turned off and the winner's path in the prompt.
@@ -127,38 +176,23 @@ export function planBotSkills(input: {
   }
   for (const entry of input.library) {
     if (entry.name === draft?.name) continue;
-    const own = entry.versions.some((version) => version.botId === input.botId);
-    if (!own && !input.botSkills.includes(entry.name)) continue;
-    // Another bot's own version never reaches this one.
-    const versions = entry.versions.filter(
-      (version) => version.botId === undefined || version.botId === input.botId,
-    );
-    // One file found at several paths is one version: the path placed highest for this thread
-    // stands for it.
-    const files = new Map<string, Array<SkillVersion>>();
-    for (const version of versions) {
-      files.set(realOf(version), [...(files.get(realOf(version)) ?? []), version]);
-    }
-    const candidates = [...files.values()].map(
-      (found) => pickSkillVersion(found, input) ?? found[0]!,
-    );
-    if (candidates.length === 1) {
+    const found = versionsForBot(entry, input);
+    if (found === undefined) continue;
+    const { own, versions, winner } = found;
+    if (found.alone) {
       // One version: as before the rule. Claude Code is told about a shared skill it cannot find
       // on its own; Codex finds its own.
-      const only = candidates[0]!;
-      const folder = only.path.split(SEP).at(-4);
+      const folder = winner.path.split(SEP).at(-4);
       if (
         input.agent === "claude" &&
-        only.botId === undefined &&
-        (["agents", "codex", "omp"].includes(only.origin) ||
-          (only.origin === "project" && folder !== ".claude"))
+        winner.botId === undefined &&
+        (["agents", "codex", "omp"].includes(winner.origin) ||
+          (winner.origin === "project" && folder !== ".claude"))
       ) {
-        prompt.push({ name: entry.name, path: only.path });
+        prompt.push({ name: entry.name, path: winner.path });
       }
       continue;
     }
-    const winner = pickSkillVersion(candidates, input);
-    if (winner === undefined) continue;
     // The winner's file, wherever the agent finds it, is never turned off.
     const isWinner = (version: SkillVersion) => realOf(version) === realOf(winner);
     const native = nativeVersions(versions, input.agent, input.projectRoot);

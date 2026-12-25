@@ -120,9 +120,9 @@ export class WorkflowAgents extends Context.Service<
     ) => Effect.Effect<OrchestratorMcpBotUsage, WorkflowAgentError>;
     /**
      * How long the thread has waited for a person since `since` (epoch milliseconds), for an
-     * approval or an answer, two asked together counting once; and since when it has waited
-     * without a break, while it still does. `away` names the thread's machine when it is off and
-     * the thread is a bot's: its step waits for the machine.
+     * approval or an answer, two asked together counting once; and, while it still waits, since
+     * when nobody has answered: its last answer or its latest question. `away` names the thread's
+     * machine when it is off and the thread is a bot's: its step waits for the machine.
      */
     readonly asked: (
       thread: {

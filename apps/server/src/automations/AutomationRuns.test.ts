@@ -603,7 +603,11 @@ describe("AutomationRuns", () => {
           bot: "bot-1",
           brief: [{ text: "Go" }],
         } as const;
-        const busy = yield* live("Ping", { type: "manual" }, works);
+        const others: Array<AutomationId> = [];
+        for (const name of ["Rare", "Watch", "Sort", "Remind"]) {
+          others.push(yield* live(name, { type: "manual" }, works));
+        }
+        const [rare, watch, sort, remind] = others;
         const quiet = yield* live("Pong", daily, works);
         // It writes in an app and has no bot: the bots' own limit is not its own.
         const writer = yield* live("Note", daily, {
@@ -616,16 +620,24 @@ describe("AutomationRuns", () => {
           body: [{ text: "Hi" }],
         });
         yield* runs.sweep;
-        // Sixty starts of another automation with a bot step, none of this one.
+        // Sixty starts of other automations with a bot step, none of this one, and nineteen of the
+        // one that writes.
+        const startedBy = [
+          ...Array.from({ length: 1 }, () => rare!),
+          ...Array.from({ length: 11 }, () => watch!),
+          ...Array.from({ length: 30 }, () => sort!),
+          ...Array.from({ length: 18 }, () => remind!),
+          ...Array.from({ length: 19 }, () => writer),
+        ].map((id, index) => ({ id, key: `ping-${index}` }));
         yield* Effect.forEach(
-          Array.from({ length: 60 }, (_, index) => `ping-${index}`),
-          (key) =>
+          startedBy,
+          ({ id, key }) =>
             sql`
             INSERT INTO workflow_runs (
               run_id, workflow, version, engine_tag, idempotency_key, title, status,
               started_at, updated_at, ended_at
             ) VALUES (
-              ${key}, ${Automations.workflowName(busy)}, 1, 'tag', ${key}, 'ping', 'succeeded',
+              ${key}, ${Automations.workflowName(id)}, 1, 'tag', ${key}, 'ping', 'succeeded',
               '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z', '2026-12-23T07:30:00.000Z'
             )
           `,
@@ -644,6 +656,19 @@ describe("AutomationRuns", () => {
             [true, 0],
           ],
         );
+        const paused = (yield* runs.events({ id: quiet })).events.find(
+          ({ kind }) => kind === "cancelled",
+        );
+        // Only those with a bot are counted: the one that writes is not among them.
+        assert.deepStrictEqual(paused?.about, {
+          code: "tooManyStartsHere",
+          count: 60,
+          busiest: [
+            { name: "Sort", count: 30 },
+            { name: "Remind", count: 18 },
+            { name: "Watch", count: 11 },
+          ],
+        });
       }).pipe(Effect.provide(layer));
     }),
   );

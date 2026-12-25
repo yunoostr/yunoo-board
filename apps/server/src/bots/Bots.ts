@@ -79,7 +79,12 @@ import * as ServerConfig from "../config.ts";
 import { parseBase64DataUrl } from "../imageMime.ts";
 import { discoverClaudeSkills } from "../provider/Drivers/ClaudeSkills.ts";
 import { readSkillFrontmatter, skillCategory, skillMarkdown } from "./botSkills.ts";
-import { type BotAgent, planBotSkills, type SkillPlan } from "@yunoo/shared/skillPlan";
+import {
+  type BotAgent,
+  givenSkillFiles,
+  planBotSkills,
+  type SkillPlan,
+} from "@yunoo/shared/skillPlan";
 import {
   composeSkillMarkdown,
   editSkillMarkdown,
@@ -574,6 +579,19 @@ export class Bots extends Context.Service<
       /** The thread asking: a draft's trial gets the draft over every version of its name. */
       readonly threadId?: ThreadId;
     }) => Effect.Effect<SkillPlan, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /**
+     * The files of the versions `skillPlan` gives, by skill: each path one can be opened at, links
+     * included, and from `~` for those of the home folder.
+     */
+    readonly givenSkillFiles: (input: {
+      readonly id: BotId;
+      readonly agent: BotAgent;
+      readonly projectRoot: string | null;
+      readonly projectRoots: ReadonlyArray<string>;
+    }) => Effect.Effect<
+      ReadonlyMap<string, ReadonlyArray<string>>,
+      BotNotFoundError | BotFileInvalidError | BotStorageError
+    >;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
     /** The whole list first, then each change. */
@@ -1738,14 +1756,13 @@ const make = Effect.gen(function* () {
   });
 
   const realOrSame = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => file));
-  const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")(function* ({
-    id,
-    agent,
-    projectRoot,
-    projectRoots,
-    threadId,
-  }) {
-    const bot = yield* readBot(id);
+  /** The bot's skills and the versions there are of each, for a thread working in `projectRoot`. */
+  const placedSkills = Effect.fn("Bots.placedSkills")(function* (
+    bot: Bot,
+    projectRoot: string | null,
+    projectRoots: ReadonlyArray<string>,
+    triedName?: string,
+  ) {
     // Folders compare as they really are: a thread or a project reached through a link is the
     // folder it leads to.
     const root = projectRoot === null ? null : yield* realOrSame(projectRoot);
@@ -1756,19 +1773,13 @@ const make = Effect.gen(function* () {
     });
     // Where a version is found, its folders resolved and the skill folder as found: a skill folder
     // linked elsewhere is still found where it is linked.
-    const tried =
-      threadId === undefined
-        ? undefined
-        : (yield* draftsOf(id)).find(
-            (draft) => draft.trial?.threadId === threadId && draft.name !== "",
-          );
     const located: Array<SkillLibraryEntry> = [];
     const found = new Map<string, string>();
     for (const entry of library) {
       const theirs =
         bot.skills.includes(entry.name) ||
-        entry.versions.some((version) => version.botId === id) ||
-        entry.name === tried?.name;
+        entry.versions.some((version) => version.botId === bot.id) ||
+        entry.name === triedName;
       if (!theirs) continue;
       const versions = yield* Effect.forEach(entry.versions, (version) =>
         Effect.map(realOrSame(path.dirname(path.dirname(version.path))), (skills) => {
@@ -1779,6 +1790,29 @@ const make = Effect.gen(function* () {
       );
       located.push({ ...entry, versions });
     }
+    // Paths go out as they were found.
+    return { root, roots, located, asFound: (file: string) => found.get(file) ?? file };
+  });
+  const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")(function* ({
+    id,
+    agent,
+    projectRoot,
+    projectRoots,
+    threadId,
+  }) {
+    const bot = yield* readBot(id);
+    const tried =
+      threadId === undefined
+        ? undefined
+        : (yield* draftsOf(id)).find(
+            (draft) => draft.trial?.threadId === threadId && draft.name !== "",
+          );
+    const { root, located, asFound } = yield* placedSkills(
+      bot,
+      projectRoot,
+      projectRoots,
+      tried?.name,
+    );
     const planned = planBotSkills({
       agent,
       botId: id,
@@ -1787,14 +1821,46 @@ const make = Effect.gen(function* () {
       library: located,
       ...(tried === undefined ? {} : { draft: { name: tried.name, path: draftSkillFile(tried) } }),
     });
-    // Paths go out as they were found.
-    const asFound = (file: string) => found.get(file) ?? file;
     return {
       ...planned,
       prompt: planned.prompt.map((skill) => ({ ...skill, path: asFound(skill.path) })),
       offPaths: planned.offPaths.map(asFound).toSorted(),
     };
   });
+
+  const givenFiles: Bots["Service"]["givenSkillFiles"] = Effect.fn("Bots.givenSkillFiles")(
+    function* ({ id, agent, projectRoot, projectRoots }) {
+      const bot = yield* readBot(id);
+      const { root, roots, located, asFound } = yield* placedSkills(bot, projectRoot, projectRoots);
+      const given = givenSkillFiles({
+        agent,
+        botId: id,
+        botSkills: bot.skills,
+        projectRoot: root,
+        library: located,
+      });
+      // Each folder as it really is, and the name a thread may know it by.
+      const names: ReadonlyArray<readonly [string, string]> = [
+        ...(root === null || projectRoot === null ? [] : [[root, projectRoot] as const]),
+        ...projectRoots.map((named, index) => [roots[index]!, named] as const),
+        [home, "~"],
+        [yield* realOrSame(home), "~"],
+      ];
+      const named = (file: string) =>
+        names.flatMap(([folder, name]) => {
+          const inside = path.relative(folder, file);
+          return inside.startsWith("..") || path.isAbsolute(inside)
+            ? []
+            : [path.join(name, inside)];
+        });
+      return new Map(
+        [...given].map(([name, files]) => {
+          const found = files.flatMap((file) => [file, asFound(file)]);
+          return [name, [...new Set([...found, ...found.flatMap(named)])]] as const;
+        }),
+      );
+    },
+  );
 
   // A bot's skill drafts: `skill-drafts/<id>/` holds the files, `skill-drafts/<id>.json` the rest.
   const draftsDir = (botId: BotId) => path.join(botDir(botId), DRAFTS_DIR);
@@ -2595,6 +2661,7 @@ const make = Effect.gen(function* () {
     listSkills,
     skillLibrary,
     skillPlan,
+    givenSkillFiles: givenFiles,
     readSkill,
     shareSkill,
     readSkillFiles,
