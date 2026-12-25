@@ -54,6 +54,7 @@ import {
   answerStamped,
   choiceMeant,
   END_STEP,
+  type DoubtAnswer,
   type EngineWorkflow,
   engineTag,
   engineWorkflow,
@@ -843,7 +844,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   const resumeRun = Effect.fn("WorkflowEngine.resumeRun")(function* (
     runId: string,
     pause?: WorkflowStore.RunRow,
-    isStepDone = false,
+    answer: DoubtAnswer | null = null,
   ) {
     const row = yield* requireRun(runId);
     const engine = byTag.get(row.engine_tag);
@@ -866,9 +867,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         if (!unpaused && pause !== undefined) return false;
         unpausedHere = unpaused;
         if (unpaused) {
-          yield* (
-            definitionByTag.get(row.engine_tag)?.onResume?.(runId, { isStepDone }) ?? Effect.void
-          );
+          yield* definitionByTag.get(row.engine_tag)?.onResume?.(runId, { answer }) ?? Effect.void;
         }
       }
       // The places its pause gave up come back first, in its old turn.
@@ -918,14 +917,15 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           ofRun: true,
         });
       }
-      const failure =
-        isStepDone || at?.isDoubtShown === false ? yield* failureOf(runId) : undefined;
+      const failure = row.status === "paused" ? yield* failureOf(runId) : undefined;
       if (isStepDone && !(failure?.unsure === true && failure.skippable === true)) return false;
       const isInDoubt = failure?.unsure === true && failure.checkable !== true;
-      if (at?.isDoubtShown === false && !isStepDone && row.status === "paused" && isInDoubt) {
+      if (at?.isDoubtShown === false && !isStepDone && isInDoubt) {
         return yield* new WorkflowDoubtError({ pausedAt: row.updated_at });
       }
-      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, isStepDone);
+      // Only a pause that asks takes an answer: one given to an earlier pause is not turned over.
+      const answer = isStepDone ? "done" : isInDoubt ? "allowed" : null;
+      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, answer);
     },
   );
 

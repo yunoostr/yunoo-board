@@ -28,6 +28,7 @@ import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 import { AUTOMATION_PREFIX, triggerIn, watchedOf } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
+import type { DoubtAnswer } from "../workflows/workflow.ts";
 
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
 export type InboxEntry =
@@ -134,10 +135,10 @@ export interface Sending {
   /** The account that writes, as the service names it; null when it does not say. */
   readonly writer: string | null;
   /**
-   * `asked` while the owner is to look whether it went through. Then `allowed` once they resumed
-   * the run, and the step may write again, or `done` once they said it is there.
+   * `asked` while the owner is to look whether it went through. Then their last answer: `allowed`
+   * once they resumed the run, and the step may write again, or `done` once they said it is there.
    */
-  readonly look: "asked" | "allowed" | "done" | null;
+  readonly look: "asked" | DoubtAnswer | null;
 }
 
 /** Kept in a row of its own beside the intent's, under a name no step has. */
@@ -208,16 +209,16 @@ const PENDING_HIDES_AT_MOST_MS = 60 * 60_000;
 /** The newest items a list holds; older ones stay stored. */
 const LISTED = 200;
 
-/**
- * What automation runs tell the owner or wait on them for. Apart from the threads' inbox, whose
- * items each belong to a thread and whose wire format apps already installed cannot extend.
- */
 /** A change an automation made, or tried to: with no answer, someone else may have made it. */
 export interface ChangeTrace {
   readonly at: string;
   readonly isAnswered: boolean;
 }
 
+/**
+ * What automation runs tell the owner or wait on them for. Apart from the threads' inbox, whose
+ * items each belong to a thread and whose wire format apps already installed cannot extend.
+ */
 export class AutomationInbox extends Context.Service<
   AutomationInbox,
   {
@@ -244,10 +245,10 @@ export class AutomationInbox extends Context.Service<
       readonly failure: WorkflowStepFailure;
       readonly about?: AutomationTryItem;
     }) => Effect.Effect<void, AutomationStorageError>;
-    /** Puts away what `runFailed` told of a run: it goes on. */
+    /** Puts away what `runFailed` told of a run: it goes on, on what its owner answered, if asked. */
     readonly runGoesOn: (
       runId: string,
-      options: { readonly isStepDone: boolean },
+      options: { readonly answer: DoubtAnswer | null },
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Closes what a run that ended still had open, and forgets when it was to wake. */
     readonly closeRun: (runId: string) => Effect.Effect<void, AutomationStorageError>;
@@ -942,13 +943,16 @@ const make = Effect.gen(function* () {
       },
       Effect.mapError(failed("write")),
     ),
-    runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(function* (runId, { isStepDone }) {
+    runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(function* (runId, { answer }) {
       yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
-      // A run whose owner is to look is only resumed by a person: they looked.
-      yield* sql`
-        UPDATE automation_intents SET body = json_set(body, '$.look', ${isStepDone ? "done" : "allowed"})
-        WHERE run_id = ${runId} AND kind = ${SENDING} AND json_extract(body, '$.look') = 'asked'
-      `.pipe(Effect.mapError(failed("write")));
+      if (answer !== null) {
+        // The last answer counts: a server that stopped at the one before may not have used it.
+        yield* sql`
+          UPDATE automation_intents SET body = json_set(body, '$.look', ${answer})
+          WHERE run_id = ${runId} AND kind = ${SENDING}
+            AND json_extract(body, '$.look') IS NOT NULL
+        `.pipe(Effect.mapError(failed("write")));
+      }
       yield* tell;
     }),
     closeRun: Effect.fn("AutomationInbox.closeRun")(function* (runId) {

@@ -1070,6 +1070,90 @@ it.effect.each([{ first: "done" }, { first: "again" }])(
   },
 );
 
+/** A server stopped as its owner answered: the run is paused again as it was, `answer` noted. */
+const stoppedAtAnswer = Effect.fnUntraced(function* (runId: string, answer: "allowed" | "done") {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`
+    UPDATE automation_intents SET body = json_set(body, '$.look', ${answer})
+    WHERE run_id = ${runId} AND kind = 'sending'
+  `;
+});
+
+it.effect.each([
+  { left: "allowed", chosen: "done" },
+  { left: "done", chosen: "allowed" },
+] as const)(
+  "the last answer counts: $chosen, though a server stopped at $left",
+  ({ left, chosen }) => {
+    const tracker = tracked();
+    tracker.cut.afterNextWrite = true;
+    return withAutomation(
+      commenting(),
+      readingAs(tracker, nameless),
+      Effect.fnUntraced(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const runId = yield* openedIssue(tracker, "La page est vide");
+        const { updatedAt: pausedAt } = yield* paused(runId, 1);
+        yield* stoppedAtAnswer(runId, left);
+        const isStepDone = chosen === "done";
+        assert.isTrue(yield* workflows.resume(runId, { pausedAt, isStepDone }));
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        assert.lengthOf(commentsOf(tracker), isStepDone ? 1 : 2);
+        const { steps } = yield* workflows.get(runId);
+        assert.deepStrictEqual(steps.find((each) => each.name === "ask")?.result, {
+          commented: true,
+          ...(isStepDone ? { isSaidDone: true } : {}),
+        });
+      }),
+    );
+  },
+);
+
+it.effect("a run that goes on by itself keeps the answer its owner gave", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    commenting(),
+    readingAs(tracker, nameless),
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* paused(runId, 1);
+      yield* stoppedAtAnswer(runId, "done");
+      yield* sql`UPDATE workflow_runs SET held = 0 WHERE run_id = ${runId}`;
+      yield* hoursLater;
+      assert.strictEqual((yield* workflows.get(runId)).run.status, "completed");
+      assert.lengthOf(commentsOf(tracker), 1);
+    }),
+  );
+});
+
+it.effect("an answer stands for its own doubt: the next one asks again", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  return withAutomation(
+    commenting(),
+    readingAs(tracker, nameless),
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const { updatedAt: first } = yield* paused(runId, 1);
+      tracker.cut.afterNextWrite = true;
+      yield* workflows.resume(runId, { pausedAt: first });
+      const { resumesAt, updatedAt: second } = yield* paused(runId, 2);
+      assert.isNull(resumesAt);
+      assert.deepInclude(yield* failureOf(runId), { unsure: true, skippable: true });
+      yield* hoursLater;
+      assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+      assert.lengthOf(commentsOf(tracker), 2);
+      yield* workflows.resume(runId, { pausedAt: second, isStepDone: true });
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.lengthOf(commentsOf(tracker), 2);
+    }),
+  );
+});
+
 it.effect("only a doubt no look can settle, on a step nothing needs, is taken as done", () => {
   const tracker = tracked();
   tracker.cut.afterNextWrite = true;
