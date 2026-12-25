@@ -82,7 +82,7 @@ import {
   tryItems,
   writesOutside,
 } from "./automationTry.ts";
-import { filterMismatch, itemOf, type Mismatch } from "./automationWorkflow.ts";
+import { filterMismatch, itemOf, type Mismatch } from "./automationValues.ts";
 import { CAME_PER_HOUR, lastStartAt, nextBatch, STARTS_PER_HOUR } from "./heldPace.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Bots from "../bots/Bots.ts";
@@ -688,6 +688,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return results;
   });
 
+  /** Whether a start queued now would wait: a run paused on a failure lets the others go on. */
+  const isGoing = (id: AutomationId) =>
+    sql`
+      SELECT 1 FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(id)} AND ended_at IS NULL AND status != 'paused'
+      LIMIT 1
+    `.pipe(
+      Effect.map((rows) => rows.length > 0),
+      Effect.mapError(storageFailed),
+    );
+
   const unfinished = (id: AutomationId) =>
     sql`
       SELECT run_id AS "runId" FROM workflow_runs
@@ -1061,8 +1072,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const stored = yield* isStored(id, start.key);
     if (
       !stored &&
-      whileRunningOf(version.graph) !== "parallel" &&
-      (yield* unfinished(id)).length > 0
+      ((yield* turnedDown(id, version.graph)) !== null ||
+        (whileRunningOf(version.graph) === "queue" && (yield* isGoing(id))))
     ) {
       heldBack.add(id);
       return "waits" as const;

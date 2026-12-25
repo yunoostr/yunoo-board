@@ -3625,6 +3625,24 @@ describe("the starts a bot step's automation kept, once it is on again", () => {
     }),
   );
 
+  it.effect("go though a run is paused on a failure, as those queued would", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        yield* running(id, 1);
+        yield* sql`UPDATE workflow_runs SET status = 'paused' WHERE run_id = 'held-0'`;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 5);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        assert.deepStrictEqual(startedOn(harness.started), numbers(0, 5));
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
   it.effect("wait for the run going on, so a pause meanwhile cancels none of them", () =>
     Effect.gen(function* () {
       const harness = yield* setup({ recordRuns: "open" });

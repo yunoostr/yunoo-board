@@ -9508,7 +9508,6 @@
   "2323511ba43cafcb": "Iniciou a automação.",
   "e5b504242275bd00": "Não iniciou nada: a automação não está ativa.",
   "ba0f2bd88f74992e": "A automação está pausada: esta chamada espera com as outras.",
-  "60a93c53e1cc200a": "Esta chamada espera atrás das outras e inicia a automação na sua vez.",
   "72bbbb2641fe926d": "Não iniciou nada: ainda havia uma execução em andamento.",
   "a13f7aa726ce1088": "É a mesma chamada de antes: não iniciou mais nada.",
   "47d7f193b950c669": "Não iniciou nada: já há muitas esperando.",
@@ -9542,7 +9541,6 @@
   "bc135855c1b081f2": "Parar de esperar",
   "6f35ce6463235127": "Experimentar",
   "865db050db82d63b": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação está ativa, então a chamada também a inicia.",
-  "1f576e7db9754a13": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação ainda tem inícios em espera, então a chamada espera atrás deles.",
   "a68a54406d7d4ee6": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação está pausada, então a chamada espera com as outras.",
   "1d9ef16d355b9ebc": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui e não inicia nada.",
   "69499123eb9a57a7": "Esperar uma chamada",
@@ -9734,7 +9732,6 @@
   "3e857ea92e98e44e": "Esta automação não pode iniciar. Mude as etapas e publique-a para que volte a funcionar.",
   "10d111f3bca5e174": "Esta automação não pode iniciar. Publique-a de novo antes de ativá-la.",
   "a1ed4b487744fd78": "Esta automação não pode iniciar. Mude as etapas e publique-a antes de ativá-la.",
-  "31e7bed9f3102dd0": "Do que chegou nesse meio-tempo, só os inícios que já esperam ainda podem sair.",
   "261c99aa1521fb24": "O que chegou nesse meio-tempo não iniciará nada.",
   "c6bf9a1c54204423": "A conta dela não está conectada: ela não vê o que observa.",
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
@@ -9746,7 +9743,6 @@
   ],
   "9bc89d1a217c6cc5": "Por enquanto ela não vê o que observa: o serviço pede para esperar.",
   "f6570b3057a490f7": "Por enquanto ela não vê o que observa: o serviço não responde.",
-  "7ae05af8e6978cb6": "Ela está pausada.",
   "b9f033b9ebe47354": [
     "Inícios demais em uma hora: ela foi pausada. ",
     ["count"],
@@ -10166,35 +10162,6 @@
   "7de9b7fddf1d188a": "Nenhuma automação corresponde.",
   "969e6adce536dcf0": "Suas automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
-  "b72618e405ee806e": ["por volta das ", ["time"]],
-  "fd563acb52d107e0": ["amanhã por volta das ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " início está em espera."],
-        "other": [["count"], " inícios estão em espera."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " início em espera, término previsto ", ["when"]],
-        "other": [["count"], " inícios em espera, término previsto ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["Eles saem aos poucos, no máximo ", ["count"], " por hora."],
-  "18d96754a7ddf1f6": [
-    "Suas automações com um bot foram iniciadas ",
-    ["count"],
-    " vezes na última hora, o máximo permitido: esta espera abrir espaço."
-  ],
-  "c08e8bd8e6c0e58a": ["Término previsto ", ["when"], "."],
   "b8280dcc9dac7ca8": "Título",
   "a3d330ab723946ff": "Identificador",
   "83e7fe6401f0176f": "Link",
@@ -10348,24 +10315,6 @@
   "26bdf82b119a691c": ["ignorado, não está mais atribuído a ", ["person"]],
   "4189ee4e1669e5b6": "não foi possível parar uma execução em espera, ela ainda pode começar",
   "d1662f802f09036b": ["pausada sozinha: foi iniciada ", ["count"], " vezes em uma hora"],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "pausada sozinha: mais ",
-          ["count"],
-          " início chegou enquanto ela recuperava o atraso"
-        ],
-        "other": [
-          "pausada sozinha: mais ",
-          ["count"],
-          " inícios chegaram enquanto ela recuperava o atraso"
-        ]
-      }
-    ]
-  ],
   "f979daeed7c999f2": [
     "pausada sozinha: suas automações com um bot foram iniciadas ",
     ["count"],
@@ -13753,22 +13702,12 @@
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
   "889dc706634b035f": "Não foi possível carregar a pasta.",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
-  "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
-  "a831858152688f2d": "Você arquivou esta mensagem.",
-  "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
-  "4ee96ab2ed21fbcf": ["Você escolheu “", ["choice"], "”. A automação continuou."],
-  "5b31d5ea11bc9652": "Você recusou. A automação seguiu o outro caminho.",
-  "60a8125f4f35579a": ["Você escolheu “", ["choice"], "”. A automação seguiu o outro caminho."],
-  "36fd2ec6ad168a2c": "Nenhuma resposta chegou a tempo. A automação continuou sem ela.",
-  "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
-  "d51b02cd94876e40": "Este título foi escrito por um bot",
-  "502fd68ed19de45f": "Escrito por um bot",
-  "21c538ce28683a88": "Este título vem da issue",
-  "b20da05fdf0522ff": "Da issue",
-  "581cfe30d122d904": "Este título vem do pull request",
-  "4859b4656cbf3213": "Do pull request",
-  "118b34e96220c259": "Este título vem do que a automação leu",
-  "136072c9b5d5ee97": "Do que a automação leu",
+  "babb2176ac8074b8": ["não pode passar para ", ["state"], ": esse estado não existe mais"],
+  "d17e005d21ae1d58": "não foi encontrado",
+  "323f68f83011e573": "não pode ser mesclado: o commit não é conhecido",
+  "fc8c859d5ad918ae": "não pode ser mesclado: há commits mais novos do que o que você aprovou",
+  "34e56c261669a6f5": "não pode ser mesclado: está fechado",
+  "c218affc8ee8db93": "não pode ser alterado como está",
   "259f6eddb55cd0c9": [
     [
       "count",
@@ -13807,26 +13746,71 @@
   "73328dd2612ccf16": ["rótulos: ", ["labels"]],
   "d5467d62619c287e": "perdeu os rótulos",
   "96465f8e57b8473a": "perde os rótulos",
+  "44b769eace8cdee5": ["recebeu estes rótulos: ", ["labels"]],
+  "6e31d6ec2eb141db": ["recebe estes rótulos: ", ["labels"]],
+  "27d44f16a712d3a9": "pode ser criada",
+  "599befd8f248db4f": "foi criada",
+  "84651609c1744eb2": "será criada",
+  "4a0b94cdda0e1408": ["foi mesclado no commit ", ["commit"]],
+  "f0b65813aec60dc8": ["será mesclado no commit ", ["commit"], ", e nenhum posterior"],
   "5e903ad8b646ff26": "mudou",
   "8c64acb67c8d85ce": "muda",
-  "a856af2f0fc30fe4": "Issues que isso altera",
-  "b463cedc21b0b33a": "Outras mudanças em issues podem vir, dependendo do que acontecer depois.",
+  "7ff4bc4ef6b53354": [["change"], " (já era assim quando o pedido foi feito)"],
+  "1c9f4dc6d6554720": "O Yunoo não conseguiu verificar.",
+  "5935e555d36c954e": ["O Yunoo não conseguiu verificar: ", ["service"], " não está conectado."],
+  "976469de09655fd5": ["O Yunoo não conseguiu verificar: ", ["service"], " pede para esperar."],
+  "329d67fc77d64054": ["O Yunoo não conseguiu verificar: ", ["service"], " não está respondendo."],
+  "1f4a649a55a78b9a": ["O Yunoo não conseguiu verificar no ", ["service"], "."],
+  "4c2cd9cc5b2f23ed": "Nova issue",
+  "12bea37f6f90c141": ["Nova issue: ", ["title"]],
+  "535943ddadd9ae9b": "Um pull request ainda não conhecido",
+  "cc599fc3fb66e427": "Uma issue ainda não conhecida",
+  "6b4e6664d432c5a0": "O que isso muda",
   "669ccbbef8db71b5": "Depois disso, um bot pode começar a trabalhar e alterar outras coisas.",
   "7bfda3d6ce3a9e76": [
     "Depois disso, ",
     ["name"],
     " pode começar a trabalhar e alterar outras coisas."
   ],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " poderá ser mesclado no commit ",
+    ["commit"],
+    ", e nenhum posterior."
+  ],
+  "475e91f8b7e45661": ["Se você escolher “", ["choice"], "”"],
+  "d59ce8b06c9fac47": "Nada muda: a automação termina aí.",
+  "72ebe8d19a29eb03": "Como está, a automação para aí: uma etapa não pode ser feita.",
   "d7511c4634917897": [
     "Depois disso, o workflow ",
     ["name"],
     " pode ser executado e alterar outras coisas."
   ],
+  "dc5e28e99854e201": "Uma mensagem pode chegar à sua caixa de entrada.",
+  "7eca2b4333932ba6": "A automação pergunta a você de novo antes de continuar.",
+  "63a41326a3a23950": "A automação pode perguntar a você de novo mais adiante.",
+  "06bebf565e02fedd": "Outras mudanças podem vir, dependendo do que acontecer depois.",
+  "64c0e6c7e4f560e1": "Outras coisas podem mudar, e o Yunoo não sabe dizer quais.",
+  "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
+  "a831858152688f2d": "Você arquivou esta mensagem.",
+  "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
+  "4ee96ab2ed21fbcf": ["Você escolheu “", ["choice"], "”. A automação continuou."],
+  "5b31d5ea11bc9652": "Você recusou. A automação seguiu o outro caminho.",
+  "60a8125f4f35579a": ["Você escolheu “", ["choice"], "”. A automação seguiu o outro caminho."],
+  "36fd2ec6ad168a2c": "Nenhuma resposta chegou a tempo. A automação continuou sem ela.",
+  "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
+  "d51b02cd94876e40": "Este título foi escrito por um bot",
+  "502fd68ed19de45f": "Escrito por um bot",
+  "21c538ce28683a88": "Este título vem da issue",
+  "b20da05fdf0522ff": "Da issue",
+  "581cfe30d122d904": "Este título vem do pull request",
+  "4859b4656cbf3213": "Do pull request",
+  "118b34e96220c259": "Este título vem do que a automação leu",
+  "136072c9b5d5ee97": "Do que a automação leu",
   "9b3a47f376d19968": "A automação aguarda sua aprovação para continuar.",
   "f1542f9c3b9e65a7": [["name"], " aguarda sua aprovação para continuar."],
   "f9069de91ef70184": "A resposta não foi enviada",
   "4b572219b313cbf6": ["Iniciada por ", ["item"]],
-  "35bab78f54133aeb": ["Mescla ", ["name"], " no commit ", ["commit"], ", e nenhum posterior."],
   "0f0751de08d59c6a": ["Sem resposta até ", ["deadline"], ", a automação decide sozinha."],
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "72e7c6715f434c10": "Ver a automação",
@@ -24114,5 +24098,56 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "60a93c53e1cc200a": "Esta chamada espera atrás das outras e inicia a automação na sua vez.",
+  "1f576e7db9754a13": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação ainda tem inícios em espera, então a chamada espera atrás deles.",
+  "31e7bed9f3102dd0": "Do que chegou nesse meio-tempo, só os inícios que já esperam ainda podem sair.",
+  "7ae05af8e6978cb6": "Ela está pausada.",
+  "b72618e405ee806e": ["por volta das ", ["time"]],
+  "fd563acb52d107e0": ["amanhã por volta das ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início está em espera."],
+        "other": [["count"], " inícios estão em espera."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início em espera, término previsto ", ["when"]],
+        "other": [["count"], " inícios em espera, término previsto ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Eles saem aos poucos, no máximo ", ["count"], " por hora."],
+  "18d96754a7ddf1f6": [
+    "Suas automações com um bot foram iniciadas ",
+    ["count"],
+    " vezes na última hora, o máximo permitido: esta espera abrir espaço."
+  ],
+  "c08e8bd8e6c0e58a": ["Término previsto ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "pausada sozinha: mais ",
+          ["count"],
+          " início chegou enquanto ela recuperava o atraso"
+        ],
+        "other": [
+          "pausada sozinha: mais ",
+          ["count"],
+          " inícios chegaram enquanto ela recuperava o atraso"
+        ]
+      }
+    ]
+  ]
 }

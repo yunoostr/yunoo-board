@@ -9353,7 +9353,6 @@
   "2323511ba43cafcb": "It started the automation.",
   "e5b504242275bd00": "It started nothing: the automation is not on.",
   "ba0f2bd88f74992e": "The automation is paused: this call waits with the others.",
-  "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
   "72bbbb2641fe926d": "It started nothing: a run was still going on.",
   "a13f7aa726ce1088": "It is the same call as before: it started nothing more.",
   "47d7f193b950c669": "It started nothing: too many are already waiting.",
@@ -9387,7 +9386,6 @@
   "bc135855c1b081f2": "Stop waiting",
   "6f35ce6463235127": "Try it",
   "865db050db82d63b": "Make your service call: what it sends shows here. The automation is on, so the call starts it too.",
-  "1f576e7db9754a13": "Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.",
   "a68a54406d7d4ee6": "Make your service call: what it sends shows here. The automation is paused, so the call waits with the others.",
   "1d9ef16d355b9ebc": "Make your service call: what it sends shows here, and starts nothing.",
   "69499123eb9a57a7": "Wait for a call",
@@ -9570,7 +9568,6 @@
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
   "10d111f3bca5e174": "This automation cannot start. Publish it again before you turn it on.",
   "a1ed4b487744fd78": "This automation cannot start. Change its steps, then publish it before you turn it on.",
-  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
   "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
@@ -9582,7 +9579,6 @@
   ],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
-  "7ae05af8e6978cb6": "It is paused.",
   "b9f033b9ebe47354": [
     "Too many starts in an hour: it was paused. ",
     ["count"],
@@ -9991,35 +9987,6 @@
   "7de9b7fddf1d188a": "No automation matches.",
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
-  "b72618e405ee806e": ["around ", ["time"]],
-  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start is waiting."],
-        "other": [["count"], " starts are waiting."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start is waiting, done ", ["when"]],
-        "other": [["count"], " starts are waiting, all done ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
-  "18d96754a7ddf1f6": [
-    "Your automations with a bot started ",
-    ["count"],
-    " times in the last hour, the most allowed: this one waits for room."
-  ],
-  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
   "b8280dcc9dac7ca8": "Title",
   "a3d330ab723946ff": "Identifier",
   "83e7fe6401f0176f": "Link",
@@ -10173,16 +10140,6 @@
   "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
   "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
-        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
-      }
-    ]
-  ],
   "f979daeed7c999f2": [
     "paused by itself: your automations with a bot started ",
     ["count"],
@@ -13513,22 +13470,12 @@
   "ba30c99f384b47e2": ["'", ["path"], "' does not exist."],
   "889dc706634b035f": "Unable to load folder.",
   "5b1c5de444b1e917": "Could not download file",
-  "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
-  "a831858152688f2d": "You put this message away.",
-  "dbd3bc67fdd781d0": "You approved. The automation went on.",
-  "4ee96ab2ed21fbcf": ["You chose “", ["choice"], "”. The automation went on."],
-  "5b31d5ea11bc9652": "You refused. The automation took the other path.",
-  "60a8125f4f35579a": ["You chose “", ["choice"], "”. The automation took the other path."],
-  "36fd2ec6ad168a2c": "No answer came in time. The automation went on without it.",
-  "7c7598069241141c": "The run ended before anyone answered.",
-  "d51b02cd94876e40": "A bot wrote this title",
-  "502fd68ed19de45f": "Written by a bot",
-  "21c538ce28683a88": "This title comes from the issue",
-  "b20da05fdf0522ff": "From the issue",
-  "581cfe30d122d904": "This title comes from the pull request",
-  "4859b4656cbf3213": "From the pull request",
-  "118b34e96220c259": "This title comes from what the automation read",
-  "136072c9b5d5ee97": "From what the automation read",
+  "babb2176ac8074b8": ["cannot move to ", ["state"], ": this state is gone"],
+  "d17e005d21ae1d58": "cannot be found",
+  "323f68f83011e573": "cannot be merged: its commit is not known",
+  "fc8c859d5ad918ae": "cannot be merged: it has newer commits than the one you approved",
+  "34e56c261669a6f5": "cannot be merged: it is closed",
+  "c218affc8ee8db93": "cannot be changed as things are",
   "259f6eddb55cd0c9": [
     [
       "count",
@@ -13567,18 +13514,58 @@
   "73328dd2612ccf16": ["labels: ", ["labels"]],
   "d5467d62619c287e": "lost its labels",
   "96465f8e57b8473a": "loses its labels",
+  "44b769eace8cdee5": ["got these labels: ", ["labels"]],
+  "6e31d6ec2eb141db": ["gets these labels: ", ["labels"]],
+  "27d44f16a712d3a9": "may be created",
+  "599befd8f248db4f": "was created",
+  "84651609c1744eb2": "will be created",
+  "4a0b94cdda0e1408": ["was merged at commit ", ["commit"]],
+  "f0b65813aec60dc8": ["will be merged at commit ", ["commit"], ", and no later one"],
   "5e903ad8b646ff26": "changed",
   "8c64acb67c8d85ce": "changes",
-  "a856af2f0fc30fe4": "Issues this changes",
-  "b463cedc21b0b33a": "More changes to issues may follow, depending on what comes next.",
+  "7ff4bc4ef6b53354": [["change"], " (already so when you were asked)"],
+  "1c9f4dc6d6554720": "Yunoo could not check it.",
+  "5935e555d36c954e": ["Yunoo could not check it: ", ["service"], " is not connected."],
+  "976469de09655fd5": ["Yunoo could not check it: ", ["service"], " asks to wait."],
+  "329d67fc77d64054": ["Yunoo could not check it: ", ["service"], " is not answering."],
+  "1f4a649a55a78b9a": ["Yunoo could not check it on ", ["service"], "."],
+  "4c2cd9cc5b2f23ed": "New issue",
+  "12bea37f6f90c141": ["New issue: ", ["title"]],
+  "535943ddadd9ae9b": "A pull request not known yet",
+  "cc599fc3fb66e427": "An issue not known yet",
+  "6b4e6664d432c5a0": "What this changes",
   "669ccbbef8db71b5": "After that, a bot may get to work and change other things.",
   "7bfda3d6ce3a9e76": ["After that, ", ["name"], " may get to work and change other things."],
+  "b5f4f3771bc265fd": [["name"], " may be merged at commit ", ["commit"], ", and no later one."],
+  "475e91f8b7e45661": ["If you choose “", ["choice"], "”"],
+  "d59ce8b06c9fac47": "Nothing changes: the automation ends there.",
+  "72ebe8d19a29eb03": "As things are, the automation stops there: a step cannot be done.",
   "d7511c4634917897": ["After that, the workflow ", ["name"], " may run and change other things."],
+  "dc5e28e99854e201": "A message may reach your inbox.",
+  "7eca2b4333932ba6": "The automation asks you again before it goes on.",
+  "63a41326a3a23950": "The automation may ask you again further on.",
+  "06bebf565e02fedd": "More may change, depending on what comes next.",
+  "64c0e6c7e4f560e1": "Other things may change, and Yunoo cannot tell which.",
+  "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
+  "a831858152688f2d": "You put this message away.",
+  "dbd3bc67fdd781d0": "You approved. The automation went on.",
+  "4ee96ab2ed21fbcf": ["You chose “", ["choice"], "”. The automation went on."],
+  "5b31d5ea11bc9652": "You refused. The automation took the other path.",
+  "60a8125f4f35579a": ["You chose “", ["choice"], "”. The automation took the other path."],
+  "36fd2ec6ad168a2c": "No answer came in time. The automation went on without it.",
+  "7c7598069241141c": "The run ended before anyone answered.",
+  "d51b02cd94876e40": "A bot wrote this title",
+  "502fd68ed19de45f": "Written by a bot",
+  "21c538ce28683a88": "This title comes from the issue",
+  "b20da05fdf0522ff": "From the issue",
+  "581cfe30d122d904": "This title comes from the pull request",
+  "4859b4656cbf3213": "From the pull request",
+  "118b34e96220c259": "This title comes from what the automation read",
+  "136072c9b5d5ee97": "From what the automation read",
   "9b3a47f376d19968": "The automation waits for your approval to go on.",
   "f1542f9c3b9e65a7": [["name"], " waits for your approval to go on."],
   "f9069de91ef70184": "The answer was not sent",
   "4b572219b313cbf6": ["Started by ", ["item"]],
-  "35bab78f54133aeb": ["Merges ", ["name"], " at commit ", ["commit"], ", and no later one."],
   "0f0751de08d59c6a": [
     "Without an answer by ",
     ["deadline"],
@@ -23775,5 +23762,48 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
+  "1f576e7db9754a13": "Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.",
+  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
+  "7ae05af8e6978cb6": "It is paused.",
+  "b72618e405ee806e": ["around ", ["time"]],
+  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting."],
+        "other": [["count"], " starts are waiting."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting, done ", ["when"]],
+        "other": [["count"], " starts are waiting, all done ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
+  "18d96754a7ddf1f6": [
+    "Your automations with a bot started ",
+    ["count"],
+    " times in the last hour, the most allowed: this one waits for room."
+  ],
+  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
+        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
+      }
+    ]
+  ]
 }

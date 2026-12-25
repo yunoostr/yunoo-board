@@ -238,7 +238,7 @@ it("tells the changes as made only once the run ended well", async () => {
     doneAt: "2026-12-23T11:00:00.000Z",
   });
   await using screen = await render(<Detail item={item} />);
-  const row = screen.getByRole("list", { name: "Issues this changes" }).getByRole("listitem");
+  const row = screen.getByRole("list", { name: "What this changes" }).getByRole("listitem");
   const planned = `VEL-55${title}gets 2 comments, moves to Done, and may get a comment`;
   await expect.element(row).toHaveTextContent(planned);
   for (const status of ["running", "paused", "stopped", "cancelled"]) {
@@ -275,7 +275,7 @@ it("lists the issues an approval changes, and holds nothing unknown for sure", a
     },
   ];
   await using screen = await render(<Detail item={approval({ issues, mayChangeMore: true })} />);
-  const rows = screen.getByRole("list", { name: "Issues this changes" }).getByRole("listitem");
+  const rows = screen.getByRole("list", { name: "What this changes" }).getByRole("listitem");
   await expect
     .element(rows.nth(0))
     .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoves to Done and gets a comment");
@@ -283,7 +283,7 @@ it("lists the issues an approval changes, and holds nothing unknown for sure", a
     .element(rows.nth(1))
     .toHaveTextContent("#41Le calendrier saute un jourmay get a comment");
   await expect
-    .element(screen.getByText("More changes to issues may follow, depending on what comes next."))
+    .element(screen.getByText("Other things may change, and Yunoo cannot tell which.").first())
     .toBeVisible();
   // Refused, it changed none of them.
   await screen.rerender(
@@ -310,7 +310,7 @@ it("says which bot or workflow may run after an approval, with no issue to list"
     .element(screen.getByText("After that, the workflow deploy may run and change other things."))
     .toBeVisible();
   await expect
-    .element(screen.getByRole("list", { name: "Issues this changes" }))
+    .element(screen.getByRole("list", { name: "What this changes" }))
     .not.toBeInTheDocument();
   await screen.rerender(
     <Detail
@@ -337,29 +337,209 @@ it("offers the approval's own two choices, or plain ones when it names none", as
   await expect.element(named.getByRole("button", { name: "Garder les deux" })).toBeVisible();
 });
 
-it("shows the commit an approval lets merge, and no later one", async () => {
+it("never says an older request merges for sure, before or after its answer", async () => {
+  using _run = runOf({ run: { status: "completed" }, steps: [] });
+  const item = approval({
+    merges: [
+      {
+        url: "https://github.com/acme/web/pull/7",
+        name: "acme/web#7",
+        headSha: "aaaaaaa1111111",
+      },
+    ],
+  });
+  await using screen = await render(<Detail item={item} />);
+  const may = screen.getByText("acme/web#7 may be merged at commit aaaaaaa, and no later one.");
+  await expect.element(may).toBeVisible();
+  await expect.element(screen.getByRole("list")).not.toBeInTheDocument();
+  await screen.rerender(
+    <Detail
+      item={{ ...item, outcome: "approved", doneAt: "2026-12-23T11:00:00.000Z" } as typeof item}
+    />,
+  );
+  await expect.element(screen.getByText(/The automation went on/)).toBeVisible();
+  await expect.element(may).toBeVisible();
+  await expect.element(screen.getByRole("list")).not.toBeInTheDocument();
+});
+
+const planned = "https://linear.app/a/issue/VEL-55";
+const onIssue = {
+  kind: "issue",
+  service: "linear",
+  name: "VEL-55",
+  title: "Calendrier décalé sur iOS",
+  url: planned,
+};
+const onPull = {
+  kind: "pullRequest",
+  service: "github",
+  name: "acme/web#7",
+  title: "Corriger le calendrier",
+  url: "https://github.com/acme/web/pull/7",
+};
+
+it("says what each answer leads to, and which one leads nowhere", async () => {
   await using screen = await render(
-    <AutomationInboxDetail
-      entry={{
-        environmentId,
-        item: approval({
-          merges: [
+    <Detail
+      item={approval({
+        merges: [
+          { url: onPull.url, name: onPull.name, headSha: "aaaaaaa1111111" },
+          { url: "https://github.com/acme/web/pull/8", name: "acme/web#8", headSha: "bbbbbbb2222" },
+        ],
+        ifApproved: {
+          targets: [
+            { kind: "issue", service: "linear", changes: [{ action: "create", value: "Suite" }] },
             {
-              url: "https://github.com/acme/web/pull/7",
-              name: "acme/web#7",
-              headSha: "aaaaaaa1111111",
+              ...onPull,
+              changes: [
+                { action: "comment" },
+                { action: "label", value: "triaged" },
+                { action: "merge", value: "aaaaaaa1111111" },
+              ],
             },
+            { kind: "issue", changes: [{ action: "comment", unsure: true }] },
           ],
-        }),
-      }}
-      showEnvironment={false}
-      closed={false}
-      onSent={() => {}}
+          bots: [{ id: "kiki" }],
+          tells: true,
+          asksAgain: true,
+          more: true,
+        },
+        ifRefused: { targets: [] },
+      })}
+    />,
+  );
+  const yes = screen.getByRole("region", { name: "If you choose “Fermer VEL-55”" });
+  const rows = yes.getByRole("listitem");
+  await expect.element(rows.nth(0)).toHaveTextContent("New issue: Suitewill be created");
+  await expect
+    .element(rows.nth(1))
+    .toHaveTextContent(
+      "acme/web#7Corriger le calendriergets a comment, gets these labels: triaged, and will be merged at commit aaaaaaa, and no later one",
+    );
+  await expect.element(rows.nth(2)).toHaveTextContent("An issue not known yetmay get a comment");
+  for (const line of [
+    "After that, Kiki may get to work and change other things.",
+    "acme/web#8 may be merged at commit bbbbbbb, and no later one.",
+    "A message may reach your inbox.",
+    "The automation asks you again before it goes on.",
+    "More may change, depending on what comes next.",
+  ]) {
+    await expect.element(yes.getByText(line)).toBeVisible();
+  }
+  const no = screen.getByRole("region", { name: "If you choose “Garder les deux”" });
+  await expect
+    .element(no)
+    .toHaveTextContent(
+      "If you choose “Garder les deux”Nothing changes: the automation ends there.",
+    );
+});
+
+it("names the commit of a merge that may come after a comment on the same pull request", async () => {
+  await using screen = await render(
+    <Detail
+      item={approval({
+        merges: [{ url: onPull.url, name: onPull.name, headSha: "aaaaaaa1111111" }],
+        ifApproved: {
+          targets: [{ ...onPull, changes: [{ action: "comment" }] }],
+          bots: [{ id: "kiki" }],
+          more: true,
+        },
+        ifRefused: { targets: [] },
+      })}
     />,
   );
   await expect
-    .element(screen.getByText("Merges acme/web#7 at commit aaaaaaa, and no later one."))
+    .element(screen.getByRole("listitem"))
+    .toHaveTextContent("acme/web#7Corriger le calendriergets a comment");
+  await expect
+    .element(screen.getByText("acme/web#7 may be merged at commit aaaaaaa, and no later one."))
     .toBeVisible();
+});
+
+it("does not say nothing changes when what it sets is already so, or it may ask again", async () => {
+  await using screen = await render(
+    <Detail
+      item={approval({
+        ifApproved: { targets: [], mayAskAgain: true },
+        ifRefused: {
+          targets: [
+            { ...onIssue, changes: [{ action: "setState", value: "Triage", already: true }] },
+          ],
+        },
+      })}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("listitem"))
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSmoves to Triage (already so when you were asked)",
+    );
+  await expect
+    .element(screen.getByText("The automation may ask you again further on."))
+    .toBeVisible();
+  await expect.element(screen.getByText(/Nothing changes/)).not.toBeInTheDocument();
+});
+
+it("says what cannot be done, and what it could not check", async () => {
+  await using screen = await render(
+    <Detail
+      item={approval({
+        ifApproved: {
+          targets: [
+            {
+              ...onIssue,
+              changes: [{ action: "setState", value: "Shipped", blocked: "missingState" }],
+            },
+          ],
+          stops: true,
+        },
+        ifRefused: {
+          targets: [
+            {
+              kind: "issue",
+              service: "linear",
+              name: planned,
+              url: planned,
+              unread: "unavailable",
+              changes: [{ action: "comment" }],
+            },
+          ],
+        },
+      })}
+    />,
+  );
+  const yes = screen.getByRole("region", { name: "If you choose “Fermer VEL-55”" });
+  await expect
+    .element(yes.getByRole("listitem"))
+    .toHaveTextContent("VEL-55Calendrier décalé sur iOScannot move to Shipped: this state is gone");
+  await expect
+    .element(yes.getByText("As things are, the automation stops there: a step cannot be done."))
+    .toBeVisible();
+  const no = screen.getByRole("region", { name: "If you choose “Garder les deux”" });
+  await expect
+    .element(no.getByRole("listitem"))
+    .toHaveTextContent(
+      `${planned}gets a commentYunoo could not check it: Linear is not answering.`,
+    );
+});
+
+it("tells what a refusal changed once its run ended well", async () => {
+  using _run = runOf({ run: { status: "completed" }, steps: [] });
+  await using screen = await render(
+    <Detail
+      item={approval({
+        ifApproved: { targets: [{ ...onIssue, changes: [{ action: "comment" }] }] },
+        ifRefused: {
+          targets: [{ ...onIssue, changes: [{ action: "setState", value: "Triage" }] }],
+        },
+        outcome: "refused",
+        doneAt: "2026-12-23T11:00:00.000Z",
+      })}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoved to Triage");
 });
 
 it("says how an approval ended, without its choices", async () => {

@@ -9535,7 +9535,6 @@
   "2323511ba43cafcb": "Er hat die Automatisierung gestartet.",
   "e5b504242275bd00": "Er hat nichts gestartet: Die Automatisierung ist nicht aktiv.",
   "ba0f2bd88f74992e": "Die Automatisierung ist pausiert: Dieser Aufruf wartet mit den anderen.",
-  "60a93c53e1cc200a": "Dieser Aufruf wartet hinter den anderen und startet die Automatisierung, wenn er an der Reihe ist.",
   "72bbbb2641fe926d": "Er hat nichts gestartet: Ein Lauf war noch im Gange.",
   "a13f7aa726ce1088": "Es ist derselbe Aufruf wie zuvor: Er hat nichts weiter gestartet.",
   "47d7f193b950c669": "Er hat nichts gestartet: Es warten schon zu viele.",
@@ -9569,7 +9568,6 @@
   "bc135855c1b081f2": "Nicht mehr warten",
   "6f35ce6463235127": "Ausprobieren",
   "865db050db82d63b": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Die Automatisierung ist aktiv, der Aufruf startet sie also auch.",
-  "1f576e7db9754a13": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Bei der Automatisierung warten noch Starts, der Aufruf wartet also hinter ihnen.",
   "a68a54406d7d4ee6": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Die Automatisierung ist pausiert, der Aufruf wartet also mit den anderen.",
   "1d9ef16d355b9ebc": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier und startet nichts.",
   "69499123eb9a57a7": "Auf einen Aufruf warten",
@@ -9759,7 +9757,6 @@
   "3e857ea92e98e44e": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft.",
   "10d111f3bca5e174": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, bevor Sie sie einschalten.",
   "a1ed4b487744fd78": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, bevor Sie sie einschalten.",
-  "31e7bed9f3102dd0": "Von dem, was in der Zwischenzeit eingegangen ist, können nur die bereits wartenden Starts noch ausgeführt werden.",
   "261c99aa1521fb24": "Was in der Zwischenzeit eingegangen ist, startet nichts.",
   "c6bf9a1c54204423": "Ihr Konto ist nicht verbunden: Sie sieht nicht, was sie beobachtet.",
   "81a1bd68f5f270a9": [["service"], " ist nicht verbunden: Sie sieht nicht, was sie beobachtet."],
@@ -9771,7 +9768,6 @@
   ],
   "9bc89d1a217c6cc5": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten.",
   "f6570b3057a490f7": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht.",
-  "7ae05af8e6978cb6": "Die Automatisierung ist pausiert.",
   "b9f033b9ebe47354": [
     "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
     ["count"],
@@ -10209,35 +10205,6 @@
   "7de9b7fddf1d188a": "Keine Automatisierung passt.",
   "969e6adce536dcf0": "Ihre Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
-  "b72618e405ee806e": ["gegen ", ["time"]],
-  "fd563acb52d107e0": ["morgen gegen ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Start wartet."],
-        "other": [["count"], " Starts warten."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Start wartet, fertig ", ["when"]],
-        "other": [["count"], " Starts warten, alle fertig ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["Sie starten nach und nach, höchstens ", ["count"], " pro Stunde."],
-  "18d96754a7ddf1f6": [
-    "Ihre Automatisierungen mit einem Bot starteten in der letzten Stunde ",
-    ["count"],
-    "-mal, mehr ist nicht erlaubt: Diese wartet, bis wieder Platz ist."
-  ],
-  "c08e8bd8e6c0e58a": ["Voraussichtlich fertig ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titel",
   "a3d330ab723946ff": "Kennung",
   "83e7fe6401f0176f": "Link",
@@ -10394,24 +10361,6 @@
   "26bdf82b119a691c": ["ignoriert, nicht mehr ", ["person"], " zugewiesen"],
   "4189ee4e1669e5b6": "ein wartender Lauf konnte nicht angehalten werden, er kann noch starten",
   "d1662f802f09036b": ["von selbst pausiert: sie startete ", ["count"], "-mal in einer Stunde"],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "von selbst pausiert: ",
-          ["count"],
-          " weiterer Start kam hinzu, während sie aufholte"
-        ],
-        "other": [
-          "von selbst pausiert: ",
-          ["count"],
-          " weitere Starts kamen hinzu, während sie aufholte"
-        ]
-      }
-    ]
-  ],
   "f979daeed7c999f2": [
     "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
     ["count"],
@@ -13849,26 +13798,12 @@
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
-  "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
-  "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
-  "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
-  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
-  "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
-  "60a8125f4f35579a": [
-    "Sie haben „",
-    ["choice"],
-    "“ gewählt. Die Automatisierung nahm den anderen Weg."
-  ],
-  "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
-  "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
-  "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
-  "502fd68ed19de45f": "Von einem Bot geschrieben",
-  "21c538ce28683a88": "Dieser Titel stammt aus dem Ticket",
-  "b20da05fdf0522ff": "Aus dem Ticket",
-  "581cfe30d122d904": "Dieser Titel stammt aus dem Pull Request",
-  "4859b4656cbf3213": "Aus dem Pull Request",
-  "118b34e96220c259": "Dieser Titel stammt aus dem, was die Automatisierung gelesen hat",
-  "136072c9b5d5ee97": "Aus dem, was die Automatisierung gelesen hat",
+  "babb2176ac8074b8": ["kann nicht zu ", ["state"], " wechseln: Diesen Status gibt es nicht mehr"],
+  "d17e005d21ae1d58": "wurde nicht gefunden",
+  "323f68f83011e573": "kann nicht zusammengeführt werden: Der Commit ist nicht bekannt",
+  "fc8c859d5ad918ae": "kann nicht zusammengeführt werden: Es gibt neuere Commits als den freigegebenen",
+  "34e56c261669a6f5": "kann nicht zusammengeführt werden: Er ist geschlossen",
+  "c218affc8ee8db93": "kann derzeit nicht geändert werden",
   "259f6eddb55cd0c9": [
     [
       "count",
@@ -13907,24 +13842,67 @@
   "73328dd2612ccf16": ["Labels: ", ["labels"]],
   "d5467d62619c287e": "Labels entfernt",
   "96465f8e57b8473a": "verliert seine Labels",
+  "44b769eace8cdee5": ["hat diese Labels bekommen: ", ["labels"]],
+  "6e31d6ec2eb141db": ["bekommt diese Labels: ", ["labels"]],
+  "27d44f16a712d3a9": "wird vielleicht erstellt",
+  "599befd8f248db4f": "wurde erstellt",
+  "84651609c1744eb2": "wird erstellt",
+  "4a0b94cdda0e1408": ["wurde beim Commit ", ["commit"], " zusammengeführt"],
+  "f0b65813aec60dc8": ["wird beim Commit ", ["commit"], " zusammengeführt, und keinem späteren"],
   "5e903ad8b646ff26": "geändert",
   "8c64acb67c8d85ce": "wird geändert",
-  "a856af2f0fc30fe4": "Issues, die das ändert",
-  "b463cedc21b0b33a": "Je nachdem, was danach kommt, können weitere Änderungen an Issues folgen.",
+  "7ff4bc4ef6b53354": [["change"], " (war bei der Anfrage schon so)"],
+  "1c9f4dc6d6554720": "Yunoo konnte es nicht prüfen.",
+  "5935e555d36c954e": ["Yunoo konnte es nicht prüfen: ", ["service"], " ist nicht verbunden."],
+  "976469de09655fd5": ["Yunoo konnte es nicht prüfen: ", ["service"], " bittet zu warten."],
+  "329d67fc77d64054": ["Yunoo konnte es nicht prüfen: ", ["service"], " antwortet nicht."],
+  "1f4a649a55a78b9a": ["Yunoo konnte es auf ", ["service"], " nicht prüfen."],
+  "4c2cd9cc5b2f23ed": "Neues Issue",
+  "12bea37f6f90c141": ["Neues Issue: ", ["title"]],
+  "535943ddadd9ae9b": "Ein noch nicht bekannter Pull Request",
+  "cc599fc3fb66e427": "Ein noch nicht bekanntes Issue",
+  "6b4e6664d432c5a0": "Was sich dadurch ändert",
   "669ccbbef8db71b5": "Danach kann ein Bot an die Arbeit gehen und anderes ändern.",
   "7bfda3d6ce3a9e76": ["Danach kann ", ["name"], " an die Arbeit gehen und anderes ändern."],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " kann beim Commit ",
+    ["commit"],
+    " zusammengeführt werden, und keinem späteren."
+  ],
+  "475e91f8b7e45661": ["Wenn du „", ["choice"], "“ wählst"],
+  "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
+  "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
   "d7511c4634917897": ["Danach kann der Workflow ", ["name"], " laufen und anderes ändern."],
+  "dc5e28e99854e201": "Eine Nachricht kann in deinem Posteingang ankommen.",
+  "7eca2b4333932ba6": "Die Automatisierung fragt dich noch einmal, bevor sie weitermacht.",
+  "63a41326a3a23950": "Die Automatisierung fragt dich später vielleicht noch einmal.",
+  "06bebf565e02fedd": "Je nachdem, was danach kommt, kann sich noch mehr ändern.",
+  "64c0e6c7e4f560e1": "Anderes kann sich ändern, und Yunoo kann nicht sagen, was.",
+  "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
+  "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
+  "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
+  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
+  "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
+  "60a8125f4f35579a": [
+    "Sie haben „",
+    ["choice"],
+    "“ gewählt. Die Automatisierung nahm den anderen Weg."
+  ],
+  "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
+  "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
+  "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
+  "502fd68ed19de45f": "Von einem Bot geschrieben",
+  "21c538ce28683a88": "Dieser Titel stammt aus dem Ticket",
+  "b20da05fdf0522ff": "Aus dem Ticket",
+  "581cfe30d122d904": "Dieser Titel stammt aus dem Pull Request",
+  "4859b4656cbf3213": "Aus dem Pull Request",
+  "118b34e96220c259": "Dieser Titel stammt aus dem, was die Automatisierung gelesen hat",
+  "136072c9b5d5ee97": "Aus dem, was die Automatisierung gelesen hat",
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f1542f9c3b9e65a7": [["name"], " wartet auf Ihre Zustimmung, um weiterzumachen."],
   "f9069de91ef70184": "Die Antwort wurde nicht gesendet",
   "4b572219b313cbf6": ["Gestartet durch ", ["item"]],
-  "35bab78f54133aeb": [
-    "Führt ",
-    ["name"],
-    " beim Commit ",
-    ["commit"],
-    " zusammen, und keinen späteren."
-  ],
   "0f0751de08d59c6a": [
     "Ohne Antwort bis ",
     ["deadline"],
@@ -24186,5 +24164,56 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "60a93c53e1cc200a": "Dieser Aufruf wartet hinter den anderen und startet die Automatisierung, wenn er an der Reihe ist.",
+  "1f576e7db9754a13": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Bei der Automatisierung warten noch Starts, der Aufruf wartet also hinter ihnen.",
+  "31e7bed9f3102dd0": "Von dem, was in der Zwischenzeit eingegangen ist, können nur die bereits wartenden Starts noch ausgeführt werden.",
+  "7ae05af8e6978cb6": "Die Automatisierung ist pausiert.",
+  "b72618e405ee806e": ["gegen ", ["time"]],
+  "fd563acb52d107e0": ["morgen gegen ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet."],
+        "other": [["count"], " Starts warten."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet, fertig ", ["when"]],
+        "other": [["count"], " Starts warten, alle fertig ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Sie starten nach und nach, höchstens ", ["count"], " pro Stunde."],
+  "18d96754a7ddf1f6": [
+    "Ihre Automatisierungen mit einem Bot starteten in der letzten Stunde ",
+    ["count"],
+    "-mal, mehr ist nicht erlaubt: Diese wartet, bis wieder Platz ist."
+  ],
+  "c08e8bd8e6c0e58a": ["Voraussichtlich fertig ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "von selbst pausiert: ",
+          ["count"],
+          " weiterer Start kam hinzu, während sie aufholte"
+        ],
+        "other": [
+          "von selbst pausiert: ",
+          ["count"],
+          " weitere Starts kamen hinzu, während sie aufholte"
+        ]
+      }
+    ]
+  ]
 }
