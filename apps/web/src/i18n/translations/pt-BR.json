@@ -13479,14 +13479,46 @@
   "60a8125f4f35579a": ["Você escolheu “", ["choice"], "”. A automação seguiu o outro caminho."],
   "36fd2ec6ad168a2c": "Nenhuma resposta chegou a tempo. A automação continuou sem ela.",
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
-  "e3207c0c853080c4": "talvez receba um comentário",
-  "0c2ff0ecd02cb342": "recebe um comentário",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "talvez receba um comentário",
+        "other": ["talvez receba ", ["count"], " comentários"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "recebeu um comentário",
+        "other": ["recebeu ", ["count"], " comentários"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "recebe um comentário",
+        "other": ["recebe ", ["count"], " comentários"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "talvez seja atribuída",
+  "9d818c7dccf7e29b": ["foi atribuída a ", ["name"]],
   "f3371f4fb640d105": ["atribuída a ", ["name"]],
+  "ed1e91854f51f203": ["passou para ", ["state"]],
   "a2e6d8bfb02b98b1": ["passa para ", ["state"]],
   "ecda106ca55dda7b": ["prioridade: ", ["priority"]],
-  "96465f8e57b8473a": "perde os rótulos",
   "73328dd2612ccf16": ["rótulos: ", ["labels"]],
+  "d5467d62619c287e": "perdeu os rótulos",
+  "96465f8e57b8473a": "perde os rótulos",
+  "5e903ad8b646ff26": "mudou",
   "8c64acb67c8d85ce": "muda",
   "a856af2f0fc30fe4": "Issues que isso altera",
   "b463cedc21b0b33a": "Outras mudanças em issues podem vir, dependendo do que acontecer depois.",
@@ -13695,6 +13727,7 @@
   "f0e3133bccf7e0fa": "Nada aguarda sua decisão.",
   "05871c78886ca013": "As decisões que você toma aparecem aqui com o que foi decidido.",
   "3159c4f6f80940f4": "Caixa de entrada",
+  "7934a79b6cf5cf3e": "Voltar para a lista",
   "a4d08a11dcd58d02": "Esta solicitação já foi tratada.",
   "9289a7073069737f": "Nenhum comentário pendente",
   "bcc9d5522b4692de": [
@@ -23210,7 +23243,6 @@
       "c": "Voltar às execuções"
     }
   ],
-  "7934a79b6cf5cf3e": "Voltar para a lista",
   "783e616cb0476c17": [
     "Um workflow reúne agentes, código, agendamentos e perguntas para você em uma única execução que sobrevive a reinicializações. Escreva um em",
     " ",

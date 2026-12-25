@@ -121,10 +121,13 @@ const MESSAGE_PREVIEW_CHARS = 140;
 const CODE_FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
 const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 
-/** A message as a thread row shows it: one line of plain text, cut near 140 characters. */
-export function messagePreviewText(markdown: string): string {
+/**
+ * A message as a thread row shows it: one line of plain text, cut near 140 characters. A `brief`,
+ * which an automation gave its bot, is read back as its owner wrote it.
+ */
+export function messagePreviewText(markdown: string, brief = false): string {
   const code: Array<string> = [];
-  const plain = assistantCitationsToPlainText(briefAsWritten(markdown))
+  const plain = assistantCitationsToPlainText(brief ? briefAsWritten(markdown) : markdown)
     .split(/\r\n?|\n/)
     .filter((line) => !CODE_FENCE.test(line) && !TABLE_RULE.test(line))
     .map((line) => {

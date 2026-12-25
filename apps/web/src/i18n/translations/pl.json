@@ -14528,14 +14528,52 @@
   "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
   "36fd2ec6ad168a2c": "Odpowiedź nie nadeszła na czas. Automatyzacja działała dalej bez niej.",
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
-  "e3207c0c853080c4": "może dostać komentarz",
-  "0c2ff0ecd02cb342": "dostaje komentarz",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "może dostać komentarz",
+        "few": ["może dostać ", ["count"], " komentarze"],
+        "many": ["może dostać ", ["count"], " komentarzy"],
+        "other": ["może dostać ", ["count"], " komentarze"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "dostało komentarz",
+        "few": ["dostało ", ["count"], " komentarze"],
+        "many": ["dostało ", ["count"], " komentarzy"],
+        "other": ["dostało ", ["count"], " komentarze"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "dostaje komentarz",
+        "few": ["dostaje ", ["count"], " komentarze"],
+        "many": ["dostaje ", ["count"], " komentarzy"],
+        "other": ["dostaje ", ["count"], " komentarze"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "może zostać przypisane",
+  "9d818c7dccf7e29b": ["przypisano do: ", ["name"]],
   "f3371f4fb640d105": ["przypisane do: ", ["name"]],
+  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
   "a2e6d8bfb02b98b1": ["przechodzi do ", ["state"]],
   "ecda106ca55dda7b": ["priorytet: ", ["priority"]],
-  "96465f8e57b8473a": "traci etykiety",
   "73328dd2612ccf16": ["etykiety: ", ["labels"]],
+  "d5467d62619c287e": "usunięto etykiety",
+  "96465f8e57b8473a": "traci etykiety",
+  "5e903ad8b646ff26": "zmieniono",
   "8c64acb67c8d85ce": "zmienia się",
   "a856af2f0fc30fe4": "Zgłoszenia, które to zmienia",
   "b463cedc21b0b33a": "W zależności od dalszych kroków mogą nastąpić kolejne zmiany w zgłoszeniach.",
@@ -14738,6 +14776,7 @@
   "f0e3133bccf7e0fa": "Nic nie czeka na Twoją decyzję.",
   "05871c78886ca013": "Podjęte decyzje pojawiają się tutaj razem z wynikiem.",
   "3159c4f6f80940f4": "Skrzynka odbiorcza",
+  "7934a79b6cf5cf3e": "Wróć do listy",
   "a4d08a11dcd58d02": "Ta prośba została już obsłużona.",
   "9289a7073069737f": "Brak nierozwiązanych komentarzy",
   "bcc9d5522b4692de": [
@@ -24789,7 +24828,6 @@
       "c": "Powrót do uruchomień"
     }
   ],
-  "7934a79b6cf5cf3e": "Wróć do listy",
   "783e616cb0476c17": [
     "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go w",
     " ",

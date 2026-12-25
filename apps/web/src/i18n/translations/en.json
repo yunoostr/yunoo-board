@@ -13260,14 +13260,46 @@
   "60a8125f4f35579a": ["You chose “", ["choice"], "”. The automation took the other path."],
   "36fd2ec6ad168a2c": "No answer came in time. The automation went on without it.",
   "7c7598069241141c": "The run ended before anyone answered.",
-  "e3207c0c853080c4": "may get a comment",
-  "0c2ff0ecd02cb342": "gets a comment",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "may get a comment",
+        "other": ["may get ", ["count"], " comments"]
+      }
+    ]
+  ],
+  "0683ba7a3ffa41dd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "got a comment",
+        "other": ["got ", ["count"], " comments"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "gets a comment",
+        "other": ["gets ", ["count"], " comments"]
+      }
+    ]
+  ],
   "94128d51e27389a8": "may be assigned",
+  "9d818c7dccf7e29b": ["was assigned to ", ["name"]],
   "f3371f4fb640d105": ["assigned to ", ["name"]],
+  "ed1e91854f51f203": ["moved to ", ["state"]],
   "a2e6d8bfb02b98b1": ["moves to ", ["state"]],
   "ecda106ca55dda7b": ["priority: ", ["priority"]],
-  "96465f8e57b8473a": "loses its labels",
   "73328dd2612ccf16": ["labels: ", ["labels"]],
+  "d5467d62619c287e": "lost its labels",
+  "96465f8e57b8473a": "loses its labels",
+  "5e903ad8b646ff26": "changed",
   "8c64acb67c8d85ce": "changes",
   "a856af2f0fc30fe4": "Issues this changes",
   "b463cedc21b0b33a": "More changes to issues may follow, depending on what comes next.",
@@ -13461,6 +13493,7 @@
   "f0e3133bccf7e0fa": "Nothing is waiting for your decision.",
   "05871c78886ca013": "Decisions you take appear here with what you decided.",
   "3159c4f6f80940f4": "Inbox",
+  "7934a79b6cf5cf3e": "Back to the list",
   "a4d08a11dcd58d02": "This request has already been handled.",
   "9289a7073069737f": "No unresolved comments",
   "bcc9d5522b4692de": [
@@ -22897,7 +22930,6 @@
       "c": "Back to the runs"
     }
   ],
-  "7934a79b6cf5cf3e": "Back to the list",
   "783e616cb0476c17": [
     "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
     " ",
