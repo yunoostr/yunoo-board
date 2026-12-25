@@ -376,6 +376,9 @@ export const IssueListProjectError = Schema.Struct({
     Schema.Literals(["missing-tool", "unauthenticated", "rate-limited", "not-found", "failed"]),
   ),
   tracker: Schema.optional(IssueTrackerKind),
+  /** The scope that was read; absent from older servers. */
+  host: Schema.optional(TrimmedNonEmptyString),
+  scope: Schema.optional(TrimmedNonEmptyString),
 });
 export type IssueListProjectError = typeof IssueListProjectError.Type;
 
@@ -392,7 +395,15 @@ export const IssueListResult = Schema.Struct({
    * Every scope the listing covers, matched or not, with one project that reads it. A Linear team
    * bound in settings is named nowhere else. Absent from servers that predate it.
    */
-  scopes: Schema.optional(Schema.Array(IssueScopeRef)),
+  scopes: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        ...IssueScopeRef.fields,
+        /** How far its tracker's clock is ahead of the server's, in milliseconds, where it says. */
+        clockAhead: Schema.optional(Schema.Number),
+      }),
+    ),
+  ),
 });
 export type IssueListResult = typeof IssueListResult.Type;
 

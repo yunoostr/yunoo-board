@@ -392,6 +392,7 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, JiraApi.JiraA
         return {
           items: page.issues.map((issue) => toSummary(issue, origin)),
           nextCursor: page.nextPageToken,
+          ...(page.clockAhead === undefined ? {} : { clockAhead: page.clockAhead }),
         };
       }),
 
