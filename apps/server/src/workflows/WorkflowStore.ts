@@ -1176,7 +1176,7 @@ export const make = Effect.gen(function* () {
               }
               RETURNING run_id
             `;
-            if (rows.length === 0 && (only.queued === true || only.pausedAt !== undefined))
+            if (rows.length === 0 && (only.queued !== undefined || only.pausedAt !== undefined))
               return { ended: false, closed: [] };
             const closed = yield* sql<Pick<WaitRow, "name" | "request_json" | "opened_at">>`
               DELETE FROM workflow_waits WHERE run_id = ${runId}
