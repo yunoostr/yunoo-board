@@ -23,7 +23,7 @@ import {
   DESKTOP_READINESS_PROOF_PATH,
   desktopReadinessProof,
 } from "@yunoo/shared/desktopReadinessProof";
-import { decodeOtlpTraceRecords } from "@yunoo/shared/observability";
+import { decodeOtlpTraceRecords, redactTexts } from "@yunoo/shared/observability";
 import * as HttpObservability from "@yunoo/shared/httpObservability";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
@@ -622,7 +622,9 @@ export const layerOtlpTracesProxyRoute = HttpRouter.add(
     const browserTraceCollector = yield* BrowserTraceCollector.BrowserTraceCollector;
     const httpClient = yield* HttpClient.HttpClient;
     const serialization = yield* OtlpSerialization.OtlpSerialization;
-    const bodyJson = cast<unknown, OtlpTracer.TraceData>(yield* request.json);
+    const bodyJson = cast<unknown, OtlpTracer.TraceData>(
+      redactTexts(yield* request.json, browserTraceCollector.redact),
+    );
 
     yield* Effect.try({
       try: () => decodeOtlpTraceRecords(bodyJson),

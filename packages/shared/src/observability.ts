@@ -167,6 +167,9 @@ export interface TraceSinkOptions {
   readonly onFlush?: (stats: TraceSinkFlushStats) => Effect.Effect<void>;
 }
 
+/** Withholds what a text must not carry out of the process. */
+export type RedactText = (text: string) => string;
+
 export interface TraceSinkFlushStats {
   readonly logicalWriteBytes: number;
   readonly count: number;
@@ -186,6 +189,8 @@ export interface LocalFileTracerOptions extends TraceSinkOptions {
   readonly sampleRoutineSpans?: boolean;
   readonly delegate?: Tracer.Tracer;
   readonly sink?: TraceSink;
+  /** Applied to a span's texts before any is cut, in the file and in what the delegate gets. */
+  readonly redact?: RedactText;
 }
 
 type OtlpSpan = OtlpTracer.ScopeSpan["spans"][number];
@@ -316,19 +321,42 @@ export function compactTraceAttributes(
   return Object.fromEntries(entries);
 }
 
-function formatTraceExit(exit: Exit.Exit<unknown, unknown>): EffectTraceRecord["exit"] {
+/** The texts of a JSON value, the names of its fields included, or `value` itself unchanged. */
+export function redactTexts(value: unknown, redact: RedactText): unknown {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) {
+    const next = value.map((entry) => redactTexts(entry, redact));
+    return next.some((entry, index) => entry !== value[index]) ? next : value;
+  }
+  if (!isPlainObject(value)) return value;
+  const entries = Object.entries(value);
+  const next = entries.map(([key, entry]) => [redact(key), redactTexts(entry, redact)] as const);
+  return next.some(([key, entry], index) => {
+    const [oldKey, oldEntry] = entries[index]!;
+    return key !== oldKey || entry !== oldEntry;
+  })
+    ? Object.fromEntries(next)
+    : value;
+}
+
+const recordedAttributes = (
+  attributes: Readonly<Record<string, unknown>>,
+  redact: RedactText,
+): TraceAttributes =>
+  truncateTraceAttributes(
+    redactTexts(compactTraceAttributes(attributes), redact) as TraceAttributes,
+  );
+
+function formatTraceExit(
+  exit: Exit.Exit<unknown, unknown>,
+  redact: RedactText,
+): EffectTraceRecord["exit"] {
   if (ExitRuntime.isSuccess(exit)) {
     return { _tag: "Success" };
   }
-  if (Cause.hasInterruptsOnly(exit.cause)) {
-    return {
-      _tag: "Interrupted",
-      cause: Cause.pretty(exit.cause),
-    };
-  }
   return {
-    _tag: "Failure",
-    cause: Cause.pretty(exit.cause),
+    _tag: Cause.hasInterruptsOnly(exit.cause) ? "Interrupted" : "Failure",
+    cause: redact(Cause.pretty(exit.cause)),
   };
 }
 
@@ -384,13 +412,13 @@ function truncateTraceAttributes(attributes: TraceAttributes): TraceAttributes {
   return truncated ?? attributes;
 }
 
-function spanToTraceRecord(span: SerializableSpan): EffectTraceRecord {
+function spanToTraceRecord(span: SerializableSpan, redact: RedactText): EffectTraceRecord {
   const status = span.status as Extract<Tracer.SpanStatus, { _tag: "Ended" }>;
   const parentSpanId = Option.getOrUndefined(span.parent)?.spanId;
 
   return {
     type: "effect-span",
-    name: span.name,
+    name: redact(span.name),
     traceId: span.traceId,
     spanId: span.spanId,
     ...(parentSpanId ? { parentSpanId } : {}),
@@ -399,20 +427,18 @@ function spanToTraceRecord(span: SerializableSpan): EffectTraceRecord {
     startTimeUnixNano: String(status.startTime),
     endTimeUnixNano: String(status.endTime),
     durationMs: Number(status.endTime - status.startTime) / 1_000_000,
-    attributes: truncateTraceAttributes(
-      compactTraceAttributes(Object.fromEntries(span.attributes)),
-    ),
+    attributes: recordedAttributes(Object.fromEntries(span.attributes), redact),
     events: span.events.map(([name, startTime, attributes]) => ({
-      name,
+      name: redact(name),
       timeUnixNano: String(startTime),
-      attributes: truncateTraceAttributes(compactTraceAttributes(attributes)),
+      attributes: recordedAttributes(attributes, redact),
     })),
     links: span.links.map((link) => ({
       traceId: link.span.traceId,
       spanId: link.span.spanId,
-      attributes: truncateTraceAttributes(compactTraceAttributes(link.attributes)),
+      attributes: recordedAttributes(link.attributes, redact),
     })),
-    exit: formatTraceExit(status.exit),
+    exit: formatTraceExit(status.exit, redact),
   };
 }
 
@@ -421,6 +447,8 @@ const URL_CREDENTIAL_PARAMS = /(^|[?&"\s])(wsTicket|dpop)=[^&#"\\\s]*/g;
 
 const redactUrlCredentials = (text: string) =>
   text.replace(URL_CREDENTIAL_PARAMS, "$1$2=<redacted>");
+
+const unredacted: RedactText = (text) => text;
 
 export const makeTraceSink = Effect.fn("makeTraceSink")(function* (options: TraceSinkOptions) {
   const sink = yield* makeAsyncRotatingFileSink({
@@ -584,20 +612,26 @@ export const makeTraceSink = Effect.fn("makeTraceSink")(function* (options: Trac
 });
 
 // Effect's HTTP errors, including failed upgrades, put the request URL in their message.
-export function redactCauseCredentials(cause: Cause.Cause<unknown>): Cause.Cause<unknown> {
+export function redactCauseCredentials(
+  cause: Cause.Cause<unknown>,
+  redact: RedactText = unredacted,
+): Cause.Cause<unknown> {
   if (cause.reasons.length === 0 || Cause.hasInterruptsOnly(cause)) {
     return cause;
   }
   const pretty = Cause.pretty(cause);
-  const redacted = redactUrlCredentials(pretty);
+  const redacted = redact(redactUrlCredentials(pretty));
   return redacted === pretty ? cause : Cause.die(new Error(redacted));
 }
 
-function redactExitCredentials(exit: Exit.Exit<unknown, unknown>): Exit.Exit<unknown, unknown> {
+function redactExitCredentials(
+  exit: Exit.Exit<unknown, unknown>,
+  redact: RedactText,
+): Exit.Exit<unknown, unknown> {
   if (ExitRuntime.isSuccess(exit)) {
     return exit;
   }
-  const cause = redactCauseCredentials(exit.cause);
+  const cause = redactCauseCredentials(exit.cause, redact);
   return cause === exit.cause ? exit : ExitRuntime.failCause(cause);
 }
 
@@ -623,6 +657,25 @@ export function isDroppableRoutineOtlpRecord(record: OtlpTraceRecord): boolean {
   );
 }
 
+/** `value` as it is when it holds nothing to withhold, else as the trace file writes it. */
+function redactAttribute(value: unknown, redact: RedactText): unknown {
+  if (redact === unredacted) return value;
+  if (typeof value === "string") return redact(value);
+  if (typeof value !== "object" || value === null) return value;
+  const written = normalizeJsonValue(value, {
+    seen: new WeakSet(),
+    remainingNodes: TRACE_ATTRIBUTE_MAX_NODES,
+  });
+  const redacted = redactTexts(written, redact);
+  return redacted === written ? value : redacted;
+}
+
+const redactLinks = (links: ReadonlyArray<Tracer.SpanLink>, redact: RedactText) =>
+  links.map((link) => ({
+    ...link,
+    attributes: redactAttribute(link.attributes, redact) as Tracer.SpanLink["attributes"],
+  }));
+
 class LocalFileSpan implements Tracer.Span {
   readonly _tag = "Span";
   readonly name: string;
@@ -639,6 +692,8 @@ class LocalFileSpan implements Tracer.Span {
   events: Array<[name: string, startTime: bigint, attributes: Record<string, unknown>]>;
   private readonly delegate: Tracer.Span;
   private readonly sampleRoutineSpans: boolean;
+  private readonly redact: RedactText;
+  private readonly redactDelegate: RedactText;
   private readonly push: (record: EffectTraceRecord) => void;
 
   constructor(
@@ -646,7 +701,11 @@ class LocalFileSpan implements Tracer.Span {
     delegate: Tracer.Span,
     push: (record: EffectTraceRecord) => void,
     sampleRoutineSpans: boolean,
+    redact: RedactText,
+    redactDelegate: RedactText,
   ) {
+    this.redact = redact;
+    this.redactDelegate = redactDelegate;
     this.delegate = delegate;
     this.sampleRoutineSpans = sampleRoutineSpans;
     this.push = push;
@@ -675,10 +734,10 @@ class LocalFileSpan implements Tracer.Span {
       endTime,
       exit: traceExit,
     };
-    this.delegate.end(endTime, redactExitCredentials(traceExit));
+    this.delegate.end(endTime, redactExitCredentials(traceExit, this.redactDelegate));
 
     if (this.sampled && !(this.sampleRoutineSpans && this.isDroppableRoutine(endTime, traceExit))) {
-      this.push(spanToTraceRecord(this));
+      this.push(spanToTraceRecord(this, this.redact));
     }
   }
 
@@ -700,7 +759,7 @@ class LocalFileSpan implements Tracer.Span {
         ? redactUrlCredentials(value)
         : value;
     this.attributes.set(key, recorded);
-    this.delegate.attribute(key, recorded);
+    this.delegate.attribute(key, redactAttribute(recorded, this.redactDelegate));
   }
 
   event(name: string, startTime: bigint, attributes?: Record<string, unknown>): void {
@@ -710,12 +769,16 @@ class LocalFileSpan implements Tracer.Span {
         ? { ...attributes, "effect.cause": redactUrlCredentials(cause) }
         : (attributes ?? {});
     this.events.push([name, startTime, nextAttributes]);
-    this.delegate.event(name, startTime, nextAttributes);
+    this.delegate.event(
+      this.redactDelegate(name),
+      startTime,
+      redactAttribute(nextAttributes, this.redactDelegate) as Record<string, unknown>,
+    );
   }
 
   addLinks(links: ReadonlyArray<Tracer.SpanLink>): void {
     this.links.push(...links);
-    this.delegate.addLinks(links);
+    this.delegate.addLinks(redactLinks(links, this.redactDelegate));
   }
 }
 
@@ -738,13 +801,22 @@ export const makeLocalFileTracer = Effect.fn("makeLocalFileTracer")(function* (
       span: (spanOptions) => new Tracer.NativeSpan(spanOptions),
     });
 
+  const redact = options.redact ?? unredacted;
+  // A span kept in memory only leaves the process through the file.
+  const redactDelegate = options.delegate === undefined ? unredacted : redact;
   return Tracer.make({
     span(spanOptions) {
       return new LocalFileSpan(
         spanOptions,
-        delegate.span(spanOptions),
+        delegate.span({
+          ...spanOptions,
+          name: redactDelegate(spanOptions.name),
+          links: redactLinks(spanOptions.links, redactDelegate),
+        }),
         sink.push,
         options.sampleRoutineSpans === true,
+        redact,
+        redactDelegate,
       );
     },
     ...(delegate.context ? { context: delegate.context } : {}),

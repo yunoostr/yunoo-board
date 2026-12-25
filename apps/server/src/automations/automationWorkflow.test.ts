@@ -1717,12 +1717,8 @@ it.effect("a bot's long sentence is cut once its secrets are withheld", () =>
         uses: [{ name: "Linear", why: `${"-".repeat(190)}${secret}` }],
       },
     ]);
-    const masked = secretMask([secret]);
     const known = Layer.succeed(KnownSecrets.KnownSecrets, {
-      mask: Effect.succeed({
-        text: masked,
-        json: <Value extends Schema.Json>(value: Value) => value,
-      }),
+      mask: Effect.succeed(KnownSecrets.maskOf(secretMask([secret]))),
     });
     const { boot, storage } = yield* harness(unavailable, Layer.merge(bots.layer, known));
     const id = yield* automationWith(botGraph).pipe(Effect.provide(storage));

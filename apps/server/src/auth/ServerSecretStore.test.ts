@@ -10,6 +10,7 @@ import * as Ref from "effect/Ref";
 import * as PlatformError from "effect/PlatformError";
 
 import * as ServerConfig from "../config.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
 
 const layerServerConfig = () =>
@@ -69,6 +70,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerSecretStor
 
       assert.deepEqual(Array.from(second), Array.from(first));
     }).pipe(Effect.provide(layerServerSecretStore())),
+  );
+
+  it.effect("tells the logs of each secret it stores", () =>
+    Effect.gen(function* () {
+      const secretStore = yield* ServerSecretStore.ServerSecretStore;
+      const logs = yield* LogMask.LogMask;
+      let reads = 0;
+      yield* logs.follow(Effect.sync(() => void (reads += 1)));
+      yield* secretStore.set("composio-api-key", new TextEncoder().encode("fake"));
+      assert.strictEqual(reads, 2);
+      yield* secretStore.create("linear-token", new TextEncoder().encode("fake"));
+      assert.strictEqual(reads, 3);
+    }).pipe(Effect.provide(layerServerSecretStore().pipe(Layer.provideMerge(LogMask.layer)))),
   );
 
   it.effect("writes secrets 600 and clears a write cut short at the next start", () =>

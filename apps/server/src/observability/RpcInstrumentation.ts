@@ -6,6 +6,8 @@ import * as References from "effect/References";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import { maskedCause } from "../secrets/maskedCause.ts";
 import { rpcRequestDuration, rpcRequestsTotal, withMetrics } from "./Metrics.ts";
 
 type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
@@ -385,34 +387,47 @@ export class RpcInstrumentation extends RpcMiddleware.Service<RpcInstrumentation
   "yunoo/server/RpcInstrumentation",
 ) {}
 
-export const rpcInstrumentationLayer = Layer.succeed(RpcInstrumentation)((effect, { rpc }) => {
-  const method = rpc._tag;
-  const measured = effect.pipe(
-    withMetrics({ counter: rpcRequestsTotal, timer: rpcRequestDuration, attributes: { method } }),
-  );
-
-  if (RPC_METHODS_WITH_TRACING_DISABLED.has(method)) {
-    return measured.pipe(Effect.provideService(References.TracerEnabled, false));
-  }
-  // The ambient span is the socket's `GET /ws` request, open for the whole connection. Parenting
-  // every call to it grows one trace past the collector's per-trace limit, which then drops it.
-  return Effect.currentParentSpan.pipe(
-    Effect.option,
-    Effect.flatMap((connection) =>
-      measured.pipe(
-        Effect.withSpan(`${RPC_SPAN_PREFIX}.${method}`, {
-          root: true,
-          links: Option.match(connection, {
-            onNone: () => [],
-            onSome: (span) => [{ span, attributes: {} }],
-          }),
-          attributes: {
-            ...DEFAULT_RPC_SPAN_ATTRIBUTES,
-            "rpc.method": method,
-            "rpc.aggregate": RPC_AGGREGATES[method as WsRpcMethod],
-          },
+export const rpcInstrumentationLayer = Layer.effect(
+  RpcInstrumentation,
+  Effect.map(KnownSecrets.mask, (secrets) =>
+    RpcInstrumentation.of((effect, { rpc }) => {
+      const method = rpc._tag;
+      const measured = effect.pipe(
+        // An error can quote what the server was reading or writing when it failed.
+        Effect.catchCause((cause) =>
+          Effect.flatMap(secrets, (mask) => Effect.failCause(maskedCause(mask.text, cause))),
+        ),
+        withMetrics({
+          counter: rpcRequestsTotal,
+          timer: rpcRequestDuration,
+          attributes: { method },
         }),
-      ),
-    ),
-  );
-});
+      );
+
+      if (RPC_METHODS_WITH_TRACING_DISABLED.has(method)) {
+        return measured.pipe(Effect.provideService(References.TracerEnabled, false));
+      }
+      // The ambient span is the socket's `GET /ws` request, open for the whole connection. Parenting
+      // every call to it grows one trace past the collector's per-trace limit, which then drops it.
+      return Effect.currentParentSpan.pipe(
+        Effect.option,
+        Effect.flatMap((connection) =>
+          measured.pipe(
+            Effect.withSpan(`${RPC_SPAN_PREFIX}.${method}`, {
+              root: true,
+              links: Option.match(connection, {
+                onNone: () => [],
+                onSome: (span) => [{ span, attributes: {} }],
+              }),
+              attributes: {
+                ...DEFAULT_RPC_SPAN_ATTRIBUTES,
+                "rpc.method": method,
+                "rpc.aggregate": RPC_AGGREGATES[method as WsRpcMethod],
+              },
+            }),
+          ),
+        ),
+      );
+    }),
+  ),
+);
