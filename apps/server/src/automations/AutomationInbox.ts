@@ -93,8 +93,8 @@ export interface SourceMark {
   readonly knownAt: string;
   /** When the owner was told it does not answer; null while it does. */
   readonly downSince: string | null;
-  /** When the project stopped having it; null while it has it. */
-  readonly goneAt: string | null;
+  /** How many reads in a row found the project without it. */
+  readonly absentReads: number;
 }
 
 /** What an automation watches, each source with its own mark. */
@@ -171,7 +171,7 @@ const decodeSources = Schema.decodeUnknownEffect(
       complete: Schema.Number,
       knownAt: Schema.String,
       downSince: Schema.NullOr(Schema.String),
-      goneAt: Schema.NullOr(Schema.String),
+      absentReads: Schema.Number,
     }),
   ),
 );
@@ -345,17 +345,26 @@ export class AutomationInbox extends Context.Service<
       read: SourceMark,
       next: Pick<SourceMark, "marker" | "looked">,
     ) => Effect.Effect<void, AutomationStorageError>;
+    /**
+     * Every source was read up to `at`. The version before, opened again on this database, starts
+     * all that came after the one mark it knows: this keeps it from starting older items.
+     */
+    readonly readUpTo: (
+      automationId: AutomationId,
+      version: number,
+      at: string,
+    ) => Effect.Effect<void, AutomationStorageError>;
     /** These sources were read to the end by a read begun at `at`. */
     readonly sourcesRead: (
       automationId: AutomationId,
       sources: ReadonlyArray<string>,
       at: string,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** Notes since when a source does not answer, or that the project no longer has it. */
+    /** Notes since when a source does not answer, or how many reads found the project without it. */
     readonly noteSource: (
       automationId: AutomationId,
       source: string,
-      note: { readonly downSince: string | null } | { readonly goneAt: string | null },
+      note: { readonly downSince: string | null } | { readonly absentReads: number },
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Forgets a source: if the project has it again, it is a new one. */
     readonly forgetSource: (
@@ -1038,7 +1047,7 @@ const make = Effect.gen(function* () {
               noted_at < ${ago(CHANGE_HELD_MS)} AND NOT EXISTS (
                 SELECT 1 FROM automation_watches w
                 LEFT JOIN automation_watch_sources s
-                  ON s.automation_id = w.automation_id AND s.gone_at IS NULL
+                  ON s.automation_id = w.automation_id AND s.absent_reads = 0
                 WHERE (w.since IS NULL OR w.since <= automation_changes.noted_at)
                   AND (s.read_at IS NULL OR s.read_at < automation_changes.noted_at)
                   AND (w.settled = 0 OR s.source IS NOT NULL)
@@ -1122,11 +1131,13 @@ const make = Effect.gen(function* () {
           WHERE w.automation_id = ${automationId}
         `.pipe(Effect.flatMap(decodeWatches));
         if (row === undefined) return undefined;
+        // Marks beside a row not settled are from before a pause made on the version before.
         const sources = yield* sql`
           SELECT source, marker_at AS "at", marker_ids_json AS "ids", looked_json AS "looked",
                  placed, complete, known_at AS "knownAt", down_since AS "downSince",
-                 gone_at AS "goneAt"
-          FROM automation_watch_sources WHERE automation_id = ${automationId}
+                 absent_reads AS "absentReads"
+          FROM automation_watch_sources
+          WHERE automation_id = ${automationId} AND ${row.settled} = 1
         `.pipe(Effect.flatMap(decodeSources));
         return {
           since: row.since,
@@ -1150,7 +1161,7 @@ const make = Effect.gen(function* () {
       function* (automationId, version, since) {
         yield* sql`
           INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json, since, settled)
-          SELECT ${automationId}, '', '[]', ${since}, 0 WHERE ${stillWatches(automationId, version)}
+          SELECT ${automationId}, ${since}, '[]', ${since}, 0 WHERE ${stillWatches(automationId, version)}
           ON CONFLICT (automation_id) DO NOTHING
         `;
       },
@@ -1163,7 +1174,7 @@ const make = Effect.gen(function* () {
             INSERT INTO automation_watches (
               automation_id, marker_at, marker_ids_json, since, settled
             )
-            SELECT ${automationId}, '', '[]', ${at}, 1
+            SELECT ${automationId}, ${at}, '[]', ${at}, 1
             WHERE ${stillWatches(automationId, version)}
             ON CONFLICT (automation_id) DO NOTHING RETURNING 1
           `
@@ -1176,6 +1187,9 @@ const make = Effect.gen(function* () {
         if (taken.length === 0) return false;
         if (read === undefined) {
           yield* sql`DELETE FROM automation_matching WHERE automation_id = ${automationId}`;
+        }
+        if (read?.settled !== true) {
+          yield* sql`DELETE FROM automation_watch_sources WHERE automation_id = ${automationId}`;
         }
         for (const [source, mark] of sources) {
           yield* sql`
@@ -1192,6 +1206,13 @@ const make = Effect.gen(function* () {
             WHERE automation_watch_sources.placed = 0
           `;
         }
+        // What the version before goes by, for changed issues.
+        yield* sql`
+          INSERT INTO automation_baselines (automation_id, complete, at)
+          SELECT automation_id, MIN(complete), MAX(known_at) FROM automation_watch_sources
+          WHERE automation_id = ${automationId} GROUP BY automation_id
+          ON CONFLICT (automation_id) DO UPDATE SET complete = excluded.complete, at = excluded.at
+        `;
         for (const { source, url } of matching) {
           yield* sql`
             INSERT INTO automation_matching (automation_id, source, url)
@@ -1221,6 +1242,21 @@ const make = Effect.gen(function* () {
       },
       Effect.mapError(failed("write")),
     ),
+    readUpTo: Effect.fn("AutomationInbox.readUpTo")(
+      function* (automationId, version, at) {
+        // Only past something: every read would write otherwise.
+        yield* sql`
+          UPDATE automation_watches SET marker_at = ${at}, marker_ids_json = '[]'
+          WHERE automation_id = ${automationId} AND settled = 1 AND marker_at < ${at}
+            AND EXISTS (
+              SELECT 1 FROM automation_watch_sources s
+              WHERE s.automation_id = ${automationId} AND s.marker_at > automation_watches.marker_at
+            )
+            AND ${stillWatches(automationId, version)}
+        `;
+      },
+      Effect.mapError(failed("write")),
+    ),
     sourcesRead: Effect.fn("AutomationInbox.sourcesRead")(
       function* (automationId, sources, at) {
         if (sources.length === 0) return;
@@ -1240,7 +1276,7 @@ const make = Effect.gen(function* () {
       function* (automationId, source, note) {
         yield* sql`
           UPDATE automation_watch_sources
-          SET ${"goneAt" in note ? sql`gone_at = ${note.goneAt}` : sql`down_since = ${note.downSince}`}
+          SET ${"absentReads" in note ? sql`absent_reads = ${note.absentReads}` : sql`down_since = ${note.downSince}`}
           WHERE automation_id = ${automationId} AND source = ${source}
         `;
       },

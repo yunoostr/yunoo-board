@@ -331,8 +331,11 @@ const RETRY_AT_MOST = Duration.minutes(30);
 const LOST_ACCOUNT_RETRY_AT_MOST = Duration.minutes(5);
 /** How late the clock of a service that does not give its time is taken to be, at most. */
 const CLOCK_LATE_AT_MOST_MS = 60_000;
-/** A source the project has again within this long was only not found for a moment. */
-const GONE_KEPT_MS = 60 * 60_000;
+/**
+ * A source is forgotten once this many reads in a row found the project without it: about an hour
+ * of reads. Reads and not time, so an hour asleep or without an answer never forgets one.
+ */
+const ABSENT_READS_KEPT = 60;
 
 /** Where a source that has not answered yet starts: at `since`, told in its service's time. */
 const startingAt = (
@@ -491,6 +494,16 @@ const decodeKnown = Schema.decodeUnknownEffect(
     }),
   ),
 );
+/** What says that something watched does not answer, or does again. */
+const OUTAGE_CODES: ReadonlySet<string> = new Set<EventCode>([
+  "unavailable",
+  "disconnected",
+  "missingTool",
+  "waiting",
+  "answersAgain",
+]);
+const isOutage = (about: AutomationEventAbout | null) =>
+  about !== null && OUTAGE_CODES.has(about.code);
 const EventRow = Schema.Struct({
   kind: Schema.String,
   reason: Schema.String,
@@ -677,12 +690,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const encoded = yield* encodeAbout(about);
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        const [last] = yield* sql`
+        const latest = yield* sql`
           SELECT event_id AS "id", kind, reason, about_json AS "about" FROM automation_events
           WHERE automation_id = ${id} AND kind NOT IN ${sql.in(CALL_EVENTS)}
-          ORDER BY event_id DESC LIMIT 1
+          ORDER BY event_id DESC LIMIT ${isOutage(about) ? EVENTS_KEPT : 1}
         `.pipe(Effect.flatMap(decodeKnown));
-        if (last !== undefined && last.kind === kind && last.reason === reason) {
+        // A service that comes and goes counts up its two lines, and pushes no other out.
+        const other = latest.findIndex((event) => !isOutage(event.about));
+        const last = latest
+          .slice(0, isOutage(about) && other !== -1 ? other : latest.length)
+          .find((event) => event.kind === kind && event.reason === reason);
+        if (last !== undefined) {
           // A streak of several items is about none of them.
           const { item: _one, ...several } = about;
           const kept = sameItem(last.about?.item, about.item)
@@ -1531,19 +1549,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       reads.flatMap((read) => (read.state === "read" && marks.has(read.key) ? [read.key] : [])),
       readAt,
     );
-  });
-
-  /** Where an automation stands, without the sources its project lost for good. */
-  const watchOf = Effect.fn("AutomationRuns.watchOf")(function* (id: AutomationId, now: string) {
-    const watch = yield* inbox.watch(id);
-    if (watch === undefined) return undefined;
-    const sources = new Map(watch.sources);
-    for (const [source, { goneAt }] of watch.sources) {
-      if (goneAt === null || Date.parse(now) - Date.parse(goneAt) <= GONE_KEPT_MS) continue;
-      yield* inbox.forgetSource(id, source);
-      sources.delete(source);
+    const isRead = (source: string) =>
+      reads.some((read) => read.key === source && read.state === "read");
+    if ([...marks.keys()].every(isRead)) {
+      yield* inbox.readUpTo(id, version, startingAt(readAt, undefined).at);
     }
-    return { ...watch, sources };
   });
 
   /** Those that could not be read when turned on, and have been now for the first time. */
@@ -1573,7 +1583,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (shared && reads.length === 0) return watch.sources;
     const starts = new Map<string, AutomationInbox.SourceMark>();
     const beginning = new Map<string, AutomationInbox.WatchMarker>();
-    const known = { downSince: null, goneAt: null, looked: [] } as const;
+    const known = { downSince: null, absentReads: 0, looked: [] } as const;
     for (const read of reads) {
       const mark = watch?.sources.get(read.key);
       if (mark?.placed === true || read.state === "unconnected") continue;
@@ -1630,10 +1640,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     reads: ReadonlyArray<SourceRead>,
     at: string,
   ) {
-    for (const [source, { goneAt }] of marks) {
-      const isListed = reads.some((read) => read.key === source);
-      if (isListed && goneAt !== null) yield* inbox.noteSource(id, source, { goneAt: null });
-      if (!isListed && goneAt === null) yield* inbox.noteSource(id, source, { goneAt: at });
+    for (const [source, { absentReads }] of marks) {
+      if (reads.some((read) => read.key === source)) {
+        if (absentReads > 0) yield* inbox.noteSource(id, source, { absentReads: 0 });
+      } else if (absentReads < ABSENT_READS_KEPT) {
+        yield* inbox.noteSource(id, source, { absentReads: absentReads + 1 });
+      } else {
+        yield* inbox.forgetSource(id, source);
+      }
     }
     const watchedOnes = reads.flatMap(({ key, name, state }) => {
       const mark = marks.get(key);
@@ -1869,7 +1883,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const lookAtNew = Effect.fn("AutomationRuns.lookAtNew")(function* (watched: Watched) {
     const readAt = yield* nowIso;
     const watches = new Map<AutomationId, AutomationInbox.Watch | undefined>();
-    for (const { id } of watched.versions) watches.set(id, yield* watchOf(id, readAt));
+    for (const { id } of watched.versions) watches.set(id, yield* inbox.watch(id));
     const reads = yield* readSince(
       watched,
       (source) =>
@@ -1981,7 +1995,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const readAt = yield* nowIso;
     const watches = new Map<AutomationId, AutomationInbox.Watch | undefined>();
     for (const { id } of [...watched.versions, ...watched.full]) {
-      watches.set(id, yield* watchOf(id, readAt));
+      watches.set(id, yield* inbox.watch(id));
     }
     const reads = yield* readSince(watched, (source) => {
       const starts = watched.versions.flatMap(

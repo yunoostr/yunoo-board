@@ -25,8 +25,8 @@ export default Effect.gen(function* () {
       read_at TEXT,
       -- When the owner was told it does not answer; null once told it does again.
       down_since TEXT,
-      -- When the project stopped having it.
-      gone_at TEXT,
+      -- How many reads in a row found the project without it.
+      absent_reads INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (automation_id, source)
     ) WITHOUT ROWID
   `;
