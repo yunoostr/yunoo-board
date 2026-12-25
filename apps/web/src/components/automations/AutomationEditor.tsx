@@ -4,7 +4,6 @@ import {
   AUTOMATION_ISSUE_ACTIONS,
   AUTOMATION_PULL_REQUEST_ACTIONS,
   AUTOMATION_TRIGGER_ID,
-  isAutomationReferencePart,
   type Automation,
   AutomationConflictError,
   type AutomationGraph,
@@ -82,7 +81,13 @@ import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
-import { servicePresentation, useStepAction, useStepText, useTryText } from "./automationStepText";
+import {
+  servicePresentation,
+  useStepText,
+  useToWrite,
+  useTryText,
+  writesElsewhere,
+} from "./automationStepText";
 
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
@@ -100,12 +105,6 @@ const TYPING_MS = 1000;
 const onMac = isMacPlatform(navigator.platform);
 const draftKey = (environmentId: EnvironmentId, automationId: string) =>
   `${environmentId}/${automationId}`;
-
-/** Whether a step acts on the issue or pull request that started the run. */
-const onTrigger = (step: AutomationStep) =>
-  (step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : [])?.some(
-    (part) => isAutomationReferencePart(part) && part.ref.step === AUTOMATION_TRIGGER_ID,
-  ) === true;
 
 /** What started the run, to name the issue or the pull request a new step acts on. */
 const FROM_TRIGGER = [{ ref: { step: AUTOMATION_TRIGGER_ID, path: ["url"] } }];
@@ -381,7 +380,7 @@ function Editor(props: {
     return step === undefined ? text.trigger(graph.trigger).name : text.step(step).name;
   };
   const tryText = useTryText(stepName);
-  const stepAction = useStepAction(bots);
+  const toWrite = useToWrite(text, graph, bots, stepName);
   const botChoices = useBotChoices(bots);
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(environmentId, automation, graph);
@@ -654,51 +653,56 @@ function Editor(props: {
               ? gt`Then what comes next, by what “${{ name: stepName(step) }}” changes`
               : gt`Then what comes next, by what “${{ name: stepName(step) }}” gives at that moment`
       }`;
-    const linesOf = ({ sure, doubt }: ForRealPath) => {
-      const lines = sure.flatMap(({ tried, step, textBy }) => {
-        const name = text.step(step).name;
-        if (tried.needs !== undefined) return [goesBy({ step: tried.needs, by: "answers" })];
-        if (tried.outcome === "skipped" && step.type === "workflow") {
-          return [`• ${name}: ${gt`a try does not start it, and it can write`}`];
-        }
-        if (tried.outcome === "skipped" && step.type === "bot") {
-          return [`• ${name}: ${gt`works for real, and can write with its tools`}`];
-        }
-        if (tried.outcome !== "held") return [];
-        // The action on its item, then what it writes: "Comments on YB-498: …".
-        const on = tried.on?.name ?? (onTrigger(step) ? trial.on : null);
-        const action = stepAction(step, on) ?? name;
-        // A move already names its state.
-        const moves = step.type === "issue" && step.action === "setState";
-        const written = moves ? "" : (tried.text ?? "").replace(/\s+/g, " ").trim();
-        const line =
-          textBy !== undefined
-            ? gt`${{ action }}: with what “${{ name: stepName(textBy) }}” gives at that moment, so its text can differ from the try`
-            : written === ""
-              ? action
-              : gt`${{ action }}: ${{ text: written }}`;
-        return [
-          `• ${line}`,
-          ...(step.type === "approval" ? [gt`If you say yes to “${{ name }}”:`] : []),
-        ];
-      });
-      if (doubt !== null) lines.push(goesBy(doubt));
+    /** What a path writes, in lines, and whether any of it does write. */
+    const writesOf = ({ sure, doubt, maybe }: ForRealPath) => {
+      const lines: Array<string> = [];
+      let writes = false;
       // Said yes to, an approval nothing comes after leads to nothing more.
-      const last = lines.at(-1);
-      return last === undefined || last.startsWith("•") ? lines : lines.slice(0, -1);
+      let approved: string | null = null;
+      const say = (...more: ReadonlyArray<string>) => {
+        if (approved !== null) lines.push(approved);
+        approved = null;
+        lines.push(...more);
+      };
+      for (const { tried, step, textBy } of sure) {
+        const does = tried.outcome === "read" ? null : toWrite({ step, tried, textBy }, trial);
+        if (does === null) continue;
+        writes ||= does.writes;
+        const [first = "", ...more] = does.lines;
+        say(`• ${first}`, ...more.map((line) => `– ${line}`));
+        if (step.type === "approval") {
+          approved = gt`If you say yes to “${{ name: stepName(step.id) }}”:`;
+        }
+      }
+      if (doubt === null || maybe.length === 0) return { lines, writes };
+      say(goesBy(doubt));
+      for (const step of maybe) {
+        const does = toWrite({ step, tried: null }, trial);
+        if (does === null) continue;
+        writes ||= does.writes;
+        const [first = "", ...more] = does.lines;
+        say(`– ${gt`maybe: ${{ line: first }}`}`, ...more.map((line) => `– ${line}`));
+      }
+      return { lines, writes };
     };
-    const [approved, ...refusals] = forRealPaths(graph, trial);
-    const writes = approved === undefined ? [] : linesOf(approved);
-    const refusedWrites = refusals.flatMap((path) => {
-      const lines = linesOf(path);
-      return [
-        gt`If you say no to “${{ name: stepName(path.refused ?? "") }}”:`,
-        ...(lines.length === 0 ? [`• ${gt`nothing more is written`}`] : lines),
-      ];
-    });
-    // One that writes on another item than the one that starts it: each line says where.
-    const elsewhere = triedSteps(trial).some(({ on }) => on !== undefined && on.url !== trial.url);
-    const nothing = writes.length === 0;
+    const paths = forRealPaths(graph, trial).map((path) => ({ ...path, ...writesOf(path) }));
+    const [approved, ...refusals] = paths;
+    const refusedLines = refusals.flatMap(({ refused, lines }) => [
+      gt`If you say no to “${{ name: stepName(refused ?? "") }}”:`,
+      ...(lines.length === 0 ? [`• ${gt`nothing more is written`}`] : lines),
+    ]);
+    const nothing = !paths.some((path) => path.writes);
+    // The item is named above all of it only when nothing is written anywhere else.
+    const written = paths.flatMap(({ sure, maybe }) => [
+      ...sure,
+      ...maybe.map((step) => ({ step, tried: null })),
+    ]);
+    const onItem =
+      trial.on !== null &&
+      written.some(({ step }) => step.type === "issue" || step.type === "pullRequest") &&
+      !written.some((each) => writesElsewhere(each, trial))
+        ? trial.on
+        : null;
     const confirmed = await (requestConfirmDialog(
       [
         // The dialog takes the first line that ends in a question mark as its title: this one,
@@ -706,18 +710,18 @@ function Editor(props: {
         gt`Do it for real?`,
         nothing
           ? gt`It runs the automation as it is turned on. Nothing it does writes.`
-          : trial.on === null || elsewhere
+          : onItem === null
             ? gt`It will really write:`
-            : gt`It will really write on ${{ item: trial.on }}:`,
-        ...writes,
-        ...refusedWrites,
+            : gt`It will really write on ${{ item: onItem }}:`,
+        ...(approved?.lines ?? []),
+        ...refusedLines,
       ].join("\n"),
       {
         confirmLabel: nothing
           ? gt`Run it`
-          : trial.on === null || elsewhere
+          : onItem === null
             ? gt`Write for real`
-            : gt`Write on ${{ item: trial.on }}`,
+            : gt`Write on ${{ item: onItem }}`,
       },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;

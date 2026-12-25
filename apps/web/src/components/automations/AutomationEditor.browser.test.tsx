@@ -1065,7 +1065,7 @@ it("says when no issue suits what starts it, and offers nothing to do for real",
     .not.toBeInTheDocument();
 });
 
-it("does it for real on the issue tried, after naming it and each write", async () => {
+it("does it for real on the issue tried, after saying each write", async () => {
   freshServer();
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
   server.published = server.graph;
@@ -1079,7 +1079,7 @@ it("does it for real on the issue tried, after naming it and each write", async 
   await vi.waitFor(() => expect(server.ran).toEqual(["try-1"]));
   expect(host.asked[0]?.split("\n").slice(0, 2)).toEqual([
     "Do it for real?",
-    "It will really write on VEL-52:",
+    "It will really write:",
   ]);
   expect(host.asked[0]).toContain("Hi, about Paid twice");
 });
@@ -1345,6 +1345,14 @@ const approves: AutomationGraph["steps"][number] = {
   type: "approval",
   question: [{ text: "Go?" }],
 };
+const onApproval = (asks: AutomationGraph["steps"][number]): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [asks, comments("yes", "Approved")],
+  links: [
+    { from: "trigger", to: "ok" },
+    { from: "ok", to: "yes", branch: "yes" },
+  ],
+});
 /** An approval that comments either way, and what its try showed. */
 const eitherWay = (): AutomationTryResult => {
   published({
@@ -1397,9 +1405,10 @@ it("says a refusal leads somewhere when the try did not tell where", async () =>
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Run it" }));
   await vi.waitFor(() => expect(server.ran).toHaveLength(1));
-  expect(host.asked[0]?.split("\n").slice(-2)).toEqual([
+  expect(host.asked[0]?.split("\n").slice(-3)).toEqual([
     "If you say no to “Ask me”:",
     "• What comes next, which this try did not show",
+    `– maybe: Comments on ${VEL_52.url}: Refused`,
   ]);
 });
 
@@ -1490,6 +1499,156 @@ it("names in the title the issue tried only when every step writes on it", async
     "It will really write:",
   ]);
   expect(host.buttons).toEqual(["Write on VEL-52", "Write for real"]);
+});
+
+/** What the confirmation of a run for real says, past its title, and its button. */
+const confirmationOf = async (graph: AutomationGraph, trial: AutomationTryResult) => {
+  freshServer();
+  published(graph);
+  server.trial = { tryId: "try-1", ...trial };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  if (graph.trigger?.type === "manual") {
+    await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  } else {
+    await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  }
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  return { lines: host.asked[0]?.split("\n").slice(1), button: host.buttons[0] };
+};
+const files: AutomationGraph["steps"][number] = {
+  id: "file",
+  title: "",
+  type: "issue",
+  action: "create",
+  project: "p",
+  issueTitle: [{ text: "Refund" }],
+  body: [{ text: "Asked twice.\nPaid on Monday." }],
+};
+const filed = {
+  step: "file",
+  outcome: "held" as const,
+  text: "Refund",
+  body: "Asked twice.\nPaid on Monday.",
+};
+
+it("shows an issue it files whole, before it is filed and in the try", async () => {
+  const trial = { ...twoIssues, steps: [filed] };
+  expect(await confirmationOf(onIssue([files]), trial)).toEqual({
+    lines: [
+      "It will really write:",
+      "• Files an issue in p: Refund",
+      "– Description: Asked twice. Paid on Monday.",
+    ],
+    button: "Write for real",
+  });
+  freshServer();
+  published(onIssue([files]));
+  server.trial = trial;
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: /^File an issue/ }));
+  await expect.element(screen.getByText("Files an issue in p")).toBeVisible();
+  await expect.element(screen.getByText(/^Asked twice\.\s+Paid on Monday\.$/)).toBeVisible();
+});
+
+it("says all that may be written on each way, when only the run knows which", async () => {
+  const count = { id: "count", title: "Count", type: "workflow", workflow: "count" } as const;
+  const big = {
+    id: "big",
+    title: "",
+    type: "condition",
+    rules: [
+      {
+        left: [{ ref: { step: "count", path: ["value"] } }],
+        operator: "greaterThan",
+        right: [{ text: "5" }],
+      },
+    ],
+  } satisfies AutomationGraph["steps"][number];
+  const onFiled: AutomationGraph["steps"][number] = {
+    id: "next",
+    title: "",
+    type: "issue",
+    action: "comment",
+    project: "p",
+    issue: [{ ref: { step: "file", path: ["url"] } }],
+    body: [{ text: "By " }, { ref: { step: "count", path: ["value"] } }],
+  };
+  const { lines, button } = await confirmationOf(
+    {
+      trigger: { type: "issueOpened", project: "p" },
+      steps: [count, big, close, files, onFiled],
+      links: [
+        { from: "trigger", to: "count" },
+        { from: "count", to: "big" },
+        { from: "big", to: "close", branch: "yes" },
+        { from: "big", to: "file", branch: "no" },
+        { from: "file", to: "next" },
+      ],
+    },
+    {
+      ...twoIssues,
+      steps: [
+        { step: "count", outcome: "skipped" },
+        { step: "big", outcome: "skipped", needs: "count" },
+      ],
+    },
+  );
+  expect(lines).toEqual([
+    "It will really write:",
+    "• Count: a try does not start it, and it can write",
+    "• Then what comes next, by what “Count” changes",
+    "– maybe: Moves VEL-52 to Done",
+    "– maybe: Files an issue in p: Refund",
+    "– Description: Asked twice. Paid on Monday.",
+    "– maybe: Comments on the issue “File an issue” gives: By [What it returned]",
+  ]);
+  expect(button).toBe("Write for real");
+});
+
+it("says that no answer goes on as a yes, and after how long", async () => {
+  const asks = {
+    ...approves,
+    timeout: { amount: 2, unit: "hours" },
+    onTimeout: "approve",
+  } as const;
+  const { lines } = await confirmationOf(onApproval(asks), {
+    on: null,
+    steps: [
+      { step: "ok", outcome: "held", branch: "yes", text: "Go?" },
+      { step: "yes", outcome: "held", text: "Approved", on: VEL_52 },
+    ],
+  });
+  expect(lines).toEqual([
+    "It will really write:",
+    "• Question in your inbox: Go?",
+    "– No answer within 2 hours counts as a yes",
+    "If you say yes to “Ask me”:",
+    "• Comments on VEL-52: Approved",
+  ]);
+  const refuses = await confirmationOf(onApproval({ ...asks, onTimeout: "refuse" }), {
+    on: null,
+    steps: [{ step: "ok", outcome: "held", branch: "yes", text: "Go?" }],
+  });
+  expect(refuses.lines?.join()).not.toContain("counts as a yes");
+});
+
+it("says a comment left empty writes nothing", async () => {
+  const says = { ...comments("say", ""), body: [{ ref: { step: "trigger", path: ["title"] } }] };
+  expect(
+    await confirmationOf(onIssue([says as AutomationGraph["steps"][number]]), {
+      ...twoIssues,
+      steps: [{ step: "say", outcome: "held", text: "", on: VEL_52 }],
+    }),
+  ).toEqual({
+    lines: [
+      "It runs the automation as it is turned on. Nothing it does writes.",
+      "• Comments on VEL-52: nothing to write, so nothing is written",
+    ],
+    button: "Run it",
+  });
 });
 
 it("takes a try off the page once its issue changed, and tries again on that one", async () => {
@@ -2050,6 +2209,7 @@ it("for real, promises nothing that goes by what the bot answered on another iss
     "• Hugo studies the issue: works for real, and can write with its tools",
     "• Message in your inbox: Studied",
     "• Then what comes next, by what “Hugo studies the issue” answers",
+    "– maybe: Comments on VEL-52: [Questions to ask]",
   ]);
 });
 
@@ -2078,6 +2238,7 @@ it.each([
     said: [
       "• Hugo studies the issue: works for real, and can write with its tools",
       "• Then what comes next, by what “Hugo studies the issue” changes",
+      "– maybe: Moves VEL-52 to Done",
     ],
   },
   {
@@ -2086,6 +2247,7 @@ it.each([
     said: [
       "• Tidy up: a try does not start it, and it can write",
       "• Then what comes next, by what “Tidy up” changes",
+      "– maybe: Moves VEL-52 to Done",
     ],
   },
 ])("for real, promises nothing past an issue read again after $after", async ({ works, said }) => {
@@ -2260,9 +2422,11 @@ it("tries a bot's step without launching it, and says when it needs an answer no
   await expect.element(screen.getByText("Brief ready, bot not launched")).toBeVisible();
   await expect.element(screen.getByText("Read Paid twice")).toBeVisible();
   await expect
-    .element(screen.getByText("Goes by what “Hugo studies the issue” answers: no answer yet"))
+    .element(
+      screen.getByText("Not known in advance: it goes by what “Hugo studies the issue” gives"),
+    )
     .toBeVisible();
-  await expect.element(screen.getByRole("img", { name: "The try stopped here" })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Not known in advance" })).toBeVisible();
 });
 
 it("says a bot could not finish, on its card and above", async () => {

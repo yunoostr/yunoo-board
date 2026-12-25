@@ -1377,12 +1377,25 @@ export function AutomationStepPanel(props: {
                       {gt`The steps after it go by the answers of the last run.`}
                     </span>
                   ) : null}
+                  {tried.outcome === "held" && step.type === "issue" && step.action === "create" ? (
+                    <span className="text-muted-foreground">
+                      {gt`Files an issue in ${{ project: text.projectName(step.project) }}`}
+                    </span>
+                  ) : null}
                   {(tried.outcome === "held" || step.type === "bot") &&
                   (tried.text ?? "") !== "" ? (
                     <p className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 px-3 py-2 text-muted-foreground">
                       {tried.text}
                     </p>
                   ) : null}
+                  {(tried.body ?? "") === "" ? null : (
+                    <div className="flex flex-col gap-1">
+                      <span className="text-muted-foreground">{gt`Description`}</span>
+                      <p className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/50 px-3 py-2 text-muted-foreground">
+                        {tried.body}
+                      </p>
+                    </div>
+                  )}
                   {(tried.empty ?? []).length === 0 ? null : (
                     <span className="text-warning-foreground">
                       {gt`Empty on this item: ${{

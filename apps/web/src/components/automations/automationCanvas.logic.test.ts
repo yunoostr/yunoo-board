@@ -1,4 +1,4 @@
-import type { AutomationGraph, AutomationStep } from "@yunoo/contracts";
+import type { AutomationGraph, AutomationStep, AutomationTryResult } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
 import {
@@ -155,6 +155,55 @@ it("holds a try for sure until a step goes by what is only known on that run", (
   expect(pathOf("signed").sure).toEqual(["signed by trigger"]);
   expect(pathOf("ok", "way", "fixed").doubt).toBeNull();
   expect(pathOf("ok", "who").doubt).toEqual({ step: "ok", by: "answers" });
+});
+
+it("leaves no write of the graph untold, wherever the try stops being sure", () => {
+  const at = (id: string, extra: object) => ({ id, title: "", ...extra }) as AutomationStep;
+  const from = (step: string, ...path: Array<string>) => [{ ref: { step, path } }];
+  const rule = (left: ReturnType<typeof from>) => ({ type: "condition", rules: [{ left }] });
+  const steps = [
+    at("flow", { type: "workflow" }),
+    at("rule", rule(from("flow", "value"))),
+    at("wait", { type: "wait" }),
+    at("look", { type: "issue", action: "read" }),
+    at("ok", { type: "approval", question: [] }),
+    at("tell", { type: "notify", message: [] }),
+    at("file", { type: "issue", action: "create" }),
+    at("bot", { type: "bot", bot: "hugo" }),
+  ];
+  const links: AutomationGraph["links"] = [
+    { from: "trigger", to: "flow" },
+    { from: "flow", to: "rule" },
+    { from: "rule", to: "wait", branch: "yes" },
+    { from: "wait", to: "look" },
+    { from: "look", to: "ok" },
+    { from: "ok", to: "tell", branch: "yes" },
+    { from: "ok", to: "file", branch: "no" },
+    { from: "rule", to: "bot", branch: "no" },
+    { from: "file", to: "bot" },
+  ];
+  const toldWith = (...tried: AutomationTryResult["steps"]) =>
+    forRealPaths({ trigger: { type: "manual" }, steps, links }, { on: null, steps: tried }).map(
+      ({ sure, doubt, maybe }) => ({
+        sure: sure.map((each) => each.step.id),
+        doubt,
+        maybe: maybe.map((each) => each.id).toSorted(),
+      }),
+    );
+  const flow = { step: "flow", outcome: "skipped" } as const;
+  const all = ["bot", "file", "ok", "tell"];
+  expect(toldWith(flow, { step: "rule", outcome: "skipped", needs: "flow" })).toEqual([
+    { sure: ["flow"], doubt: { step: "flow", by: "does" }, maybe: all },
+  ]);
+  // Too many ways: what the try did not go through is told as such.
+  expect(toldWith({ step: "flow", outcome: "skipped", needs: "flow" })).toEqual([
+    { sure: [], doubt: { step: "flow", by: "untold" }, maybe: [...all, "flow"].toSorted() },
+  ]);
+  // Its refusal was not shown: what it leads to is told too.
+  expect(toldWith({ step: "ok", outcome: "held", branch: "yes" })).toEqual([
+    { sure: ["ok"], doubt: null, maybe: [] },
+    { sure: [], doubt: { step: "ok", by: "untold" }, maybe: ["bot", "file"] },
+  ]);
 });
 
 it("tells each refusal apart, from what led to its approval", () => {

@@ -4,6 +4,7 @@ import { useGT } from "gt-react";
 import {
   CheckIcon,
   CircleCheckIcon,
+  CircleDashedIcon,
   HourglassIcon,
   InboxIcon,
   LoaderCircleIcon,
@@ -274,7 +275,7 @@ const RAN_BORDER: Readonly<Record<RanState, string>> = {
 };
 
 const wentThrough = ({ tried }: CardProps) => tried?.step !== null && tried?.step !== undefined;
-/** The try ends on it: it could not, or it goes by an answer no bot gave yet. */
+/** The try ends on it, or cannot say what it does: that goes by what only a run gives. */
 const stoppedAt = ({ tried }: CardProps) =>
   tried?.step?.outcome === "failed" || tried?.step?.needs !== undefined;
 
@@ -332,16 +333,17 @@ function CardMarks(props: CardProps) {
   return (
     <>
       {props.ran === undefined ? null : <RanMark state={props.ran.state} />}
-      {!wentThrough(props) ? null : stoppedAt(props) ? (
+      {!wentThrough(props) ? null : props.tried?.step?.outcome === "failed" ? (
         <TriangleAlertIcon
           role="img"
           aria-label={gt`The try stopped here`}
-          className={cn(
-            "size-4 shrink-0",
-            props.tried?.step?.outcome === "failed"
-              ? "text-destructive-foreground"
-              : "text-warning-foreground",
-          )}
+          className="size-4 shrink-0 text-destructive-foreground"
+        />
+      ) : stoppedAt(props) ? (
+        <CircleDashedIcon
+          role="img"
+          aria-label={gt`Not known in advance`}
+          className="size-4 shrink-0 text-muted-foreground"
         />
       ) : (
         <CircleCheckIcon

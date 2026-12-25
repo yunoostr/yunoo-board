@@ -254,6 +254,36 @@ export interface ForRealPath {
   readonly refused: string | null;
   readonly sure: ReadonlyArray<SureStep>;
   readonly doubt: Doubt | null;
+  /** Every step that may write past the doubt, whichever way the run goes. */
+  readonly maybe: ReadonlyArray<AutomationStep>;
+}
+
+/** What a step gives a run: an answer, the effect of what it does, or what it reads then. */
+const doubtOn = (graph: AutomationGraph, id: string): Doubt => {
+  const step = graph.steps.find((each) => each.id === id);
+  if (step?.type === "bot" || step?.type === "approval") return { step: id, by: "answers" };
+  const reads =
+    step === undefined ||
+    step.type === "notify" ||
+    ((step.type === "issue" || step.type === "pullRequest") && step.action === "read");
+  return { step: id, by: reads ? "reads" : "does" };
+};
+
+/** The steps a run can reach from `from`, itself first, that write or let something write. */
+function writesFrom(graph: AutomationGraph, from: string) {
+  const reached = new Set([from]);
+  for (const at of reached) {
+    for (const link of graph.links) if (link.from === at) reached.add(link.to);
+  }
+  return [...reached].flatMap((id) => {
+    const step = graph.steps.find((each) => each.id === id);
+    return step === undefined ||
+      step.type === "condition" ||
+      step.type === "wait" ||
+      ((step.type === "issue" || step.type === "pullRequest") && step.action === "read")
+      ? []
+      : [step];
+  });
 }
 
 /**
@@ -291,10 +321,21 @@ function sureSteps(
         !(ref.path[0] === "approved" && graph.steps.some(isApproval(ref.step))),
     );
     if (hung !== undefined) {
-      return { sure, doubt: { step: hung.ref.step, by: unknown.get(hung.ref.step) ?? "does" } };
+      return {
+        sure,
+        doubt: { step: hung.ref.step, by: unknown.get(hung.ref.step) ?? "does" },
+        from: step.id,
+      };
+    }
+    if (tried.needs !== undefined) {
+      const doubt =
+        tried.needs === step.id
+          ? { step: step.id, by: "untold" as const }
+          : doubtOn(graph, tried.needs);
+      return { sure, doubt, from: step.id };
     }
     if (tried.outcome === "read" && at < steps.length - 1 && acted !== null) {
-      return { sure, doubt: { step: acted, by: "does" as const } };
+      return { sure, doubt: { step: acted, by: "does" as const }, from: step.id };
     }
     const target =
       step.type === "issue" ? step.issue : step.type === "pullRequest" ? step.pullRequest : [];
@@ -305,12 +346,11 @@ function sureSteps(
         : (target ?? []).filter(isAutomationReferencePart).find(({ ref }) => readThen.has(ref.step))
             ?.ref.step;
     if (chosenBy !== undefined) {
-      return { sure, doubt: { step: chosenBy, by: "reads" as const } };
+      return { sure, doubt: { step: chosenBy, by: "reads" as const }, from: step.id };
     }
     if (at >= before.length) {
       sure.push({ tried, step, ...(read === undefined ? {} : { textBy: read }) });
     }
-    if (tried.needs !== undefined) break;
     if (tried.outcome === "read") readThen.add(step.id);
     if (step.type === "bot" || step.type === "workflow") acted = step.id;
     if (step.type === "bot" || step.type === "approval") unknown.set(step.id, "answers");
@@ -319,7 +359,7 @@ function sureSteps(
     }
     if (read !== undefined && step.type === "notify") readThen.add(step.id);
   }
-  return { sure, doubt: null };
+  return { sure, doubt: null, from: null };
 }
 const isApproval = (id: string) => (step: AutomationStep) =>
   step.id === id && step.type === "approval";
@@ -336,8 +376,8 @@ export function forRealPaths(
     before: ReadonlyArray<AutomationTryStep>,
     path: ReadonlyArray<AutomationTryStep>,
   ) => {
-    const { sure, doubt } = sureSteps(graph, before, path);
-    paths.push({ refused, sure, doubt });
+    const { sure, doubt, from } = sureSteps(graph, before, path);
+    paths.push({ refused, sure, doubt, maybe: from === null ? [] : writesFrom(graph, from) });
     for (const { tried } of sure) {
       const led = [...before, ...path.slice(0, path.indexOf(tried) + 1)];
       for (const refusal of left) {
@@ -346,14 +386,16 @@ export function forRealPaths(
         follow(refusal.step, led, refusal.steps);
       }
       const untold =
-        graph.links.some((link) => link.from === tried.step && link.branch === "no") &&
         graph.steps.some(isApproval(tried.step)) &&
-        !(trial.refusals ?? []).some((refusal) => refusal.step === tried.step);
-      if (untold) {
+        !(trial.refusals ?? []).some((refusal) => refusal.step === tried.step)
+          ? graph.links.find((link) => link.from === tried.step && link.branch === "no")?.to
+          : undefined;
+      if (untold !== undefined) {
         paths.push({
           refused: tried.step,
           sure: [],
           doubt: { step: tried.step, by: "untold" },
+          maybe: writesFrom(graph, untold),
         });
       }
     }
