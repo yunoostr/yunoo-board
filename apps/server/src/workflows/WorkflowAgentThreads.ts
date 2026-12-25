@@ -5,11 +5,11 @@ import {
   CommandId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2AppThread,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
   type RunId,
-  type SkillLibrary,
   ThreadId,
 } from "@yunoo/contracts";
 import {
@@ -80,17 +80,23 @@ const SKILL_FILE_PATH = /[\\/]skills[\\/]([A-Za-z0-9_.-]+)[\\/]SKILL\.md$/;
 const READERS = ["cat", "head", "tail", "less", "more", "bat", "nl", "sed"];
 const EDITS_IN_PLACE = /^-(?:-in-place|[nErsuz]*i)/;
 // What a script is made of: what separates or redirects its commands, then its words. A backslash
-// before a letter is kept, as in a Windows path.
+// before a letter is kept, as in a Windows path. A comment is none of them.
 const SHELL_TOKEN =
-  /(&&|\|\||[;|&\n]|\d*[<>]+&?)|((?:"(?:\\.|[^"\\])*"|'[^']*'|\\[\s"'\\]|[^\s"';|&<>])+)/g;
+  /#[^\n]*|(&>>?|&&|\|\||[;|&\n]|\d*[<>]+&?)|((?:"(?:\\.|[^"\\])*"|'[^']*'|\\[\s"'\\]|[^\s"';|&<>])+)/g;
 const SHELL_QUOTED = /"((?:\\.|[^"\\])*)"|'([^']*)'|\\([\s"'\\])/g;
 // From a root, a home or a variable: not from the folder the command runs in.
 const ROOTED = /^(?:[\\/~$]|[A-Za-z]:)/;
 
-/** `path` seen from `folder`, without its `.` and `..`, its separators those of any system. */
+/**
+ * `path` seen from `folder`, without its `.` and `..`, its home, drive and separators written one
+ * way on any system.
+ */
 const located = (folder: string, path: string) => {
   const parts: Array<string> = [];
-  for (const part of (ROOTED.test(path) ? path : `${folder}/${path}`).split(/[\\/]/)) {
+  const whole = (ROOTED.test(path) ? path : `${folder}/${path}`)
+    .replace(/^\/?\$(?:HOME\b|\{HOME\})/, "~")
+    .replace(/^\/?([A-Za-z]):?(?=[\\/])/, (_drive, letter: string) => `/${letter.toLowerCase()}`);
+  for (const part of whole.split(/[\\/]/)) {
     if (part === "..") parts.pop();
     else if (part !== "" && part !== ".") parts.push(part);
   }
@@ -99,9 +105,12 @@ const located = (folder: string, path: string) => {
 
 /** The files `script`, run in `cwd`, shows: read by a command that only reads, to its output. */
 const filesShown = (script: string, cwd: string) => {
-  const commands: Array<{ words: Array<string>; piped: boolean; toFile: boolean }> = [
-    { words: [], piped: false, toFile: false },
-  ];
+  const commands: Array<{
+    words: Array<string>;
+    after: string;
+    piped: boolean;
+    toFile: boolean;
+  }> = [{ words: [], after: "", piped: false, toFile: false }];
   let skipsTarget = false;
   for (const [, operator, word] of script.matchAll(SHELL_TOKEN)) {
     const command = commands.at(-1)!;
@@ -126,7 +135,7 @@ const filesShown = (script: string, cwd: string) => {
       if (!operator.startsWith("2")) command.toFile = true;
     } else if (!operator.includes("<")) {
       command.piped = operator === "|";
-      commands.push({ words: [], piped: false, toFile: false });
+      commands.push({ words: [], after: operator, piped: false, toFile: false });
     }
   }
   const reads = commands.map(({ words }) => {
@@ -135,13 +144,24 @@ const filesShown = (script: string, cwd: string) => {
       READERS.includes(name) && !(name === "sed" && words.some((word) => EDITS_IN_PLACE.test(word)))
     );
   });
-  const shows = (at: number): boolean =>
-    reads[at] === true && commands[at]?.toFile === false && (!commands[at].piped || shows(at + 1));
+  const shows: Array<boolean> = [];
+  for (let at = commands.length - 1; at >= 0; at -= 1) {
+    const { piped, toFile } = commands[at]!;
+    shows[at] = reads[at] === true && !toFile && (!piped || shows[at + 1] === true);
+  }
   const files: Array<string> = [];
   let folder = cwd;
-  for (const [at, { words }] of commands.entries()) {
+  // How what came before ended, when its own name says so: `false && cat …` reads nothing.
+  let ended: "true" | "false" | undefined;
+  let skipped = false;
+  for (const [at, { words, after }] of commands.entries()) {
+    if (after !== "|") {
+      skipped = (after === "&&" && ended === "false") || (after === "||" && ended === "true");
+    }
+    if (skipped) continue;
+    ended = words[0] === "true" || words[0] === "false" ? words[0] : undefined;
     if (words[0] === "cd" && words[1] !== undefined) folder = located(folder, words[1]);
-    if (shows(at)) files.push(...words.slice(1).map((word) => located(folder, word)));
+    if (shows[at] === true) files.push(...words.slice(1).map((word) => located(folder, word)));
   }
   return files;
 };
@@ -160,41 +180,43 @@ export type ToolUse =
   | { readonly tool: string | null; readonly input: Schema.Json | undefined }
   | { readonly command: string };
 
-/** Where a thread works, to tell a project's skill from the bot's own of the same name. */
+/** Where a thread works, and which skills it was given there. */
 export interface SkillPlaces {
   /** The folder its commands run in. */
   readonly cwd: string;
-  /** The folders of its project. */
-  readonly project: ReadonlyArray<string>;
-  /** The files of each of the bot's skills found outside a project, by name. */
-  readonly own: ReadonlyMap<string, ReadonlyArray<string>>;
+  /**
+   * The files of the version it was given of each skill, by name. Left out where nothing chose
+   * one: any version of the name is then the bot's.
+   */
+  readonly given: ReadonlyMap<string, ReadonlyArray<string>> | undefined;
 }
 
 /**
  * The bot's skills a thread really opened, and how often: by the Skill tool, or by reading the
- * skill's file. A path only named in a command or a message opens nothing, and a skill of the
- * project is not the bot's own of that name.
+ * skill's file. A path only named in a command or a message opens nothing, and neither does a
+ * version of the skill the thread was not given.
  */
 export const skillsUsed = (
   uses: ReadonlyArray<ToolUse>,
   mine: ReadonlyArray<string>,
-  { cwd, project, own }: SkillPlaces,
+  { cwd, given }: SkillPlaces,
 ) => {
   const counted = new Map<string, number>();
   const count = (name: string | undefined) => {
     if (name !== undefined && mine.includes(name)) counted.set(name, (counted.get(name) ?? 0) + 1);
   };
-  const roots = project.map((root) => `${located("", root)}/`);
-  const opened = (file: string) => {
-    const name = SKILL_FILE_PATH.exec(file)?.[1];
-    const files = name === undefined ? undefined : own.get(name);
-    const isProjects =
-      files !== undefined &&
-      files.length > 0 &&
-      !files.some((each) => located("", each) === file) &&
-      roots.some((root) => file.startsWith(root));
-    if (!isProjects) count(name);
-  };
+  const skillOf = new Map(
+    [...(given ?? [])].flatMap(([name, files]) =>
+      files.map((file) => [located("", file), name] as const),
+    ),
+  );
+  // A path held in a variable cannot be compared: its name says which skill it is.
+  const opened = (file: string) =>
+    count(
+      given === undefined || file.includes("$")
+        ? SKILL_FILE_PATH.exec(file)?.[1]
+        : skillOf.get(file),
+    );
   for (const use of uses) {
     if ("command" in use) {
       filesShown(shellScript(use.command), cwd).forEach(opened);
@@ -275,34 +297,38 @@ export const makeUsesOf = Effect.gen(function* () {
   const appAccess = yield* Effect.serviceOption(BotAppAccess.BotAppAccess);
   const composio = yield* Effect.serviceOption(ComposioClient.ComposioClient);
   const projects = yield* Effect.serviceOption(ProjectService.ProjectService);
-  /** Where a thread of `bot` works, and the files of its skills outside a project. */
+  const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+  const rootOf = (id: ProjectId) =>
+    Option.isNone(projects)
+      ? Effect.succeedNone
+      : projects.value.getById(id).pipe(
+          Effect.map(Option.map((project) => project.workspaceRoot)),
+          Effect.orElseSucceed(() => Option.none<string>()),
+        );
+  /** Where a thread of `bot` works, and the skills it was given there, as its turns were. */
   const placesOf = Effect.fnUntraced(function* (
-    thread: { readonly projectId: ProjectId; readonly worktreePath: string | null },
+    thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath" | "providerInstanceId">,
     bot: BotDetails | undefined,
   ) {
-    const root = Option.isNone(projects)
+    const cwd = thread.worktreePath ?? Option.getOrNull(yield* rootOf(thread.projectId));
+    const driver = Option.isNone(providers)
       ? undefined
-      : yield* projects.value.getById(thread.projectId).pipe(
-          Effect.map(Option.map((project) => project.workspaceRoot)),
-          Effect.map(Option.getOrUndefined),
-          Effect.orElseSucceed(() => undefined),
-        );
-    const library =
-      Option.isNone(bots) || bot === undefined || bot.skills.length === 0
-        ? []
+      : (yield* providers.value.getProviders).find(
+          (provider) => provider.instanceId === thread.providerInstanceId,
+        )?.driver;
+    const agent = driver === "claudeAgent" ? "claude" : driver === "codex" ? "codex" : undefined;
+    const given =
+      Option.isNone(bots) || bot === undefined || bot.skills.length === 0 || agent === undefined
+        ? undefined
         : yield* bots.value
-            .skillLibrary({ projectRoots: [] })
-            .pipe(Effect.orElseSucceed((): SkillLibrary => []));
-    const own = new Map(
-      library.map((entry) => [
-        entry.name,
-        entry.versions
-          .filter((version) => version.botId === undefined || version.botId === bot?.id)
-          .flatMap((version) => [version.path, version.realPath ?? version.path]),
-      ]),
-    );
-    const project = [thread.worktreePath, root].flatMap((folder) => folder ?? []);
-    return { cwd: project[0] ?? "", project, own };
+            .givenSkillFiles({
+              id: bot.id,
+              agent,
+              projectRoot: cwd,
+              projectRoots: (yield* Effect.forEach(bot.projects, rootOf)).flatMap(Option.toArray),
+            })
+            .pipe(Effect.orElseSucceed(() => undefined));
+    return { cwd: cwd ?? "", given };
   });
   return Effect.fn("WorkflowAgentThreads.uses")(function* (threadId: ThreadId, botName: string) {
     const records = yield* threads

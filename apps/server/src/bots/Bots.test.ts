@@ -1567,6 +1567,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
                 projectRoot: cwd,
                 projectRoots: roots,
               });
+              const given = yield* bots.givenSkillFiles({
+                id: created.id,
+                agent,
+                projectRoot: cwd,
+                projectRoots: roots,
+              });
               const task = yield* bots.task(created.id, roots);
               const offPaths = new Set(yield* Effect.forEach(plan.offPaths, real));
               // The rule, place by place, for this thread and agent.
@@ -1626,6 +1632,16 @@ it.layer(NodeServices.layer)("Bots", (it) => {
                   active.add(yield* real(skill.path));
                 }
                 assert.isFalse(offPaths.has(winner), what);
+                // The files said to be given are the winner's, at each place it is found.
+                const givenFiles = given.get(entry.name) ?? [];
+                for (const found of entry.found) {
+                  const at = path.join(places[found.place], entry.name, "SKILL.md");
+                  assert.strictEqual(
+                    givenFiles.includes(at),
+                    found.real === winner,
+                    `${what}: ${at}`,
+                  );
+                }
                 if (files.length > 1) {
                   assert.deepStrictEqual([...active], [winner], what);
                 } else {
