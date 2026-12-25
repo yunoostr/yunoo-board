@@ -209,6 +209,17 @@ describe("JiraIssueTracker", () => {
     }),
   );
 
+  it.effect("says how far the site's clock is from this one with a page of issues", () =>
+    Effect.gen(function* () {
+      const { tracker } = fakeJira({
+        "POST /rest/api/3/search/jql": () =>
+          Response.json({ issues: [] }, { headers: { date: "Thu, 01 Jan 1970 00:03:00 GMT" } }),
+      });
+      const page = yield* (yield* tracker).listIssues({ ...listInput, sort: "created" });
+      expect(page.clockAhead).toBe(180_000);
+    }),
+  );
+
   it.effect("reads an issue with the moves its workflow offers and what the account may do", () =>
     Effect.gen(function* () {
       const { tracker } = fakeJira({

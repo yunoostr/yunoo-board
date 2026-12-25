@@ -21,7 +21,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
-import { Issue, PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { type ForgeSource, Issue, PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import {
   addressOf,
   decide,
@@ -340,9 +340,9 @@ export const tryItems = Effect.fnUntraced(function* (
   const project =
     "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
   const to = trigger.type === "issueChanged" ? (trigger.to ?? "") : "";
-  const page =
+  const sources: ReadonlyArray<ForgeSource<Issue | PullRequest>> =
     trigger.type === "issueChanged"
-      ? yield* forge.issues.listPage({
+      ? yield* forge.issues.sourcePage({
           project,
           state: "all",
           sort: "updated",
@@ -354,9 +354,12 @@ export const tryItems = Effect.fnUntraced(function* (
               : { stateName: to }),
         })
       : kind === "issue"
-        ? yield* forge.issues.listPage({ project, sort: "created", limit: 20 })
-        : yield* forge.pullRequests.listPage({ project, sort: "created", limit: 20 });
-  const entries: ReadonlyArray<object> = page.entries;
+        ? yield* forge.issues.sourcePage({ project, sort: "created", limit: 20 })
+        : yield* forge.pullRequests.sourcePage({ project, sort: "created", limit: 20 });
+  const by = trigger.type === "issueChanged" ? "updatedAt" : "createdAt";
+  const entries = sources
+    .flatMap((source) => source.entries)
+    .toSorted((left, right) => right[by].localeCompare(left[by]));
   const listed = entries.flatMap((item) => {
     const fired = firedOf(item, kind);
     return fired !== null && suits(trigger, fired) ? [fired] : [];
@@ -373,7 +376,9 @@ export const tryItems = Effect.fnUntraced(function* (
       ...(again === null ? [] : [again]),
       ...listed.filter((item) => again === null || item["url"] !== again["url"]),
     ],
-    unanswered: ("unanswered" in page ? page.unanswered : undefined) ?? [],
+    unanswered: [
+      ...new Set(sources.flatMap(({ name, state }) => (state === "down" ? [name] : []))),
+    ],
   };
 });
 
