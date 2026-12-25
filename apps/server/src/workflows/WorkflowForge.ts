@@ -380,7 +380,11 @@ export class WorkflowForge extends Context.Service<
         >,
         WorkflowForgeError
       >;
-      readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
+      /** `anew` asks the tracker itself, never the copy the server holds for a moment. */
+      readonly read: (
+        issue: IssueAddress,
+        options?: { readonly anew?: boolean },
+      ) => Effect.Effect<IssueDetail, WorkflowForgeError>;
       /** Whether the issue at an address is in the project's own team or repository. */
       readonly owns: (issue: {
         readonly project: string;
@@ -422,8 +426,10 @@ export class WorkflowForge extends Context.Service<
       readonly notListingByCreation: (
         project: string,
       ) => Effect.Effect<ReadonlyArray<string>, WorkflowForgeError>;
+      /** `anew` asks the host itself, never the copy the server holds for a moment. */
       readonly read: (
         pullRequest: PullRequestAddress,
+        options?: { readonly anew?: boolean },
       ) => Effect.Effect<PullRequestDetail, WorkflowForgeError>;
       readonly comment: (
         pullRequest: PullRequestAddress,
@@ -843,10 +849,10 @@ export const layer = Layer.effect(
             result.trackers.every((tracker) => tracker.capabilities?.listsByCreation !== false)
           );
         }),
-        read: Effect.fn("WorkflowForge.issues.read")(function* (issue) {
+        read: Effect.fn("WorkflowForge.issues.read")(function* (issue, options) {
           const ref = yield* issueRef(issue);
           const detail = yield* issues
-            .detail(ref)
+            .detail(options?.anew === true ? { ...ref, refresh: true } : ref)
             .pipe(Effect.mapError((cause) => forgeFailure("Could not read the issue", cause)));
           yield* noteReference(issueReference(ref, detail));
           return detail;
@@ -940,8 +946,9 @@ export const layer = Layer.effect(
               .map((provider) => provider.host);
           },
         ),
-        read: Effect.fn("WorkflowForge.pullRequests.read")(function* (pullRequest) {
+        read: Effect.fn("WorkflowForge.pullRequests.read")(function* (pullRequest, options) {
           const ref = yield* pullRequestRef(pullRequest);
+          if (options?.anew === true) yield* pullRequests.invalidate({ reference: ref });
           // Fresh, not a held copy: checks that passed before a push must not end a wait after it.
           const detail = yield* pullRequests
             .detail({ ...ref, allowStale: false })

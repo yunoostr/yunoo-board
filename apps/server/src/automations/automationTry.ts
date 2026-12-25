@@ -290,8 +290,8 @@ export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | 
   if (kind === "issue" && !(yield* forge.issues.owns(address))) return null;
   const read =
     kind === "issue"
-      ? yield* forge.issues.read(address)
-      : listedAs(yield* forge.pullRequests.read(address), address.url);
+      ? yield* forge.issues.read(address, { anew: true })
+      : listedAs(yield* forge.pullRequests.read(address, { anew: true }), address.url);
   const fired = read === null ? null : firedOf(read, kind);
   return fired !== null && suits(trigger, fired) ? fired : null;
 });

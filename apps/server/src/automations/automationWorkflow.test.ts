@@ -9,6 +9,7 @@ import {
   type AutomationInboxList,
   type AutomationValue,
   EnvironmentId,
+  type IssueDetail,
   OrchestratorMcpFailure,
   PeerLinkError,
   ThreadId,
@@ -274,23 +275,46 @@ it.effect(
 
 it.effect("a step that fails pauses its run, which the engine tries again later", () =>
   Effect.gen(function* () {
-    const { boot, storage } = yield* harness();
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    const price = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "250" });
+    tracker.issues.push(price);
     const id = yield* automationWith({
       trigger: { type: "manual" },
       steps: [
         {
+          id: "price",
+          title: "",
+          type: "issue",
+          action: "read",
+          project: "project-1",
+          issue: text(price.url),
+        },
+        {
           id: "big",
           title: "Plus de 100 € ?",
           type: "condition",
-          rules: [{ left: text("cent euros"), operator: "greaterThan", right: text("100") }],
+          rules: [
+            {
+              left: [{ ref: { step: "price", path: ["title"] } }],
+              operator: "greaterThan",
+              right: text("100"),
+            },
+          ],
         },
       ],
-      links: [{ from: "trigger", to: "big" }],
+      links: [
+        { from: "trigger", to: "price" },
+        { from: "price", to: "big" },
+      ],
     }).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
         const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* launch({ id });
+        const toRun = yield* triedRun({ id });
+        tracker.issues[0] = { ...price, title: "cent euros" };
+        const { runId } = yield* runs.runNow(toRun, "test");
         const paused = yield* workflows.waitFor(runId, (run) => run.status === "paused");
         assert.strictEqual(paused.pauses, 1);
         assert.isNotNull(paused.resumesAt);
@@ -2813,6 +2837,41 @@ it.effect.each([
         assert.lengthOf(yield* workflows.list(), 0);
         // A new try shows it as it is now, and runs.
         yield* runs.runNow(yield* triedRun({ id }), "test");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("for real, compares the issue as it is, never a copy held since the try", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const shown = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z", title: "Shown" });
+    tracker.issues.push(shown);
+    const held: { copy?: IssueDetail } = {};
+    const forge = WorkflowForge.of({
+      ...tracker.service,
+      issues: {
+        ...tracker.service.issues,
+        read: (address, options) => {
+          const copy = options?.anew === true ? undefined : held.copy;
+          return copy === undefined
+            ? Effect.tap(tracker.service.issues.read(address), (read) =>
+                Effect.sync(() => void (held.copy = read)),
+              )
+            : Effect.succeed(copy);
+        },
+      },
+    });
+    const { boot, storage } = yield* harness(forge);
+    yield* at("2026-12-23T09:00:00Z");
+    const id = yield* automationWith(urgentOrNot).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const toRun = yield* triedRun({ id });
+        tracker.issues[0] = { ...shown, title: "Changed since" };
+        assert.strictEqual(yield* refusedCode(runs.runNow(toRun, "test")), "itemChanged");
+        assert.isUndefined(tracker.issueComments.get(shown.url));
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

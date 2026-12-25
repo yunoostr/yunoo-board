@@ -266,3 +266,56 @@ it.effect.each([
     ),
   ),
 );
+
+it.effect("reads an issue or a pull request anew when asked, past the copy held", () => {
+  const asked: Array<string> = [];
+  const url = "https://github.com/me/app/pull/7";
+  const layer = WorkflowForge.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(IssueService.IssueService)({
+          detail: (input) =>
+            Effect.sync(() => {
+              asked.push(input.refresh === true ? "issue anew" : "issue");
+              return { title: "", url: "", state: { category: "started" } } as never;
+            }),
+        }),
+        Layer.mock(PullRequestService.PullRequestService)({
+          ownsRepository: () => Effect.succeed(true),
+          invalidate: ({ reference }) =>
+            Effect.sync(() => void asked.push(`forget ${reference?.number}`)),
+          detail: () =>
+            Effect.sync(() => {
+              asked.push("pull request");
+              return { projectId, repository: "me/app", number: 7, title: "", url } as never;
+            }),
+        }),
+        Layer.mock(ProjectService.ProjectService)({
+          getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+        }),
+      ),
+    ),
+  );
+  return Effect.gen(function* () {
+    const { issues, pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const issue = {
+      projectId,
+      tracker: IssueTrackerKind.make("github"),
+      host: "github.com",
+      scope: "me/app",
+      key: "3",
+    };
+    const pullRequest = { project: "/home/me/app", url };
+    yield* issues.read(issue);
+    yield* issues.read(issue, { anew: true });
+    yield* pullRequests.read(pullRequest);
+    yield* pullRequests.read(pullRequest, { anew: true });
+    assert.deepStrictEqual(asked, [
+      "issue",
+      "issue anew",
+      "pull request",
+      "forget 7",
+      "pull request",
+    ]);
+  }).pipe(Effect.provide(layer));
+});
