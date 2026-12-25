@@ -1807,39 +1807,57 @@ describe("an issue that changes", () => {
     }),
   );
 
-  it.effect("a lost change that shows in the next look starts nothing, however late that is", () =>
-    Effect.gen(function* () {
-      const { started, tracker, layer } = yield* setup();
-      yield* Effect.gen(function* () {
-        yield* runMigrations();
-        const inbox = yield* AutomationInbox.AutomationInbox;
-        yield* at("2026-12-23T09:00:00.000Z");
-        const issue = issueOf({
-          key: "1",
-          createdAt: "2026-12-22T00:00:00.000Z",
-          state: "Backlog",
-        });
-        tracker.issues.push(issue);
-        yield* automationWith(changedTo("Triage"));
-        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
-        const triage = AutomationInbox.changeValue(
-          "state",
-          { name: "Triage", category: "open" },
-          true,
-          "linear",
-        );
-        yield* at("2026-12-23T09:01:30.000Z");
-        yield* inbox.noteChange(issue.url, "state", triage);
-        // The tracker is cut off for a while, and someone comments before it is read again.
-        tracker.failing.reads = "Down.";
-        tracker.failing.trouble = "unavailable";
-        yield* sweepFor("2026-12-23T09:02:00.000Z", 4);
-        tracker.failing.reads = null;
-        tracker.issues[0] = moved("1", "2026-12-22T00:00:00.000Z", "2026-12-23T09:20:10.000Z");
-        yield* sweepFor("2026-12-23T09:21:00.000Z", 8);
-        assert.lengthOf(started, 0);
-      }).pipe(Effect.provide(layer));
-    }),
+  it.effect.each([
+    { others: "nothing else is read", isAlone: true },
+    { others: "the project's other service is read", isAlone: false },
+  ])(
+    "a lost change that shows in the next look, however late, starts nothing: $others",
+    ({ isAlone }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const inbox = yield* AutomationInbox.AutomationInbox;
+          yield* at("2026-12-23T09:00:00.000Z");
+          const issue = issueOf({
+            key: "1",
+            createdAt: "2026-12-22T00:00:00.000Z",
+            state: "Backlog",
+          });
+          tracker.issues.push(issue);
+          if (!isAlone) {
+            tracker.issues.push(
+              issueOf({
+                key: "2",
+                createdAt: "2026-12-22T00:00:00.000Z",
+                state: "Backlog",
+                tracker: "github",
+              }),
+            );
+          }
+          yield* automationWith(changedTo("Triage"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          const triage = AutomationInbox.changeValue(
+            "state",
+            { name: "Triage", category: "open" },
+            true,
+            "linear",
+          );
+          yield* at("2026-12-23T09:01:30.000Z");
+          yield* inbox.noteChange(issue.url, "state", triage);
+          // The tracker is cut off for a while, and someone comments before it is read again.
+          if (isAlone) {
+            tracker.failing.reads = "Down.";
+            tracker.failing.trouble = "unavailable";
+          } else tracker.muted.add("linear");
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 4);
+          tracker.failing.reads = null;
+          tracker.muted.clear();
+          tracker.issues[0] = moved("1", "2026-12-22T00:00:00.000Z", "2026-12-23T09:20:10.000Z");
+          yield* sweepFor("2026-12-23T09:21:00.000Z", 8);
+          assert.lengthOf(started, 0);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect("says a state gone from the tracker, and refuses to publish one it never had", () =>
