@@ -1069,6 +1069,16 @@ export const AutomationSummary = Schema.Struct({
   heldStarts: Schema.optionalKey(NonNegativeInt),
   /** It keeps as many as it can: what comes next is read once there is room. */
   heldFull: Schema.optionalKey(Schema.Boolean),
+  /** On again, it makes the starts it kept a few at a time: how many an hour at most. */
+  releasing: Schema.optionalKey(
+    Schema.Struct({
+      perHour: NonNegativeInt,
+      /** When the last of them goes, unless something else than that pace holds them back. */
+      lastAt: Schema.optionalKey(IsoDateTime),
+    }),
+  ),
+  /** A person paused it, not itself: said while starts it kept wait. */
+  pausedByPerson: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 

@@ -9641,6 +9641,12 @@
   ],
   "9bc89d1a217c6cc5": "Den ser inte det den bevakar just nu: tjänsten ber dig vänta.",
   "f6570b3057a490f7": "Den ser inte det den bevakar just nu: tjänsten svarar inte.",
+  "7ae05af8e6978cb6": "Den är pausad.",
+  "b9f033b9ebe47354": [
+    "För många starter på en timme: den pausades. ",
+    ["count"],
+    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
+  ],
   "3932dfbcfee2be38": [
     [
       "count",
@@ -9650,11 +9656,6 @@
         "other": ["För många starter på en timme: den pausades. ", ["count"], " starter väntar."]
       }
     ]
-  ],
-  "b9f033b9ebe47354": [
-    "För många starter på en timme: den pausades. ",
-    ["count"],
-    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
   ],
   "2f826dc9c0e3b153": "Den är på, men den senaste körningen stannade: ett steg misslyckades.",
   "be44a94543902b37": [
@@ -10040,6 +10041,30 @@
   "7de9b7fddf1d188a": "Ingen automatisering matchar.",
   "969e6adce536dcf0": "Dina automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
+  "b72618e405ee806e": ["omkring kl. ", ["time"]],
+  "fd563acb52d107e0": ["i morgon omkring kl. ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar."],
+        "other": [["count"], " starter väntar."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar, klart ", ["when"]],
+        "other": [["count"], " starter väntar, klart ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["De startar lite i taget, högst ", ["count"], " i timmen."],
+  "c08e8bd8e6c0e58a": ["Beräknas vara klart ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titel",
   "a3d330ab723946ff": "Id",
   "83e7fe6401f0176f": "Länk",
@@ -10193,16 +10218,26 @@
   "26bdf82b119a691c": ["ignorerades, inte längre tilldelat ", ["person"]],
   "4189ee4e1669e5b6": "en väntande körning kunde inte stoppas, den kan fortfarande starta",
   "d1662f802f09036b": ["pausades av sig själv: den startade ", ["count"], " gånger på en timme"],
-  "c1522632c311caf5": [
-    "pausades av sig själv: dina automatiseringar med en bot startade ",
-    ["count"],
-    " gånger på en timme. De mest aktiva: ",
-    ["automations"]
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["pausades av sig själv: ", ["count"], " start till kom medan den kom ikapp"],
+        "other": ["pausades av sig själv: ", ["count"], " starter till kom medan den kom ikapp"]
+      }
+    ]
   ],
   "f979daeed7c999f2": [
     "pausades av sig själv: dina automatiseringar med en bot startade ",
     ["count"],
     " gånger på en timme"
+  ],
+  "c1522632c311caf5": [
+    "pausades av sig själv: dina automatiseringar med en bot startade ",
+    ["count"],
+    " gånger på en timme. De mest aktiva: ",
+    ["automations"]
   ],
   "51a79cd943da43c5": "startades inte, Yunoo var avstängt då",
   "a568f6c960c97825": "startades inte, Yunoo var avstängt i mer än tolv timmar",

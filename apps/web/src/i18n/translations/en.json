@@ -9574,6 +9574,7 @@
   ],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
+  "7ae05af8e6978cb6": "It is paused.",
   "b9f033b9ebe47354": [
     "Too many starts in an hour: it was paused. ",
     ["count"],
@@ -9970,6 +9971,30 @@
   "7de9b7fddf1d188a": "No automation matches.",
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
+  "b72618e405ee806e": ["around ", ["time"]],
+  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting."],
+        "other": [["count"], " starts are waiting."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting, done ", ["when"]],
+        "other": [["count"], " starts are waiting, all done ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
+  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
   "b8280dcc9dac7ca8": "Title",
   "a3d330ab723946ff": "Identifier",
   "83e7fe6401f0176f": "Link",
@@ -10123,6 +10148,16 @@
   "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
   "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
+        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
+      }
+    ]
+  ],
   "f979daeed7c999f2": [
     "paused by itself: your automations with a bot started ",
     ["count"],

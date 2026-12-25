@@ -34,6 +34,7 @@ const server = vi.hoisted(() => ({
   published: null as AutomationGraph | null,
   enabled: false,
   heldStarts: 0,
+  pausedByPerson: false,
   mayWrite: true,
   tokens: 1,
   /** How the next change of address goes wrong: before it is made, or once it is. */
@@ -133,7 +134,14 @@ vi.mock(import("~/state/query"), async (original) => {
     }
     if (label.includes("automations:list")) {
       return answer({
-        automations: [{ ...automation(), problems: [], heldStarts: server.heldStarts }],
+        automations: [
+          {
+            ...automation(),
+            problems: [],
+            heldStarts: server.heldStarts,
+            pausedByPerson: server.pausedByPerson,
+          },
+        ],
         services: {},
       } as object as AutomationListResult);
     }
@@ -214,6 +222,7 @@ const freshServer = (graph: AutomationGraph = CALLED) =>
     published: null,
     enabled: false,
     heldStarts: 0,
+    pausedByPerson: false,
     mayWrite: true,
     tokens: 1,
     changeLost: null,
@@ -309,6 +318,11 @@ it.each([
     "paused for starting too often",
     { published: CALLED, enabled: false, heldStarts: 3 },
     /paused, so the call waits with the others/,
+  ],
+  [
+    "paused by a person while some wait",
+    { published: CALLED, enabled: false, heldStarts: 3, pausedByPerson: true },
+    /shows here, and starts nothing/,
   ],
 ])("says before a try what a call does: %s", async (_, state, said) => {
   freshServer();

@@ -9743,6 +9743,12 @@
   ],
   "9bc89d1a217c6cc5": "Elle ne voit pas ce qu'elle surveille pour le moment : le service demande d'attendre.",
   "f6570b3057a490f7": "Elle ne voit pas ce qu'elle surveille pour le moment : le service ne répond pas.",
+  "7ae05af8e6978cb6": "Elle est en pause.",
+  "b9f033b9ebe47354": [
+    "Trop de départs en une heure : elle s'est mise en pause. ",
+    ["count"],
+    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
+  ],
   "3932dfbcfee2be38": [
     [
       "count",
@@ -9760,11 +9766,6 @@
         ]
       }
     ]
-  ],
-  "b9f033b9ebe47354": [
-    "Trop de départs en une heure : elle s'est mise en pause. ",
-    ["count"],
-    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
   ],
   "2f826dc9c0e3b153": "Elle est active, mais sa dernière exécution s'est arrêtée : une étape a échoué.",
   "be44a94543902b37": [
@@ -10158,6 +10159,30 @@
   "7de9b7fddf1d188a": "Aucune automatisation ne correspond.",
   "969e6adce536dcf0": "Vos automatisations",
   "38d4ef9e9f09163c": "Ce qui se lance tout seul, avec ou sans vos bots.",
+  "b72618e405ee806e": ["vers ", ["time"]],
+  "fd563acb52d107e0": ["demain vers ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ attend."],
+        "other": [["count"], " départs attendent."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ attend, fin prévue ", ["when"]],
+        "other": [["count"], " départs attendent, fin prévue ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Ils partent peu à peu, ", ["count"], " par heure au plus."],
+  "c08e8bd8e6c0e58a": ["Fin prévue ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titre",
   "a3d330ab723946ff": "Identifiant",
   "83e7fe6401f0176f": "Lien",
@@ -10315,16 +10340,34 @@
     ["count"],
     " fois en une heure"
   ],
-  "c1522632c311caf5": [
-    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
-    ["count"],
-    " fois en une heure. Les plus actives : ",
-    ["automations"]
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "mise en pause toute seule : ",
+          ["count"],
+          " autre départ est arrivé pendant qu'elle rattrapait son retard"
+        ],
+        "other": [
+          "mise en pause toute seule : ",
+          ["count"],
+          " autres départs sont arrivés pendant qu'elle rattrapait son retard"
+        ]
+      }
+    ]
   ],
   "f979daeed7c999f2": [
     "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
     ["count"],
     " fois en une heure"
+  ],
+  "c1522632c311caf5": [
+    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure. Les plus actives : ",
+    ["automations"]
   ],
   "51a79cd943da43c5": "pas lancée, Yunoo était éteint à ce moment-là",
   "a568f6c960c97825": "pas lancée, Yunoo a été éteint plus de douze heures",

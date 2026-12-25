@@ -337,6 +337,14 @@ export function useEventLine() {
       case "tooManyStarts":
       case "tooManyWrites":
         return gt`paused by itself: it started ${{ count }} times in an hour`;
+      case "tooManyMeanwhile":
+        return gt`${plural(
+          { count },
+          {
+            one: part`paused by itself: ${{ count }} more start came while it caught up`,
+            other: part`paused by itself: ${{ count }} more starts came while it caught up`,
+          },
+        )}`;
       case "tooManyStartsHere":
         return busiest === ""
           ? gt`paused by itself: your automations with a bot started ${{ count }} times in an hour`

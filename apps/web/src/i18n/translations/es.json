@@ -9690,6 +9690,12 @@
   ],
   "9bc89d1a217c6cc5": "Por ahora no ve lo que vigila: el servicio pide esperar.",
   "f6570b3057a490f7": "Por ahora no ve lo que vigila: el servicio no responde.",
+  "7ae05af8e6978cb6": "Está en pausa.",
+  "b9f033b9ebe47354": [
+    "Demasiados inicios en una hora: se ha pausado. ",
+    ["count"],
+    " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
+  ],
   "3932dfbcfee2be38": [
     [
       "count",
@@ -9707,11 +9713,6 @@
         ]
       }
     ]
-  ],
-  "b9f033b9ebe47354": [
-    "Demasiados inicios en una hora: se ha pausado. ",
-    ["count"],
-    " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
   ],
   "2f826dc9c0e3b153": "Está activa, pero su última ejecución se detuvo: falló un paso.",
   "be44a94543902b37": [
@@ -10102,6 +10103,30 @@
   "7de9b7fddf1d188a": "Ninguna automatización coincide.",
   "969e6adce536dcf0": "Sus automatizaciones",
   "38d4ef9e9f09163c": "Lo que se inicia solo, con o sin sus bots.",
+  "b72618e405ee806e": ["hacia las ", ["time"]],
+  "fd563acb52d107e0": ["mañana hacia las ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio está en espera."],
+        "other": [["count"], " inicios están en espera."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio en espera, fin previsto ", ["when"]],
+        "other": [["count"], " inicios en espera, fin previsto ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Salen poco a poco, ", ["count"], " por hora como máximo."],
+  "c08e8bd8e6c0e58a": ["Fin previsto ", ["when"], "."],
   "b8280dcc9dac7ca8": "Título",
   "a3d330ab723946ff": "Identificador",
   "83e7fe6401f0176f": "Enlace",
@@ -10255,16 +10280,26 @@
   "26bdf82b119a691c": ["ignorada, ya no está asignada a ", ["person"]],
   "4189ee4e1669e5b6": "no se pudo detener una ejecución en espera, aún puede empezar",
   "d1662f802f09036b": ["se pausó sola: se inició ", ["count"], " veces en una hora"],
-  "c1522632c311caf5": [
-    "se pausó sola: tus automatizaciones con un bot se iniciaron ",
-    ["count"],
-    " veces en una hora. Las más activas: ",
-    ["automations"]
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["se pausó sola: llegó ", ["count"], " inicio más mientras se ponía al día"],
+        "other": ["se pausó sola: llegaron ", ["count"], " inicios más mientras se ponía al día"]
+      }
+    ]
   ],
   "f979daeed7c999f2": [
     "se pausó sola: tus automatizaciones con un bot se iniciaron ",
     ["count"],
     " veces en una hora"
+  ],
+  "c1522632c311caf5": [
+    "se pausó sola: tus automatizaciones con un bot se iniciaron ",
+    ["count"],
+    " veces en una hora. Las más activas: ",
+    ["automations"]
   ],
   "51a79cd943da43c5": "no se inició, Yunoo estaba apagado en ese momento",
   "a568f6c960c97825": "no se inició, Yunoo estuvo apagado más de doce horas",

@@ -246,6 +246,46 @@ it("says in words why one cannot see what it watches", async () => {
   await expect.element(screen.getByText("draft", { exact: true })).not.toBeInTheDocument();
 });
 
+it("says what one that is on still has to start, unless its last run failed", async () => {
+  using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
+  vi.setSystemTime(new Date(2026, 11, 25, 22, 0));
+  const heldStarts = 180;
+  const run = {
+    startedAt: "2026-12-25T09:00:00.000Z",
+    endedAt: null,
+    detail: null,
+    runId: "run-1",
+  };
+  store.environments = [mac];
+  store.entries = [
+    automation("a1", "Tri", {
+      heldStarts,
+      releasing: { perHour: 20, lastAt: new Date(2026, 11, 26, 6, 0).toISOString() },
+      lastRun: { ...run, status: "completed" },
+    }),
+    automation("a2", "Relecture", {
+      heldStarts: 1,
+      releasing: { perHour: 20, lastAt: new Date(2026, 11, 25, 22, 50).toISOString() },
+    }),
+    automation("a3", "Relance", { heldStarts: 40, releasing: { perHour: 20 } }),
+    automation("a4", "Envoi", {
+      heldStarts: 7,
+      lastRun: { ...run, status: "stopped", failedStep: "Prévenir" },
+    }),
+  ].map((each) => ({ environmentId: mac, automation: each }));
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  for (const said of [
+    "180 starts are waiting, all done tomorrow around 6 AM",
+    "1 start is waiting, done around 11 PM",
+    "40 starts are waiting.",
+  ])
+    await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/the step “Prévenir” failed$/)).toBeVisible();
+  await expect.element(screen.getByText(/^7 starts/)).not.toBeInTheDocument();
+});
+
 it("says how to turn them on while no machine has them", async () => {
   seed();
   store.environments = [];

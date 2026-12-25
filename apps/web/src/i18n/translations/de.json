@@ -9763,6 +9763,12 @@
   ],
   "9bc89d1a217c6cc5": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten.",
   "f6570b3057a490f7": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht.",
+  "7ae05af8e6978cb6": "Die Automatisierung ist pausiert.",
+  "b9f033b9ebe47354": [
+    "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
+    ["count"],
+    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
+  ],
   "3932dfbcfee2be38": [
     [
       "count",
@@ -9780,11 +9786,6 @@
         ]
       }
     ]
-  ],
-  "b9f033b9ebe47354": [
-    "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
-    ["count"],
-    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
   ],
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
@@ -10188,6 +10189,30 @@
   "7de9b7fddf1d188a": "Keine Automatisierung passt.",
   "969e6adce536dcf0": "Ihre Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
+  "b72618e405ee806e": ["gegen ", ["time"]],
+  "fd563acb52d107e0": ["morgen gegen ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet."],
+        "other": [["count"], " Starts warten."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet, fertig ", ["when"]],
+        "other": [["count"], " Starts warten, alle fertig ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Sie starten nach und nach, höchstens ", ["count"], " pro Stunde."],
+  "c08e8bd8e6c0e58a": ["Voraussichtlich fertig ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titel",
   "a3d330ab723946ff": "Kennung",
   "83e7fe6401f0176f": "Link",
@@ -10344,16 +10369,34 @@
   "26bdf82b119a691c": ["ignoriert, nicht mehr ", ["person"], " zugewiesen"],
   "4189ee4e1669e5b6": "ein wartender Lauf konnte nicht angehalten werden, er kann noch starten",
   "d1662f802f09036b": ["von selbst pausiert: sie startete ", ["count"], "-mal in einer Stunde"],
-  "c1522632c311caf5": [
-    "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
-    ["count"],
-    "-mal in einer Stunde. Am aktivsten: ",
-    ["automations"]
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "von selbst pausiert: ",
+          ["count"],
+          " weiterer Start kam hinzu, während sie aufholte"
+        ],
+        "other": [
+          "von selbst pausiert: ",
+          ["count"],
+          " weitere Starts kamen hinzu, während sie aufholte"
+        ]
+      }
+    ]
   ],
   "f979daeed7c999f2": [
     "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
     ["count"],
     "-mal in einer Stunde"
+  ],
+  "c1522632c311caf5": [
+    "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
+    ["count"],
+    "-mal in einer Stunde. Am aktivsten: ",
+    ["automations"]
   ],
   "51a79cd943da43c5": "nicht gestartet, Yunoo war zu dieser Zeit aus",
   "a568f6c960c97825": "nicht gestartet, Yunoo war mehr als zwölf Stunden aus",
