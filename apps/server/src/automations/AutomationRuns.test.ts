@@ -1927,7 +1927,6 @@ describe("an issue that changes", () => {
         asked.at = "retired";
         assert.strictEqual(yield* waited(10), "AutomationRunError");
         assert.deepStrictEqual(asked.answers, []);
-        asked.at = "soon";
         const held = yield* Effect.forkChild(answer);
         yield* TestClock.adjust("1 second");
         asked.at = "open";

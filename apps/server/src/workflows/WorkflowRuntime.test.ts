@@ -1446,12 +1446,16 @@ it.effect("stops at once while it waits to start an engine again, and says nothi
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("keeps a file taken away as a run starts on it, and says why", () =>
+it.effect.each([
+  { by: "in the app", checks: 2 },
+  { by: "by hand", checks: 1 },
+])("keeps what a run starts on as its file is taken away $by, and says why", ({ by, checks }) =>
   Effect.gen(function* () {
+    const changed = yield* Queue.unbounded<FileSystem.WatchEvent>();
     const starting = yield* Deferred.make<void>();
     const checked = yield* Deferred.make<void>();
     let looks = -1;
-    // The run is stored after both checks for runs, and before its engine goes.
+    // The run is stored after the checks for runs, and before its engine goes.
     const store = Layer.effect(
       WorkflowStore.WorkflowStore,
       Effect.map(WorkflowStore.WorkflowStore, (real) => ({
@@ -1459,7 +1463,7 @@ it.effect("keeps a file taken away as a run starts on it, and says why", () =>
         unfinished: Effect.suspend(() => {
           if (looks >= 0) looks += 1;
           return Effect.tap(real.unfinished, () =>
-            looks === 2 ? Deferred.succeed(checked, undefined) : Effect.void,
+            looks === checks ? Deferred.succeed(checked, undefined) : Effect.void,
           );
         }),
         runStarted: (...input: Parameters<typeof real.runStarted>) =>
@@ -1470,7 +1474,7 @@ it.effect("keeps a file taken away as a run starts on it, and says why", () =>
       })),
     ).pipe(Layer.provide(WorkflowStore.layer));
     const { at, fileSystem, runtime } = yield* setup(
-      (real) => ({ ...real, watch: () => Stream.never }),
+      (real) => ({ ...real, watch: () => Stream.fromQueue(changed) }),
       undefined,
       undefined,
       store,
@@ -1483,11 +1487,24 @@ it.effect("keeps a file taken away as a run starts on it, and says why", () =>
         .pipe(Effect.forkScoped);
       yield* Deferred.await(starting);
       looks = 0;
-      const removed = yield* definitions.remove("hold.ts");
+      const why = "hold@1 is no longer defined, and 1 of";
+      if (by === "in the app") {
+        const removed = yield* definitions.remove("hold.ts");
+        assert.isFalse(removed.changed);
+        assert.include(removed.problems[0]?.message ?? "", why);
+        assert.strictEqual(yield* fileSystem.readFileString(at("hold.ts")), hold);
+      } else {
+        yield* fileSystem.remove(at("hold.ts"));
+        yield* Queue.offer(changed, { _tag: "Remove", path: at("hold.ts") });
+        const { problems } = yield* definitions.read.pipe(
+          Effect.repeat({
+            until: (read) => read.problems.length > 0,
+            schedule: Schedule.spaced("1 second"),
+          }),
+        );
+        assert.include(problems[0]?.message ?? "", why);
+      }
       const { runId } = yield* Fiber.join(start);
-      assert.isFalse(removed.changed);
-      assert.include(removed.problems[0]?.message ?? "", "hold@1 is no longer defined, and 1 of");
-      assert.strictEqual(yield* fileSystem.readFileString(at("hold.ts")), hold);
       yield* workflows.signal({ runId, wait: "go" }, "go on", { id: "s" });
       const done = yield* workflows
         .waitFor(runId, (run) => run.endedAt !== null)
