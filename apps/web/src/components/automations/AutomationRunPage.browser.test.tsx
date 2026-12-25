@@ -1,8 +1,10 @@
 import {
   type AutomationHistoryEntry,
+  automationHistoryPlace,
   type AutomationHistoryResult,
   type AutomationHistoryRun,
   type AutomationListResult,
+  AutomationNotFoundError,
   AutomationRunError,
   type AutomationRunSource,
   type Bot,
@@ -26,12 +28,16 @@ const server = vi.hoisted(() => ({
   source: null as AutomationRunSource | null,
   /** Set, the run is no longer there. */
   gone: false,
+  /** Set, its automation is no longer there. */
+  deleted: false,
   detail: null as WorkflowRunDetail | null,
   /** What cannot be read of the run until it is asked for again. */
   unread: new Set<"source" | "steps">(),
   bots: [] as Array<{ readonly id: string; readonly name: string }>,
   /** Each page of the history by where it starts; the latest under "". */
   pages: {} as Record<string, AutomationHistoryResult>,
+  /** The pages that cannot be read until they are asked for again. */
+  unreadPages: new Set<string>(),
   listeners: new Set<() => void>(),
   /** Whether the tracker's account works. */
   connected: false,
@@ -96,27 +102,44 @@ vi.mock("~/state/use-atom-command", () => ({
 vi.mock(import("~/state/query"), async (original) => {
   const real = await original();
   const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    server.listeners.add(listener);
+    return () => server.listeners.delete(listener);
+  };
   const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
-    const detail = useSyncExternalStore(
-      (listener) => {
-        server.listeners.add(listener);
-        return () => server.listeners.delete(listener);
-      },
-      () => server.detail,
-    );
-    const connected = useSyncExternalStore(
-      (listener) => {
-        server.listeners.add(listener);
-        return () => server.listeners.delete(listener);
-      },
-      () => server.connected,
-    );
+    const detail = useSyncExternalStore(subscribe, () => server.detail);
+    const pages = useSyncExternalStore(subscribe, () => server.pages);
+    const unreadPages = useSyncExternalStore(subscribe, () => server.unreadPages);
+    const connected = useSyncExternalStore(subscribe, () => server.connected);
     const view = real.useEnvironmentQuery(atom, resolve);
     const label = String(atom?.label?.[0] ?? "");
     const answer = (data: unknown) => ({ ...view, data: data as typeof view.data, error: null });
+    const deleted = () => ({
+      ...view,
+      data: null,
+      error: "deleted",
+      failure: new AutomationNotFoundError({
+        id: "a1" as AutomationNotFoundError["id"],
+      }) as typeof view.failure,
+    });
     if (label.includes("automations:history")) {
-      const before = Object.keys(server.pages).find((key) => key !== "" && label.includes(key));
-      return answer(server.pages[before ?? ""] ?? null);
+      if (server.deleted) return deleted();
+      const before = /"before":"([^"]+)"/.exec(label)?.[1] ?? "";
+      if (unreadPages.has(before)) {
+        const refresh = () => {
+          server.unreadPages = new Set();
+          nowRan({ ...server.detail! });
+        };
+        return {
+          ...view,
+          data: null,
+          error: "no answer",
+          failure: null,
+          isPending: false,
+          refresh,
+        };
+      }
+      return answer(pages[before] ?? null);
     }
     const unread = (what: "source" | "steps") => ({
       ...view,
@@ -129,6 +152,7 @@ vi.mock(import("~/state/query"), async (original) => {
       },
     });
     if (label.includes("automations:run")) {
+      if (server.deleted) return deleted();
       if (server.unread.has("source")) return unread("source");
       return server.gone
         ? {
@@ -295,7 +319,9 @@ const seed = async () => {
   await page.viewport(1280, 800);
   server.source = source();
   server.gone = false;
+  server.deleted = false;
   server.unread.clear();
+  server.unreadPages = new Set();
   server.bots = [];
   server.detail = null;
   server.pages = { "": { entries: [], next: null } };
@@ -457,9 +483,13 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
 
 it("offers to resume, not to reconnect, when the tool that reads a service is missing", async () => {
   await using _window = await seed();
-  server.detail = stoppedOn({ ...lostAccount, code: "missingTool", service: "github" });
+  server.detail = stoppedOn(
+    { ...lostAccount, code: "missingTool", service: "github" },
+    { detail: "gh is not installed." },
+  );
   await using _screen = await render(<RoutedRun />);
   await expect.element(panel().getByText(/GitHub with is not installed on this/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: "Technical details" })).toBeVisible();
   await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
   await expect.element(panel().getByRole("link", { name: /connect/i })).not.toBeInTheDocument();
 });
@@ -714,6 +744,9 @@ it("gives the service's own words for a failure it has none for, and when it tri
   );
   await using screen = await render(<RoutedRun />);
   await expect.element(panel().getByText(/It tries again by itself today at/)).toBeVisible();
+  // The app's own words come second, for who looks for the cause.
+  await expect.element(panel().getByText("Body is too long")).not.toBeInTheDocument();
+  await userEvent.click(panel().getByRole("button", { name: "Technical details" }));
   await expect.element(panel().getByText("Body is too long")).toBeVisible();
   await expect.element(card(screen, /Poser les questions/)).toBeVisible();
 });
@@ -956,12 +989,19 @@ it("lists by day what came of each run, and why others did not start", async () 
   await expect.element(history.getByText(/only the latest 50 are kept/)).toBeVisible();
 });
 
+/** Its last entry says where the next page starts. */
+const cutAfter = (...entries: ReadonlyArray<AutomationHistoryEntry>): AutomationHistoryResult => ({
+  entries,
+  next: automationHistoryPlace(entries.at(-1)!),
+});
+
 it("shows older ones when asked, under the day they go on with", async () => {
   await using _window = await seed();
   server.detail = ran("completed", approved);
+  const latest = cutAfter(line("run-9", at(24, 9)));
   server.pages = {
-    "": { entries: [line("run-9", at(24, 9))], next: "cursor-1" },
-    "cursor-1": { entries: [line("run-8", at(24, 8)), line("run-7", at(23, 8))], next: null },
+    "": latest,
+    [latest.next!]: { entries: [line("run-8", at(24, 8)), line("run-7", at(23, 8))], next: null },
   };
   await using screen = await render(<RoutedRun />);
   const history = await openHistory(screen);
@@ -973,4 +1013,126 @@ it("shows older ones when asked, under the day they go on with", async () => {
   await expect
     .element(history.getByRole("button", { name: "Show older ones" }))
     .not.toBeInTheDocument();
+});
+
+it("keeps the lines read when the next ones cannot be, and lets them be asked for again", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const latest = cutAfter(line("run-9", at(24, 9)));
+  const before = latest.next!;
+  server.pages = { "": latest, [before]: { entries: [line("run-8", at(24, 8))], next: null } };
+  server.unreadPages = new Set([before]);
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await userEvent.click(history.getByRole("button", { name: "Show older ones" }));
+  await expect.element(history.getByText("The older ones could not be read.")).toBeVisible();
+  await expect.element(history.getByRole("link")).toHaveLength(1);
+  await userEvent.click(history.getByRole("button", { name: "Try again" }));
+  await expect.element(history.getByRole("link")).toHaveLength(2);
+  await expect.element(history.getByRole("alert")).not.toBeInTheDocument();
+});
+
+it("keeps every line in place as new runs come above", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const old = [line("run-8", at(24, 8)), line("run-7", at(24, 7))];
+  const latest = cutAfter(line("run-9", at(24, 9)));
+  server.pages = { "": latest, [latest.next!]: { entries: old, next: null } };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await userEvent.click(history.getByRole("button", { name: "Show older ones" }));
+  await expect.element(history.getByRole("link")).toHaveLength(3);
+
+  // The latest page is full, and is cut in two.
+  const first = cutAfter(line("run-11", at(24, 11)));
+  const second = [line("run-10", at(24, 10)), line("run-9", at(24, 9))];
+  server.pages = {
+    ...server.pages,
+    "": first,
+    [first.next!]: { entries: second, next: null },
+  };
+  nowRan(ran("completed", approved, { updatedAt: at(24, 11) }));
+  await expect.element(history.getByRole("link")).toHaveLength(5);
+  const shown = history.getByRole("link").elements();
+  expect(shown.map((each) => each.getAttribute("href")?.split("/").at(-1))).toEqual([
+    "run-11",
+    "run-10",
+    "run-9",
+    "run-8",
+    "run-7",
+  ]);
+});
+
+it("says where lines are missing when half of a page cannot be read", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const old = line("run-8", at(24, 8));
+  const latest = cutAfter(old);
+  server.pages = {
+    "": latest,
+    [latest.next!]: { entries: [line("run-7", at(24, 7))], next: null },
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await userEvent.click(history.getByRole("button", { name: "Show older ones" }));
+  await expect.element(history.getByRole("link")).toHaveLength(2);
+
+  const first = cutAfter(line("run-11", at(24, 11)));
+  server.pages = {
+    ...server.pages,
+    "": first,
+    [first.next!]: { entries: [line("run-10", at(24, 10)), old], next: null },
+  };
+  server.unreadPages = new Set([first.next!]);
+  nowRan(ran("completed", approved, { updatedAt: at(24, 11) }));
+  const missing = history.getByText("Some of what happened here could not be read.");
+  await expect.element(missing).toBeVisible();
+  const [above, ...below] = history.getByRole("link").elements();
+  expect(below).toHaveLength(2);
+  expect(above!.compareDocumentPosition(missing.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(missing.element().compareDocumentPosition(below[0]!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  await userEvent.click(history.getByRole("button", { name: "Try again" }));
+  await expect.element(history.getByRole("link")).toHaveLength(4);
+  await expect.element(missing).not.toBeInTheDocument();
+});
+
+it("says an automation was deleted, on the page of its run and in its history", async () => {
+  await using _window = await seed();
+  server.deleted = true;
+  server.detail = ran("completed", approved);
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByText("This automation was deleted.")).toBeVisible();
+  const history = await openHistory(screen);
+  await expect.element(history.getByText("This automation was deleted.")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+});
+
+it.each([
+  {
+    name: "paused before its turn came",
+    status: "cancelled",
+    more: { pausedBeforeStart: true },
+    said: "VEL-50: not started, it was paused first",
+  },
+  {
+    name: "that no longer suited its trigger",
+    status: "skipped",
+    more: {},
+    said: "VEL-50: ignored, it no longer suits what starts it",
+  },
+] as const)("says why a run $name did nothing, as the history does", async (each) => {
+  await using _window = await seed();
+  server.source = { ...source(), ...each.more };
+  server.detail = ran(each.status, [], { endedAt: at(23, 17, 18) });
+  server.pages[""] = {
+    entries: [line("run-1", at(23, 17, 15), { status: each.status, item, ...each.more })],
+    next: null,
+  };
+  await using screen = await render(<RoutedRun />);
+  await expect.element(screen.getByRole("status").getByText(each.said)).toBeVisible();
+  await expect.element(screen.getByText(/stopped before the end/)).not.toBeInTheDocument();
+  const history = await openHistory(screen);
+  await expect.element(history.getByRole("link").getByText(each.said)).toBeVisible();
 });
