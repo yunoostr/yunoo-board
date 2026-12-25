@@ -14,6 +14,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -23,7 +24,7 @@ import * as Stream from "effect/Stream";
 
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
-import { AUTOMATION_PREFIX } from "./Automations.ts";
+import { AUTOMATION_PREFIX, triggerIn, watchedOf } from "./Automations.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
 
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
@@ -617,18 +618,25 @@ const make = Effect.gen(function* () {
   const read = select(sql`1 = 1`).pipe(Effect.map((rows) => ({ items: rows.map(toItem) })));
 
   /** What cannot be read now, for whom and since when; `watches` names what an automation reads. */
-  const failing = sql<Failing>`
+  const failing = sql<Omit<Failing, "watches"> & { readonly graph: string | null }>`
     SELECT
       f.automation_id AS "automationId", a.name, f.account, f.failing_since AS "since",
-      CASE json_extract(v.graph_json, '$.trigger.type')
-        WHEN 'pullRequestOpened' THEN 'pullRequests:' ELSE 'issues:'
-      END || COALESCE(json_extract(v.graph_json, '$.trigger.project'), f.automation_id) AS "watches"
+      v.graph_json AS "graph"
     FROM automation_failures f
     JOIN automations a ON a.automation_id = f.automation_id
     LEFT JOIN automation_versions v
       ON v.automation_id = f.automation_id AND v.version = a.published_version
     ORDER BY f.failing_since, a.name
-  `;
+  `.pipe(
+    Effect.map((rows) =>
+      rows.map(({ graph, ...row }): Failing => {
+        const trigger = Option.getOrNull(triggerIn(graph ?? ""));
+        const project = trigger !== null && "project" in trigger ? trigger.project : undefined;
+        const kind = trigger?.type === "pullRequestOpened" ? "pullRequests" : "issues";
+        return { ...row, watches: `${kind}:${project ?? row.automationId}` };
+      }),
+    ),
+  );
 
   const failureItems = Effect.fnUntraced(function* (account: string, which: Statement.Fragment) {
     const rows = yield* sql<{ readonly id: string; readonly body: string }>`
@@ -1040,18 +1048,29 @@ const make = Effect.gen(function* () {
               )
           `;
         }
-        yield* sql`
-          INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json)
-          SELECT a.automation_id, ${marker.at}, ${encodeIds(marker.ids)} FROM automations a
+        const [versions] = yield* sql<{
+          readonly version: number;
+          readonly now: string;
+          readonly seen: string;
+        }>`
+          SELECT a.published_version AS "version", now.graph_json AS "now", seen.graph_json AS "seen"
+          FROM automations a
           JOIN automation_versions now
             ON now.automation_id = a.automation_id AND now.version = a.published_version
           JOIN automation_versions seen
             ON seen.automation_id = a.automation_id AND seen.version = ${version}
-          WHERE a.automation_id = ${automationId} AND (a.enabled = 1 OR a.paused_by = 'starts')
-            AND json_extract(now.graph_json, '$.trigger.type')
-              IS json_extract(seen.graph_json, '$.trigger.type')
-            AND json_extract(now.graph_json, '$.trigger.project')
-              IS json_extract(seen.graph_json, '$.trigger.project')
+          WHERE a.automation_id = ${automationId}
+        `;
+        if (versions === undefined) return;
+        const watched = (graph: string) =>
+          Option.getOrUndefined(Option.map(triggerIn(graph), watchedOf));
+        if (versions.version !== version && watched(versions.now) !== watched(versions.seen))
+          return;
+        yield* sql`
+          INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json)
+          SELECT automation_id, ${marker.at}, ${encodeIds(marker.ids)} FROM automations
+          WHERE automation_id = ${automationId} AND published_version = ${versions.version}
+            AND (enabled = 1 OR paused_by = 'starts')
           ON CONFLICT (automation_id) DO NOTHING
         `;
       },

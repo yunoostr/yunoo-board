@@ -17,8 +17,10 @@ import {
   automationProblems,
   type AutomationPublishInput,
   type AutomationSetEnabledInput,
+  type AutomationStep,
   AutomationsDisabledError,
   AutomationStorageError,
+  AutomationTrigger,
   type AutomationUpdateDraftInput,
   EMPTY_AUTOMATION_GRAPH,
 } from "@yunoo/contracts";
@@ -29,7 +31,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
-import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -98,6 +99,16 @@ export class Automations extends Context.Service<
     readonly newest: (
       id: AutomationId,
     ) => Effect.Effect<NewestVersion | undefined, AutomationStorageError>;
+    /** The graph of one version; none when it cannot be read, or is gone. */
+    readonly version: (
+      id: AutomationId,
+      version: number,
+    ) => Effect.Effect<Option.Option<AutomationGraph>, AutomationStorageError>;
+    /** What starts one version, read even when its steps cannot be. */
+    readonly triggerOf: (
+      id: AutomationId,
+      version: number,
+    ) => Effect.Effect<Option.Option<AutomationGraph["trigger"]>, AutomationStorageError>;
     /** Says that what `runnable` gives may have changed. */
     readonly changes: Stream.Stream<void>;
   }
@@ -139,6 +150,44 @@ const GraphJson = Schema.fromJsonString(AutomationGraph);
 const encodeGraph = Schema.encodeEffect(GraphJson);
 const decodeGraph = Schema.decodeEffect(GraphJson);
 
+// SQLite never looks into a stored graph: a field of the wrong type in one would fail the query
+// for all. These read it, one version at a time.
+const readGraph = Schema.decodeOption(GraphJson);
+const readStart = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ trigger: Schema.NullOr(AutomationTrigger) })),
+);
+/** What starts a stored version, though its steps cannot be read; none when it cannot either. */
+export const triggerIn = (graph: string) => Option.map(readStart(graph), ({ trigger }) => trigger);
+
+/** What a trigger looks at: its type and its project. */
+export const watchedOf = (trigger: AutomationGraph["trigger"]) =>
+  trigger === null || trigger === undefined
+    ? ""
+    : `${trigger.type}:${"project" in trigger ? (trigger.project ?? "") : ""}`;
+
+/** The triggers that read a project from where they last looked. */
+const WATCHERS: ReadonlyArray<string> = ["issueOpened", "issueChanged", "pullRequestOpened"];
+
+/** A trigger or a step as it was written, whether this version knows its type or not. */
+const asWritten = (node: AutomationTrigger | AutomationStep) => {
+  const written = node.type === "unsupported" ? node.original : node;
+  const project = "project" in written ? written.project : undefined;
+  return { type: written.type, project: typeof project === "string" ? project : null };
+};
+
+/** What a list shows of a graph; of none, nothing. */
+const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
+  const trigger = graph.trigger === null ? null : asWritten(graph.trigger);
+  const steps = graph.steps.map(asWritten);
+  return {
+    trigger: trigger?.type ?? null,
+    triggerProject: trigger?.project ?? null,
+    steps: [...new Set(steps.map((step) => step.type))],
+    stepProjects: steps.filter((step) => step.type === "issue" || step.type === "pullRequest"),
+    titles: new Map(graph.steps.map((step) => [String(step.id), step.title])),
+  };
+};
+
 const Row = Schema.Struct({
   id: AutomationId,
   name: Schema.String,
@@ -161,13 +210,13 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       publishedVersion: fields.publishedVersion,
       createdAt: fields.createdAt,
       updatedAt: fields.updatedAt,
-      watching: Schema.NullOr(Schema.Number),
+      published: fields.published,
+      draft: fields.draft,
+      watching: Schema.Number,
       problem: Schema.NullOr(Schema.String),
       pausedAt: Schema.NullOr(Schema.String),
       heldStarts: Schema.Number,
       heldFull: Schema.Number,
-      trigger: Schema.NullOr(Schema.String),
-      steps: Schema.fromJsonString(Schema.Array(Schema.String)),
       nextRunAt: Schema.NullOr(Schema.String),
       runStatus: Schema.NullOr(Schema.String),
       runStartedAt: Schema.NullOr(Schema.String),
@@ -175,10 +224,6 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       runDetail: Schema.NullOr(Schema.String),
       runId: Schema.NullOr(Schema.String),
       runFailedStep: Schema.NullOr(Schema.String),
-      triggerProject: Schema.NullOr(Schema.String),
-      stepProjects: Schema.fromJsonString(
-        Schema.Array(Schema.Struct({ type: Schema.String, project: Schema.String })),
-      ),
     })),
   ),
 );
@@ -224,7 +269,15 @@ const make = Effect.gen(function* () {
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const changed = yield* PubSub.unbounded<void>();
   // ponytail: grows with the versions read in this process; a few graphs each, never pruned.
-  const decodedVersions = new Map<string, AutomationGraph>();
+  const decodedVersions = new Map<string, Option.Option<AutomationGraph>>();
+  /** The graph of a version, which never changes: it is read once. None when it cannot be. */
+  const graphOf = (id: AutomationId, version: number | null, text: string | null) => {
+    if (version === null || text === null) return Option.none<AutomationGraph>();
+    const key = `${id}@${version}`;
+    const graph = decodedVersions.get(key) ?? readGraph(text);
+    decodedVersions.set(key, graph);
+    return graph;
+  };
   const announce = PubSub.publish(changed, undefined);
   const secrets = yield* KnownSecrets.mask;
 
@@ -295,10 +348,6 @@ const make = Effect.gen(function* () {
       .withTransaction(change)
       .pipe(Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }));
 
-  /** What starts a published version; null when its graph is no JSON, which SQLite fails on. */
-  const triggerType = sql`
-    CASE WHEN json_valid(v.graph_json) THEN json_extract(v.graph_json, '$.trigger.type') END
-  `;
   /** The versions said unreadable already: they are looked at every half minute. */
   const saidUnreadable = new Set<string>();
   const newestWhere = Effect.fnUntraced(function* (
@@ -325,29 +374,23 @@ const make = Effect.gen(function* () {
         ON v.automation_id = a.automation_id AND v.version = a.published_version
       WHERE ${where}
     `;
-    // A version never changes: one read once is read for good.
     const versions: Array<NewestVersion> = [];
     for (const row of rows) {
       const key = `${row.id}@${row.version}`;
-      let graph = decodedVersions.get(key);
-      if (graph === undefined) {
-        const read = yield* Effect.result(decodeGraph(row.graph));
-        if (Result.isFailure(read)) {
-          if (unreadable === "fail") return yield* read.failure;
-          if (!saidUnreadable.has(key)) {
-            saidUnreadable.add(key);
-            yield* Effect.logWarning("An automation that is on cannot be read", { version: key });
-          }
-          continue;
+      const read = graphOf(row.id, row.version, row.graph);
+      if (Option.isNone(read)) {
+        if (unreadable === "fail") yield* decodeGraph(row.graph);
+        if (!saidUnreadable.has(key)) {
+          saidUnreadable.add(key);
+          yield* Effect.logWarning("An automation that is on cannot be read", { version: key });
         }
-        graph = read.success;
+        continue;
       }
-      decodedVersions.set(key, graph);
       versions.push({
         id: row.id,
         name: row.name,
         version: row.version,
-        graph,
+        graph: read.value,
         latest: true,
         enabled: row.enabled === 1,
         pausedByStarts: row.enabled === 0 && row.pausedBy === "starts",
@@ -356,22 +399,21 @@ const make = Effect.gen(function* () {
     return versions;
   }, Effect.mapError(readFailed));
 
+  const startedBy = (triggers: ReadonlyArray<string>) => (versions: ReadonlyArray<NewestVersion>) =>
+    versions.filter(({ graph }) => triggers.includes(graph.trigger?.type ?? ""));
+
+  const versionText = Effect.fnUntraced(function* (id: AutomationId, version: number) {
+    const [row] = yield* sql<{ readonly graph: string }>`
+      SELECT graph_json AS "graph" FROM automation_versions
+      WHERE automation_id = ${id} AND version = ${version}
+    `;
+    return row?.graph ?? null;
+  }, Effect.mapError(readFailed));
+
   return Automations.of({
     list: Effect.gen(function* () {
       yield* enabled;
-      // A summary sends no graph, only what a list shows of the one that runs, else the draft.
-      const rows = yield* sql`
-        WITH g AS (
-          -- Text that is no JSON would fail the whole list.
-          SELECT a.*, CASE
-            WHEN json_valid(v.graph_json) THEN v.graph_json
-            WHEN json_valid(a.draft_json) THEN a.draft_json
-            ELSE '{}'
-          END AS graph
-          FROM automations a
-          LEFT JOIN automation_versions v
-            ON v.automation_id = a.automation_id AND v.version = a.published_version
-        )
+      const found = yield* sql`
         SELECT
           g.automation_id AS "id",
           g.name,
@@ -390,51 +432,26 @@ const make = Effect.gen(function* () {
             )
             FROM automation_held_starts h WHERE h.automation_id = g.automation_id
           ) AS "heldFull",
-          json_extract(g.graph, '$.trigger.type') AS "trigger",
-          (
-            SELECT json_group_array(kind) FROM (
-              SELECT json_extract(step.value, '$.type') AS kind, MIN(step.key) AS place
-              FROM json_each(g.graph, '$.steps') step
-              WHERE kind IS NOT NULL
-              GROUP BY kind ORDER BY place
-            )
-          ) AS "steps",
+          v.graph_json AS "published",
+          g.draft_json AS "draft",
           s.next_at AS "nextRunAt",
           r.status AS "runStatus",
           r.started_at AS "runStartedAt",
           r.ended_at AS "runEndedAt",
           r.detail AS "runDetail",
           r.run_id AS "runId",
-          -- The step it stopped on, by the title the graph gives it: an engine step named
-          -- "close/intent" belongs to the step "close".
           (
-            SELECT json_extract(st.value, '$.title') FROM json_each(g.graph, '$.steps') st
-            WHERE json_extract(st.value, '$.id') = (
-              SELECT CASE WHEN instr(ws.name, '/') > 0
-                THEN substr(ws.name, 1, instr(ws.name, '/') - 1) ELSE ws.name END
-              FROM workflow_steps ws
-              WHERE ws.run_id = r.run_id AND ws.status = 'failed'
-              ORDER BY ws.ended_at DESC LIMIT 1
-            )
+            SELECT ws.name FROM workflow_steps ws
+            WHERE ws.run_id = r.run_id AND ws.status = 'failed'
+            ORDER BY ws.ended_at DESC LIMIT 1
           ) AS "runFailedStep",
-          json_extract(g.graph, '$.trigger.project') AS "triggerProject",
-          (
-            SELECT json_group_array(json_object(
-              'type', json_extract(st.value, '$.type'),
-              'project', json_extract(st.value, '$.project')
-            ))
-            FROM json_each(g.graph, '$.steps') st
-            WHERE json_extract(st.value, '$.type') IN ('issue', 'pullRequest')
-              AND json_extract(st.value, '$.project') IS NOT NULL
-          ) AS "stepProjects",
-          CASE
-            WHEN g.published_version IS NOT NULL
-              AND json_extract(g.graph, '$.trigger.type')
-                IN ('issueOpened', 'issueChanged', 'pullRequestOpened')
-            THEN EXISTS (SELECT 1 FROM automation_watches w WHERE w.automation_id = g.automation_id)
-          END AS "watching",
+          EXISTS (
+            SELECT 1 FROM automation_watches w WHERE w.automation_id = g.automation_id
+          ) AS "watching",
           f.failure AS "problem"
-        FROM g
+        FROM automations g
+        LEFT JOIN automation_versions v
+          ON v.automation_id = g.automation_id AND v.version = g.published_version
         LEFT JOIN automation_schedules s ON s.automation_id = g.automation_id
         LEFT JOIN automation_failures f ON f.automation_id = g.automation_id
         -- ponytail: no index on (workflow, started_at), so each row scans the runs; add one
@@ -446,6 +463,15 @@ const make = Effect.gen(function* () {
         )
         ORDER BY g.created_at, g.automation_id
       `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
+      // A summary sends no graph, only what a list shows of the one that runs, else the draft.
+      const rows = found.map(({ published, draft, ...row }) => ({
+        ...row,
+        ...shownOf(
+          Option.getOrUndefined(
+            Option.orElse(graphOf(row.id, row.publishedVersion, published), () => readGraph(draft)),
+          ),
+        ),
+      }));
       // Read once per project from its settings, so a list shows each service's logo.
       const services = new Map<
         string,
@@ -455,7 +481,7 @@ const make = Effect.gen(function* () {
         const projects = new Set(
           rows.flatMap((row) => [
             ...(row.triggerProject === null ? [] : [row.triggerProject]),
-            ...row.stepProjects.map((step) => step.project),
+            ...row.stepProjects.flatMap((step) => step.project ?? []),
           ]),
         );
         for (const project of projects) {
@@ -487,6 +513,7 @@ const make = Effect.gen(function* () {
             runDetail,
             runId,
             runFailedStep,
+            titles,
             triggerProject,
             stepProjects,
             watching,
@@ -496,6 +523,9 @@ const make = Effect.gen(function* () {
           }) => {
             const triggerService =
               row.trigger === null ? null : serviceOf(triggerProject, row.trigger);
+            const watches = row.publishedVersion !== null && WATCHERS.includes(row.trigger ?? "");
+            // An engine step named "close/intent" belongs to the step "close".
+            const failedStep = titles.get(runFailedStep?.split("/", 1)[0] ?? "");
             const stepServices = [
               ...new Set(stepProjects.flatMap((step) => serviceOf(step.project, step.type) ?? [])),
             ];
@@ -511,9 +541,9 @@ const make = Effect.gen(function* () {
                       endedAt: runEndedAt,
                       detail: runDetail === null ? null : mask.text(runDetail),
                       ...(runId === null ? {} : { runId }),
-                      ...(runFailedStep === null ? {} : { failedStep: runFailedStep }),
+                      ...(failedStep === undefined ? {} : { failedStep }),
                     },
-              ...(watching === null || row.enabled !== 1 ? {} : { watching: watching === 1 }),
+              ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),
               ...(triggerService === null ? {} : { triggerService }),
@@ -748,21 +778,33 @@ const make = Effect.gen(function* () {
     ),
 
     startingOn: Effect.fn("Automations.startingOn")((triggers: ReadonlyArray<string>) =>
-      newestWhere(sql`a.enabled = 1 AND ${triggerType} IN ${sql.in(triggers)}`, "skip"),
+      Effect.map(newestWhere(sql`a.enabled = 1`, "skip"), startedBy(triggers)),
     ),
 
     watching: Effect.fn("Automations.watching")((triggers: ReadonlyArray<string>) =>
-      newestWhere(
-        sql`
-          (a.enabled = 1 OR a.paused_by = 'starts')
-          AND ${triggerType} IN ${sql.in(triggers)}
-        `,
-        "skip",
+      Effect.map(
+        newestWhere(sql`(a.enabled = 1 OR a.paused_by = 'starts')`, "skip"),
+        startedBy(triggers),
       ),
     ),
 
     newest: Effect.fn("Automations.newest")((id: AutomationId) =>
       Effect.map(newestWhere(sql`a.automation_id = ${id}`, "fail"), ([version]) => version),
+    ),
+
+    version: Effect.fn("Automations.version")((id: AutomationId, version: number) =>
+      Effect.suspend(() => {
+        const read = decodedVersions.get(`${id}@${version}`);
+        return read === undefined
+          ? Effect.map(versionText(id, version), (text) => graphOf(id, version, text))
+          : Effect.succeed(read);
+      }),
+    ),
+
+    triggerOf: Effect.fn("Automations.triggerOf")((id: AutomationId, version: number) =>
+      Effect.map(versionText(id, version), (text) =>
+        text === null ? Option.none() : triggerIn(text),
+      ),
     ),
 
     changes: Stream.fromPubSub(changed),

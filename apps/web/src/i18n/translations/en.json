@@ -9566,6 +9566,9 @@
   ],
   "d4fd3a61a1912093": "This automation cannot start. Publish it again to put it back to work.",
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
+  "10d111f3bca5e174": "This automation cannot start. Publish it again before you turn it on.",
+  "a1ed4b487744fd78": "This automation cannot start. Change its steps, then publish it before you turn it on.",
+  "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
   "416d867bba320b95": "A tool is not installed on this computer: it cannot see what it watches.",
@@ -10159,6 +10162,8 @@
   ],
   "db8da7f38d5e950a": "not started, it failed for an hour",
   "526f7d8229febde6": "not started yet, it has failed for an hour: it will start once it can",
+  "322c6b92db96bad5": "given up, the version it waited on could no longer be read",
+  "74e5ec583e518cb4": "what came in while the automation could not be read starts nothing",
   "19bdf1a226d109ac": [
     ["project"],
     " has too many labels to check that “",

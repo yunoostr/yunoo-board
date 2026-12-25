@@ -9755,6 +9755,9 @@
   ],
   "d4fd3a61a1912093": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, damit sie wieder läuft.",
   "3e857ea92e98e44e": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft.",
+  "10d111f3bca5e174": "Diese Automatisierung kann nicht starten. Veröffentlichen Sie sie erneut, bevor Sie sie einschalten.",
+  "a1ed4b487744fd78": "Diese Automatisierung kann nicht starten. Ändern Sie ihre Schritte und veröffentlichen Sie sie, bevor Sie sie einschalten.",
+  "261c99aa1521fb24": "Was in der Zwischenzeit eingegangen ist, startet nichts.",
   "c6bf9a1c54204423": "Ihr Konto ist nicht verbunden: Sie sieht nicht, was sie beobachtet.",
   "81a1bd68f5f270a9": [["service"], " ist nicht verbunden: Sie sieht nicht, was sie beobachtet."],
   "416d867bba320b95": "Ein Werkzeug ist auf diesem Computer nicht installiert: Sie sieht nicht, was sie beobachtet.",
@@ -10380,6 +10383,8 @@
   ],
   "db8da7f38d5e950a": "nicht gestartet, es schlug eine Stunde lang fehl",
   "526f7d8229febde6": "noch nicht gestartet, es schlägt seit einer Stunde fehl: Start, sobald es wieder geht",
+  "322c6b92db96bad5": "aufgegeben, die Version, auf die der Start wartete, war nicht mehr lesbar",
+  "74e5ec583e518cb4": "was einging, während die Automatisierung nicht lesbar war, startet nichts",
   "19bdf1a226d109ac": [
     ["project"],
     " hat zu viele Labels, um zu prüfen, ob „",

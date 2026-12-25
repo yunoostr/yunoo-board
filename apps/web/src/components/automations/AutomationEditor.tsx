@@ -1319,9 +1319,16 @@ function Editor(props: {
           className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
         >
           <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
-            {summary.cannotStart === "publish"
-              ? gt`This automation cannot start. Publish it again to put it back to work.`
-              : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`}
+            {published.enabled
+              ? summary.cannotStart === "publish"
+                ? gt`This automation cannot start. Publish it again to put it back to work.`
+                : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
+              : summary.cannotStart === "publish"
+                ? gt`This automation cannot start. Publish it again before you turn it on.`
+                : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
+            {summary.publishGivesUp === true
+              ? ` ${gt`What came in meanwhile will start nothing.`}`
+              : null}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
             <Button size="xs" disabled={busy || conflict} onClick={() => void apply(false)}>

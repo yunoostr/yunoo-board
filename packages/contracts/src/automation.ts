@@ -1056,6 +1056,8 @@ export const AutomationSummary = Schema.Struct({
    * it is, or `change` it first. `unreadable` when its draft cannot be read either. Read as text.
    */
   cannotStart: Schema.optionalKey(Schema.String),
+  /** Publishing it now gives up what came while it could not start. */
+  publishGivesUp: Schema.optionalKey(Schema.Boolean),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),

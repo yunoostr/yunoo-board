@@ -351,6 +351,10 @@ export function useEventLine() {
         return gt`not started, it failed for an hour`;
       case "stillFailing":
         return gt`not started yet, it has failed for an hour: it will start once it can`;
+      case "givenUpByPublishing":
+        return gt`given up, the version it waited on could no longer be read`;
+      case "notReadMeanwhile":
+        return gt`what came in while the automation could not be read starts nothing`;
       case "uncheckedLabel":
         return gt`${{ project: at }} has too many labels to check that “${{ label: name }}” still exists`;
       case "ownItem":

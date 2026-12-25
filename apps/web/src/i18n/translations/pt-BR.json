@@ -9730,6 +9730,9 @@
   ],
   "d4fd3a61a1912093": "Esta automação não pode iniciar. Publique-a de novo para que volte a funcionar.",
   "3e857ea92e98e44e": "Esta automação não pode iniciar. Mude as etapas e publique-a para que volte a funcionar.",
+  "10d111f3bca5e174": "Esta automação não pode iniciar. Publique-a de novo antes de ativá-la.",
+  "a1ed4b487744fd78": "Esta automação não pode iniciar. Mude as etapas e publique-a antes de ativá-la.",
+  "261c99aa1521fb24": "O que chegou nesse meio-tempo não iniciará nada.",
   "c6bf9a1c54204423": "A conta dela não está conectada: ela não vê o que observa.",
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
   "416d867bba320b95": "Uma ferramenta não está instalada neste computador: ela não vê o que observa.",
@@ -10334,6 +10337,8 @@
   ],
   "db8da7f38d5e950a": "não iniciada, falhou durante uma hora",
   "526f7d8229febde6": "ainda não iniciada, falha há uma hora: vai iniciar assim que puder",
+  "322c6b92db96bad5": "abandonada, a versão que ela aguardava não podia mais ser lida",
+  "74e5ec583e518cb4": "o que chegou enquanto a automação não podia ser lida não inicia nada",
   "19bdf1a226d109ac": [
     ["project"],
     " tem rótulos demais para verificar se “",

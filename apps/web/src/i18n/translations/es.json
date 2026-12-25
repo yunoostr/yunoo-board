@@ -9682,6 +9682,9 @@
   ],
   "d4fd3a61a1912093": "Esta automatización no puede iniciarse. Publícala de nuevo para que vuelva a funcionar.",
   "3e857ea92e98e44e": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala para que vuelva a funcionar.",
+  "10d111f3bca5e174": "Esta automatización no puede iniciarse. Publícala de nuevo antes de activarla.",
+  "a1ed4b487744fd78": "Esta automatización no puede iniciarse. Cambia sus pasos y publícala antes de activarla.",
+  "261c99aa1521fb24": "Lo que llegó mientras tanto no iniciará nada.",
   "c6bf9a1c54204423": "Su cuenta no está conectada: no ve lo que vigila.",
   "81a1bd68f5f270a9": [["service"], " no está conectado: no ve lo que vigila."],
   "416d867bba320b95": "Falta instalar una herramienta en este equipo: no ve lo que vigila.",
@@ -10290,6 +10293,8 @@
   ],
   "db8da7f38d5e950a": "no se inició, falló durante una hora",
   "526f7d8229febde6": "aún no iniciada, falla desde hace una hora: se iniciará en cuanto pueda",
+  "322c6b92db96bad5": "abandonado, la versión que esperaba ya no se podía leer",
+  "74e5ec583e518cb4": "lo que llegó mientras la automatización no se podía leer no inicia nada",
   "19bdf1a226d109ac": [
     ["project"],
     " tiene demasiadas etiquetas para comprobar que “",

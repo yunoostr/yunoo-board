@@ -10619,6 +10619,9 @@
   ],
   "d4fd3a61a1912093": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, aby znów działała.",
   "3e857ea92e98e44e": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki, a potem ją opublikuj, aby znów działała.",
+  "10d111f3bca5e174": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, zanim ją włączysz.",
+  "a1ed4b487744fd78": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki i opublikuj ją, zanim ją włączysz.",
+  "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
   "c6bf9a1c54204423": "Jej konto nie jest połączone: nie widzi tego, co obserwuje.",
   "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
   "416d867bba320b95": "Na tym komputerze brakuje narzędzia: nie widzi tego, co obserwuje.",
@@ -11255,6 +11258,8 @@
   ],
   "db8da7f38d5e950a": "nie uruchomiono, błędy trwały przez godzinę",
   "526f7d8229febde6": "jeszcze nie uruchomiono, od godziny kończy się błędem: uruchomi się, gdy tylko będzie to możliwe",
+  "322c6b92db96bad5": "porzucono, wersji, na którą czekało, nie dało się już odczytać",
+  "74e5ec583e518cb4": "to, co pojawiło się, gdy automatyzacji nie dało się odczytać, niczego nie uruchamia",
   "19bdf1a226d109ac": [
     ["project"],
     " ma zbyt wiele etykiet, by sprawdzić, czy „",

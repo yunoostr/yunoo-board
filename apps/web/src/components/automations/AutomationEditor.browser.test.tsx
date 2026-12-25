@@ -2548,6 +2548,24 @@ it("offers to publish again one that cannot start, and says so once it can", asy
   await expect.element(said).not.toBeInTheDocument();
 });
 
+it("promises no start to one that is paused, and says what publishing gives up", async () => {
+  freshServer();
+  published(onIssue([]));
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = {
+    automations: [{ ...summary, cannotStart: "publish", publishGivesUp: true }],
+  };
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByText(
+        "This automation cannot start. Publish it again before you turn it on. What came in meanwhile will start nothing.",
+      ),
+    )
+    .toBeVisible();
+});
+
 it("asks to change one that would break again, and says when all are stopped", async () => {
   freshServer();
   published(onIssue([]));

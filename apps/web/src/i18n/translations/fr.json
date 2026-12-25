@@ -9735,6 +9735,9 @@
   ],
   "d4fd3a61a1912093": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau pour la remettre en marche.",
   "3e857ea92e98e44e": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la pour la remettre en marche.",
+  "10d111f3bca5e174": "Cette automatisation ne peut pas démarrer. Publiez-la de nouveau avant de l'activer.",
+  "a1ed4b487744fd78": "Cette automatisation ne peut pas démarrer. Modifiez ses étapes, puis publiez-la avant de l'activer.",
+  "261c99aa1521fb24": "Ce qui est arrivé entre-temps ne lancera rien.",
   "c6bf9a1c54204423": "Son compte n'est pas connecté : elle ne voit pas ce qu'elle surveille.",
   "81a1bd68f5f270a9": [["service"], " n'est pas connecté : elle ne voit pas ce qu'elle surveille."],
   "416d867bba320b95": "Un outil n'est pas installé sur cet ordinateur : elle ne voit pas ce qu'elle surveille.",
@@ -10351,6 +10354,8 @@
   ],
   "db8da7f38d5e950a": "pas lancée, elle a échoué pendant une heure",
   "526f7d8229febde6": "pas encore lancée, elle échoue depuis une heure : elle le sera dès que possible",
+  "322c6b92db96bad5": "abandonnée, la version qu'elle attendait n'était plus lisible",
+  "74e5ec583e518cb4": "ce qui est arrivé pendant que l'automatisation était illisible ne lance rien",
   "19bdf1a226d109ac": [
     ["project"],
     " a trop de libellés pour vérifier que « ",

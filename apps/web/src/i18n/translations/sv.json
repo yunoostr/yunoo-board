@@ -9633,6 +9633,9 @@
   ],
   "d4fd3a61a1912093": "Den här automatiseringen kan inte starta. Publicera den igen så att den fungerar på nytt.",
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
+  "10d111f3bca5e174": "Den här automatiseringen kan inte starta. Publicera den igen innan du slår på den.",
+  "a1ed4b487744fd78": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den innan du slår på den.",
+  "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
   "c6bf9a1c54204423": "Dess konto är inte anslutet: den ser inte det den bevakar.",
   "81a1bd68f5f270a9": [["service"], " är inte ansluten: den ser inte det den bevakar."],
   "416d867bba320b95": "Ett verktyg är inte installerat på den här datorn: den ser inte det den bevakar.",
@@ -10229,6 +10232,8 @@
   ],
   "db8da7f38d5e950a": "startades inte, det misslyckades i en timme",
   "526f7d8229febde6": "inte startad än, det har misslyckats i en timme: den startar så snart det går",
+  "322c6b92db96bad5": "övergiven, versionen den väntade på gick inte längre att läsa",
+  "74e5ec583e518cb4": "det som kom in medan automatiseringen inte gick att läsa startar ingenting",
   "19bdf1a226d109ac": [
     ["project"],
     " har för många etiketter för att kontrollera att ”",

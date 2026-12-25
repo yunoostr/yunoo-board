@@ -43,6 +43,31 @@ const LINEAR: AutomationGraph = {
 const failureTag = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flip(effect).pipe(Effect.map((error) => error._tag));
 
+/** Stored graphs the schema refuses: no JSON, or JSON with a field missing or of another type. */
+const UNREADABLE = [
+  "no JSON",
+  "",
+  "{}",
+  "[]",
+  "null",
+  "12",
+  '"x"',
+  '{"trigger":null}',
+  '{"trigger":"x"}',
+  '{"trigger":{"type":5}}',
+  '{"trigger":{"type":["a"]}}',
+  '{"trigger":{"type":"issueOpened","project":{"a":1}},"steps":[]}',
+  '{"trigger":{"type":"issueOpened","project":5},"steps":[]}',
+  '{"steps":["x"]}',
+  '{"steps":"abc"}',
+  '{"steps":{"a":{"type":"bot"}}}',
+  '{"steps":[null]}',
+  '{"steps":[{"type":3}]}',
+  '{"steps":[{"type":"issue","project":["a"]}]}',
+  '{"steps":[{"type":"issue","project":5}]}',
+  "{'a':1}",
+];
+
 describe("Automations", () => {
   it.effect("reads back the graph it saved, identical", () =>
     Effect.gen(function* () {
@@ -136,7 +161,7 @@ describe("Automations", () => {
     }).pipe(Effect.provide(layerWith(true))),
   );
 
-  it.effect.each(["{}", "no JSON"])(
+  it.effect.each(UNREADABLE)(
     "opens, lists and publishes again one whose version reads %s, and starts the others",
     (graph) =>
       Effect.gen(function* () {
@@ -158,7 +183,12 @@ describe("Automations", () => {
           versions.map((version) => version.id),
         );
         assert.deepStrictEqual(yield* startingOn, [kept]);
-        assert.lengthOf((yield* automations.list).automations, 2);
+        // Its line shows what the draft holds.
+        const lines = (yield* automations.list).automations.map(({ trigger, steps }) => [
+          trigger,
+          steps,
+        ]);
+        assert.deepStrictEqual(lines[1], lines[0]);
         const opened = yield* automations.find({ id: broken });
         assert.isNull(opened.published);
         assert.strictEqual(opened.publishedVersion, 1);

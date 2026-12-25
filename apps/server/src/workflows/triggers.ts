@@ -98,7 +98,13 @@ export const daily = (
 ): Trigger<Tick> => {
   checkOptions(`daily("${timeOfDay}")`, options, ["weekdays"]);
   // A file is not type-checked: null is none given, and a Set is as good as a list.
-  const weekdays = options?.weekdays ? [...options.weekdays] : undefined;
+  const listed = options?.weekdays ?? undefined;
+  if (listed !== undefined && (typeof listed !== "object" || !(Symbol.iterator in listed))) {
+    throw new Error(
+      `daily's weekdays are a list of days from 0 (Sunday) to 6 (Saturday), not ${JSON.stringify(listed)}.`,
+    );
+  }
+  const weekdays = listed === undefined ? undefined : [...listed];
   // Read once here: a time the schedule cannot read would otherwise never fire, without a word.
   const time = parseTimeOfDay(timeOfDay);
   if (time === null) {
