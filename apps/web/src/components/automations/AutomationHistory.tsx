@@ -3,6 +3,7 @@ import {
   type AutomationHistoryEntry,
   type AutomationHistoryResult,
   AutomationId,
+  AutomationNotFoundError,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
@@ -14,13 +15,24 @@ import {
   UserCheckIcon,
   XIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import * as Schema from "effect/Schema";
+import { Fragment, useEffect, useEffectEvent, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import {
+  hasOlder,
+  type HistoryPage,
+  type HistoryRange,
+  isSettled,
+  LATEST,
+  linesOf,
+  withOlder,
+  withRead,
+} from "./automationHistory.logic";
 import { type LineTone, PHRASE, useEventLine, useMoments, useRunLine } from "./automationRunText";
 
 /** The column beside a canvas; over it in a narrow window, where both do not fit. */
@@ -70,56 +82,79 @@ interface HistoryProps {
   readonly current?: string | undefined;
 }
 
+const isDeleted = Schema.is(AutomationNotFoundError);
+
+const historyOf = (props: HistoryProps, { before, until }: HistoryRange) =>
+  automationEnvironment.history({
+    environmentId: props.environmentId,
+    input: {
+      id: AutomationId.make(props.automationId),
+      ...(before === undefined ? {} : { before }),
+      ...(until === undefined ? {} : { until }),
+    },
+  });
+
 /**
- * One page of the history, then the next once asked for. `after` is the day the page before ended
- * on, whose title is already there.
+ * Reads a page as long as it can change. Shows its first read, and when a page has lines to show
+ * that a read never gave: some of its own may be missing above them.
  */
-function HistoryPage(
-  props: HistoryProps & { readonly before?: string; readonly after?: string },
-): ReactNode {
+function PageRead(
+  props: HistoryProps & {
+    readonly page: HistoryPage;
+    readonly onRead: (range: HistoryRange, result: AutomationHistoryResult) => void;
+  },
+) {
   const gt = useGT();
+  const { before, until, entries, isRead } = props.page;
+  const query = useEnvironmentQuery(historyOf(props, props.page));
+  const { data } = query;
+  const read = useEffectEvent(props.onRead);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a page read may become two, which only the list of them knows
+  useEffect(() => {
+    if (data === null) return;
+    read(
+      {
+        ...(before === undefined ? {} : { before }),
+        ...(until === undefined ? {} : { until }),
+      },
+      data,
+    );
+  }, [data, before, until]);
+  if (data !== null || (entries !== null && (isRead || query.error === null))) return null;
+  return query.error === null || query.isPending ? (
+    <div className="flex justify-center py-6">
+      <Spinner tone="muted" size="md" />
+    </div>
+  ) : (
+    <div role="alert" className="flex items-center gap-3 px-2 py-4 text-sm">
+      <span className="min-w-0 flex-1 text-muted-foreground">
+        {before === undefined
+          ? gt`The history could not be read.`
+          : entries === null
+            ? gt`The older ones could not be read.`
+            : gt`Some of what happened here could not be read.`}
+      </span>
+      <Button size="xs" variant="outline" onClick={query.refresh}>
+        <T>Try again</T>
+      </Button>
+    </div>
+  );
+}
+
+/** The lines of a page. `after` is the day the page above ends on, whose title is already there. */
+function Lines(
+  props: HistoryProps & {
+    readonly entries: ReadonlyArray<AutomationHistoryEntry>;
+    readonly after: string | undefined;
+  },
+) {
   const eventLine = useEventLine();
   const { day, time } = useMoments();
-  const { environmentId, automationId, before } = props;
+  const { environmentId, automationId } = props;
   const runLine = useRunLine(environmentId);
-  const query = useEnvironmentQuery(
-    automationEnvironment.history({
-      environmentId,
-      input: { id: AutomationId.make(automationId), ...(before === undefined ? {} : { before }) },
-    }),
-  );
-  /** What the page last was: a new run moves where each page starts, and none goes blank for it. */
-  const [last, setLast] = useState<AutomationHistoryResult | null>(null);
-  if (query.data !== null && query.data !== last) setLast(query.data);
-  const [more, setMore] = useState(false);
-  const data = query.data ?? last;
-  if (data === null) {
-    return query.error === null ? (
-      <div className="flex justify-center py-6">
-        <Spinner tone="muted" size="md" />
-      </div>
-    ) : (
-      <div role="alert" className="flex items-center gap-3 px-2 py-4 text-sm">
-        <span className="min-w-0 flex-1 text-muted-foreground">
-          {gt`The history could not be read.`}
-        </span>
-        <Button size="xs" variant="outline" onClick={query.refresh}>
-          <T>Try again</T>
-        </Button>
-      </div>
-    );
-  }
-  const { entries, next, eventsKept } = data;
-  if (entries.length === 0 && before === undefined && next === null) {
-    return (
-      <p className="px-2 py-4 text-sm text-muted-foreground">
-        <T>It has not started yet. Each time it does, it shows here with what it did.</T>
-      </p>
-    );
-  }
   const days: Array<{ readonly title: string; readonly entries: Array<AutomationHistoryEntry> }> =
     [];
-  for (const entry of entries) {
+  for (const entry of props.entries) {
     const title = day(startOf(entry));
     const known = days.at(-1);
     if (known?.title === title) known.entries.push(entry);
@@ -179,29 +214,71 @@ function HistoryPage(
           </ul>
         </section>
       ))}
-      {next === null ? (
-        eventsKept === undefined ? null : (
-          <p className="px-2 pt-5 text-xs text-muted-foreground">
-            {gt`Of the starts that did not happen, only the latest ${{ count: eventsKept }} are kept.`}
-          </p>
-        )
-      ) : more ? (
-        <HistoryPage
-          environmentId={environmentId}
-          automationId={automationId}
-          current={props.current}
-          before={next}
-          {...(days.at(-1) === undefined ? {} : { after: days.at(-1)?.title ?? "" })}
-        />
-      ) : (
+    </>
+  );
+}
+
+function Pages(props: HistoryProps) {
+  const gt = useGT();
+  const { day } = useMoments();
+  const { environmentId, automationId, current } = props;
+  const [pages, setPages] = useState(LATEST);
+  const latest = useEnvironmentQuery(historyOf(props, pages[0] ?? {}));
+  if (isDeleted(latest.failure)) {
+    return (
+      <p role="status" className="px-2 py-4 text-sm text-muted-foreground">
+        {gt`This automation was deleted.`}
+      </p>
+    );
+  }
+  const lines = linesOf(pages);
+  const isOlderLeft = hasOlder(pages);
+  const { entries: oldest = null, eventsKept } = pages.at(-1) ?? {};
+  const isEmpty = lines.every((page) => page.length === 0);
+  return (
+    <>
+      {pages.map((page, index) => {
+        const above = lines
+          .slice(0, index)
+          .findLast((each) => each.length > 0)
+          ?.at(-1);
+        return (
+          <Fragment key={page.before ?? ""}>
+            {isSettled(page) ? null : (
+              <PageRead
+                environmentId={environmentId}
+                automationId={automationId}
+                page={page}
+                onRead={(range, result) => setPages((now) => withRead(now, range, result))}
+              />
+            )}
+            <Lines
+              environmentId={environmentId}
+              automationId={automationId}
+              current={current}
+              entries={lines[index] ?? []}
+              after={above === undefined ? undefined : day(startOf(above))}
+            />
+          </Fragment>
+        );
+      })}
+      {oldest === null ? null : !isOlderLeft && isEmpty ? (
+        <p className="px-2 py-4 text-sm text-muted-foreground">
+          <T>It has not started yet. Each time it does, it shows here with what it did.</T>
+        </p>
+      ) : isOlderLeft ? (
         <Button
           variant="ghost-muted"
           size="sm"
           className="mt-2 self-start"
-          onClick={() => setMore(true)}
+          onClick={() => setPages(withOlder)}
         >
           <T>Show older ones</T>
         </Button>
+      ) : eventsKept === undefined ? null : (
+        <p className="px-2 pt-5 text-xs text-muted-foreground">
+          {gt`Of the starts that did not happen, only the latest ${{ count: eventsKept }} are kept.`}
+        </p>
       )}
     </>
   );
@@ -232,7 +309,8 @@ export function AutomationHistory(props: HistoryProps & { readonly onClose: () =
         </Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-6 [&>section:first-child>h3]:pt-3">
-        <HistoryPage
+        <Pages
+          key={`${props.environmentId}:${props.automationId}`}
           environmentId={props.environmentId}
           automationId={props.automationId}
           current={props.current}

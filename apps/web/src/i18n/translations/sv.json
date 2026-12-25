@@ -9695,6 +9695,9 @@
   "b743e5dd20ee0dc0": "Klar",
   "456b8387dd2ccfed": "Misslyckades",
   "9408a96bae574366": "Historiken kunde inte läsas.",
+  "5c3b903582b26a75": "De äldre kunde inte läsas.",
+  "8f7e0c7b509557d1": "En del av det som hände här kunde inte läsas.",
+  "6c9de16c15be7c81": "Den här automatiseringen har tagits bort.",
   "b1e8f96532981e3d": ["Av starterna som inte blev av sparas bara de senaste ", ["count"], "."],
   "297f415036fbc412": "Historik",
   "525d322b7d640dc7": "Den har inte startat än. Varje gång den gör det visas det här, med vad den gjorde.",
@@ -9826,6 +9829,7 @@
     ["service"],
     " innan du återupptar: om det redan finns där görs det en andra gång."
   ],
+  "cdc79f89cc7f2c36": "Tekniska detaljer",
   "cb923db587a27ee4": "Vad som startade den",
   "677f72d5b862fa12": "Körningen fortsatte på vägen ”Ja”.",
   "76a1dd6e91d0a04e": "Körningen fortsatte på vägen ”Nej”.",
@@ -10150,6 +10154,8 @@
   "90496d8a34284b13": "etiketter ändrade",
   "3cb6a17902e56c0d": "tilldelat",
   "7694774f30bd06d2": "sammanfogad",
+  "207d3770a3e6e292": "startades inte, den pausades först",
+  "0c0f7d6ebb1ecbaf": "ignorerades, passar inte längre det som startar den",
   "3f978d4b156da42c": "klar, inget att skriva",
   "2de8c7e425630d6a": [
     [
@@ -10166,7 +10172,6 @@
   "e5edc6e20534ba24": "väntar på sin tur",
   "4ec6ceda1d2dd6f9": "stoppades före slutet",
   "5b48d414b9fa23be": [["problem"], ", försöker igen ", ["when"]],
-  "0c0f7d6ebb1ecbaf": "ignorerades, passar inte längre det som startar den",
   "41859eab166b6f39": "i ett läge som den här versionen av Yunoo inte känner till",
   "347b078ab81da55d": "projektet",
   "b13c5303c7477c5b": "ignorerades, en körning pågick fortfarande",
@@ -10186,7 +10191,6 @@
   "e9469d554dcbd66d": ["ignorerades, öppnades inte av ", ["author"]],
   "d63a33bf64b7d4c3": ["ignorerades, inte längre i teamet ", ["team"]],
   "26bdf82b119a691c": ["ignorerades, inte längre tilldelat ", ["person"]],
-  "207d3770a3e6e292": "startades inte, den pausades först",
   "4189ee4e1669e5b6": "en väntande körning kunde inte stoppas, den kan fortfarande starta",
   "d1662f802f09036b": ["pausades av sig själv: den startade ", ["count"], " gånger på en timme"],
   "c1522632c311caf5": [
