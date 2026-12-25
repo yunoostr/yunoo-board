@@ -78,7 +78,10 @@ export class Automations extends Context.Service<
     /** Takes the automation away with its versions. Its runs are the caller's to stop first. */
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
     /** The versions the engine needs: each newest one, and older ones a run has not finished. */
-    readonly runnable: Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
+    readonly runnable: Effect.Effect<
+      ReadonlyArray<RunnableVersion | UnreadableVersion>,
+      AutomationStorageError
+    >;
     /** The newest version of each automation that is on and starts on one of these triggers. */
     readonly startingOn: (
       triggers: ReadonlyArray<string>,
@@ -95,6 +98,12 @@ export class Automations extends Context.Service<
     readonly changes: Stream.Stream<void>;
   }
 >()("yunoo/automations/Automations") {}
+
+/** A version whose steps cannot be read. */
+export interface UnreadableVersion {
+  readonly id: AutomationId;
+  readonly version: number;
+}
 
 export interface RunnableVersion {
   readonly id: AutomationId;
@@ -688,23 +697,19 @@ const make = Effect.gen(function* () {
       Effect.flatMap(
         Effect.forEach((row) =>
           decodeRunnable(row).pipe(
-            Effect.map((read) => [
-              { ...read, latest: read.latest === 1, enabled: read.enabled === 1 },
-            ]),
-            // One that cannot be read must not take the others down.
-            Effect.catch(() =>
-              Effect.as(
-                Effect.logWarning("A version of an automation could not be read", {
-                  automation: row.id,
-                  version: row.version,
-                }),
-                [],
-              ),
-            ),
+            Effect.map((read) => ({
+              ...read,
+              latest: read.latest === 1,
+              enabled: read.enabled === 1,
+            })),
+            // One that cannot be read must not take the others down, and its runs still need it.
+            Effect.orElseSucceed(() => ({
+              id: AutomationId.make(row.id),
+              version: row.version,
+            })),
           ),
         ),
       ),
-      Effect.map((versions) => versions.flat()),
       Effect.withSpan("Automations.runnable"),
     ),
 
