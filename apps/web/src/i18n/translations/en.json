@@ -474,6 +474,8 @@
     ["service"],
     " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
   ],
+  "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
+  "5981ef597085937e": "What stopped this run could not be read yet. Read it before you resume.",
   "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
   "425b7fcd586082d5": "The run had already moved on, so it was not stopped. This is where it is now.",
   "714fc58594f960e9": [["seconds"], "s"],

@@ -509,6 +509,8 @@
     ["service"],
     " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
   ],
+  "051d6f91ce18723f": "Cette étape est peut-être déjà faite, l'exécution n'a donc pas été reprise. Lisez ce qui en est dit, puis choisissez.",
+  "5981ef597085937e": "Ce qui a arrêté cette exécution n'a pas encore pu être lu. Lisez-le avant de reprendre.",
   "4eb868e7a22f2530": "L'exécution avait déjà continué, elle n'a donc pas été reprise d'ici. Voici où elle en est.",
   "425b7fcd586082d5": "L'exécution avait déjà continué, elle n'a donc pas été arrêtée. Voici où elle en est.",
   "714fc58594f960e9": [["seconds"], " s"],

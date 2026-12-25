@@ -465,7 +465,7 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
     )
     .toBeVisible();
   expect(server.asked).toEqual([
-    { what: "resume", input: { runId: "run-1", pausedAt: at(23, 17, 18) } },
+    { what: "resume", input: { runId: "run-1", pausedAt: at(23, 17, 18), isDoubtShown: false } },
   ]);
   // On the step again, before the step says so.
   await expect.element(card(screen, /Poser les questions.*running/)).toBeVisible();
@@ -540,7 +540,10 @@ it("takes a step as done on a person's word, and says so from then on", async ()
     );
   await userEvent.click(panel().getByRole("button", { name: "It is already done, go on" }));
   expect(server.asked).toEqual([
-    { what: "resume", input: { runId: "run-1", pausedAt: at(23, 17, 18), isStepDone: true } },
+    {
+      what: "resume",
+      input: { runId: "run-1", pausedAt: at(23, 17, 18), isDoubtShown: true, isStepDone: true },
+    },
   ]);
   await expect.element(page.getByText("comment marked as already posted")).toBeVisible();
 });

@@ -12,6 +12,10 @@ const { Children, server } = vi.hoisted(() => ({
   server: {
     run: null as WorkflowRun | null,
     steps: null as ReadonlyArray<WorkflowStep> | null,
+    /** The run as its steps were read with, when that is not how it is listed. */
+    readWith: null as WorkflowRun | null,
+    error: null as string | null,
+    isPending: false,
     hasMovedOn: false,
     asked: [] as Array<unknown>,
     refresh: vi.fn(),
@@ -59,10 +63,15 @@ vi.mock("../../state/query", () => ({
       asked === "live"
         ? { workflows: [], runs: [server.run], questions: [] }
         : asked === "run" && server.steps !== null
-          ? { run: server.run, steps: server.steps, children: [], references: [] }
+          ? {
+              run: server.readWith ?? server.run,
+              steps: server.steps,
+              children: [],
+              references: [],
+            }
           : null,
-    error: null,
-    isPending: false,
+    error: asked === "run" ? server.error : null,
+    isPending: server.isPending,
     refresh: server.refresh,
   }),
 }));
@@ -154,6 +163,7 @@ const shown = () => {
 beforeEach(() => {
   server.run = pausedRun;
   server.steps = [failedStep({ code: "unavailable", service: "linear", unsure: true })];
+  Object.assign(server, { readWith: null, error: null, isPending: false });
   server.hasMovedOn = false;
   server.asked.length = 0;
   server.refresh.mockClear();
@@ -180,17 +190,45 @@ it("says the error of a step nothing more is known of", () => {
   expect(screen.page.textContent).toContain("Could not comment on the issue");
 });
 
-it("offers to resume only once it knows what to warn about", () => {
-  server.steps = null;
+const beforePause = {
+  ...pausedRun,
+  status: "running" as const,
+  updatedAt: "2026-12-24T09:00:30.000Z",
+};
+const unread = "What stopped this run could not be read yet";
+it.each([
+  { read: "when its steps were never read", steps: null, error: "No answer." },
+  { read: "on steps from before the pause", readWith: beforePause },
+  { read: "on an earlier pause", readWith: { ...beforePause, status: "paused" as const } },
+  { read: "when reading them again failed", readWith: beforePause, error: "Gone." },
+])("does not offer to resume $read", async ({ read: _read, ...state }) => {
+  Object.assign(server, state);
   using screen = shown();
   expect(screen.button("Resume now").disabled).toBe(true);
+  expect(screen.page.textContent).toContain(unread);
+  await act(async () => screen.button("Try again").click());
+  expect(server.refresh).toHaveBeenCalledTimes(1);
+});
+
+it("says nothing yet while its steps are read", () => {
+  Object.assign(server, { steps: null, isPending: true });
+  using screen = shown();
+  expect(screen.button("Resume now").disabled).toBe(true);
+  expect(screen.page.textContent).not.toContain(unread);
+});
+
+it("resumes on the steps of its pause, though reading them again failed", () => {
+  server.error = "No answer.";
+  using screen = shown();
+  expect(screen.page.textContent).toContain("Look in Linear before you resume");
+  expect(screen.button("Resume now").disabled).toBe(false);
 });
 
 it("resumes the pause on screen, and says when the run had left it", async () => {
   using screen = shown();
   await act(async () => screen.button("Resume now").click());
   expect(server.asked).toEqual([
-    { what: "resume", input: { runId: "run-1", pausedAt: PAUSED_AT } },
+    { what: "resume", input: { runId: "run-1", pausedAt: PAUSED_AT, isDoubtShown: true } },
   ]);
   expect(server.alert).not.toHaveBeenCalled();
 
@@ -212,7 +250,7 @@ it("asks whether the step is done where nothing else can tell", async () => {
   expect(screen.button("Resume now")).toBeUndefined();
   await act(async () => screen.button("It is already done, go on").click());
   await act(async () => screen.button("Do the step again").click());
-  const input = { runId: "run-1", pausedAt: PAUSED_AT };
+  const input = { runId: "run-1", pausedAt: PAUSED_AT, isDoubtShown: true };
   expect(server.asked).toEqual([
     { what: "resume", input: { ...input, isStepDone: true } },
     { what: "resume", input },

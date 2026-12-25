@@ -4774,6 +4774,8 @@
     ["service"],
     " não informou se esta etapa foi concluída. Ao retomar, o Yunoo verifica primeiro, para não fazê-la duas vezes."
   ],
+  "051d6f91ce18723f": "Esta etapa talvez já esteja feita, então a execução não foi retomada. Leia o que é dito sobre ela e depois escolha.",
+  "5981ef597085937e": "Ainda não foi possível ler o que parou esta execução. Leia antes de retomar.",
   "4eb868e7a22f2530": "A execução já tinha continuado, então não foi retomada daqui. Veja como ela está agora.",
   "425b7fcd586082d5": "A execução já tinha continuado, então não foi interrompida. Veja como ela está agora.",
   "714fc58594f960e9": [["seconds"], "s"],

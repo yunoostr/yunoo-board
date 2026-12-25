@@ -4,6 +4,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   isWorkflowMovedOn,
   type WorkflowPauseNote,
+  workflowResumeInput,
   workflowRunShown,
 } from "@yunoo/client-runtime/workflows";
 import {
@@ -67,7 +68,7 @@ export function RunActions(props: {
     const outcome = outcomeOf(
       await resume({
         environmentId,
-        input: isStepDone ? { ...input, isStepDone } : input,
+        input: workflowResumeInput(run, props.note, isStepDone),
       }),
     );
     setBusy(false);

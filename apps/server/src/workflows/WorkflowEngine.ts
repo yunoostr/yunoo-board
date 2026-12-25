@@ -36,6 +36,7 @@ import {
   type WorkflowRunsUpdate,
   workflowQuestionKey,
   WorkflowStepFailure,
+  WorkflowDoubtError,
 } from "@yunoo/contracts";
 
 import { checkOutput, rejectionText } from "../orchestration-v2/runOutput.ts";
@@ -899,13 +900,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
   const isAtPause = (row: WorkflowStore.RunRow, at: AtPause) =>
     row.status === "paused" && row.updated_at === at.pausedAt;
-  /** Whether the step `runId` is paused on may be taken as done, on a person's word. */
-  const maySkip = Effect.fnUntraced(function* (runId: string) {
+  /** Why the step `runId` is paused on failed, when it says so as data. */
+  const failureOf = Effect.fnUntraced(function* (runId: string) {
     const failed = (yield* store.steps(runId)).findLast((step) => step.status === "failed");
-    return Option.exists(
-      decodeFailure(failed?.failure_json ?? "null"),
-      (failure) => failure.unsure === true && failure.skippable === true,
-    );
+    return Option.getOrUndefined(decodeFailure(failed?.failure_json ?? "null"));
   });
   const resume: Workflows["Service"]["resume"] = Effect.fn("Workflows.resume")(
     function* (runId, at) {
@@ -919,7 +917,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           version: Number(row.version),
         });
       }
-      if (isStepDone && !(yield* maySkip(runId))) return false;
+      const failure =
+        isStepDone || at?.isDoubtShown === false ? yield* failureOf(runId) : undefined;
+      if (isStepDone && !(failure?.unsure === true && failure.skippable === true)) return false;
+      const isInDoubt = failure?.unsure === true && failure.checkable !== true;
+      if (at?.isDoubtShown === false && !isStepDone && row.status === "paused" && isInDoubt) {
+        return yield* new WorkflowDoubtError({ pausedAt: row.updated_at });
+      }
       return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, isStepDone);
     },
   );

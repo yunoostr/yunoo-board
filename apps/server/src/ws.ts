@@ -9,6 +9,7 @@ import * as FeatureFlags from "@yunoo/shared/FeatureFlags";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as HttpObservability from "@yunoo/shared/httpObservability";
 import { KEYBINDINGS_DEFAULTS_DIGEST, extractKeybindingOverrides } from "@yunoo/shared/keybindings";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -50,6 +51,7 @@ import {
   ProviderDriverKind,
   type ScheduledTaskListResult,
   WorkflowMovedOnError,
+  WorkflowRunResumeInput,
   WorkflowRequestError,
   AuthSessionId,
   BotStorageError,
@@ -1916,6 +1918,9 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
   },
 );
 
+/** Asked again sooner than this, nobody has read why it was refused: a double click, a resend. */
+const DOUBT_READ_AFTER_MS = 3_000;
+
 export const layerWsRpc = (
   currentSession: EnvironmentAuth.AuthenticatedSession,
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
@@ -1981,6 +1986,44 @@ export const layerWsRpc = (
         ({ pausedAt }: { readonly pausedAt?: string | undefined }) =>
         (acted: boolean) =>
           acted || pausedAt === undefined ? Effect.void : Effect.fail(new WorkflowMovedOnError({}));
+      /**
+       * The pauses this connection was told of and when, as a client from before shows no doubt by
+       * itself. A new connection, or a server started again, knows of none.
+       */
+      const toldOfDoubt = new Map<string, number>();
+      const resumeWorkflow = Effect.fn("ws.resumeWorkflow")(function* (
+        input: typeof WorkflowRunResumeInput.Type,
+      ) {
+        const { runId, isDoubtShown = false, ...at } = input;
+        const resumed = workflows.resume(runId, { ...at, isDoubtShown }).pipe(
+          Effect.catchTags({
+            WorkflowDoubtError: Effect.fnUntraced(function* (error) {
+              if (input.isDoubtShown !== undefined) return yield* error;
+              const pause = `${runId} ${error.pausedAt}`;
+              const now = yield* Clock.currentTimeMillis;
+              const toldAt = toldOfDoubt.get(pause);
+              if (toldAt !== undefined && now - toldAt >= DOUBT_READ_AFTER_MS) {
+                return yield* workflows.resume(runId, {
+                  pausedAt: error.pausedAt,
+                  isDoubtShown: true,
+                });
+              }
+              toldOfDoubt.set(pause, now);
+              return yield* new WorkflowRequestError({
+                message: `${error.message} To resume, ask again.`,
+              });
+            }),
+          }),
+        );
+        return yield* resumed.pipe(
+          Effect.mapError((error) =>
+            error._tag === "WorkflowDoubtError" || error._tag === "WorkflowRequestError"
+              ? error
+              : toWorkflowRequestError(error),
+          ),
+          Effect.flatMap(orMovedOn(input)),
+        );
+      });
       const secretRequests = yield* SecretRequests.SecretRequests;
       const pullRequests = yield* PullRequestService.PullRequestService;
       const issues = yield* IssueService.IssueService;
@@ -3140,10 +3183,7 @@ export const layerWsRpc = (
             ),
             Effect.mapError(toWorkflowRequestError),
           ),
-        [WS_METHODS.workflowsResume]: (input) =>
-          workflows
-            .resume(input.runId, { pausedAt: input.pausedAt, isStepDone: input.isStepDone })
-            .pipe(Effect.mapError(toWorkflowRequestError), Effect.flatMap(orMovedOn(input))),
+        [WS_METHODS.workflowsResume]: resumeWorkflow,
         [WS_METHODS.workflowsCancel]: (input) =>
           workflows
             .cancel(input.runId, input.reason, { pausedAt: input.pausedAt })

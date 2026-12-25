@@ -424,6 +424,11 @@ export const WorkflowRunResumeInput = Schema.Struct({
    * the pause at `pausedAt`, on a failure that is `skippable`.
    */
   isStepDone: Schema.optional(Schema.Boolean),
+  /**
+   * Whether the person was told that the failed step may be done already. False, a step nothing can
+   * check is not done again. A client from before does not say, and is told as it asks.
+   */
+  isDoubtShown: Schema.optional(Schema.Boolean),
 });
 
 export const WorkflowRunCancelInput = Schema.Struct({
@@ -440,6 +445,16 @@ export class WorkflowMovedOnError extends Schema.TaggedError<WorkflowMovedOnErro
 ) {
   override get message(): string {
     return "The run went on in the meantime, so nothing was done.";
+  }
+}
+
+/** Nothing was done: the failed step may be done already, and the person was not told so. */
+export class WorkflowDoubtError extends Schema.TaggedError<WorkflowDoubtError>()(
+  "WorkflowDoubtError",
+  { pausedAt: Schema.String },
+) {
+  override get message(): string {
+    return "This step may already be done, so the run was not resumed. Look in its service first: if it is there, resuming does it a second time.";
   }
 }
 

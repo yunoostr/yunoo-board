@@ -499,6 +499,8 @@
     ["service"],
     " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
   ],
+  "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
+  "5981ef597085937e": "Det gick inte att läsa vad som stoppade körningen än. Läs det innan du återupptar.",
   "4eb868e7a22f2530": "Körningen hade redan gått vidare, så den återupptogs inte härifrån. Så här är läget nu.",
   "425b7fcd586082d5": "Körningen hade redan gått vidare, så den stoppades inte. Så här är läget nu.",
   "714fc58594f960e9": [["seconds"], " s"],

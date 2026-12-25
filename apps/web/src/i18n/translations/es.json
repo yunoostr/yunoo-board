@@ -504,6 +504,8 @@
     ["service"],
     " no dijo si este paso se completó. Al reanudar, Yunoo lo comprueba primero para no hacerlo dos veces."
   ],
+  "051d6f91ce18723f": "Puede que este paso ya esté hecho, así que la ejecución no se reanudó. Lea lo que se indica sobre él y luego elija.",
+  "5981ef597085937e": "Todavía no se pudo leer qué detuvo esta ejecución. Léalo antes de reanudarla.",
   "4eb868e7a22f2530": "La ejecución ya había continuado, así que no se reanudó desde aquí. Este es su estado actual.",
   "425b7fcd586082d5": "La ejecución ya había continuado, así que no se detuvo. Este es su estado actual.",
   "714fc58594f960e9": [["seconds"], " s"],

@@ -886,7 +886,8 @@ it.effect.each([
       const runId = yield* openedIssue(tracker, "La page est vide");
       yield* paused(runId, 1);
       assert.deepInclude(yield* failureOf(runId), { unsure: true, checkable: true });
-      yield* (yield* Workflows.Workflows).resume(runId);
+      // It looks before it writes: there is nothing to warn of.
+      yield* (yield* Workflows.Workflows).resume(runId, { isDoubtShown: false });
       yield* (yield* Workflows.Workflows).waitFor(runId, (run) => run.status === "completed");
       assert.lengthOf(commentsOf(tracker), 1);
     }),
@@ -931,7 +932,15 @@ it.effect.each([
         assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
         assert.lengthOf(written(tracker), 1);
 
-        yield* workflows.resume(runId);
+        // Asked for by someone the doubt was not shown to, it is not written either.
+        const { updatedAt: pausedAt } = (yield* workflows.get(runId)).run;
+        const unwarned = workflows.resume(runId, { pausedAt, isDoubtShown: false });
+        const refused = yield* Effect.flip(unwarned);
+        assert.deepInclude(refused, { _tag: "WorkflowDoubtError", pausedAt });
+        assert.strictEqual((yield* workflows.get(runId)).run.updatedAt, pausedAt);
+        assert.lengthOf(written(tracker), 1);
+
+        yield* workflows.resume(runId, { pausedAt, isDoubtShown: true });
         yield* workflows.waitFor(runId, (run) => run.status === "completed");
         assert.lengthOf(written(tracker), 2);
       }),

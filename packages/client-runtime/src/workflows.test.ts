@@ -1,5 +1,7 @@
 import {
   applyWorkflowRunsUpdate,
+  WorkflowDoubtError,
+  WorkflowMovedOnError,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
@@ -24,7 +26,10 @@ import {
   workflowRunInvolves,
   workflowRunLists,
   workflowRunNow,
+  workflowNotDoneText,
+  workflowResumeInput,
   workflowRunShown,
+  workflowRunToAct,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -414,6 +419,7 @@ describe("workflowPauseNote", () => {
       outcome: "Jira refused this step, and nothing was written.",
       text: expect.stringMatching(/^Jira refused this step, and nothing was written\./),
       said: "Jira says: “No.”",
+      isDoubt: false,
       choices: null,
     });
     expect(workflowPauseNote(refused)?.said).toBeNull();
@@ -455,6 +461,41 @@ describe("workflowRunNow", () => {
     );
     expect(paused({ code: "unavailable", service: "linear" })).toBe("createComment failed");
     expect(paused()).toBe("createComment failed");
+  });
+});
+
+describe("workflowRunToAct", () => {
+  const paused = run("r", { status: "paused", updatedAt: at(5) });
+  it("knows a pause only from the steps read at that very pause, or a later one", () => {
+    expect(workflowRunToAct(paused, { ...paused })).toEqual({ run: paused, isPauseKnown: true });
+    const later = { ...paused, updatedAt: at(9) };
+    expect(workflowRunToAct(paused, later)).toEqual({ run: later, isPauseKnown: true });
+    const before = run("r", { status: "running", updatedAt: at(3) });
+    for (const read of [null, before, { ...paused, updatedAt: at(3) }]) {
+      expect(workflowRunToAct(paused, read)).toEqual({ run: paused, isPauseKnown: false });
+    }
+    const wentOn = run("r", { status: "running", updatedAt: at(9) });
+    expect(workflowRunToAct(paused, wentOn)).toEqual({ run: wentOn, isPauseKnown: false });
+  });
+
+  it("says as it resumes whether the doubt was shown", () => {
+    const doubt = workflowPauseNote({ code: "unavailable", service: "linear", unsure: true });
+    const refused = workflowPauseNote({ code: "refused", service: "linear" });
+    const input = { runId: "r", pausedAt: at(5) };
+    expect(workflowResumeInput(paused, doubt, false)).toEqual({ ...input, isDoubtShown: true });
+    for (const note of [refused, null]) {
+      expect(workflowResumeInput(paused, note, false)).toEqual({ ...input, isDoubtShown: false });
+    }
+  });
+});
+
+describe("workflowNotDoneText", () => {
+  it("says why nothing was done, and nothing of another failure", () => {
+    const doubt = new WorkflowDoubtError({ pausedAt: at(5) });
+    expect(workflowNotDoneText("resume", doubt)).toMatch(/^This step may already be done/);
+    const movedOn = new WorkflowMovedOnError({});
+    expect(workflowNotDoneText("stop", movedOn)).toMatch(/so it was not stopped/);
+    expect(workflowNotDoneText("resume", new Error("No answer."))).toBeNull();
   });
 });
 

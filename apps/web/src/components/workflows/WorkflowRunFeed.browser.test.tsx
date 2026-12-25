@@ -17,6 +17,8 @@ import { WorkflowRunFeed } from "./WorkflowRunFeed";
 
 const server = vi.hoisted(() => ({
   detail: null as unknown,
+  error: null as string | null,
+  isPending: false,
   hasMovedOn: false,
   asked: [] as Array<unknown>,
   refresh: vi.fn(),
@@ -45,8 +47,8 @@ vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
   useEnvironmentQuery: ((asked: string | null) => ({
     data: asked === "run" ? server.detail : null,
-    error: null,
-    isPending: false,
+    error: asked === "run" ? server.error : null,
+    isPending: server.isPending,
     refresh: server.refresh,
   })) as never,
 }));
@@ -101,14 +103,18 @@ const feed = ({
   detail = unsure,
   hasMovedOn = false,
   shown = run,
+  error = null,
+  isPending = false,
 }: {
   readonly detail?:
     | (Omit<typeof unsure, "steps"> & { readonly steps: ReadonlyArray<WorkflowStep> })
     | null;
   readonly hasMovedOn?: boolean;
   readonly shown?: WorkflowRun;
+  readonly error?: string | null;
+  readonly isPending?: boolean;
 } = {}) => {
-  Object.assign(server, { detail, hasMovedOn, asked: [] });
+  Object.assign(server, { detail, hasMovedOn, error, isPending, asked: [] });
   server.refresh.mockClear();
   return render(
     <ToastProvider>
@@ -160,9 +166,45 @@ it("says the error of a step nothing more is known of", async () => {
     .not.toBeInTheDocument();
 });
 
-it("offers to resume only once it knows what to warn about", async () => {
-  await using screen = await feed({ detail: null });
+const beforePause = {
+  ...unsure,
+  run: { ...run, status: "running" as const, updatedAt: "2026-12-24T09:00:30.000Z" },
+  steps: unsure.steps.map((step) => ({ ...step, status: "running" as const, endedAt: null })),
+};
+const pausedBefore = {
+  ...unsure,
+  run: { ...run, updatedAt: "2026-12-24T09:00:30.000Z" },
+};
+it.each([
+  { read: "while its steps are read", detail: null, error: null, isPending: true },
+  { read: "when its steps were never read", detail: null, error: "No answer.", isPending: false },
+  { read: "on steps from before the pause", detail: beforePause, error: null, isPending: false },
+  { read: "on the steps of an earlier pause", detail: pausedBefore, error: null, isPending: false },
+  { read: "when reading them again failed", detail: beforePause, error: "Gone.", isPending: false },
+])("does not offer to resume $read", async ({ read: _read, ...state }) => {
+  await using screen = await feed(state);
   await expect.element(screen.getByRole("button", { name: "Resume" })).toBeDisabled();
+  const unread = screen.getByText(/^What stopped this run could not be read yet/);
+  if (state.isPending) return expect.element(unread).not.toBeInTheDocument();
+  await expect.element(unread).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(server.refresh).toHaveBeenCalledTimes(1);
+  // Stopped, it is the pause on screen, and not whatever the older steps were at.
+  await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await expect
+    .poll(() => server.asked)
+    .toEqual([{ what: "cancel", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
+});
+
+it("resumes on the steps of its pause, though reading them again failed", async () => {
+  await using screen = await feed({ error: "No answer." });
+  await expect.element(screen.getByText(/Look in Linear before you resume/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await expect
+    .poll(() => server.asked)
+    .toEqual([
+      { what: "resume", input: { runId: "run-1", pausedAt: PAUSED_AT, isDoubtShown: true } },
+    ]);
 });
 
 it("resumes and stops the pause on screen, and says when the run had left it", async () => {
@@ -178,7 +220,7 @@ it("resumes and stops the pause on screen, and says when the run had left it", a
     .toBeVisible();
   const input = { runId: "run-1", pausedAt: PAUSED_AT };
   expect(server.asked).toEqual([
-    { what: "resume", input },
+    { what: "resume", input: { ...input, isDoubtShown: true } },
     { what: "cancel", input },
   ]);
 });
@@ -191,7 +233,7 @@ it("asks whether the step is done where nothing else can tell", async () => {
   await expect.element(screen.getByRole("button", { name: "Resume" })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "It is already done, go on" }));
   await userEvent.click(screen.getByRole("button", { name: "Do the step again" }));
-  const input = { runId: "run-1", pausedAt: PAUSED_AT };
+  const input = { runId: "run-1", pausedAt: PAUSED_AT, isDoubtShown: true };
   await expect
     .poll(() => server.asked)
     .toEqual([

@@ -77,6 +77,7 @@ import {
   type ServerProvider,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
+  WorkflowDoubtError,
 } from "@yunoo/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -4848,6 +4849,8 @@ const workflowStep: WorkflowStep = {
 };
 
 /** A client for the workflow RPCs whose session holds `scopes`; `calls` records what reached the service. */
+/** A run paused on a step that may be done already, and since when: a later pause is another. */
+const doubtful = { runId: "run-in-doubt", pausedAt: "" };
 const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
   scopes: ReadonlyArray<AuthEnvironmentScope>,
   calls: Array<unknown>,
@@ -4883,7 +4886,10 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
       answer: (runId, name, value, answeredBy) =>
         Effect.sync(() => calls.push({ answer: [runId, name], value, answeredBy })),
       // The run is at no pause any more: nothing is done for one.
-      resume: (runId) => Effect.sync(() => calls.push({ resume: runId }) < 0),
+      resume: (runId, at) =>
+        runId === doubtful.runId && at?.isDoubtShown === false
+          ? Effect.fail(new WorkflowDoubtError({ pausedAt: doubtful.pausedAt }))
+          : Effect.sync(() => calls.push({ resume: runId, ...at }) < 0),
       cancel: (runId, reason) => Effect.sync(() => calls.push({ cancel: runId, reason }) < 0),
     }),
   );
@@ -5044,6 +5050,47 @@ it.effect("who asked about one pause of a run hears that it had moved on, and no
     // A client from before names no pause: its answer is the one it knows.
     assert.isUndefined(yield* client[WS_METHODS.workflowsResume]({ runId: "run-1" }));
     assert.isUndefined(yield* client[WS_METHODS.workflowsCancel]({ runId: "run-1" }));
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("a step that may be done already is done again only for who was told so", () =>
+  Effect.gen(function* () {
+    const calls: Array<unknown> = [];
+    const connect = makeWorkflowClient([AuthOrchestrationOperateScope], calls);
+    const client = yield* connect;
+    doubtful.pausedAt = "2026-12-23T09:00:00.000Z";
+    const { runId, pausedAt } = doubtful;
+    for (const _again of [1, 2]) {
+      const input = { runId, pausedAt, isDoubtShown: false };
+      const refused = yield* client[WS_METHODS.workflowsResume](input).pipe(Effect.flip);
+      assert.deepInclude(refused, { _tag: "WorkflowDoubtError", pausedAt });
+      yield* TestClock.adjust("1 minute");
+    }
+
+    // A client from before shows no doubt: it is told as it asks, in the words it can show.
+    const askedBy = (from: typeof client) => from[WS_METHODS.workflowsResume]({ runId });
+    const isTold = Effect.fnUntraced(function* (from: typeof client) {
+      const told = yield* Effect.flip(askedBy(from));
+      assert.strictEqual(told._tag, "WorkflowRequestError");
+      assert.match(told.message, /may already be done.* To resume, ask again\.$/);
+    });
+    // A double click, or the same request sent again at once, is no second answer.
+    yield* Effect.all([isTold(client), isTold(client)], { concurrency: "unbounded" });
+    yield* TestClock.adjust("2 seconds");
+    yield* isTold(client);
+    yield* TestClock.adjust("3 seconds");
+    // Another connection was told nothing: after a cut, or on a server started again.
+    yield* isTold(yield* connect);
+    assert.deepEqual(calls, []);
+    yield* askedBy(client);
+    const resumed = { resume: runId, pausedAt, isDoubtShown: true };
+    assert.deepEqual(calls, [resumed]);
+
+    // The run stops again: that is another doubt, told in its turn.
+    doubtful.pausedAt = "2026-12-23T10:00:00.000Z";
+    yield* TestClock.adjust("1 minute");
+    yield* isTold(client);
+    assert.deepEqual(calls, [resumed]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

@@ -6,14 +6,16 @@ import {
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
-  isWorkflowMovedOn,
   readWorkflowQuestion,
   workflowAnswer,
-  workflowMovedOnText,
+  workflowNotDoneText,
   workflowPausedBeat,
   workflowPauseNote,
+  workflowPauseUnreadText,
+  workflowResumeInput,
   workflowResultLines,
   workflowRunShown,
+  workflowRunToAct,
   workflowRunState,
   type WorkflowBeat,
   type WorkflowQuestionChoice,
@@ -219,24 +221,26 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     acting.current = false;
     setBusy(false);
   };
-  const target = { environmentId, input: workflowRunShown(detail.data?.run ?? run) };
+  const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
   const reported = (
     asked: "resume" | "stop",
     title: string,
     result: AtomCommandResult<unknown, unknown>,
   ) => {
-    if (result._tag !== "Failure" || !isWorkflowMovedOn(squashAtomCommandFailure(result))) {
-      return reportFailure(title, result);
-    }
+    const told =
+      result._tag === "Failure"
+        ? workflowNotDoneText(asked, squashAtomCommandFailure(result), m)
+        : null;
+    if (told === null) return reportFailure(title, result);
     detail.refresh();
-    Dialog.alert(title, workflowMovedOnText(asked, m));
+    Dialog.alert(title, told);
   };
   const resumeRun = (isStepDone: boolean) =>
     act(async () =>
       reported(
         "resume",
         gt`Could not resume the run`,
-        await resume(isStepDone ? { ...target, input: { ...target.input, isStepDone } } : target),
+        await resume({ environmentId, input: workflowResumeInput(current, note, isStepDone) }),
       ),
     );
   const cancelRun = () =>
@@ -252,10 +256,12 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
                 text: gt`Cancel run`,
                 style: "destructive",
                 onPress: () => {
-                  void cancel(target).then((result) => {
-                    reported("stop", gt`Could not cancel the run`, result);
-                    done();
-                  });
+                  void cancel({ environmentId, input: workflowRunShown(current) }).then(
+                    (result) => {
+                      reported("stop", gt`Could not cancel the run`, result);
+                      done();
+                    },
+                  );
                 },
               },
             ],
@@ -301,19 +307,22 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     );
   };
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
-  const note = workflowPauseNote(pausedAt?.failure, m);
-  // Until the steps say whether the write may have gone through, there is nothing to decide on.
-  const isLoading = detail.data === null && detail.error === null;
+  // Until the steps of this pause say whether the write may have gone through, there is nothing to
+  // decide on: those of an earlier moment say nothing of it.
+  const note = isPauseKnown ? workflowPauseNote(pausedAt?.failure, m) : null;
+  const isReading = detail.isPending;
   const choices = note?.choices ?? null;
-  const cannotResume = busy || !canOperate || run.retired || isLoading;
+  const cannotResume = busy || !canOperate || run.retired || !isPauseKnown;
   const pause = (
     <Card tone="failed">
       <Text className="font-yunoo-medium text-sm text-danger-foreground">
         {gt({ context: "workflow run status" })`Paused`}
       </Text>
-      {isLoading ? null : (
+      {!isPauseKnown && isReading ? null : (
         <Text className="text-sm text-foreground">
-          {note?.text ?? run.detail ?? gt`A step failed.`}
+          {!isPauseKnown
+            ? workflowPauseUnreadText(m)
+            : (note?.text ?? run.detail ?? gt`A step failed.`)}
         </Text>
       )}
       {note === null || note.said === null ? null : (
@@ -333,6 +342,9 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
           disabled={cannotResume}
           onPress={() => void resumeRun(true)}
         />
+      )}
+      {isPauseKnown || isReading ? null : (
+        <Button label={gt`Try again`} tone="secondary" onPress={detail.refresh} />
       )}
       <Button
         label={choices?.again ?? gt`Resume now`}

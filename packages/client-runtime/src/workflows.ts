@@ -4,6 +4,7 @@ import {
   type IssueRef,
   type PullRequestRef,
   WorkflowIssueAddress,
+  WorkflowDoubtError,
   WorkflowMovedOnError,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
@@ -860,6 +861,8 @@ export interface WorkflowPauseNote {
   readonly text: string;
   /** What the service said as it refused, in its own language. */
   readonly said: string | null;
+  /** It says that the step may be done already. */
+  readonly isDoubt: boolean;
   /** Its two ways on, when a person may say the step is done: neither is the usual one. */
   readonly choices: { readonly done: string; readonly again: string } | null;
 }
@@ -882,6 +885,7 @@ export function workflowPauseNote(
         failure.said === undefined
           ? null
           : resolve(msg`${{ service }} says: “${{ reason: failure.said }}”`),
+      isDoubt: false,
       choices: null,
     };
   }
@@ -895,6 +899,7 @@ export function workflowPauseNote(
         msg`${{ service }} did not say whether this was done, and Yunoo cannot check it. Look in ${{ at }}: if it is already done, go on without doing it again. If not, do the step again.`,
       ),
       said: null,
+      isDoubt: true,
       choices: {
         done: resolve(msg("It is already done, go on")),
         again: resolve(msg("Do the step again")),
@@ -916,6 +921,7 @@ export function workflowPauseNote(
               msg`${{ service }} did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice.`,
             ),
     said: null,
+    isDoubt: true,
     choices: null,
   };
 }
@@ -933,8 +939,49 @@ export const workflowRunShown = ({ runId, status, updatedAt }: WorkflowRun) => (
   ...(status === "paused" ? { pausedAt: updatedAt } : {}),
 });
 
+/**
+ * What a screen that lists a run and reads its steps apart acts on: the newer of the two. The pause
+ * is known once the steps are its own: before that, nothing says what to warn of.
+ */
+export const workflowRunToAct = (listed: WorkflowRun, read: WorkflowRun | null) => {
+  const run = read === null || read.updatedAt < listed.updatedAt ? listed : read;
+  return { run, isPauseKnown: run === read && run.status === "paused" };
+};
+
+/** How to resume the pause on screen, with the `note` the person has read beside the button. */
+export const workflowResumeInput = (
+  run: WorkflowRun,
+  note: WorkflowPauseNote | null,
+  isStepDone: boolean,
+) => ({
+  ...workflowRunShown(run),
+  isDoubtShown: note?.isDoubt === true,
+  ...(isStepDone ? { isStepDone } : {}),
+});
+
 /** Whether the server did nothing, since the run had left the pause it was asked about. */
 export const isWorkflowMovedOn = Schema.is(WorkflowMovedOnError);
+const isWorkflowInDoubt = Schema.is(WorkflowDoubtError);
+
+/** Why the server did nothing, for a screen that reads the run again; null for another failure. */
+export const workflowNotDoneText = (
+  asked: "resume" | "stop",
+  error: Parameters<typeof isWorkflowMovedOn>[0],
+  resolve: M = mFallback,
+): string | null =>
+  isWorkflowMovedOn(error)
+    ? workflowMovedOnText(asked, resolve)
+    : isWorkflowInDoubt(error)
+      ? resolve(
+          msg(
+            "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
+          ),
+        )
+      : null;
+
+/** Said in place of a pause whose steps are not read yet, beside a button that reads them. */
+export const workflowPauseUnreadText = (resolve: M = mFallback): string =>
+  resolve(msg("What stopped this run could not be read yet. Read it before you resume."));
 
 /** Said when a run had left the pause a person was shown before they acted on it. */
 export function workflowMovedOnText(asked: "resume" | "stop", resolve: M = mFallback): string {

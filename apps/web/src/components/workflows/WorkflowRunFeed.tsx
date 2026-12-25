@@ -66,14 +66,16 @@ import {
   workflowAnswer,
   workflowChip,
   workflowFlowFocus,
-  isWorkflowMovedOn,
-  workflowMovedOnText,
+  workflowNotDoneText,
   workflowPausedBeat,
   workflowBeatProblem,
   workflowPauseNote,
   workflowResultLines,
   workflowRunNow,
+  workflowPauseUnreadText,
+  workflowResumeInput,
   workflowRunShown,
+  workflowRunToAct,
   workflowRunState,
   workflowWithdrawal,
   workflowSaidStart,
@@ -295,17 +297,19 @@ export function WorkflowRunFeed({
     reportFailure: false,
   });
   const [busy, setBusy] = useState(false);
-  const target = { environmentId, input: workflowRunShown(detail.data?.run ?? run) };
+  const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
   const reported = (
     asked: "resume" | "stop",
     title: string,
     result: AtomCommandResult<unknown, unknown>,
   ) => {
-    if (result._tag !== "Failure" || !isWorkflowMovedOn(squashAtomCommandFailure(result))) {
-      return reportFailure(title, result);
-    }
+    const told =
+      result._tag === "Failure"
+        ? workflowNotDoneText(asked, squashAtomCommandFailure(result), m)
+        : null;
+    if (told === null) return reportFailure(title, result);
     detail.refresh();
-    toastManager.add(stackedThreadToast({ type: "info", title: workflowMovedOnText(asked, m) }));
+    toastManager.add(stackedThreadToast({ type: "info", title: told }));
   };
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
   const answerDrafts = {
@@ -321,9 +325,8 @@ export function WorkflowRunFeed({
   const resumeRun = async (isStepDone: boolean) => {
     if (busy) return;
     setBusy(true);
-    const result = await resume(
-      isStepDone ? { ...target, input: { ...target.input, isStepDone } } : target,
-    );
+    const input = workflowResumeInput(current, pauseNote, isStepDone);
+    const result = await resume({ environmentId, input });
     setBusy(false);
     reported("resume", gt`Could not resume the run`, result);
   };
@@ -336,7 +339,7 @@ export function WorkflowRunFeed({
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return setBusy(false);
-    const result = await cancel(target);
+    const result = await cancel({ environmentId, input: workflowRunShown(current) });
     setBusy(false);
     reported("stop", gt`Could not cancel the run`, result);
   };
@@ -385,17 +388,19 @@ export function WorkflowRunFeed({
     (question) => !beats.some((beat) => questionOf(beat) === question),
   );
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
-  // Until the steps say whether the write may have gone through, there is nothing to decide on.
-  const isLoading = detail.data === null && detail.error === null;
+  // Until the steps of this pause say whether the write may have gone through, there is nothing to
+  // decide on: those of an earlier moment say nothing of it.
+  const pauseNote = isPauseKnown ? workflowPauseNote(pausedAt?.failure, m) : null;
   const pause = (name: string | null, attempts: number, reason: string | null) => (
     <WorkflowPauseCard
       run={run}
       name={name}
       attempts={attempts}
-      reason={isLoading ? null : reason}
-      note={workflowPauseNote(pausedAt?.failure, m)}
+      reason={isPauseKnown ? reason : null}
+      note={pauseNote}
+      onRead={isPauseKnown || detail.isPending ? null : detail.refresh}
       nowMs={nowMs}
-      disabled={busy || !canResume || run.retired || isLoading}
+      disabled={busy || !canResume || run.retired || !isPauseKnown}
       onResume={(isStepDone) => void resumeRun(isStepDone)}
       kept={(steps ?? []).some((step) => step.status === "completed")}
     />
@@ -1890,6 +1895,7 @@ function WorkflowPauseCard({
   attempts,
   reason,
   note,
+  onRead,
   nowMs,
   disabled,
   onResume,
@@ -1901,6 +1907,8 @@ function WorkflowPauseCard({
   readonly attempts: number;
   readonly reason: string | null;
   readonly note: WorkflowPauseNote | null;
+  /** Reads what stopped it, when that is not known; null once it is, or while it is read. */
+  readonly onRead: (() => void) | null;
   readonly nowMs: number;
   readonly disabled: boolean;
   readonly onResume: (isStepDone: boolean) => void;
@@ -1941,6 +1949,14 @@ function WorkflowPauseCard({
           ) : null
         }
       />
+      {onRead === null ? null : (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <p>{workflowPauseUnreadText(m)}</p>
+          <Button size="compact" variant="outline" onClick={onRead}>
+            <T>Try again</T>
+          </Button>
+        </div>
+      )}
       {note === null ? (
         reason ? (
           <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p>
