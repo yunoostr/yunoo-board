@@ -9690,20 +9690,28 @@
   ],
   "9bc89d1a217c6cc5": "Por ahora no ve lo que vigila: el servicio pide esperar.",
   "f6570b3057a490f7": "Por ahora no ve lo que vigila: el servicio no responde.",
-  "c5860f9e30b63668": [
-    "Se inició demasiadas veces y se pausó. ",
-    ["count"],
-    " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
-  ],
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
-        "one": ["Se inició demasiadas veces y se pausó. ", ["count"], " inicio está en espera."],
-        "other": ["Se inició demasiadas veces y se pausó. ", ["count"], " inicios están en espera."]
+        "one": [
+          "Demasiados inicios en una hora: se ha pausado. ",
+          ["count"],
+          " inicio está en espera."
+        ],
+        "other": [
+          "Demasiados inicios en una hora: se ha pausado. ",
+          ["count"],
+          " inicios están en espera."
+        ]
       }
     ]
+  ],
+  "b9f033b9ebe47354": [
+    "Demasiados inicios en una hora: se ha pausado. ",
+    ["count"],
+    " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
   ],
   "2f826dc9c0e3b153": "Está activa, pero su última ejecución se detuvo: falló un paso.",
   "be44a94543902b37": [
@@ -10246,9 +10254,15 @@
   "d63a33bf64b7d4c3": ["ignorada, ya no está en el equipo ", ["team"]],
   "26bdf82b119a691c": ["ignorada, ya no está asignada a ", ["person"]],
   "4189ee4e1669e5b6": "no se pudo detener una ejecución en espera, aún puede empezar",
-  "5fb54bb0fbd08277": ["se pausó sola, se inició ", ["count"], " veces en una hora"],
-  "206d5eeed0191662": [
-    "se pausó sola, tus automatizaciones se iniciaron ",
+  "d1662f802f09036b": ["se pausó sola: se inició ", ["count"], " veces en una hora"],
+  "c1522632c311caf5": [
+    "se pausó sola: tus automatizaciones con un bot se iniciaron ",
+    ["count"],
+    " veces en una hora. Las más activas: ",
+    ["automations"]
+  ],
+  "f979daeed7c999f2": [
+    "se pausó sola: tus automatizaciones con un bot se iniciaron ",
     ["count"],
     " veces en una hora"
   ],

@@ -54,6 +54,7 @@ import {
   type SkillSetCategoryInput,
   type SkillVersion,
   type BrokenBot,
+  type OrchestrationV2AppThread,
   type ThreadId,
   DEFAULT_RUNTIME_MODE,
 } from "@yunoo/contracts";
@@ -79,7 +80,12 @@ import * as ServerConfig from "../config.ts";
 import { parseBase64DataUrl } from "../imageMime.ts";
 import { discoverClaudeSkills } from "../provider/Drivers/ClaudeSkills.ts";
 import { readSkillFrontmatter, skillCategory, skillMarkdown } from "./botSkills.ts";
-import { type BotAgent, planBotSkills, type SkillPlan } from "@yunoo/shared/skillPlan";
+import {
+  type BotAgent,
+  givenSkillFiles,
+  planBotSkills,
+  type SkillPlan,
+} from "@yunoo/shared/skillPlan";
 import {
   composeSkillMarkdown,
   editSkillMarkdown,
@@ -352,6 +358,12 @@ interface FoundSkill extends SkillVersion {
   readonly sheet: { readonly name: string; readonly description: string };
 }
 
+/** What a thread's turns were given: the folders they ran in, and each skill's files by name. */
+export interface SkillsGiven {
+  readonly folders: ReadonlyArray<string>;
+  readonly files: ReadonlyMap<string, ReadonlyArray<string>>;
+}
+
 /** What a bot's task needs from its folder. */
 export interface BotTask {
   readonly bot: BotDetails;
@@ -573,7 +585,32 @@ export class Bots extends Context.Service<
       readonly projectRoots: ReadonlyArray<string>;
       /** The thread asking: a draft's trial gets the draft over every version of its name. */
       readonly threadId?: ThreadId;
+      /** The thread that gets them for a turn: `skillsGiven` says it since. */
+      readonly givenTo?: ThreadId;
     }) => Effect.Effect<SkillPlan, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /** Notes a turn of the thread that no plan chose versions for: any may be the bot's. */
+    readonly noteUnplanned: (threadId: ThreadId) => Effect.Effect<void>;
+    /**
+     * What every turn of a thread was given; undefined when one is not known, such as those
+     * before this server started.
+     */
+    readonly skillsGiven: (
+      thread: Pick<OrchestrationV2AppThread, "id" | "createdAt">,
+    ) => Effect.Effect<SkillsGiven | undefined>;
+    readonly forgetSkillsGiven: (threadId: ThreadId) => Effect.Effect<void>;
+    /**
+     * The files of the versions `skillPlan` gives, by skill: each path one can be opened at, links
+     * included, and from `~` for those of the home folder.
+     */
+    readonly givenSkillFiles: (input: {
+      readonly id: BotId;
+      readonly agent: BotAgent;
+      readonly projectRoot: string | null;
+      readonly projectRoots: ReadonlyArray<string>;
+    }) => Effect.Effect<
+      ReadonlyMap<string, ReadonlyArray<string>>,
+      BotNotFoundError | BotFileInvalidError | BotStorageError
+    >;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
     /** The whole list first, then each change. */
@@ -1738,14 +1775,13 @@ const make = Effect.gen(function* () {
   });
 
   const realOrSame = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => file));
-  const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")(function* ({
-    id,
-    agent,
-    projectRoot,
-    projectRoots,
-    threadId,
-  }) {
-    const bot = yield* readBot(id);
+  /** The bot's skills and the versions there are of each, for a thread working in `projectRoot`. */
+  const placedSkills = Effect.fn("Bots.placedSkills")(function* (
+    bot: Bot,
+    projectRoot: string | null,
+    projectRoots: ReadonlyArray<string>,
+    triedName?: string,
+  ) {
     // Folders compare as they really are: a thread or a project reached through a link is the
     // folder it leads to.
     const root = projectRoot === null ? null : yield* realOrSame(projectRoot);
@@ -1756,19 +1792,13 @@ const make = Effect.gen(function* () {
     });
     // Where a version is found, its folders resolved and the skill folder as found: a skill folder
     // linked elsewhere is still found where it is linked.
-    const tried =
-      threadId === undefined
-        ? undefined
-        : (yield* draftsOf(id)).find(
-            (draft) => draft.trial?.threadId === threadId && draft.name !== "",
-          );
     const located: Array<SkillLibraryEntry> = [];
     const found = new Map<string, string>();
     for (const entry of library) {
       const theirs =
         bot.skills.includes(entry.name) ||
-        entry.versions.some((version) => version.botId === id) ||
-        entry.name === tried?.name;
+        entry.versions.some((version) => version.botId === bot.id) ||
+        entry.name === triedName;
       if (!theirs) continue;
       const versions = yield* Effect.forEach(entry.versions, (version) =>
         Effect.map(realOrSame(path.dirname(path.dirname(version.path))), (skills) => {
@@ -1779,6 +1809,32 @@ const make = Effect.gen(function* () {
       );
       located.push({ ...entry, versions });
     }
+    // Paths go out as they were found.
+    return { root, roots, located, asFound: (file: string) => found.get(file) ?? file };
+  });
+  const startedAt = yield* Clock.currentTimeMillis;
+  /** What the threads were given turn after turn; null once a turn is not known. */
+  const turnsGiven = new Map<
+    ThreadId,
+    { readonly folders: Set<string>; readonly files: Map<string, Set<string>> } | null
+  >();
+  const planSkills = Effect.fnUntraced(function* ({
+    id,
+    agent,
+    projectRoot,
+    projectRoots,
+    threadId,
+    givenTo,
+  }: Parameters<Bots["Service"]["skillPlan"]>[0]) {
+    const bot = yield* readBot(id);
+    const tried =
+      threadId === undefined
+        ? undefined
+        : (yield* draftsOf(id)).find(
+            (draft) => draft.trial?.threadId === threadId && draft.name !== "",
+          );
+    const placed = yield* placedSkills(bot, projectRoot, projectRoots, tried?.name);
+    const { root, located, asFound } = placed;
     const planned = planBotSkills({
       agent,
       botId: id,
@@ -1787,14 +1843,99 @@ const make = Effect.gen(function* () {
       library: located,
       ...(tried === undefined ? {} : { draft: { name: tried.name, path: draftSkillFile(tried) } }),
     });
-    // Paths go out as they were found.
-    const asFound = (file: string) => found.get(file) ?? file;
-    return {
+    const plan = {
       ...planned,
       prompt: planned.prompt.map((skill) => ({ ...skill, path: asFound(skill.path) })),
       offPaths: planned.offPaths.map(asFound).toSorted(),
     };
+    if (givenTo !== undefined) {
+      const chosen = yield* filesOf({ bot, agent, projectRoot, projectRoots, placed });
+      const before = turnsGiven.get(givenTo);
+      if (before === null) return plan;
+      const { folders, files } = before ?? {
+        folders: new Set<string>(),
+        files: new Map<string, Set<string>>(),
+      };
+      if (projectRoot !== null) folders.add(projectRoot);
+      for (const [name, paths] of [
+        ...chosen,
+        ...plan.prompt.map((skill) => [skill.name, [skill.path]] as const),
+      ]) {
+        files.set(name, new Set([...(files.get(name) ?? []), ...paths]));
+      }
+      turnsGiven.set(givenTo, { folders, files });
+    }
+    return plan;
   });
+  const noteUnplanned: Bots["Service"]["noteUnplanned"] = (threadId) =>
+    Effect.sync(() => void turnsGiven.set(threadId, null));
+  const forgetSkillsGiven: Bots["Service"]["forgetSkillsGiven"] = (threadId) =>
+    Effect.sync(() => void turnsGiven.delete(threadId));
+  const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")((input) =>
+    planSkills(input).pipe(
+      Effect.tapError(() =>
+        input.givenTo === undefined ? Effect.void : noteUnplanned(input.givenTo),
+      ),
+    ),
+  );
+  const skillsGiven: Bots["Service"]["skillsGiven"] = ({ id, createdAt }) =>
+    Effect.sync(() => {
+      const given = turnsGiven.get(id) ?? null;
+      return given === null || DateTime.toEpochMillis(createdAt) < startedAt
+        ? undefined
+        : {
+            folders: [...given.folders],
+            files: new Map([...given.files].map(([name, files]) => [name, [...files]])),
+          };
+    });
+
+  /** The files of the version of each skill the rule picks, by every name a thread knows them. */
+  const filesOf = Effect.fnUntraced(function* ({
+    bot,
+    agent,
+    projectRoot,
+    projectRoots,
+    placed: { root, roots, located, asFound },
+  }: {
+    readonly bot: Bot;
+    readonly agent: BotAgent;
+    readonly projectRoot: string | null;
+    readonly projectRoots: ReadonlyArray<string>;
+    readonly placed: Effect.Success<ReturnType<typeof placedSkills>>;
+  }) {
+    const given = givenSkillFiles({
+      agent,
+      botId: bot.id,
+      botSkills: bot.skills,
+      projectRoot: root,
+      library: located,
+    });
+    // Each folder as it really is, and the name a thread may know it by.
+    const names: ReadonlyArray<readonly [string, string]> = [
+      ...(root === null || projectRoot === null ? [] : [[root, projectRoot] as const]),
+      ...projectRoots.map((named, index) => [roots[index]!, named] as const),
+      [home, "~"],
+      [yield* realOrSame(home), "~"],
+    ];
+    const named = (file: string) =>
+      names.flatMap(([folder, name]) => {
+        const inside = path.relative(folder, file);
+        return inside.startsWith("..") || path.isAbsolute(inside) ? [] : [path.join(name, inside)];
+      });
+    return new Map(
+      [...given].map(([name, files]) => {
+        const found = files.flatMap((file) => [file, asFound(file)]);
+        return [name, [...new Set([...found, ...found.flatMap(named)])]] as const;
+      }),
+    );
+  });
+  const givenFiles: Bots["Service"]["givenSkillFiles"] = Effect.fn("Bots.givenSkillFiles")(
+    function* ({ id, agent, projectRoot, projectRoots }) {
+      const bot = yield* readBot(id);
+      const placed = yield* placedSkills(bot, projectRoot, projectRoots);
+      return yield* filesOf({ bot, agent, projectRoot, projectRoots, placed });
+    },
+  );
 
   // A bot's skill drafts: `skill-drafts/<id>/` holds the files, `skill-drafts/<id>.json` the rest.
   const draftsDir = (botId: BotId) => path.join(botDir(botId), DRAFTS_DIR);
@@ -2595,6 +2736,10 @@ const make = Effect.gen(function* () {
     listSkills,
     skillLibrary,
     skillPlan,
+    givenSkillFiles: givenFiles,
+    noteUnplanned,
+    skillsGiven,
+    forgetSkillsGiven,
     readSkill,
     shareSkill,
     readSkillFiles,

@@ -9763,20 +9763,28 @@
   ],
   "9bc89d1a217c6cc5": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst bittet zu warten.",
   "f6570b3057a490f7": "Sie sieht gerade nicht, was sie beobachtet: Der Dienst antwortet nicht.",
-  "c5860f9e30b63668": [
-    "Sie ist zu oft gestartet und wurde angehalten. ",
-    ["count"],
-    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
-  ],
-  "66cc21e4ea85edcf": [
+  "3932dfbcfee2be38": [
     [
       "count",
       "plural",
       {
-        "one": ["Sie ist zu oft gestartet und wurde angehalten. ", ["count"], " Start wartet."],
-        "other": ["Sie ist zu oft gestartet und wurde angehalten. ", ["count"], " Starts warten."]
+        "one": [
+          "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
+          ["count"],
+          " Start wartet."
+        ],
+        "other": [
+          "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
+          ["count"],
+          " Starts warten."
+        ]
       }
     ]
+  ],
+  "b9f033b9ebe47354": [
+    "Zu viele Starts in einer Stunde: Die Automatisierung wurde angehalten. ",
+    ["count"],
+    " Starts warten, das ist das Maximum. Der Rest wird gelesen, sobald Platz ist."
   ],
   "2f826dc9c0e3b153": "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
   "be44a94543902b37": [
@@ -10335,9 +10343,15 @@
   "d63a33bf64b7d4c3": ["ignoriert, nicht mehr im Team ", ["team"]],
   "26bdf82b119a691c": ["ignoriert, nicht mehr ", ["person"], " zugewiesen"],
   "4189ee4e1669e5b6": "ein wartender Lauf konnte nicht angehalten werden, er kann noch starten",
-  "5fb54bb0fbd08277": ["von selbst pausiert, sie startete ", ["count"], "-mal in einer Stunde"],
-  "206d5eeed0191662": [
-    "von selbst pausiert, Ihre Automatisierungen starteten ",
+  "d1662f802f09036b": ["von selbst pausiert: sie startete ", ["count"], "-mal in einer Stunde"],
+  "c1522632c311caf5": [
+    "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
+    ["count"],
+    "-mal in einer Stunde. Am aktivsten: ",
+    ["automations"]
+  ],
+  "f979daeed7c999f2": [
+    "von selbst pausiert: Ihre Automatisierungen mit einem Bot starteten ",
     ["count"],
     "-mal in einer Stunde"
   ],
