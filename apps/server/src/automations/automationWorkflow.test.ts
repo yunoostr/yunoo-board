@@ -416,7 +416,8 @@ it.effect.each(["completed", "skipped"] as const)(
           yield* settings.updateSettings({ workflowSkippedRunsKept: 0 });
           yield* runs.sweep;
           const before = yield* sql<{ readonly at: string; readonly ids: string }>`
-            SELECT marker_at AS at, marker_ids_json AS ids FROM automation_watches
+            SELECT marker_at AS at, marker_ids_json AS ids FROM automation_watch_sources
+            WHERE source = 'linear.app vel'
           `;
           tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T09:01:00.000Z" }));
           yield* at("2026-12-23T09:02:00Z");
@@ -438,8 +439,9 @@ it.effect.each(["completed", "skipped"] as const)(
           );
           // Back where it was: a server stopped before it moved the marker.
           yield* sql`
-            UPDATE automation_watches
+            UPDATE automation_watch_sources
             SET marker_at = ${before[0]!.at}, marker_ids_json = ${before[0]!.ids}
+            WHERE source = 'linear.app vel'
           `;
           yield* runs.sweep;
           assert.lengthOf(yield* workflows.list(), ended === "skipped" ? 0 : 1);

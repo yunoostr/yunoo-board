@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
+  type ForgeSource,
   type ForgeTrouble,
   type Issue,
   type IssueAddress,
@@ -113,8 +114,8 @@ export const fakeTracker = () => {
   const merged: Array<{ readonly url: string; readonly headSha: string | undefined }> = [];
   /** How many times each project was listed. */
   const listings: Array<string> = [];
-  /** How far the tracker's clock is from this computer's, in milliseconds. */
-  const clock = { skew: 0 };
+  /** How far the tracker's clock is from this computer's, in milliseconds, and whether it says. */
+  const clock = { skew: 0, said: false };
   const now = Effect.map(DateTime.now, (at) =>
     DateTime.formatIso(DateTime.makeUnsafe(DateTime.toEpochMillis(at) + clock.skew)),
   );
@@ -212,56 +213,83 @@ export const fakeTracker = () => {
   /** Services that answer their first page, then fail on the ones after it. */
   const failsPastFirst = new Set<string>();
   /**
-   * One page of each source from `cursors` on, merged newest first, as the real listings give
-   * them: a source not named when carrying on adds nothing, and one that fails keeps its cursor.
+   * Services or repositories that answer nothing, while the project's others do, and those never
+   * connected: what they hold is not listed.
    */
-  const paged = <A extends Issue | PullRequest>(
+  const muted = new Set<string>();
+  const disconnected = new Set<string>();
+  /** The repositories every project has, even with no pull request. */
+  const repositories: Array<string> = ["acme/web"];
+  /** Sources a project no longer has, though their items are still held here. */
+  const unlinked = new Set<string>();
+  const keyOf = (item: Issue | PullRequest) =>
+    `${item.host} ${"key" in item ? item.scope : item.repository}`.toLowerCase();
+  const nameOf = (item: Issue | PullRequest) => ("key" in item ? item.tracker : item.repository);
+  /**
+   * One page of each source from `cursors` on, as the real listings give them: a source not named
+   * when carrying on adds nothing, and one that fails keeps its cursor.
+   */
+  const sourcesFor = <A extends Issue | PullRequest>(
+    /** Everything held, to know the sources; `suiting` is what the listing asks for. */
     all: ReadonlyArray<A>,
+    suiting: ReadonlyArray<A>,
     query: {
+      readonly project: string;
       readonly limit?: number | undefined;
-      readonly sort?: "created" | "updated" | undefined;
       readonly cursors?: Readonly<Record<string, string>> | undefined;
     },
-  ) => {
+    extra: ReadonlyArray<{ readonly key: string; readonly name: string }>,
+  ): ReadonlyArray<ForgeSource<A>> => {
     const size = query.limit ?? 30;
-    const cursors: Record<string, string> = {};
-    const entries: Array<A> = [];
-    const unanswered = new Set<string>();
-    const sourceOf = (item: A) =>
-      `${item.host} ${"key" in item ? item.scope : item.repository}`.toLowerCase();
-    for (const source of new Set(all.map(sourceOf))) {
-      const cursor = query.cursors?.[source];
-      if (query.cursors !== undefined && cursor === undefined) continue;
-      const held = all.filter((item) => sourceOf(item) === source);
-      const tracker = held.flatMap((item) => ("tracker" in item ? [item.tracker] : []))[0];
-      if (cursor !== undefined && tracker !== undefined && failsPastFirst.has(tracker)) {
-        cursors[source] = cursor;
-        unanswered.add(tracker);
-        continue;
+    const names = new Map([
+      ...extra.map(({ key, name }) => [key, name] as const),
+      ...all
+        .filter((item) => item.projectId === query.project)
+        .map((item) => [keyOf(item), nameOf(item)] as const),
+    ]);
+    return [...names].flatMap(([key, name]): ReadonlyArray<ForgeSource<A>> => {
+      const cursor = query.cursors?.[key];
+      if (unlinked.has(key) || (query.cursors !== undefined && cursor === undefined)) return [];
+      const source = { key, name, ...(clock.said ? { clockAhead: clock.skew } : {}) };
+      if (disconnected.has(name)) return [{ ...source, state: "unconnected", entries: [] }];
+      if (muted.has(name) || (cursor !== undefined && failsPastFirst.has(name))) {
+        return [
+          {
+            ...source,
+            state: "down",
+            entries: [],
+            ...(cursor === undefined ? {} : { cursors: { [key]: cursor } }),
+          },
+        ];
       }
+      const held = suiting.filter((item) => keyOf(item) === key);
       const next = Number(cursor ?? 0) + size;
-      entries.push(...held.slice(Number(cursor ?? 0), next));
-      if (next < held.length) cursors[source] = String(next);
-    }
-    const by = query.sort === "created" ? "createdAt" : "updatedAt";
-    return {
-      entries: entries.toSorted((left, right) => right[by].localeCompare(left[by])),
-      cursors: Object.keys(cursors).length === 0 ? undefined : cursors,
-      unanswered: [...unanswered],
-    };
+      return [
+        {
+          ...source,
+          state: "read",
+          entries: held.slice(Number(cursor ?? 0), next),
+          ...(next < held.length ? { cursors: { [key]: String(next) } } : {}),
+        },
+      ];
+    });
   };
-  /** Services that answer nothing, while the project's others do: their issues are not listed. */
-  const muted = new Set<string>();
-  /** Services never connected: their issues are not listed, and nothing says so. */
-  const disconnected = new Set<string>();
+  /** As the real one: a first page none of the sources answered fails. */
+  const answered = <A extends Issue | PullRequest>(
+    sources: ReadonlyArray<ForgeSource<A>>,
+    cursors: object | undefined,
+  ) =>
+    cursors !== undefined || sources.length === 0 || sources.some(({ state }) => state === "read")
+      ? Effect.succeed(sources)
+      : Effect.fail(
+          new WorkflowForgeError({ reason: "No service answers.", trouble: "unavailable" }),
+        );
   const issuesFor = (query: IssueQuery) => {
     const by = query.sort === "created" ? "createdAt" : "updatedAt";
     return issues
       .filter(
         (issue) =>
           issue.projectId === query.project &&
-          !muted.has(issue.tracker) &&
-          !disconnected.has(issue.tracker) &&
           (query.state === "all" ||
             (query.state === "closed"
               ? issue.state.category !== "open"
@@ -323,13 +351,21 @@ export const fakeTracker = () => {
     issues: {
       ...unavailable.issues,
       list: (query) =>
-        Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query).entries),
-      listPage: (query) =>
-        Effect.map(listed(`issues:${query.project}`), () => {
-          const { unanswered, ...page } = paged(issuesFor(query), query);
-          const silent = [...muted, ...unanswered];
-          return { ...page, ...(silent.length === 0 ? {} : { unanswered: silent }) };
-        }),
+        Effect.map(listed(`issues:${query.project}`), () =>
+          issuesFor(query)
+            .filter(({ tracker }) => !muted.has(tracker) && !disconnected.has(tracker))
+            .slice(0, query.limit ?? 30),
+        ),
+      sourcePage: (query) =>
+        Effect.flatMap(listed(`issues:${query.project}`), () =>
+          answered(
+            sourcesFor(issues, issuesFor(query), query, [
+              { key: "linear.app vel", name: "linear" },
+              { key: "github.com acme/web", name: "github" },
+            ]),
+            query.cursors,
+          ),
+        ),
       listsByCreation: () => Effect.sync(() => can.issuesByCreation),
       stateNames: () => Effect.sync(() => can.states),
       labelNames: () => Effect.sync(() => can.labels),
@@ -424,16 +460,24 @@ export const fakeTracker = () => {
     pullRequests: {
       ...unavailable.pullRequests,
       list: (query) =>
-        Effect.as(
-          listed(`pullRequests:${query.project}`),
-          paged(pullRequestsFor(query), query).entries,
+        Effect.map(listed(`pullRequests:${query.project}`), () =>
+          pullRequestsFor(query)
+            .filter(({ repository }) => !muted.has(repository))
+            .slice(0, query.limit ?? 30),
         ),
       // By creation, as the hosts do: one page, nothing past it.
-      listPage: (query) =>
-        Effect.map(listed(`pullRequests:${query.project}`), () => {
-          const { entries, cursors } = paged(pullRequestsFor(query), query);
-          return { entries, cursors: query.sort === "created" ? undefined : cursors };
-        }),
+      sourcePage: (query) =>
+        Effect.flatMap(listed(`pullRequests:${query.project}`), () =>
+          answered(
+            sourcesFor(
+              pullRequests,
+              pullRequestsFor(query),
+              query,
+              repositories.map((name) => ({ key: `github.com ${name}`, name })),
+            ).map(({ cursors: _none, ...source }) => source),
+            undefined,
+          ),
+        ),
       notListingByCreation: () =>
         Effect.sync(() => (can.pullRequestsByCreation ? [] : ["git.example.com"])),
       read: (address) =>
@@ -511,6 +555,8 @@ export const fakeTracker = () => {
     muted,
     disconnected,
     failsPastFirst,
+    repositories,
+    unlinked,
     service,
   };
 };

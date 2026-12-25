@@ -13,7 +13,7 @@ import { useBotsOf } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import { formatShortTimestamp } from "~/timestampFormat";
 import { daysAgo, waitsForPerson } from "./automationRun.logic";
-import { servicePresentation } from "./automationStepText";
+import { servicePresentation, sourceName } from "./automationStepText";
 
 /** A phrase of this file starts in lower case, to follow an item; on its own, its block says so. */
 export const PHRASE = "first-letter:uppercase";
@@ -285,7 +285,7 @@ export function useEventLine() {
     const name = about?.name ?? "";
     const project = projects.find((each) => each.id === about?.project)?.title ?? about?.project;
     const at = project ?? gt`the project`;
-    const service = servicePresentation(name).providerName || gt`the service`;
+    const service = sourceName(name) || gt`the service`;
     switch (about?.code) {
       case "running":
         return gt`ignored, a run was still going on`;
@@ -338,11 +338,15 @@ export function useEventLine() {
       case "ownChange":
         return gt`ignored, an automation made this change`;
       case "olderIssuesUnknown":
-        return gt`the older issues of ${{ project: at }} could not all be listed, they start nothing`;
+        return gt`some older issues of ${{ project: at }} may have matched already, those start nothing for now`;
       case "notWatchedYet":
-        return gt`${{ project: at }} could not be read yet`;
+        return gt`${{ project: at }} could not be read yet, what is created meanwhile will start it later`;
       case "unavailable":
         return gt`${{ service }} did not answer for ${{ project: at }}`;
+      case "answersAgain":
+        return name === ""
+          ? gt`${{ project: at }} can be read again`
+          : gt`${{ service }} answers again for ${{ project: at }}`;
       case "disconnected":
         return gt`${{ service }} was not connected, so ${{ project: at }} was not read`;
       case "missingTool":

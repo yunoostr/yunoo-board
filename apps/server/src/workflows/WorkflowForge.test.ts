@@ -141,6 +141,10 @@ it.effect("says what a workflow made, where something keeps it", () =>
   }),
 );
 
+const placeOf = (tracker: "github" | "linear") =>
+  tracker === "github"
+    ? { host: "github.com", scope: "Me/app" }
+    : { host: "linear.app", scope: "VEL" };
 const listing = (
   errors: ReadonlyArray<"github" | "linear">,
   reason:
@@ -169,8 +173,13 @@ const listing = (
                 message: `${tracker} authentication is unavailable.`,
                 reason: typeof reason === "string" ? reason : reason[tracker],
                 tracker: IssueTrackerKind.make(tracker),
+                ...placeOf(tracker),
               })),
               nextCursors: {},
+              scopes: (["github", "linear"] as const).map((tracker) => ({
+                tracker,
+                ...placeOf(tracker),
+              })),
             } as never),
         }),
         Layer.mock(PullRequestService.PullRequestService)({}),
@@ -184,10 +193,13 @@ const listing = (
 it.effect("lists none where one tracker answered none, though another could not be read", () =>
   Effect.gen(function* () {
     const { issues } = yield* WorkflowForge.WorkflowForge;
-    const page = yield* issues.listPage({ project: "/home/me/app", labels: ["essai"] });
-    assert.deepStrictEqual(page.entries, []);
+    const query = { project: "/home/me/app", labels: ["essai"] };
+    assert.deepStrictEqual(yield* issues.list(query), []);
     // Never signed in, not down: it holds nothing back.
-    assert.strictEqual(page.unanswered, undefined);
+    assert.deepStrictEqual(yield* issues.sourcePage(query), [
+      { key: "github.com me/app", name: "github", state: "unconnected", entries: [] },
+      { key: "linear.app vel", name: "linear", state: "read", entries: [] },
+    ]);
   }).pipe(Effect.provide(listing(["github"]))),
 );
 
@@ -196,15 +208,21 @@ it.effect.each(["rate-limited", "failed"] as const)(
   (reason) =>
     Effect.gen(function* () {
       const { issues } = yield* WorkflowForge.WorkflowForge;
-      const page = yield* issues.listPage({ project: "/home/me/app" });
-      assert.deepStrictEqual(page.unanswered, ["github"]);
+      const sources = yield* issues.sourcePage({ project: "/home/me/app" });
+      assert.deepStrictEqual(
+        sources.map(({ name, state }) => [name, state]),
+        [
+          ["github", "down"],
+          ["linear", "read"],
+        ],
+      );
     }).pipe(Effect.provide(listing(["github"], reason))),
 );
 
 it.effect("fails a listing where no tracker answered", () =>
   Effect.gen(function* () {
     const { issues } = yield* WorkflowForge.WorkflowForge;
-    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    const failed = yield* Effect.flip(issues.sourcePage({ project: "/home/me/app" }));
     assert.strictEqual(failed.trouble, "disconnected");
   }).pipe(Effect.provide(listing(["github", "linear"]))),
 );
@@ -212,7 +230,7 @@ it.effect("fails a listing where no tracker answered", () =>
 it.effect("says the tool a tracker is read through is missing, not that it is disconnected", () =>
   Effect.gen(function* () {
     const { issues } = yield* WorkflowForge.WorkflowForge;
-    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    const failed = yield* Effect.flip(issues.sourcePage({ project: "/home/me/app" }));
     assert.strictEqual(failed.trouble, "missingTool");
     assert.strictEqual(failed.service, "github");
   }).pipe(Effect.provide(listing(["github", "linear"], "missing-tool"))),
@@ -225,7 +243,7 @@ it.effect.each([
 ] as const)("tells the tracker that is $linear before one whose tool is missing", (told) =>
   Effect.gen(function* () {
     const { issues } = yield* WorkflowForge.WorkflowForge;
-    const failed = yield* Effect.flip(issues.listPage({ project: "/home/me/app" }));
+    const failed = yield* Effect.flip(issues.sourcePage({ project: "/home/me/app" }));
     assert.strictEqual(failed.service, "linear");
     assert.strictEqual(failed.trouble, told.trouble);
   }).pipe(
@@ -239,7 +257,7 @@ it.effect.each([
 ] as const)("says why a host cannot be read, and which one ($reason)", ({ reason, trouble }) =>
   Effect.gen(function* () {
     const { pullRequests } = yield* WorkflowForge.WorkflowForge;
-    const failed = yield* Effect.flip(pullRequests.listPage({ project: "/home/me/app" }));
+    const failed = yield* Effect.flip(pullRequests.sourcePage({ project: "/home/me/app" }));
     assert.strictEqual(failed.trouble, trouble);
     assert.strictEqual(failed.service, "github");
   }).pipe(
@@ -256,6 +274,56 @@ it.effect.each([
                     provider: SourceControlProviderKind.make("github"),
                   }),
                 ),
+            }),
+            Layer.mock(ProjectService.ProjectService)({
+              getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
+            }),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+it.effect("says which repository of a project was not read, though the other has none", () =>
+  Effect.gen(function* () {
+    const { pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const query = { project: "/home/me/app", sort: "created" } as const;
+    assert.deepStrictEqual(yield* pullRequests.sourcePage(query), [
+      { key: "github.com me/app", name: "Me/app", state: "read", entries: [] },
+      { key: "github.com me/api", name: "Me/api", state: "down", entries: [] },
+    ]);
+    // A step that lists them has nothing to go on: it fails, as before.
+    const failed = yield* Effect.flip(pullRequests.list(query));
+    assert.strictEqual(failed.trouble, "unavailable");
+  }).pipe(
+    Effect.provide(
+      WorkflowForge.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.mock(IssueService.IssueService)({}),
+            Layer.mock(PullRequestService.PullRequestService)({
+              list: () =>
+                Effect.succeed({
+                  viewers: {},
+                  providers: [],
+                  entries: [],
+                  repositories: ["Me/app", "Me/api"].map((repository) => ({
+                    host: "github.com",
+                    repository,
+                  })),
+                  errors: [
+                    {
+                      projectId,
+                      projectTitle: "app",
+                      message: "Me/api could not be read.",
+                      host: "github.com",
+                      repository: "Me/api",
+                    },
+                  ],
+                  truncated: false,
+                  nextCursors: {},
+                }),
             }),
             Layer.mock(ProjectService.ProjectService)({
               getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
