@@ -9748,6 +9748,11 @@
   ],
   "9bc89d1a217c6cc5": "Elle ne voit pas ce qu'elle surveille pour le moment : le service demande d'attendre.",
   "f6570b3057a490f7": "Elle ne voit pas ce qu'elle surveille pour le moment : le service ne répond pas.",
+  "b9f033b9ebe47354": [
+    "Trop de départs en une heure : elle s'est mise en pause. ",
+    ["count"],
+    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
+  ],
   "3932dfbcfee2be38": [
     [
       "count",
@@ -9765,11 +9770,6 @@
         ]
       }
     ]
-  ],
-  "b9f033b9ebe47354": [
-    "Trop de départs en une heure : elle s'est mise en pause. ",
-    ["count"],
-    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
   ],
   "2f826dc9c0e3b153": "Elle est active, mais sa dernière exécution s'est arrêtée : une étape a échoué.",
   "be44a94543902b37": [
@@ -10332,16 +10332,16 @@
     ["count"],
     " fois en une heure"
   ],
+  "f979daeed7c999f2": [
+    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure"
+  ],
   "c1522632c311caf5": [
     "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
     ["count"],
     " fois en une heure. Les plus actives : ",
     ["automations"]
-  ],
-  "f979daeed7c999f2": [
-    "mise en pause toute seule : vos automatisations avec un bot se sont lancées ",
-    ["count"],
-    " fois en une heure"
   ],
   "51a79cd943da43c5": "pas lancée, Yunoo était éteint à ce moment-là",
   "a568f6c960c97825": "pas lancée, Yunoo a été éteint plus de douze heures",
@@ -13734,26 +13734,12 @@
   "ba30c99f384b47e2": ["'", ["path"], "' n’existe pas."],
   "889dc706634b035f": "Impossible de charger le dossier.",
   "5b1c5de444b1e917": "Impossible de télécharger le fichier",
-  "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
-  "a831858152688f2d": "Vous avez rangé ce message.",
-  "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
-  "4ee96ab2ed21fbcf": ["Vous avez choisi « ", ["choice"], " ». L'automatisation a continué."],
-  "5b31d5ea11bc9652": "Vous avez refusé. L'automatisation a pris l'autre chemin.",
-  "60a8125f4f35579a": [
-    "Vous avez choisi « ",
-    ["choice"],
-    " ». L'automatisation a pris l'autre chemin."
-  ],
-  "36fd2ec6ad168a2c": "Aucune réponse n'est arrivée à temps. L'automatisation a continué sans elle.",
-  "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
-  "d51b02cd94876e40": "Ce titre a été écrit par un bot",
-  "502fd68ed19de45f": "Écrit par un bot",
-  "21c538ce28683a88": "Ce titre vient du ticket",
-  "b20da05fdf0522ff": "Vient du ticket",
-  "581cfe30d122d904": "Ce titre vient de la pull request",
-  "4859b4656cbf3213": "Vient de la pull request",
-  "118b34e96220c259": "Ce titre vient de ce que l'automatisation a lu",
-  "136072c9b5d5ee97": "Vient de ce que l'automatisation a lu",
+  "babb2176ac8074b8": ["impossible de passer en ", ["state"], " : cet état n'existe plus"],
+  "d17e005d21ae1d58": "introuvable",
+  "323f68f83011e573": "impossible de fusionner : son commit n'est pas connu",
+  "fc8c859d5ad918ae": "impossible de fusionner : des commits sont arrivés après celui que vous avez approuvé",
+  "34e56c261669a6f5": "impossible de fusionner : elle est fermée",
+  "c218affc8ee8db93": "impossible à modifier en l'état",
   "259f6eddb55cd0c9": [
     [
       "count",
@@ -13792,32 +13778,75 @@
   "73328dd2612ccf16": ["libellés : ", ["labels"]],
   "d5467d62619c287e": "libellés retirés",
   "96465f8e57b8473a": "libellés à retirer",
+  "44b769eace8cdee5": ["libellés ajoutés : ", ["labels"]],
+  "6e31d6ec2eb141db": ["libellés à ajouter : ", ["labels"]],
+  "27d44f16a712d3a9": "peut-être à créer",
+  "599befd8f248db4f": "créé",
+  "84651609c1744eb2": "à créer",
+  "4a0b94cdda0e1408": ["fusionnée au commit ", ["commit"]],
+  "f0b65813aec60dc8": ["à fusionner au commit ", ["commit"], ", et aucun commit plus récent"],
   "5e903ad8b646ff26": "modifié",
   "8c64acb67c8d85ce": "à modifier",
-  "a856af2f0fc30fe4": "Tickets que cet accord modifie",
-  "b463cedc21b0b33a": "D'autres changements sont possibles sur des tickets, selon la suite.",
+  "7ff4bc4ef6b53354": [["change"], " (déjà le cas au moment de la demande)"],
+  "1c9f4dc6d6554720": "Yunoo n'a pas pu vérifier.",
+  "5935e555d36c954e": ["Yunoo n'a pas pu vérifier : ", ["service"], " n'est pas connecté."],
+  "976469de09655fd5": ["Yunoo n'a pas pu vérifier : ", ["service"], " demande d'attendre."],
+  "329d67fc77d64054": ["Yunoo n'a pas pu vérifier : ", ["service"], " ne répond pas."],
+  "1f4a649a55a78b9a": ["Yunoo n'a pas pu vérifier sur ", ["service"], "."],
+  "4c2cd9cc5b2f23ed": "Nouveau ticket",
+  "12bea37f6f90c141": ["Nouveau ticket : ", ["title"]],
+  "535943ddadd9ae9b": "Une pull request pas encore connue",
+  "cc599fc3fb66e427": "Un ticket pas encore connu",
+  "6b4e6664d432c5a0": "Ce que cela change",
   "669ccbbef8db71b5": "Ensuite, un bot peut se mettre au travail et changer d'autres choses.",
   "7bfda3d6ce3a9e76": [
     "Ensuite, ",
     ["name"],
     " peut se mettre au travail et changer d'autres choses."
   ],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " pourra être fusionnée au commit ",
+    ["commit"],
+    ", et aucun commit plus récent."
+  ],
+  "475e91f8b7e45661": ["Si vous choisissez « ", ["choice"], " »"],
+  "d59ce8b06c9fac47": "Rien ne change : l'automatisation s'arrête là.",
+  "72ebe8d19a29eb03": "En l'état, l'automatisation s'arrêtera là : une étape est impossible.",
   "d7511c4634917897": [
     "Ensuite, le workflow ",
     ["name"],
     " peut démarrer et changer d'autres choses."
   ],
+  "dc5e28e99854e201": "Un message peut arriver dans votre boîte de réception.",
+  "7eca2b4333932ba6": "L'automatisation vous redemandera votre accord avant de continuer.",
+  "63a41326a3a23950": "L'automatisation pourra vous demander un autre accord plus loin.",
+  "06bebf565e02fedd": "D'autres changements sont possibles, selon la suite.",
+  "64c0e6c7e4f560e1": "D'autres choses peuvent changer, sans que Yunoo puisse dire lesquelles.",
+  "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
+  "a831858152688f2d": "Vous avez rangé ce message.",
+  "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
+  "4ee96ab2ed21fbcf": ["Vous avez choisi « ", ["choice"], " ». L'automatisation a continué."],
+  "5b31d5ea11bc9652": "Vous avez refusé. L'automatisation a pris l'autre chemin.",
+  "60a8125f4f35579a": [
+    "Vous avez choisi « ",
+    ["choice"],
+    " ». L'automatisation a pris l'autre chemin."
+  ],
+  "36fd2ec6ad168a2c": "Aucune réponse n'est arrivée à temps. L'automatisation a continué sans elle.",
+  "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
+  "d51b02cd94876e40": "Ce titre a été écrit par un bot",
+  "502fd68ed19de45f": "Écrit par un bot",
+  "21c538ce28683a88": "Ce titre vient du ticket",
+  "b20da05fdf0522ff": "Vient du ticket",
+  "581cfe30d122d904": "Ce titre vient de la pull request",
+  "4859b4656cbf3213": "Vient de la pull request",
+  "118b34e96220c259": "Ce titre vient de ce que l'automatisation a lu",
+  "136072c9b5d5ee97": "Vient de ce que l'automatisation a lu",
   "9b3a47f376d19968": "L'automatisation attend votre accord pour continuer.",
   "f1542f9c3b9e65a7": [["name"], " attend votre accord pour continuer."],
   "f9069de91ef70184": "La réponse n'a pas été envoyée",
   "4b572219b313cbf6": ["Lancée par ", ["item"]],
-  "35bab78f54133aeb": [
-    "Fusionne ",
-    ["name"],
-    " au commit ",
-    ["commit"],
-    ", et aucun commit plus récent."
-  ],
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "72e7c6715f434c10": "Voir l'automatisation",

@@ -6,6 +6,8 @@ import { assert, it } from "@effect/vitest";
 import {
   BotId,
   type AutomationGraph,
+  type AutomationInboxAhead,
+  type AutomationInboxChange,
   type AutomationInboxList,
   type AutomationValue,
   EnvironmentId,
@@ -1573,7 +1575,7 @@ it.effect("an approval names the bot before it and the issues it changes", () =>
     tracker.issues.push(first!, second!);
     const graph = duplicates(
       [
-        act("close", twinOf, { action: "setState", state: "Done" }),
+        act("close", twinOf, { action: "setState", state: "Todo" }),
         act("tell", twinOf, { action: "comment", body: text("A twin") }),
         act("quiet", twinOf, {
           action: "comment",
@@ -1598,7 +1600,7 @@ it.effect("an approval names the bot before it and the issues it changes", () =>
         name: "VEL-55",
         title: "Title 55",
         url: second!.url,
-        changes: [{ action: "setState", value: "Done" }, { action: "comment" }],
+        changes: [{ action: "setState", value: "Todo" }, { action: "comment" }],
       },
       {
         tracker: "linear",
@@ -1741,7 +1743,13 @@ it.effect.each([
           id: "urgent",
           title: "",
           type: "condition",
-          rules: [{ left: text("a"), operator: "equals", right: text("b") }],
+          rules: [
+            {
+              left: [{ ref: { step: "tell", path: ["commented"] } }],
+              operator: "equals",
+              right: text("true"),
+            },
+          ],
         },
         work,
         { ...work, id: "again" },
@@ -1791,7 +1799,10 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
     };
     yield* at("2026-12-23T09:00:00Z");
     const changes = [silent, silent, silent, shown.url, shown.url, shown.url].map((url, index) =>
-      act(`s${index}`, text(url), { action: "setState", state: `State ${index}` }),
+      act(`s${index}`, text(url), {
+        action: "setState",
+        state: index % 2 === 1 ? "Todo" : "Triage",
+      }),
     );
     let startedAt = 0;
     const asked = yield* askedBy(
@@ -1817,9 +1828,521 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
     assert.deepStrictEqual(reads.toSorted(), [silent, shown.url]);
     assert.deepStrictEqual(
       asked.issues?.map((issue) => [issue.name, issue.changes.map((change) => change.value)]),
-      [["VEL-55", ["State 3", "State 4", "State 5"]]],
+      [["VEL-55", ["Todo", "Triage", "Todo"]]],
     );
     assert.isTrue(asked.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const onPullRequest = (
+  id: string,
+  pullRequest: AutomationValue,
+  extra: Partial<Extract<AutomationGraph["steps"][number], { readonly type: "pullRequest" }>>,
+) => ({ id, title: "", type: "pullRequest" as const, project: "project-1", pullRequest, ...extra });
+
+/** "Go on?", then `yes` or `no`, one step after the other. */
+const asking = (
+  yes: AutomationGraph["steps"],
+  no: AutomationGraph["steps"] = [],
+): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [asks, ...yes, ...no],
+  links: [
+    { from: "trigger", to: "ok" },
+    ...[
+      { steps: yes, branch: "yes" as const },
+      { steps: no, branch: "no" as const },
+    ].flatMap(({ steps, branch }) =>
+      steps.map((each, index) =>
+        index === 0
+          ? { from: "ok", to: each.id, branch }
+          : { from: steps[index - 1]!.id, to: each.id },
+      ),
+    ),
+  ],
+});
+
+/** A tracker with VEL-55 in Triage, labelled "Bug", and pull request 7. */
+const stocked = () => {
+  const tracker = fakeTracker();
+  const issue = issueOf({
+    key: "55",
+    createdAt: "2026-12-20T09:00:00Z",
+    title: "Title 55",
+    labels: ["Bug"],
+  });
+  const pullRequest = pullRequestOf({
+    number: 7,
+    createdAt: "2026-12-20T09:00:00Z",
+    labels: ["ready"],
+  });
+  tracker.issues.push(issue);
+  tracker.pullRequests.push(pullRequest);
+  return {
+    tracker,
+    issue,
+    pullRequest,
+    onIssue: {
+      kind: "issue",
+      service: "linear",
+      name: "VEL-55",
+      title: "Title 55",
+      url: issue.url,
+    },
+    onPull: {
+      kind: "pullRequest",
+      service: "github",
+      name: "acme/web#7",
+      title: "Pull request 7",
+      url: pullRequest.url,
+    },
+  };
+};
+
+it.effect("an approval says what a yes and a no each lead to", () =>
+  Effect.gen(function* () {
+    const { tracker, issue, pullRequest, onIssue, onPull } = stocked();
+    const asked = yield* askedBy(
+      asking(
+        [
+          act("file", [], { action: "create", issueTitle: text("Follow up") }),
+          onPullRequest("say", text(pullRequest.url), { action: "comment", body: text("Seen") }),
+          onPullRequest("tag", text(pullRequest.url), { action: "label", labels: ["triaged"] }),
+        ],
+        [
+          act("back", text(issue.url), { action: "setState", state: "Todo" }),
+          hugoWorks,
+          { id: "note", title: "", type: "notify", message: text("Refused") },
+        ],
+      ),
+      tracker,
+    );
+    assert.deepStrictEqual(asked.ifApproved, {
+      targets: [
+        {
+          kind: "issue",
+          service: "linear",
+          changes: [{ action: "create", value: "Follow up" }],
+        },
+        { ...onPull, changes: [{ action: "comment" }, { action: "label", value: "triaged" }] },
+      ],
+    });
+    assert.deepStrictEqual(asked.ifRefused, {
+      targets: [{ ...onIssue, changes: [{ action: "setState", value: "Todo" }] }],
+      bots: [HUGO],
+      tells: true,
+    });
+    // An app that reads only the older fields is told there is more to the "yes".
+    assert.isUndefined(asked.issues);
+    assert.isTrue(asked.mayChangeMore);
+
+    const alone = yield* askedBy(asking([]), tracker);
+    assert.deepStrictEqual(alone.ifApproved, { targets: [] });
+    assert.deepStrictEqual(alone.ifRefused, { targets: [] });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval says what is already so, and that it is made all the same", () =>
+  Effect.gen(function* () {
+    const { tracker, issue, pullRequest, onIssue, onPull } = stocked();
+    tracker.issues[0] = { ...issue, assignees: [{ login: "Ada", name: null, avatarUrl: null }] };
+    const same = [
+      act("state", text(issue.url), { action: "setState", state: "Triage" }),
+      act("sort", text(issue.url), { action: "replaceLabels", labels: ["Bug"] }),
+      act("give", text(issue.url), { action: "replaceAssignees", assignee: text("ada") }),
+      onPullRequest("tag", text(pullRequest.url), { action: "label", labels: ["ready"] }),
+    ];
+    const asked = yield* askedBy(
+      asking(same, [hugoWorks, ...same.map((each) => ({ ...each, id: `${each.id}-no` }))]),
+      tracker,
+    );
+    const already = true as const;
+    const targets = [
+      {
+        ...onIssue,
+        changes: [
+          { action: "setState", value: "Triage", already },
+          { action: "replaceLabels", value: "Bug", already },
+          { action: "replaceAssignees", value: "ada", already },
+        ],
+      },
+      { ...onPull, changes: [{ action: "label", value: "ready", already }] },
+    ];
+    assert.deepStrictEqual(asked.ifApproved, { targets });
+    assert.deepStrictEqual(asked.ifRefused, { targets, bots: [HUGO] });
+
+    const back = yield* askedBy(
+      asking([
+        act("there", text(issue.url), { action: "setState", state: "Todo" }),
+        act("twice", text(issue.url), { action: "setState", state: "Todo" }),
+        act("back", text(issue.url), { action: "setState", state: "Triage" }),
+      ]),
+      tracker,
+    );
+    assert.deepStrictEqual(
+      back.ifApproved?.targets.flatMap((target) => target.changes),
+      [
+        { action: "setState", value: "Todo" },
+        { action: "setState", value: "Triage" },
+      ],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval says which change cannot be made, and stops there", () =>
+  Effect.gen(function* () {
+    const { tracker, issue, onIssue } = stocked();
+    const asked = yield* askedBy(
+      asking([
+        act("close", text(issue.url), { action: "setState", state: "Shipped" }),
+        act("tell", text(issue.url), { action: "comment", body: text("Shipped") }),
+      ]),
+      tracker,
+    );
+    assert.deepStrictEqual(asked.ifApproved, {
+      targets: [
+        {
+          ...onIssue,
+          changes: [{ action: "setState", value: "Shipped", blocked: "missingState" }],
+        },
+      ],
+      stops: true,
+    });
+    assert.isUndefined(asked.issues);
+    assert.isTrue(asked.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval names the service that did not say what an issue is", () =>
+  Effect.gen(function* () {
+    const { tracker, issue } = stocked();
+    const refusing = (error: WorkflowForgeError) => ({
+      ...tracker,
+      service: WorkflowForge.of({
+        ...tracker.service,
+        issues: { ...tracker.service.issues, read: () => Effect.fail(error) },
+      }),
+    });
+    const graph = asking([act("tell", text(issue.url), { action: "comment", body: text("Hi") })]);
+    const at = { kind: "issue", service: "linear", name: issue.url, url: issue.url };
+    const out = yield* askedBy(
+      graph,
+      refusing(new WorkflowForgeError({ reason: "Signed out.", trouble: "disconnected" })),
+    );
+    assert.deepStrictEqual(out.ifApproved?.targets, [
+      { ...at, unread: "disconnected", changes: [{ action: "comment" }] },
+    ]);
+    assert.isTrue(out.mayChangeMore);
+    const failed = yield* askedBy(graph, refusing(new WorkflowForgeError({ reason: "Oops." })));
+    assert.deepStrictEqual(failed.ifApproved?.targets, [
+      { ...at, unread: "unavailable", changes: [{ action: "comment" }] },
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval follows a condition the run can decide already, and only that one", () =>
+  Effect.gen(function* () {
+    const { tracker, issue, onIssue } = stocked();
+    const sorted = (left: AutomationValue): AutomationGraph => {
+      const { steps, links, ...rest } = asking([
+        act("tell", text(issue.url), { action: "comment", body: text("Hi") }),
+        {
+          id: "which",
+          title: "",
+          type: "condition",
+          rules: [{ left, operator: "equals", right: text("a") }],
+        },
+      ]);
+      return {
+        ...rest,
+        steps: [
+          ...steps,
+          act("close", text(issue.url), { action: "setState", state: "Todo" }),
+          hugoWorks,
+        ],
+        links: [
+          ...links,
+          { from: "which", to: "close", branch: "yes" },
+          { from: "which", to: "work", branch: "no" },
+        ],
+      };
+    };
+    const known = yield* askedBy(sorted(text("a")), tracker);
+    assert.deepStrictEqual(known.ifApproved, {
+      targets: [
+        { ...onIssue, changes: [{ action: "comment" }, { action: "setState", value: "Todo" }] },
+      ],
+    });
+    assert.isUndefined(known.botsAfter);
+    const later = yield* askedBy(sorted([{ ref: { step: "tell", path: ["commented"] } }]), tracker);
+    assert.deepStrictEqual(later.ifApproved, {
+      targets: [{ ...onIssue, changes: [{ action: "comment" }] }],
+      bots: [HUGO],
+      more: true,
+    });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval says another one may come after a condition, with nothing behind it", () =>
+  Effect.gen(function* () {
+    const { tracker, issue } = stocked();
+    const { steps, links, ...rest } = asking(
+      [],
+      [
+        act("look", text(issue.url), { action: "read" }),
+        {
+          id: "which",
+          title: "",
+          type: "condition",
+          rules: [
+            {
+              left: [{ ref: { step: "look", path: ["title"] } }],
+              operator: "equals",
+              right: text("a"),
+            },
+          ],
+        },
+      ],
+    );
+    const asked = yield* askedBy(
+      {
+        ...rest,
+        steps: [...steps, { ...asks, id: "again" }],
+        links: [...links, { from: "which", to: "again", branch: "yes" }],
+      },
+      tracker,
+    );
+    assert.deepStrictEqual(asked.ifRefused, { targets: [], mayAskAgain: true });
+    assert.deepStrictEqual(asked.ifApproved, { targets: [] });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** `tracker`, giving no read of a run before `count` items were asked for. */
+const readTogether = Effect.fnUntraced(function* (
+  tracker: ReturnType<typeof fakeTracker>,
+  count: number,
+) {
+  const reading = new Set<string>();
+  const all = yield* Deferred.make<void>();
+  let isRunning = false;
+  const together = <A, E>(address: object, read: Effect.Effect<A, E>) =>
+    Effect.suspend(() => {
+      if (!isRunning) return read;
+      reading.add(JSON.stringify(address));
+      return Effect.andThen(
+        reading.size === count ? Deferred.succeed(all, undefined) : Effect.void,
+        Effect.andThen(Deferred.await(all), read),
+      );
+    });
+  const { issues, pullRequests } = tracker.service;
+  const service = WorkflowForge.of({
+    ...tracker.service,
+    issues: { ...issues, read: (address) => together(address, issues.read(address)) },
+    pullRequests: {
+      ...pullRequests,
+      read: (address) => together(address, pullRequests.read(address)),
+    },
+  });
+  const run = Effect.sync(() => void (isRunning = true));
+  return { tracker: { ...tracker, service }, run };
+});
+
+it.effect("an approval reads what both answers change at the same time", () =>
+  Effect.gen(function* () {
+    const { tracker, issue, pullRequest } = stocked();
+    const other = issueOf({ key: "41", createdAt: "2026-12-20T09:00:00Z", title: "Title 41" });
+    tracker.issues.push(other);
+    const together = yield* readTogether(tracker, 3);
+    const says = (id: string, url: string) =>
+      act(id, text(url), { action: "comment", body: text("Hi") });
+    const asked = yield* askedBy(
+      asking(
+        [says("one", issue.url), says("two", other.url)],
+        [onPullRequest("three", text(pullRequest.url), { action: "comment", body: text("Hi") })],
+      ),
+      together.tracker,
+      {},
+      together.run,
+    );
+    const said = [asked.ifApproved, asked.ifRefused].flatMap((ahead) => ahead?.targets ?? []);
+    assert.deepStrictEqual(
+      said.map(({ name, unread }) => [name, unread]),
+      [
+        ["VEL-55", undefined],
+        ["VEL-41", undefined],
+        ["acme/web#7", undefined],
+      ],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval pins what it merges at the same time, and leaves out what is merged", () =>
+  Effect.gen(function* () {
+    const { tracker, pullRequest } = stocked();
+    const createdAt = "2026-12-20T09:00:00Z";
+    const other = pullRequestOf({ number: 8, createdAt });
+    const merged = { ...pullRequestOf({ number: 9, createdAt }), state: "merged" as const };
+    tracker.pullRequests.push(other, merged);
+    const together = yield* readTogether(tracker, 3);
+    const asked = yield* askedBy(
+      asking(
+        [pullRequest, other, merged].map(({ url, number }) =>
+          onPullRequest(`merge-${number}`, text(url), { action: "merge" }),
+        ),
+      ),
+      together.tracker,
+      {},
+      together.run,
+    );
+    assert.deepStrictEqual(
+      asked.ifApproved?.targets.map(({ name }) => name),
+      ["acme/web#7", "acme/web#8"],
+    );
+    assert.lengthOf(asked.merges ?? [], 2);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a comment with words of the owner's is sure, whatever the run puts beside them", () =>
+  Effect.gen(function* () {
+    const { tracker, issue, onIssue } = stocked();
+    const asked = yield* askedBy(
+      asking([
+        hugoWorks,
+        act("tell", text(issue.url), {
+          action: "comment",
+          body: [{ text: "Hugo says: " }, { ref: { step: "work", path: ["summary"] } }],
+        }),
+      ]),
+      tracker,
+    );
+    assert.deepStrictEqual(asked.ifApproved, {
+      targets: [{ ...onIssue, changes: [{ action: "comment" }] }],
+      bots: [HUGO],
+    });
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a merge is asked about with its commit, even when its host was silent at first", () =>
+  Effect.gen(function* () {
+    const { tracker, pullRequest, onPull } = stocked();
+    let reads = 0;
+    let isRunning = false;
+    const service = WorkflowForge.of({
+      ...tracker.service,
+      pullRequests: {
+        ...tracker.service.pullRequests,
+        read: (address) =>
+          Effect.suspend(() => {
+            if (isRunning) reads += 1;
+            return reads === 1 ? Effect.never : tracker.service.pullRequests.read(address);
+          }),
+      },
+    });
+    const merge = onPullRequest("merge", text(pullRequest.url), { action: "merge" });
+    const asked = yield* askedBy(
+      asking([merge]),
+      { ...tracker, service },
+      {},
+      Effect.sync(() => void (isRunning = true)),
+    );
+    assert.strictEqual(reads, 2);
+    assert.deepStrictEqual(asked.merges, [
+      { url: pullRequest.url, name: "acme/web#7", headSha: "aaaaaaa1111111" },
+    ]);
+    assert.deepStrictEqual(asked.ifApproved, {
+      targets: [{ ...onPull, changes: [{ action: "merge", value: "aaaaaaa1111111" }] }],
+    });
+    assert.isUndefined(asked.mayChangeMore);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a merge whose host gives no commit is said to be impossible", () =>
+  Effect.gen(function* () {
+    const { tracker, pullRequest } = stocked();
+    const service = WorkflowForge.of({
+      ...tracker.service,
+      pullRequests: {
+        ...tracker.service.pullRequests,
+        read: (address) =>
+          Effect.map(
+            tracker.service.pullRequests.read(address),
+            ({ headSha: _, ...detail }) => detail,
+          ),
+      },
+    });
+    const asked = yield* askedBy(
+      asking([onPullRequest("merge", text(pullRequest.url), { action: "merge" })]),
+      { ...tracker, service },
+    );
+    assert.isUndefined(asked.merges);
+    assert.deepStrictEqual(asked.ifApproved?.targets, [
+      {
+        kind: "pullRequest",
+        name: pullRequest.url,
+        url: pullRequest.url,
+        changes: [{ action: "merge", blocked: "notApproved" }],
+      },
+    ]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each<{
+  readonly name: string;
+  readonly head: string;
+  readonly said: Pick<AutomationInboxChange, "blocked">;
+  readonly end: Pick<AutomationInboxAhead, "stops">;
+}>([
+  { name: "what an earlier approval showed", head: "aaaaaaa1111111", said: {}, end: {} },
+  {
+    name: "nothing once commits came since",
+    head: "bbbbbbb2222222",
+    said: { blocked: "newCommits" },
+    end: { stops: true },
+  },
+])("a refusal says it merges $name", ({ head, said, end }) =>
+  Effect.gen(function* () {
+    const { tracker, pullRequest, onPull } = stocked();
+    const { boot, storage } = yield* harness(tracker.service, fakeBots([{}]).layer);
+    const id = yield* automationWith({
+      trigger: { type: "manual" },
+      steps: [
+        asks,
+        { ...asks, id: "again" },
+        onPullRequest("merge", text(pullRequest.url), { action: "merge" }),
+      ],
+      links: [
+        { from: "trigger", to: "ok" },
+        { from: "ok", to: "again", branch: "yes" },
+        { from: "again", to: "merge", branch: "no" },
+      ],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const opened = (step: string) =>
+          Effect.map(
+            inboxWhen((list) => list.items.some((item) => item.step === step)),
+            (list) => {
+              const item = list.items.find((each) => each.step === step);
+              return item?.kind === "approval" ? item : assert.fail(`${step} was not asked.`);
+            },
+          );
+        yield* runs.runNow(yield* triedRun({ id }), "test");
+        const first = yield* opened("ok");
+        assert.deepStrictEqual(first.ifApproved, { targets: [], more: true, asksAgain: true });
+        tracker.pullRequests[0] = { ...pullRequest, headSha: head };
+        yield* workflows.waitFor(first.runId, (run) => run.status === "waiting");
+        yield* runs.answer({ id: first.id, approve: true }, { label: "test", sessionId: "s" });
+        const second = yield* opened("again");
+        assert.deepStrictEqual(second.ifRefused, {
+          targets: [
+            { ...onPull, changes: [{ action: "merge", value: "aaaaaaa1111111", ...said }] },
+          ],
+          ...end,
+        });
+      }),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
