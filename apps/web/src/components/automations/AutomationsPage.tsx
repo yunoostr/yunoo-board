@@ -11,6 +11,7 @@ import {
   PlayIcon,
   TriangleAlertIcon,
   UserCheckIcon,
+  WebhookIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -61,7 +62,9 @@ function TriggerIcon(props: {
             ? IssueGlyph.issue
             : props.trigger === "pullRequestOpened"
               ? PullRequestGlyph.pullRequest
-              : WorkflowIcon;
+              : props.trigger === "webhook"
+                ? WebhookIcon
+                : WorkflowIcon;
   return (
     <span
       aria-hidden
