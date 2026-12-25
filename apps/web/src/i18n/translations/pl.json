@@ -10396,6 +10396,7 @@
   "2323511ba43cafcb": "Uruchomiło automatyzację.",
   "e5b504242275bd00": "Nic nie uruchomiło: automatyzacja nie jest włączona.",
   "ba0f2bd88f74992e": "Automatyzacja jest wstrzymana: to wywołanie czeka z pozostałymi.",
+  "60a93c53e1cc200a": "To wywołanie czeka za pozostałymi i uruchomi automatyzację, gdy przyjdzie jego kolej.",
   "72bbbb2641fe926d": "Nic nie uruchomiło: poprzednie uruchomienie jeszcze trwało.",
   "a13f7aa726ce1088": "To samo wywołanie co wcześniej: nic więcej nie uruchomiło.",
   "47d7f193b950c669": "Nic nie uruchomiło: zbyt wiele już czeka.",
@@ -10431,6 +10432,7 @@
   "bc135855c1b081f2": "Przestań czekać",
   "6f35ce6463235127": "Wypróbuj",
   "865db050db82d63b": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja jest włączona, więc wywołanie też ją uruchomi.",
+  "1f576e7db9754a13": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja ma jeszcze oczekujące starty, więc wywołanie poczeka za nimi.",
   "a68a54406d7d4ee6": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja jest wstrzymana, więc wywołanie poczeka z pozostałymi.",
   "1d9ef16d355b9ebc": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj i niczego nie uruchomi.",
   "69499123eb9a57a7": "Czekaj na wywołanie",
@@ -11102,6 +11104,11 @@
     ]
   ],
   "2ab9e8be51f99bef": ["Ruszają stopniowo, najwyżej ", ["count"], " na godzinę."],
+  "18d96754a7ddf1f6": [
+    "Liczba startów Twoich automatyzacji z botem w ciągu ostatniej godziny: ",
+    ["count"],
+    ". To najwięcej, ile wolno: ta czeka na wolne miejsce."
+  ],
   "c08e8bd8e6c0e58a": ["Przewidywany koniec: ", ["when"], "."],
   "b8280dcc9dac7ca8": "Tytuł",
   "a3d330ab723946ff": "Identyfikator",

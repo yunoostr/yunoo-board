@@ -307,6 +307,11 @@ it("a call kept as the example fills the list of infos to insert", async () => {
 
 it.each([
   ["on", { published: CALLED, enabled: true }, /The automation is on, so the call starts it too/],
+  [
+    "on with starts still waiting",
+    { published: CALLED, enabled: true, heldStarts: 3 },
+    /still has starts waiting, so the call waits behind them/,
+  ],
   ["paused", { published: CALLED, enabled: false }, /shows here, and starts nothing/],
   ["never turned on", {}, /shows here, and starts nothing/],
   [
@@ -329,6 +334,19 @@ it.each([
   Object.assign(server, state);
   await using screen = await render(editor);
   await openTrigger();
+  await expect.element(screen.getByText(said)).toBeVisible();
+});
+
+it.each([
+  ["on", true, /^This call waits behind the others, and starts the automation in its turn/],
+  ["paused", false, /^The automation is paused: this call waits with the others/],
+])("says where a call that waits stands: %s", async (_, enabled, said) => {
+  freshServer();
+  Object.assign(server, { published: CALLED, enabled, heldStarts: 3 });
+  await using screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(screen.getByRole("button", { name: "Wait for a call" }));
+  server.set(() => (server.wait = received({ outcome: "held" })));
   await expect.element(screen.getByText(said)).toBeVisible();
 });
 

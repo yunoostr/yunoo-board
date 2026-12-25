@@ -64,11 +64,17 @@ export function useReleasingText() {
       const when = doneAt(automation);
       const count = automation.heldStarts ?? 0;
       const perHour = automation.releasing?.perHour;
+      const machineFull = automation.releasing?.machineFull;
       return [
         waiting(count),
         ...(perHour === undefined || count === 1
           ? []
           : [gt`They go a few at a time, ${{ count: perHour }} an hour at most.`]),
+        ...(machineFull === undefined
+          ? []
+          : [
+              gt`Your automations with a bot started ${{ count: machineFull }} times in the last hour, the most allowed: this one waits for room.`,
+            ]),
         ...(when === null ? [] : [gt`Expected to finish ${{ when }}.`]),
       ].join(" ");
     },

@@ -1517,7 +1517,9 @@ function Editor(props: {
                 published.graph?.trigger?.type !== "webhook"
                   ? "shows"
                   : published.enabled
-                    ? "starts"
+                    ? releasing
+                      ? "follows"
+                      : "starts"
                     : heldStarts > 0 && summary?.pausedByPerson !== true
                       ? "waits"
                       : "shows",

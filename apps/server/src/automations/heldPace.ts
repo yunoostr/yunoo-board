@@ -3,6 +3,8 @@
 
 /** Starts in an hour past which an automation that writes, or has a bot, pauses: it may loop. */
 export const STARTS_PER_HOUR = 20;
+/** How many of them have to have come within that hour too: a wait can make a few go together. */
+export const CAME_PER_HOUR = 15;
 const HOUR_MS = 3_600_000;
 
 /** Kept starts let go together: how many, and how many too many came behind since the click. */

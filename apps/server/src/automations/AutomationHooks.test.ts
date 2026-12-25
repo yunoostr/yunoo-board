@@ -931,7 +931,7 @@ describe("AutomationHooks", () => {
     }),
   );
 
-  it.effect("starts what it kept as its queue makes room, though turned back on before", () =>
+  it.effect("starts what it kept once no run goes on, though turned back on before", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
       yield* Effect.gen(function* () {
@@ -947,6 +947,9 @@ describe("AutomationHooks", () => {
           "queueFull",
         );
         yield* sql`DELETE FROM workflow_runs WHERE run_id = 'held-1'`;
+        yield* runs.sweep;
+        assert.deepStrictEqual(yield* heldStarts, [1]);
+        yield* sql`DELETE FROM workflow_runs WHERE run_id LIKE 'held-%'`;
         yield* runs.sweep;
         yield* runs.sweep;
         assert.deepStrictEqual(

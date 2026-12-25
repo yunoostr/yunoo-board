@@ -9353,6 +9353,7 @@
   "2323511ba43cafcb": "It started the automation.",
   "e5b504242275bd00": "It started nothing: the automation is not on.",
   "ba0f2bd88f74992e": "The automation is paused: this call waits with the others.",
+  "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
   "72bbbb2641fe926d": "It started nothing: a run was still going on.",
   "a13f7aa726ce1088": "It is the same call as before: it started nothing more.",
   "47d7f193b950c669": "It started nothing: too many are already waiting.",
@@ -9386,6 +9387,7 @@
   "bc135855c1b081f2": "Stop waiting",
   "6f35ce6463235127": "Try it",
   "865db050db82d63b": "Make your service call: what it sends shows here. The automation is on, so the call starts it too.",
+  "1f576e7db9754a13": "Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.",
   "a68a54406d7d4ee6": "Make your service call: what it sends shows here. The automation is paused, so the call waits with the others.",
   "1d9ef16d355b9ebc": "Make your service call: what it sends shows here, and starts nothing.",
   "69499123eb9a57a7": "Wait for a call",
@@ -10012,6 +10014,11 @@
     ]
   ],
   "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
+  "18d96754a7ddf1f6": [
+    "Your automations with a bot started ",
+    ["count"],
+    " times in the last hour, the most allowed: this one waits for room."
+  ],
   "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
   "b8280dcc9dac7ca8": "Title",
   "a3d330ab723946ff": "Identifier",

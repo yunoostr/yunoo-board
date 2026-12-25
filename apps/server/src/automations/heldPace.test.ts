@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { type Batch, lastStartAt, nextBatch, STARTS_PER_HOUR } from "./heldPace.ts";
+import { type Batch, CAME_PER_HOUR, lastStartAt, nextBatch, STARTS_PER_HOUR } from "./heldPace.ts";
 
 const HOUR = 60;
 
@@ -12,8 +12,9 @@ const drawing = (seed: number) => () => {
 
 /**
  * One click on `kept` starts, then a minute at a time as the server does it: kept ones at their
- * pace, one that finds none kept at once, and a pause at twenty of those in an hour. `made` says
- * how many starts each one makes later, `comes` how many come by themselves.
+ * pace, then what comes, at once or once there is room, and a pause at twenty in an hour of which
+ * enough just came. `made` says how many starts each one makes later, `comes` how many come by
+ * themselves.
  */
 const simulated = (options: {
   readonly kept: number;
@@ -21,46 +22,51 @@ const simulated = (options: {
   readonly made?: () => { readonly count: number; readonly after: number };
   readonly comes?: (minute: number) => number;
 }) => {
-  const starts: Array<number> = [];
+  const starts: Array<{ readonly at: number; readonly cameAt: number }> = [];
   const due = new Map<number, number>();
-  let held = options.kept;
+  const held = Array.from({ length: options.kept }, () => 0);
   let inBatch = options.kept;
+  // Null once all it had kept went.
   let batch: Batch | null = { size: options.kept, few: 0 };
   let countedFrom = 0;
   let most = 0;
-  const start = (minute: number) => {
-    starts.push(minute);
+  const since = (minute: number) => Math.max(minute - HOUR + 1, 0);
+  const lastHour = (minute: number) => starts.filter(({ at }) => at >= since(minute)).length;
+  const start = (minute: number, cameAt: number) => {
+    starts.push({ at: minute, cameAt });
+    most = Math.max(most, lastHour(minute));
     const { count, after } = options.made?.() ?? { count: 0, after: 0 };
     if (count > 0) due.set(minute + after, (due.get(minute + after) ?? 0) + count);
   };
-  const lastHour = (minute: number) =>
-    starts.filter((each) => each > minute - HOUR && each >= countedFrom).length;
   for (let minute = 0; minute < options.days * 24 * HOUR; minute++) {
     const coming = (due.get(minute) ?? 0) + (options.comes?.(minute) ?? 0);
     for (let each = 0; each < coming; each++) {
-      if (held > 0) {
-        held += 1;
+      if (batch !== null && held.length > 0) {
+        held.push(minute);
         continue;
       }
       if (batch !== null) {
         batch = null;
         countedFrom = minute;
       }
-      if (lastHour(minute) >= STARTS_PER_HOUR) return { starts, pausedAt: minute, most };
-      start(minute);
-    }
-    while (held > 0 && batch !== null) {
-      if (inBatch === 0) {
-        batch = nextBatch(batch, held);
-        if (batch === null) return { starts, pausedAt: minute, most };
-        inBatch = held;
+      const from = Math.max(since(minute), countedFrom);
+      const recent = starts.filter(({ at }) => at >= from);
+      const came = [...recent.map(({ cameAt }) => cameAt), ...held].filter((at) => at >= from);
+      if (recent.length >= STARTS_PER_HOUR && came.length >= CAME_PER_HOUR) {
+        return { starts, pausedAt: minute, most };
       }
-      const before = lastHour(minute);
-      if (before >= STARTS_PER_HOUR) break;
-      start(minute);
-      most = Math.max(most, before + 1);
-      held -= 1;
-      inBatch -= 1;
+      if (held.length > 0 || lastHour(minute) >= STARTS_PER_HOUR) held.push(minute);
+      else start(minute, minute);
+    }
+    while (held.length > 0) {
+      if (batch !== null && inBatch === 0) {
+        batch = nextBatch(batch, held.length);
+        if (batch === null) return { starts, pausedAt: minute, most };
+        inBatch = held.length;
+      }
+      if (lastHour(minute) >= STARTS_PER_HOUR) break;
+      start(minute, held.shift() ?? minute);
+      if (batch !== null) inBatch -= 1;
     }
   }
   return { starts, pausedAt: null, most };

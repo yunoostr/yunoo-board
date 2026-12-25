@@ -9468,6 +9468,7 @@
   "2323511ba43cafcb": "Ha iniciado la automatización.",
   "e5b504242275bd00": "No ha iniciado nada: la automatización no está activa.",
   "ba0f2bd88f74992e": "La automatización está en pausa: esta llamada espera con las demás.",
+  "60a93c53e1cc200a": "Esta llamada espera detrás de las demás e iniciará la automatización cuando le toque.",
   "72bbbb2641fe926d": "No ha iniciado nada: aún había una ejecución en curso.",
   "a13f7aa726ce1088": "Es la misma llamada que antes: no ha iniciado nada más.",
   "47d7f193b950c669": "No ha iniciado nada: ya hay demasiadas en espera.",
@@ -9501,6 +9502,7 @@
   "bc135855c1b081f2": "Dejar de esperar",
   "6f35ce6463235127": "Probarla",
   "865db050db82d63b": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí. La automatización está activa, así que la llamada también la inicia.",
+  "1f576e7db9754a13": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí. La automatización aún tiene inicios en espera, así que la llamada espera detrás de ellos.",
   "a68a54406d7d4ee6": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí. La automatización está en pausa, así que la llamada espera con las demás.",
   "1d9ef16d355b9ebc": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí y no inicia nada.",
   "69499123eb9a57a7": "Esperar una llamada",
@@ -10144,6 +10146,11 @@
     ]
   ],
   "2ab9e8be51f99bef": ["Salen poco a poco, ", ["count"], " por hora como máximo."],
+  "18d96754a7ddf1f6": [
+    "Tus automatizaciones con un bot se iniciaron ",
+    ["count"],
+    " veces en la última hora, el máximo permitido: esta espera a que haya sitio."
+  ],
   "c08e8bd8e6c0e58a": ["Fin previsto ", ["when"], "."],
   "b8280dcc9dac7ca8": "Título",
   "a3d330ab723946ff": "Identificador",

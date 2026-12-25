@@ -9510,6 +9510,7 @@
   "2323511ba43cafcb": "Il a lancé l’automatisation.",
   "e5b504242275bd00": "Il n’a rien lancé : l’automatisation n’est pas active.",
   "ba0f2bd88f74992e": "L’automatisation est en pause : cet appel attend avec les autres.",
+  "60a93c53e1cc200a": "Cet appel attend derrière les autres, et lancera l’automatisation à son tour.",
   "72bbbb2641fe926d": "Il n’a rien lancé : une exécution était encore en cours.",
   "a13f7aa726ce1088": "C’est le même appel que le précédent : il n’a rien lancé de plus.",
   "47d7f193b950c669": "Il n’a rien lancé : trop de lancements attendent déjà.",
@@ -9543,6 +9544,7 @@
   "bc135855c1b081f2": "Arrêter",
   "6f35ce6463235127": "Essayer",
   "865db050db82d63b": "Faites appeler l’adresse par votre service : ce qu’il envoie s’affiche ici. L’automatisation est active, l’appel la lance donc aussi.",
+  "1f576e7db9754a13": "Faites appeler l’adresse par votre service : ce qu’il envoie s’affiche ici. L’automatisation a encore des départs en attente, l’appel attend donc derrière eux.",
   "a68a54406d7d4ee6": "Faites appeler l’adresse par votre service : ce qu’il envoie s’affiche ici. L’automatisation est en pause, l’appel attend donc avec les autres.",
   "1d9ef16d355b9ebc": "Faites appeler l’adresse par votre service : ce qu’il envoie s’affiche ici, et ne lance rien.",
   "69499123eb9a57a7": "Attendre un appel",
@@ -10200,6 +10202,11 @@
     ]
   ],
   "2ab9e8be51f99bef": ["Ils partent peu à peu, ", ["count"], " par heure au plus."],
+  "18d96754a7ddf1f6": [
+    "Vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure, le maximum permis : celle-ci attend qu’une place se libère."
+  ],
   "c08e8bd8e6c0e58a": ["Fin prévue ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titre",
   "a3d330ab723946ff": "Identifiant",

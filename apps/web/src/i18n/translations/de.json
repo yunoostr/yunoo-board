@@ -9535,6 +9535,7 @@
   "2323511ba43cafcb": "Er hat die Automatisierung gestartet.",
   "e5b504242275bd00": "Er hat nichts gestartet: Die Automatisierung ist nicht aktiv.",
   "ba0f2bd88f74992e": "Die Automatisierung ist pausiert: Dieser Aufruf wartet mit den anderen.",
+  "60a93c53e1cc200a": "Dieser Aufruf wartet hinter den anderen und startet die Automatisierung, wenn er an der Reihe ist.",
   "72bbbb2641fe926d": "Er hat nichts gestartet: Ein Lauf war noch im Gange.",
   "a13f7aa726ce1088": "Es ist derselbe Aufruf wie zuvor: Er hat nichts weiter gestartet.",
   "47d7f193b950c669": "Er hat nichts gestartet: Es warten schon zu viele.",
@@ -9568,6 +9569,7 @@
   "bc135855c1b081f2": "Nicht mehr warten",
   "6f35ce6463235127": "Ausprobieren",
   "865db050db82d63b": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Die Automatisierung ist aktiv, der Aufruf startet sie also auch.",
+  "1f576e7db9754a13": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Bei der Automatisierung warten noch Starts, der Aufruf wartet also hinter ihnen.",
   "a68a54406d7d4ee6": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Die Automatisierung ist pausiert, der Aufruf wartet also mit den anderen.",
   "1d9ef16d355b9ebc": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier und startet nichts.",
   "69499123eb9a57a7": "Auf einen Aufruf warten",
@@ -10230,6 +10232,11 @@
     ]
   ],
   "2ab9e8be51f99bef": ["Sie starten nach und nach, höchstens ", ["count"], " pro Stunde."],
+  "18d96754a7ddf1f6": [
+    "Ihre Automatisierungen mit einem Bot starteten in der letzten Stunde ",
+    ["count"],
+    "-mal, mehr ist nicht erlaubt: Diese wartet, bis wieder Platz ist."
+  ],
   "c08e8bd8e6c0e58a": ["Voraussichtlich fertig ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titel",
   "a3d330ab723946ff": "Kennung",

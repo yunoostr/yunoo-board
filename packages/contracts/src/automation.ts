@@ -1084,6 +1084,11 @@ export const AutomationSummary = Schema.Struct({
       perHour: NonNegativeInt,
       /** When the last of them goes, unless something else than that pace holds them back. */
       lastAt: Schema.optionalKey(IsoDateTime),
+      /**
+       * Set while the automations with a bot, all together, started as often in the last hour as
+       * this machine lets them: that many.
+       */
+      machineFull: Schema.optionalKey(NonNegativeInt),
     }),
   ),
   /** A person paused it, not itself: said while starts it kept wait. */

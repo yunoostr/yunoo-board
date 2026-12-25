@@ -2550,6 +2550,12 @@ it.each([
     { perHour: 20 },
     "25 starts are waiting. They go a few at a time, 20 an hour at most.",
   ],
+  [
+    "once others leave it room",
+    25,
+    { perHour: 20, machineFull: 60 },
+    "25 starts are waiting. They go a few at a time, 20 an hour at most. Your automations with a bot started 60 times in the last hour, the most allowed: this one waits for room.",
+  ],
   ["with one left", 1, { perHour: 20 }, "1 start is waiting."],
   ["at no counted pace", 2, undefined, "2 starts are waiting."],
 ])("on again, says what it still has to start, done %s", async (_, heldStarts, releasing, said) => {

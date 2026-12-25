@@ -9416,6 +9416,7 @@
   "2323511ba43cafcb": "Det startade automatiseringen.",
   "e5b504242275bd00": "Det startade ingenting: automatiseringen är inte aktiv.",
   "ba0f2bd88f74992e": "Automatiseringen är pausad: det här anropet väntar med de andra.",
+  "60a93c53e1cc200a": "Det här anropet väntar bakom de andra och startar automatiseringen när det är dess tur.",
   "72bbbb2641fe926d": "Det startade ingenting: en körning pågick fortfarande.",
   "a13f7aa726ce1088": "Det är samma anrop som förut: det startade inget mer.",
   "47d7f193b950c669": "Det startade ingenting: för många väntar redan.",
@@ -9449,6 +9450,7 @@
   "bc135855c1b081f2": "Sluta vänta",
   "6f35ce6463235127": "Prova",
   "865db050db82d63b": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen är aktiv, så anropet startar den också.",
+  "1f576e7db9754a13": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen har fortfarande starter som väntar, så anropet väntar bakom dem.",
   "a68a54406d7d4ee6": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen är pausad, så anropet väntar med de andra.",
   "1d9ef16d355b9ebc": "Låt din tjänst anropa adressen: det den skickar visas här och startar ingenting.",
   "69499123eb9a57a7": "Vänta på ett anrop",
@@ -10082,6 +10084,11 @@
     ]
   ],
   "2ab9e8be51f99bef": ["De startar lite i taget, högst ", ["count"], " i timmen."],
+  "18d96754a7ddf1f6": [
+    "Dina automatiseringar med en bot startade ",
+    ["count"],
+    " gånger den senaste timmen, det högsta tillåtna: den här väntar tills det finns plats."
+  ],
   "c08e8bd8e6c0e58a": ["Beräknas vara klart ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titel",
   "a3d330ab723946ff": "Id",

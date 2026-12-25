@@ -707,8 +707,16 @@ const make = Effect.gen(function* () {
               paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`},
               paused_by = ${input.enabled ? null : (pausedBy ?? null)},
               starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`},
-              -- Turned on again, all it kept is let go together.
-              held_batch_size = NULL, held_batch_until = NULL, held_batch_few = NULL
+              turned_on_at = ${input.enabled ? now : sql`turned_on_at`},
+              -- Turned on again, all it kept is let go together: 0 until the first of them does.
+              held_batch_size = ${
+                input.enabled
+                  ? sql`(
+                      SELECT 0 FROM automation_held_starts h
+                      WHERE h.automation_id = automations.automation_id LIMIT 1
+                    )`
+                  : null
+              }, held_batch_until = NULL, held_batch_few = NULL
             WHERE automation_id = ${input.id}
               -- On already, it goes on counting what it started: another device can ask twice.
               ${input.enabled ? sql`AND enabled = 0` : sql``}
