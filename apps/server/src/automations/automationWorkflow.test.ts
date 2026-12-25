@@ -6,6 +6,8 @@ import { assert, it } from "@effect/vitest";
 import {
   BotId,
   type AutomationGraph,
+  type AutomationInboxAhead,
+  type AutomationInboxChange,
   type AutomationInboxList,
   type AutomationValue,
   EnvironmentId,
@@ -2244,7 +2246,12 @@ it.effect("a merge whose host gives no commit is said to be impossible", () =>
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect.each([
+it.effect.each<{
+  readonly name: string;
+  readonly head: string;
+  readonly said: Pick<AutomationInboxChange, "blocked">;
+  readonly end: Pick<AutomationInboxAhead, "stops">;
+}>([
   { name: "what an earlier approval showed", head: "aaaaaaa1111111", said: {}, end: {} },
   {
     name: "nothing once commits came since",
