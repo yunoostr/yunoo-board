@@ -67,6 +67,8 @@ const server = vi.hoisted(() => ({
   readCount: 0,
   /** Set, a name change waits for it. */
   nameHeld: null as Promise<void> | null,
+  /** Set, a name change has had no answer in time once it resolves. */
+  tooLate: null as Promise<void> | null,
   deletedIds: [] as Array<string>,
   /** The item each try was asked on, and the try each run for real was asked for. */
   tried: [] as Array<string | undefined>,
@@ -173,10 +175,15 @@ vi.mock(import("~/state/query"), async (original) => {
   return { ...real, useEnvironmentQuery };
 });
 
-vi.mock(import("./automationDraftSaves"), async (original) => ({
-  ...(await original()),
-  ANSWER_WITHIN_MS: 300,
-}));
+vi.mock(import("./automationDraftSaves"), async (original) => {
+  const real = await original();
+  // The delay of a rename ends when a test says so, however slow the machine.
+  const answeredWithin: typeof real.answeredWithin = (answer, ms, late) =>
+    server.tooLate === null
+      ? real.answeredWithin(answer, ms, late)
+      : Promise.race([answer, server.tooLate.then(() => late)]);
+  return { ...real, answeredWithin };
+});
 
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand:
@@ -330,6 +337,7 @@ const freshServer = () => {
   server.tryHeld = null;
   server.readCount = 0;
   server.nameHeld = null;
+  server.tooLate = null;
   server.deletedIds = [];
   server.tried = [];
   server.ran = [];
@@ -785,6 +793,7 @@ it("keeps a new name made during another window's change, whichever version is k
 it("puts the old name back when a new one gets no answer, and still lets you leave", async () => {
   freshServer();
   server.nameHeld = new Promise(() => {});
+  server.tooLate = Promise.resolve();
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Rename “Rapport du lundi”" }));
   await userEvent.fill(
@@ -869,10 +878,15 @@ it("sends one rename at a time, in the order they were made", async () => {
 it("past the delay, shows the name the server has rather than guessing", async () => {
   freshServer();
   server.nameHeld = new Promise(() => {});
+  const late = Promise.withResolvers<void>();
+  server.tooLate = late.promise;
   await using screen = await render(editor());
   // The server took it, but its answer is lost.
   server.name = "Point du lundi";
   await renameTo(screen, "Rapport du lundi", "Point du lundi");
+  await vi.waitFor(() => expect(server.nameAsked).toEqual(["Point du lundi"]));
+  expect(server.readCount).toBe(1);
+  late.resolve();
   // Past the delay, it reads the automation again.
   await vi.waitFor(() => expect(server.readCount).toBe(2));
   await expect
