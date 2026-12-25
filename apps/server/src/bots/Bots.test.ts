@@ -14,6 +14,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -1740,10 +1741,13 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           projectRoot: null,
           projectRoots: [],
           threadId: trialId,
+          givenTo: trialId,
         });
         assert.deepStrictEqual(plan.prompt, [
           { name: "changelog", path: path.join(folder, "SKILL.md") },
         ]);
+        const given = yield* bots.skillsGiven({ id: trialId, createdAt: yield* DateTime.now });
+        assert.include(given?.files.get("changelog") ?? [], path.join(folder, "SKILL.md"));
         assert.deepStrictEqual(plan.offNames, ["changelog"]);
         // The trial is known from the draft, and so is a thread opened under it; an id alone is not.
         const roleOf = (id: string, root = id) =>

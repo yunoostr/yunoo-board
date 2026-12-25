@@ -228,12 +228,18 @@ const arthur: Bots.BotTask = {
   sharedSkills: [],
 };
 
+/** What each turn noted of its skills: the thread its plan was for, or that it had none. */
+const noted: Array<string> = [];
 const layerWithBots = layerTest.pipe(
   Layer.provide(
     Layer.mock(Bots.Bots)({
       skillDraftThread: () => Effect.succeed(null),
       // The plan can't be read: the thread keeps its bot.
-      skillPlan: () => Effect.fail(new BotStorageError({ operation: "read", cause: "disk" })),
+      skillPlan: ({ givenTo }) =>
+        Effect.sync(() => void noted.push(`planned ${givenTo}`)).pipe(
+          Effect.andThen(new BotStorageError({ operation: "read", cause: "disk" })),
+        ),
+      noteUnplanned: (threadId) => Effect.sync(() => void noted.push(`unplanned ${threadId}`)),
       get: (id) =>
         id === arthur.bot.id
           ? Effect.succeed(arthur.bot)
@@ -275,6 +281,26 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
         assert.deepEqual(bot?.ownSkillDirs, ["/bots/arthur/skills/review"]);
         assert.isUndefined(yield* botFor("deleted"));
       }),
+  );
+
+  it.effect("notes for its thread the skills each turn is given, or that none were chosen", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const notesOf = (botId: string, instanceId: ProviderInstanceId) => {
+        noted.length = 0;
+        return policy
+          .resolve({
+            thread: { ...makeThread({ now, worktreePath: "/wt" }), botId: BotId.make(botId) },
+            modelSelection: { ...modelSelection, instanceId },
+          })
+          .pipe(Effect.map(() => [...noted]));
+      };
+      const thread = "thread:runtime-policy";
+      assert.deepEqual(yield* notesOf("arthur", providerInstanceId), [`planned ${thread}`]);
+      assert.deepEqual(yield* notesOf("arthur", grokInstanceId), [`unplanned ${thread}`]);
+      assert.deepEqual(yield* notesOf("deleted", providerInstanceId), [`unplanned ${thread}`]);
+    }),
   );
 });
 

@@ -180,13 +180,13 @@ export type ToolUse =
   | { readonly tool: string | null; readonly input: Schema.Json | undefined }
   | { readonly command: string };
 
-/** Where a thread works, and which skills it was given there. */
+/** Where a thread worked, and which skills it was given there. */
 export interface SkillPlaces {
-  /** The folder its commands run in. */
-  readonly cwd: string;
+  /** The folders its commands ran in, turn after turn. */
+  readonly cwds: ReadonlyArray<string>;
   /**
-   * The files of the version it was given of each skill, by name. Left out where nothing chose
-   * one: any version of the name is then the bot's.
+   * The files of the versions its turns were given of each skill, by name. Left out where nothing
+   * chose one, or it is not known: any version of the name is then the bot's.
    */
   readonly given: ReadonlyMap<string, ReadonlyArray<string>> | undefined;
 }
@@ -199,7 +199,7 @@ export interface SkillPlaces {
 export const skillsUsed = (
   uses: ReadonlyArray<ToolUse>,
   mine: ReadonlyArray<string>,
-  { cwd, given }: SkillPlaces,
+  { cwds, given }: SkillPlaces,
 ) => {
   const counted = new Map<string, number>();
   const count = (name: string | undefined) => {
@@ -211,15 +211,16 @@ export const skillsUsed = (
     ),
   );
   // A path held in a variable cannot be compared: its name says which skill it is.
-  const opened = (file: string) =>
-    count(
-      given === undefined || file.includes("$")
-        ? SKILL_FILE_PATH.exec(file)?.[1]
-        : skillOf.get(file),
-    );
+  const nameOf = (file: string) =>
+    given === undefined || file.includes("$") ? SKILL_FILE_PATH.exec(file)?.[1] : skillOf.get(file);
+  /** One file, as seen from each folder: a command does not say the one it ran in. */
+  const opened = (files: ReadonlyArray<string>) =>
+    count(files.map(nameOf).find((name) => name !== undefined));
   for (const use of uses) {
     if ("command" in use) {
-      filesShown(shellScript(use.command), cwd).forEach(opened);
+      const script = shellScript(use.command);
+      const [first = [], ...others] = cwds.map((cwd) => filesShown(script, cwd));
+      first.forEach((file, at) => opened([file, ...others.map((files) => files[at] ?? "")]));
     } else if (use.tool === "Skill") {
       count(skillNamed(use.input));
     } else if (
@@ -229,7 +230,7 @@ export const skillsUsed = (
       !Array.isArray(use.input)
     ) {
       const path = Object.entries(use.input).find(([key]) => key === "file_path")?.[1];
-      if (typeof path === "string") opened(located(cwd, path));
+      if (typeof path === "string") opened(cwds.map((cwd) => located(cwd, path)));
     }
   }
   return counted;
@@ -305,30 +306,50 @@ export const makeUsesOf = Effect.gen(function* () {
           Effect.map(Option.map((project) => project.workspaceRoot)),
           Effect.orElseSucceed(() => Option.none<string>()),
         );
-  /** Where a thread of `bot` works, and the skills it was given there, as its turns were. */
+  /**
+   * Where a thread of `bot` worked, and the skills it was given there: by each of its turns, and
+   * as its next one would be.
+   */
   const placesOf = Effect.fnUntraced(function* (
-    thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath" | "providerInstanceId">,
+    thread: Pick<
+      OrchestrationV2AppThread,
+      "id" | "createdAt" | "projectId" | "worktreePath" | "providerInstanceId"
+    >,
     bot: BotDetails | undefined,
   ) {
     const cwd = thread.worktreePath ?? Option.getOrNull(yield* rootOf(thread.projectId));
+    const before =
+      Option.isNone(bots) || bot === undefined || bot.skills.length === 0
+        ? undefined
+        : yield* bots.value.skillsGiven(thread);
+    if (Option.isNone(bots) || bot === undefined || before === undefined) {
+      return { cwds: [cwd ?? ""], given: undefined };
+    }
     const driver = Option.isNone(providers)
       ? undefined
       : (yield* providers.value.getProviders).find(
           (provider) => provider.instanceId === thread.providerInstanceId,
         )?.driver;
     const agent = driver === "claudeAgent" ? "claude" : driver === "codex" ? "codex" : undefined;
-    const given =
-      Option.isNone(bots) || bot === undefined || bot.skills.length === 0 || agent === undefined
-        ? undefined
-        : yield* bots.value
-            .givenSkillFiles({
-              id: bot.id,
-              agent,
-              projectRoot: cwd,
-              projectRoots: (yield* Effect.forEach(bot.projects, rootOf)).flatMap(Option.toArray),
-            })
-            .pipe(Effect.orElseSucceed(() => undefined));
-    return { cwd: cwd ?? "", given };
+    const now: ReadonlyMap<string, ReadonlyArray<string>> = agent === undefined
+      ? new Map()
+      : yield* bots.value
+          .givenSkillFiles({
+            id: bot.id,
+            agent,
+            projectRoot: cwd,
+            projectRoots: (yield* Effect.forEach(bot.projects, rootOf)).flatMap(Option.toArray),
+          })
+          .pipe(Effect.orElseSucceed(() => new Map()));
+    return {
+      cwds: [...new Set([cwd ?? "", ...before.folders])],
+      given: new Map(
+        [...before.files.keys(), ...now.keys()].map((name) => [
+          name,
+          [...(before.files.get(name) ?? []), ...(now.get(name) ?? [])],
+        ]),
+      ),
+    };
   });
   return Effect.fn("WorkflowAgentThreads.uses")(function* (threadId: ThreadId, botName: string) {
     const records = yield* threads

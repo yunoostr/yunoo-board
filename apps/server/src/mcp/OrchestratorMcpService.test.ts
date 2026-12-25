@@ -831,6 +831,7 @@ describe("OrchestratorMcpService", () => {
         Layer.mock(Bots.Bots)({
           get: () =>
             Effect.succeed({ id: "arthur", skills: ["triage", "deploy"], projects: [] } as never),
+          skillsGiven: () => Effect.succeed({ folders: ["/worktrees/shop"], files: new Map() }),
           givenSkillFiles: () =>
             Effect.sync(() => {
               planReads += 1;
