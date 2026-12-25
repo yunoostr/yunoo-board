@@ -729,7 +729,7 @@ it.effect("a step that cannot tell what it wrote waits for its owner, each time"
   const tracker = tracked();
   tracker.cut.afterNextWrite = true;
   return withAutomation(
-    commenting(),
+    commenting(text(`Vu : ${SECRET}`)),
     readingAs(tracker, reworded),
     Effect.fnUntraced(function* () {
       const workflows = yield* Workflows.Workflows;
@@ -740,6 +740,9 @@ it.effect("a step that cannot tell what it wrote waits for its owner, each time"
       const doubt = yield* failureOf(runId);
       assert.deepInclude(doubt, { code: "unverified", service: "linear", unsure: true });
       assert.notProperty(doubt, "checkable");
+      assert.strictEqual(doubt?.writes, `Vu : ${WITHHELD}`);
+      const shown = [yield* workflows.get(runId), yield* told];
+      assert.notInclude(JSON.stringify(shown), SECRET);
       yield* hoursLater;
       assert.lengthOf(commentsOf(tracker), 1);
 

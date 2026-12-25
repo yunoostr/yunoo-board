@@ -630,7 +630,8 @@ it("does not say a run was resumed when it was stopped elsewhere", async () => {
   await userEvent.click(resume);
   await expect.element(screen.getByText(/^Resumed at/)).toBeVisible();
   nowRan(cancelled);
-  await expect.element(screen.getByText(/^Resumed at/)).not.toBeInTheDocument();
+  // Sooner than the note goes away by itself.
+  await expect.element(screen.getByText(/^Resumed at/), { timeout: 1_000 }).not.toBeInTheDocument();
 });
 
 it("says why a run cannot be resumed when its version is not loaded", async () => {
