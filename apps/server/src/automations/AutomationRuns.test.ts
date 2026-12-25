@@ -74,7 +74,13 @@ const setup = Effect.fnUntraced(function* (
   const database = yield* Layer.build(SqlitePersistence.layerMemory);
   const sql = Context.get(database, SqlClient.SqlClient);
   /** Starts that fail before one goes through, as an engine busy restarting does. */
-  const failing = { starts: 0, refused: 0, unregistered: false, registeredAfter: Infinity };
+  const failing = {
+    starts: 0,
+    refused: 0,
+    stopped: false,
+    unregistered: false,
+    registeredAfter: Infinity,
+  };
   /** The question of every run, as the engine has it, and the answers it took. */
   const asked: { at: "soon" | "open" | "stopped" | "retired"; answers: Array<string> } = {
     at: "open",
@@ -94,6 +100,9 @@ const setup = Effect.fnUntraced(function* (
               failing.registeredAfter -= 1;
               failing.unregistered = failing.registeredAfter > 0;
               return yield* new Workflows.WorkflowNotRegisteredError({ workflow });
+            }
+            if (failing.stopped) {
+              return yield* new Workflows.WorkflowInputError({ problem: "Workflows are stopped." });
             }
             if (failing.refused > 0) {
               failing.refused -= 1;
@@ -2344,6 +2353,42 @@ describe("a read under way", () => {
         yield* (yield* AutomationInbox.AutomationInbox).forgetWatch(id);
         yield* Deferred.succeed(gate.open, undefined);
         yield* Fiber.join(reading);
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+});
+
+describe("a run for real while no engine can run it", () => {
+  it.effect.each([
+    ["its version is set aside", "This automation cannot run for now"],
+    ["the engine is stopped", "Workflows are stopped."],
+  ] as const)("is turned down with why, and never starts by itself later: %s", ([why, problem]) =>
+    Effect.gen(function* () {
+      const { started, failing, layer } = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith({ type: "manual" });
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const tried = yield* triedRun({ id });
+        failing.unregistered = why === "its version is set aside";
+        failing.stopped = why === "the engine is stopped";
+        const refused = yield* Effect.flip(runs.runNow(tried, "test")).pipe(
+          Effect.raceFirst(Effect.forever(TestClock.adjust("250 millis"))),
+        );
+        assert.strictEqual(refused._tag, "AutomationRunError");
+        assert.include(refused.message, problem);
+        assert.notInclude(refused.message, id);
+
+        failing.unregistered = false;
+        failing.stopped = false;
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 90);
+        assert.lengthOf(started, 0);
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
+        // The same try still runs once the engine can.
+        yield* runs.runNow(tried, "test");
         assert.lengthOf(started, 1);
       }).pipe(Effect.provide(layer));
     }),

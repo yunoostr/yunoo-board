@@ -2460,7 +2460,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               for (const each of others) each.used = false;
               for (const each of going) each.ran.delete(tried.thing);
             }
-            return yield* new AutomationRunError({ problem: refused.message });
+            return yield* new AutomationRunError({
+              problem:
+                refused._tag === "WorkflowNotRegisteredError"
+                  ? "This automation cannot run for now, so nothing was written. Run it again once it can."
+                  : refused.message,
+            });
           }),
         ),
       );
