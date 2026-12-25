@@ -130,6 +130,16 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
     run: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:run",
       tag: WS_METHODS.automationsRun,
+      // How a run ended says whether it had begun.
+      refreshTrigger: ({ environmentId, input }) => {
+        const live = workflowsLive({ environmentId, input: {} });
+        return Atom.make(
+          (get) =>
+            Option.getOrUndefined(AsyncResult.value(get(live)))?.runs.find(
+              (run) => run.runId === input.runId,
+            )?.endedAt,
+        );
+      },
     }),
   };
 }

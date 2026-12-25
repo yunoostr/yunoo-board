@@ -9744,6 +9744,9 @@
   "b743e5dd20ee0dc0": "Terminada",
   "456b8387dd2ccfed": "Falló",
   "9408a96bae574366": "No se pudo leer el historial.",
+  "5c3b903582b26a75": "No se pudieron leer las anteriores.",
+  "8f7e0c7b509557d1": "No se pudo leer una parte de lo que ocurrió aquí.",
+  "6c9de16c15be7c81": "Esta automatización se eliminó.",
   "b1e8f96532981e3d": [
     "De los inicios que no ocurrieron, solo se guardan los últimos ",
     ["count"],
@@ -9879,6 +9882,7 @@
     ["service"],
     " antes de reanudar: si ya está, al reanudar se hará por segunda vez."
   ],
+  "cdc79f89cc7f2c36": "Detalles técnicos",
   "cb923db587a27ee4": "Lo que la inició",
   "677f72d5b862fa12": "La ejecución siguió por el camino “Sí”.",
   "76a1dd6e91d0a04e": "La ejecución siguió por el camino “No”.",
@@ -10204,6 +10208,8 @@
   "90496d8a34284b13": "etiquetas cambiadas",
   "3cb6a17902e56c0d": "asignada",
   "7694774f30bd06d2": "fusionada",
+  "207d3770a3e6e292": "no se inició, se pausó antes",
+  "0c0f7d6ebb1ecbaf": "ignorada, ya no corresponde a lo que la inicia",
   "3f978d4b156da42c": "terminada, nada que escribir",
   "2de8c7e425630d6a": [
     [
@@ -10220,7 +10226,6 @@
   "e5edc6e20534ba24": "espera su turno",
   "4ec6ceda1d2dd6f9": "detenida antes del final",
   "5b48d414b9fa23be": [["problem"], ", vuelve a intentarlo ", ["when"]],
-  "0c0f7d6ebb1ecbaf": "ignorada, ya no corresponde a lo que la inicia",
   "41859eab166b6f39": "en un estado que esta versión de Yunoo no conoce",
   "347b078ab81da55d": "el proyecto",
   "b13c5303c7477c5b": "ignorada, aún había una ejecución en curso",
@@ -10240,7 +10245,6 @@
   "e9469d554dcbd66d": ["ignorada, no la abrió ", ["author"]],
   "d63a33bf64b7d4c3": ["ignorada, ya no está en el equipo ", ["team"]],
   "26bdf82b119a691c": ["ignorada, ya no está asignada a ", ["person"]],
-  "207d3770a3e6e292": "no se inició, se pausó antes",
   "4189ee4e1669e5b6": "no se pudo detener una ejecución en espera, aún puede empezar",
   "5fb54bb0fbd08277": ["se pausó sola, se inició ", ["count"], " veces en una hora"],
   "206d5eeed0191662": [
