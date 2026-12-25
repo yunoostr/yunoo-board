@@ -451,6 +451,8 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
   );
   await expect.element(panel().getByText(/can read there, not write/)).toBeVisible();
   await expect.element(failedCard).toHaveAccessibleName(/It stopped here/);
+  // The note would hide the button of the panel that opened again.
+  await expect.element(screen.getByText(/^Resumed at/), { timeout: 1_000 }).not.toBeInTheDocument();
 });
 
 it("says a step may have written before it is resumed", async () => {

@@ -87,6 +87,7 @@ function RunCanvas(
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
   const wasStopped = detail.run.status === "cancelled" || detail.run.status === "stopped";
+  const hasFailedAgain = detail.run.status === "paused" && detail.run.pauses !== resumed?.pauses;
   /** What the server found is on screen: not the pause it was asked about any more. */
   const isNow = movedOn !== null && detail.run.updatedAt !== movedOn.from;
   const { root } = canvasTree(graph);
@@ -208,7 +209,7 @@ function RunCanvas(
                   : gt`The run had already ended: there was nothing left to stop.`}
             </Note>
           )
-        ) : resumed === null || wasStopped ? null : (
+        ) : resumed === null || wasStopped || hasFailedAgain ? null : (
           <Note key={resumed.at} done onOver={() => setResumed(null)}>
             {resumed.before === 0
               ? gt`Resumed at “${{ step: resumed.step }}”.`
@@ -233,6 +234,7 @@ function RunCanvas(
                 at: Date.now(),
                 step: text.step(open).name,
                 before: doneSteps(graph, detail).length,
+                pauses: detail.run.pauses,
               });
               // The panel closes, and opens by itself if the run fails again.
               setChosen(undefined);
@@ -263,6 +265,8 @@ interface Resumed {
   readonly step: string;
   /** How many steps the run had finished before it. */
   readonly before: number;
+  /** How often the run had paused by then. */
+  readonly pauses: number;
 }
 
 /** A click that came after the run had left the pause it was about. */
