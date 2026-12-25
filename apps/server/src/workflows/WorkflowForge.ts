@@ -67,6 +67,11 @@ export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()
     service: Schema.optional(Schema.String),
     account: Schema.optional(Schema.String),
     project: Schema.optional(Schema.String),
+    /**
+     * Something there waits for the owner, an account to connect or a tool to install, even when
+     * `trouble` tells of another service.
+     */
+    isLost: Schema.optional(Schema.Boolean),
   },
 ) {
   override get message(): string {
@@ -519,6 +524,9 @@ const toTell = (errors: IssueListResult["errors"]) => {
   return errors.toSorted((left, right) => rank(left) - rank(right))[0];
 };
 
+/** Whether a reason lasts until the owner connects an account or installs a tool. */
+const isLostFor = ({ reason }: { readonly reason?: string | undefined }) =>
+  reason === "unauthenticated" || reason === "forbidden" || reason === "missing-tool";
 /** What the reason a source was not read says of it. */
 const unreadState = (reason: string | undefined): ForgeSource<never>["state"] =>
   reason === "unauthenticated" ||
@@ -696,6 +704,7 @@ export const layer = Layer.effect(
                   : "unavailable",
           ...(provider === undefined ? {} : { service: provider.kind, account: provider.host }),
           project: problem.projectTitle,
+          isLost: result.errors.some(isLostFor),
         });
       }
       const sources = (result.repositories ?? []).map(
@@ -772,6 +781,7 @@ export const layer = Layer.effect(
                 account: result.trackers.find((each) => each.tracker === service)?.host ?? service,
               }),
           project: problem.projectTitle,
+          isLost: result.errors.some(isLostFor),
         });
       }
       const sources = (result.scopes ?? []).flatMap(

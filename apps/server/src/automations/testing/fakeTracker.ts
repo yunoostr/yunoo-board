@@ -207,6 +207,8 @@ export const fakeTracker = () => {
   const failing = {
     reads: null as string | null,
     trouble: "disconnected" as ForgeTrouble,
+    /** Another service there waits for the owner. */
+    isLost: undefined as boolean | undefined,
   };
   /** Done once, as the next listing is asked for and before it is answered. */
   const once: { listed: Effect.Effect<void> } = { listed: Effect.void };
@@ -339,6 +341,7 @@ export const fakeTracker = () => {
             new WorkflowForgeError({
               reason: failing.reads,
               trouble: failing.trouble,
+              isLost: failing.isLost,
               service: "linear",
               account: "linear.app",
               project: "atelier",

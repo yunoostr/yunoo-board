@@ -246,6 +246,7 @@ it.effect.each([
     const failed = yield* Effect.flip(issues.sourcePage({ project: "/home/me/app" }));
     assert.strictEqual(failed.service, "linear");
     assert.strictEqual(failed.trouble, told.trouble);
+    assert.isTrue(failed.isLost);
   }).pipe(
     Effect.provide(listing(["github", "linear"], { github: "missing-tool", linear: told.linear })),
   ),
