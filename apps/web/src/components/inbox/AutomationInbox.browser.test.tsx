@@ -397,6 +397,31 @@ it("says a service that asks to wait is tried again, with nothing to reconnect",
   expect(screen.container.querySelectorAll("button")).toHaveLength(1);
 });
 
+it("leads from a failed run to the run, and says when it no longer waits", async () => {
+  const failed = {
+    ...approval(),
+    kind: "runFailed",
+    stepTitle: "Poser les questions",
+    tries: 3,
+    failure: { code: "disconnected", service: "linear" },
+  } as AutomationInboxItem;
+  const detail = (item: AutomationInboxItem) => (
+    <AutomationInboxDetail
+      entry={{ environmentId, item }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />
+  );
+  await using screen = await render(detail(failed));
+  await expect
+    .element(screen.getByRole("link", { name: "See the run" }))
+    .toHaveAttribute("href", "/automations/env/auto-1/runs/run-1");
+  await screen.rerender(detail({ ...failed, doneAt: "2026-12-23T11:00:00.000Z" }));
+  await expect.element(screen.getByText(/its run went on or was stopped/)).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "See the run" })).not.toBeInTheDocument();
+});
+
 it("offers to edit an automation whose state is gone", async () => {
   await using screen = await render(
     <AutomationInboxDetail

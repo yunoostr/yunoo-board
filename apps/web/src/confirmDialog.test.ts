@@ -26,7 +26,10 @@ describe("confirm dialog coordinator", () => {
   it("serializes concurrent confirmations", async () => {
     const unregister = mountHost();
     const first = requireConfirmation(
-      requestConfirmDialog("Delete the project?", { initialFocus: "confirm" }),
+      requestConfirmDialog("Delete the project?", {
+        initialFocus: "confirm",
+        confirmLabel: "Delete",
+      }),
     );
     const second = requireConfirmation(requestConfirmDialog("Delete the worktree too?"));
 
@@ -37,6 +40,7 @@ describe("confirm dialog coordinator", () => {
       message: "Delete the project?",
       variant: "default",
       initialFocus: "confirm",
+      confirmLabel: "Delete",
     });
 
     completeConfirmDialogClose();

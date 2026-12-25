@@ -232,6 +232,9 @@ export function sourceControlHostSettingsSearchId(kind: string) {
   return `source-control-host-${kind}` as const;
 }
 
+/** A tracker's row in the settings, opened by a link to it. */
+export const issueTrackerSettingsId = (kind: string) => `issue-tracker-${kind}` as const;
+
 /** Each host's own settings: its accounts and token, or the fields of its settings form. */
 function sourceControlHostSearchItems(
   definitions: ReadonlyArray<SourceControlDefinition>,

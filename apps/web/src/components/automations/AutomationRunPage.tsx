@@ -10,8 +10,8 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import { HistoryIcon, WorkflowIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -30,13 +30,15 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { botStepRun, useAnswerText, useStepBots } from "./AutomationBotStep";
 import { CanvasView, NodeView, type RanCard } from "./AutomationCanvas";
-import { type CanvasNode, canvasTree } from "./automationCanvas.logic";
+import { type CanvasNode, canvasTree, type Place } from "./automationCanvas.logic";
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
-import { failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
-import { AutomationRunStep, useRanLine, WorkflowsLink } from "./AutomationRunStep";
+import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
+import { StopAgain } from "./AutomationRunActions";
+import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments } from "./automationRunText";
 import { useStepText } from "./automationStepText";
+import { useServiceConnection } from "./serviceConnection";
 
 interface RunPageProps {
   readonly environmentId: EnvironmentId;
@@ -55,6 +57,8 @@ function RunCanvas(
   props: RunPageProps & {
     readonly source: AutomationRunSource;
     readonly detail: WorkflowRunDetail;
+    /** Reads the run again. */
+    readonly onRefresh: () => void;
   },
 ) {
   const gt = useGT();
@@ -68,10 +72,24 @@ function RunCanvas(
   );
   const text = useStepText(services === undefined ? {} : { services }, graph, bots);
   const ranLine = useRanLine();
+  const { moment } = useMoments();
   const answerText = useAnswerText();
   /** The step chosen; undefined before a choice, when the one that failed opens by itself. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  const selected = chosen === undefined ? (failedStep(graph, detail)?.id ?? null) : chosen;
+  const failed = failedStep(graph, detail);
+  const selected = chosen === undefined ? (failed?.id ?? null) : chosen;
+  const connection = useServiceConnection(
+    environmentId,
+    failed === null ? undefined : ranStep(detail, failed).failed?.failure,
+    detail.run.pauses,
+  );
+  const ready = failed !== null && awaitsResume(detail, connection);
+  const [resumed, setResumed] = useState<Resumed | null>(null);
+  const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
+  const wasStopped = detail.run.status === "cancelled" || detail.run.status === "stopped";
+  const hasFailedAgain = detail.run.status === "paused" && detail.run.pauses !== resumed?.pauses;
+  /** What the server found is on screen: not the pause it was asked about any more. */
+  const isNow = movedOn !== null && detail.run.updatedAt !== movedOn.from;
   const { root } = canvasTree(graph);
   const item = source.item;
 
@@ -93,11 +111,17 @@ function RunCanvas(
           line: item === undefined ? null : gt`${{ item: item.name }}: ${{ title: item.title }}`,
           answers: [],
         }
-      : {
-          state: ranStep(detail, step).state,
-          line: ranLine(step, detail),
-          answers: answersOf(step),
-        };
+      : ready && step.id === failed.id
+        ? { state: "waiting", line: gt`ready to resume`, answers: [] }
+        : {
+            state: ranStep(detail, step).state,
+            line: ranLine(step, detail),
+            answers: answersOf(step),
+          };
+  const link = (place: Place) => {
+    const state = ranPath(graph, detail, place);
+    return ready && state === "failed" ? "waiting" : state;
+  };
   const select = (id: string) => {
     setChosen(id);
     if (showHistory) props.onHistory(false);
@@ -124,14 +148,19 @@ function RunCanvas(
           <T>The automation has changed since this run. These are its steps as they were then.</T>
         </p>
       )}
-      {detail.run.status === "cancelled" || detail.run.status === "stopped" ? (
+      {wasStopped ? (
         <p role="status" className="border-b px-6 py-2 text-sm">
           <T>This run was stopped before the end. What came next was not done.</T>
         </p>
-      ) : detail.run.status === "paused" && failedStep(graph, detail) === null ? (
+      ) : detail.run.status === "paused" && failed === null ? (
         <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 border-b px-6 py-2 text-sm">
           <p>
-            <T>This run has stopped before the end.</T>
+            {[
+              gt`This run has stopped before the end.`,
+              ...(detail.run.resumesAt === null
+                ? []
+                : [gt`It tries again by itself ${{ when: moment(detail.run.resumesAt) }}.`]),
+            ].join(" ")}
           </p>
           <WorkflowsLink environmentId={environmentId} runId={detail.run.runId} />
         </div>
@@ -144,7 +173,7 @@ function RunCanvas(
             problems={NO_PROBLEMS}
             readOnly
             afterName={() => ""}
-            ran={{ card, link: (place) => ranPath(graph, detail, place) }}
+            ran={{ card, link }}
             choices={[]}
             bots={bots}
             runOf={(id) => botStepRun(detail, id, environmentId)}
@@ -154,8 +183,42 @@ function RunCanvas(
             onAdd={() => {}}
           />
         </CanvasView>
+        {movedOn !== null && isNow ? (
+          movedOn.asked === "stop" && detail.run.endedAt === null ? (
+            <StopAgain
+              key={movedOn.from}
+              environmentId={environmentId}
+              run={detail.run}
+              failure={failed === null ? undefined : ranStep(detail, failed).failed?.failure}
+              onOver={(outcome) => {
+                props.onRefresh();
+                const from = detail.run.updatedAt;
+                setMovedOn(
+                  outcome === "kept"
+                    ? null
+                    : { asked: OVER[outcome], from: outcome === "failed" ? "" : from },
+                );
+              }}
+            />
+          ) : movedOn.asked === "stopped" && (detail.run.endedAt === null || wasStopped) ? null : (
+            <Note key={movedOn.asked} onOver={() => setMovedOn(null)}>
+              {movedOn.asked === "failed"
+                ? gt`The run could not be stopped. Try again.`
+                : movedOn.asked === "resume"
+                  ? gt`The run had already moved on, so it was not resumed from here. This is where it is now.`
+                  : gt`The run had already ended: there was nothing left to stop.`}
+            </Note>
+          )
+        ) : resumed === null || wasStopped || hasFailedAgain ? null : (
+          <Note key={resumed.at} done onOver={() => setResumed(null)}>
+            {resumed.before === 0
+              ? gt`Resumed at “${{ step: resumed.step }}”.`
+              : gt`Resumed at “${{ step: resumed.step }}”. The steps before it were not done again.`}
+          </Note>
+        )}
         {!shown || open === undefined ? null : (
           <AutomationRunStep
+            key={`${selected}@${detail.run.pauses}`}
             environmentId={environmentId}
             graph={graph}
             detail={detail}
@@ -164,6 +227,23 @@ function RunCanvas(
             bots={bots}
             step={open}
             text={open === null ? text.trigger(graph.trigger) : text.step(open)}
+            connection={connection}
+            onResumed={() => {
+              if (open === null) return;
+              setResumed({
+                at: Date.now(),
+                step: text.step(open).name,
+                before: doneSteps(graph, detail).length,
+                pauses: detail.run.pauses,
+              });
+              // The panel closes, and opens by itself if the run fails again.
+              setChosen(undefined);
+            }}
+            onMovedOn={(asked) => {
+              setResumed(null);
+              setMovedOn({ asked, from: detail.run.updatedAt });
+              props.onRefresh();
+            }}
             onClose={() => setChosen(null)}
           />
         )}
@@ -177,6 +257,51 @@ function RunCanvas(
         ) : null}
       </div>
     </>
+  );
+}
+
+interface Resumed {
+  readonly at: number;
+  readonly step: string;
+  /** How many steps the run had finished before it. */
+  readonly before: number;
+  /** How often the run had paused by then. */
+  readonly pauses: number;
+}
+
+/** A click that came after the run had left the pause it was about. */
+interface MovedOn {
+  readonly asked: "resume" | "stop" | "stopped" | "failed";
+  /** The `updatedAt` it was asked about. */
+  readonly from: string;
+}
+
+/** What to look at next, by what came of stopping the run as it went on. */
+const OVER = { done: "stopped", movedOn: "stop", failed: "failed" } as const;
+
+const NOTE_SHOWN_MS = 6_000;
+
+function Note(props: {
+  readonly done?: boolean;
+  readonly children: ReactNode;
+  readonly onOver: () => void;
+}) {
+  const over = useEffectEvent(props.onOver);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a timer puts the note away
+  useEffect(() => {
+    const timer = setTimeout(over, NOTE_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p
+      role="status"
+      className="absolute inset-x-4 bottom-6 z-10 mx-auto flex w-fit items-center gap-2.5 rounded-lg border bg-popover px-4 py-2.5 text-sm text-popover-foreground shadow-lg"
+    >
+      {props.done === true ? (
+        <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
+      ) : null}
+      <span>{props.children}</span>
+    </p>
   );
 }
 
@@ -195,18 +320,26 @@ export function AutomationRunPage(props: RunPageProps) {
   const steps = useEnvironmentQuery(
     serverEnvironment.workflowRun({ environmentId, input: { runId } }),
   );
-  const unread = source.error !== null ? source : steps;
+  const unread = [source, steps].filter((query) => query.error !== null);
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const name = listed.data?.automations.find((each) => each.id === automationId)?.name;
 
   const body = ((): ReactNode => {
     if (source.data !== null && detail !== null) {
-      return <RunCanvas key={runId} {...props} source={source.data} detail={detail} />;
+      return (
+        <RunCanvas
+          key={runId}
+          {...props}
+          source={source.data}
+          detail={detail}
+          onRefresh={steps.refresh}
+        />
+      );
     }
     return (
       <div className="relative flex min-h-0 flex-1">
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          {unread.error === null ? (
+          {unread.length === 0 ? (
             <Spinner size="lg" tone="muted" />
           ) : (
             <>
@@ -216,7 +349,11 @@ export function AutomationRunPage(props: RunPageProps) {
                   : gt`This run could not be read.`}
               </p>
               {isGone(source.failure) ? null : (
-                <Button size="sm" variant="outline" onClick={unread.refresh}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => unread.forEach((query) => query.refresh())}
+                >
                   <T>Try again</T>
                 </Button>
               )}

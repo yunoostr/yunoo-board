@@ -1279,6 +1279,7 @@ describe("new issues and pull requests", () => {
           )
         `;
         yield* inbox.attempt("run-2", "file");
+        yield* inbox.sent("run-2", "file");
         for (const minute of ["01", "02", "03"]) {
           yield* at(`2026-12-23T09:${minute}:00.000Z`);
           yield* runs.sweep;
@@ -1382,6 +1383,7 @@ describe("new issues and pull requests", () => {
             },
           });
           yield* inbox.attempt("run-2", "file");
+          yield* inbox.sent("run-2", "file");
           // Hours later, someone files an issue of that title: it is new.
           yield* at("2026-12-23T12:00:00.000Z");
           tracker.issues.push(
