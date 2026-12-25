@@ -9591,6 +9591,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Den startade för ofta och pausades. ",
+    ["count"],
+    " starter väntar, det är det högsta antalet. Resten läses när det finns plats."
+  ],
   "2f826dc9c0e3b153": "Den är på, men den senaste körningen stannade: ett steg misslyckades.",
   "be44a94543902b37": [
     "Den är på, men den senaste körningen stannade: steget ”",

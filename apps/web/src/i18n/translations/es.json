@@ -9639,6 +9639,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Se inició demasiadas veces y se pausó. ",
+    ["count"],
+    " inicios están en espera, es el máximo. El resto se leerá cuando haya sitio."
+  ],
   "2f826dc9c0e3b153": "Está activa, pero su última ejecución se detuvo: falló un paso.",
   "be44a94543902b37": [
     "Está activa, pero su última ejecución se detuvo: falló el paso «",

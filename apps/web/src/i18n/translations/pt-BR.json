@@ -9687,6 +9687,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Ela iniciou vezes demais e foi pausada. ",
+    ["count"],
+    " inícios estão em espera, é o máximo. O restante será lido quando houver espaço."
+  ],
   "2f826dc9c0e3b153": "Está ativa, mas a última execução parou: uma etapa falhou.",
   "be44a94543902b37": ["Está ativa, mas a última execução parou: a etapa “", ["step"], "” falhou."],
   "eef12c5005ac98a2": "Uma etapa desta automação vem de uma versão mais recente do Yunoo. Atualize o Yunoo para alterá-la.",

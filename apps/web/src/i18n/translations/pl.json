@@ -10594,6 +10594,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Uruchamiała się zbyt często i została wstrzymana. Oczekujące uruchomienia: ",
+    ["count"],
+    ", to maksimum. Reszta zostanie odczytana, gdy będzie miejsce."
+  ],
   "2f826dc9c0e3b153": "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok się nie powiódł.",
   "be44a94543902b37": [
     "Jest włączona, ale ostatnie uruchomienie zatrzymało się: krok „",

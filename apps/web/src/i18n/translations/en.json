@@ -9514,6 +9514,11 @@
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
+  "c5860f9e30b63668": [
+    "It started too often and was paused. ",
+    ["count"],
+    " starts are waiting, which is the most it keeps. The rest will be read once there is room."
+  ],
   "66cc21e4ea85edcf": [
     [
       "count",

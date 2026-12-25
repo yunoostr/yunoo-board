@@ -269,9 +269,16 @@ export class AutomationInbox extends Context.Service<
     readonly marker: (
       automationId: AutomationId,
     ) => Effect.Effect<WatchMarker | undefined, AutomationStorageError>;
+    /**
+     * Moves the marker on from `read`, the one the read began with, none for a first read. Nothing
+     * once a person paused it, or the marker is another by now: that one stays. Nor once another
+     * `version` is published, which looks again, unless a first read has its project all the same.
+     */
     readonly setMarker: (
       automationId: AutomationId,
       marker: WatchMarker,
+      version: number,
+      read: WatchMarker | undefined,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Notes what a step is about to write, once: a step tried again keeps the first. */
     readonly intend: (input: {
@@ -927,14 +934,39 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.flatMap(decodeMarkers), Effect.mapError(failed("read")));
       return rows[0];
     }),
-    setMarker: Effect.fn("AutomationInbox.setMarker")(function* (automationId, marker) {
-      yield* sql`
-        INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json)
-        VALUES (${automationId}, ${marker.at}, ${encodeIds(marker.ids)})
-        ON CONFLICT (automation_id) DO UPDATE SET
-          marker_at = excluded.marker_at, marker_ids_json = excluded.marker_ids_json
-      `.pipe(Effect.mapError(failed("write")));
-    }),
+    setMarker: Effect.fn("AutomationInbox.setMarker")(
+      function* (automationId, marker, version, read) {
+        if (read !== undefined) {
+          return yield* sql`
+            UPDATE automation_watches
+            SET marker_at = ${marker.at}, marker_ids_json = ${encodeIds(marker.ids)}
+            WHERE automation_id = ${automationId}
+              AND marker_at = ${read.at} AND marker_ids_json = ${encodeIds(read.ids)}
+              AND EXISTS (
+                SELECT 1 FROM automations
+                WHERE automation_id = ${automationId} AND published_version = ${version}
+                  AND (enabled = 1 OR paused_by = 'starts')
+              )
+          `;
+        }
+        yield* sql`
+          INSERT INTO automation_watches (automation_id, marker_at, marker_ids_json)
+          SELECT a.automation_id, ${marker.at}, ${encodeIds(marker.ids)} FROM automations a
+          JOIN automation_versions now
+            ON now.automation_id = a.automation_id AND now.version = a.published_version
+          JOIN automation_versions seen
+            ON seen.automation_id = a.automation_id AND seen.version = ${version}
+          WHERE a.automation_id = ${automationId} AND (a.enabled = 1 OR a.paused_by = 'starts')
+            AND json_extract(now.graph_json, '$.trigger.type')
+              IS json_extract(seen.graph_json, '$.trigger.type')
+            AND json_extract(now.graph_json, '$.trigger.project')
+              IS json_extract(seen.graph_json, '$.trigger.project')
+          ON CONFLICT (automation_id) DO NOTHING
+        `;
+      },
+      Effect.asVoid,
+      Effect.mapError(failed("write")),
+    ),
     intend: Effect.fn("AutomationInbox.intend")(function* (input) {
       yield* sql`
         INSERT INTO automation_intents (

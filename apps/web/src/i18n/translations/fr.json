@@ -9701,6 +9701,11 @@
       }
     ]
   ],
+  "c5860f9e30b63668": [
+    "Elle est partie trop souvent et s'est mise en pause. ",
+    ["count"],
+    " départs attendent, c'est le maximum. La suite sera lue quand il y aura de la place."
+  ],
   "2f826dc9c0e3b153": "Elle est active, mais sa dernière exécution s'est arrêtée : une étape a échoué.",
   "be44a94543902b37": [
     "Elle est active, mais sa dernière exécution s'est arrêtée : l'étape « ",
