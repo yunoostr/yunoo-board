@@ -237,13 +237,6 @@ it.effect(
             (item) => item.kind === "approval",
           );
           assert.isDefined(approval);
-          // Up again, the engine takes the run back before its question is open to an answer.
-          yield* workflows.get(runId).pipe(
-            Effect.repeat({
-              until: (run) => run.questions.some((question) => question.name === "ok"),
-              schedule: Schedule.spaced("100 millis"),
-            }),
-          );
           yield* runs.answer(
             { id: approval!.id, approve: true },
             { label: "test", sessionId: "s" },

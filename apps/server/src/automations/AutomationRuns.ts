@@ -439,6 +439,8 @@ const isRunInputValue = Schema.is(AutomationRunInput);
 const isCall = Schema.is(AutomationCall);
 const decodeCall = Schema.decodeEffect(Schema.fromJsonString(AutomationCall));
 
+const isNotRegisteredError = Schema.is(Workflows.WorkflowNotRegisteredError);
+
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
@@ -1416,7 +1418,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     `.pipe(Effect.mapError(storageFailed));
   });
 
-  /** Tries again the starts that failed; one still failing after an hour is given up, and said. */
+  /** The automations already told that no version of theirs could start for an hour. */
+  const toldStuck = new Set<AutomationId>();
+  const isNotRegistered = (cause: Cause.Cause<unknown> | undefined) => {
+    const error = cause && Option.getOrUndefined(Cause.findErrorOption(cause));
+    return isNotRegisteredError(error);
+  };
+
+  /**
+   * Tries again the starts that failed; one still failing after an hour is given up, and said. Not
+   * while no engine has its version: it is said once, and it starts when one does.
+   */
   const retryStarts = Effect.fn("AutomationRuns.retryStarts")(function* (
     version: Automations.RunnableVersion,
   ) {
@@ -1465,7 +1477,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         ),
       );
       const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
+      if (started) toldStuck.delete(version.id);
       if (!started && failingFor < RETRIES_FOR_MS) continue;
+      if (!started && isNotRegistered(lastCause)) {
+        if (toldStuck.has(version.id)) continue;
+        toldStuck.add(version.id);
+        yield* noted(
+          version.id,
+          "missed",
+          `It could not start on ${retry.url} for an hour: the automation cannot run for now. It starts once it can.`,
+          { code: "gaveUp", ...itemIn(trigger) },
+        );
+        continue;
+      }
       yield* forget(retry.key);
       if (!started) {
         yield* noted(
@@ -2096,6 +2120,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
   });
 
+  const notAnswered = new AutomationRunError({
+    problem: "The answer was not taken: automations are starting again. Answer in a moment.",
+  });
+
+  const cannotGoOn = new AutomationRunError({
+    problem:
+      "The answer was not taken: this automation cannot run for now. Answer again once it can.",
+  });
+
   const runNowLocked = Effect.fnUntraced(function* (
     input: AutomationRunNowInput,
     by: string,
@@ -2323,20 +2356,42 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }),
     answer: Effect.fn("AutomationRuns.answer")(function* (input, by) {
       yield* requireOn;
-      const item = yield* inbox.item(input.id);
-      if (item === undefined || item.kind !== "approval" || item.outcome !== null) {
-        return yield* new AutomationAnswerClosedError({ id: input.id });
-      }
-      // The engine drops an answer to a question that is not open, as one is for a moment
-      // while a restarted server takes its run back: said, so the owner can answer again.
-      const open = yield* workflows.get(item.runId).pipe(
-        Effect.map((run) => run.questions.some((question) => question.name === item.step)),
-        Effect.orElseSucceed(() => false),
+      const asked = Effect.gen(function* () {
+        const item = yield* inbox.item(input.id);
+        if (item === undefined || item.kind !== "approval" || item.outcome !== null) return null;
+        const { run, questions } = yield* workflows.get(item.runId);
+        if (run.endedAt !== null) return null;
+        const open = !run.retired && questions.some((question) => question.name === item.step);
+        return { ...item, open, retired: run.retired };
+      }).pipe(
+        Effect.catchTags({
+          WorkflowRunNotFoundError: () => Effect.succeed(null),
+          WorkflowInputError: () => Effect.fail(notAnswered),
+        }),
       );
-      if (!open) return yield* new AutomationAnswerClosedError({ id: input.id });
+      // The engine drops an answer to a question that is not open, as one is for a moment
+      // while a restarted server takes its run back: it is waited for, and said if it is long.
+      const item = yield* asked.pipe(
+        Effect.repeat({
+          until: (seen) => seen === null || seen.open,
+          times: 20,
+          schedule: Schedule.spaced("250 millis"),
+        }),
+      );
+      if (item === null) return yield* new AutomationAnswerClosedError({ id: input.id });
+      if (item.retired) return yield* cannotGoOn;
+      if (!item.open) return yield* notAnswered;
       yield* workflows
         .answer(item.runId, item.step, { choice: input.approve ? "approve" : "refuse" }, by)
-        .pipe(Effect.mapError(() => new AutomationAnswerClosedError({ id: input.id })));
+        .pipe(
+          Effect.catch(() =>
+            Effect.flatMap(asked, (still) =>
+              Effect.fail(
+                still === null ? new AutomationAnswerClosedError({ id: input.id }) : notAnswered,
+              ),
+            ),
+          ),
+        );
     }),
 
     inbox: Stream.unwrap(Effect.as(requireOn, inbox.list)),
