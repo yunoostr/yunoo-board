@@ -28,7 +28,7 @@ export function useServiceName(failure: WorkflowStepFailure | undefined) {
 }
 
 /** What came of asking the server about a run: done, refused, or too late for that pause. */
-type Outcome = "done" | "failed" | "movedOn";
+export type Outcome = "done" | "failed" | "movedOn";
 const outcomeOf = (
   result: { readonly _tag: "Success" } | Parameters<typeof squashAtomCommandFailure>[0],
 ): Outcome =>
@@ -45,6 +45,10 @@ export function RunActions(props: {
   readonly failure: WorkflowStepFailure | undefined;
   readonly note: WorkflowPauseNote | null;
   readonly connection: ServiceConnection;
+  /** Resumes with what the person corrected; `kept` when it was not taken. Null for a plain resume. */
+  readonly fix: (() => Promise<Outcome | "kept">) | null;
+  /** What the step is about is being changed: it is not known yet. */
+  readonly isChoosing: boolean;
   /** What stopping the run here loses, as a sentence; null when nothing is. */
   readonly lost: string | null;
   readonly onResumed: () => void;
@@ -65,16 +69,19 @@ export function RunActions(props: {
   const resumeHere = async (isStepDone: boolean) => {
     setBusy(true);
     setProblem(null);
-    const outcome = outcomeOf(
-      await resume({
-        environmentId,
-        input: workflowResumeInput(run, props.note, isStepDone),
-      }),
-    );
+    const outcome =
+      props.fix !== null && !isStepDone
+        ? await props.fix()
+        : outcomeOf(
+            await resume({
+              environmentId,
+              input: workflowResumeInput(run, props.note, isStepDone),
+            }),
+          );
     setBusy(false);
     if (outcome === "done") props.onResumed();
     else if (outcome === "movedOn") props.onMovedOn("resume");
-    else setProblem("resume");
+    else if (outcome === "failed") setProblem("resume");
   };
   const stopHere = async () => {
     // Busy while the question is up, so a second click asks nothing more.
@@ -97,7 +104,7 @@ export function RunActions(props: {
   // While its account is known to be lost, trying the step again would only fail again.
   const resumes = !lostAccount || connection === "unknown";
   const choices = props.note?.choices ?? null;
-  const cannotResume = busy || !mayResume || run.retired;
+  const cannotResume = busy || props.isChoosing || !mayResume || run.retired;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">

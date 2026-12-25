@@ -8,6 +8,7 @@ import {
   type AutomationId,
   AutomationRunInput,
   type AutomationStep,
+  type AutomationStepValues,
   type AutomationStorageError,
   type AutomationValue,
   type AutomationWhileRunning,
@@ -75,7 +76,14 @@ import {
   writesNothing,
 } from "./automationValues.ts";
 import { DATA_NOTE, RESULT_NOTE, escaped } from "./botBriefText.ts";
-import { explained, type StepError, stepFailure, unsureWrite, wasRefused } from "./stepFailures.ts";
+import {
+  explained,
+  isFixable,
+  type StepError,
+  stepFailure,
+  unsureWrite,
+  wasRefused,
+} from "./stepFailures.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
   duration.unit === "days"
@@ -190,6 +198,11 @@ interface Writing {
   readonly automationId: AutomationId;
   readonly runId: string;
   readonly inbox: AutomationInbox["Service"];
+  /**
+   * What the step's own writes are noted under: its id, and another for each time a person corrects
+   * it, as what it wrote before says nothing of what it writes now.
+   */
+  readonly key: string;
   /** The approval steps of the graph: only their results say which commit may merge. */
   readonly approvals: ReadonlySet<string>;
 }
@@ -420,11 +433,10 @@ const accountOn = (issue: Issue | undefined) =>
  */
 const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
   writing: Writing,
-  step: string,
   look: (intent: Intent, writer: string | null) => Effect.Effect<Seen, E, WorkflowForge>,
   write: (intent: Intent) => Effect.Effect<string | null, E, WorkflowForge>,
 ) {
-  const { inbox, runId } = writing;
+  const { inbox, key: step, runId } = writing;
   const { intent, tries, claimed, sending } = yield* inbox.attempt(runId, step);
   if (claimed !== null) return { item: claimed };
   if (sending.look === "done") return { item: null, isSaidDone: true as const };
@@ -495,7 +507,6 @@ const writeOnce = Effect.fnUntraced(function* <E extends StepError>(
  */
 const changeOnce = Effect.fnUntraced(function* <E extends StepError, A, R>(
   writing: Writing,
-  step: string,
   target: string,
   isMade: Effect.Effect<boolean | null, E, R>,
   change: (
@@ -505,7 +516,7 @@ const changeOnce = Effect.fnUntraced(function* <E extends StepError, A, R>(
     isFound: boolean,
   ) => Effect.Effect<A, E | AutomationStorageError, R>,
 ) {
-  const { automationId, inbox, runId } = writing;
+  const { automationId, inbox, key: step, runId } = writing;
   yield* inbox.intend({
     runId,
     step,
@@ -581,7 +592,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       return jsonOfDetail(yield* forge.issues.read(address));
     case "comment": {
       const { look, addresses } = lookAmong(issueComments(address));
-      const posted = yield* writeOnce(writing, each.id, look, (intent) =>
+      const posted = yield* writeOnce(writing, look, (intent) =>
         Effect.as(forge.issues.comment(address, intent.body), null),
       );
       return commentedAt(posted, addresses);
@@ -594,7 +605,6 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       );
       yield* changeOnce(
         writing,
-        each.id,
         address.url,
         isMade,
         Effect.fnUntraced(function* (send, isFound) {
@@ -633,7 +643,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         priority === "low"
       ) {
         // No service gives an issue's priority back.
-        yield* changeOnce(writing, each.id, address.url, Effect.succeed(null), (send) =>
+        yield* changeOnce(writing, address.url, Effect.succeed(null), (send) =>
           send(forge.issues.update(address, { priority })),
         );
       }
@@ -650,7 +660,6 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       );
       yield* changeOnce(
         writing,
-        each.id,
         address.url,
         isMade,
         Effect.fnUntraced(function* (send, isFound) {
@@ -679,7 +688,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
           assignee,
         ),
       );
-      yield* changeOnce(writing, each.id, address.url, isMade, (send, isFound) =>
+      yield* changeOnce(writing, address.url, isMade, (send, isFound) =>
         ownChange(writing, address.url, "assignee", [assigneeKey(assignee)], {
           isFound,
           write: send(forge.issues.update(address, { assignees: [assignee] })),
@@ -741,7 +750,7 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
         });
       });
       // What a run creates is claimed by its step, and starts no automation.
-      const { item: url } = yield* writeOnce(writing, each.id, look, (intent) =>
+      const { item: url } = yield* writeOnce(writing, look, (intent) =>
         Effect.map(
           forge.issues.create({
             project,
@@ -768,7 +777,7 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
       return jsonOfDetail(yield* forge.pullRequests.read(address));
     case "comment": {
       const { look, addresses } = lookAmong(pullRequestComments(address));
-      const posted = yield* writeOnce(writing, each.id, look, (intent) =>
+      const posted = yield* writeOnce(writing, look, (intent) =>
         Effect.as(forge.pullRequests.comment(address, intent.body), null),
       );
       return commentedAt(posted, addresses);
@@ -781,7 +790,7 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
           labels,
         ),
       );
-      yield* changeOnce(writing, each.id, address.url, isMade, (send) =>
+      yield* changeOnce(writing, address.url, isMade, (send) =>
         send(forge.pullRequests.label(address, labels)),
       );
       return { labels: [...labels] };
@@ -803,7 +812,6 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
       );
       yield* changeOnce(
         writing,
-        each.id,
         address.url,
         isMade,
         Effect.fnUntraced(function* (send) {
@@ -833,6 +841,56 @@ const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, wr
         code: "unsupported",
       });
   }
+});
+
+const asText = (text: string): AutomationValue => [{ text }];
+
+/** What a step is to write, its infos filled in, as a person may correct it. */
+const valuesOf = (
+  each: IssueStep | PullRequestStep,
+  results: ReadonlyMap<string, Schema.Json>,
+): AutomationStepValues => {
+  const item = { item: addressOf(each, results).url };
+  switch (each.action) {
+    case "comment":
+      return { ...item, body: resolve(each.body, results) };
+    case "create":
+      return each.type === "issue"
+        ? { issueTitle: resolve(each.issueTitle, results), body: resolve(each.body, results) }
+        : {};
+    case "setState":
+      return each.type === "issue" ? { ...item, state: each.state ?? "" } : {};
+    case "setPriority":
+      return each.type === "issue" ? { ...item, priority: each.priority ?? "" } : {};
+    case "replaceLabels":
+    case "label":
+      return { ...item, labels: each.labels ?? [] };
+    case "replaceAssignees":
+      return each.type === "issue"
+        ? { ...item, assignee: resolve(each.assignee, results).trim() }
+        : {};
+    default:
+      return item;
+  }
+};
+
+/** A step with what a person corrected of it in place of its own settings. */
+export const withFix = <Step extends IssueStep | PullRequestStep>(
+  each: Step,
+  { item, body, issueTitle, state, priority, labels, assignee }: AutomationStepValues,
+): Step => ({
+  ...each,
+  ...(item === undefined ? {} : { [each.type]: asText(item) }),
+  ...(body === undefined ? {} : { body: asText(body) }),
+  ...(labels === undefined ? {} : { labels }),
+  ...(each.type === "issue"
+    ? {
+        ...(issueTitle === undefined ? {} : { issueTitle: asText(issueTitle) }),
+        ...(state === undefined ? {} : { state }),
+        ...(priority === undefined ? {} : { priority }),
+        ...(assignee === undefined ? {} : { assignee: asText(assignee) }),
+      }
+    : {}),
 });
 
 /** The text a step was going to write, for the owner to have when it could not. */
@@ -902,6 +960,40 @@ export const automationDefinition = (input: {
     if (bot?.type !== "bot" || bot.bot === undefined) return {};
     return { bot: botOf(bot) };
   };
+
+  const noteIntent = Effect.fnUntraced(function* (
+    each: IssueStep | PullRequestStep,
+    results: ReadonlyMap<string, Schema.Json>,
+    runId: string,
+    key: string,
+  ) {
+    const about = yield* intentOf(each, results);
+    if (about === null) return;
+    yield* inbox.intend({ runId, step: key, automationId: input.id, ...about });
+  });
+
+  /**
+   * Runs the code of a step as a person corrected it in this run, read each time it is tried. When
+   * it stops on what it was to write, that is kept whole for them to correct.
+   */
+  const asCorrected = Effect.fnUntraced(function* <A, R>(
+    each: IssueStep | PullRequestStep,
+    results: ReadonlyMap<string, Schema.Json>,
+    runId: string,
+    code: (now: IssueStep | PullRequestStep, key: string) => Effect.Effect<A, StepError, R>,
+  ) {
+    const fix = yield* explained(each)(inbox.fixOf(runId, each.id));
+    const now = fix === null ? each : withFix(each, fix.values);
+    const key = fix === null ? each.id : `${each.id}/fix${fix.count}`;
+    return yield* code(now, key).pipe(
+      Effect.tapError((error) =>
+        isFixable(error, now)
+          ? inbox.noteValues(input.id, runId, each.id, valuesOf(now, results))
+          : Effect.void,
+      ),
+      explained(now, () => writtenBy(now, results)),
+    );
+  });
 
   const run = (
     each: AutomationStep,
@@ -1062,24 +1154,27 @@ export const automationDefinition = (input: {
           yield* step(
             `${each.id}/intent`,
             { returns: Schema.Null },
-            Effect.gen(function* () {
-              const about = yield* intentOf(each, results);
-              if (about !== null) {
-                yield* inbox.intend({ runId, step: each.id, automationId: input.id, ...about });
-              }
-              return null;
-            }).pipe(explain),
+            asCorrected(each, results, runId, (now, key) =>
+              Effect.as(noteIntent(now, results, runId, key), null),
+            ),
           );
-          const writing = { results, automationId: input.id, runId, inbox, approvals };
           const result = yield* step(
             each.id,
             { returns: Schema.Json },
-            explain(
-              Effect.suspend(() =>
-                each.type === "issue"
-                  ? issueAction(each, writing)
-                  : pullRequestAction(each, writing),
-              ),
+            asCorrected(
+              each,
+              results,
+              runId,
+              Effect.fnUntraced(function* (now, key) {
+                // Corrected since its intent was noted, it has none of its own yet.
+                if (key !== each.id && !(yield* inbox.isIntended(runId, key))) {
+                  yield* noteIntent(now, results, runId, key);
+                }
+                const writing = { results, automationId: input.id, runId, key, inbox, approvals };
+                return yield* now.type === "issue"
+                  ? issueAction(now, writing)
+                  : pullRequestAction(now, writing);
+              }),
             ),
           );
           return { result };

@@ -840,11 +840,15 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     placesTaken(given),
   );
 
+  interface ResumeWith {
+    readonly answer?: DoubtAnswer | null;
+    readonly along?: Effect.Effect<void> | undefined;
+  }
   /** With `pause`, the sweep's own resume, which only resumes that pause and not a later one. */
   const resumeRun = Effect.fn("WorkflowEngine.resumeRun")(function* (
     runId: string,
     pause?: WorkflowStore.RunRow,
-    answer: DoubtAnswer | null = null,
+    { answer = null, along }: ResumeWith = {},
   ) {
     const row = yield* requireRun(runId);
     const engine = byTag.get(row.engine_tag);
@@ -863,6 +867,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           pause === undefined
             ? undefined
             : { pauses: Number(pause.pauses), updatedAt: pause.updated_at },
+          along,
         );
         if (!unpaused && pause !== undefined) return false;
         unpausedHere = unpaused;
@@ -908,7 +913,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     function* (runId, at) {
       const row = yield* requireRun(runId);
       const isStepDone = at?.isStepDone === true;
-      if (at?.pausedAt === undefined ? isStepDone : !isAtPause(row, at)) return false;
+      const isAnswer = isStepDone || at?.along !== undefined;
+      if (at?.pausedAt === undefined ? isAnswer : !isAtPause(row, at)) return false;
       // Taken now, it would wait unseen for its version: the run stays paused, and it is said.
       if (row.ended_at === null && definitionByTag.get(row.engine_tag)?.parked) {
         return yield* new WorkflowNotRegisteredError({
@@ -925,7 +931,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       }
       // Only a pause that asks takes an answer: one given to an earlier pause is not turned over.
       const answer = isStepDone ? "done" : isInDoubt ? "allowed" : null;
-      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, answer);
+      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, {
+        answer,
+        along: at?.along,
+      });
     },
   );
 

@@ -137,8 +137,9 @@ it.effect("a run still waits while one of the things it started side by side is 
       // The sweep's resume is for the pause it read, not for one that came after it.
       assert.isTrue(yield* store.runUnpaused("r1"));
       yield* store.runPaused("r1", "gave up again");
+      const beside = Effect.die("written beside a resume that was not made");
       assert.isFalse(
-        yield* store.runUnpaused("r1", { pauses: 1, updatedAt: paused?.updated_at ?? "" }),
+        yield* store.runUnpaused("r1", { pauses: 1, updatedAt: paused?.updated_at ?? "" }, beside),
       );
       assert.equal((yield* store.run("r1"))?.status, "paused");
     }),

@@ -4743,6 +4743,7 @@
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
+  "51df8f73d691521f": "Para mudar o que esta etapa faz desta vez, abra esta execução pela automação, em um computador.",
   "a454b3d98932b588": "O serviço",
   "b6a0137747022a0b": [["service"], " recusou esta etapa, e nada foi gravado."],
   "ba2dc3c6bcd49164": [

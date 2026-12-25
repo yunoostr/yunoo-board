@@ -140,6 +140,7 @@ import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
+import * as AutomationFix from "./automations/AutomationFix.ts";
 import * as AutomationInbox from "./automations/AutomationInbox.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
@@ -760,7 +761,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderInstallation.layer,
   ReplayMarkers.layer,
   PushDevices.layer,
-  Layer.merge(AutomationHooks.layer, AutomationHistory.layer).pipe(
+  Layer.mergeAll(AutomationHooks.layer, AutomationHistory.layer, AutomationFix.layer).pipe(
     Layer.provideMerge(AutomationRuns.layer),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
     Layer.provide(layerWorkflowForge),

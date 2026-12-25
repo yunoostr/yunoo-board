@@ -178,6 +178,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.automationsEvents]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsHistory]: AuthOrchestrationReadScope,
   [WS_METHODS.automationsRun]: AuthOrchestrationReadScope,
+  // Only who may resume a run corrects its step, or reads what it was to write in full.
+  [WS_METHODS.automationsStepToFix]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsFixItem]: AuthOrchestrationOperateScope,
+  [WS_METHODS.automationsFixStep]: AuthOrchestrationOperateScope,
   // Whoever holds an automation's address can start it.
   [WS_METHODS.automationsHook]: AuthOrchestrationOperateScope,
   [WS_METHODS.automationsWaitForCall]: AuthOrchestrationOperateScope,

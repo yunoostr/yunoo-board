@@ -320,11 +320,13 @@ export class WorkflowStore extends Context.Service<
     readonly runPaused: (runId: string, detail: string, held?: boolean) => Effect.Effect<void>;
     /**
      * A paused run is running again. With `current`, only while that is still the pause: the
-     * sweep's deadline was worked out from it. False when the run was not changed.
+     * sweep's deadline was worked out from it. False when the run was not changed; else `along`
+     * is written with it.
      */
     readonly runUnpaused: (
       runId: string,
       current?: { readonly pauses: number; readonly updatedAt: string },
+      along?: Effect.Effect<void>,
     ) => Effect.Effect<boolean>;
     /**
      * The resume has reached the engine, so the run no longer waits for a person, and the places
@@ -1105,7 +1107,11 @@ export const make = Effect.gen(function* () {
         yield* tell(runId, `${runId}:${at}`, at, { type: "workflow.run_paused", reason });
       }
     }),
-    runUnpaused: Effect.fn("WorkflowStore.runUnpaused")(function* (runId, current) {
+    runUnpaused: Effect.fn("WorkflowStore.runUnpaused")(function* (
+      runId,
+      current,
+      along = Effect.void,
+    ) {
       const at = yield* now;
       const rows = yield* sql`
         UPDATE workflow_runs SET status = 'running', detail = NULL, updated_at = ${at}
@@ -1113,7 +1119,11 @@ export const make = Effect.gen(function* () {
           AND (${current === undefined ? 1 : 0} = 1
             OR (pauses = ${current?.pauses ?? 0} AND updated_at = ${current?.updatedAt ?? ""}))
         RETURNING run_id
-      `.pipe(Effect.orDie);
+      `.pipe(
+        Effect.tap((changed) => (changed.length === 0 ? Effect.void : along)),
+        sql.withTransaction,
+        Effect.orDie,
+      );
       yield* PubSub.publish(changes, runId);
       if (rows.length === 0) return false;
       yield* tell(runId, `${runId}:${at}`, at, { type: "workflow.run_resumed" });

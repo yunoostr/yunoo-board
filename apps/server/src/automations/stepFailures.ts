@@ -161,7 +161,7 @@ export const causeOf = (error: WorkflowForgeError): Cause => {
 
 export type StepError = WorkflowForgeError | AutomationStorageError | StepFailure;
 
-const failureOf = (error: StepError): Pick<StepFailure, "reason" | "failure"> =>
+export const failureOf = (error: StepError): Pick<StepFailure, "reason" | "failure"> =>
   error._tag === "StepFailure"
     ? error
     : {
@@ -218,6 +218,27 @@ export const unsureWrite = (
   });
 };
 
+const FIXABLE: ReadonlySet<string> = new Set<StepFailureCode>([
+  "refused",
+  "missingItem",
+  "missingState",
+]);
+
+/**
+ * Whether what a step writes is what stopped it, so a person may correct it for the run: never
+ * while an earlier try may have written, nor for a merge, which only an approval decides.
+ */
+export const isFixable = (error: StepError, step: AutomationStep) => {
+  const { failure } = failureOf(error);
+  return (
+    FIXABLE.has(failure.code) &&
+    failure.unsure !== true &&
+    (step.type === "issue" || (step.type === "pullRequest" && step.action !== "merge")) &&
+    // What a new issue is filed in is the project's, which stays.
+    (step.type !== "issue" || step.action !== "create" || failure.code === "refused")
+  );
+};
+
 /** `error` with what the step knows of itself: its project, and the text it was going to write. */
 const told = (error: StepError, step: AutomationStep, writes: string | undefined): StepFailure => {
   const known = failureOf(error);
@@ -231,6 +252,7 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
       ...(known.failure.checkable === true && step.type === "issue" && step.action === "setPriority"
         ? { repeats: true }
         : {}),
+      ...(isFixable(error, step) ? { fixable: true } : {}),
       ...(writes === undefined || writes.trim() === "" ? {} : { writes }),
     },
     // Trying again changes nothing until a person reconnects the account, installs the tool or

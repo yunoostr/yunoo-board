@@ -132,7 +132,7 @@ export function useFailureText() {
         case "newCommits":
           return gt`New commits came after the approval: nothing was merged.`;
         case "refused":
-          return workflowPauseNote(failure, m)?.text ?? "";
+          return workflowPauseNote(failure, m, { correctsHere: true })?.text ?? "";
         case "unverified":
           return gt`The step was tried again, and nothing more was written.`;
         case "unsupported":
@@ -148,12 +148,12 @@ export function useFailureText() {
 export const isSaidDone = (result: Schema.Json | undefined) =>
   typeof result === "object" && result !== null && "isSaidDone" in result;
 
+type Did = Pick<AutomationRunDid, "type" | "action" | "count" | "to" | "isSaidDone">;
+
 /** What steps of one kind did: "comment posted", "2 comments posted". Null for one that only reads or decides. */
 export function useDidText() {
   const gt = useGT();
-  return (
-    did: Pick<AutomationRunDid, "type" | "action" | "count" | "to" | "isSaidDone">,
-  ): string | null => {
+  const plain = (did: Did): string | null => {
     const { count, to } = did;
     switch (did.type) {
       case "notify":
@@ -223,8 +223,13 @@ export function useDidText() {
         return null;
     }
   };
+  return (did: Did & Pick<AutomationRunDid, "isFixed">): string | null => {
+    const result = plain(did);
+    return result === null || did.isFixed !== true
+      ? result
+      : gt`${{ result }} (after a correction)`;
+  };
 }
-
 /** How a line of the history looks: its mark, and whether it is faded. */
 export type LineTone = "done" | "failed" | "waiting" | "running" | "nothing";
 

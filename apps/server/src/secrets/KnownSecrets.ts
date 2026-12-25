@@ -3,6 +3,7 @@
 import {
   type AutomationEventAbout,
   AutomationGraph,
+  type AutomationStepValues,
   type AutomationTryItem,
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
@@ -60,6 +61,10 @@ export const maskedFailure = (mask: Mask, failure: WorkflowStepFailure): Workflo
   ...(failure.writes === undefined ? {} : { writes: mask.text(failure.writes) }),
   ...(failure.said === undefined ? {} : { said: mask.text(failure.said) }),
 });
+
+/** What a step writes, to be read: the address and the settings too. */
+export const maskedValues = (mask: Mask, values: AutomationStepValues): AutomationStepValues =>
+  mask.json(values);
 
 export const maskedItem = (mask: Mask, item: AutomationTryItem): AutomationTryItem =>
   mask.json(item);

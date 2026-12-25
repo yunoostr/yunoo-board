@@ -7,6 +7,7 @@ import {
   AutomationNotFoundError,
   AutomationRunError,
   type AutomationRunSource,
+  type AutomationStepToFix,
   type Bot,
   type EnvironmentId,
   type IssueTrackerConnectionList,
@@ -46,6 +47,12 @@ const server = vi.hoisted(() => ({
   onAsk: null as ((what: string) => void) | null,
   /** Refuses what is asked of it, or finds the run gone from the pause it is asked about. */
   refuse: false as boolean | "movedOn",
+  /** What the step the run is paused on was to write, and what is said of what is asked about it. */
+  toFix: null as AutomationStepToFix | null,
+  mayFix: true,
+  answers: {} as Record<string, object>,
+  /** Holds every answer until it is over. */
+  slow: null as Promise<void> | null,
 }));
 
 const setConnected = (connected: boolean) => {
@@ -84,6 +91,19 @@ vi.mock(import("~/state/server"), async (original) => {
   };
 });
 
+vi.mock(import("~/state/automations"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const { fixStep } = actual.automationEnvironment;
+  return {
+    ...actual,
+    automationEnvironment: {
+      ...actual.automationEnvironment,
+      fixStep: { ...fixStep, permissionAtom: () => Atom.make(() => server.mayFix) },
+    },
+  };
+});
+
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand:
     (command: { readonly label: string }) => async (call: { readonly input: object }) => {
@@ -95,7 +115,8 @@ vi.mock("~/state/use-atom-command", () => ({
         return AsyncResult.failure(Cause.fail(new WorkflowMovedOnError({})));
       }
       if (refuse) return AsyncResult.failure(Cause.fail(new Error("refused")));
-      return AsyncResult.success(undefined);
+      await server.slow;
+      return AsyncResult.success(server.answers[what]);
     },
 }));
 
@@ -151,6 +172,18 @@ vi.mock(import("~/state/query"), async (original) => {
         nowRan(ran("completed", approved));
       },
     });
+    if (label.includes("automations:step-to-fix")) return answer(server.toFix);
+    if (label.includes("automations:names")) {
+      return answer({ states: ["Triage", "Todo"], labels: null });
+    }
+    if (label.includes("issues:list")) {
+      return answer({
+        entries: [
+          { displayKey: "VEL-58", title: "Export CSV sans lignes", url: OTHER.url },
+          { displayKey: "VEL-59", title: "Panier", url: "https://linear.app/v/issue/VEL-59" },
+        ],
+      });
+    }
     if (label.includes("automations:run")) {
       if (server.deleted) return deleted();
       if (server.unread.has("source")) return unread("source");
@@ -208,6 +241,13 @@ vi.mock(import("~/state/query"), async (original) => {
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { AutomationRunPage } from "./AutomationRunPage";
 
+/** An issue of the project a corrected step can be about. */
+const OTHER = {
+  name: "VEL-58",
+  title: "Export CSV sans lignes",
+  url: "https://linear.app/v/issue/VEL-58",
+  service: "linear",
+};
 const NOW = new Date(2026, 11, 24, 16, 0);
 /** A time of a day of December, on this computer's clock. */
 const at = (day: number, hours: number, minutes = 0) =>
@@ -327,6 +367,10 @@ const seed = async () => {
   server.pages = { "": { entries: [], next: null } };
   server.connected = false;
   server.asked = [];
+  server.toFix = null;
+  server.mayFix = true;
+  server.slow = null;
+  server.answers = {};
   server.onAsk = null;
   server.refuse = false;
   vi.setSystemTime(NOW);
@@ -1198,4 +1242,186 @@ it.each([
   await expect.element(screen.getByText(/stopped before the end/)).not.toBeInTheDocument();
   const history = await openHistory(screen);
   await expect.element(history.getByRole("link").getByText(each.said)).toBeVisible();
+});
+
+const refusedOn = (updatedAt: string, pauses = 1) =>
+  ran(
+    "paused",
+    [
+      ...approved,
+      step("say", {
+        status: "failed",
+        failure: {
+          code: "refused",
+          service: "linear",
+          said: "Too long.",
+          writes: "Bonjour",
+          fixable: true,
+        },
+      }),
+    ],
+    { updatedAt, pauses },
+  );
+const TO_FIX: AutomationStepToFix = {
+  step: "say",
+  project: "p",
+  values: { item: item.url, body: "Bonjour" },
+  item: { ...item, service: "linear" },
+};
+
+it("corrects a refused step for this run, and sends only what was changed", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = { ...TO_FIX, isApproved: true };
+  server.answers = {
+    "fix-item": { item: OTHER },
+    "fix-step": { problems: [{ field: "body", code: "tooLong" }] },
+  };
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByRole("heading", { name: "Correct the step" })).toBeVisible();
+  await expect
+    .element(panel().getByText(/Resuming asks for the same thing/))
+    .not.toBeInTheDocument();
+  await expect.element(panel().getByText(/not what was approved/)).not.toBeInTheDocument();
+
+  await panel()
+    .getByRole("button", { name: /VEL-50: Export CSV vide/ })
+    .click();
+  await page.getByRole("button", { name: /VEL-58/ }).click();
+  // Its title is there before anything is sent, with what the person goes on typing.
+  await expect
+    .element(panel().getByRole("button", { name: /VEL-58: Export CSV sans lignes/ }))
+    .toBeVisible();
+  await panel().getByRole("textbox", { name: "Comment" }).fill("Bonjour encore");
+  await expect.element(panel().getByText(/not what was approved/)).toBeVisible();
+
+  await panel().getByRole("button", { name: "Resume at this step" }).click();
+  await expect.element(panel().getByText("It is too long.")).toBeVisible();
+  const sent = {
+    id: "a1",
+    runId: "run-1",
+    pausedAt: at(23, 17, 18),
+    step: "say",
+    values: { item: OTHER.url, body: "Bonjour encore" },
+  };
+  expect(server.asked.at(-1)).toEqual({ what: "fix-step", input: sent });
+
+  // Tried again by itself meanwhile: what was typed is still there, for the pause shown now.
+  nowRan(ran("running", approved, { updatedAt: at(23, 17, 19), pauses: 1 }));
+  nowRan(refusedOn(at(23, 17, 20), 2));
+  await expect
+    .element(panel().getByRole("textbox", { name: "Comment" }))
+    .toHaveValue("Bonjour encore");
+  server.answers = { "fix-step": { problems: [] } };
+  await panel().getByRole("button", { name: "Resume at this step" }).click();
+  await expect.element(page.getByText(/^Resumed at “Poser les questions”/)).toBeVisible();
+  expect(server.asked.at(-1)?.input).toEqual({ ...sent, pausedAt: at(23, 17, 20) });
+});
+
+it("says at once that an issue is closed or cannot be used, and keeps the one before", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = TO_FIX;
+  server.answers = { "fix-item": { item: null, problem: "otherProject" } };
+  await using _screen = await render(<RoutedRun />);
+  const choose = async (address: string) => {
+    await panel()
+      .getByRole("button", { name: /VEL-50: / })
+      .click();
+    await page.getByRole("textbox", { name: "Search, or paste an address" }).fill(address);
+    await userEvent.keyboard("{Enter}");
+  };
+  await choose("https://linear.app/v/issue/OTH-1");
+  await expect.element(panel().getByText(/This issue is in another project/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: /VEL-50: / })).toBeVisible();
+  server.answers = { "fix-item": { item: { ...OTHER, isClosed: true } } };
+  await choose(OTHER.url);
+  await expect.element(panel().getByText(/This issue is closed/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: /VEL-58: / })).toBeVisible();
+});
+
+it("does not resume on the issue before while another is looked up", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = TO_FIX;
+  server.answers = { "fix-item": { item: OTHER }, "fix-step": { problems: [] } };
+  await using _screen = await render(<RoutedRun />);
+  const resume = panel().getByRole("button", { name: "Resume at this step" });
+  const list = page.getByRole("textbox", { name: "Search, or paste an address" });
+  await panel()
+    .getByRole("button", { name: /VEL-50: / })
+    .click();
+  await expect.element(list).toBeVisible();
+  // Aligned with its field: past it, the list would push the page aside.
+  const edgeOf = (element: Element) => Math.round(element.getBoundingClientRect().right);
+  const field = panel().getByRole("button", { name: /VEL-50: / });
+  await expect
+    .poll(() => edgeOf(list.element().closest('[data-slot="popover-popup"]')!))
+    .toBe(edgeOf(field.element()));
+  // Escape leaves the list alone, and not the panel under it.
+  await userEvent.keyboard("{Escape}");
+  await expect.element(list).not.toBeInTheDocument();
+  await expect.element(resume).toBeEnabled();
+
+  const found = Promise.withResolvers<void>();
+  server.slow = found.promise;
+  await panel()
+    .getByRole("button", { name: /VEL-50: / })
+    .click();
+  await page.getByRole("button", { name: /VEL-58/ }).click();
+  await expect.element(resume).toBeDisabled();
+  // The keyboard stays where the choice was made.
+  await expect.element(panel().getByRole("button", { name: /VEL-50: / })).toHaveFocus();
+  found.resolve();
+  await expect.element(panel().getByRole("button", { name: /VEL-58: / })).toHaveFocus();
+  await resume.click();
+  await expect.element(page.getByText(/^Resumed at “Poser les questions”/)).toBeVisible();
+  expect(server.asked.at(-1)?.input).toMatchObject({ values: { item: OTHER.url } });
+});
+
+it("offers no correction to who may only read, nor while the write may have gone through", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = TO_FIX;
+  server.mayFix = false;
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByText("Too long.", { exact: false }).first()).toBeVisible();
+  await expect
+    .element(panel().getByRole("heading", { name: "Correct the step" }))
+    .not.toBeInTheDocument();
+  await expect.element(panel().getByText("Bonjour", { exact: true })).toBeVisible();
+});
+
+it("says a step was corrected once it is done, and what it was done on", async () => {
+  await using _window = await seed();
+  const { graph, ...rest } = source();
+  const steps = graph.steps.map((each) =>
+    each.id === "say" && each.type === "issue" ? { ...each, issue: [{ text: OTHER.url }] } : each,
+  );
+  server.source = { ...rest, graph: { ...graph, steps }, fixed: ["say"] };
+  const touched = [item, OTHER].map(({ name, title, url }) => ({
+    kind: "issue",
+    key: JSON.stringify(["linear", "linear.app", "vel", name]),
+    address: {},
+    title,
+    url,
+    state: null,
+    steps: ["say"],
+    origin: "step" as const,
+  }));
+  server.detail = {
+    ...ran("completed", [...approved, step("say", { result: { commented: true } })]),
+    references: touched,
+  };
+  await using screen = await render(<RoutedRun />);
+  await userEvent.click(card(screen, /Poser les questions/));
+  await expect.element(page.getByText(/^Done .*, after a correction$/)).toBeVisible();
+  await expect
+    .element(
+      panel()
+        .getByText(/VEL-58/)
+        .first(),
+    )
+    .toBeVisible();
+  await expect.element(panel().getByText(/VEL-50/)).not.toBeInTheDocument();
 });
