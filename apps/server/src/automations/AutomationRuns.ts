@@ -136,6 +136,9 @@ interface ReadCall {
 export const takesCalls = (version: Automations.NewestVersion | undefined) =>
   version?.graph.trigger?.type === "webhook" && (version.enabled || version.pausedByStarts);
 
+/** Why a run that still waited its turn was stopped, as the engine keeps it. */
+export const PAUSED_BEFORE_START = "The automation was paused before this run started.";
+
 /** Why a call started nothing. */
 export type CallCode =
   | "tooManyCalls"
@@ -322,6 +325,8 @@ const NAMES_KEPT_MS = 5 * 60_000;
 const MADE_KEPT = Duration.days(30);
 /** A project that fails is tried again later each time, up to this long after. */
 const RETRY_AT_MOST = Duration.minutes(30);
+/** The owner connects the account again at any time, and is told it is lost until a read works. */
+const LOST_ACCOUNT_RETRY_AT_MOST = Duration.minutes(5);
 
 const isValidTimeZone = (zone: string) => Option.isSome(DateTime.zoneMakeNamed(zone));
 
@@ -830,7 +835,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     yield* Effect.forEach(
       waiting,
       ({ runId }) =>
-        workflows.cancelQueued(runId, "The automation was paused before this run started.").pipe(
+        workflows.cancelQueued(runId, PAUSED_BEFORE_START).pipe(
           // Publishing stops the engine, which can cut a cancel short: the next one takes it.
           Effect.sandbox,
           Effect.retry({ times: 32, schedule: Schedule.spaced("250 millis") }),
@@ -1331,7 +1336,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** The account a missing state stands for: one automation's own, never a service's. */
   /** The failure of a trigger whose state or label is gone: its own, not its account's. */
-  const targetAccount = (id: AutomationId) => `target:${id}`;
 
   type ChangeTrigger = Extract<AutomationGraph["trigger"], { readonly type: "issueChanged" }>;
 
@@ -1866,7 +1870,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         // reach further and further back for it.
         if (marker !== undefined) yield* moveMarker(version, marker, came, updatedAt, down);
         yield* inbox.watchFailed({
-          account: targetAccount(version.id),
+          account: AutomationInbox.targetAccount(version.id),
           service: watched.service ?? "",
           trouble: field === "state" ? "missingState" : "missingLabel",
           items: "issues",
@@ -2014,9 +2018,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /** When each watched project was last tried, and how many tries in a row failed. */
-  const tried = new Map<string, { readonly at: number; readonly failures: number }>();
-  const retryAfter = (failures: number) =>
-    Math.min(Duration.toMillis(LOOK_EVERY) * 2 ** failures, Duration.toMillis(RETRY_AT_MOST));
+  const tried = new Map<
+    string,
+    { readonly at: number; readonly failures: number; readonly isLost?: boolean }
+  >();
+  const retryAfter = (last: { readonly failures: number; readonly isLost?: boolean }) =>
+    Math.min(
+      Duration.toMillis(LOOK_EVERY) * 2 ** last.failures,
+      Duration.toMillis(last.isLost === true ? LOST_ACCOUNT_RETRY_AT_MOST : RETRY_AT_MOST),
+    );
 
   /**
    * Reads each watched project once a minute, shared by every automation watching it. One that
@@ -2027,7 +2037,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const at = DateTime.toEpochMillis(now);
     const lastTry = (key: string) => tried.get(key)?.at ?? 0;
     const due = [...watched.keys()]
-      .filter((key) => at - lastTry(key) >= retryAfter(tried.get(key)?.failures ?? 0))
+      .filter((key) => at - lastTry(key) >= retryAfter(tried.get(key) ?? { failures: 0 }))
       .toSorted((left, right) => lastTry(left) - lastTry(right))
       .slice(0, READS_PER_SWEEP);
     for (const key of due) {
@@ -2042,7 +2052,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         }),
         Effect.catchTags({
           WorkflowForgeError: (error) => {
-            tried.set(key, { at, failures: failures + 1 });
+            tried.set(key, {
+              at,
+              failures: failures + 1,
+              isLost: error.trouble === "disconnected",
+            });
             // The owner reads what to do in the inbox; the service's own words go to the history.
             return Effect.andThen(
               Effect.forEach(
@@ -2624,7 +2638,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
     inboxDone: Effect.fn("AutomationRuns.inboxDone")(function* (input) {
       yield* requireOn;
-      yield* inbox.done(input.ids);
+      yield* inbox.done(input.ids, input.putAway === true ? "person" : "reading");
     }),
 
     sweep,

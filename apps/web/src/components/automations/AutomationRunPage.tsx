@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   AUTOMATION_TRIGGER_ID,
   AutomationId,
+  AutomationNotFoundError,
   AutomationRunError,
   type AutomationRunSource,
   type AutomationStep,
@@ -14,6 +15,7 @@ import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "~/env";
+import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
@@ -36,7 +38,7 @@ import { useRunDetail } from "./AutomationLastRun";
 import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
 import { StopAgain } from "./AutomationRunActions";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
-import { PHRASE, useMoments } from "./automationRunText";
+import { PHRASE, useMoments, useNotBegunText } from "./automationRunText";
 import { useStepText } from "./automationStepText";
 import { useServiceConnection } from "./serviceConnection";
 
@@ -51,6 +53,7 @@ interface RunPageProps {
 
 const ANSWERS_SHOWN = 2;
 const isGone = Schema.is(AutomationRunError);
+const isDeleted = Schema.is(AutomationNotFoundError);
 
 /** The steps of a run on the version that ran, coloured by what it did, and the one opened. */
 function RunCanvas(
@@ -87,6 +90,7 @@ function RunCanvas(
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
   const wasStopped = detail.run.status === "cancelled" || detail.run.status === "stopped";
+  const notBegun = useNotBegunText()({ ...source, status: detail.run.status });
   const hasFailedAgain = detail.run.status === "paused" && detail.run.pauses !== resumed?.pauses;
   /** What the server found is on screen: not the pause it was asked about any more. */
   const isNow = movedOn !== null && detail.run.updatedAt !== movedOn.from;
@@ -148,7 +152,11 @@ function RunCanvas(
           <T>The automation has changed since this run. These are its steps as they were then.</T>
         </p>
       )}
-      {wasStopped ? (
+      {notBegun !== null ? (
+        <p role="status" className={cn("border-b px-6 py-2 text-sm", PHRASE)}>
+          {item === undefined ? notBegun : gt`${{ item: item.name }}: ${{ result: notBegun }}`}
+        </p>
+      ) : wasStopped ? (
         <p role="status" className="border-b px-6 py-2 text-sm">
           <T>This run was stopped before the end. What came next was not done.</T>
         </p>
@@ -325,7 +333,9 @@ export function AutomationRunPage(props: RunPageProps) {
   const name = listed.data?.automations.find((each) => each.id === automationId)?.name;
 
   const body = ((): ReactNode => {
-    if (source.data !== null && detail !== null) {
+    const wasDeleted = isDeleted(source.failure);
+    const isOver = wasDeleted || isGone(source.failure);
+    if (!wasDeleted && source.data !== null && detail !== null) {
       return (
         <RunCanvas
           key={runId}
@@ -339,16 +349,18 @@ export function AutomationRunPage(props: RunPageProps) {
     return (
       <div className="relative flex min-h-0 flex-1">
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          {unread.length === 0 ? (
+          {unread.length === 0 && !wasDeleted ? (
             <Spinner size="lg" tone="muted" />
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                {isGone(source.failure)
-                  ? gt`This run is no longer kept.`
-                  : gt`This run could not be read.`}
+                {wasDeleted
+                  ? gt`This automation was deleted.`
+                  : isOver
+                    ? gt`This run is no longer kept.`
+                    : gt`This run could not be read.`}
               </p>
-              {isGone(source.failure) ? null : (
+              {isOver ? null : (
                 <Button
                   size="sm"
                   variant="outline"

@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { AUTOMATION_LIMITS, type AutomationGraph, type AutomationValue } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -184,6 +185,55 @@ it.effect(
         assert.deepStrictEqual(on.json(value), { a: [`x ${WITHHELD}`], [WITHHELD]: 3 });
       }),
     ),
+);
+
+it.effect("a graph shown keeps the names that hold it together, whatever is withheld", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write("key", "tell-everyone");
+      const { mask } = yield* KnownSecrets.KnownSecrets;
+      const graph = (said: string): AutomationGraph => ({
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps: [
+          {
+            id: "tell-everyone",
+            title: said,
+            type: "notify",
+            message: [
+              { text: said },
+              { ref: { step: "tell-everyone", path: ["title"] } },
+            ] as AutomationValue,
+          },
+        ],
+        links: [{ from: "trigger", to: "tell-everyone" }],
+      });
+      const shown = KnownSecrets.maskedGraph(yield* mask, graph("tell-everyone"));
+      assert.deepStrictEqual(shown, graph(WITHHELD));
+    }),
+  ),
+);
+
+it.effect("a graph shown loses none of its text to a secret shorter than its mark", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      yield* write("key", "hunter22");
+      const { mask } = yield* KnownSecrets.KnownSecrets;
+      const on = yield* mask;
+      const graph = (title: string): AutomationGraph => ({
+        trigger: { type: "manual" },
+        steps: [{ id: "tell", title, type: "notify", message: [{ text: "Bonjour" }] }],
+        links: [{ from: "trigger", to: "tell" }],
+      });
+      const said = "hunter22, then hunter22 for Paul";
+      const shown = KnownSecrets.maskedGraph(on, graph(said));
+      assert.deepStrictEqual(shown, graph(`${WITHHELD}, then ${WITHHELD} for Paul`));
+
+      // No room left: the text ends early, and the graph can still be sent.
+      const full = `hunter22${"a".repeat(AUTOMATION_LIMITS.title - 8)}`;
+      const cut = KnownSecrets.maskedGraph(on, graph(full));
+      assert.strictEqual(cut.steps[0]?.title, `${WITHHELD}${full.slice(8, -2)}`);
+    }),
+  ),
 );
 
 /** A scheduled task `id` whose address and signing key are these. */
