@@ -16,6 +16,7 @@ import {
   type AutomationGraph,
   AutomationTrigger,
   AutomationId,
+  type AutomationListResult,
   type AutomationInboxDoneInput,
   type AutomationInboxList,
   type AutomationProblem,
@@ -63,6 +64,7 @@ import {
   WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { engineTag } from "../workflows/workflow.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
@@ -173,8 +175,12 @@ type EventCode =
   | "offTooLong"
   /** Only the latest `count` items of `project` were read. */
   | "readIncomplete"
-  /** It could not start on `item` for an hour. */
+  /** It could not start on `item` for an hour, and never will. */
   | "gaveUp"
+  /** The same, but it starts on it once it can. */
+  | "stillFailing"
+  | "givenUpByPublishing"
+  | "notReadMeanwhile"
   /** `project` has too many labels to know whether `name` still exists. */
   | "uncheckedLabel"
   /** An automation made `item`, or the change to it. */
@@ -202,6 +208,8 @@ type EventAbout = AutomationEventAbout & { readonly code: EventCode };
 export class AutomationRuns extends Context.Service<
   AutomationRuns,
   {
+    /** Every automation, and what cannot run now though it is published. */
+    readonly list: Effect.Effect<AutomationListResult, Automations.AutomationError>;
     /** A run of the published version now, noted as started by `by`. */
     readonly runNow: (
       input: AutomationRunNowInput,
@@ -304,14 +312,6 @@ const BUSIEST_NAMED = 3;
 /** Tries kept for a run for real; past them, the oldest is to be made again. */
 const TRIES_KEPT = 500;
 
-/**
- * What a trigger watches, its type and project, kept with a start that waits: a version
- * published since that watches something else does not start it.
- */
-const watchedOf = (trigger: AutomationGraph["trigger"]) =>
-  trigger === null || trigger === undefined
-    ? ""
-    : `${trigger.type}:${"project" in trigger ? (trigger.project ?? "") : ""}`;
 /** How long a call waits for its start to go through: services give up after ten seconds. */
 const CALL_RETRIED_FOR = Duration.seconds(8);
 /** How long a start that fails is tried again before it is given up: a short outage loses none. */
@@ -840,7 +840,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // One a version published since no longer starts on, or that watches something else, is
     // dropped and said. One that cannot be checked now matched when it came.
     const mismatch =
-      start.watched === watchedOf(version.graph.trigger)
+      start.watched === Automations.watchedOf(version.graph.trigger)
         ? yield* noLongerStarts(version, trigger).pipe(Effect.orElseSucceed(() => null))
         : {};
     if (mismatch !== null) {
@@ -1042,7 +1042,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       INSERT INTO automation_held_starts (
         automation_id, start_key, trigger_json, watched, held_at
       ) VALUES (
-        ${version.id}, ${key}, ${fired}, ${watchedOf(version.graph.trigger)}, ${heldAt}
+        ${version.id}, ${key}, ${fired}, ${Automations.watchedOf(version.graph.trigger)}, ${heldAt}
       )
     `;
     return "held" as const;
@@ -1094,52 +1094,40 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (withBot || version.graph.steps.some(writesOutside)) {
       const hourAgo = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { hours: 1 }));
       // Turned back on, it counts afresh: what started before it was checked does not pause it.
-      const runsHere = sql`
-        workflow_runs r
-        JOIN automation_versions v
-          ON r.workflow = ${Automations.AUTOMATION_PREFIX} || v.automation_id
-          AND v.version = r.version
+      const started = yield* sql<{
+        readonly id: AutomationId;
+        readonly name: string;
+        readonly version: number;
+        readonly count: number;
+      }>`
+        SELECT a.automation_id AS "id", a.name, r.version, COUNT(*) AS "count"
+        FROM workflow_runs r
+        JOIN automations a ON r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
         JOIN automations paused ON paused.automation_id = ${version.id}
         WHERE r.started_at >= MAX(${hourAgo}, COALESCE(paused.starts_counted_from, ''))
-          AND EXISTS (
-            SELECT 1 FROM json_each(v.graph_json, '$.steps') st
-            WHERE json_extract(st.value, '$.type') = 'bot'
-          )
-      `;
-      const lastHour = yield* sql<{
-        readonly count: number;
-        readonly machine: number;
-      }>`
-        SELECT (
-          SELECT COUNT(*) FROM workflow_runs
-          WHERE workflow = ${Automations.workflowName(version.id)}
-            AND started_at >= MAX(${hourAgo}, COALESCE(a.starts_counted_from, ''))
-        ) AS count, (
-          -- Every automation's runs with a bot step: two that start each other stop too.
-          SELECT COUNT(*) FROM ${runsHere}
-        ) AS machine
-        FROM automations a WHERE a.automation_id = ${version.id}
+        GROUP BY a.automation_id, r.version
       `.pipe(Effect.mapError(storageFailed));
-      const row = lastHour[0];
-      if (
-        row !== undefined &&
-        (row.count >= STARTS_PER_HOUR || (withBot && row.machine >= BOT_STARTS_PER_HOUR_HERE))
-      ) {
-        const busiest =
-          row.count >= STARTS_PER_HOUR
-            ? []
-            : yield* sql<{ readonly name: string; readonly count: number }>`
-                SELECT
-                  (SELECT name FROM automations a WHERE a.automation_id = started.id) AS name,
-                  started.count
-                FROM (
-                  SELECT v.automation_id AS id, COUNT(*) AS count FROM ${runsHere}
-                  GROUP BY v.automation_id
-                ) started
-                WHERE name IS NOT NULL
-                ORDER BY started.count DESC, name
-                LIMIT ${BUSIEST_NAMED}
-              `.pipe(Effect.mapError(storageFailed));
+      const total = (rows: ReadonlyArray<{ readonly count: number }>) =>
+        rows.reduce((sum, { count }) => sum + count, 0);
+      const count = total(started.filter(({ id }) => id === version.id));
+      // Every automation's runs with a bot step: two that start each other stop too. A version that
+      // cannot be read may have had one, so its runs count.
+      const byBots = !withBot
+        ? []
+        : yield* Effect.filter(started, (row) =>
+            Effect.map(
+              automations.version(row.id, row.version),
+              Option.match({
+                onNone: () => true,
+                onSome: (graph) => graph.steps.some((step) => step.type === "bot"),
+              }),
+            ),
+          );
+      if (count >= STARTS_PER_HOUR || total(byBots) >= BOT_STARTS_PER_HOUR_HERE) {
+        const busiest = [...Map.groupBy(byBots, ({ id }) => id).values()]
+          .map((rows) => ({ name: rows[0]!.name, count: total(rows) }))
+          .toSorted((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
+          .slice(0, BUSIEST_NAMED);
         // Kept, never lost: turned back on, it starts what came meanwhile, or the person drops it.
         const outcome = yield* hold(version, trigger, key);
         yield* automations
@@ -1155,10 +1143,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         yield* noted(
           version.id,
           "cancelled",
-          row.count >= STARTS_PER_HOUR
+          count >= STARTS_PER_HOUR
             ? `Paused: it started ${STARTS_PER_HOUR} times in an hour, and ${withBot ? "one of its steps is a bot that may be starting it again" : "it writes in an app"}. ${meanwhile}`
             : `Paused: bots on this machine started ${BOT_STARTS_PER_HOUR_HERE} times in an hour across automations, which may be starting each other. ${meanwhile}`,
-          row.count >= STARTS_PER_HOUR
+          count >= STARTS_PER_HOUR
             ? { code: withBot ? "tooManyStarts" : "tooManyWrites", count: STARTS_PER_HOUR }
             : { code: "tooManyStartsHere", count: BOT_STARTS_PER_HOUR_HERE, busiest },
         );
@@ -1791,7 +1779,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         automation_id, start_key, url, trigger_json, failed_since, watched
       ) VALUES (
         ${version.id}, ${key}, ${item.url}, ${trigger}, ${yield* nowIso},
-        ${watchedOf(version.graph.trigger)}
+        ${Automations.watchedOf(version.graph.trigger)}
       )
       ON CONFLICT DO NOTHING
     `.pipe(Effect.mapError(storageFailed));
@@ -1837,7 +1825,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     for (const retry of kept) {
       const trigger = Option.getOrElse(triggerOf(retry.trigger), () => ({ url: retry.url }));
       // A version published since may no longer start on it, or watch something else.
-      const watches = retry.watched === null || retry.watched === watchedOf(version.graph.trigger);
+      const watches =
+        retry.watched === null || retry.watched === Automations.watchedOf(version.graph.trigger);
       const mismatch = watches ? yield* noLongerStarts(version, trigger) : {};
       if (mismatch !== null) {
         yield* forget(retry.key);
@@ -1883,7 +1872,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           version.id,
           "missed",
           `It could not start on ${retry.url} for an hour: the automation cannot run for now. It starts once it can.`,
-          { code: "gaveUp", ...itemIn(trigger) },
+          { code: "stillFailing", ...itemIn(trigger) },
         );
         continue;
       }
@@ -2818,7 +2807,70 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return yield* lockOf(input.id).withPermits(1)(removeLocked(input));
   });
 
+  /** What starts the version that runs; none when it is there and cannot be read. */
+  const publishedStart = (automation: Automation) =>
+    automation.publishedVersion === null || automation.published !== null
+      ? Effect.succeedSome(automation.published?.trigger ?? null)
+      : automations.triggerOf(automation.id, automation.publishedVersion);
+  /**
+   * What publishing the draft over a version that cannot be read gives up: the starts it was to
+   * try again, and what came since it last looked. Null when nothing is.
+   */
+  const givenUp = Effect.fnUntraced(function* (automation: Automation) {
+    if (automation.publishedVersion === null || automation.published !== null) return null;
+    const before = Option.map(yield* publishedStart(automation), watchedBy);
+    if (
+      Option.isSome(before) &&
+      (before.value === null || before.value === watchedBy(automation.draft.graph.trigger))
+    ) {
+      return null;
+    }
+    const starts = yield* sql<{ readonly trigger: string }>`
+      SELECT trigger_json AS "trigger" FROM automation_retries
+      WHERE automation_id = ${automation.id} ORDER BY failed_since, start_key
+    `.pipe(Effect.mapError(storageFailed));
+    const isWatching = (yield* inbox.watch(automation.id)) !== undefined;
+    return isWatching || starts.length > 0 ? { starts, isWatching } : null;
+  });
+
+  /** The list, with what cannot run now though it is published. */
+  const list = Effect.gen(function* () {
+    const listed = yield* automations.list;
+    const { stopped, aside } = yield* definitions.health;
+    return {
+      ...listed,
+      ...(stopped ? { stopped } : {}),
+      automations: yield* Effect.forEach(listed.automations, (each) =>
+        Effect.gen(function* () {
+          const why =
+            each.publishedVersion === null
+              ? undefined
+              : aside.get(
+                  engineTag({
+                    name: Automations.workflowName(each.id),
+                    version: each.publishedVersion,
+                  }),
+                );
+          if (why === undefined) return each;
+          // Published as it is, the same graph breaks the same way.
+          if (why === "broken") return { ...each, cannotStart: "change" };
+          const found = yield* Effect.option(automations.find({ id: each.id }));
+          if (Option.isNone(found)) return { ...each, cannotStart: "unreadable" };
+          const lost = yield* givenUp(found.value);
+          return {
+            ...each,
+            // One that would be refused as it is has to be changed first.
+            cannotStart: found.value.draft.problems.length === 0 ? "publish" : "change",
+            ...(lost === null ? {} : { publishGivesUp: true }),
+          };
+        }),
+      ),
+    };
+  }).pipe(Effect.withSpan("AutomationRuns.list"));
+
   return AutomationRuns.of({
+    list,
+
     tryIt: Effect.fn("AutomationRuns.tryIt")(function* (input) {
       yield* requireOn;
       const last = yield* lastRun(input.id);
@@ -2935,10 +2987,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         ...(yield* callProblems(input.id, automation.draft.graph)),
       ];
       if (problems.length > 0) return yield* new AutomationGraphError({ problems });
+      const before = Option.map(yield* publishedStart(automation), watchedBy);
+      const lost = yield* givenUp(automation);
       const published = yield* automations.publish(input);
+      for (const { trigger } of lost?.starts ?? []) {
+        yield* noted(
+          input.id,
+          "missed",
+          "It was published over a version that could no longer be read, so a start that waited was given up.",
+          {
+            code: "givenUpByPublishing",
+            ...itemIn(Option.getOrElse(triggerOf(trigger), () => ({}))),
+          },
+        ).pipe(Effect.mapError(storageFailed));
+      }
+      if (lost?.isWatching === true) {
+        yield* noted(
+          input.id,
+          "missed",
+          "What came in while it could not be read starts nothing.",
+          { code: "notReadMeanwhile" },
+        ).pipe(Effect.mapError(storageFailed));
+      }
       // A version that watches what the last one did reads on from the same place; one that
-      // watches another project reads it anew.
-      if (watchedBy(automation.published?.trigger) !== watchedBy(published.published?.trigger)) {
+      // watches another project reads it anew, and so does one after a version nobody can read.
+      if (Option.isNone(before) || before.value !== watchedBy(published.published?.trigger)) {
         yield* inbox.forgetWatch(input.id);
         yield* inbox.forgetIssues(input.id);
         yield* startWatching(input.id).pipe(Effect.ignore);

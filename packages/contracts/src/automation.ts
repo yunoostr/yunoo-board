@@ -1051,6 +1051,13 @@ export const AutomationSummary = Schema.Struct({
    * read as text. Absent while all is well.
    */
   problem: Schema.optionalKey(Schema.String),
+  /**
+   * What gives the published version back its starts, while it cannot start: `publish` it again as
+   * it is, or `change` it first. `unreadable` when its draft cannot be read either. Read as text.
+   */
+  cannotStart: Schema.optionalKey(Schema.String),
+  /** Publishing it now gives up what came while it could not start. */
+  publishGivesUp: Schema.optionalKey(Schema.Boolean),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -1095,7 +1102,7 @@ export type AutomationProjectServices = typeof AutomationProjectServices.Type;
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
-  /** The graph of `publishedVersion`, which is what runs. */
+  /** The graph of `publishedVersion`, which is what runs; null too when it cannot be read. */
   published: Schema.NullOr(AutomationGraph),
   /**
    * The services of the server's projects, and of those its draft names, by kind (`linear`,
@@ -1121,6 +1128,8 @@ export const AutomationListResult = Schema.Struct({
   automations: Schema.Array(AutomationSummary),
   /** Every project's services: what a template can use before any automation does. */
   services: Schema.optionalKey(AutomationProjectServices),
+  /** No automation runs for now: the engine did not start, and is tried again by itself. */
+  stopped: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationListResult = typeof AutomationListResult.Type;
 
@@ -1648,12 +1657,16 @@ const LIST_MARKER = /^(?:[-*+•]\s+)?(?:\p{L}|\p{N}+)[.)](?=\s|$)/u;
 
 /** Whether the owner wrote words among the parts of a line: a bullet or a number says nothing. */
 export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {
-  const [first] = line;
-  return line.some((part) => {
-    if (part.from !== undefined) return false;
-    const text = part.text.trim();
-    return /\p{L}/u.test(part === first ? text.replace(LIST_MARKER, "") : text);
-  });
+  const value = line.findIndex((part) => part.from !== undefined);
+  const start = value === -1 ? line.length : value;
+  const opening = line
+    .slice(0, start)
+    .map((part) => part.text)
+    .join("")
+    .trim()
+    .replace(LIST_MARKER, "");
+  const others = line.slice(start).flatMap((part) => (part.from === undefined ? part.text : []));
+  return [opening, ...others].some((text) => /\p{L}/u.test(text));
 };
 
 /**

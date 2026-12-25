@@ -59,8 +59,9 @@ const trimmed = (parts: Parts): Parts => {
 };
 
 /**
- * What came from elsewhere stands apart on a line where the owner wrote no words, so it never
- * reads as theirs or Yunoo's; a short value inside a sentence of the owner's stays in it.
+ * What came from elsewhere stands apart where the owner wrote no words beside it, so it never
+ * reads as theirs or Yunoo's; a short value inside a sentence of the owner's stays in it. A value
+ * set apart cuts its line, and each piece left is judged by its own words.
  */
 export function questionBlocks(parts: Parts): ReadonlyArray<QuestionBlock> {
   const blocks: Array<QuestionBlock> = [];
@@ -74,14 +75,25 @@ export function questionBlocks(parts: Parts): ReadonlyArray<QuestionBlock> {
     endOwn();
     blocks.push({ parts: [{ text: textOf(line).trim() }], from });
   };
+  const addPiece = (piece: Parts) => {
+    const values = piece.filter((part) => part.from !== undefined && !isBlank(part.text));
+    if (values.length > 0 && !hasOwnerWords(piece)) setApart(piece, questionOrigin(values));
+    else own.push(...piece);
+  };
   linesOf(parts).forEach((line, index) => {
     if (index > 0) own.push({ text: "\n" });
-    const values = line.filter((part) => part.from !== undefined && !isBlank(part.text));
-    if (values.length > 0 && !hasOwnerWords(line)) return setApart(line, questionOrigin(values));
+    if (!hasOwnerWords(line)) return addPiece(line);
+    let piece: Array<AutomationQuestionPart> = [];
     line.forEach((part, at) => {
-      if (part.from === undefined || fitsInLine(part.text, line.slice(at + 1))) own.push(part);
-      else setApart([part], part.from);
+      if (part.from === undefined || fitsInLine(part.text, line.slice(at + 1))) {
+        piece.push(part);
+        return;
+      }
+      addPiece(piece);
+      piece = [];
+      setApart([part], part.from);
     });
+    addPiece(piece);
   });
   endOwn();
   return blocks;
