@@ -538,6 +538,17 @@ const isCall = Schema.is(AutomationCall);
 const decodeCall = Schema.decodeEffect(Schema.fromJsonString(AutomationCall));
 const encodeCall = Schema.encodeEffect(Schema.fromJsonString(AutomationCall));
 
+const isNotRegisteredError = Schema.is(Workflows.WorkflowNotRegisteredError);
+/** Whether a start failed because no engine has its version now. */
+const isNotRegistered = (cause: Cause.Cause<unknown> | undefined) =>
+  isNotRegisteredError(cause && Option.getOrUndefined(Cause.findErrorOption(cause)));
+const isInputError = Schema.is(Workflows.WorkflowInputError);
+/** Whether a start was turned down for what it is, and not by an engine that could not take it. */
+const isRefused = (cause: Cause.Cause<unknown> | undefined) => {
+  const error = cause && Option.getOrUndefined(Cause.findErrorOption(cause));
+  return isInputError(error) && error.final === true;
+};
+
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
@@ -805,6 +816,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
   }, Effect.mapError(storageFailed));
 
+  /** Since when a kept start fails, by automation and start. */
+  const heldFailing = new Map<string, number>();
   /** Starts one kept start; false when the ones after it wait too. */
   const releaseOne = Effect.fnUntraced(function* (
     id: AutomationId,
@@ -844,11 +857,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
     const outcome = yield* fireNow(version, trigger, start.key, true).pipe(
       Effect.catchCause((cause) =>
-        Effect.as(Effect.logWarning("A kept start did not start", cause), "failed" as const),
+        isNotRegistered(cause)
+          ? Effect.succeed("notRegistered" as const)
+          : Effect.as(
+              Effect.logWarning("A kept start did not start", cause),
+              isRefused(cause) ? ("refused" as const) : ("failed" as const),
+            ),
       ),
     );
-    if (outcome === "failed") return true;
-    // Paused again, by itself or by a person, or turned down: it waits with its first time.
+    const failingKey = `${id} ${start.key}`;
+    // Those after it wait for it, as an engine starting again fails any: not for good, though.
+    if (outcome === "refused") return true;
+    if (outcome === "failed") {
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const since = heldFailing.get(failingKey) ?? now;
+      heldFailing.set(failingKey, since);
+      return now - since >= RETRIES_FOR_MS;
+    }
+    heldFailing.delete(failingKey);
+    // Paused again, by itself or by a person, turned down, or with no engine to start it: it waits
+    // with its first time.
     if (outcome !== "started" && outcome !== "already" && outcome !== "gone") return false;
     // Each row goes once its start is made: a release cut short leaves the rest, and its start
     // key keeps the next one from starting any twice.
@@ -878,9 +906,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     sql`
       SELECT r.run_id AS "runId" FROM workflow_runs r
       WHERE r.workflow = ${Automations.workflowName(id)} AND r.ended_at IS NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM workflow_pool_places p WHERE p.run_id = r.run_id AND p.state != 'queued'
-        )
         AND NOT EXISTS (
           SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id AND s.kind != 'queue'
         )
@@ -1754,7 +1779,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     (effect, version) => lockOf(version.id).withPermits(1)(effect),
   );
 
-  /** Tries again the starts that failed; one still failing after an hour is given up, and said. */
+  /** The automations already told that they could not start for an hour. */
+  const toldStuck = new Set<AutomationId>();
+  /** Since when a start is turned down for what it is, with an engine there to take it. */
+  const refusedSince = new Map<string, number>();
+
+  /**
+   * Tries again the starts that failed. One turned down for an hour for what it is is given up, and
+   * said. Any other failure is the engine's or the database's, and loses none: it is said once, and
+   * they start when they can.
+   */
   const retryStarts = Effect.fn("AutomationRuns.retryStarts")(function* (
     version: Automations.RunnableVersion,
   ) {
@@ -1766,14 +1800,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       readonly watched: string | null;
     }>`
       SELECT start_key AS "key", url, trigger_json AS "trigger", failed_since AS "since", watched
-      FROM automation_retries WHERE automation_id = ${version.id}
+      FROM automation_retries WHERE automation_id = ${version.id} ORDER BY failed_since, start_key
     `.pipe(Effect.mapError(storageFailed));
     const now = DateTime.toEpochMillis(yield* DateTime.now);
-    const forget = (key: string) =>
-      sql`
+    const forget = (key: string) => {
+      refusedSince.delete(`${version.id} ${key}`);
+      return sql`
         DELETE FROM automation_retries
         WHERE automation_id = ${version.id} AND start_key = ${key}
       `.pipe(Effect.mapError(storageFailed));
+    };
     // One line for a read, however many starts fail again: a long outage writes no more.
     let failedAgain = 0;
     let lastCause: Cause.Cause<unknown> | undefined;
@@ -1812,8 +1848,24 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       // No room left for it: it waits here.
       if (outcome === "heldFull" || outcome === "queueFull") break;
       const started = outcome !== "failed";
-      const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
-      if (!started && failingFor < RETRIES_FOR_MS) continue;
+      if (started) toldStuck.delete(version.id);
+      else if (isRefused(lastCause)) {
+        const since = refusedSince.get(`${version.id} ${retry.key}`) ?? now;
+        refusedSince.set(`${version.id} ${retry.key}`, since);
+        if (now - since < RETRIES_FOR_MS) continue;
+      } else {
+        refusedSince.delete(`${version.id} ${retry.key}`);
+        const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
+        if (failingFor < RETRIES_FOR_MS || toldStuck.has(version.id)) continue;
+        toldStuck.add(version.id);
+        yield* noted(
+          version.id,
+          "missed",
+          `It could not start on ${retry.url} for an hour: the automation cannot run for now. It starts once it can.`,
+          { code: "gaveUp", ...itemIn(trigger) },
+        );
+        continue;
+      }
       yield* forget(retry.key);
       if (!started) {
         yield* noted(
@@ -2583,6 +2635,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
   });
 
+  const notAnswered = new AutomationRunError({
+    problem: "The answer was not taken: automations are starting again. Answer in a moment.",
+  });
+
+  const alreadyKept = new AutomationRunError({
+    problem: "This request already has an answer. It is kept, and the run goes on once it can.",
+  });
+
+  const cannotGoOn = new AutomationRunError({
+    problem:
+      "The answer was not taken: this automation cannot run for now. Answer again once it can.",
+  });
+
   const runNowLocked = Effect.fnUntraced(function* (
     input: TriedRun,
     by: string,
@@ -2688,7 +2753,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               for (const each of others) each.used = false;
               for (const each of going) each.ran.delete(tried.thing);
             }
-            return yield* new AutomationRunError({ problem: refused.message });
+            return yield* new AutomationRunError({
+              problem:
+                refused._tag === "WorkflowNotRegisteredError"
+                  ? "This automation cannot run for now, so nothing was written. Run it again once it can."
+                  : refused.message,
+            });
           }),
         ),
       );
@@ -2897,20 +2967,48 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }),
     answer: Effect.fn("AutomationRuns.answer")(function* (input, by) {
       yield* requireOn;
-      const item = yield* inbox.item(input.id);
-      if (item === undefined || item.kind !== "approval" || item.outcome !== null) {
-        return yield* new AutomationAnswerClosedError({ id: input.id });
-      }
-      // The engine drops an answer to a question that is not open, as one is for a moment
-      // while a restarted server takes its run back: said, so the owner can answer again.
-      const open = yield* workflows.get(item.runId).pipe(
-        Effect.map((run) => run.questions.some((question) => question.name === item.step)),
-        Effect.orElseSucceed(() => false),
+      const asked = Effect.gen(function* () {
+        const item = yield* inbox.item(input.id);
+        if (item === undefined || item.kind !== "approval" || item.outcome !== null) return null;
+        const { run, questions } = yield* workflows.get(item.runId);
+        if (run.endedAt !== null) return null;
+        const open = !run.retired && questions.some((question) => question.name === item.step);
+        return { ...item, open, retired: run.retired };
+      }).pipe(
+        Effect.catchTags({
+          WorkflowRunNotFoundError: () => Effect.succeed(null),
+          WorkflowInputError: () => Effect.fail(notAnswered),
+        }),
       );
-      if (!open) return yield* new AutomationAnswerClosedError({ id: input.id });
+      // The engine drops an answer to a question that is not open, as one is for a moment
+      // while a restarted server takes its run back: it is waited for, and said if it is long.
+      const item = yield* asked.pipe(
+        Effect.repeat({
+          until: (seen) => seen === null || seen.open,
+          times: 20,
+          schedule: Schedule.spaced("250 millis"),
+        }),
+      );
+      if (item === null) return yield* new AutomationAnswerClosedError({ id: input.id });
+      if (item.retired) return yield* cannotGoOn;
+      if (!item.open) {
+        const taken = yield* sql`
+          SELECT 1 FROM workflow_waits
+          WHERE run_id = ${item.runId} AND name = ${item.step} AND signalled_at IS NOT NULL
+        `.pipe(Effect.mapError(storageFailed));
+        return yield* taken.length > 0 ? alreadyKept : notAnswered;
+      }
       yield* workflows
         .answer(item.runId, item.step, { choice: input.approve ? "approve" : "refuse" }, by)
-        .pipe(Effect.mapError(() => new AutomationAnswerClosedError({ id: input.id })));
+        .pipe(
+          Effect.catch(() =>
+            Effect.flatMap(asked, (still) =>
+              Effect.fail(
+                still === null ? new AutomationAnswerClosedError({ id: input.id }) : notAnswered,
+              ),
+            ),
+          ),
+        );
     }),
 
     inbox: Stream.unwrap(Effect.as(requireOn, inbox.list)),

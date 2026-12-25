@@ -113,7 +113,7 @@ describe("Automations", () => {
     }).pipe(Effect.provide(layerWith(true))),
   );
 
-  it.effect("gives the other versions to run when one cannot be read", () =>
+  it.effect("gives the versions to run, and names one that cannot be read", () =>
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;
       const sql = yield* SqlClient.SqlClient;
@@ -126,9 +126,12 @@ describe("Automations", () => {
       const broken = yield* publish("Relances");
       yield* sql`UPDATE automation_versions SET graph_json = '{}' WHERE automation_id = ${broken}`;
       const versions = yield* automations.runnable;
-      assert.deepStrictEqual(
-        versions.map((version) => version.id),
-        [kept],
+      assert.sameDeepMembers(
+        versions.map((version) => [version.id, version.version, "graph" in version]),
+        [
+          [kept, 1, true],
+          [broken, 1, false],
+        ],
       );
     }).pipe(Effect.provide(layerWith(true))),
   );

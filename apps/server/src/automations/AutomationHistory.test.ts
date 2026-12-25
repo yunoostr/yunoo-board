@@ -264,8 +264,10 @@ const withAutomation = <A, E>(
       const { id } = yield* automations.create({ name: "Triage", graph });
       yield* automations.publish({ id, baseVersion: null, revision: 0 });
       yield* automations.setEnabled({ id, enabled: true });
-      const definitions = (yield* automations.runnable).map((version) =>
-        automationDefinition({ ...version, inbox, workflowOf: () => undefined }),
+      const definitions = (yield* automations.runnable).flatMap((version) =>
+        "graph" in version
+          ? [automationDefinition({ ...version, inbox, workflowOf: () => undefined })]
+          : [],
       );
       const forged = Layer.succeed(WorkflowForge, forge);
       const server = Layer.merge(AutomationRuns.layerTest, AutomationHistory.layer).pipe(

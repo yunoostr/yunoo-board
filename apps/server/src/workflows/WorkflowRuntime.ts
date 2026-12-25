@@ -39,14 +39,21 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { watchDirectoryPath } from "../watchDirectoryReplacements.ts";
-import { engineTag, text, type WorkflowDefinition } from "./workflow.ts";
+import {
+  engineTag,
+  parked,
+  text,
+  type UnmadeVersion,
+  unsound,
+  type WorkflowDefinition,
+} from "./workflow.ts";
 import type * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
 import * as AutomationInbox from "../automations/AutomationInbox.ts";
 import * as Automations from "../automations/Automations.ts";
-import { automationDefinition } from "../automations/automationWorkflow.ts";
+import { automationDefinition, closesRequests } from "../automations/automationWorkflow.ts";
 
 /** A folder of definition files, or one file, in place of the folder in the yunoo home. */
 const definitionsOverride = Config.String("YUNOO_WORKFLOWS").pipe(Config.option);
@@ -58,10 +65,16 @@ const STARTS_SETTLE = "5 seconds";
 // How long after the engine went a start still waits for the next: services that call give up
 // after ten seconds.
 const START_WAIT = Duration.seconds(8);
-// How often a change held back by unfinished runs, or an engine that did not start, is tried
-// again, so it goes in once the runs end or the failure clears. Runs left without their version
-// are looked for as often.
+// How often a change held back by unfinished runs is tried again, so it goes in once they end.
+// Runs left without their version, and versions set aside, are looked at as often.
 const HELD_RETRY = "15 seconds";
+// How long after an engine did not start it is tried again: twice as long each time, up to the
+// most.
+const BOOT_RETRY = Duration.seconds(15);
+const BOOT_RETRY_AT_MOST = Duration.minutes(5);
+// While what ran before runs on, each try stops it for a moment: past this many, none is made
+// until something changes. With nothing running there is nothing to stop, and tries go on.
+const BOOT_TRIES = 6;
 // A folder that could not be listed is looked at again, since no file event may follow.
 const LIST_RETRY = "30 seconds";
 // A leading dot is how a file is kept out: a draft being checked, an editor's swap file.
@@ -344,17 +357,57 @@ const definitionProblems = (
   ];
 };
 
+/** A version that could not be made into a definition, and why. */
+export interface UnsoundDefinition extends UnmadeVersion {
+  readonly problem: string;
+}
+
+const STOPPED = "Workflows are stopped for now. Yunoo tries to start them again by itself.";
+const refuseStopped = Effect.fn("WorkflowRuntime.stopped")(function* () {
+  return yield* new Workflows.WorkflowInputError({ problem: STOPPED });
+});
+/**
+ * The service while no engine could start. Runs are stored and go on once one does: nothing reads
+ * as gone, and a start can be made again later.
+ */
+const stopped = Workflows.Workflows.of({
+  ...Workflows.off,
+  start: Effect.fn("Workflows.start")(function* (workflow, _input, { version }) {
+    return yield* new Workflows.WorkflowNotRegisteredError({
+      workflow,
+      ...(version === undefined ? {} : { version }),
+    });
+  }),
+  signal: refuseStopped,
+  answer: refuseStopped,
+  resume: refuseStopped,
+  cancel: refuseStopped,
+  cancelQueued: refuseStopped,
+  withdraw: refuseStopped,
+  get: refuseStopped,
+  list: refuseStopped,
+  about: refuseStopped,
+  questions: refuseStopped(),
+  hooks: refuseStopped(),
+  deliver: Effect.fn("Workflows.deliver")(function* ({ hookId }) {
+    return yield* new Workflows.WorkflowNotRegisteredError({ workflow: hookId });
+  }),
+  stored: refuseStopped,
+  storeSet: refuseStopped,
+  storeDelete: refuseStopped,
+});
+
 /** Definitions that do not come from files, such as automations, and whether files load at all. */
 export interface MoreDefinitions {
   /** False leaves the folder alone: no file loads, and none is watched. */
   readonly files: boolean;
   /**
    * What runs beside the files' definitions, which some may start. When it fails, those it gave
-   * last run on and it is asked again.
+   * last run on and it is asked again. One that is not sound keeps none of the others out.
    */
   readonly definitions: (
     files: ReadonlyArray<WorkflowDefinition>,
-  ) => Effect.Effect<ReadonlyArray<WorkflowDefinition>, AutomationStorageError>;
+  ) => Effect.Effect<ReadonlyArray<WorkflowDefinition | UnsoundDefinition>, AutomationStorageError>;
   /** The workflows `definitions` gives, whose runs no file is asked to keep. */
   readonly owns: (workflow: string) => boolean;
   /** Says `definitions` may give something else now. */
@@ -417,6 +470,8 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   let starting = new Set<Deferred.Deferred<void>>();
   let engineScope: Scope.Closeable | undefined;
   let running: ReadonlyArray<WorkflowDefinition> = [];
+  /** What the last engine that took what was asked of it ran. */
+  let lastRan: ReadonlyArray<WorkflowDefinition> = [];
   let imported = false;
   /** Each file and its local imports as last looked at, so one that did not change is not loaded again. */
   const seen = new Map<string, string>();
@@ -440,7 +495,14 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   /** Code files in the folder that are not loaded because of their name. */
   let misnamed: ReadonlyArray<WorkflowDefinitionProblem> = [];
   let retrying = false;
+  /** What changed in the files waits for an engine that starts with it. */
   let unstarted = false;
+  /** Set while an engine did not start: the tries since the last change, and when the next is. */
+  let failing: { readonly tries: number; readonly at: number; readonly down: boolean } | undefined;
+  /** What the last engine that did not start was asked to run. */
+  let failedWith: string | undefined;
+  /** Why the last engine did not start, when no file's change is what waits for it. */
+  let notStarted: string | null = null;
   const state = yield* SubscriptionRef.make<{ revision: number; problem: string | null }>({
     revision: 0,
     problem: null,
@@ -448,7 +510,13 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   const told = (problem: WorkflowDefinitionProblem) =>
     problem.file === undefined ? problem.message : `${problem.file}: ${problem.message}`;
   const report = Effect.suspend(() => {
-    const problems = [...broken.values(), ...[...held.values()].flat(), ...misnamed, ...between];
+    const problems = [
+      ...broken.values(),
+      ...[...held.values()].flat(),
+      ...misnamed,
+      ...between,
+      ...(notStarted === null ? [] : [{ message: notStarted }]),
+    ];
     return SubscriptionRef.update(state, (current) => ({
       revision: current.revision + 1,
       problem: problems.length === 0 ? null : problems.map(told).join("\n"),
@@ -500,7 +568,6 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       ready = next;
       const starts = starting;
       starting = new Set();
-      const previous = running;
       // Forked, since a timeout cannot cut short what it waits for in here.
       const settled = yield* Effect.forEach([...starts], (start) => Deferred.await(start), {
         concurrency: "unbounded",
@@ -512,13 +579,19 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       running = [];
       // Read with no engine up: a run stored since the list was read would find no engine for it.
       const definitions = yield* wanted;
+      const { tries } = failing ?? { tries: 0 };
+      failing = undefined;
+      failedWith = undefined;
+      notStarted = null;
       if (definitions.length === 0 && !imported && !(yield* kept)) {
+        lastRan = [];
         yield* Deferred.succeed(next, Workflows.disabled);
         return null;
       }
       const built = yield* build(definitions);
       if (Exit.isSuccess(built)) {
         running = definitions;
+        lastRan = definitions;
         yield* Deferred.succeed(next, Context.get(built.value, Workflows.Workflows));
         if (definitions.length > 0) {
           yield* Effect.logInfo("Workflows registered", {
@@ -528,15 +601,31 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         }
         return null;
       }
+      // Stopped by the server that stops: nothing failed, and nothing is to start again.
+      if (outer.state._tag === "Closed") {
+        yield* Deferred.succeed(next, stopped);
+        return null;
+      }
       // What ran before comes back, so definitions that cannot start take nothing down.
-      const restored = yield* build(previous);
+      const restored = yield* build(lastRan);
       if (Exit.isSuccess(restored)) {
-        running = previous;
+        running = lastRan;
         yield* Deferred.succeed(next, Context.get(restored.value, Workflows.Workflows));
       } else {
         // Nobody may be left waiting on an engine that never came up.
-        yield* Deferred.succeed(next, Workflows.disabled);
+        yield* Deferred.succeed(next, stopped);
       }
+      const wait = Math.min(
+        Duration.toMillis(BOOT_RETRY) * 2 ** tries,
+        Duration.toMillis(BOOT_RETRY_AT_MOST),
+      );
+      failing = {
+        tries: tries + 1,
+        at: (yield* Clock.currentTimeMillis) + wait,
+        // An engine with nothing to run starts when no other does: it runs none of what is asked.
+        down: running.length === 0,
+      };
+      failedWith = asked(definitions);
       return `The workflow engine did not start: ${text(Cause.squash(built.cause))}`;
     },
     // Once `ready` is replaced it must be settled, or every caller waits on it for good.
@@ -545,10 +634,47 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
 
   /** The definitions beside the files as last read. */
   let others: ReadonlyArray<WorkflowDefinition> = [];
+  /** Tells one set of definitions from another, and one whose version is set aside. */
+  const asked = (definitions: ReadonlyArray<WorkflowDefinition>) =>
+    definitions.map((each) => `${engineTag(each)}${each.parked ? " aside" : ""}`).join("\n");
   /** They could not be read since. */
   let unread = false;
+  /** The versions among them that no engine can take, by tag: their runs wait. */
+  let aside: ReadonlySet<string> = new Set();
+  /**
+   * The definitions an engine can take. One that breaks would keep every engine from starting: its
+   * version as last read runs on, as a version never changes, or its runs wait.
+   */
+  const soundOf = Effect.fn("WorkflowRuntime.soundOf")(function* (
+    read: ReadonlyArray<WorkflowDefinition | UnsoundDefinition>,
+  ) {
+    const wasAside = aside;
+    const nowAside = new Set<string>();
+    const sound: Array<WorkflowDefinition> = [];
+    for (const each of read) {
+      const tag = engineTag(each);
+      const problem = "problem" in each ? each.problem : unsound(each);
+      if (problem === null && !("problem" in each)) {
+        sound.push(each);
+        continue;
+      }
+      const known = others.find((other) => engineTag(other) === tag && !other.parked);
+      sound.push(known ?? parked(each));
+      if (known !== undefined) continue;
+      nowAside.add(tag);
+      if (!wasAside.has(tag)) {
+        yield* Effect.logWarning("A version of an automation cannot run", {
+          version: tag,
+          problem,
+        });
+      }
+    }
+    aside = nowAside;
+    return sound;
+  });
   const withMore = (files: ReadonlyArray<WorkflowDefinition>) =>
     more.definitions(files).pipe(
+      Effect.flatMap(soundOf),
       Effect.map((read) => {
         others = read;
         unread = false;
@@ -589,9 +715,17 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }
     // Alone and with no runs to keep, a file can only be wrong by defining a version twice.
     const twice = definitionProblems([{ name, definitions: definitions.success }], [])[0];
-    return twice === undefined
-      ? ({ definitions: definitions.success, helpers } as const)
-      : ({ problem: { ...twice.problem, file: name }, helpers } as const);
+    if (twice !== undefined) {
+      return { problem: { ...twice.problem, file: name }, helpers } as const;
+    }
+    const checked = definitions.success.map((each) => ({ each, problem: unsound(each) }));
+    const wrong = checked.find(({ problem }) => problem !== null);
+    if (wrong === undefined) return { definitions: definitions.success, helpers } as const;
+    return {
+      problem: { message: `${engineTag(wrong.each)} cannot run: ${wrong.problem}`, file: name },
+      helpers,
+      sound: checked.map(({ each, problem }) => (problem === null ? each : parked(each))),
+    } as const;
   });
   /** What would run with these files, in the folder's order. */
   const gathered = (files: ReadonlyMap<string, ReadonlyArray<WorkflowDefinition>>) =>
@@ -640,7 +774,9 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       seen.set(name, yield* snapshot(source.value, loaded.helpers));
       if (loaded.definitions === undefined) {
         broken.set(name, loaded.problem);
-        pending.delete(name);
+        // With no version of the file from before to run on, what it has that is sound runs.
+        if (loaded.sound !== undefined && !good.has(name)) pending.set(name, loaded.sound);
+        else pending.delete(name);
         yield* Effect.logWarning("A workflow definitions file was not loaded", loaded.problem);
         continue;
       }
@@ -659,21 +795,26 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       if (renamed) yield* report;
       return true;
     }
+    if (changed) failing = undefined;
     const runs = yield* fileRuns;
     // A change that clashes is held back like a file that does not load: that file keeps its last
     // good version, a new one stays out, and every other change is taken.
     held.clear();
+    const merged = () => {
+      const files = new Map(good);
+      for (const [name, definitions] of pending) {
+        if (held.has(name)) continue;
+        if (definitions === null) files.delete(name);
+        else files.set(name, definitions);
+      }
+      return files;
+    };
     let next = new Map(good);
     let problems: ReturnType<typeof definitionProblems> = [];
     let blamed = true;
     while (blamed) {
       blamed = false;
-      next = new Map(good);
-      for (const [name, definitions] of pending) {
-        if (held.has(name)) continue;
-        if (definitions === null) next.delete(name);
-        else next.set(name, definitions);
-      }
+      next = merged();
       problems = definitionProblems(gathered(next), runs, good);
       for (const { problem, files: involved, clash } of problems) {
         const changing = involved.filter((name) => pending.has(name) && !held.has(name));
@@ -696,14 +837,33 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     if (standing.length > 0) {
       yield* Effect.logWarning("Workflow definitions have problems", { problems: standing });
     }
-    const taking = [...pending.keys()].filter((name) => !held.has(name));
+    let taking = [...pending.keys()].filter((name) => !held.has(name));
     // An engine that did not start is tried again, as the runs it tripped on may have ended.
     if (taking.length === 0 && !unstarted) {
       between = standing;
       yield* report;
       return true;
     }
-    const failed = yield* boot(withMore(gathered(next).flatMap((file) => file.definitions)));
+    let failed: string | null;
+    let late: ReturnType<typeof definitionProblems>;
+    do {
+      failed = yield* boot(withMore(gathered(next).flatMap((file) => file.definitions)));
+      // A run can start between the check above and the end of the engine it is on: the change
+      // that drops its version is held back all the same.
+      const stored = failed === null ? yield* (yield* Deferred.await(ready)).unfinished : [];
+      late = definitionProblems(
+        gathered(next),
+        stored.filter((run) => !more.owns(run.workflow)),
+        good,
+      ).filter(({ files: involved }) => involved.some((name) => taking.includes(name)));
+      for (const { problem, files: involved } of late) {
+        for (const name of involved.filter((each) => taking.includes(each))) {
+          held.set(name, [...(held.get(name) ?? []), { ...problem, file: name }]);
+        }
+      }
+      taking = taking.filter((name) => !held.has(name));
+      next = merged();
+    } while (late.length > 0);
     unstarted = failed !== null;
     // Kept pending until an engine runs them, so a retry still checks them against the runs of
     // the definitions that came back.
@@ -734,8 +894,6 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   });
 
   yield* lock.withPermits(1)(reload());
-  // No file defines anything yet, though runs kept from before may still be read.
-  if (!(yield* Deferred.isDone(ready))) yield* boot(withMore([]));
 
   /** What the files that run now give, with the other definitions as they are now. */
   const wantedNow = Effect.suspend(() =>
@@ -743,24 +901,46 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   );
   const refresh = Effect.gen(function* () {
     const failed = yield* boot(wantedNow);
+    notStarted = failed;
     if (failed !== null) yield* Effect.logWarning(failed);
+    // The files' change is still to be tried: this engine runs without it.
+    else if (unstarted) {
+      failing = { tries: 0, at: yield* Clock.currentTimeMillis, down: false };
+    }
     yield* report;
   });
+  const changedNow = Effect.suspend(() => {
+    failing = undefined;
+    return refresh;
+  });
+  // No file defines anything yet, though runs kept from before may still be read.
+  if (!(yield* Deferred.isDone(ready))) yield* lock.withPermits(1)(refresh);
   // The other definitions changed: the files that run now run on beside them.
   yield* more.changes.pipe(
-    Stream.runForEach(() => lock.withPermits(1)(refresh)),
+    Stream.runForEach(() => lock.withPermits(1)(changedNow)),
     Effect.forkIn(outer),
   );
   /**
-   * Takes in the version of a run stored too late for the reload that dropped it, and the
-   * definitions a reload could not read.
+   * Takes in the version of a run stored too late for the reload that dropped it, the definitions
+   * a reload could not read, and the versions set aside that are sound by now.
    */
   const takeStrays = Effect.gen(function* () {
     if (unread) {
       yield* wantedNow;
-      if (!unread) yield* refresh;
+      if (!unread) yield* changedNow;
       return;
     }
+    if (aside.size > 0) {
+      const wanted = yield* wantedNow;
+      const back = wanted.some(
+        (each) =>
+          !each.parked && running.some((now) => now.parked && engineTag(now) === engineTag(each)),
+      );
+      // Not when an engine was just asked for the same and did not start: its tries are counted.
+      if (back && asked(wanted) !== failedWith) return yield* changedNow;
+    }
+    // An engine that did not start with them would not now.
+    if (failing !== undefined) return;
     const loaded = new Set(running.map(engineTag));
     const runs = yield* (yield* Deferred.await(ready)).unfinished;
     const strays = new Set(
@@ -817,13 +997,17 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     Effect.forkIn(outer),
   );
 
+  const tend = Effect.gen(function* () {
+    if (failing !== undefined && (failing.down || failing.tries < BOOT_TRIES)) {
+      if ((yield* Clock.currentTimeMillis) < failing.at) return;
+      yield* unstarted ? reload() : refresh;
+      return;
+    }
+    if (held.size > 0 && !unstarted) yield* reload();
+    yield* takeStrays;
+  });
   yield* Effect.sleep(HELD_RETRY).pipe(
-    Effect.andThen(
-      Effect.suspend(() =>
-        held.size > 0 || unstarted ? lock.withPermits(1)(reload()) : Effect.void,
-      ),
-    ),
-    Effect.andThen(lock.withPermits(1)(takeStrays)),
+    Effect.andThen(lock.withPermits(1)(tend)),
     Effect.catchCause((cause) =>
       Effect.logWarning("Reloading workflow definitions failed", Cause.pretty(cause)),
     ),
@@ -984,15 +1168,24 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   });
 
   const remove = Effect.fn("WorkflowRuntime.remove")(function* (name: string) {
+    const file = path.join(directory, name);
     const no = single ? alone : refused(name);
     if (no !== undefined) return refusal([no]);
     const problems = yield* wouldBreak((files) => files.delete(name));
     if (problems.length > 0) return refusal(problems);
-    const removed = yield* fileSystem.remove(path.join(directory, name)).pipe(Effect.result);
+    const source = yield* fileSystem.readFileString(file).pipe(Effect.option);
+    const removed = yield* fileSystem.remove(file).pipe(Effect.result);
     if (removed._tag === "Failure") {
       return refusal([{ message: `Could not delete ${name}: ${text(removed.failure)}` }]);
     }
-    return yield* taken(name);
+    const result = yield* taken(name);
+    const needed = held.get(name);
+    if (needed === undefined || Option.isNone(source)) return result;
+    // A run started on it meanwhile. Without its file, a server that starts again could not end it.
+    const back = yield* fileSystem.writeFileString(file, source.value).pipe(Effect.result);
+    if (back._tag === "Failure") return result;
+    yield* reload();
+    return refusal(needed);
   });
 
   return Context.make(Workflows.Workflows, service).pipe(
@@ -1246,16 +1439,27 @@ export const layer = Layer.effectContext(
     const automationDefinitions = (files: ReadonlyArray<WorkflowDefinition>) =>
       mode.automations
         ? automations.runnable.pipe(
-            Effect.map((versions) =>
-              versions.map((version) =>
-                automationDefinition({
-                  ...version,
-                  inbox,
-                  workflowOf: (name) =>
-                    files
-                      .filter((definition) => definition.name === name)
-                      .toSorted((left, right) => right.version - left.version)[0],
-                }),
+            Effect.flatMap(
+              Effect.forEach((version) =>
+                Effect.try({
+                  try: () => {
+                    if (!("graph" in version)) throw new Error("Its steps cannot be read.");
+                    return automationDefinition({
+                      ...version,
+                      inbox,
+                      workflowOf: (name) =>
+                        files
+                          .filter((definition) => definition.name === name)
+                          .toSorted((left, right) => right.version - left.version)[0],
+                    });
+                  },
+                  catch: (cause) => ({
+                    name: Automations.workflowName(version.id),
+                    version: version.version,
+                    problem: text(cause),
+                    onEnd: closesRequests(inbox),
+                  }),
+                }).pipe(Effect.catch(Effect.succeed)),
               ),
             ),
           )

@@ -30,6 +30,7 @@ import {
   invoke,
   type InRun,
   RunContext,
+  type RunEnd,
   skip,
   step,
   type StepFailure,
@@ -1165,6 +1166,17 @@ interface Outcome {
   readonly branch?: "yes" | "no";
 }
 
+/** An approval nobody can answer any more leaves the inbox's "For you", whatever the version. */
+export const closesRequests =
+  (inbox: AutomationInbox["Service"]) => (_payload: unknown, end: Pick<RunEnd, "id">) =>
+    inbox
+      .closeRun(end.id)
+      .pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("An ended run's requests were not closed", error),
+        ),
+      );
+
 /**
  * The definition of one version. `workflowOf` finds a TypeScript workflow the graph starts, among
  * those loaded now.
@@ -1529,15 +1541,7 @@ export const automationDefinition = (input: {
         : graph.steps.some((each) => each.type === "bot")
           ? { concurrency: BOT_RUNS_AT_ONCE }
           : {}),
-      // An approval nobody can answer any more leaves the inbox's "For you".
-      onEnd: (_payload, end) =>
-        inbox
-          .closeRun(end.id)
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("An ended run's requests were not closed", error),
-            ),
-          ),
+      onEnd: closesRequests(inbox),
     },
     Effect.fn(function* (payload, current) {
       const fired = firedOf(payload);
