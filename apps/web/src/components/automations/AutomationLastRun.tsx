@@ -17,7 +17,7 @@ import { useThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
-import { waitsForPerson } from "./automationRun.logic";
+import { commentUrl, waitsForPerson } from "./automationRun.logic";
 import { useStepAction } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -168,7 +168,7 @@ export function AutomationLastRun(props: {
       step.type === "bot"
         ? (botStepRun(detail, step.id, props.environmentId)?.thread ?? null)
         : null;
-    const url = step.type === "bot" ? null : (touched?.url ?? null);
+    const url = step.type === "bot" ? null : (commentUrl(detail, step) ?? touched?.url ?? null);
     return [{ id: step.id, action, status, inbox, thread, url }];
   });
   return (

@@ -50,10 +50,16 @@ it("says a path joins a step drawn elsewhere, and lists the steps nothing leads 
 });
 
 it("puts a step on a link, and what followed comes after it", () => {
-  const next = insertStep(graph, { from: "yes" }, tell(freshStepId(graph, "notify")));
+  const next = insertStep(graph, { from: "yes" }, tell("notify"));
   expect(next.links).toContainEqual({ from: "yes", to: "notify" });
   expect(next.links).toContainEqual({ from: "notify", to: "after" });
   expect(next.links).not.toContainEqual({ from: "yes", to: "after" });
+});
+
+it("never gives a step the id of one taken out", () => {
+  const ids = Array.from({ length: 50 }, () => freshStepId("pullRequest-azure-devops"));
+  expect(new Set(ids).size).toBe(50);
+  for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]{1,40}$/);
 });
 
 it("takes a branching step out with the path only it led to", () => {

@@ -374,13 +374,19 @@ function useTemplates(): ReadonlyArray<AutomationTemplate> {
 
 /** For each kind of service: the one the projects use, whether it answers, and the project to fill in. */
 function useServices(environmentId: EnvironmentId, services: AutomationProjectServices) {
-  const trackers = useEnvironmentQuery(
+  const connections = useEnvironmentQuery(
     issueTrackerEnvironment.connections({ environmentId, input: {} }),
-  ).data?.trackers;
-  const hosts = useEnvironmentQuery(
+  );
+  const discovery = useEnvironmentQuery(
     sourceControlEnvironment.discovery({ environmentId, input: {} }),
     useMessages(),
-  ).data?.sourceControlProviders;
+  );
+  const trackers = connections.data?.trackers;
+  const hosts = discovery.data?.sourceControlProviders;
+  // Until both said, a service with no answer yet is not said to be missing.
+  const checked = [connections, discovery].every(
+    (query) => query.data !== null || query.error !== null,
+  );
   // A tracker of its own answers with its account; a git host, once signed in.
   const answers = (service: string) =>
     (trackers ?? []).some(
@@ -391,7 +397,7 @@ function useServices(environmentId: EnvironmentId, services: AutomationProjectSe
     const using = Object.entries(services).flatMap(([project, each]) =>
       each[need] === null ? [] : [{ project, service: each[need] }],
     );
-    const answering = using.filter((each) => answers(each.service));
+    const answering = checked ? using.filter((each) => answers(each.service)) : using;
     return {
       service: (answering[0] ?? using[0])?.service ?? null,
       connected: answering.length > 0,

@@ -350,6 +350,21 @@ const failure = (
   automations,
 });
 
+it("says a service's tool is not installed, and where to see how to install it", async () => {
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: failure("missingTool", ["Triage"]) }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("heading", { name: "The tool for Linear is not installed" }))
+    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "See how to install it" })).toBeVisible();
+});
+
 it("names every automation a disconnected account holds, and offers to reconnect it", async () => {
   await using screen = await render(
     <AutomationInboxDetail

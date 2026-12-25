@@ -10502,6 +10502,8 @@
   "79be67c8885af022": "Połącz ponownie",
   "dcd97a85fbe92bb6": "PR, zgłoszenia",
   "b16cb59232fdf8b9": "Zgłoszenia, komentarze",
+  "344bdf8dd60cd25b": "Brak wśród usług, które odpowiedziały.",
+  "0eda8fef88ae2378": "Nic jeszcze nie pasuje do tego, co ją uruchamia.",
   "7cfcf58331390206": "Adres zgłoszenia lub pull requesta",
   "7974a1ee63ea7f63": "Zmiana nie została zapisana.",
   "4666ca4799f8c86f": "Jeszcze nie może tak działać.",
@@ -10510,6 +10512,11 @@
   "289ff57a344e4a9f": "Nowa nazwa nie została zapisana.",
   "6de01d40e2e37d35": "Ten adres nie wskazuje zgłoszenia ani pull requesta, które ją uruchamia.",
   "8c9542a6291f6eab": "Narzędzie do zgłoszeń",
+  "14240fbd0c331f48": [
+    "Próba nie mogła odczytać ",
+    ["service"],
+    ": jego narzędzie nie jest zainstalowane na tym komputerze. Zainstaluj je i spróbuj ponownie."
+  ],
   "8ecba6642861b31e": [
     "Próba nie mogła odczytać ",
     ["service"],
@@ -10540,11 +10547,16 @@
   "ee128422e7b0ef25": "Naprawdę zapisze:",
   "70c07aa6b2be6b28": ["Naprawdę zapisze w ", ["item"], ":"],
   "56f3c35a172a6a33": ["Potem dalszy ciąg, zależnie od tego, co zmieni krok „", ["name"], "”"],
+  "590e6542eae411c3": "Została ponownie opublikowana w innym oknie: nic nie zostało zapisane. Wczytaj ją ponownie i spróbuj jeszcze raz.",
   "0e22c9b797212e4b": [
     ["item"],
     " nie pasuje już do tego, co ją uruchamia: nic nie zostało zapisane."
   ],
-  "590e6542eae411c3": "Została ponownie opublikowana w innym oknie: nic nie zostało zapisane. Wczytaj ją ponownie i spróbuj jeszcze raz.",
+  "4a2e3515ea319444": "Od tej próby wykonano ją już naprawdę. Zrób nową próbę, aby wykonać ją jeszcze raz.",
+  "a9213a3db38d1afc": "Yunoo uruchomiło się ponownie od tej próby: nic nie zostało zapisane. Zrób najpierw nową próbę.",
+  "c9a3db80cc0b95b4": "Nic nie wykonano. Najpierw zrób próbę, a potem wykonaj naprawdę.",
+  "31ab2c9c824c3201": "Wywołanie z tej próby nie jest już przechowywane: nic nie zostało zapisane. Zrób najpierw nową próbę.",
+  "2379f863c3f3590d": "Mogła się nie uruchomić. Możesz bezpiecznie wykonać ją naprawdę jeszcze raz: ta sama próba nigdy nie wykona się dwa razy.",
   "8b1c7dc8062e563d": "Nie udało się jej uruchomić.",
   "e0dc937e9d3d1f60": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzymałoby się od razu."],
   "f50e56546d8236b4": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzyma się od razu."],
@@ -10561,9 +10573,32 @@
   "ebda38bf734e98b0": "Wypróbuj",
   "bf4630b0adb59ac6": ["Próba na ", ["item"]],
   "5845a29c8e314266": "Uruchom",
+  "3310304df7775e18": "Zobacz, jak zainstalować",
   "54696ff0d5fe1b8e": "Połącz",
+  "78dee485e82478d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["services"],
+          " nie odpowiada: w tej próbie brakuje zgłoszeń z tej usługi. Spróbuj ponownie za chwilę."
+        ],
+        "other": [
+          ["services"],
+          " nie odpowiadają: w tej próbie brakuje zgłoszeń z tych usług. Spróbuj ponownie za chwilę."
+        ]
+      }
+    ]
+  ],
   "c6bf9a1c54204423": "Jej konto nie jest połączone: nie widzi tego, co obserwuje.",
   "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
+  "416d867bba320b95": "Na tym komputerze brakuje narzędzia: nie widzi tego, co obserwuje.",
+  "917c320f667cc57e": [
+    "Narzędzie dla ",
+    ["service"],
+    " nie jest zainstalowane na tym komputerze: nie widzi tego, co obserwuje."
+  ],
   "9bc89d1a217c6cc5": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie.",
   "f6570b3057a490f7": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada.",
   "66cc21e4ea85edcf": [
@@ -10605,7 +10640,6 @@
   "beb5e887d05e6b3a": "Ponów",
   "9dc22774232e58d9": "Nie udało się odczytać tej automatyzacji.",
   "f65a5f58a1a1ca3d": "Wypróbuj na innym",
-  "665343455d971eda": "Nic jeszcze nie pasuje do tego, co ją uruchamia.",
   "9136d176885f47ad": "Wypróbuj na nim",
   "a3bf9c945c7318bb": "Automatyzacje",
   "5f0a4754bba9dc32": "Żadne zgłoszenie ani pull request nie pasuje jeszcze do tego, co ją uruchamia",
@@ -10628,6 +10662,7 @@
   "08d1795a916cb673": "Ta automatyzacja została zmieniona w innym oknie.",
   "22039ec2757b28f9": "Zachowaj moją wersję",
   "6e32f8f1015a0a7a": "Weź tamtą",
+  "c8358fa8f2841a40": "Zrób nową próbę",
   "dd4f92a41dd071fc": "Włącz bez uruchamiania ich",
   "8e4fa05dd7fb18e3": "Włącz i uruchom je",
   "06e48a8df82c12a8": "Zobacz uruchomienie",
@@ -10869,6 +10904,8 @@
   "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
   "7fc107b7cd837e7b": "Nie widzi tego, co obserwuje: konto nie jest połączone",
   "7b20edcf86001346": [["service"], " nie jest połączony"],
+  "7b67d054b8fb9da9": "Nie widzi tego, co obserwuje: brakuje narzędzia",
+  "019484f65693f3d2": ["Narzędzie dla ", ["service"], " nie jest zainstalowane"],
   "d78269d366176513": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada",
   "21f88aa0b1bdfea0": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie",
   "e53ff4b8e487b23f": "Obserwowany stan już nie istnieje",
@@ -10924,6 +10961,7 @@
   "cfd7e6c7936126ba": "Wstaw informację",
   "911942606f91a955": "usługa",
   "c4ffc10db2241eb9": [["service"], ": trzeba połączyć ponownie"],
+  "f5b664189cf5860b": ["narzędzie dla ", ["service"], " nie jest zainstalowane"],
   "74f065be0e5153c2": [["service"], " nie odpowiada"],
   "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
   "40fc7281be218f43": "brak aplikacji połączonej z projektem",
@@ -10938,6 +10976,11 @@
   "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
   "b162f6aadb93cc58": "krok nie mógł się zakończyć",
   "b3e4e57da36818d9": [["service"], " odrzucił krok: konto nie jest już połączone."],
+  "089b55530c9397e7": [
+    "Narzędzie, którego Yunoo potrzebuje dla ",
+    ["service"],
+    ", nie jest zainstalowane na tym komputerze."
+  ],
   "49659c12cef790e4": [["service"], " nie odpowiedział."],
   "a32a0227bc5e882f": [["service"], " otrzymał zbyt wiele żądań i prosi o odczekanie."],
   "7e759d098cf2d583": "Projekt tego kroku nie ma połączonej aplikacji dla zgłoszeń ani pull requestów.",
@@ -11010,6 +11053,7 @@
     ]
   ],
   "653d9e6191fdc915": "zmieniono stan",
+  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
   "371e27ce1822cfad": "ustawiono priorytet Pilny",
   "3b554ab3d09d2902": "ustawiono priorytet Wysoki",
   "8c4744b18bad99b8": "ustawiono priorytet Średni",
@@ -11091,6 +11135,12 @@
   "a2fd31b5a0e8fe24": ["nie udało się jeszcze odczytać ", ["project"]],
   "e26bed9a34f43223": [["service"], ": brak odpowiedzi dla ", ["project"]],
   "9c568d78127faf6b": [["service"], ": brak połączenia, nie odczytano ", ["project"]],
+  "f7a364331c8f2092": [
+    "narzędzie dla ",
+    ["service"],
+    " nie było zainstalowane, nie odczytano ",
+    ["project"]
+  ],
   "fb5ee4e04655693f": [["service"], ": prośba o odczekanie, nie odczytano ", ["project"]],
   "102d10b6ff5a5ed4": [["project"], " nie ma połączonej aplikacji"],
   "48560f12e066a594": "nie znaleziono jej projektu",
@@ -14566,7 +14616,6 @@
   "94128d51e27389a8": "może zostać przypisane",
   "9d818c7dccf7e29b": ["przypisano do: ", ["name"]],
   "f3371f4fb640d105": ["przypisane do: ", ["name"]],
-  "ed1e91854f51f203": ["przeniesiono do ", ["state"]],
   "a2e6d8bfb02b98b1": ["przechodzi do ", ["state"]],
   "ecda106ca55dda7b": ["priorytet: ", ["priority"]],
   "73328dd2612ccf16": ["etykiety: ", ["labels"]],
@@ -14635,6 +14684,46 @@
           ". Wznowią działanie samoczynnie po ponownym połączeniu ",
           ["service"],
           "."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już pull requestów w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po zainstalowaniu narzędzia."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już pull requestów w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po zainstalowaniu narzędzia."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już zgłoszeń w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po zainstalowaniu narzędzia."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już zgłoszeń w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po zainstalowaniu narzędzia."
         ]
       }
     ]

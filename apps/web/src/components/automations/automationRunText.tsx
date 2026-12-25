@@ -64,6 +64,8 @@ export function useFailureText() {
       switch (failure?.code) {
         case "disconnected":
           return gt`${{ service }} to reconnect`;
+        case "missingTool":
+          return gt`the tool for ${{ service }} is not installed`;
         case "unavailable":
           return gt`${{ service }} is not answering`;
         case "waiting":
@@ -98,6 +100,8 @@ export function useFailureText() {
       switch (failure?.code) {
         case "disconnected":
           return gt`${{ service }} turned the step down: its account is no longer connected.`;
+        case "missingTool":
+          return gt`The tool Yunoo reads ${{ service }} with is not installed on this computer.`;
         case "unavailable":
           return gt`${{ service }} did not answer.`;
         case "waiting":
@@ -308,6 +312,7 @@ export function useEventLine() {
       case "notStopped":
         return gt`a waiting run could not be stopped, it may still start`;
       case "tooManyStarts":
+      case "tooManyWrites":
         return gt`paused by itself, it started ${{ count }} times in an hour`;
       case "tooManyStartsHere":
         return gt`paused by itself, your automations started ${{ count }} times in an hour`;
@@ -333,6 +338,8 @@ export function useEventLine() {
         return gt`${{ service }} did not answer for ${{ project: at }}`;
       case "disconnected":
         return gt`${{ service }} was not connected, so ${{ project: at }} was not read`;
+      case "missingTool":
+        return gt`the tool for ${{ service }} was not installed, so ${{ project: at }} was not read`;
       case "waiting":
         return gt`${{ service }} asked to wait, so ${{ project: at }} was not read`;
       case "notConnected":

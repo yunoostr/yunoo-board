@@ -21,7 +21,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { part, plural, T, useGT } from "gt-react";
+import { part, plural, T, useGT, useLocale } from "gt-react";
 import {
   ChevronDownIcon,
   EllipsisIcon,
@@ -198,6 +198,8 @@ function useAppChoices(
 function TryItemPicker(props: {
   readonly items: ReadonlyArray<AutomationTryItem>;
   readonly chosen: string | undefined;
+  /** A service did not say what it has. */
+  readonly incomplete: boolean;
   readonly busy: boolean;
   readonly onPick: (url: string) => void;
 }) {
@@ -219,7 +221,9 @@ function TryItemPicker(props: {
         <div className="flex flex-col">
           {props.items.length === 0 ? (
             <p className="px-2 py-1.5 text-sm text-muted-foreground">
-              <T>None suits what starts it yet.</T>
+              {props.incomplete
+                ? gt`None found among the services that answered.`
+                : gt`None suits what starts it yet.`}
             </p>
           ) : (
             props.items.map((item) => (
@@ -279,6 +283,7 @@ function Editor(props: {
   readonly onHistory: (open: boolean) => void;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const { environmentId, automation, showHistory } = props;
   const updateDraft = useAtomCommand(automationEnvironment.updateDraft, { reportFailure: false });
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
@@ -336,8 +341,17 @@ function Editor(props: {
     setAnswered(publishedOf(now));
     setListThen(listed.data);
   };
-  /** An error that comes of a service not connected: it offers to connect it. */
-  const [connectError, setConnectError] = useState<string | null>(null);
+  /** An error that comes with the way out of it: connect a service, install its tool, try again. */
+  const [wayOut, setWayOut] = useState<{
+    readonly error: string;
+    readonly by: "connect" | "install" | "retry";
+    /** What to try again on; absent, the newest that suits. */
+    readonly item?: string | undefined;
+  } | null>(null);
+  const failWith = (said: string, by: "connect" | "install" | "retry", item?: string) => {
+    setWayOut({ error: said, by, item });
+    setError(said);
+  };
   const openConnections = () =>
     void navigate({ to: "/settings/source-control", search: { machine: environmentId } });
   const [name, setName] = useState(automation.name);
@@ -530,6 +544,7 @@ function Editor(props: {
   const startTry = async (item?: string) => {
     if (trying) return;
     setTrying(true);
+    if (wayOut?.error === error) setError(null);
     const changes = canvasChanges.current;
     const result = await tryGraph({
       environmentId,
@@ -542,17 +557,23 @@ function Editor(props: {
   };
   /** Why a try failed, in the person's words; a service not connected offers to connect it. */
   const tryFailed = (result: Parameters<typeof squashAtomCommandFailure>[0], item?: string) => {
-    if (item !== undefined) {
+    const failure = squashAtomCommandFailure(result);
+    if (item !== undefined && !(isRunError(failure) && failure.trouble !== undefined)) {
       return setError(gt`This address is not an issue or a pull request that starts it.`);
     }
-    const failure = squashAtomCommandFailure(result);
     const service = isRunError(failure)
       ? servicePresentation(failure.service ?? "").providerName || gt`The tracker`
       : "";
     if (isRunError(failure) && failure.trouble === "disconnected") {
-      const said = gt`The try could not read ${{ service }}: it is not connected. Connect it, then try again.`;
-      setConnectError(said);
-      return setError(said);
+      return failure.toolMissing === true
+        ? failWith(
+            gt`The try could not read ${{ service }}: its tool is not installed on this computer. Install it, then try again.`,
+            "install",
+          )
+        : failWith(
+            gt`The try could not read ${{ service }}: it is not connected. Connect it, then try again.`,
+            "connect",
+          );
     }
     setError(
       !isRunError(failure)
@@ -583,6 +604,7 @@ function Editor(props: {
   };
   const runForRealOnce = async (trial: AutomationTryResult | null) => {
     if (trial === null) return;
+    if (wayOut?.error === error) setError(null);
     if (!published.enabled) {
       return setError(gt`It is paused: turn it on, then do it for real.`);
     }
@@ -632,10 +654,13 @@ function Editor(props: {
       }
       if (tried.outcome !== "held") return [];
       // The action on its item, then what it writes: "Comments on YB-498: …".
-      const action = stepAction(step, onTrigger(step) ? trial.on : null) ?? name;
+      const on = tried.on?.name ?? (onTrigger(step) ? trial.on : null);
+      const action = stepAction(step, on) ?? name;
       const said = (tried.text ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
       return [`• ${said === "" ? action : gt`${{ action }}: ${{ text: said }}`}`];
     });
+    // One that writes on another item than the one that starts it: each line says where.
+    const elsewhere = trial.steps.some(({ on }) => on !== undefined && on.url !== trial.url);
     const confirmed = await (requestConfirmDialog(
       [
         // The dialog takes the first line that ends in a question mark as its title: this one,
@@ -643,7 +668,7 @@ function Editor(props: {
         gt`Do it for real?`,
         writes.length === 0
           ? gt`It runs the automation as it is turned on. Nothing it does writes.`
-          : trial.on === null
+          : trial.on === null || elsewhere
             ? gt`It will really write:`
             : gt`It will really write on ${{ item: trial.on }}:`,
         ...writes,
@@ -662,7 +687,7 @@ function Editor(props: {
       input: {
         id,
         ...(version === null ? {} : { version }),
-        ...(trial.url === undefined ? {} : { item: trial.url }),
+        ...(trial.tryId === undefined ? {} : { tryId: trial.tryId }),
       },
     });
     if (result._tag === "Success") {
@@ -671,20 +696,52 @@ function Editor(props: {
       return setTrial(null);
     }
     const failure = squashAtomCommandFailure(result);
-    setError(
-      isRunError(failure) && failure.problem.includes("no longer suits")
-        ? gt`${{ item: trial.on ?? "" }} no longer suits what starts it: nothing was written.`
-        : isConflict(failure)
-          ? gt`It was published again in another window: nothing was written. Reload it, then try again.`
-          : isPaused(failure)
-            ? gt`It is paused: turn it on, then do it for real.`
-            : gt`It could not be run.`,
-    );
+    if (isConflict(failure)) {
+      return setError(
+        gt`It was published again in another window: nothing was written. Reload it, then try again.`,
+      );
+    }
+    if (isPaused(failure)) return setError(gt`It is paused: turn it on, then do it for real.`);
+    switch (isRunError(failure) ? failure.code : "startUnknown") {
+      case "noLongerSuits":
+        return failWith(
+          gt`${{ item: trial.on ?? "" }} no longer suits what starts it: nothing was written.`,
+          "retry",
+        );
+      case "tryUsed":
+        return failWith(
+          gt`It already ran for real since this try. Make a new try to run it once more.`,
+          "retry",
+          trial.url,
+        );
+      case "tryForgotten":
+        return failWith(
+          gt`Yunoo restarted since this try: nothing was written. Make a new try first.`,
+          "retry",
+          trial.url,
+        );
+      case "tryNeeded":
+        return failWith(gt`Nothing was run. Make a try first, then do it for real.`, "retry");
+      case "callGone":
+        return failWith(
+          gt`The call this try was on is no longer kept: nothing was written. Make a new try first.`,
+          "retry",
+        );
+      case "startUnknown":
+        // The same try stays on screen: asked again, it is the same run, never a second one.
+        setTrial(trial);
+        return setError(
+          gt`It may not have started. You can safely do it for real again: the same try never runs twice.`,
+        );
+      default:
+        return setError(gt`It could not be run.`);
+    }
   };
   /** Started by hand and on: run it, after the same confirmation a try then "for real" gives. */
   const launch = async () => {
     if (trying || runningForReal.current) return;
     setTrying(true);
+    if (wayOut?.error === error) setError(null);
     const result = await tryGraph({ environmentId, input: { id, graph } });
     setTrying(false);
     if (result._tag !== "Success") return tryFailed(result);
@@ -724,7 +781,7 @@ function Editor(props: {
 
   const add = (place: Place, choice: StepChoice) => {
     if (readOnly) return;
-    const step = choice.make(freshStepId(graph, choice.section === "bots" ? "bot" : choice.key));
+    const step = choice.make(freshStepId(choice.section === "bots" ? "bot" : choice.key));
     change(insertStep(graph, place, step));
     setFresh(new Set([...fresh, step.id]));
     setSelected(step.id);
@@ -859,6 +916,11 @@ function Editor(props: {
   const shown = problems.filter(
     (problem) => problem.code !== "noTrigger" && !fresh.has(problem.step),
   );
+  /** The services a try got no answer from. */
+  const silent = trial?.unanswered ?? [];
+  const silentNames = new Intl.ListFormat(locale, { type: "conjunction" }).format(
+    silent.map((service) => servicePresentation(service).providerName),
+  );
   const flagged = new Set([...shown, ...refused].map((problem) => problem.step));
   const canvasProps = {
     selected: showHistory ? null : open,
@@ -957,7 +1019,7 @@ function Editor(props: {
                 role="status"
                 className="sr-only min-w-0 truncate text-sm text-muted-foreground md:not-sr-only"
               >
-                {trial.items !== undefined && trial.on === null ? (
+                {trial.items !== undefined && trial.on === null && silent.length === 0 ? (
                   <T>No issue or pull request suits what starts it yet</T>
                 ) : (
                   <T>Try: nothing was written in your apps</T>
@@ -967,6 +1029,7 @@ function Editor(props: {
                 <TryItemPicker
                   items={trial.items}
                   chosen={trial.url}
+                  incomplete={silent.length > 0}
                   busy={trying}
                   onPick={(url) => void startTry(url)}
                 />
@@ -1112,17 +1175,38 @@ function Editor(props: {
               <T>Try again</T>
             </Button>
           ) : null}
-          {error === connectError ? (
-            <Button size="xs" variant="outline" onClick={openConnections}>
-              {gt`Connect`}
+          {error !== wayOut?.error ? null : wayOut.by === "retry" ? (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={trying}
+              onClick={() => void startTry(wayOut.item)}
+            >
+              <T>Make a new try</T>
             </Button>
-          ) : null}
+          ) : (
+            <Button size="xs" variant="outline" onClick={openConnections}>
+              {wayOut.by === "install" ? gt`See how to install it` : gt`Connect`}
+            </Button>
+          )}
+        </div>
+      )}
+      {silent.length === 0 ? null : (
+        <div role="status" className="border-b px-6 py-2 text-sm text-warning-foreground">
+          {gt`${plural(
+            { count: silent.length },
+            {
+              one: part`${{ services: silentNames }} did not answer: its issues are not in this try. Try again in a moment.`,
+              other: part`${{ services: silentNames }} did not answer: their issues are not in this try. Try again in a moment.`,
+            },
+          )}`}
         </div>
       )}
       {/* On, but blind to what it watches: said here as in the list, with the way to fix it. */}
       {published.enabled &&
       error === null &&
       (summary?.problem === "disconnected" ||
+        summary?.problem === "missingTool" ||
         summary?.problem === "unavailable" ||
         summary?.problem === "waiting") ? (
         <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
@@ -1131,13 +1215,17 @@ function Editor(props: {
               ? summary.triggerService === undefined
                 ? gt`Its account is not connected: it cannot see what it watches.`
                 : gt`${{ service: servicePresentation(summary.triggerService).providerName }} is not connected: it cannot see what it watches.`
-              : summary.problem === "waiting"
-                ? gt`It cannot see what it watches for now: the service asks to wait.`
-                : gt`It cannot see what it watches for now: the service is not answering.`}
+              : summary.problem === "missingTool"
+                ? summary.triggerService === undefined
+                  ? gt`A tool is not installed on this computer: it cannot see what it watches.`
+                  : gt`The tool for ${{ service: servicePresentation(summary.triggerService).providerName }} is not installed on this computer: it cannot see what it watches.`
+                : summary.problem === "waiting"
+                  ? gt`It cannot see what it watches for now: the service asks to wait.`
+                  : gt`It cannot see what it watches for now: the service is not answering.`}
           </span>
-          {summary.problem === "disconnected" ? (
+          {summary.problem === "disconnected" || summary.problem === "missingTool" ? (
             <Button size="xs" variant="outline" onClick={openConnections}>
-              {gt`Connect`}
+              {summary.problem === "missingTool" ? gt`See how to install it` : gt`Connect`}
             </Button>
           ) : null}
         </div>

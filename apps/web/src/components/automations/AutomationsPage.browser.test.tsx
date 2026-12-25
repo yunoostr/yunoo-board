@@ -66,14 +66,18 @@ vi.mock(import("~/state/environments"), async (original) => ({
   })),
 }));
 
-/** Whether Linear and GitHub answer, and what Create was asked. */
-const apps = vi.hoisted(() => ({ connected: true, created: [] as Array<AutomationCreateInput> }));
+/** Whether Linear and GitHub answer, null before they were asked, and what Create was asked. */
+const apps = vi.hoisted(() => ({
+  connected: true as boolean | null,
+  created: [] as Array<AutomationCreateInput>,
+}));
 
 vi.mock(import("~/state/query"), async (original) => {
   const real = await original();
   const useEnvironmentQuery: typeof real.useEnvironmentQuery = (atom, resolve) => {
     const view = real.useEnvironmentQuery(atom, resolve);
     const label = String(atom?.label?.[0] ?? "");
+    if (apps.connected === null) return { ...view, data: null, error: null };
     if (label.includes("issue-trackers:connections")) {
       const trackers = [
         { tracker: "linear", connected: true, account: apps.connected ? "me" : null },
@@ -240,7 +244,7 @@ it("says how to turn them on while no machine has them", async () => {
     .toBeVisible();
 });
 
-const emptyWithApps = (connected: boolean) => {
+const emptyWithApps = (connected: boolean | null) => {
   store.entries = [];
   store.environments = [mac];
   store.services = new Map([[mac, { p1: { issues: "linear", pullRequests: "github" } }]]);
@@ -299,6 +303,14 @@ it("opens each template as a draft on the one project, that runs once what it fl
     }
     expect(automationProblems(filled(graph), { publishing: true })).toEqual([]);
   }
+});
+
+it("says no app is missing before it knows", async () => {
+  emptyWithApps(null);
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByRole("button", { name: /^Sort new issues/ })).toBeVisible();
+  await expect.element(screen.getByText("Linear is not connected.")).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Connect" })).not.toBeInTheDocument();
 });
 
 it("says a template's app is not connected, and offers to connect it", async () => {

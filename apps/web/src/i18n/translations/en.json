@@ -9453,6 +9453,8 @@
   "79be67c8885af022": "Reconnect",
   "dcd97a85fbe92bb6": "Pull requests, issues",
   "b16cb59232fdf8b9": "Issues, comments",
+  "344bdf8dd60cd25b": "None found among the services that answered.",
+  "0eda8fef88ae2378": "None suits what starts it yet.",
   "7cfcf58331390206": "Address of an issue or a pull request",
   "7974a1ee63ea7f63": "The change was not saved.",
   "4666ca4799f8c86f": "It cannot run like this yet.",
@@ -9461,6 +9463,11 @@
   "289ff57a344e4a9f": "The new name was not saved.",
   "6de01d40e2e37d35": "This address is not an issue or a pull request that starts it.",
   "8c9542a6291f6eab": "The tracker",
+  "14240fbd0c331f48": [
+    "The try could not read ",
+    ["service"],
+    ": its tool is not installed on this computer. Install it, then try again."
+  ],
   "8ecba6642861b31e": [
     "The try could not read ",
     ["service"],
@@ -9491,8 +9498,13 @@
   "ee128422e7b0ef25": "It will really write:",
   "70c07aa6b2be6b28": ["It will really write on ", ["item"], ":"],
   "56f3c35a172a6a33": ["Then what comes next, by what “", ["name"], "” changes"],
-  "0e22c9b797212e4b": [["item"], " no longer suits what starts it: nothing was written."],
   "590e6542eae411c3": "It was published again in another window: nothing was written. Reload it, then try again.",
+  "0e22c9b797212e4b": [["item"], " no longer suits what starts it: nothing was written."],
+  "4a2e3515ea319444": "It already ran for real since this try. Make a new try to run it once more.",
+  "a9213a3db38d1afc": "Yunoo restarted since this try: nothing was written. Make a new try first.",
+  "c9a3db80cc0b95b4": "Nothing was run. Make a try first, then do it for real.",
+  "31ab2c9c824c3201": "The call this try was on is no longer kept: nothing was written. Make a new try first.",
+  "2379f863c3f3590d": "It may not have started. You can safely do it for real again: the same try never runs twice.",
   "8b1c7dc8062e563d": "It could not be run.",
   "e0dc937e9d3d1f60": ["Delete “", ["name"], "”? A run going on would stop now."],
   "f50e56546d8236b4": ["Delete “", ["name"], "”? Its run going on stops now."],
@@ -9509,9 +9521,32 @@
   "ebda38bf734e98b0": "Try",
   "bf4630b0adb59ac6": ["Try on ", ["item"]],
   "5845a29c8e314266": "Run it",
+  "3310304df7775e18": "See how to install it",
   "54696ff0d5fe1b8e": "Connect",
+  "78dee485e82478d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["services"],
+          " did not answer: its issues are not in this try. Try again in a moment."
+        ],
+        "other": [
+          ["services"],
+          " did not answer: their issues are not in this try. Try again in a moment."
+        ]
+      }
+    ]
+  ],
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
+  "416d867bba320b95": "A tool is not installed on this computer: it cannot see what it watches.",
+  "917c320f667cc57e": [
+    "The tool for ",
+    ["service"],
+    " is not installed on this computer: it cannot see what it watches."
+  ],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
   "66cc21e4ea85edcf": [
@@ -9531,7 +9566,6 @@
   "beb5e887d05e6b3a": "Redo",
   "9dc22774232e58d9": "This automation could not be read.",
   "f65a5f58a1a1ca3d": "Try on another one",
-  "665343455d971eda": "None suits what starts it yet.",
   "9136d176885f47ad": "Try on it",
   "a3bf9c945c7318bb": "Automations",
   "5f0a4754bba9dc32": "No issue or pull request suits what starts it yet",
@@ -9554,6 +9588,7 @@
   "08d1795a916cb673": "This automation was changed in another window.",
   "22039ec2757b28f9": "Keep my version",
   "6e32f8f1015a0a7a": "Take the other one",
+  "c8358fa8f2841a40": "Make a new try",
   "dd4f92a41dd071fc": "Turn it on without them",
   "8e4fa05dd7fb18e3": "Turn it on and start them",
   "06e48a8df82c12a8": "See the run",
@@ -9791,6 +9826,8 @@
   "8bd1c56b4e098eec": ["Waits for your approval: ", ["question"]],
   "7fc107b7cd837e7b": "Cannot see what it watches: its account is not connected",
   "7b20edcf86001346": [["service"], " is not connected"],
+  "7b67d054b8fb9da9": "Cannot see what it watches: a tool is not installed",
+  "019484f65693f3d2": ["The tool for ", ["service"], " is not installed"],
   "d78269d366176513": "Cannot see what it watches for now: the service is not answering",
   "21f88aa0b1bdfea0": "Cannot see what it watches for now: the service asks to wait",
   "e53ff4b8e487b23f": "The state it watches no longer exists",
@@ -9846,6 +9883,7 @@
   "cfd7e6c7936126ba": "Insert an info",
   "911942606f91a955": "the service",
   "c4ffc10db2241eb9": [["service"], " to reconnect"],
+  "f5b664189cf5860b": ["the tool for ", ["service"], " is not installed"],
   "74f065be0e5153c2": [["service"], " is not answering"],
   "2d749c6c8e11cbad": [["service"], " asks to wait"],
   "40fc7281be218f43": "no app connected to the project",
@@ -9860,6 +9898,11 @@
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
   "b162f6aadb93cc58": "a step could not finish",
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
+  "089b55530c9397e7": [
+    "The tool Yunoo reads ",
+    ["service"],
+    " with is not installed on this computer."
+  ],
   "49659c12cef790e4": [["service"], " did not answer."],
   "a32a0227bc5e882f": [["service"], " received too many requests and asks to wait."],
   "7e759d098cf2d583": "The project of this step has no app connected for its issues or its pull requests.",
@@ -9924,6 +9967,7 @@
     ]
   ],
   "653d9e6191fdc915": "state changed",
+  "ed1e91854f51f203": ["moved to ", ["state"]],
   "371e27ce1822cfad": "priority set to Urgent",
   "3b554ab3d09d2902": "priority set to High",
   "8c4744b18bad99b8": "priority set to Medium",
@@ -10003,6 +10047,13 @@
   "a2fd31b5a0e8fe24": [["project"], " could not be read yet"],
   "e26bed9a34f43223": [["service"], " did not answer for ", ["project"]],
   "9c568d78127faf6b": [["service"], " was not connected, so ", ["project"], " was not read"],
+  "f7a364331c8f2092": [
+    "the tool for ",
+    ["service"],
+    " was not installed, so ",
+    ["project"],
+    " was not read"
+  ],
   "fb5ee4e04655693f": [["service"], " asked to wait, so ", ["project"], " was not read"],
   "102d10b6ff5a5ed4": [["project"], " has no app connected"],
   "48560f12e066a594": "its project was not found",
@@ -13292,7 +13343,6 @@
   "94128d51e27389a8": "may be assigned",
   "9d818c7dccf7e29b": ["was assigned to ", ["name"]],
   "f3371f4fb640d105": ["assigned to ", ["name"]],
-  "ed1e91854f51f203": ["moved to ", ["state"]],
   "a2e6d8bfb02b98b1": ["moves to ", ["state"]],
   "ecda106ca55dda7b": ["priority: ", ["priority"]],
   "73328dd2612ccf16": ["labels: ", ["labels"]],
@@ -13365,6 +13415,46 @@
           ". They start again by themselves once ",
           ["service"],
           " is connected again."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". It starts again by itself once the tool is installed."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". They start again by themselves once the tool is installed."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". It starts again by itself once the tool is installed."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". They start again by themselves once the tool is installed."
         ]
       }
     ]

@@ -7,6 +7,7 @@ import {
   AutomationRunError,
   type AutomationGraph,
   type AutomationListResult,
+  type AutomationTryInput,
   type AutomationTryResult,
   AutomationId,
   type AutomationPublishInput,
@@ -67,9 +68,11 @@ const server = vi.hoisted(() => ({
   /** Set, a name change waits for it. */
   nameHeld: null as Promise<void> | null,
   deletedIds: [] as Array<string>,
-  /** The item each try and each run for real was asked on. */
+  /** The item each try was asked on, and the try each run for real was asked for. */
   tried: [] as Array<string | undefined>,
   ran: [] as Array<string | undefined>,
+  /** Set, the next run for real fails with it. */
+  runFails: null as AutomationRunError | Error | null,
   tryFails: null as AutomationRunError | null,
   /** The automation's newest run, as the live list and the run's own read give it. */
   runDetail: null as WorkflowRunDetail | null,
@@ -180,7 +183,12 @@ vi.mock("~/state/use-atom-command", () => ({
     (command: { readonly label: string }) =>
     async (call: {
       readonly input: AutomationUpdateDraftInput &
-        Partial<AutomationPublishInput & AutomationSetEnabledInput & AutomationRunNowInput>;
+        Partial<
+          AutomationPublishInput &
+            AutomationSetEnabledInput &
+            AutomationRunNowInput &
+            AutomationTryInput
+        >;
     }) => {
       if (command.label.endsWith(":read")) {
         server.readCount += 1;
@@ -212,8 +220,13 @@ vi.mock("~/state/use-atom-command", () => ({
         if (call.input.version !== server.version) {
           return AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "version" })));
         }
-        server.ran.push(call.input.item);
+        server.ran.push(call.input.tryId);
         await server.runHeld;
+        if (server.runFails !== null) {
+          const failure = server.runFails;
+          server.runFails = null;
+          return AsyncResult.failure(Cause.fail(failure));
+        }
         return AsyncResult.success({});
       }
       if (command.label.endsWith(":try")) {
@@ -321,6 +334,7 @@ const freshServer = () => {
   server.tried = [];
   server.ran = [];
   server.runHeld = null;
+  server.runFails = null;
   server.runDetail = null;
   server.tryFails = null;
   server.threadAsks = null;
@@ -810,9 +824,11 @@ it("keeps the commas of labels typed by hand, and splits them on leaving the fie
 
 it("refused, keeps a step just added marked until it is set", async () => {
   freshServer();
-  server.refuse = [{ code: "required", step: "notify", detail: "message", message: "Empty." }];
   await using screen = await render(editor());
   await addNotify();
+  await vi.waitFor(() => expect(server.graph.steps).toHaveLength(1));
+  const step = server.graph.steps[0]!.id;
+  server.refuse = [{ code: "required", step, detail: "message", message: "Empty." }];
   await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
   // Another change clears the server's answer; the step's own lack still shows.
@@ -999,6 +1015,7 @@ it("tries the canvas on screen, shows what would be written, and says nothing wa
 });
 
 const twoIssues = {
+  tryId: "try-1",
   on: "VEL-52",
   url: "https://linear.app/t/issue/VEL-52",
   items: [
@@ -1057,7 +1074,7 @@ it("does it for real on the issue tried, after naming it and each write", async 
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
   await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
-  await vi.waitFor(() => expect(server.ran).toEqual([twoIssues.url]));
+  await vi.waitFor(() => expect(server.ran).toEqual(["try-1"]));
   expect(host.asked[0]?.split("\n").slice(0, 2)).toEqual([
     "Do it for real?",
     "It will really write on VEL-52:",
@@ -1240,6 +1257,19 @@ it("says at the top where its last run ran and what each step did, with links", 
   await expect.element(screen.getByRole("link", { name: "Open the inbox" })).toBeVisible();
 });
 
+it("opens the comment a step posted, when its tracker says where it is", async () => {
+  freshServer();
+  published(toldAndSaid());
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  const url = "https://linear.app/t/issue/VEL-52#comment-7";
+  const posted = { ...ran.steps[0]!, name: "say", result: { commented: true, url } };
+  server.runDetail = { ...ran, steps: [...ran.steps, posted] };
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByRole("link", { name: "Open", exact: true }))
+    .toHaveAttribute("href", url);
+});
+
 it("says a run is going on while it does", async () => {
   freshServer();
   server.graph = toldAndSaid();
@@ -1328,6 +1358,162 @@ it("says why a try could not be made: which service, and what to do", async () =
   await expect.element(screen.getByRole("button", { name: "Connect" })).toBeVisible();
 });
 
+it("says the tool a service is read with is not installed, rather than not connected", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.tryFails = new AutomationRunError({
+    problem: "Could not list issues.",
+    trouble: "disconnected",
+    toolMissing: true,
+    service: "github",
+  });
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect
+    .element(
+      screen.getByText(
+        "The try could not read GitHub: its tool is not installed on this computer. Install it, then try again.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "See how to install it" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect" })).not.toBeInTheDocument();
+});
+
+it("names the service that did not answer a try, and never says there is nothing", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.trial = { tryId: "try-1", on: null, items: [], unanswered: ["github"], steps: [] };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect
+    .element(
+      screen.getByText(
+        "GitHub did not answer: its issues are not in this try. Try again in a moment.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("No issue or pull request suits what starts it yet"))
+    .not.toBeInTheDocument();
+});
+
+const onTryOfVel52 = async (screen: Screen) => {
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+};
+
+it.each([
+  {
+    code: "tryUsed",
+    said: "It already ran for real since this try. Make a new try to run it once more.",
+    on: twoIssues.url,
+  },
+  {
+    code: "tryForgotten",
+    said: "Yunoo restarted since this try: nothing was written. Make a new try first.",
+    on: twoIssues.url,
+  },
+  {
+    code: "callGone",
+    said: "The call this try was on is no longer kept: nothing was written. Make a new try first.",
+    on: undefined,
+  },
+  {
+    code: "noLongerSuits",
+    said: "VEL-52 no longer suits what starts it: nothing was written.",
+    on: undefined,
+  },
+])("refused for real as $code, says so and offers to try again", async ({ code, said, on }) => {
+  freshServer();
+  published(onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]));
+  server.trial = twoIssues;
+  server.runFails = new AutomationRunError({ problem: "Refused.", code });
+  using _host = confirmHost(true);
+  await using screen = await render(editor());
+  await onTryOfVel52(screen);
+  await expect.element(screen.getByText(said)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Make a new try" }));
+  await vi.waitFor(() => expect(server.tried).toEqual([undefined, on]));
+  await expect.element(screen.getByText(said)).not.toBeInTheDocument();
+});
+
+it.each([
+  new AutomationRunError({ problem: "Unknown.", code: "startUnknown" }),
+  new Error("The connection was lost."),
+])("not told whether it started, asks again for the same try: %s", async (failure) => {
+  freshServer();
+  published({
+    trigger: { type: "manual" },
+    steps: [{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }],
+    links: [{ from: "trigger", to: "tell" }],
+  });
+  server.trial = {
+    tryId: "try-1",
+    on: null,
+    steps: [{ step: "tell", outcome: "held", text: "Hi" }],
+  };
+  server.runFails = failure;
+  using _host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await expect
+    .element(
+      screen.getByText(
+        "It may not have started. You can safely do it for real again: the same try never runs twice.",
+      ),
+    )
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Do it for real" }));
+  await vi.waitFor(() => expect(server.ran).toEqual(["try-1", "try-1"]));
+  expect(server.tried).toHaveLength(1);
+});
+
+it("names in the confirmation the pull request a run by hand writes on", async () => {
+  freshServer();
+  published({
+    trigger: { type: "manual" },
+    steps: [
+      {
+        id: "say",
+        title: "",
+        type: "pullRequest",
+        action: "comment",
+        project: "p",
+        pullRequest: [{ text: "https://github.com/acme/shop/pull/2" }],
+        body: [{ text: "Seen" }],
+      },
+    ],
+    links: [{ from: "trigger", to: "say" }],
+  });
+  const on = { name: "#2", title: "A note", url: "https://github.com/acme/shop/pull/2" };
+  server.trial = {
+    tryId: "try-1",
+    on: null,
+    steps: [{ step: "say", outcome: "held", text: "Seen", on }],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]).toBe("Do it for real?\nIt will really write:\n• Comments on #2: Seen");
+});
+
+it("gives a step added after one taken out an id of its own", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  await addNotify();
+  await vi.waitFor(() => expect(server.graph.steps).toHaveLength(1));
+  const before = server.graph.steps[0]!.id;
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await addNotify();
+  await vi.waitFor(() => {
+    expect(server.graph.steps).toHaveLength(1);
+    expect(server.graph.steps[0]!.id).not.toBe(before);
+  });
+});
+
 it("says a run waits for the owner's answer while it does", async () => {
   freshServer();
   server.graph = toldAndSaid();
@@ -1355,7 +1541,18 @@ it("names what started a run from its trigger's item when the run declares none"
   await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
 });
 
-it("on but blind to what it watches, says which service is not connected and offers to connect it", async () => {
+it.each([
+  {
+    problem: "disconnected",
+    said: "GitHub is not connected: it cannot see what it watches.",
+    offers: "Connect",
+  },
+  {
+    problem: "missingTool",
+    said: "The tool for GitHub is not installed on this computer: it cannot see what it watches.",
+    offers: "See how to install it",
+  },
+])("on but blind to what it watches, says why and offers a way out: $problem", async (blind) => {
   freshServer();
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
   server.published = server.graph;
@@ -1370,16 +1567,14 @@ it("on but blind to what it watches, says which service is not connected and off
         publishedVersion: 1,
         createdAt: "2026-12-20T09:00:00.000Z",
         updatedAt: "2026-12-20T09:00:00.000Z",
-        problem: "disconnected",
+        problem: blind.problem,
         triggerService: "github",
       },
     ],
   };
   await using screen = await render(editor());
-  await expect
-    .element(screen.getByText("GitHub is not connected: it cannot see what it watches."))
-    .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Connect" })).toBeVisible();
+  await expect.element(screen.getByText(blind.said)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: blind.offers })).toBeVisible();
 });
 
 it("started by hand and on, runs from its own button after the same confirmation", async () => {
@@ -1392,11 +1587,15 @@ it("started by hand and on, runs from its own button after the same confirmation
   server.published = server.graph;
   server.version = 1;
   server.enabled = true;
-  server.trial = { on: null, steps: [{ step: "tell", outcome: "held", text: "Hi" }] };
+  server.trial = {
+    tryId: "try-1",
+    on: null,
+    steps: [{ step: "tell", outcome: "held", text: "Hi" }],
+  };
   using host = confirmHost(true);
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Run it" }));
-  await vi.waitFor(() => expect(server.ran).toEqual([undefined]));
+  await vi.waitFor(() => expect(server.ran).toEqual(["try-1"]));
   expect(host.asked[0]).toContain("• Message in your inbox: Hi");
 });
 
@@ -1465,7 +1664,7 @@ it("adds a bot from the menu, says what it answers, and splits the path on its y
     expect(lastStep()).toMatchObject({
       rules: [
         {
-          left: [{ ref: { step: "bot", path: ["answers", expect.any(String)] } }],
+          left: [{ ref: { step: expect.stringMatching(/^bot-/), path: ["answers", expect.any(String)] } }],
           operator: "equals",
           right: [{ text: "true" }],
         },

@@ -146,6 +146,25 @@ function failureText(gt: ReturnType<typeof useGT>, locale: string, item: Automat
               },
             )}`,
       };
+    case "missingTool":
+      return {
+        title: gt`The tool for ${{ service }} is not installed`,
+        body: pullRequests
+          ? gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ names }} can no longer see the pull requests in ${{ projects }}. It starts again by itself once the tool is installed.`,
+                other: gtPart`${{ names }} can no longer see the pull requests in ${{ projects }}. They start again by themselves once the tool is installed.`,
+              },
+            )}`
+          : gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ names }} can no longer see the issues in ${{ projects }}. It starts again by itself once the tool is installed.`,
+                other: gtPart`${{ names }} can no longer see the issues in ${{ projects }}. They start again by themselves once the tool is installed.`,
+              },
+            )}`,
+      };
     case "missingState":
       return {
         title: gt`The state “${{ state: item.gone ?? "" }}” no longer exists in ${{ projects }}`,
@@ -585,11 +604,14 @@ export function AutomationInboxDetail(props: {
         ) : null}
         {item.kind !== "approval" && item.doneAt === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">
-            {item.kind === "failure" && item.trouble === "disconnected" ? (
+            {item.kind === "failure" &&
+            (item.trouble === "disconnected" || item.trouble === "missingTool") ? (
               <Button
                 render={<Link to="/settings/source-control" search={{ machine: environmentId }} />}
               >
-                {gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
+                {item.trouble === "missingTool"
+                  ? gt`See how to install it`
+                  : gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
               </Button>
             ) : null}
             {item.kind === "failure" &&

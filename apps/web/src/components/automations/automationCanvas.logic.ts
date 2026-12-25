@@ -10,6 +10,8 @@ import {
   isAutomationReferencePart,
 } from "@yunoo/contracts";
 
+import { randomUUID } from "~/lib/utils";
+
 /** Where a path goes on: after a step, and on a branching step's `yes` or `no`. */
 export interface Place {
   readonly from: string;
@@ -74,14 +76,9 @@ export function canvasTree(graph: AutomationGraph): {
   return { root, loose };
 }
 
-/** An id no step of the graph has, from its type: `notify`, `notify-2`… */
-export function freshStepId(graph: AutomationGraph, type: string): string {
-  const taken = new Set(graph.steps.map((step) => step.id));
-  for (let n = 1; ; n++) {
-    const id = n === 1 ? type : `${type}-${n}`;
-    if (!taken.has(id)) return id;
-  }
-}
+/** Never one a step had before: a later step, or a run, can still name a step taken out. */
+export const freshStepId = (type: string) =>
+  `${type}-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
 /**
  * Puts a step at a place: at the end of a path, or between a step and the one it led to, which

@@ -278,6 +278,12 @@ function useAutomationLine() {
             ? gt`Cannot see what it watches: its account is not connected`
             : gt`${{ service: servicePresentation(automation.triggerService).providerName }} is not connected`,
         );
+      case "missingTool":
+        return warning(
+          automation.triggerService === undefined
+            ? gt`Cannot see what it watches: a tool is not installed`
+            : gt`The tool for ${{ service: servicePresentation(automation.triggerService).providerName }} is not installed`,
+        );
       case "unavailable":
         return warning(gt`Cannot see what it watches for now: the service is not answering`);
       case "waiting":

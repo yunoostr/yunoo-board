@@ -9612,6 +9612,8 @@
   "79be67c8885af022": "Reconectar",
   "dcd97a85fbe92bb6": "PRs, issues",
   "b16cb59232fdf8b9": "Issues, comentários",
+  "344bdf8dd60cd25b": "Nenhum nos serviços que responderam.",
+  "0eda8fef88ae2378": "Nenhum combina ainda com o que a inicia.",
   "7cfcf58331390206": "Endereço de uma issue ou de um pull request",
   "7974a1ee63ea7f63": "A alteração não foi salva.",
   "4666ca4799f8c86f": "Ainda não pode rodar assim.",
@@ -9620,6 +9622,11 @@
   "289ff57a344e4a9f": "O novo nome não foi salvo.",
   "6de01d40e2e37d35": "Este endereço não é uma issue nem um pull request que a inicia.",
   "8c9542a6291f6eab": "O gerenciador de issues",
+  "14240fbd0c331f48": [
+    "O teste não conseguiu ler ",
+    ["service"],
+    ": a ferramenta dele não está instalada neste computador. Instale-a e tente de novo."
+  ],
   "8ecba6642861b31e": [
     "O teste não conseguiu ler ",
     ["service"],
@@ -9650,8 +9657,13 @@
   "ee128422e7b0ef25": "Vai escrever de verdade:",
   "70c07aa6b2be6b28": ["Vai escrever de verdade em ", ["item"], ":"],
   "56f3c35a172a6a33": ["Depois o que vem a seguir, conforme o que “", ["name"], "” mudar"],
-  "0e22c9b797212e4b": [["item"], " não combina mais com o que a inicia: nada foi escrito."],
   "590e6542eae411c3": "Ela foi publicada de novo em outra janela: nada foi escrito. Recarregue-a e tente novamente.",
+  "0e22c9b797212e4b": [["item"], " não combina mais com o que a inicia: nada foi escrito."],
+  "4a2e3515ea319444": "Ela já foi executada de verdade desde este teste. Faça um novo teste para executá-la outra vez.",
+  "a9213a3db38d1afc": "O Yunoo reiniciou desde este teste: nada foi escrito. Faça primeiro um novo teste.",
+  "c9a3db80cc0b95b4": "Nada foi executado. Faça primeiro um teste e depois faça de verdade.",
+  "31ab2c9c824c3201": "A chamada deste teste não está mais guardada: nada foi escrito. Faça primeiro um novo teste.",
+  "2379f863c3f3590d": "Talvez ela não tenha começado. Você pode fazer de verdade outra vez sem risco: o mesmo teste nunca é executado duas vezes.",
   "8b1c7dc8062e563d": "Não foi possível executar.",
   "e0dc937e9d3d1f60": ["Excluir “", ["name"], "”? Uma execução em andamento pararia agora."],
   "f50e56546d8236b4": ["Excluir “", ["name"], "”? A execução em andamento para agora."],
@@ -9668,9 +9680,32 @@
   "ebda38bf734e98b0": "Testar",
   "bf4630b0adb59ac6": ["Teste com ", ["item"]],
   "5845a29c8e314266": "Executar",
+  "3310304df7775e18": "Ver como instalar",
   "54696ff0d5fe1b8e": "Conectar",
+  "78dee485e82478d3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["services"],
+          " não respondeu: as issues dele não estão neste teste. Tente de novo em instantes."
+        ],
+        "other": [
+          ["services"],
+          " não responderam: as issues deles não estão neste teste. Tente de novo em instantes."
+        ]
+      }
+    ]
+  ],
   "c6bf9a1c54204423": "A conta dela não está conectada: ela não vê o que observa.",
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
+  "416d867bba320b95": "Uma ferramenta não está instalada neste computador: ela não vê o que observa.",
+  "917c320f667cc57e": [
+    "A ferramenta para ",
+    ["service"],
+    " não está instalada neste computador: ela não vê o que observa."
+  ],
   "9bc89d1a217c6cc5": "Por enquanto ela não vê o que observa: o serviço pede para esperar.",
   "f6570b3057a490f7": "Por enquanto ela não vê o que observa: o serviço não responde.",
   "66cc21e4ea85edcf": [
@@ -9694,7 +9729,6 @@
   "beb5e887d05e6b3a": "Refazer",
   "9dc22774232e58d9": "Não foi possível ler esta automação.",
   "f65a5f58a1a1ca3d": "Testar em outro",
-  "665343455d971eda": "Nenhum combina ainda com o que a inicia.",
   "9136d176885f47ad": "Testar nele",
   "a3bf9c945c7318bb": "Automações",
   "5f0a4754bba9dc32": "Nenhuma issue ou pull request combina ainda com o que a inicia",
@@ -9717,6 +9751,7 @@
   "08d1795a916cb673": "Esta automação foi alterada em outra janela.",
   "22039ec2757b28f9": "Manter minha versão",
   "6e32f8f1015a0a7a": "Usar a outra",
+  "c8358fa8f2841a40": "Fazer um novo teste",
   "dd4f92a41dd071fc": "Ativar sem iniciá-los",
   "8e4fa05dd7fb18e3": "Ativar e iniciá-los",
   "06e48a8df82c12a8": "Ver a execução",
@@ -9954,6 +9989,8 @@
   "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
   "7fc107b7cd837e7b": "Não vê o que observa: a conta não está conectada",
   "7b20edcf86001346": [["service"], " não está conectado"],
+  "7b67d054b8fb9da9": "Não vê o que observa: uma ferramenta não está instalada",
+  "019484f65693f3d2": ["A ferramenta para ", ["service"], " não está instalada"],
   "d78269d366176513": "Não vê o que observa por enquanto: o serviço não está respondendo",
   "21f88aa0b1bdfea0": "Não vê o que observa por enquanto: o serviço pede para esperar",
   "e53ff4b8e487b23f": "O estado que ela observa não existe mais",
@@ -10009,6 +10046,7 @@
   "cfd7e6c7936126ba": "Inserir uma informação",
   "911942606f91a955": "o serviço",
   "c4ffc10db2241eb9": [["service"], " precisa ser reconectado"],
+  "f5b664189cf5860b": ["a ferramenta para ", ["service"], " não está instalada"],
   "74f065be0e5153c2": [["service"], " não está respondendo"],
   "2d749c6c8e11cbad": [["service"], " pede para esperar"],
   "40fc7281be218f43": "nenhum app conectado ao projeto",
@@ -10023,6 +10061,11 @@
   "7ff6a654dbb50430": "precisa de uma versão mais nova do Yunoo",
   "b162f6aadb93cc58": "uma etapa não pôde terminar",
   "b3e4e57da36818d9": [["service"], " recusou a etapa: a conta não está mais conectada."],
+  "089b55530c9397e7": [
+    "A ferramenta de que o Yunoo precisa para ",
+    ["service"],
+    " não está instalada neste computador."
+  ],
   "49659c12cef790e4": [["service"], " não respondeu."],
   "a32a0227bc5e882f": [["service"], " recebeu solicitações demais e pede para aguardar."],
   "7e759d098cf2d583": "O projeto desta etapa não tem nenhum app conectado para suas issues ou seus pull requests.",
@@ -10087,6 +10130,7 @@
     ]
   ],
   "653d9e6191fdc915": "estado alterado",
+  "ed1e91854f51f203": ["passou para ", ["state"]],
   "371e27ce1822cfad": "prioridade definida como Urgente",
   "3b554ab3d09d2902": "prioridade definida como Alta",
   "8c4744b18bad99b8": "prioridade definida como Média",
@@ -10166,6 +10210,13 @@
   "a2fd31b5a0e8fe24": ["ainda não foi possível ler ", ["project"]],
   "e26bed9a34f43223": [["service"], " não respondeu para ", ["project"]],
   "9c568d78127faf6b": [["service"], " não estava conectado, ", ["project"], " não foi lido"],
+  "f7a364331c8f2092": [
+    "a ferramenta para ",
+    ["service"],
+    " não estava instalada, ",
+    ["project"],
+    " não foi lido"
+  ],
   "fb5ee4e04655693f": [["service"], " pediu para aguardar, ", ["project"], " não foi lido"],
   "102d10b6ff5a5ed4": [["project"], " não tem nenhum app conectado"],
   "48560f12e066a594": "o projeto dela não foi encontrado",
@@ -13511,7 +13562,6 @@
   "94128d51e27389a8": "talvez seja atribuída",
   "9d818c7dccf7e29b": ["foi atribuída a ", ["name"]],
   "f3371f4fb640d105": ["atribuída a ", ["name"]],
-  "ed1e91854f51f203": ["passou para ", ["state"]],
   "a2e6d8bfb02b98b1": ["passa para ", ["state"]],
   "ecda106ca55dda7b": ["prioridade: ", ["priority"]],
   "73328dd2612ccf16": ["rótulos: ", ["labels"]],
@@ -13588,6 +13638,46 @@
           ". Elas voltam sozinhas quando ",
           ["service"],
           " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver os pull requests de ",
+          ["projects"],
+          ". Ela volta sozinha quando a ferramenta for instalada."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver os pull requests de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando a ferramenta for instalada."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver as issues de ",
+          ["projects"],
+          ". Ela volta sozinha quando a ferramenta for instalada."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver as issues de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando a ferramenta for instalada."
         ]
       }
     ]
