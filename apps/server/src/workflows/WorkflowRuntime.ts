@@ -9,17 +9,21 @@ import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
 
 import type {
+  AutomationStorageError,
   ServerSettings as Settings,
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionFiles,
   WorkflowDefinitionProblem,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -49,8 +53,14 @@ const definitionsOverride = Config.String("YUNOO_WORKFLOWS").pipe(Config.option)
 
 // An editor saves in several writes, and a save from here is followed by its own file event.
 const RELOAD_SETTLE = "300 millis";
+// How long a reload waits for the starts under way on the engine it replaces.
+const STARTS_SETTLE = "5 seconds";
+// How long after the engine went a start still waits for the next: services that call give up
+// after ten seconds.
+const START_WAIT = Duration.seconds(8);
 // How often a change held back by unfinished runs, or an engine that did not start, is tried
-// again, so it goes in once the runs end or the failure clears.
+// again, so it goes in once the runs end or the failure clears. Runs left without their version
+// are looked for as often.
 const HELD_RETRY = "15 seconds";
 // A folder that could not be listed is looked at again, since no file event may follow.
 const LIST_RETRY = "30 seconds";
@@ -338,10 +348,13 @@ const definitionProblems = (
 export interface MoreDefinitions {
   /** False leaves the folder alone: no file loads, and none is watched. */
   readonly files: boolean;
-  /** What runs beside the files' definitions, which some may start. */
+  /**
+   * What runs beside the files' definitions, which some may start. When it fails, those it gave
+   * last run on and it is asked again.
+   */
   readonly definitions: (
     files: ReadonlyArray<WorkflowDefinition>,
-  ) => Effect.Effect<ReadonlyArray<WorkflowDefinition>>;
+  ) => Effect.Effect<ReadonlyArray<WorkflowDefinition>, AutomationStorageError>;
   /** The workflows `definitions` gives, whose runs no file is asked to keep. */
   readonly owns: (workflow: string) => boolean;
   /** Says `definitions` may give something else now. */
@@ -354,6 +367,24 @@ const FILES_ONLY: MoreDefinitions = {
   owns: () => false,
   changes: Stream.empty,
 };
+
+/** What `ready` gives, for a start: past START_WAIT since `gone`, it is turned down instead. */
+const readySoon = <A>(ready: Deferred.Deferred<A>, gone: number) =>
+  Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    Deferred.isDoneUnsafe(ready)
+      ? Deferred.await(ready)
+      : Deferred.await(ready).pipe(
+          Effect.timeoutOrElse({
+            duration: Math.max(0, gone + Duration.toMillis(START_WAIT) - now),
+            orElse: () =>
+              Effect.fail(
+                new Workflows.WorkflowInputError({
+                  problem: "The workflow engine is still starting again. Try again in a moment.",
+                }),
+              ),
+          }),
+        ),
+  );
 
 /**
  * `engine` gives the layer that runs a set of definitions. It is asked for only once there is
@@ -380,6 +411,10 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   // One reload at a time, and callers during one wait for the engine that comes out of it.
   const lock = yield* Semaphore.make(1);
   let ready = Deferred.makeUnsafe<Workflows.Workflows["Service"]>();
+  /** When the engine before `ready` was given up. */
+  let gone = 0;
+  /** The starts on the engine of `ready`: under way, or waiting for it to be up. */
+  let starting = new Set<Deferred.Deferred<void>>();
   let engineScope: Scope.Closeable | undefined;
   let running: ReadonlyArray<WorkflowDefinition> = [];
   let imported = false;
@@ -439,7 +474,11 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     all.filter((entry) => DEFINITION_FILE.test(entry));
   const names = Effect.map(entries, definitionNames);
 
-  /** A fresh engine for these definitions in its own scope, or the failure that stopped it. */
+  /**
+   * A fresh engine for these definitions in its own scope, or the failure that stopped it. Built
+   * in a fiber of `outer`: a server that stops ends it there, though a reload is not interrupted.
+   * An engine built in a closed scope would wait for good for parts that ended at once.
+   */
   const build = Effect.fn("WorkflowRuntime.build")(function* (
     definitions: ReadonlyArray<WorkflowDefinition>,
   ) {
@@ -448,20 +487,31 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     imported = true;
     const built = yield* Effect.suspend(() =>
       Layer.buildWithScope(layerEngine(definitions), scope),
-    ).pipe(Effect.provideContext(services), Effect.exit);
+    ).pipe(Effect.provideContext(services), Effect.forkIn(outer), Effect.flatMap(Fiber.await));
     if (Exit.isFailure(built)) yield* Scope.close(scope, Exit.void);
     else engineScope = scope;
     return built;
   });
 
   const boot = Effect.fn("WorkflowRuntime.boot")(
-    function* (definitions: ReadonlyArray<WorkflowDefinition>) {
+    function* (wanted: Effect.Effect<ReadonlyArray<WorkflowDefinition>>) {
       const next = Deferred.makeUnsafe<Workflows.Workflows["Service"]>();
+      gone = yield* Clock.currentTimeMillis;
       ready = next;
+      const starts = starting;
+      starting = new Set();
       const previous = running;
+      // Forked, since a timeout cannot cut short what it waits for in here.
+      const settled = yield* Effect.forEach([...starts], (start) => Deferred.await(start), {
+        concurrency: "unbounded",
+        discard: true,
+      }).pipe(Effect.timeoutOption(STARTS_SETTLE), Effect.forkIn(outer));
+      yield* Fiber.await(settled);
       if (engineScope !== undefined) yield* Scope.close(engineScope, Exit.void);
       engineScope = undefined;
       running = [];
+      // Read with no engine up: a run stored since the list was read would find no engine for it.
+      const definitions = yield* wanted;
       if (definitions.length === 0 && !imported && !(yield* kept)) {
         yield* Deferred.succeed(next, Workflows.disabled);
         return null;
@@ -493,8 +543,22 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     Effect.uninterruptible,
   );
 
+  /** The definitions beside the files as last read. */
+  let others: ReadonlyArray<WorkflowDefinition> = [];
+  /** They could not be read since. */
+  let unread = false;
   const withMore = (files: ReadonlyArray<WorkflowDefinition>) =>
-    Effect.map(more.definitions(files), (others) => [...files, ...others]);
+    more.definitions(files).pipe(
+      Effect.map((read) => {
+        others = read;
+        unread = false;
+      }),
+      Effect.catchCause((cause) => {
+        unread = true;
+        return Effect.logWarning("The automations to run could not be read", cause);
+      }),
+      Effect.map(() => [...files, ...others]),
+    );
 
   // With no engine up no run can move, so the runs last seen still need their versions.
   let lastUnfinished: Effect.Success<Workflows.Workflows["Service"]["unfinished"]> = [];
@@ -639,7 +703,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       yield* report;
       return true;
     }
-    const failed = yield* boot(yield* withMore(gathered(next).flatMap((file) => file.definitions)));
+    const failed = yield* boot(withMore(gathered(next).flatMap((file) => file.definitions)));
     unstarted = failed !== null;
     // Kept pending until an engine runs them, so a retry still checks them against the runs of
     // the definitions that came back.
@@ -671,23 +735,43 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
 
   yield* lock.withPermits(1)(reload());
   // No file defines anything yet, though runs kept from before may still be read.
-  if (!(yield* Deferred.isDone(ready))) yield* boot(yield* withMore([]));
+  if (!(yield* Deferred.isDone(ready))) yield* boot(withMore([]));
 
+  /** What the files that run now give, with the other definitions as they are now. */
+  const wantedNow = Effect.suspend(() =>
+    withMore(gathered(good).flatMap((file) => file.definitions)),
+  );
+  const refresh = Effect.gen(function* () {
+    const failed = yield* boot(wantedNow);
+    if (failed !== null) yield* Effect.logWarning(failed);
+    yield* report;
+  });
   // The other definitions changed: the files that run now run on beside them.
   yield* more.changes.pipe(
-    Stream.runForEach(() =>
-      lock.withPermits(1)(
-        Effect.gen(function* () {
-          const failed = yield* boot(
-            yield* withMore(gathered(good).flatMap((file) => file.definitions)),
-          );
-          if (failed !== null) yield* Effect.logWarning(failed);
-          yield* report;
-        }),
-      ),
-    ),
+    Stream.runForEach(() => lock.withPermits(1)(refresh)),
     Effect.forkIn(outer),
   );
+  /**
+   * Takes in the version of a run stored too late for the reload that dropped it, and the
+   * definitions a reload could not read.
+   */
+  const takeStrays = Effect.gen(function* () {
+    if (unread) {
+      yield* wantedNow;
+      if (!unread) yield* refresh;
+      return;
+    }
+    const loaded = new Set(running.map(engineTag));
+    const runs = yield* (yield* Deferred.await(ready)).unfinished;
+    const strays = new Set(
+      runs
+        .filter((run) => more.owns(run.workflow))
+        .map((run) => engineTag({ name: run.workflow, version: run.version }))
+        .filter((tag) => !loaded.has(tag)),
+    );
+    if (strays.size === 0) return;
+    if ((yield* wantedNow).some((definition) => strays.has(engineTag(definition)))) yield* refresh;
+  });
 
   // The folder, not a file: an editor that saves by renaming replaces the file it was watching.
   // Its subfolders too, where shared helpers live, so a helper edit alone reaches the rescan.
@@ -739,6 +823,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         held.size > 0 || unstarted ? lock.withPermits(1)(reload()) : Effect.void,
       ),
     ),
+    Effect.andThen(lock.withPermits(1)(takeStrays)),
     Effect.catchCause((cause) =>
       Effect.logWarning("Reloading workflow definitions failed", Cause.pretty(cause)),
     ),
@@ -756,7 +841,21 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     );
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
-      return yield* (yield* current).start(...input);
+      return yield* Effect.acquireUseRelease(
+        // Noted before the engine is up: the reload after it waits for this start, so
+        // publications that follow each other cannot keep it waiting.
+        Effect.sync(() => {
+          const start = { on: ready, gone, among: starting, over: Deferred.makeUnsafe<void>() };
+          start.among.add(start.over);
+          return start;
+        }),
+        (start) => Effect.flatMap(readySoon(start.on, start.gone), (live) => live.start(...input)),
+        (start) =>
+          Effect.suspend(() => {
+            start.among.delete(start.over);
+            return Deferred.succeed(start.over, undefined);
+          }),
+      );
     }),
     signal: Effect.fn("Workflows.signal")(function* (...input) {
       return yield* (yield* current).signal(...input);
@@ -987,6 +1086,7 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
   const lock = yield* Semaphore.make(1);
   let ready = Deferred.makeUnsafe<Context.Context<Workflows.Workflows | WorkflowDefinitions>>();
   Deferred.doneUnsafe(ready, Exit.succeed(offContext));
+  let gone = 0;
   let scope: Scope.Closeable | undefined;
   const turns = yield* SubscriptionRef.make(0);
 
@@ -995,6 +1095,7 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
       if (on === (scope !== undefined)) return;
       const next =
         Deferred.makeUnsafe<Context.Context<Workflows.Workflows | WorkflowDefinitions>>();
+      gone = yield* Clock.currentTimeMillis;
       ready = next;
       if (scope !== undefined) yield* Scope.close(scope, Exit.void);
       scope = undefined;
@@ -1034,7 +1135,8 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     );
   const service = Workflows.Workflows.of({
     start: Effect.fn("Workflows.start")(function* (...input) {
-      return yield* (yield* current).start(...input);
+      const service = Context.get(yield* readySoon(ready, gone), Workflows.Workflows);
+      return yield* service.start(...input);
     }),
     signal: Effect.fn("Workflows.signal")(function* (...input) {
       return yield* (yield* current).signal(...input);
@@ -1155,9 +1257,6 @@ export const layer = Layer.effectContext(
                       .toSorted((left, right) => right.version - left.version)[0],
                 }),
               ),
-            ),
-            Effect.catch((error) =>
-              Effect.as(Effect.logWarning("Automations could not be read", error), []),
             ),
           )
         : Effect.succeed([]);

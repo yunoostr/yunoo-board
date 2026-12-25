@@ -197,7 +197,7 @@ const notJson = (value: unknown, at: string, strict: boolean): string | undefine
 /** A value that did not encode, said with where JSON could not hold it, which `Schema.Json` omits. */
 const encodeFailure = (what: string, error: unknown, value: unknown) => {
   const where = notJson(value, what, true);
-  return where === undefined ? text(error) : `${text(error)}: ${where}`;
+  return where === undefined ? wholeText(error) : `${wholeText(error)}: ${where}`;
 };
 
 /** A step result the journal cannot store, which fails the step it came from. */
@@ -224,7 +224,7 @@ const failStep = Effect.fnUntraced(function* (
   const reason = wholeText(said?.reason ?? error);
   yield* run.store.stepEnded(run.runId, name, "failed", reason, said?.failure);
   yield* run.failedAt(name, reason, held || said?.held === true, said?.failure);
-  return yield* new StepFailed({ step: name, reason: text(reason) });
+  return yield* new StepFailed({ step: name, reason: yield* run.store.cut(reason) });
 });
 
 /**
@@ -330,16 +330,16 @@ export const step = Object.assign(
           name,
           { returns: attemptOf(options.returns), retry: options.retry },
           code,
-          (tried) =>
+          (tried, run) =>
             tried.pipe(
               Effect.map((value): StepAttempt<A> => ({ outcome: "done", value })),
               Effect.catchCause((cause) =>
                 Cause.hasInterruptsOnly(cause)
                   ? Effect.failCause(cause as Cause.Cause<never>)
-                  : Effect.succeed<StepAttempt<A>>({
-                      outcome: "failed",
-                      reason: text(Cause.squash(cause)),
-                    }),
+                  : Effect.map(
+                      run.store.cut(wholeText(Cause.squash(cause))),
+                      (reason): StepAttempt<A> => ({ outcome: "failed", reason }),
+                    ),
               ),
             ),
         ),
@@ -354,8 +354,9 @@ const stepAs = <A, I, X, E>(
   options: { readonly returns: Schema.Codec<A, I>; readonly retry?: StepRetry | undefined },
   code: Effect.Effect<X, E, InStep>,
   // What the step makes of its tries: by default their value, or their failure.
-  settle: (tried: Effect.Effect<X, E>) => Effect.Effect<A, E> = (tried) =>
-    tried as unknown as Effect.Effect<A, E>,
+  settle: (tried: Effect.Effect<X, E>, run: RunContext["Service"]) => Effect.Effect<A, E> = (
+    tried,
+  ) => tried as unknown as Effect.Effect<A, E>,
 ): Effect.Effect<A, StepFailed, InRun> =>
   Effect.flatMap(claimed, (run) => {
     const retry = options.retry ?? DEFAULT_RETRY;
@@ -381,6 +382,7 @@ const stepAs = <A, I, X, E>(
                 ...(retry.schedule === undefined ? {} : { schedule: retry.schedule }),
               }),
         ),
+        run,
       ).pipe(
         // A value that does not encode fails the step, so it is never marked done first.
         Effect.tap((value) =>
@@ -1053,7 +1055,11 @@ const invokeAs = Effect.fn("workflow.invoke")(function* <P, A>(
   const returnsCodec = Schema.toCodecJson(workflow.returns);
   const decode = Schema.decodeEffect(returnsCodec);
   const value = yield* decode(ended.value.value).pipe(
-    Effect.mapError((error) => new StepFailed({ step: name, reason: text(error) })),
+    Effect.catch((error) =>
+      Effect.flatMap(run.store.cut(wholeText(error)), (reason) =>
+        Effect.fail(new StepFailed({ step: name, reason })),
+      ),
+    ),
   );
   return { outcome: "completed", value: value as A };
 });
@@ -1155,7 +1161,8 @@ const definitionOf = <P, PI, A, AI, EndError>(
   onEnd:
     options.onEnd === undefined
       ? undefined
-      : (payload, end) => options.onEnd!(payload, end).pipe(Effect.asVoid, Effect.mapError(text)),
+      : (payload, end) =>
+          options.onEnd!(payload, end).pipe(Effect.asVoid, Effect.mapError(wholeText)),
   body,
 });
 

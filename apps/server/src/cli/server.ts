@@ -12,6 +12,7 @@ import * as ServerConfig from "../config.ts";
 import { stopOnLauncherLoss } from "../launcherWatch.ts";
 import * as DatabaseMaintenance from "../persistence/DatabaseMaintenance.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { withinStopLimit } from "../serverStop.ts";
 import * as AutomaticPort from "./automaticPort.ts";
 import {
   type CliServerFlags,
@@ -57,6 +58,7 @@ const runServerCommand = Effect.fnUntraced(function* (
     runServer.pipe(
       Effect.provideService(ServerConfig.ServerConfig, config),
       Effect.provideService(ConfigProvider.ConfigProvider, configProvider),
+      (server) => withinStopLimit(server),
     ),
     awaitServiceLauncherStop().pipe(Effect.andThen(Effect.interrupt)),
   ).pipe(
