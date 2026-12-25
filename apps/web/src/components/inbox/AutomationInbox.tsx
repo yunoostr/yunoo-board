@@ -126,11 +126,19 @@ function useOriginText() {
 /** The rest of a question. What the owner did not write is set apart and says where it is from. */
 function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionPart> }) {
   const originText = useOriginText();
-  return questionBlocks(props.parts).map(({ text, from }, at) =>
+  return questionBlocks(props.parts).map(({ parts, from }, at) =>
     from === undefined ? (
       // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
       <p key={at} className="text-sm whitespace-pre-line wrap-anywhere">
-        {text}
+        {/* A value whose letters run the other way does not turn the owner's words round. */}
+        {parts.map((part, index) =>
+          part.from === undefined ? (
+            part.text
+          ) : (
+            // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
+            <bdi key={index}>{part.text}</bdi>
+          ),
+        )}
       </p>
     ) : (
       // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
@@ -138,7 +146,9 @@ function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionP
         {from === "" ? null : (
           <span className="text-xs text-muted-foreground">{originText(from, false)}</span>
         )}
-        <span className="whitespace-pre-line wrap-anywhere">{text}</span>
+        <bdi className="whitespace-pre-line wrap-anywhere">
+          {parts.map((part) => part.text).join("")}
+        </bdi>
       </blockquote>
     ),
   );

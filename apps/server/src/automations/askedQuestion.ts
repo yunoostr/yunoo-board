@@ -3,18 +3,21 @@ import {
   type AutomationGraph,
   type AutomationQuestionPart,
   type AutomationValue,
+  fitsInLine,
+  hasOwnerWords,
   isAutomationReferencePart,
   isAutomationTextPart,
+  QUESTION_LINE_BREAK,
+  questionOrigin,
+  valueMost,
 } from "@yunoo/contracts";
 
 type Part = AutomationQuestionPart;
 type Line = ReadonlyArray<Part>;
 
-const LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
 const WORD = /[\p{L}\p{N}]/u;
-/** A value before the owner's words is cut there, so a list that shows one line shows them too. */
-const BEFORE_WORDS_MAX = 60;
-const VALUE_MAX = 200;
+/** They turn round what follows them, the owner's words included. */
+const DIRECTION_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/g;
 
 /** Where what a step gave comes from, as the owner knows it. */
 const originOf = (graph: AutomationGraph, step: string) => {
@@ -59,11 +62,12 @@ export const maskedParts = (
   const masked = parts.map((part) => ({ ...part, text: mask(part.text) }));
   const whole = mask(parts.map((part) => part.text).join(""));
   if (whole === masked.map((part) => part.text).join("")) return masked;
-  const from = parts.some((part) => part.from === "bot")
-    ? "bot"
-    : (parts.find((part) => part.from !== undefined)?.from ?? "other");
-  return [{ text: whole, from }];
+  return [{ text: whole, from: questionOrigin(parts) }];
 };
+
+/** What the blanks at one end of a value come to: a space, or null when they end the line. */
+const edgeOf = (blanks: string) =>
+  QUESTION_LINE_BREAK.test(blanks) ? null : blanks === "" ? "" : " ";
 
 /** The owner's lines: a value with lines of its own stays on the one it was put in. */
 const linesOf = (parts: ReadonlyArray<Part>): ReadonlyArray<Line> => {
@@ -74,12 +78,14 @@ const linesOf = (parts: ReadonlyArray<Part>): ReadonlyArray<Line> => {
   for (const part of parts) {
     if (part.from !== undefined) {
       const text = part.text.trim();
-      if (LINE_BREAK.test(/^\s*/.exec(part.text)?.[0] ?? "")) lines.push([]);
-      add({ ...part, text });
-      if (text !== "" && LINE_BREAK.test(/\s*$/.exec(part.text)?.[0] ?? "")) lines.push([]);
+      const before = edgeOf(part.text.slice(0, part.text.length - part.text.trimStart().length));
+      const after = edgeOf(text === "" ? "" : part.text.slice(part.text.trimEnd().length));
+      if (before === null) lines.push([]);
+      add({ ...part, text: `${before ?? ""}${text}${after ?? ""}` });
+      if (after === null) lines.push([]);
       continue;
     }
-    part.text.split(LINE_BREAK).forEach((text, at) => {
+    part.text.split(QUESTION_LINE_BREAK).forEach((text, at) => {
       if (at > 0) lines.push([]);
       add({ text });
     });
@@ -87,23 +93,21 @@ const linesOf = (parts: ReadonlyArray<Part>): ReadonlyArray<Line> => {
   return lines;
 };
 
-const hasWords = (part: Part | undefined) =>
-  part?.from === undefined && WORD.test(part?.text ?? "");
-
 /** A line as a title, and whether it is there whole. */
 const titleOf = (line: Line) => {
   let whole = true;
   const text = line
     .map((part, at) => {
       if (part.from === undefined) return part.text;
-      const [first = "", ...rest] = part.text.split(LINE_BREAK);
-      const most = line.slice(at + 1).some(hasWords) ? BEFORE_WORDS_MAX : VALUE_MAX;
-      const chars = [...first.trim()];
-      if (rest.length === 0 && chars.length <= most) return first;
+      const after = line.slice(at + 1);
+      if (fitsInLine(part.text, after)) return part.text;
       whole = false;
-      return `${chars.slice(0, most).join("").trimEnd()}…`;
+      const [first = ""] = part.text.trim().split(QUESTION_LINE_BREAK);
+      const shown = [...first].slice(0, valueMost(after)).join("").trimEnd();
+      return `${part.text.startsWith(" ") ? " " : ""}${shown}…${part.text.endsWith(" ") ? " " : ""}`;
     })
     .join("")
+    .replaceAll(DIRECTION_CONTROLS, "")
     .replaceAll(/\s+/g, " ")
     .trim();
   return { text, whole };
@@ -137,18 +141,17 @@ export const askedOf = (parts: ReadonlyArray<Part>, name: string): AutomationAsk
     const title = titleOf(line);
     return title.whole && WORD.test(title.text);
   };
-  const own = lines.findIndex((line) => line.some(hasWords));
+  const own = lines.findIndex(hasOwnerWords);
   const byBot = lines.findIndex((line) => line.some((part) => part.from === "bot") && short(line));
   const at = own !== -1 ? own : byBot !== -1 ? byBot : lines.findIndex(short);
   const line = lines[at];
   if (line === undefined) return { title: name, body: joined(lines) };
   const title = titleOf(line);
-  const from = own !== -1 ? undefined : line.find((part) => part.from !== undefined)?.from;
   // A sentence that goes on below stays whole there, unless it is the first thing read.
   const apart = title.whole && (lines.slice(0, at).every(isBlank) || isBlank(lines[at + 1]));
   return {
     title: title.text,
-    ...(from === undefined ? {} : { titleFrom: byBot === at ? "bot" : from }),
+    ...(own !== -1 ? {} : { titleFrom: questionOrigin(line) }),
     body: joined(apart ? lines.filter((_, index) => index !== at) : lines),
   };
 };

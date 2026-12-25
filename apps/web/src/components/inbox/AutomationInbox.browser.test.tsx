@@ -169,6 +169,31 @@ it("asks the owner's question in the list and the title, and says who wrote the 
   await expect.element(screen.getByText(/at commit aaaaaaa, and no later one/)).toBeVisible();
 });
 
+it("keeps the owner's words in their order around a value that runs the other way", async () => {
+  const item = approval({
+    asked: {
+      title: "On ferme ?",
+      body: [
+        { text: "Fermer " },
+        { text: "a\u202Eb", from: "issue" },
+        { text: " puis prévenir l'équipe" },
+      ],
+    },
+  });
+  await using screen = await render(<Detail item={item} />);
+  const line = screen.getByText(/puis prévenir/);
+  await expect.element(line).toBeVisible();
+  const words = line.element().lastChild!;
+  const at = (offset: number) => {
+    const range = document.createRange();
+    range.setStart(words, offset);
+    range.setEnd(words, offset + 1);
+    return range.getBoundingClientRect().left;
+  };
+  const from = (words.textContent ?? "").indexOf("prévenir");
+  expect(at(from)).toBeLessThan(at(from + 5));
+});
+
 it.each([
   { from: "bot", said: "A bot wrote this title" },
   { from: "issue", said: "This title comes from the issue" },
