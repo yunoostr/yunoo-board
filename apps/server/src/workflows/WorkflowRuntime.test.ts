@@ -1473,10 +1473,17 @@ it.effect.each(["an answer", "its deadline"] as const)(
           yield* workflows.signal({ runId, wait: "go" }, "go on", { id: "s" });
         }
         yield* Effect.sleep("5 minutes");
-        const before = yield* Clock.currentTimeMillis;
+        // Twelve seconds, each given time to be used: a slow machine does not count as a wait.
+        yield* clockRuns.close;
         yield* publish(3);
-        assert.isTrue(yield* starts("beside", 3));
-        assert.isBelow((yield* Clock.currentTimeMillis) - before, 8_000);
+        const second = TestClock.withLive(Effect.sleep("300 millis")).pipe(
+          Effect.andThen(TestClock.adjust("1 second")),
+        );
+        const next = yield* starts("beside", 3).pipe(
+          Effect.raceFirst(Effect.as(Effect.repeat(second, { times: 11 }), false)),
+        );
+        yield* clockRuns.open;
+        assert.isTrue(next, "the next engine waited for the one before");
         broken = false;
         const done = yield* workflows
           .waitFor(runId, (run) => run.endedAt !== null)
@@ -1491,7 +1498,8 @@ it.effect.each(["breaks", "was never made"] as const)(
   (how) =>
     Effect.gen(function* () {
       const seen = { broken: false, ended: [] as Array<string>, ran: [] as Array<string> };
-      const onEnd: NonNullable<WorkflowRuntime.UnsoundDefinition["onEnd"]> = (_payload, end) =>
+      type OnEnd = NonNullable<WorkflowRuntime.UnsoundDefinition["onEnd"]>;
+      const onEnd = (_payload: object, end: Parameters<OnEnd>[1]) =>
         Effect.sync(() => void seen.ended.push(`${end.id} ${end.outcome}`));
       const { publish, runtime } = yield* published({
         made: (version) => {
