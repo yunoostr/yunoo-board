@@ -945,7 +945,11 @@ const checkAskKinds = (workflow: string, asks: unknown): AskKinds => {
   return { ...(asks as AskKinds) };
 };
 
-export type DoubtAnswer = "allowed" | "done";
+/** What a person said of `step`, which may have written: it may write again, or it is done. */
+export interface DoubtAnswer {
+  readonly step: string;
+  readonly said: "allowed" | "done";
+}
 
 // The defaults are every workflow: a registry holds workflows of every payload and result type.
 export interface WorkflowDefinition<P = never, A = unknown> {
@@ -968,10 +972,7 @@ export interface WorkflowDefinition<P = never, A = unknown> {
     | undefined;
   /** Told of a pause at a step just before it is recorded: again, if the server stops in between. */
   readonly onPause?: (payload: never, pause: RunPause) => Effect.Effect<void>;
-  /**
-   * Told when a paused run goes on, by hand or by itself. `answer` is what a person said of a step
-   * that may have written: it may write again, or it is done. Null when nobody was asked.
-   */
+  /** Told when a paused run goes on, by hand or by itself; `answer` is null when none was asked. */
   readonly onResume?: (
     runId: string,
     options: { readonly answer: DoubtAnswer | null },

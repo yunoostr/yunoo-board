@@ -142,7 +142,7 @@ export interface Sending {
    * `asked` while the owner is to look whether it went through. Then their last answer: `allowed`
    * once they resumed the run, and the step may write again, or `done` once they said it is there.
    */
-  readonly look: "asked" | DoubtAnswer | null;
+  readonly look: "asked" | DoubtAnswer["said"] | null;
 }
 
 /** Kept in a row of its own beside the intent's, under a name no step has. */
@@ -1048,9 +1048,11 @@ const make = Effect.gen(function* () {
       yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
       if (answer !== null) {
         // The last answer counts: a server that stopped at the one before may not have used it.
+        const own = `${answer.step}/`;
         yield* sql`
-          UPDATE automation_intents SET body = json_set(body, '$.look', ${answer})
+          UPDATE automation_intents SET body = json_set(body, '$.look', ${answer.said})
           WHERE run_id = ${runId} AND kind = ${SENDING}
+            AND substr(step, 1, length(${own})) = ${own}
             AND json_extract(body, '$.look') IS NOT NULL
         `.pipe(Effect.mapError(failed("write")));
       }

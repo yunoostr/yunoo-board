@@ -1109,6 +1109,51 @@ it.effect.each([
   },
 );
 
+it.effect("an answer is noted for the step it was given to, and no other", () => {
+  const tracker = tracked();
+  tracker.cut.afterNextWrite = true;
+  const [ask] = commenting().steps;
+  const twice: AutomationGraph = {
+    ...commenting(),
+    steps: [ask!, { ...ask!, id: "ask2" }],
+    links: [...commenting().links, { from: "ask", to: "ask2" }],
+  };
+  return withAutomation(
+    twice,
+    readingAs(tracker, nameless),
+    Effect.fnUntraced(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
+      const noted = Effect.map(
+        sql<{ step: string; look: string | null }>`
+          SELECT step, json_extract(body, '$.look') AS "look" FROM automation_intents
+          WHERE kind = 'sending' ORDER BY step
+        `,
+        (rows) => rows.map(({ step, look }) => [step, look]),
+      );
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      const { updatedAt: first } = yield* paused(runId, 1);
+      tracker.cut.afterNextWrite = true;
+      yield* workflows.resume(runId, { pausedAt: first, isStepDone: true });
+      const pausedAfter = (before: string) =>
+        workflows.waitFor(runId, (run) => run.status === "paused" && run.updatedAt !== before);
+      const { updatedAt: second } = yield* pausedAfter(first);
+      assert.deepStrictEqual(yield* noted, [
+        ["ask/sending", "done"],
+        ["ask2/sending", "asked"],
+      ]);
+      tracker.cut.afterNextWrite = true;
+      yield* workflows.resume(runId, { pausedAt: second });
+      yield* pausedAfter(second);
+      assert.lengthOf(commentsOf(tracker), 3);
+      assert.deepStrictEqual(yield* noted, [
+        ["ask/sending", "done"],
+        ["ask2/sending", "asked"],
+      ]);
+    }),
+  );
+});
+
 it.effect("a run that goes on by itself keeps the answer its owner gave", () => {
   const tracker = tracked();
   tracker.cut.afterNextWrite = true;

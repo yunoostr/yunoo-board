@@ -904,10 +904,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
   const isAtPause = (row: WorkflowStore.RunRow, at: AtPause) =>
     row.status === "paused" && row.updated_at === at.pausedAt;
-  /** Why the step `runId` is paused on failed, when it says so as data. */
-  const failureOf = Effect.fnUntraced(function* (runId: string) {
+  /** The step `runId` is paused on, and why it failed when it says so as data. */
+  const pausedOn = Effect.fnUntraced(function* (runId: string) {
     const failed = (yield* store.steps(runId)).findLast((step) => step.status === "failed");
-    return Option.getOrUndefined(decodeFailure(failed?.failure_json ?? "null"));
+    return {
+      step: failed?.name ?? "",
+      failure: Option.getOrUndefined(decodeFailure(failed?.failure_json ?? "null")),
+    };
   });
   const resume: Workflows["Service"]["resume"] = Effect.fn("Workflows.resume")(
     function* (runId, at) {
@@ -923,16 +926,16 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           ofRun: true,
         });
       }
-      const failure = row.status === "paused" ? yield* failureOf(runId) : undefined;
+      const { step = "", failure } = row.status === "paused" ? yield* pausedOn(runId) : {};
       if (isStepDone && !(failure?.unsure === true && failure.skippable === true)) return false;
       const isInDoubt = failure?.unsure === true && failure.checkable !== true;
       if (at?.isDoubtShown === false && !isStepDone && isInDoubt) {
         return yield* new WorkflowDoubtError({ pausedAt: row.updated_at });
       }
       // Only a pause that asks takes an answer: one given to an earlier pause is not turned over.
-      const answer = isStepDone ? "done" : isInDoubt ? "allowed" : null;
+      const said = isStepDone ? "done" : isInDoubt ? "allowed" : null;
       return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, {
-        answer,
+        answer: said === null ? null : { step, said },
         along: at?.along,
       });
     },
