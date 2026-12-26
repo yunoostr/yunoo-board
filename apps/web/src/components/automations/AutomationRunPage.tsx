@@ -16,7 +16,6 @@ import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "~/env";
-import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
@@ -39,9 +38,10 @@ import { useRunDetail } from "./AutomationLastRun";
 import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
 import { StopAgain } from "./AutomationRunActions";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
-import { PHRASE, useMoments, useNotBegunText } from "./automationRunText";
+import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import { useStepText } from "./automationStepText";
 import { useServiceConnection } from "./serviceConnection";
+import { useWithheldText } from "./withheldText";
 
 interface RunPageProps {
   readonly environmentId: EnvironmentId;
@@ -77,6 +77,8 @@ function RunCanvas(
   );
   const text = useStepText(services === undefined ? {} : { services }, graph, bots);
   const ranLine = useRanLine();
+  const opening = useOpening();
+  const withheld = useWithheldText();
   const { moment } = useMoments();
   const answerText = useAnswerText();
   /** The step chosen; undefined before a choice, when the one that failed opens by itself. */
@@ -114,11 +116,14 @@ function RunCanvas(
     step === null
       ? {
           state: "done",
-          line: item === undefined ? null : gt`${{ item: item.name }}: ${{ title: item.title }}`,
+          line:
+            item === undefined
+              ? null
+              : withheld(gt`${{ item: item.name }}: ${{ title: item.title }}`),
           answers: [],
         }
       : ready && step.id === failed.id
-        ? { state: "waiting", line: gt`ready to resume`, answers: [] }
+        ? { state: "waiting", line: opening(gt`ready to resume`), answers: [] }
         : {
             state: ranStep(detail, step).state,
             line: ranLine(step, detail),
@@ -155,8 +160,10 @@ function RunCanvas(
         </p>
       )}
       {notBegun !== null ? (
-        <p role="status" className={cn("border-b px-6 py-2 text-sm", PHRASE)}>
-          {item === undefined ? notBegun : gt`${{ item: item.name }}: ${{ result: notBegun }}`}
+        <p role="status" className="border-b px-6 py-2 text-sm">
+          {item === undefined
+            ? opening(notBegun)
+            : gt`${{ item: item.name }}: ${{ result: notBegun }}`}
         </p>
       ) : wasStopped ? (
         <p role="status" className="border-b px-6 py-2 text-sm">

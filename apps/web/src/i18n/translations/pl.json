@@ -10581,11 +10581,14 @@
   "aa68d5d3b8f18d46": ["Jeśli powiesz „tak” w „", ["name"], "”:"],
   "d8bf52041e4d5dde": ["być może: ", ["line"]],
   "6c1317c06aa5ee85": ["Jeśli powiesz „nie” w „", ["name"], "”:"],
+  "60266775bb030e46": ["Jeśli powiesz „nie” w „", ["name"], "”, po „nie” w ", ["names"], ":"],
+  "3947010c65ccb2c6": ["„", ["name"], "”"],
   "dc7e7191d4d0f65e": "nic więcej nie zostanie zapisane",
   "4a22f0d1ddcf24d9": "Wykonać naprawdę?",
   "aa64c127765f0573": "Uruchamia automatyzację w wersji, w której jest włączona. Nic z tego, co robi, nie zapisuje.",
   "ee128422e7b0ef25": "Naprawdę zapisze:",
   "70c07aa6b2be6b28": ["Naprawdę zapisze w ", ["item"], ":"],
+  "0a7867f1dfca7640": "Poprzednie wykonanie jeszcze trwa: to zaczeka na swoją kolej.",
   "5845a29c8e314266": "Uruchom",
   "c53908eb9dba0dcb": "Zapisz naprawdę",
   "e26d7cfbcd88d760": ["Zapisz w ", ["item"]],
@@ -10604,7 +10607,7 @@
     " zmieniło się od czasu próby: nic nie zapisano. Zrób nową próbę, aby zobaczyć, co zostanie zapisane."
   ],
   "4a2e3515ea319444": "Od tej próby wykonano ją już naprawdę. Zrób nową próbę, aby wykonać ją jeszcze raz.",
-  "a9213a3db38d1afc": "Yunoo uruchomiło się ponownie od tej próby: nic nie zostało zapisane. Zrób najpierw nową próbę.",
+  "f8c9f351d7485b21": "Yunoo nie ma już tej próby w pamięci: nic nie zostało zapisane. Zrób najpierw nową próbę.",
   "c50b12f1488f07b2": "Krok tej próby się nie powiódł: nic nie zapisano. Najpierw zrób nową próbę.",
   "5710c8249ab860f4": "Wypróbowano co innego, niż działa: nic nie zapisano. Najpierw zrób nową próbę.",
   "c9a3db80cc0b95b4": "Nic nie wykonano. Najpierw zrób próbę, a potem wykonaj naprawdę.",
@@ -10629,6 +10632,11 @@
   "bf4630b0adb59ac6": ["Próba na ", ["item"]],
   "3310304df7775e18": "Zobacz, jak zainstalować",
   "54696ff0d5fe1b8e": "Połącz",
+  "f929baf2a975aba2": [
+    "Próba zatrzymała się na „",
+    ["name"],
+    "”: nie wiadomo, co jest dalej. Popraw ten krok, a potem zrób nową próbę."
+  ],
   "2b25d1e1ff0fc60e": [
     "Próba zatrzymała się na „",
     ["name"],
@@ -10636,22 +10644,27 @@
   ],
   "f688d52f2952c5b1": "Żadne zgłoszenie ani pull request nie pasuje jeszcze do tego, co ją uruchamia",
   "da60688c417a672c": "Próba: w Twoich aplikacjach nic nie zapisano",
-  "78dee485e82478d3": [
+  "ae59364a451c54c9": [
     [
       "count",
       "plural",
       {
-        "one": [
-          ["services"],
-          " nie odpowiada: w tej próbie brakuje zgłoszeń z tej usługi. Spróbuj ponownie za chwilę."
-        ],
-        "other": [
-          ["services"],
-          " nie odpowiadają: w tej próbie brakuje zgłoszeń z tych usług. Spróbuj ponownie za chwilę."
-        ]
+        "one": [["services"], " nie odpowiada: w tej próbie brakuje danych z tej usługi."],
+        "other": [["services"], " nie odpowiadają: w tej próbie brakuje danych z tych usług."]
       }
     ]
   ],
+  "a6f0864f58839418": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["services"], " prosi o odczekanie: w tej próbie brakuje danych z tej usługi."],
+        "other": [["services"], " proszą o odczekanie: w tej próbie brakuje danych z tych usług."]
+      }
+    ]
+  ],
+  "d87189f4efe88d9a": "Spróbuj ponownie za chwilę.",
   "d4fd3a61a1912093": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, aby znów działała.",
   "3e857ea92e98e44e": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki, a potem ją opublikuj, aby znów działała.",
   "10d111f3bca5e174": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, zanim ją włączysz.",
@@ -10712,14 +10725,14 @@
   "9dc22774232e58d9": "Nie udało się odczytać tej automatyzacji.",
   "f65a5f58a1a1ca3d": "Wypróbuj na innym",
   "9136d176885f47ad": "Wypróbuj na nim",
-  "a3bf9c945c7318bb": "Automatyzacje",
   "d6a2fed7345a37c6": "Wykonaj naprawdę",
   "ab8d20793d6873ff": "Zamknij próbę",
+  "e20c131d6ea42c01": "Twoje zmiany jeszcze nie działają",
+  "3c23ca6d10f67270": "Zastosuj zmiany",
+  "a3bf9c945c7318bb": "Automatyzacje",
   "1634284963571239": "Historia",
   "16919c4ea289b112": "Wypróbuj",
   "f77d000c0710f066": "Włącz",
-  "e20c131d6ea42c01": "Twoje zmiany jeszcze nie działają",
-  "3c23ca6d10f67270": "Zastosuj zmiany",
   "2543655df54b5176": "Aktywna",
   "6e1cf7870eb5af9c": "Wstrzymana",
   "453a2e093239530a": "Włącz i uruchom to, co czekało",
@@ -10732,6 +10745,7 @@
   "22039ec2757b28f9": "Zachowaj moją wersję",
   "6e32f8f1015a0a7a": "Weź tamtą",
   "c8358fa8f2841a40": "Zrób nową próbę",
+  "0a43e49ed53d17bc": "Popraw krok",
   "6ff5e2b2c74346dc": "Automatyzacje są na razie zatrzymane. Yunoo samo próbuje ponownie.",
   "9269b0b5b909d804": "Opublikuj",
   "dd4f92a41dd071fc": "Włącz bez uruchamiania ich",
@@ -10971,11 +10985,6 @@
   "e19e783dc8dbff1c": "Jego opis",
   "32096534989eb4fb": "Komentarz",
   "0908a66d3aa1d0f5": "Priorytet",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Wysoki",
-  "1385dbf1d12edecf": "Średni",
-  "864a3c4e018e6a72": "Niski",
-  "ba30007427030d21": "Brak",
   "501eeb2d20d96a8d": "Jego etykiety, zamiast obecnych",
   "61de1f4884a6ad66": "Kto, zamiast przypisanych",
   "3ba2d0480561d9b4": "Odczytaj pull request",
@@ -11410,8 +11419,14 @@
   "e8519cac1f0ffd2e": "Utworzono zgłoszenie",
   "7320a0976cf33a42": ["Oznaczono etykietą ", ["item"]],
   "52aebe432a59210c": ["Scalono ", ["item"]],
+  "f98b62c5982b26c9": "Pilny",
+  "7250e8c92a1eb519": "Wysoki",
+  "2ed55b381a940e5d": "Średni",
+  "dac82900bd64559e": "Niski",
+  "e9b326c742c0f184": "Brak",
   "5a2c9a176168d33a": ["zgłoszenie podane przez „", ["name"], "”"],
   "22cf98025d032530": ["pull request podany przez „", ["name"], "”"],
+  "ba30007427030d21": "Brak",
   "23e1af7069cb6b6d": "próba go nie uruchamia, a może zapisywać",
   "026f914651f28fc0": "pracuje naprawdę i może zapisywać swoimi narzędziami",
   "224f4fa34b28cef0": ["Brak odpowiedzi przez ", ["duration"], " oznacza zgodę"],
@@ -11424,21 +11439,6 @@
   "8dcef898f6611599": [["action"], ": nie ma nic do zapisania, więc nic nie zostanie zapisane"],
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
   "9056fd0312873c7e": ["Opis: ", ["text"]],
-  "e2879f006ebefa6f": "Zatrzymała się tutaj.",
-  "2df4d69c55b811c2": "Prowadzi tu zbyt wiele ścieżek: próba nie poszła dalej",
-  "071eacc8ce9f42db": ["Nie wiadomo z góry: zależy od tego, co poda „", ["name"], "”"],
-  "11e8df860bd4b920": "Próba nie czeka",
-  "70f18a99d0c638f1": "Polecenie gotowe, bot nieuruchomiony",
-  "9aab07384bef70fa": "Próba go nie uruchamia",
-  "1bc24e583bd63a62": "Wiadomość gotowa, niewysłana",
-  "bd6eaff750112e8a": "Pytanie gotowe, niezadane; dalej jakby zatwierdzono",
-  "3172fc5a0f13d819": "Nie ma nic do zapisania, więc nic nie zostanie zapisane",
-  "7c6ff2565a0eebb7": "Zgłoszenie gotowe, niezałożone",
-  "a443cc9d113f0ecd": ["Przeszłoby do ", ["state"]],
-  "8957f6997ddca2de": "Scalenie gotowe, niewykonane",
-  "aeddc59873504599": "Nie ma czego opublikować: komentarz jest pusty",
-  "aa91835455402603": "Komentarz gotowy, nieopublikowany",
-  "a4c3a562c66454c9": "Zmiana gotowa, niewykonana",
   "7cf6451346717e4f": "Sortuj nowe zgłoszenia",
   "0efc4bc2e02dbd42": "Bot czyta każde nowe zgłoszenie: pyta o to, czego brakuje, albo zgłoszenie przechodzi do wybranego stanu.",
   "d4091bf2a6e40a64": "Przeanalizuj zgłoszenie",
@@ -11479,6 +11479,22 @@
   "143c08b46c0b3802": "Żaden projekt nie ma jeszcze pull requestów.",
   "241e46e1f0300cb6": ["Narzędzie dla ", ["service"], " nie jest zainstalowane."],
   "da3b756717fe1866": [["service"], " nie jest połączony."],
+  "e2879f006ebefa6f": "Zatrzymała się tutaj.",
+  "2df4d69c55b811c2": "Prowadzi tu zbyt wiele ścieżek: próba nie poszła dalej",
+  "071eacc8ce9f42db": ["Nie wiadomo z góry: zależy od tego, co poda „", ["name"], "”"],
+  "11e8df860bd4b920": "Próba nie czeka",
+  "70f18a99d0c638f1": "Polecenie gotowe, bot nieuruchomiony",
+  "9aab07384bef70fa": "Próba go nie uruchamia",
+  "1bc24e583bd63a62": "Wiadomość gotowa, niewysłana",
+  "bd6eaff750112e8a": "Pytanie gotowe, niezadane; dalej jakby zatwierdzono",
+  "3172fc5a0f13d819": "Nie ma nic do zapisania, więc nic nie zostanie zapisane",
+  "7c6ff2565a0eebb7": "Zgłoszenie gotowe, niezałożone",
+  "a443cc9d113f0ecd": ["Przeszłoby do ", ["state"]],
+  "8957f6997ddca2de": "Scalenie gotowe, niewykonane",
+  "aeddc59873504599": "Nie ma czego opublikować: komentarz jest pusty",
+  "aa91835455402603": "Komentarz gotowy, nieopublikowany",
+  "a4c3a562c66454c9": "Zmiana gotowa, niewykonana",
+  "9e1628fd93520797": "[ukryto]",
   "2a387d9b2eb2c654": [
     ["label"],
     " jest rozłączony. Jego boty są ukryte do czasu ponownego połączenia."
@@ -14878,9 +14894,11 @@
     ]
   ],
   "c7360fa750473a0c": "przypisanie",
+  "a36220353d0d1c65": ["przypisanie do: ", ["name"]],
   "f6b0055d2d259123": ["przeniesienie do ", ["state"]],
-  "9b1ec420f39cec37": "priorytet",
-  "405f26314cc3c45f": "etykiety",
+  "dab2fd37574ed78a": ["priorytet (", ["priority"], ")"],
+  "780c7cdaf6287beb": "usunięcie etykiet",
+  "4410f6d54443cf84": ["etykiety (", ["labels"], ")"],
   "e63c12f3418b7888": "utworzenie",
   "afe6742ba5c90276": "scalenie",
   "279b98eadd527fd3": "zmiana",
@@ -14941,7 +14959,6 @@
   "72e7c6715f434c10": "Zobacz automatyzację",
   "7265cc88f80607f7": "Edytuj automatyzację",
   "d27377e3d05dde53": "Odłóż",
-  "3947010c65ccb2c6": ["„", ["name"], "”"],
   "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
   "f7673f0a0b3c0848": [
     [
@@ -25596,6 +25613,10 @@
   "a37dcc3021f46413": "W toku",
   "ff2b9f57c7ada0ae": "W recenzji",
   "50c8d16fe223e3a2": "Brak priorytetu",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Wysoki",
+  "1385dbf1d12edecf": "Średni",
+  "864a3c4e018e6a72": "Niski",
   "7196a691b6f6f9c1": [
     "Żądanie do głównego środowiska nie powiodło się podczas ",
     ["operation"],

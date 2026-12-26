@@ -206,6 +206,36 @@ it("leaves no write of the graph untold, wherever the try stops being sure", () 
   ]);
 });
 
+it("tells a refusal met on two ways with what led to each", () => {
+  const ask = (id: string): AutomationStep => ({ id, title: "", type: "approval", question: [] });
+  const tell = (id: string): AutomationStep => ({ id, title: "", type: "notify", message: [] });
+  const held = (step: string) => ({ step, outcome: "held" as const });
+  const paths = forRealPaths(
+    {
+      trigger: { type: "manual" },
+      steps: [ask("first"), ask("second"), tell("here"), tell("there")],
+      links: [],
+    },
+    {
+      on: null,
+      steps: [held("first"), held("second")],
+      refusals: [
+        { step: "first", after: [], steps: [held("second")] },
+        { step: "second", after: ["first"], steps: [held("here")] },
+        { step: "second", after: [], steps: [held("there")] },
+      ],
+    },
+  );
+  expect(
+    paths.map(({ refused, after, sure }) => [refused, after, sure.map((each) => each.step.id)]),
+  ).toEqual([
+    [null, [], ["first", "second"]],
+    ["first", [], ["second"]],
+    ["second", ["first"], ["here"]],
+    ["second", [], ["there"]],
+  ]);
+});
+
 it("tells each refusal apart, from what led to its approval", () => {
   const ask = (id: string): AutomationStep => ({ id, title: "", type: "approval", question: [] });
   const tell = (id: string, step?: string): AutomationStep => ({

@@ -15,7 +15,7 @@ import {
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 
-import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import {
   ISSUE_ACTIONS,
   itemAt,
@@ -487,16 +487,17 @@ describe("a try", () => {
         ["yes", "Yes"],
       ]);
       assert.deepStrictEqual(
-        tried.refusals?.map(({ step, steps }) => [step, path(steps)]),
+        tried.refusals?.map(({ step, after, steps }) => [step, after, path(steps)]),
         [
           [
             "first",
+            [],
             [
               ["second", "Go?"],
               ["yes", "Yes"],
             ],
           ],
-          ["second", [["no", "No, false"]]],
+          ["second", ["first"], [["no", "No, false"]]],
         ],
       );
       assert.deepStrictEqual(wrote, []);
@@ -570,6 +571,67 @@ describe("a try", () => {
         skipped,
         ["failed", undefined],
       ]);
+    }),
+  );
+
+  it.effect("says why a step failed for the app to say it, not in the server's words alone", () =>
+    Effect.gen(function* () {
+      const { forge } = setUp();
+      const failureOf = (step: AutomationStep, service = forge) =>
+        tryGraph(graphOf(step), { title: "Paid twice" }).pipe(
+          Effect.provideService(WorkflowForge, service),
+          Effect.map((result) => result.steps.at(-1)?.failure),
+        );
+      const compared: AutomationStep = {
+        id: "s",
+        title: "",
+        type: "condition",
+        rules: [
+          {
+            left: [{ ref: { step: "trigger", path: ["title"] } }],
+            operator: "greaterThan",
+            right: text("3"),
+          },
+        ],
+      };
+      assert.deepStrictEqual(yield* failureOf(compared), {
+        code: "notANumber",
+        name: "Paid twice",
+      });
+      const isBusy = new WorkflowForgeError({
+        reason: "Too many requests.",
+        trouble: "waiting",
+        service: "linear",
+      });
+      const busy = {
+        ...forge,
+        issues: { ...forge.issues, read: () => Effect.fail(isBusy) },
+      };
+      const read: AutomationStep = {
+        id: "s",
+        title: "",
+        type: "issue",
+        action: "read",
+        project: "project-1",
+        issue: text("https://linear.app/atelier/issue/VEL-52"),
+      };
+      assert.deepStrictEqual(yield* failureOf(read, busy), { code: "waiting", service: "linear" });
+    }),
+  );
+
+  it.effect("reads the description only when a step uses it", () =>
+    Effect.gen(function* () {
+      const { fake, forge } = setUp();
+      const issue = issueOf({ key: "98", createdAt: "2026-12-20T09:00:00Z" });
+      fake.issues.push(issue);
+      fake.bodies.set(issue.url, "It charged me twice.");
+      const trigger = { type: "issueOpened", project: "project-1" } as const;
+      const { plain, whole } = yield* Effect.all({
+        plain: itemAt(trigger, issue.url),
+        whole: itemAt(trigger, issue.url, { body: true }),
+      }).pipe(Effect.provideService(WorkflowForge, forge));
+      assert.isFalse("body" in (plain ?? {}));
+      assert.strictEqual(whole?.["body"], "It charged me twice.");
     }),
   );
 

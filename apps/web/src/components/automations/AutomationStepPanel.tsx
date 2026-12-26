@@ -71,7 +71,8 @@ import {
   infoPaths,
   useInfoNames,
 } from "./automationInfos";
-import { useStepText, useTryText } from "./automationStepText";
+import { usePriorityName, useStepText } from "./automationStepText";
+import { useTryText } from "./automationTryText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
 const FROM_TRIGGER: AutomationValue = [{ ref: { step: "trigger", path: ["url"] } }];
@@ -591,6 +592,7 @@ function StepFields(props: {
   readonly onChange: (step: AutomationStep) => void;
 }) {
   const gt = useGT();
+  const priorityName = usePriorityName();
   const { step } = props;
   const stepNames = useNames(
     props.environmentId,
@@ -902,13 +904,9 @@ function StepFields(props: {
               label={gt`The priority`}
               name="priority"
               value={step.priority}
-              options={[
-                ["urgent", gt`Urgent`],
-                ["high", gt`High`],
-                ["medium", gt`Medium`],
-                ["low", gt`Low`],
-                ["none", gt`None`],
-              ]}
+              options={(["urgent", "high", "medium", "low", "none"] as const).map(
+                (priority) => [priority, priorityName(priority)] as const,
+              )}
               onChange={(priority) => props.onChange({ ...step, priority })}
             />
           ) : null}

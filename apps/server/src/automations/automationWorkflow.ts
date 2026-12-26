@@ -10,9 +10,12 @@ import {
   type AutomationStep,
   type AutomationStorageError,
   type AutomationValue,
+  type AutomationTrigger,
   type AutomationWhileRunning,
   isAutomationReferencePart,
   isAutomationTextPart,
+  TRIGGER_BODY,
+  usesTriggerBody,
   whileRunningOf,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
@@ -59,6 +62,7 @@ import {
   type Sending,
 } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
+import { kindOf } from "./automationTry.ts";
 import {
   addressOf,
   decide,
@@ -871,6 +875,31 @@ export const closesRequests =
         ),
       );
 
+/** The description of what started a run, read apart: no listing gives it. */
+const triggerBody = (
+  type: "issue" | "pullRequest",
+  trigger: AutomationTrigger | null,
+  fired: Fired,
+) => {
+  const project =
+    trigger !== null && "project" in trigger && typeof trigger.project === "string"
+      ? trigger.project
+      : "";
+  const address = { project, url: textOf(fired["url"]) };
+  return step(
+    TRIGGER_BODY,
+    { returns: Schema.String },
+    Effect.gen(function* () {
+      const forge = yield* WorkflowForge;
+      const read =
+        type === "issue"
+          ? yield* forge.issues.read(address)
+          : yield* forge.pullRequests.read(address);
+      return read.body;
+    }).pipe(explained({ id: "trigger", title: "", type, project, action: "read" })),
+  );
+};
+
 /**
  * The definition of one version. `workflowOf` finds a TypeScript workflow the graph starts, among
  * those loaded now.
@@ -1182,7 +1211,12 @@ export const automationDefinition = (input: {
       const mismatch = trigger === null ? null : filterMismatch(trigger, fired);
       if (mismatch !== null) return yield* skip(mismatch.reason);
       yield* title(input.name);
-      const results = new Map<string, Schema.Json>([["trigger", fired]]);
+      const about = trigger !== null && usesTriggerBody(graph) ? kindOf(trigger) : null;
+      const body =
+        about === null || fired["body"] !== undefined
+          ? {}
+          : { body: yield* triggerBody(about, trigger, fired) };
+      const results = new Map<string, Schema.Json>([["trigger", { ...fired, ...body }]]);
       let at = next("trigger");
       while (at !== undefined) {
         const each = steps.get(at);

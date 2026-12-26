@@ -18,6 +18,8 @@ import {
   AutomationId,
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  whileRunningOf,
+  type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { part, plural, T, useGT, useLocale } from "gt-react";
@@ -86,9 +88,9 @@ import {
   sourceName,
   useStepText,
   useToWrite,
-  useTryText,
   writesElsewhere,
 } from "./automationStepText";
+import { useTryText } from "./automationTryText";
 
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
@@ -99,6 +101,15 @@ const HISTORY_KEPT = 100;
 /** The step a try could not do, past which it shows nothing. */
 const stoppedAt = (trial: AutomationTryResult) =>
   triedSteps(trial).find((each) => each.outcome === "failed");
+/** Causes another try cannot settle: the step names something wrong, or that is gone. */
+const TO_CORRECT: ReadonlySet<WorkflowStepFailure["code"]> = new Set([
+  "notConnected",
+  "missingProject",
+  "missingItem",
+  "missingState",
+  "missingWorkflow",
+  "notANumber",
+]);
 const ISSUE_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_ISSUE_ACTIONS);
 const PULL_REQUEST_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_PULL_REQUEST_ACTIONS);
 /** Changes of one field closer than this undo together, as typing does. */
@@ -661,7 +672,7 @@ function Editor(props: {
       // Said yes to, an approval nothing comes after leads to nothing more.
       let approved: string | null = null;
       const say = (...more: ReadonlyArray<string>) => {
-        if (approved !== null) lines.push(approved);
+        if (approved !== null) lines.push("", approved);
         approved = null;
         lines.push(...more);
       };
@@ -688,10 +699,28 @@ function Editor(props: {
     };
     const paths = forRealPaths(graph, trial).map((path) => ({ ...path, ...writesOf(path) }));
     const [approved, ...refusals] = paths;
-    const refusedLines = refusals.flatMap(({ refused, lines }) => [
-      gt`If you say no to “${{ name: stepName(refused ?? "") }}”:`,
-      ...(lines.length === 0 ? [`• ${gt`nothing more is written`}`] : lines),
-    ]);
+    const inOneLine = new Intl.ListFormat(locale, { type: "conjunction" });
+    // An approval met on several ways is told once per way that leads to something else.
+    const told = refusals.filter(
+      ({ refused, lines }, at) =>
+        refusals.findIndex(
+          (each) => each.refused === refused && each.lines.join("\n") === lines.join("\n"),
+        ) === at,
+    );
+    const refusedLines = told.flatMap(({ refused, after, lines }) => {
+      const name = stepName(refused ?? "");
+      const isAlone = told.filter((each) => each.refused === refused).length === 1;
+      return [
+        "",
+        isAlone || after.length === 0
+          ? gt`If you say no to “${{ name }}”:`
+          : gt`If you say no to “${{ name }}”, after a no to ${{ names: inOneLine.format(after.map((each) => gt`“${{ name: stepName(each) }}”`)) }}:`,
+        ...(lines.length === 0 ? [`• ${gt`nothing more is written`}`] : lines),
+      ];
+    });
+    const waitsItsTurn =
+      whileRunningOf(graph) === "queue" &&
+      (summary?.lastRun?.endedAt === null || newestRun?.run.endedAt === null);
     const nothing = !paths.some((path) => path.writes);
     // The item is named above all of it only when nothing is written anywhere else.
     const written = paths.flatMap(({ sure, maybe }) => [
@@ -716,6 +745,9 @@ function Editor(props: {
             : gt`It will really write on ${{ item: onItem }}:`,
         ...(approved?.lines ?? []),
         ...refusedLines,
+        ...(waitsItsTurn
+          ? ["", gt`The run before it is not over: this one starts once it is.`]
+          : []),
       ].join("\n"),
       {
         confirmLabel: nothing
@@ -774,7 +806,7 @@ function Editor(props: {
         );
       case "tryForgotten":
         return tryAgain(
-          gt`Yunoo restarted since this try: nothing was written. Make a new try first.`,
+          gt`Yunoo no longer keeps this try: nothing was written. Make a new try first.`,
           trial.url,
         );
       case "tryStopped":
@@ -999,11 +1031,23 @@ function Editor(props: {
     (problem) => problem.code !== "noTrigger" && !fresh.has(problem.step),
   );
   const stopped = trial === null ? undefined : stoppedAt(trial);
+  const stoppedStep = graph.steps.find((step) => step.id === stopped?.step);
   /** The services or repositories a try got no answer from. */
   const silent = trial?.unanswered ?? [];
-  const silentNames = new Intl.ListFormat(locale, { type: "conjunction" }).format(
-    silent.map(sourceName),
-  );
+  const asked = new Set(trial?.waiting);
+  const silentBy = {
+    waiting: silent.filter((name) => asked.has(name)).map(sourceName),
+    unavailable: silent.filter((name) => !asked.has(name)).map(sourceName),
+  };
+  const listOf = (names: ReadonlyArray<string>) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+  const isToCorrect = stopped?.failure !== undefined && TO_CORRECT.has(stopped.failure.code);
+  const connectBy =
+    stopped?.failure?.code === "disconnected"
+      ? "connect"
+      : stopped?.failure?.code === "missingTool"
+        ? "install"
+        : null;
   const flagged = new Set([...shown, ...refused].map((problem) => problem.step));
   const canvasProps = {
     selected: showHistory ? null : open,
@@ -1041,6 +1085,49 @@ function Editor(props: {
       : openStep === undefined
         ? ""
         : nameOf(openStep);
+
+  // A narrow window has no room for them in the title bar: they come under it.
+  const tryActions =
+    trial === null ? null : (
+      <>
+        {trial.items === undefined ? null : (
+          <TryItemPicker
+            items={trial.items}
+            chosen={trial.url}
+            incomplete={silent.length > 0}
+            busy={trying}
+            onPick={(url) => void startTry(url)}
+          />
+        )}
+        {published.version === null ||
+        !mayWrite ||
+        stopped !== undefined ||
+        (trial.items !== undefined && trial.url === undefined) ? null : (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={sendingForReal}
+            onClick={() => void runForReal()}
+          >
+            <T>Do it for real</T>
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={() => setTrial(null)}>
+          <T>Close the try</T>
+        </Button>
+      </>
+    );
+  const applyChanges = (
+    <>
+      <span className="text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1">
+        <T>Your changes do not run yet</T>
+      </span>
+      <Button size="sm" disabled={busy || conflict} onClick={() => void apply(false)}>
+        <T>Apply the changes</T>
+      </Button>
+    </>
+  );
+  const hasChanges = !readOnly && trial === null && published.version !== null && differs;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -1097,33 +1184,7 @@ function Editor(props: {
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
           {trial !== null ? (
-            <>
-              {trial.items === undefined ? null : (
-                <TryItemPicker
-                  items={trial.items}
-                  chosen={trial.url}
-                  incomplete={silent.length > 0}
-                  busy={trying}
-                  onPick={(url) => void startTry(url)}
-                />
-              )}
-              {published.version === null ||
-              !mayWrite ||
-              stopped !== undefined ||
-              (trial.items !== undefined && trial.url === undefined) ? null : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={sendingForReal}
-                  onClick={() => void runForReal()}
-                >
-                  <T>Do it for real</T>
-                </Button>
-              )}
-              <Button variant="outline" size="sm" onClick={() => setTrial(null)}>
-                <T>Close the try</T>
-              </Button>
-            </>
+            <div className="contents max-md:hidden">{tryActions}</div>
           ) : (
             <Button
               variant="ghost"
@@ -1169,16 +1230,8 @@ function Editor(props: {
             <Button size="sm" disabled={busy || conflict} onClick={() => void apply(true)}>
               <T>Turn on</T>
             </Button>
-          ) : differs ? (
-            <>
-              <span className="text-sm text-muted-foreground">
-                <T>Your changes do not run yet</T>
-              </span>
-              <Button size="sm" disabled={busy || conflict} onClick={() => void apply(false)}>
-                <T>Apply the changes</T>
-              </Button>
-            </>
           ) : null}
+          {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
           {/* It can be stopped at any time, changes waiting or not. */}
           {published.version === null || !mayWrite ? null : (
             <Menu>
@@ -1233,6 +1286,11 @@ function Editor(props: {
           )}
         </div>
       </WorkspacePageHeader>
+      {tryActions === null && !hasChanges ? null : (
+        <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 md:hidden">
+          {tryActions ?? applyChanges}
+        </div>
+      )}
       {conflict ? (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
@@ -1275,9 +1333,13 @@ function Editor(props: {
             {stopped !== undefined ? (
               <>
                 <span className="block text-warning-foreground">
-                  {gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Make a new try before doing it for real.`}
+                  {isToCorrect
+                    ? gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Correct this step, then make a new try.`
+                    : gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Make a new try before doing it for real.`}
                 </span>
-                {stopped.text === undefined ? null : <span className="block">{stopped.text}</span>}
+                {stopped.failure === undefined && stopped.text === undefined ? null : (
+                  <span className="block">{tryText(stoppedStep ?? null, stopped, trial.on)}</span>
+                )}
               </>
             ) : trial.items !== undefined && trial.on === null && silent.length === 0 ? (
               gt`No issue or pull request suits what starts it yet`
@@ -1285,7 +1347,22 @@ function Editor(props: {
               gt`Try: nothing was written in your apps`
             )}
           </span>
-          {stopped === undefined ? null : (
+          {connectBy === null ? null : (
+            <Button size="xs" variant="outline" onClick={openConnections}>
+              {connectBy === "install" ? gt`See how to install it` : gt`Connect`}
+            </Button>
+          )}
+          {stopped === undefined ? null : isToCorrect ? (
+            open === stopped.step && !showHistory ? null : (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => canvasProps.onSelect(stopped.step)}
+              >
+                <T>Correct the step</T>
+              </Button>
+            )
+          ) : (
             <Button
               size="xs"
               variant="outline"
@@ -1299,13 +1376,31 @@ function Editor(props: {
       )}
       {silent.length === 0 ? null : (
         <div role="status" className="border-b px-6 py-2 text-sm text-warning-foreground">
-          {gt`${plural(
-            { count: silent.length },
-            {
-              one: part`${{ services: silentNames }} did not answer: its issues are not in this try. Try again in a moment.`,
-              other: part`${{ services: silentNames }} did not answer: their issues are not in this try. Try again in a moment.`,
-            },
-          )}`}
+          {[
+            ...(silentBy.unavailable.length === 0
+              ? []
+              : [
+                  gt`${plural(
+                    { count: silentBy.unavailable.length },
+                    {
+                      one: part`${{ services: listOf(silentBy.unavailable) }} did not answer: what it holds is not in this try.`,
+                      other: part`${{ services: listOf(silentBy.unavailable) }} did not answer: what they hold is not in this try.`,
+                    },
+                  )}`,
+                ]),
+            ...(silentBy.waiting.length === 0
+              ? []
+              : [
+                  gt`${plural(
+                    { count: silentBy.waiting.length },
+                    {
+                      one: part`${{ services: listOf(silentBy.waiting) }} asks to wait: what it holds is not in this try.`,
+                      other: part`${{ services: listOf(silentBy.waiting) }} ask to wait: what they hold is not in this try.`,
+                    },
+                  )}`,
+                ]),
+            gt`Try again in a moment.`,
+          ].join(" ")}
         </div>
       )}
       {/* No engine could start: nothing here is wrong, nor to be done. */}

@@ -137,6 +137,13 @@ it("titles an approval with the first line of its question, and explains it with
   await expect.element(screen.getByText("Les deux décrivent le même bug.")).toBeVisible();
 });
 
+it("says a secret taken out of a question in the app's words", async () => {
+  const item = approval({ question: "Rotate [withheld] ?\n\nIt was seen in [withheld]." });
+  await using screen = await render(<Detail item={item} />);
+  await expect.element(screen.getByRole("heading", { name: "Rotate [hidden] ?" })).toBeVisible();
+  await expect.element(screen.getByText("It was seen in [hidden].")).toBeVisible();
+});
+
 it("asks the owner's question in the list and the title, and says who wrote the rest", async () => {
   const study = "Les deux se valent ?\nMerges acme/web#7 at commit bbbbbbb, and no later one.";
   const item = approval({
@@ -735,8 +742,68 @@ it("names the change that may be made and those that were not, on an item with s
   await expect
     .element(screen.getByRole("list", { name: "What this changes" }))
     .toHaveTextContent(
-      "VEL-55Calendrier décalé sur iOSgot a comment, moves to Done, priority will be set to High, and gets a commentLinear may have done this already: the move to Done.Not done before the run ended: the priority and a comment.",
+      "VEL-55Calendrier décalé sur iOSgot a comment, moves to Done, priority will be set to High, and gets a commentLinear may have done this already: the move to Done.Not done before the run ended: the priority (High) and a comment.",
     );
+});
+
+it.each([
+  {
+    name: "two priorities",
+    changes: [
+      { step: "tell", action: "setPriority", value: "high" },
+      { step: "close", action: "setPriority", value: "none" },
+    ],
+    said: "priority will be set to High and priority will be set to NoneLinear may have done this already: the priority (High).Not done before the run ended: the priority (None).",
+  },
+  {
+    name: "labels replaced, then taken off",
+    changes: [
+      { step: "tell", action: "replaceLabels", value: "iOS" },
+      { step: "close", action: "replaceLabels", value: "" },
+    ],
+    said: "labels will be replaced with: iOS and loses its labelsLinear may have done this already: the labels (iOS).Not done before the run ended: the removal of its labels.",
+  },
+  {
+    name: "two people",
+    changes: [
+      { step: "tell", action: "replaceAssignees", value: "ada" },
+      { step: "close", action: "replaceAssignees", value: "bob" },
+    ],
+    said: "will be assigned to ada and will be assigned to bobLinear may have done this already: the assignment to ada.Not done before the run ended: the assignment to bob.",
+  },
+  {
+    name: "two comments, told once in the line",
+    changes: [
+      { step: "tell", action: "comment" },
+      { step: "close", action: "comment" },
+    ],
+    said: "gets 2 commentsLinear may have done this already: a comment.Not done before the run ended: a comment.",
+  },
+])("tells apart changes of one kind on an item: $name", async ({ changes, said }) => {
+  using _run = runOf(
+    ranTo("cancelled", [wrote("tell", { status: "failed", detail: "cancelled" })]),
+  );
+  await using screen = await render(
+    <Detail item={settled({ ifApproved: { targets: [{ ...onIssue, changes }] } })} />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(`VEL-55Calendrier décalé sur iOS${said}`);
+});
+
+it("agrees the names of a priority with it in French", async () => {
+  using _run = runOf(null);
+  const changes = [
+    { step: "tell", action: "setPriority", value: "none" },
+    { step: "close", action: "setPriority", value: "urgent" },
+  ];
+  await using screen = await render(
+    <Detail item={approval({ ifApproved: { targets: [{ ...onIssue, changes }] } })} />,
+    { locale: "fr" },
+  );
+  await expect
+    .element(screen.getByText("priorité à passer à Aucune et priorité à passer à Urgente"))
+    .toBeVisible();
 });
 
 const saidDone = { commented: true, isSaidDone: true };
@@ -764,17 +831,17 @@ it.each([
   {
     name: "a priority",
     changes: [{ step: "tell", action: "setPriority", value: "high" }],
-    said: "marked as already done: the priority",
+    said: "marked as already done: the priority (High)",
   },
   {
     name: "labels",
     changes: [{ step: "tell", action: "replaceLabels", value: "iOS" }],
-    said: "marked as already done: the labels",
+    said: "marked as already done: the labels (iOS)",
   },
   {
     name: "a person",
     changes: [{ step: "tell", action: "replaceAssignees", value: "ada" }],
-    said: "marked as already done: the assignment",
+    said: "marked as already done: the assignment to ada",
   },
 ])("never says Yunoo made what a person said was done: $name", async ({ changes, said }) => {
   using _run = runOf(
@@ -794,7 +861,7 @@ it.each([
 
 it.each([
   { action: "comment", said: "comment marked as already posted" },
-  { action: "label", said: "marked as already done: the labels" },
+  { action: "label", value: "ready", said: "marked as already done: the labels (ready)" },
   { action: "merge", said: "marked as already done: the merge" },
 ])("names the pull request whose only step a person said was done: $action", async (each) => {
   using _run = runOf(
@@ -812,13 +879,14 @@ it.each([
       ],
     ),
   );
-  const changes = [{ step: "tell", action: each.action }];
+  const { said, ...change } = each;
+  const changes = [{ step: "tell", ...change }];
   await using screen = await render(
     <Detail item={settled({ ifApproved: { targets: [{ kind: "pullRequest", changes }] } })} />,
   );
   await expect
     .element(screen.getByRole("list", { name: "What this changes" }))
-    .toHaveTextContent(`acme/web#7Corriger le calendrier${each.said}`);
+    .toHaveTextContent(`acme/web#7Corriger le calendrier${said}`);
 });
 
 it("names what a step worked on once the run knows it", async () => {

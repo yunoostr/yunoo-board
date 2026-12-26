@@ -2,6 +2,7 @@ import {
   AUTOMATION_TRIGGER_ID,
   type AutomationGraph,
   type AutomationStep,
+  TRIGGER_BODY,
   type WorkflowRunDetail,
   type WorkflowRunStatus,
   type WorkflowStep,
@@ -89,15 +90,17 @@ export const ranResults = (
   graph: AutomationGraph,
   detail: WorkflowRunDetail,
   trigger: Readonly<Record<string, Schema.Json>> | null,
-): Readonly<Record<string, Schema.Json>> =>
-  Object.fromEntries([
-    [AUTOMATION_TRIGGER_ID, trigger],
+): Readonly<Record<string, Schema.Json>> => {
+  const body = detail.steps.find((each) => each.name === TRIGGER_BODY)?.result ?? null;
+  return Object.fromEntries([
+    [AUTOMATION_TRIGGER_ID, body === null ? trigger : { ...trigger, body }],
     ...graph.steps.flatMap((step) => {
       const name = step.type === "bot" ? `${step.id}/uses` : step.id;
       const found = detail.steps.find((each) => each.name === name);
       return found === undefined ? [] : [[step.id, found.result] as const];
     }),
   ]);
+};
 
 /** Where to read the comment a step posted, when its tracker said. */
 export const commentUrl = (detail: WorkflowRunDetail, step: AutomationStep): string | undefined => {

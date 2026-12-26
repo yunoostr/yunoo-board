@@ -67,9 +67,9 @@ export const infoPaths = (
     switch (of?.type) {
       case "issueOpened":
       case "issueChanged":
-        return ISSUE;
+        return [...ISSUE, "body"];
       case "pullRequestOpened":
-        return PULL_REQUEST;
+        return [...PULL_REQUEST, "body"];
       case "issue":
         return of.action === "read" ? [...ISSUE, "body"] : of.action === "create" ? ["url"] : [];
       case "pullRequest":

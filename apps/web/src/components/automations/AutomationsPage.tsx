@@ -25,8 +25,10 @@ import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { AnyBot } from "./AutomationBotStep";
+import { useOpening } from "./automationRunText";
 import { servicePresentation } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
+import { useWithheldText } from "./withheldText";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -272,10 +274,9 @@ function useWhen() {
 /** The one line under its name: what it waits on, how its last run went, or when it runs next. */
 function useAutomationLine() {
   const gt = useGT();
-  const locale = useLocale();
   const when = useWhen();
-  // A phrase that opens the line takes a capital, as "Yesterday at 22:59: finished".
-  const opening = (text: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+  const opening = useOpening();
+  const withheld = useWithheldText();
   const warning = (text: string) => (
     <span className="flex min-w-0 items-center gap-1.5 text-warning-foreground">
       <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
@@ -284,7 +285,8 @@ function useAutomationLine() {
   );
   return (automation: AutomationSummary, approval: WaitingApproval | undefined): ReactNode => {
     if (approval !== undefined) {
-      const { question, questionFrom } = approval;
+      const { questionFrom } = approval;
+      const question = withheld(approval.question);
       switch (questionFrom) {
         case undefined:
           return gt`Waits for your approval: ${{ question }}`;

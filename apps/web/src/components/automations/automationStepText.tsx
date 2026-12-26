@@ -522,16 +522,31 @@ export const writesElsewhere = (
 };
 
 /** What the settings of a step say it writes and on what, its infos by their names. */
+/** A priority of an issue, by its name in the app's language. */
+export function usePriorityName() {
+  const gt = useGT();
+  return (priority: string) => {
+    switch (priority) {
+      case "urgent":
+        return gt({ context: "priority of an issue" })`Urgent`;
+      case "high":
+        return gt({ context: "priority of an issue" })`High`;
+      case "medium":
+        return gt({ context: "priority of an issue" })`Medium`;
+      case "low":
+        return gt({ context: "priority of an issue" })`Low`;
+      case "none":
+        return gt({ context: "priority of an issue" })`None`;
+      default:
+        return priority;
+    }
+  };
+}
+
 function useStepSettings(graph: AutomationGraph, nameOf: (id: string) => string) {
   const gt = useGT();
   const valueText = useValueText(graph, (name) => `[${name}]`);
-  const priorities: Readonly<Record<string, string>> = {
-    urgent: gt`Urgent`,
-    high: gt`High`,
-    medium: gt`Medium`,
-    low: gt`Low`,
-    none: gt`None`,
-  };
+  const priorityName = usePriorityName();
   /** The item a step the try did not show acts on, as its settings name it. */
   const itemOf = (step: AutomationStep, trial: AutomationTryResult) => {
     if (isOnTrigger(step)) return trial.on;
@@ -562,7 +577,7 @@ function useStepSettings(graph: AutomationGraph, nameOf: (id: string) => string)
           case "setState":
             return "";
           case "setPriority":
-            return priorities[step.priority ?? ""] ?? step.priority ?? "";
+            return priorityName(step.priority ?? "");
           case "replaceLabels":
             return (tried?.text ?? (step.labels ?? []).join(", ")) || gt`None`;
           case "comment":
@@ -643,61 +658,5 @@ export function useToWrite(
       ...(body === "" ? [] : [gt`Description: ${{ text: body }}`]),
       ...unasked,
     );
-  };
-}
-
-/**
- * What a step did in a try, in one line; null where its usual line says it. `nameOf` names a step
- * by its id.
- */
-export function useTryText(nameOf: (id: string) => string) {
-  const gt = useGT();
-  return (step: AutomationStep | null, tried: AutomationTryStep, on: string | null) => {
-    switch (tried.outcome) {
-      case "failed":
-        return tried.text ?? gt`It stopped here.`;
-      case "decided":
-        return tried.branch === "yes" ? gt`Yes` : gt`No`;
-      case "skipped":
-        if (tried.needs === tried.step) {
-          return gt`Too many ways lead here: this try did not go further`;
-        }
-        if (tried.needs !== undefined) {
-          return gt`Not known in advance: it goes by what “${{ name: nameOf(tried.needs) }}” gives`;
-        }
-        return step?.type === "wait"
-          ? gt`A try does not wait`
-          : step?.type === "bot"
-            ? gt`Brief ready, bot not launched`
-            : gt`A try does not start it`;
-      case "read": {
-        const title = tried.text;
-        if (step !== null) return title ?? null;
-        if (on === null) return title ?? null;
-        return title === undefined ? on : gt`${{ item: on }}: ${{ title }}`;
-      }
-      case "held":
-        if (step?.type === "notify") return gt`Message ready, not sent`;
-        if (step?.type === "approval") return gt`Question ready, not asked; goes on as if approved`;
-        if (
-          step?.type === "issue" &&
-          (step.action === "create" || step.action === "replaceAssignees") &&
-          (tried.text ?? "").trim() === ""
-        ) {
-          return gt`Nothing to write, so nothing is written`;
-        }
-        if (step?.type === "issue" && step.action === "create") return gt`Issue ready, not filed`;
-        if (step?.type === "issue" && step.action === "setState") {
-          return gt`Would move to ${{ state: tried.text ?? "" }}`;
-        }
-        if (step?.type === "pullRequest" && step.action === "merge") {
-          return gt`Merge ready, not done`;
-        }
-        if ((step?.type === "issue" || step?.type === "pullRequest") && step.action === "comment") {
-          if ((tried.text ?? "").trim() === "") return gt`Nothing to post: the comment is empty`;
-          return gt`Comment ready, not posted`;
-        }
-        return gt`Change ready, not made`;
-    }
   };
 }

@@ -16,9 +16,19 @@ import { useProjects } from "~/state/entities";
 import { formatShortTimestamp } from "~/timestampFormat";
 import { daysAgo, waitsForPerson } from "./automationRun.logic";
 import { servicePresentation, sourceName } from "./automationStepText";
+import { useWithheldText } from "./withheldText";
 
-/** A phrase of this file starts in lower case, to follow an item; on its own, its block says so. */
+/** A moment starts in lower case, to end a sentence; on its own, its block says so. */
 export const PHRASE = "first-letter:uppercase";
+
+/** A phrase that opens a line takes a capital; a name it starts with stays as it is written. */
+export function useOpening() {
+  const locale = useLocale();
+  return (text: string, ...names: ReadonlyArray<string | undefined>) =>
+    names.some((name) => name !== undefined && name !== "" && text.startsWith(name))
+      ? text
+      : text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
 
 /** When something of a run happened, as people say it. */
 export function useMoments() {
@@ -57,13 +67,14 @@ export function useMoments() {
 /** Why a step could not be done: in a few words, then as a sentence that says what it means. */
 export function useFailureText() {
   const gt = useGT();
+  const withheld = useWithheldText();
   const m = useMessages();
   const serviceOf = (failure: WorkflowStepFailure | undefined) =>
     servicePresentation(failure?.service ?? "").providerName || gt`the service`;
   return {
     short: (failure: WorkflowStepFailure | undefined): string => {
       const service = serviceOf(failure);
-      const name = failure?.name ?? "…";
+      const name = withheld(failure?.name ?? "…");
       switch (failure?.code) {
         case "disconnected":
           return gt`${{ service }} to reconnect`;
@@ -103,7 +114,7 @@ export function useFailureText() {
     },
     long: (failure: WorkflowStepFailure | undefined): string => {
       const service = serviceOf(failure);
-      const name = failure?.name ?? "…";
+      const name = withheld(failure?.name ?? "…");
       switch (failure?.code) {
         case "disconnected":
           return gt`${{ service }} turned the step down: its account is no longer connected.`;
@@ -246,6 +257,8 @@ export function useRunLine(environmentId: EnvironmentId) {
   const did = useDidText();
   const failure = useFailureText();
   const notBegun = useNotBegunText();
+  const opening = useOpening();
+  const withheld = useWithheldText();
   const { moment } = useMoments();
   const { bots } = useBotsOf(environmentId);
   /** Bots alone at work: what they wrote is not known here. */
@@ -304,9 +317,14 @@ export function useRunLine(environmentId: EnvironmentId) {
       }
     })();
     const { item } = run;
-    return item === undefined
-      ? said
-      : { ...said, text: gt`${{ item: item.name }}: ${{ result: said.text }}` };
+    return {
+      ...said,
+      text: withheld(
+        item === undefined
+          ? opening(said.text, ...bots.map((bot) => bot.name))
+          : gt`${{ item: item.name }}: ${{ result: said.text }}`,
+      ),
+    };
   };
 }
 
@@ -315,11 +333,14 @@ export function useEventLine() {
   const gt = useGT();
   const locale = useLocale();
   const projects = useProjects();
+  const opening = useOpening();
+  const withheld = useWithheldText();
+  const projectOf = (about: AutomationEvent["about"]) =>
+    projects.find((each) => each.id === about?.project)?.title ?? about?.project;
   const why = ({ about, reason }: AutomationEvent): string => {
     const count = about?.count ?? 0;
     const name = about?.name ?? "";
-    const project = projects.find((each) => each.id === about?.project)?.title ?? about?.project;
-    const at = project ?? gt`the project`;
+    const at = projectOf(about) ?? gt`the project`;
     const busiest = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(
       (about?.busiest ?? []).map((each) => `${each.name} (${each.count})`),
     );
@@ -424,8 +445,12 @@ export function useEventLine() {
   };
   return (event: AutomationEvent): string => {
     const said = why(event);
-    const item = event.about?.item;
-    const line = item === undefined ? said : gt`${{ item: item.name }}: ${{ result: said }}`;
+    const { about } = event;
+    const line = withheld(
+      about?.item === undefined
+        ? opening(said, projectOf(about), sourceName(about?.name ?? ""))
+        : gt`${{ item: about.item.name }}: ${{ result: said }}`,
+    );
     return event.count > 1 ? gt`${{ line }} (${{ count: event.count }} times)` : line;
   };
 }

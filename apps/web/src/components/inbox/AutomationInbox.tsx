@@ -26,6 +26,7 @@ import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
+import { useWithheldText } from "../automations/withheldText";
 import { AnswersAhead, givenAnswer, useNamedBot } from "./AnswersAhead";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { askedIn, questionBlocks } from "./questionBlocks";
@@ -95,11 +96,12 @@ function useRequestRun({ environmentId, item }: EnvironmentAutomationItem, neede
 function useItemTitle(item: AutomationInboxItem) {
   const gt = useGT();
   const failure = useFailureText();
+  const withheld = useWithheldText();
   switch (item.kind) {
     case "approval":
-      return askedIn(item).title;
+      return withheld(askedIn(item).title);
     case "message":
-      return item.text;
+      return withheld(item.text);
     case "failure":
       return failure(item).title;
     case "runFailed":
@@ -131,6 +133,7 @@ function useOriginText() {
 /** The rest of a question. What the owner did not write is set apart and says where it is from. */
 function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionPart> }) {
   const originText = useOriginText();
+  const withheld = useWithheldText();
   return questionBlocks(props.parts).map(({ parts, from }, at) =>
     from === undefined ? (
       // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
@@ -138,10 +141,10 @@ function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionP
         {/* A value whose letters run the other way does not turn the owner's words round. */}
         {parts.map((part, index) =>
           part.from === undefined ? (
-            part.text
+            withheld(part.text)
           ) : (
             // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
-            <bdi key={index}>{part.text}</bdi>
+            <bdi key={index}>{withheld(part.text)}</bdi>
           ),
         )}
       </p>
@@ -152,7 +155,7 @@ function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionP
           <span className="text-xs text-muted-foreground">{originText(from, false)}</span>
         )}
         <bdi className="whitespace-pre-line wrap-anywhere">
-          {parts.map((part) => part.text).join("")}
+          {withheld(parts.map((part) => part.text).join(""))}
         </bdi>
       </blockquote>
     ),

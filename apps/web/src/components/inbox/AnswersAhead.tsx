@@ -16,6 +16,8 @@ import { useId } from "react";
 import { useBotsOf } from "~/state/bots";
 import { hasEnded } from "../automations/automationRun.logic";
 import { useDidText, useFailureText } from "../automations/automationRunText";
+import { usePriorityName } from "../automations/automationStepText";
+import { useWithheldText } from "../automations/withheldText";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { type StoodChange, type StoodTarget, stoodTargets } from "./answersAhead.logic";
@@ -39,6 +41,7 @@ interface CountedChange extends StoodChange {
 function useChangeText() {
   const gt = useGT();
   const didText = useDidText();
+  const priorityName = usePriorityName();
   const nameOf = useChangeName();
   const textOf = (change: CountedChange) => {
     const { action, value = "", unsure, blocked, standing, count } = change;
@@ -89,10 +92,7 @@ function useChangeText() {
       case "setState":
         return made ? gt`moved to ${{ state: value }}` : gt`moves to ${{ state: value }}`;
       case "setPriority": {
-        const priority =
-          { urgent: gt`Urgent`, high: gt`High`, medium: gt`Medium`, low: gt`Low`, none: gt`None` }[
-            value
-          ] ?? value;
+        const priority = priorityName(value);
         return made
           ? gt`priority was set to ${{ priority }}`
           : gt`priority will be set to ${{ priority }}`;
@@ -119,6 +119,8 @@ function useChangeText() {
   return textOf;
 }
 
+const isMade = ({ standing }: StoodChange) => standing === "made" || standing === "saidDone";
+
 const isSameChange = (left: StoodChange, right: StoodChange) =>
   left.value === right.value &&
   left.unsure === right.unsure &&
@@ -134,7 +136,11 @@ function useChangeLines() {
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
   return (all: ReadonlyArray<StoodChange>) => {
     const lines: Array<Array<CountedChange>> = [];
-    for (const change of countedChanges(all)) {
+    // The line tells what is made from what is not; the notes tell why.
+    const told = all.map((change): StoodChange =>
+      isMade(change) ? change : { ...change, standing: "ahead" },
+    );
+    for (const change of countedChanges(told)) {
       const line = lines.at(-1);
       if (line !== undefined && line[0]?.already === change.already) line.push(change);
       else lines.push([change]);
@@ -202,19 +208,22 @@ function useUnreadText() {
 /** A change by its name, to tell it from the others of its item. */
 function useChangeName() {
   const gt = useGT();
+  const priorityName = usePriorityName();
   return ({ action, value = "", count }: CountedChange) => {
     switch (action) {
       case "comment":
         return gt`${plural({ count }, { one: gtPart`a comment`, other: gtPart`${{ count }} comments` })}`;
       case "replaceAssignees":
-        return gt`the assignment`;
+        return value === "" ? gt`the assignment` : gt`the assignment to ${{ name: value }}`;
       case "setState":
         return gt`the move to ${{ state: value }}`;
       case "setPriority":
-        return gt`the priority`;
+        return gt`the priority (${{ priority: priorityName(value) }})`;
       case "replaceLabels":
       case "label":
-        return gt`the labels`;
+        return action === "replaceLabels" && value === ""
+          ? gt`the removal of its labels`
+          : gt`the labels (${{ labels: value }})`;
       case "create":
         return gt`the creation`;
       case "merge":
@@ -261,6 +270,7 @@ function Target(props: { readonly target: StoodTarget }) {
   const changeLines = useChangeLines();
   const unreadText = useUnreadText();
   const notesOf = useNotes();
+  const withheld = useWithheldText();
   const { target } = props;
   const isPullRequest = target.kind === "pullRequest";
   const Icon =
@@ -272,11 +282,7 @@ function Target(props: { readonly target: StoodTarget }) {
   const [first] = target.changes;
   const isNew = first?.action === "create";
   const told = notesOf(target);
-  const unread = target.changes.every(
-    ({ standing }) => standing === "made" || standing === "saidDone",
-  )
-    ? null
-    : unreadText(target);
+  const unread = target.changes.every(isMade) ? null : unreadText(target);
   const notes = told.length > 0 ? told : unread === null ? [] : [unread];
   const title = isNew
     ? first.value === undefined
@@ -294,7 +300,7 @@ function Target(props: { readonly target: StoodTarget }) {
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           {target.url === undefined ? (
-            <span className="min-w-0 wrap-anywhere">{title}</span>
+            <span className="min-w-0 wrap-anywhere">{withheld(title)}</span>
           ) : (
             <a
               href={target.url}
@@ -302,18 +308,18 @@ function Target(props: { readonly target: StoodTarget }) {
               rel="noreferrer"
               className="min-w-0 wrap-anywhere underline-offset-2 hover:underline"
             >
-              {title}
+              {withheld(title)}
             </a>
           )}
           <span className="flex flex-col gap-1 text-muted-foreground wrap-anywhere">
             {changeLines(target.changes).map((line) => (
-              <span key={line}>{line}</span>
+              <span key={line}>{withheld(line)}</span>
             ))}
           </span>
         </span>
         {notes.map((note) => (
           <span key={note} className="text-xs text-muted-foreground wrap-anywhere">
-            {note}
+            {withheld(note)}
           </span>
         ))}
       </span>

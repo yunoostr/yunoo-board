@@ -36,7 +36,6 @@ import {
 } from "./AutomationBotStep";
 import type { CanvasNode, CanvasPath, Place } from "./automationCanvas.logic";
 import type { RanState } from "./automationRun.logic";
-import { PHRASE } from "./automationRunText";
 import type { StepText } from "./automationStepText";
 
 /** A kind of step the "+" adds, made with an id the editor gives it. */
@@ -398,7 +397,6 @@ function BotStepCard(
             className={cn(
               "block truncate text-xs text-muted-foreground",
               ran?.state === "failed" && "text-destructive-foreground",
-              ran !== undefined && PHRASE,
             )}
           >
             {ran?.line ??
@@ -465,7 +463,6 @@ function StepCard(props: CardProps) {
           className={cn(
             "block truncate text-xs text-muted-foreground",
             ran?.state === "failed" && "text-destructive-foreground",
-            (ran?.line ?? null) !== null && PHRASE,
           )}
         >
           {ran?.line ?? tried?.line ?? text.line}

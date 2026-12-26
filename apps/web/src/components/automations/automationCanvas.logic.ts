@@ -252,6 +252,8 @@ export interface SureStep {
 export interface ForRealPath {
   /** The approval whose refusal leads here; null for the way everything is approved. */
   readonly refused: string | null;
+  /** The approvals refused before that one, in order. */
+  readonly after: ReadonlyArray<string>;
   readonly sure: ReadonlyArray<SureStep>;
   readonly doubt: Doubt | null;
   /** Every step that may write past the doubt, whichever way the run goes. */
@@ -373,17 +375,22 @@ export function forRealPaths(
   const left = new Set(trial.refusals ?? []);
   const follow = (
     refused: string | null,
+    after: ReadonlyArray<string>,
     before: ReadonlyArray<AutomationTryStep>,
     path: ReadonlyArray<AutomationTryStep>,
   ) => {
     const { sure, doubt, from } = sureSteps(graph, before, path);
-    paths.push({ refused, sure, doubt, maybe: from === null ? [] : writesFrom(graph, from) });
+    const maybe = from === null ? [] : writesFrom(graph, from);
+    paths.push({ refused, after, sure, doubt, maybe });
+    const onWay = refused === null ? after : [...after, refused];
     for (const { tried } of sure) {
       const led = [...before, ...path.slice(0, path.indexOf(tried) + 1)];
       for (const refusal of left) {
         if (refusal.step !== tried.step) continue;
+        // The same approval on another way there is told with that way.
+        if (refusal.after !== undefined && refusal.after.join(" ") !== onWay.join(" ")) continue;
         left.delete(refusal);
-        follow(refusal.step, led, refusal.steps);
+        follow(refusal.step, onWay, led, refusal.steps);
       }
       const untold =
         graph.steps.some(isApproval(tried.step)) &&
@@ -393,6 +400,7 @@ export function forRealPaths(
       if (untold !== undefined) {
         paths.push({
           refused: tried.step,
+          after: onWay,
           sure: [],
           doubt: { step: tried.step, by: "untold" },
           maybe: writesFrom(graph, untold),
@@ -400,7 +408,7 @@ export function forRealPaths(
       }
     }
   };
-  follow(null, [], trial.steps);
+  follow(null, [], [], trial.steps);
   return paths;
 }
 

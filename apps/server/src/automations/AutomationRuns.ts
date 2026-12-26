@@ -31,10 +31,13 @@ import {
   AutomationTryItem,
   type AutomationTryInput,
   type AutomationTryResult,
+  type AutomationTryStep,
   type AutomationSetEnabledInput,
   AutomationsDisabledError,
   AutomationStorageError,
   managedPolicyDeniedMessage,
+  TRIGGER_BODY,
+  usesTriggerBody,
   whileRunningOf,
   ThreadId,
 } from "@yunoo/contracts";
@@ -81,6 +84,7 @@ import {
   writesOutside,
 } from "./automationTry.ts";
 import { filterMismatch, itemOf, type Mismatch } from "./automationValues.ts";
+import { causeOf } from "./stepFailures.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -551,6 +555,22 @@ const isInputError = Schema.is(Workflows.WorkflowInputError);
 const isRefused = (cause: Cause.Cause<unknown> | undefined) => {
   const error = cause && Option.getOrUndefined(Cause.findErrorOption(cause));
   return isInputError(error) && error.final === true;
+};
+
+const maskedTry = (mask: KnownSecrets.Mask, tried: AutomationTryResult): AutomationTryResult => {
+  const { steps, refusals, ...rest } = tried;
+  const maskedSteps = (all: ReadonlyArray<AutomationTryStep>) =>
+    all.map(({ failure, ...step }) => ({
+      ...mask.json(step),
+      ...(failure === undefined ? {} : { failure: KnownSecrets.maskedFailure(mask, failure) }),
+    }));
+  return {
+    ...mask.json(rest),
+    steps: maskedSteps(steps),
+    ...(refusals === undefined
+      ? {}
+      : { refusals: refusals.map((each) => ({ ...each, steps: maskedSteps(each.steps) })) }),
+  };
 };
 
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
@@ -2634,32 +2654,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** A service that could not be read, with why, so the person is told in their language. */
   const unread = (error: WorkflowForgeError) =>
-    Effect.flatMap(secrets, (mask) =>
-      Effect.fail(
+    Effect.flatMap(secrets, (mask) => {
+      const { code, service } = causeOf(error);
+      return Effect.fail(
         new AutomationRunError({
           problem: mask.text(error.reason),
-          ...(error.trouble === undefined
-            ? {}
-            : error.trouble === "missingTool"
-              ? { trouble: "disconnected" as const, toolMissing: true as const }
-              : { trouble: error.trouble }),
-          ...(error.service === undefined ? {} : { service: error.service }),
+          ...(code === "missingTool"
+            ? { trouble: "disconnected" as const, toolMissing: true as const }
+            : code === "disconnected" || code === "unavailable" || code === "waiting"
+              ? { trouble: code }
+              : {}),
+          ...(service === undefined ? {} : { service }),
         }),
-      ),
-    );
+      );
+    });
 
   /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
-  const itemToRun = Effect.fnUntraced(function* (
-    trigger: AutomationTrigger | null,
-    item: string | null,
-  ) {
+  const itemToRun = Effect.fnUntraced(function* (graph: AutomationGraph, item: string | null) {
+    const { trigger } = graph;
     if (kindOf(trigger) === null) return null;
     if (item === null) {
       return yield* new AutomationRunError({
         problem: "Choose the issue or pull request to run it on.",
       });
     }
-    return yield* itemAt(trigger, item).pipe(
+    return yield* itemAt(trigger, item, { body: usesTriggerBody(graph) }).pipe(
       Effect.provideService(WorkflowForge, forge),
       Effect.catchTags({ WorkflowForgeError: unread }),
     );
@@ -2807,7 +2826,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const run: TriedRun = { id, tryId, version };
     const { automation } = yield* runnable(run);
     const { on } = yield* tryOf(run);
-    const fired = yield* itemToRun((automation.published ?? automation.draft.graph).trigger, on);
+    const fired = yield* itemToRun(automation.published ?? automation.draft.graph, on);
     return yield* lockOf(id).withPermits(1)(runNowLocked(run, by, fired));
   });
 
@@ -2899,7 +2918,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const going = { automation: input.id, ran: new Set<string | null>() };
       triesGoing.add(going);
       return yield* Effect.gen(function* () {
-        const { items, unanswered } = yield* tryItems(trigger, last?.fired ?? null);
+        const body = usesTriggerBody(input.graph);
+        const { items, unanswered, waiting, isRead } = yield* tryItems(
+          trigger,
+          last?.fired ?? null,
+          { body },
+        );
         // The one asked for, read now as a run for real will; else the newest that suits, the last
         // run's first. A trigger with no item is tried on what last started it, its time or the
         // person who did.
@@ -2907,13 +2931,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const newestUrl = newest?.["url"];
         const chosen =
           input.item !== undefined
-            ? yield* itemAt(trigger, input.item)
+            ? yield* itemAt(trigger, input.item, { body })
             : trigger?.type === "webhook"
               ? yield* exampleCall(input.id, last?.fired ?? null)
               : kindOf(trigger) === null
                 ? (last?.fired ?? null)
-                : ((typeof newestUrl === "string"
-                    ? yield* itemAt(trigger, newestUrl).pipe(Effect.orElseSucceed(() => null))
+                : ((typeof newestUrl === "string" && !isRead
+                    ? yield* itemAt(trigger, newestUrl, { body }).pipe(
+                        Effect.orElseSucceed(() => null),
+                      )
                     : null) ??
                   newest ??
                   null);
@@ -2922,7 +2948,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             reason: "This issue or pull request does not suit what starts the automation.",
           });
         }
-        const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered);
+        const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered, waiting);
         const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
         const onItem = kindOf(trigger) !== null && chosen !== null && typeof url === "string";
         const on = isCall(chosen) ? yield* callDigest(chosen) : onItem ? url : null;
@@ -2939,7 +2965,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           lastRun: last?.runId ?? null,
           used: going.ran.has(thing),
         });
-        return { ...(yield* secrets).json(tried), tryId };
+        return { ...maskedTry(yield* secrets, tried), tryId };
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
         Effect.catchTags({ WorkflowForgeError: unread }),
@@ -2962,10 +2988,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (kindOf(trigger) !== null && (last.fired === null || !suits(trigger, last.fired))) {
         return { results: {} };
       }
+      const results = yield* resultsOf(last.runId);
+      const body = results[TRIGGER_BODY];
       return {
         results: {
-          ...(yield* resultsOf(last.runId)),
-          ...(last.fired === null ? {} : { trigger: mask.json(last.fired) }),
+          ...results,
+          ...(last.fired === null
+            ? {}
+            : {
+                trigger: {
+                  ...(typeof body === "string" ? { body } : {}),
+                  ...Object.fromEntries(
+                    Object.entries(last.fired).map(([name, value]) => [name, mask.json(value)]),
+                  ),
+                },
+              }),
           ...kept,
         },
       };
