@@ -37,8 +37,8 @@ export interface SqliteClientConfig {
   readonly readerWorker?: boolean | undefined;
   /** Runs the writer and WAL checkpoints off the event loop. Ignored for in-memory databases. */
   readonly writerWorker?: boolean | undefined;
-  /** Is told of each failure of SQLite itself, in its own words, before anything else is. */
-  readonly onFailure?: ((said: string) => void) | undefined;
+  /** Is told of each failure of SQLite itself, in its own words and code, before anything else is. */
+  readonly onFailure?: ((said: string, code: number | undefined) => void) | undefined;
 }
 
 // SqlClient masks transaction acquisition, so readOnly carries the caller's interruption policy.
@@ -339,7 +339,10 @@ const workerFailureMessages = {
 
 const failures = (onFailure: SqliteClientConfig["onFailure"]) => {
   const failed = (cause: unknown, message: string, operation: string) => {
-    if (onFailure !== undefined && cause instanceof Error) onFailure(cause.message);
+    if (onFailure !== undefined && cause instanceof Error) {
+      const code = "errcode" in cause ? cause.errcode : undefined;
+      onFailure(cause.message, typeof code === "number" ? code : undefined);
+    }
     return new SqlError({ reason: classifyError(cause, message, operation) });
   };
   const failedWith = (

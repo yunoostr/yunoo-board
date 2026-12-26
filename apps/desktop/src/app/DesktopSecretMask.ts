@@ -10,7 +10,6 @@ import {
   storedSecretsOf,
 } from "@yunoo/shared/heldSecrets";
 import { maskedCause } from "@yunoo/shared/maskedCause";
-import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -189,6 +188,21 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(DesktopSecretMask, make);
 
-/** What stops the app is logged once the app's own logs are gone. */
-export const withheldFrom = <E>(cause: Cause.Cause<E>) =>
-  Effect.flatMap(DesktopSecretMask, (mask) => Effect.as(mask.warn, maskedCause(mask.text, cause)));
+/** Withholds them from what ends `app`, by `masks`: the app's own mask and logs are gone by then. */
+export const withheldFrom =
+  <E2, R2>(masks: Layer.Layer<DesktopSecretMask, E2, R2>) =>
+  <A, E, R>(app: Effect.Effect<A, E, R>) =>
+    Effect.uninterruptibleMask((restore) =>
+      restore(app).pipe(
+        Effect.catchCause((cause) =>
+          Effect.flatMap(DesktopSecretMask, (mask) =>
+            Effect.as(mask.warn, maskedCause(mask.text, cause)),
+          ).pipe(
+            Effect.provide(masks),
+            // Without a mask the app still says why it stopped.
+            Effect.catchCause(() => Effect.succeed(cause)),
+            Effect.flatMap(Effect.failCause),
+          ),
+        ),
+      ),
+    );
