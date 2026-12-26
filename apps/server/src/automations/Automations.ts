@@ -72,10 +72,13 @@ export class Automations extends Context.Service<
     ) => Effect.Effect<Automation, AutomationError>;
     /** The draft becomes the next version, unless one was published since `baseVersion`. */
     readonly publish: (input: AutomationPublishInput) => Effect.Effect<Automation, AutomationError>;
-    /** `pausedBy` says it is no person who pauses it: it started too often. */
+    /**
+     * `pausedBy` says it is no person who pauses it: it started too often, or a bot does. Either
+     * leaves one that is paused already as it is.
+     */
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
-      pausedBy?: "starts",
+      pausedBy?: "starts" | "bot",
     ) => Effect.Effect<Automation, AutomationError>;
     /** Takes the automation away with its versions. Its runs are the caller's to stop first. */
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
@@ -720,7 +723,7 @@ const make = Effect.gen(function* () {
             WHERE automation_id = ${input.id}
               -- On already, it goes on counting what it started: another device can ask twice.
               ${input.enabled ? sql`AND enabled = 0` : sql``}
-              -- A person paused it just before: their pause stays theirs.
+              -- Paused just before: that pause stays as it was made.
               ${pausedBy === undefined ? sql`` : sql`AND enabled = 1`}
           `,
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,

@@ -65,6 +65,7 @@ import {
   type ForgeSource,
   Issue,
   type PullRequest,
+  readingOnly,
   WorkflowForge,
   WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
@@ -170,6 +171,8 @@ type EventCode =
   /** `item` no longer is what starts it: its `field` had to be `name`. */
   | "noLongerMatches"
   | "pausedBeforeStart"
+  /** The bot `name` paused it. */
+  | "pausedByBot"
   /** Paused, but a run that waited could not be stopped: it may still run. */
   | "notStopped"
   /** Paused after `count` starts in an hour, its own or those of every automation here. */
@@ -229,6 +232,13 @@ export class AutomationRuns extends Context.Service<
     ) => Effect.Effect<AutomationRunNowResult, RunError>;
     /** Walks `graph` once on what last started the automation, writing nothing. */
     readonly tryIt: (input: AutomationTryInput) => Effect.Effect<AutomationTryResult, RunError>;
+    /**
+     * The same for a bot: it says nothing of the last run nor of a call received, and allows no run
+     * for real.
+     */
+    readonly tryForBot: (
+      input: Omit<AutomationTryInput, "id">,
+    ) => Effect.Effect<AutomationTryResult, RunError>;
     /** What each step gave the last run. Private data: returned, never logged. */
     readonly examples: (
       input: AutomationExamplesInput,
@@ -245,6 +255,14 @@ export class AutomationRuns extends Context.Service<
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
     ) => Effect.Effect<Automation, Automations.AutomationError>;
+    /**
+     * Pauses it as its owner would, and notes that the bot `name` did. False when it was paused
+     * already: that pause stays as it was made.
+     */
+    readonly pauseForBot: (
+      id: AutomationId,
+      name: string,
+    ) => Effect.Effect<boolean, Automations.AutomationError>;
     /** Stops the runs that are not over, then deletes the automation. */
     readonly delete: (
       input: AutomationDeleteInput,
@@ -582,7 +600,10 @@ const isRefused = (cause: Cause.Cause<unknown> | undefined) => {
   return isInputError(error) && error.final === true;
 };
 
-const maskedTry = (mask: KnownSecrets.Mask, tried: AutomationTryResult): AutomationTryResult => {
+export const maskedTry = (
+  mask: KnownSecrets.Mask,
+  tried: AutomationTryResult,
+): AutomationTryResult => {
   const { steps, refusals, ...rest } = tried;
   const maskedSteps = (all: ReadonlyArray<AutomationTryStep>) =>
     all.map(({ failure, ...step }) => ({
@@ -1323,14 +1344,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
   });
 
+  /** Once the start under way is made, no other is. The run going on goes to its end. */
+  const stopWaiting = Effect.fnUntraced(function* (id: AutomationId) {
+    const waiting = yield* lockOf(id).withPermits(1)(runsNotBegun(id));
+    yield* stopRuns(id, waiting);
+  });
+
+  const pauseForBot = Effect.fn("AutomationRuns.pauseForBot")(function* (
+    id: AutomationId,
+    name: string,
+  ) {
+    if (!(yield* automations.find({ id })).enabled) return false;
+    yield* automations.setEnabled({ id, enabled: false }, "bot");
+    yield* noted(id, "cancelled", `Paused by ${name}.`, { code: "pausedByBot", name }).pipe(
+      Effect.mapError(storageFailed),
+    );
+    yield* stopWaiting(id);
+    return true;
+  });
+
   const setEnabled: AutomationRuns["Service"]["setEnabled"] = Effect.fn(
     "AutomationRuns.setEnabled",
   )(function* (input: AutomationSetEnabledInput) {
     if (!input.enabled) {
       const paused = yield* automations.setEnabled(input);
-      // Once the start under way is made, no other is. The run going on goes to its end.
-      const waiting = yield* lockOf(input.id).withPermits(1)(runsNotBegun(input.id));
-      yield* stopRuns(input.id, waiting);
+      yield* stopWaiting(input.id);
       return paused;
     }
     const { published } = yield* automations.find(input);
@@ -3359,6 +3397,52 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     };
   }).pipe(Effect.withSpan("AutomationRuns.list"));
 
+  const reading = readingOnly(forge);
+  /**
+   * Walks a graph on the item asked for, read now as a run for real will; else on the newest that
+   * suits, the last run's first. `callsOf`: the automation whose last call a call's trigger takes.
+   */
+  const tryOn = Effect.fnUntraced(
+    function* (
+      { graph, item }: Omit<AutomationTryInput, "id">,
+      fired: { readonly [key: string]: Schema.Json } | null,
+      answered: Readonly<Record<string, Schema.Json>>,
+      callsOf: AutomationId | null,
+    ) {
+      const { trigger } = graph;
+      const body = usesTriggerBody(graph);
+      const { items, unanswered, waiting, isRead } = yield* tryItems(trigger, fired, { body });
+      const [newest] = items;
+      const newestUrl = newest?.["url"];
+      // A trigger with no item is tried on what last started it, its time or the person who did.
+      const chosen =
+        item !== undefined
+          ? yield* itemAt(trigger, item, { body })
+          : trigger?.type === "webhook"
+            ? callsOf === null
+              ? null
+              : yield* exampleCall(callsOf, fired)
+            : kindOf(trigger) === null
+              ? fired
+              : ((typeof newestUrl === "string" && !isRead
+                  ? yield* itemAt(trigger, newestUrl, { body }).pipe(
+                      Effect.orElseSucceed(() => null),
+                    )
+                  : null) ??
+                newest ??
+                null);
+      if (item !== undefined && chosen === null) {
+        return yield* new WorkflowForgeError({
+          reason: "This issue or pull request does not suit what starts the automation.",
+        });
+      }
+      const tried = yield* tryGraph(graph, chosen, items, answered, unanswered, waiting);
+      return { tried, chosen };
+    },
+    Effect.provideService(WorkflowForge, reading),
+    Effect.catchTags({ WorkflowForgeError: unread }),
+  );
+
   return AutomationRuns.of({
     list,
 
@@ -3370,37 +3454,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const going = { automation: input.id, ran: new Set<string | null>() };
       triesGoing.add(going);
       return yield* Effect.gen(function* () {
-        const body = usesTriggerBody(input.graph);
-        const { items, unanswered, waiting, isRead } = yield* tryItems(
-          trigger,
-          last?.fired ?? null,
-          { body },
-        );
-        // The one asked for, read now as a run for real will; else the newest that suits, the last
-        // run's first. A trigger with no item is tried on what last started it, its time or the
-        // person who did.
-        const [newest] = items;
-        const newestUrl = newest?.["url"];
-        const chosen =
-          input.item !== undefined
-            ? yield* itemAt(trigger, input.item, { body })
-            : trigger?.type === "webhook"
-              ? yield* exampleCall(input.id, last?.fired ?? null)
-              : kindOf(trigger) === null
-                ? (last?.fired ?? null)
-                : ((typeof newestUrl === "string" && !isRead
-                    ? yield* itemAt(trigger, newestUrl, { body }).pipe(
-                        Effect.orElseSucceed(() => null),
-                      )
-                    : null) ??
-                  newest ??
-                  null);
-        if (input.item !== undefined && chosen === null) {
-          return yield* new WorkflowForgeError({
-            reason: "This issue or pull request does not suit what starts the automation.",
-          });
-        }
-        const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered, waiting);
+        const { tried, chosen } = yield* tryOn(input, last?.fired ?? null, answered, input.id);
         const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
         const onItem = kindOf(trigger) !== null && chosen !== null && typeof url === "string";
         const on = isCall(chosen) ? yield* callDigest(chosen) : onItem ? url : null;
@@ -3418,11 +3472,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           used: going.ran.has(thing),
         });
         return { ...maskedTry(yield* secrets, tried), tryId };
-      }).pipe(
-        Effect.provideService(WorkflowForge, forge),
-        Effect.catchTags({ WorkflowForgeError: unread }),
-        Effect.ensuring(Effect.sync(() => triesGoing.delete(going))),
-      );
+      }).pipe(Effect.ensuring(Effect.sync(() => triesGoing.delete(going))));
+    }),
+
+    tryForBot: Effect.fn("AutomationRuns.tryForBot")(function* (input) {
+      yield* requireOn;
+      const { tried } = yield* tryOn(input, null, {}, null);
+      return maskedTry(yield* secrets, tried);
     }),
 
     examples: Effect.fn("AutomationRuns.examples")(function* (input) {
@@ -3465,6 +3521,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     delete: remove,
 
     setEnabled,
+
+    pauseForBot,
 
     startOnCall,
 

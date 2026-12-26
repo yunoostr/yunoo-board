@@ -164,6 +164,7 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as AutomationFix from "./automations/AutomationFix.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
+import * as AutomationProposals from "./automations/AutomationProposals.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as SkillDrafts from "./bots/SkillDrafts.ts";
@@ -3328,6 +3329,17 @@ export const layerWsRpc = (
               ),
             ),
             Effect.andThen(bots.remove(input.id)),
+            Effect.andThen(
+              AutomationProposals.forgetBot(input.id).pipe(
+                Effect.provideService(SqlClient.SqlClient, sql),
+                Effect.catch((cause) =>
+                  Effect.logWarning("What a deleted bot had prepared was not dropped", {
+                    botId: input.id,
+                    cause,
+                  }),
+                ),
+              ),
+            ),
             Effect.andThen(
               scheduledTasks.deleteForBot(input.id).pipe(
                 Effect.catchCause((cause) =>
