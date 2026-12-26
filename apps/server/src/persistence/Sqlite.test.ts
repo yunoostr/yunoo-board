@@ -170,8 +170,10 @@ it.layer(NodeServices.layer)("the secrets of a database being opened", (it) => {
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
       const { exit, text, warnings } = yield* opened(dbPath);
       assert.deepStrictEqual(warnings, []);
-      assert.strictEqual(exit._tag, "Failure");
       assert.strictEqual(text(`start ${TOKEN}`), `start ${WITHHELD}`);
+      if (exit._tag === "Success") return assert.fail("The migration did not fail.");
+      // All was read: why it failed is told.
+      assert.include(text(Cause.pretty(exit.cause)), "table workflow_hooks already exists");
     }).pipe(Effect.scoped),
   );
 

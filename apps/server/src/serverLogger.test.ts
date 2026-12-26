@@ -231,6 +231,33 @@ describe("ServerLoggerLive", () => {
     }).pipe(Effect.provide(TestConsole.layer)),
   );
 
+  it.effect("prints an error that cannot be sent as it is, without its secrets", () =>
+    Effect.gen(function* () {
+      const secret = "planted-9f27c1d4";
+      const refusing = (said: string, fields: object) =>
+        Object.assign(new Error(`${said} ${secret}`), fields, {
+          toJSON() {
+            return { ...this };
+          },
+        });
+      const looped = refusing("looped", {});
+      Object.assign(looped, { itself: looped });
+      const { requests } = yield* logInSpanThrough(
+        { otlpLogsUrl: "https://collector.example.com/v1/logs" },
+        Effect.logError("a line that stays", looped, refusing("counted", { count: 12n })),
+        secret,
+      );
+      const exported = requests.map((request) => request.body).join("\n");
+      const printed = NodeUtil.inspect(yield* TestConsole.logLines, { depth: null });
+      for (const text of [exported, printed]) {
+        assert.include(text, "looped [withheld]");
+        assert.include(text, "counted [withheld]");
+        assert.notInclude(text, secret);
+        assert.notInclude(text, "[unreadable]");
+      }
+    }).pipe(Effect.provide(TestConsole.layer)),
+  );
+
   it.effect("writes a line with an object that refuses to be read at all", () =>
     Effect.gen(function* () {
       const { proxy, revoke } = Proxy.revocable({}, {});

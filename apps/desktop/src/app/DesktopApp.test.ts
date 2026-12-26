@@ -120,6 +120,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
         } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]),
         Effect.provideService(DesktopSecretMask.DesktopSecretMask, {
           text: (text) => text,
+          warn: Effect.void,
           output: (texts) => Effect.succeed(texts.map(({ text }) => text)),
         }),
         Effect.provideService(DesktopPreReadyPlatform.DesktopPreReadyElectronOptions, {

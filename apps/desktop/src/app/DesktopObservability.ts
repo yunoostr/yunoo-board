@@ -641,7 +641,7 @@ const layerTelemetry = Layer.unwrap(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const endpoints = yield* resolveOtlpEndpoints;
-    const { text: redact } = yield* DesktopSecretMask.DesktopSecretMask;
+    const { text: redact, warn } = yield* DesktopSecretMask.DesktopSecretMask;
     const withhold = withholding(redact);
     // Unpackaged runs launch a script, so Electron reports its own version.
     const serviceVersion = environment.isPackaged
@@ -725,11 +725,14 @@ const layerTelemetry = Layer.unwrap(
       }),
     ).pipe(Layer.provide(OtlpExporter.layerFlusher));
 
-    const layerOtelWarnings = Layer.effectDiscard(
-      Effect.forEach(endpoints.warnings, (warning) => Effect.logWarning(warning)),
+    const layerWarnings = Layer.effectDiscard(
+      Effect.andThen(
+        Effect.forEach(endpoints.warnings, (warning) => Effect.logWarning(warning)),
+        warn,
+      ),
     );
 
-    return layerOtelWarnings.pipe(
+    return layerWarnings.pipe(
       Layer.provideMerge(Layer.mergeAll(layerLogger, layerTracer)),
       Layer.provide(OtelEnvironment.layerResourceAttributes(endpoints.resourceAttributes)),
     );

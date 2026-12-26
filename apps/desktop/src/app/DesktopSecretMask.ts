@@ -33,6 +33,8 @@ export class DesktopSecretMask extends Context.Service<
   DesktopSecretMask,
   {
     readonly text: (text: string) => string;
+    /** Says that some of them could not be read, once there are logs to say it in. */
+    readonly warn: Effect.Effect<void>;
     /**
      * What a server wrote, in the order it did, with the secrets it holds by now withheld, also one
      * written in several times. `trimmed` are the streams whose first texts were let go.
@@ -144,16 +146,15 @@ const make = Effect.gen(function* () {
     inDatabase = addresses ?? inDatabase;
     mask = maskOfSecrets([...inFolder, ...inDatabase]);
     return isFolderRead && addresses !== null && !isWalAlone(database);
-  }).pipe(
-    Effect.tap((isWhole) =>
-      isWhole
-        ? Effect.void
-        : Effect.logWarning(
-            "Some of the server's secrets could not be read to mask them. One of them can show in these logs.",
-          ),
-    ),
-  );
-  yield* read;
+  });
+  const warnUnless = (isWhole: boolean) =>
+    isWhole
+      ? Effect.void
+      : Effect.logWarning(
+          "Some of the server's secrets could not be read to mask them. One of them can show in these logs.",
+          // The app's file holds only what is logged in a span.
+        ).pipe(Effect.withSpan("DesktopSecretMask.warn"));
+  const isWholeAtStart = yield* read;
 
   return DesktopSecretMask.of({
     text: (text) => {
@@ -167,8 +168,9 @@ const make = Effect.gen(function* () {
       }
       return mask.text(text);
     },
+    warn: warnUnless(isWholeAtStart),
     output: Effect.fnUntraced(function* (texts, trimmed) {
-      yield* read;
+      yield* Effect.flatMap(read, warnUnless);
       const shown = {
         stdout: [] as ReadonlyArray<string>,
         stderr: [] as ReadonlyArray<string>,
@@ -189,4 +191,4 @@ export const layer = Layer.effect(DesktopSecretMask, make);
 
 /** What stops the app is logged once the app's own logs are gone. */
 export const withheldFrom = <E>(cause: Cause.Cause<E>) =>
-  Effect.map(DesktopSecretMask, (mask) => maskedCause(mask.text, cause));
+  Effect.flatMap(DesktopSecretMask, (mask) => Effect.as(mask.warn, maskedCause(mask.text, cause)));

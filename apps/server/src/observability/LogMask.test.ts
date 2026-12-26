@@ -150,6 +150,70 @@ it.layer(NodeServices.layer)("the mask of a server that starts", (it) => {
     }).pipe(Effect.provide(layerHome)),
   );
 
+  it.effect("tells what the database says once the folder and the database are read", () =>
+    Effect.gen(function* () {
+      yield* store("held", STORED);
+      const mask = yield* LogMask.makeServer;
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE workflow_hooks (token TEXT)`;
+      yield* sql`INSERT INTO workflow_hooks VALUES (${ADDRESS})`;
+      const full = "database or disk is full";
+      const said = `near "${ADDRESS}" and "${STORED}": syntax error`;
+      mask.databaseSaid(full);
+      mask.databaseSaid(said);
+      assert.strictEqual(mask.text(full), WITHHELD);
+      yield* mask.readDatabase(sql);
+      assert.strictEqual(mask.text(full), full);
+      assert.strictEqual(mask.text(said), `near "${WITHHELD}" and "${WITHHELD}": syntax error`);
+      // Whoever reads the secrets again says since whether one is missing.
+      mask.set((text) => text, false);
+      assert.strictEqual(mask.text(full), WITHHELD);
+    }).pipe(
+      Effect.provide(Layer.merge(layerHome, NodeSqliteClient.layer({ filename: ":memory:" }))),
+    ),
+  );
+
+  it.effect("a folder that cannot be read again leaves what was known, and says less", () =>
+    Effect.gen(function* () {
+      yield* store("held", STORED);
+      const { secretsDir } = yield* ServerConfig.ServerConfig;
+      const files = yield* FileSystem.FileSystem;
+      const mask = yield* LogMask.makeServer;
+      yield* mask.readDatabase(yield* SqlClient.SqlClient);
+      const full = "database or disk is full";
+      mask.databaseSaid(full);
+      assert.strictEqual(mask.text(full), full);
+      yield* files.remove(secretsDir, { recursive: true });
+      yield* files.writeFileString(secretsDir, "no longer a folder");
+      yield* mask.refresh;
+      assert.strictEqual(mask.text(STORED), WITHHELD);
+      assert.strictEqual(mask.text(full), WITHHELD);
+    }).pipe(
+      Effect.provide(Layer.merge(layerHome, NodeSqliteClient.layer({ filename: ":memory:" }))),
+    ),
+  );
+
+  it.effect("withholds the secrets from what ends the server", () =>
+    Effect.gen(function* () {
+      const masked = LogMask.withheldFrom((text) => text.replaceAll(STORED, WITHHELD));
+      const failed = yield* Effect.exit(masked(Effect.die(new Error(`no ${STORED}`))));
+      const started = yield* Deferred.make<void>();
+      const running = yield* Deferred.succeed(started, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.ensuring(Effect.die(new Error(`no ${STORED}`))),
+        masked,
+        Effect.forkChild,
+      );
+      yield* Deferred.await(started);
+      yield* Fiber.interrupt(running);
+      for (const exit of [failed, yield* Fiber.await(running)]) {
+        if (exit._tag === "Success") return assert.fail("It did not end on a failure.");
+        assert.include(Cause.pretty(exit.cause), `no ${WITHHELD}`);
+        assert.notInclude(Cause.pretty(exit.cause), STORED);
+      }
+    }),
+  );
+
   it.effect("says that a database could not be read, without its words", () =>
     Effect.gen(function* () {
       const mask = yield* LogMask.LogMask;

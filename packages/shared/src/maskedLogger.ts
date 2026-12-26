@@ -37,11 +37,30 @@ const fieldOf = (value: object, name: string): unknown => {
 const hasOwnJson = (value: object): value is { readonly toJSON: () => unknown } =>
   "toJSON" in value && typeof value.toJSON === "function";
 
+/** Null when it cannot be sent, such as one that holds itself. */
+const sentOf = (value: object) => {
+  try {
+    return JSON.stringify(value) ?? "";
+  } catch {
+    return null;
+  }
+};
+
+const shownOf = (value: object) =>
+  Cause.isCause(value)
+    ? Cause.pretty(value)
+    : NodeUtil.inspect(value, {
+        depth: MASKED_DEPTH,
+        maxArrayLength: null,
+        maxStringLength: null,
+      });
+
 function maskedObject(value: object, text: (text: string) => string, depth: number): unknown {
   if (Redactable.isRedactable(value) || ArrayBuffer.isView(value)) return value;
   // What it says once sent can be in none of its fields.
   if (hasOwnJson(value)) {
-    const sent = JSON.stringify(value) ?? "";
+    const sent = sentOf(value);
+    if (sent === null) return text(shownOf(value));
     const clean = text(sent);
     if (clean !== sent) return clean;
   }
@@ -60,13 +79,7 @@ function maskedObject(value: object, text: (text: string) => string, depth: numb
     });
     return changed ? Object.fromEntries(next) : value;
   }
-  const shown = Cause.isCause(value)
-    ? Cause.pretty(value)
-    : NodeUtil.inspect(value, {
-        depth: MASKED_DEPTH,
-        maxArrayLength: null,
-        maxStringLength: null,
-      });
+  const shown = shownOf(value);
   const clean = text(shown);
   return clean === shown ? value : clean;
 }

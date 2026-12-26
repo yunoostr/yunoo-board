@@ -1,5 +1,6 @@
 import { WITHHELD } from "@yunoo/contracts";
 import { maskOfSecrets } from "@yunoo/shared/heldSecrets";
+import { maskedCause } from "@yunoo/shared/maskedCause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -23,7 +24,7 @@ export class LogMask extends Context.Service<
     readonly follow: (read: Effect.Effect<void>) => Effect.Effect<void>;
     /** After a secret is stored: nothing logs it before the next read. */
     readonly refresh: Effect.Effect<void>;
-    /** What SQLite said of a failure. It can quote anything, so it waits for a whole mask. */
+    /** What SQLite said of a failure. It can quote anything: withheld while a secret is unread. */
     readonly databaseSaid: (said: string) => void;
     /** Adds the secrets of a database just opened, before anything else is asked of it. */
     readonly readDatabase: (sql: SqlClient.SqlClient) => Effect.Effect<void>;
@@ -49,6 +50,9 @@ const make = Effect.fn("LogMask.make")(function* (
   let inDatabase: ReadonlyArray<string> = [];
   let atStart = maskOfSecrets([]);
   let isDatabaseAsked = false;
+  let isDatabaseRead = false;
+  /** Once `set` is called, it says what is known. */
+  let isAtStart = true;
   /** The longest first: one can hold another. */
   let said: ReadonlyArray<string> = [];
   let saidInPieces: ReturnType<typeof maskOfSecrets> | undefined;
@@ -58,7 +62,7 @@ const make = Effect.fn("LogMask.make")(function* (
   };
   /** Also what is left of a sentence once its known secrets were withheld, or its lines escaped. */
   const withoutSaid = (text: string) => {
-    if (said.length === 0) return text;
+    if (said.length === 0 || (isAtStart && isFolderRead && isDatabaseRead)) return text;
     saidInPieces ??= maskOfSecrets(
       said.flatMap((sentence) => [sentence, ...atStart.text(current(sentence)).split(WITHHELD)]),
     );
@@ -67,7 +71,8 @@ const make = Effect.fn("LogMask.make")(function* (
     );
   };
   const readFolder = Effect.map(stored, (read) => {
-    inFolder = read.secrets;
+    // What could not be read now leaves what was known before.
+    inFolder = read.isWhole ? read.secrets : [...new Set([...read.secrets, ...inFolder])];
     isFolderRead = read.isWhole;
     known();
   });
@@ -86,6 +91,7 @@ const make = Effect.fn("LogMask.make")(function* (
     },
     set: (text, isAll) => {
       current = text;
+      isAtStart = false;
       isWhole ||= isAll;
       saidInPieces = undefined;
       if (isWhole) said = [];
@@ -106,6 +112,7 @@ const make = Effect.fn("LogMask.make")(function* (
     ),
     readDatabase: Effect.fn("LogMask.readDatabase")((sql) => {
       isDatabaseAsked = true;
+      isDatabaseRead = false;
       return databaseSecrets(sql).pipe(
         Effect.timeout(READ_WITHIN),
         Effect.matchEffect({
@@ -114,6 +121,7 @@ const make = Effect.fn("LogMask.make")(function* (
           onSuccess: (secrets) =>
             Effect.sync(() => {
               inDatabase = secrets;
+              isDatabaseRead = true;
               known();
             }),
         }),
@@ -144,6 +152,16 @@ export const makeServer = Effect.gen(function* () {
     ),
   );
 });
+
+/** Withholds them from what ends `effect`. */
+export const withheldFrom =
+  (text: (text: string) => string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.uninterruptibleMask((restore) =>
+      restore(effect).pipe(
+        Effect.catchCause((cause) => Effect.failCause(maskedCause(text, cause))),
+      ),
+    );
 
 /** `refresh` of the server, or nothing where no log is masked. */
 export const refresh: Effect.Effect<Effect.Effect<void>> = Effect.map(

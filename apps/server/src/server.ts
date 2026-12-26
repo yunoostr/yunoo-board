@@ -19,7 +19,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EnvironmentHttpApi, type RepositoryIdentity } from "@yunoo/contracts";
 import * as FeatureFlags from "@yunoo/shared/FeatureFlags";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { maskedCause } from "@yunoo/shared/maskedCause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
@@ -1156,5 +1155,5 @@ export const runServer = Effect.gen(function* () {
       Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
       Layer.provide(Layer.succeed(LogMask.LogMask, mask)),
     ),
-  ).pipe(Effect.catchCause((cause) => Effect.failCause(maskedCause(mask.text, cause))));
+  ).pipe(LogMask.withheldFrom(mask.text));
 });
