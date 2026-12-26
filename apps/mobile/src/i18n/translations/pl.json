@@ -4905,6 +4905,12 @@
     ["workflow"],
     "”, uruchomiony przez ten krok, jest wstrzymany. Automatyzacja będzie kontynuowana, gdy zostanie wznowiony."
   ],
+  "1705248e5be3de78": [
+    "Workflow „",
+    ["workflow"],
+    "”, uruchomiony przez ten krok, jest wstrzymany."
+  ],
+  "da9d9f83878a2f99": "Automatyzacja będzie kontynuowana, gdy zostaną wznowione.",
   "51df8f73d691521f": "Aby tym razem zmienić działanie tego kroku, otwórz to uruchomienie z jego automatyzacji na komputerze.",
   "a454b3d98932b588": "Usługa",
   "b6a0137747022a0b": [["service"], " nie przyjął tego kroku i nic nie zostało zapisane."],

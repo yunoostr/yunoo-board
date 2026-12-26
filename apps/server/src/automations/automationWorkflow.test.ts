@@ -4513,6 +4513,75 @@ it.effect.each([
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("two workflows paused under one step are both told, until each goes on", () =>
+  Effect.gen(function* () {
+    const { state, children } = pausing();
+    const [build] = children;
+    const both = workflow("both", { version: 1, payload: Schema.Json }, () =>
+      Effect.as(
+        Effect.all([invoke("first", build!, { part: 1 }), invoke("second", build!, { part: 2 })], {
+          concurrency: "unbounded",
+        }),
+        3,
+      ),
+    );
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, [...children, both]);
+    const id = yield* automationWith(runsWorkflow("both")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* pass(1);
+        yield* runs.sweep;
+        const below = (yield* workflows.get(runId)).pausedBelow ?? [];
+        assert.lengthOf(below, 2);
+        const open = Effect.map(inboxNow, (list) =>
+          pausesTold(list).flatMap((item) =>
+            item.doneAt === null ? [item.pausedWorkflow!.runId] : [],
+          ),
+        );
+        assert.sameMembers(
+          yield* open,
+          below.map((each) => each.runId),
+        );
+        state.broken = false;
+        yield* workflows.resume(below[0]!.runId);
+        yield* workflows.waitFor(below[0]!.runId, (run) => run.status === "completed");
+        yield* runs.sweep;
+        assert.deepStrictEqual(yield* open, [below[1]!.runId]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a pause that ends by itself is never told, however many others there are", () =>
+  Effect.gen(function* () {
+    const { children } = pausing(["10 minutes"]);
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, children);
+    const id = yield* automationWith(runsWorkflow("build")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        yield* launch({ id });
+        yield* pass(1);
+        yield* sql`
+          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
+          INSERT INTO workflow_runs (
+            run_id, workflow, version, engine_tag, idempotency_key, title, status,
+            started_at, updated_at
+          )
+          SELECT 'other-' || i, 'other', 1, 'other@1', 'other-' || i, 'other', 'paused',
+            '2100-01-01T00:00:00.000Z', '2100-01-01T00:00:00.000Z' FROM n
+        `;
+        yield* runs.sweep;
+        assert.lengthOf(pausesTold(yield* inboxNow), 0);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a paused workflow is told once its own tries are over, its secrets withheld", () =>
   Effect.gen(function* () {
     const { children } = pausing(["10 minutes"]);

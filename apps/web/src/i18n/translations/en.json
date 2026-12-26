@@ -448,6 +448,8 @@
     ["workflow"],
     "”, started by this step, is paused. The automation goes on once it is resumed."
   ],
+  "1705248e5be3de78": ["The workflow “", ["workflow"], "”, started by this step, is paused."],
+  "da9d9f83878a2f99": "The automation goes on once they are resumed.",
   "51df8f73d691521f": "To change what this step does this time, open this run from its automation, on a computer.",
   "a454b3d98932b588": "The service",
   "b6a0137747022a0b": [["service"], " refused this step, and nothing was written."],

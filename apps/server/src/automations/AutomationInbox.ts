@@ -34,6 +34,7 @@ import { AUTOMATION_PREFIX, triggerIn, watchedOf } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
 import type { DoubtAnswer } from "../workflows/workflow.ts";
+import type { Workflows } from "../workflows/Workflows.ts";
 
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
 export type InboxEntry =
@@ -333,11 +334,11 @@ export class AutomationInbox extends Context.Service<
      */
     readonly waitingForMachines: (now: string) => Effect.Effect<void, AutomationStorageError>;
     /**
-     * Says, once per pause, which runs wait for a workflow that is paused, one of `retried` aside:
-     * it goes on by itself. Puts that away once the workflow went on or ended.
+     * Says, once per pause, which runs wait for one of these workflows, paused until a person
+     * resumes them. Puts that away once the workflow went on or ended.
      */
     readonly pausedWorkflows: (
-      retried: ReadonlySet<string>,
+      paused: Effect.Success<Workflows["Service"]["pausedForPerson"]>,
       now: string,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** The issues that already match what the automation waits for. */
@@ -1256,37 +1257,7 @@ const make = Effect.gen(function* () {
       Effect.mapError(failed("write")),
     ),
     pausedWorkflows: Effect.fn("AutomationInbox.pausedWorkflows")(
-      function* (retried, now) {
-        const paused = yield* sql<{
-          readonly runId: string;
-          readonly automationId: string;
-          readonly step: string;
-          readonly childId: string;
-          readonly workflow: string;
-          readonly stepTitle: string;
-          readonly pausedAt: string;
-        }>`
-          WITH RECURSIVE above(child_id, parent_id, step) AS (
-            SELECT run_id, parent_run_id, parent_wait FROM workflow_runs
-            WHERE status = 'paused' AND parent_run_id IS NOT NULL
-            UNION ALL
-            SELECT above.child_id, p.parent_run_id, p.parent_wait
-            FROM above JOIN workflow_runs p ON p.run_id = above.parent_id
-            WHERE p.parent_run_id IS NOT NULL
-          )
-          SELECT r.run_id AS "runId", a.automation_id AS "automationId", above.step,
-                 c.run_id AS "childId", c.workflow, c.updated_at AS "pausedAt",
-                 COALESCE((
-                   SELECT json_extract(value, '$.title') FROM json_each(v.graph_json, '$.steps')
-                   WHERE json_extract(value, '$.id') = above.step
-                 ), '') AS "stepTitle"
-          FROM above
-          JOIN workflow_runs r ON r.run_id = above.parent_id AND r.ended_at IS NULL
-          JOIN automations a ON r.workflow = ${AUTOMATION_PREFIX} || a.automation_id
-          JOIN workflow_runs c ON c.run_id = above.child_id
-          LEFT JOIN automation_versions v
-            ON v.automation_id = a.automation_id AND v.version = r.version
-        `;
+      function* (paused, now) {
         const open = yield* sql<{ readonly id: string }>`
           SELECT item_id AS "id" FROM automation_inbox
           WHERE done_at IS NULL AND kind = 'message'
@@ -1294,27 +1265,30 @@ const make = Effect.gen(function* () {
         `;
         let told = false;
         const waiting = new Set<string>();
-        for (const {
-          automationId,
-          childId,
-          pausedAt,
-          runId,
-          step,
-          stepTitle,
-          workflow,
-        } of paused) {
-          if (retried.has(childId)) continue;
-          const id = itemId(runId, `${step}:${childId}:${pausedAt}`);
+        for (const { above, step, workflow, runId, pausedAt } of paused) {
+          const [on] = yield* sql<{ readonly automationId: string; readonly stepTitle: string }>`
+            SELECT a.automation_id AS "automationId", COALESCE((
+              SELECT json_extract(value, '$.title') FROM json_each(v.graph_json, '$.steps')
+              WHERE json_extract(value, '$.id') = ${step}
+            ), '') AS "stepTitle"
+            FROM workflow_runs r
+            JOIN automations a ON r.workflow = ${AUTOMATION_PREFIX} || a.automation_id
+            LEFT JOIN automation_versions v
+              ON v.automation_id = a.automation_id AND v.version = r.version
+            WHERE r.run_id = ${above} AND r.ended_at IS NULL
+          `;
+          if (on === undefined) continue;
+          const id = itemId(above, `${step}:${runId}:${pausedAt}`);
           waiting.add(id);
           const body = yield* encodeEntry({
             kind: "message",
             text: `The workflow “${workflow}” is paused. The automation goes on once it is resumed.`,
-            pausedWorkflow: { workflow, runId: childId, stepTitle },
+            pausedWorkflow: { workflow, runId, stepTitle: on.stepTitle },
           });
           const said = yield* sql`
             INSERT INTO automation_inbox (
               item_id, automation_id, run_id, step, kind, body_json, created_at
-            ) VALUES (${id}, ${automationId}, ${runId}, ${step}, 'message', ${body}, ${now})
+            ) VALUES (${id}, ${on.automationId}, ${above}, ${step}, 'message', ${body}, ${now})
             ON CONFLICT (item_id) DO NOTHING RETURNING item_id
           `;
           told ||= said.length > 0;

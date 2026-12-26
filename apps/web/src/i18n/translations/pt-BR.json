@@ -478,6 +478,8 @@
     ["workflow"],
     "”, iniciado por esta etapa, está pausado. A automação continuará quando ele for retomado."
   ],
+  "1705248e5be3de78": ["O workflow “", ["workflow"], "”, iniciado por esta etapa, está pausado."],
+  "da9d9f83878a2f99": "A automação continuará quando eles forem retomados.",
   "51df8f73d691521f": "Para mudar o que esta etapa faz desta vez, abra esta execução pela automação, em um computador.",
   "a454b3d98932b588": "O serviço",
   "b6a0137747022a0b": [["service"], " recusou esta etapa, e nada foi gravado."],

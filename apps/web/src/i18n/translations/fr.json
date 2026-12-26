@@ -483,6 +483,8 @@
     ["workflow"],
     " », lancé par cette étape, est en pause. L'automatisation continuera quand il aura repris."
   ],
+  "1705248e5be3de78": ["Le workflow « ", ["workflow"], " », lancé par cette étape, est en pause."],
+  "da9d9f83878a2f99": "L'automatisation continuera quand ils auront repris.",
   "51df8f73d691521f": "Pour changer ce que fait cette étape cette fois, ouvrez cette exécution depuis son automatisation, sur un ordinateur.",
   "a454b3d98932b588": "Le service",
   "b6a0137747022a0b": [["service"], " a refusé cette étape, et rien n'a été écrit."],

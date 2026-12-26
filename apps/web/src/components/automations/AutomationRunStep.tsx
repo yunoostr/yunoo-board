@@ -9,10 +9,10 @@ import {
   ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
-import { stepPausedText, workflowPauseNote } from "@yunoo/client-runtime/workflows";
+import { stepPausedLines, workflowPauseNote } from "@yunoo/client-runtime/workflows";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
@@ -32,7 +32,6 @@ import {
   branchTaken,
   commentUrl,
   doneSteps,
-  pausedUnder,
   ranStep,
   ranStopped,
   ranTrigger,
@@ -346,8 +345,7 @@ export function AutomationRunStep(props: {
     onDraft: props.onDraft,
   });
   const thread = run?.thread ?? null;
-  const paused = step !== null && state === "waiting" ? pausedUnder(detail, step.id) : undefined;
-  const pausedText = paused === undefined ? null : stepPausedText(detail, paused.step, m);
+  const paused = step !== null && state === "waiting" ? stepPausedLines(detail, step.id, m) : [];
   /** The run of the workflow the step started. */
   const started = detail.children?.find((child) => child.parentStep === step?.id);
   const runLink = (runId: string) => (
@@ -494,10 +492,14 @@ export function AutomationRunStep(props: {
         {step?.type === "bot" && run !== null && state !== "failed" && state !== "cut" ? (
           <BotStepResult bots={props.bots} step={step} run={run} />
         ) : null}
-        {paused === undefined || pausedText === null ? null : (
+        {paused.length === 0 ? null : (
           <Part title={gt`What it waits for`}>
-            <p>{withheld(pausedText)}</p>
-            {runLink(paused.runId)}
+            {paused.map(({ text, runId }) => (
+              <Fragment key={runId ?? ""}>
+                <p>{withheld(text)}</p>
+                {runId === undefined ? null : runLink(runId)}
+              </Fragment>
+            ))}
           </Part>
         )}
         {step?.type === "workflow" && state === "done" && ranStopped(step, main?.result ?? null) ? (

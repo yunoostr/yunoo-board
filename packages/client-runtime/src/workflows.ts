@@ -847,20 +847,39 @@ export function workflowPausedBeat(
   return wentOn ? null : failed;
 }
 
-/** Which paused workflow holds up a step of an automation's run; null when none does. */
-export function stepPausedText(
+/**
+ * Which paused workflows hold up a step of an automation's run, one line for each, and when it
+ * goes on; none when nothing does.
+ */
+export function stepPausedLines(
   detail: Pick<WorkflowRunDetail, "run" | "pausedBelow"> | null | undefined,
   step: string,
   resolve: M = mFallback,
-): string | null {
-  if (detail?.run.workflow.startsWith("automation:") !== true) return null;
-  const paused = detail.pausedBelow?.find((each) => each.step === step);
-  return paused === undefined
-    ? null
-    : resolve(
-        msg`The workflow “${{ workflow: paused.workflow }}”, started by this step, is paused. The automation goes on once it is resumed.`,
-      );
+): ReadonlyArray<{ readonly text: string; readonly runId?: string }> {
+  if (detail?.run.workflow.startsWith("automation:") !== true) return [];
+  const paused = (detail.pausedBelow ?? []).filter((each) => each.step === step);
+  if (paused.length < 2) {
+    return paused.map(({ workflow, runId }) => ({
+      runId,
+      text: resolve(
+        msg`The workflow “${{ workflow }}”, started by this step, is paused. The automation goes on once it is resumed.`,
+      ),
+    }));
+  }
+  return [
+    ...paused.map(({ workflow, runId }) => ({
+      runId,
+      text: resolve(msg`The workflow “${{ workflow }}”, started by this step, is paused.`),
+    })),
+    { text: resolve(msg`The automation goes on once they are resumed.`) },
+  ];
 }
+
+/** The same as one text, a line under the other; null when nothing holds up the step. */
+export const stepPausedText = (...input: Parameters<typeof stepPausedLines>): string | null =>
+  stepPausedLines(...input)
+    .map((line) => line.text)
+    .join("\n") || null;
 
 /** Trackers that are no git host, by kind. */
 export const STANDALONE_TRACKER_NAMES: Partial<Record<string, string>> = {

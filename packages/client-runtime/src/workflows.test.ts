@@ -635,6 +635,14 @@ it("says that a paused workflow holds up a step, in an automation's run only", (
   expect(stepPausedText({ run: automation, pausedBelow }, "ship")).toBe(
     "The workflow “build”, started by this step, is paused. The automation goes on once it is resumed.",
   );
+  const two = [...pausedBelow, { step: "ship", workflow: "notes", runId: "run-3" }];
+  expect(stepPausedText({ run: automation, pausedBelow: two }, "ship")).toBe(
+    [
+      "The workflow “build”, started by this step, is paused.",
+      "The workflow “notes”, started by this step, is paused.",
+      "The automation goes on once they are resumed.",
+    ].join("\n"),
+  );
   expect(stepPausedText({ run: automation, pausedBelow }, "say")).toBeNull();
   expect(stepPausedText({ run: automation }, "ship")).toBeNull();
   expect(stepPausedText({ run: run("run-1"), pausedBelow }, "ship")).toBeNull();

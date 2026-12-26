@@ -200,6 +200,21 @@ it("says under a step that the workflow it started is paused", () => {
   );
 });
 
+it("says one under the other the workflows a step waits for", () => {
+  server.pausedBelow = [
+    { step: "ask", workflow: "build", runId: "run-2" },
+    { step: "ask", workflow: "notes", runId: "run-3" },
+  ];
+  using screen = shown();
+  expect(screen.page.textContent).toContain(
+    [
+      "The workflow “build”, started by this step, is paused.",
+      "The workflow “notes”, started by this step, is paused.",
+      "The automation goes on once they are resumed.",
+    ].join("\n"),
+  );
+});
+
 it("says why a step stopped and where it can be corrected", () => {
   server.steps = [failedStep({ code: "missingItem", service: "linear", fixable: true })];
   using screen = shown();

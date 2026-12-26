@@ -932,6 +932,27 @@ it("says which paused workflow a step waits for, where to resume it, and that it
     .toHaveAttribute("href", "/workflows?env=mac&run=run-9");
   await expect.element(panel().getByRole("button", { name: /resume/i })).not.toBeInTheDocument();
 
+  nowRan({
+    ...server.detail,
+    pausedBelow: [
+      { step: "ship", workflow: "build", runId: "run-9" },
+      { step: "ship", workflow: "notes", runId: "run-10" },
+    ],
+  });
+  for (const line of [
+    "The workflow “build”, started by this step, is paused.",
+    "The workflow “notes”, started by this step, is paused.",
+    "The automation goes on once they are resumed.",
+  ]) {
+    await expect.element(waits.getByText(line, { exact: true })).toBeVisible();
+  }
+  expect(
+    waits
+      .getByRole("link", { name: "Open the workflow's run" })
+      .elements()
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/workflows?env=mac&run=run-9", "/workflows?env=mac&run=run-10"]);
+
   const { pausedBelow: _, ...going } = server.detail;
   nowRan(going);
   await expect.element(shipped).toHaveAccessibleName(/Running/);

@@ -483,6 +483,12 @@
     ["workflow"],
     "“, den dieser Schritt gestartet hat, ist pausiert. Die Automatisierung geht weiter, sobald er fortgesetzt wird."
   ],
+  "1705248e5be3de78": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den dieser Schritt gestartet hat, ist pausiert."
+  ],
+  "da9d9f83878a2f99": "Die Automatisierung geht weiter, sobald sie fortgesetzt werden.",
   "51df8f73d691521f": "Um diesmal zu ändern, was dieser Schritt tut, öffnen Sie diesen Lauf über seine Automatisierung an einem Computer.",
   "a454b3d98932b588": "Der Dienst",
   "b6a0137747022a0b": [

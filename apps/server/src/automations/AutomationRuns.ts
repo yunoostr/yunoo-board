@@ -2888,13 +2888,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           Effect.logWarning("What waits for a machine that is off was not said", cause),
         ),
       );
-    yield* workflows.list({ status: "paused" }).pipe(
-      Effect.flatMap((runs) =>
-        inbox.pausedWorkflows(
-          new Set(runs.flatMap((run) => (run.resumesAt === null ? [] : [run.runId]))),
-          DateTime.formatIso(now),
-        ),
-      ),
+    yield* workflows.pausedForPerson.pipe(
+      Effect.flatMap((paused) => inbox.pausedWorkflows(paused, DateTime.formatIso(now))),
       Effect.catchCause((cause) =>
         Effect.logWarning("What waits for a paused workflow was not said", cause),
       ),
