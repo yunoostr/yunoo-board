@@ -269,6 +269,12 @@ const refusalOf = (reason: GraphQLClientError.ResponseError): string | undefined
   return (typeof said === "string" ? said.trim() : "") || first.message.trim() || undefined;
 };
 
+/** Linear answers an unknown identifier with this error alone and no data, not with null. */
+const saysIssueIsMissing = ({ reason }: GraphQLClientError.GraphQLClientError) =>
+  reason._tag === "ResponseError" &&
+  (reason.status ?? 200) < 500 &&
+  reason.errors.every((error) => error.message.trim() === "Entity not found: Issue");
+
 /** Linear's reset headers are UTC epoch milliseconds, not the seconds-from-now of `Retry-After`. */
 function resetAtFromHeader(value: string | undefined, now: number): number | undefined {
   const resetAt = /^\d+$/u.test(value?.trim() ?? "") ? Number(value) : Number.NaN;
@@ -460,13 +466,11 @@ export const make = Effect.gen(function* () {
     );
 
   const getIssue: LinearApi["Service"]["getIssue"] = (identifier, comments) =>
-    call("getIssue", (linear) => linear.YunooIssue({ id: identifier, comments })).pipe(
-      // Label edits replace the whole set, so the detail carries every label, not the first 50.
-      Effect.map(({ issue: { allLabels, ...issue } }) => ({ ...issue, labels: allLabels })),
-      // Linear answers an unknown identifier with an error and no data, not with null.
-      Effect.catchIf(
-        (error) => error.reason === "failed" && /not found/i.test(error.detail),
-        () => Effect.succeed(null),
+    call("getIssue", (linear) =>
+      linear.YunooIssue({ id: identifier, comments }).pipe(
+        // Label edits replace the whole set, so the detail carries every label, not the first 50.
+        Effect.map(({ issue: { allLabels, ...issue } }) => ({ ...issue, labels: allLabels })),
+        Effect.catchIf(saysIssueIsMissing, () => Effect.succeed(null)),
       ),
     );
 
