@@ -241,6 +241,23 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     const due = DateTime.addDuration(DateTime.makeUnsafe(row.updated_at), rest);
     return Number.isNaN(DateTime.toDateUtc(due).getTime()) ? undefined : due;
   };
+  /** The runs below another that wait for a person: not those that go on by themselves. */
+  const pausedForPerson = Effect.fnUntraced(function* (runId?: string) {
+    const mask = yield* secrets;
+    return (yield* store.pausedBelow(runId)).flatMap((row) =>
+      resumesAt(row) === undefined
+        ? [
+            {
+              above: row.above,
+              step: row.below,
+              workflow: mask.text(row.workflow),
+              runId: row.run_id,
+              pausedAt: row.updated_at,
+            },
+          ]
+        : [],
+    );
+  });
   const toRun = (
     row: WorkflowStore.RunSummaryRow,
     mask: KnownSecrets.Mask,
@@ -1776,6 +1793,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           .map((row) => ({ workflow: row.workflow, version: Number(row.version) })),
       ],
     ),
+    pausedForPerson: pausedForPerson(),
     deliver,
     signal,
     answer,
@@ -1788,11 +1806,17 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const steps = yield* store.steps(runId);
       const children = yield* store.children(runId, "all", "preview");
       const mask = yield* secrets;
+      const pausedBelow = (yield* pausedForPerson(runId)).map(({ step, workflow, runId }) => ({
+        step,
+        workflow,
+        runId,
+      }));
       return {
         run: toRun(row, mask),
         references: yield* store.references(runId),
         questions: yield* questionsOf(yield* store.requestsOf([runId])),
         ...(children.length === 0 ? {} : { children: yield* toRuns(children) }),
+        ...(pausedBelow.length === 0 ? {} : { pausedBelow }),
         steps: steps.map((step) => ({
           name: step.name,
           kind: step.kind,

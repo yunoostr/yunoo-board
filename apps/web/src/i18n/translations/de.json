@@ -478,6 +478,17 @@
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
+  "62544f1a54b2f0e6": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den dieser Schritt gestartet hat, ist pausiert. Die Automatisierung geht weiter, sobald er fortgesetzt wird."
+  ],
+  "1705248e5be3de78": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den dieser Schritt gestartet hat, ist pausiert."
+  ],
+  "da9d9f83878a2f99": "Die Automatisierung geht weiter, sobald sie fortgesetzt werden.",
   "51df8f73d691521f": "Um diesmal zu ändern, was dieser Schritt tut, öffnen Sie diesen Lauf über seine Automatisierung an einem Computer.",
   "a454b3d98932b588": "Der Dienst",
   "b6a0137747022a0b": [
@@ -9969,6 +9980,7 @@
   "fc4bbe87a68a08d1": "Dieser Durchlauf wurde vor dem Ende angehalten. Was danach kam, wurde nicht ausgeführt.",
   "c2f1a89bf7ee14a8": "hier angehalten",
   "bc89262b027859b2": "läuft…",
+  "1075544af90c5aec": "sein Workflow ist pausiert",
   "7a21a9d834c0c058": "wartet auf Ihre Antwort",
   "51d072c6f7316423": "wartet, bevor es weitergeht",
   "7daf63ded7fae7a8": ["geht weiter: ", ["when"]],
@@ -9977,6 +9989,7 @@
   "2a733a608975922c": "abgelehnt",
   "742cca3e444307fc": "die Wartezeit ist vorbei",
   "fd291d2517443b12": "nichts zu schreiben",
+  "8ac5c262769f895f": "sein Workflow wurde angehalten",
   "f4e30e999cf333af": "Dieser Durchlauf kam nicht an diesem Schritt vorbei",
   "ca6e2f9c23654c64": [
     [
@@ -9994,6 +10007,7 @@
   "ba78347364095189": ["Als bereits erledigt markiert: ", ["when"]],
   "98f9fc309e01a7b5": ["Erledigt ", ["when"], ", nach einer Korrektur"],
   "f3f829fca9b78db4": ["Erledigt ", ["when"]],
+  "3bea54733b4283d6": "Durchlauf des Workflows öffnen",
   "d01855eb7e6dd326": "Was der Durchlauf hier getan hat",
   "f636cd45757698e4": [["service"], " ist wieder verbunden"],
   "16001dc86b606203": "Was passiert ist",
@@ -10035,6 +10049,12 @@
   ],
   "cdc79f89cc7f2c36": "Technische Details",
   "cb923db587a27ee4": "Was sie gestartet hat",
+  "2e30135cd716e0bc": "Worauf er wartet",
+  "d1b8c5b15869f551": [
+    "Der Workflow „",
+    ["workflow"],
+    "“ wurde vor dem Ende angehalten. Die Automatisierung lief ohne sein Ergebnis weiter."
+  ],
   "677f72d5b862fa12": "Der Durchlauf ging auf dem Weg „Ja“ weiter.",
   "76a1dd6e91d0a04e": "Der Durchlauf ging auf dem Weg „Nein“ weiter.",
   "86a1c843e5320449": "Schritt korrigieren",
@@ -10058,8 +10078,6 @@
   "c10f2c8f6ac07e1c": "In Workflows fortsetzen oder anhalten",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Andere auswählen"],
-  "52b426c7d194dd00": "Eines, das ich nenne",
-  "699b36ab35fe13ff": "Seine Adresse",
   "32eb4273c43a5e00": "Auswählen…",
   "a736a93ba2b043cd": "Suchen oder eine Adresse einfügen",
   "0d9882870e8166a3": "Diese Adresse verwenden",
@@ -10078,6 +10096,32 @@
   "ae5dfea42992dbd2": "Dieser Wert kann hier nicht verwendet werden.",
   "31d3ac89e32b9541": "Dieses Issue ist geschlossen. Der Schritt wird trotzdem darauf ausgeführt.",
   "22b7d0f6246d260f": "Dieser Pull Request ist geschlossen. Der Schritt wird trotzdem darauf ausgeführt.",
+  "b8280dcc9dac7ca8": "Titel",
+  "7e68a91eb4e7dcf5": "Kommentar",
+  "43fd78982dfdb01f": "Beschreibung",
+  "6522807e51cb29f1": "Status",
+  "a4627c1533e29c7d": "Priorität",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Hoch",
+  "1385dbf1d12edecf": "Mittel",
+  "864a3c4e018e6a72": "Niedrig",
+  "ba30007427030d21": "Keine",
+  "92e0c20d16914811": "Labels",
+  "4ca6604763ab9ec4": "Zugewiesen an",
+  "3873edb6a2c785bc": "Das ist nicht mehr das, was zuvor in diesem Lauf genehmigt wurde. Wenn Sie fortsetzen, wird der korrigierte Schritt ohne erneute Genehmigung ausgeführt.",
+  "144cf375869b40b7": "Was der Schritt schreiben wollte, konnte nicht gelesen werden.",
+  "d2d7bec5f3ee5f4b": [
+    "Nur für dieses Mal. Für die nächsten Male",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "die Automatisierung ändern"
+    },
+    "."
+  ],
+  "52b426c7d194dd00": "Eines, das ich nenne",
+  "699b36ab35fe13ff": "Seine Adresse",
   "281fb671ae439d19": "Label suchen",
   "37f93cf8a394f529": "Suchen",
   "f6df9fb5e46ca92b": "Kein Label passt.",
@@ -10198,7 +10242,6 @@
   "ee0d365eb4330a5f": "Dieser Test lief nicht durch diesen Schritt.",
   "0c18dc820b81c77d": "Die folgenden Schritte richten sich nach den Antworten der letzten Ausführung.",
   "f73c8d7bf7b73232": ["Erstellt ein Ticket in ", ["project"]],
-  "43fd78982dfdb01f": "Beschreibung",
   "d356535efd6915eb": ["Leer bei diesem Element: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Eine Info, die sie nutzt, stammt aus einem entfernten Schritt: Sie wurde weggelassen.",
   "b20ecb0c50fbe86d": "Schritt testen",
@@ -10314,13 +10357,9 @@
     "-mal, mehr ist nicht erlaubt: Diese wartet, bis wieder Platz ist."
   ],
   "c08e8bd8e6c0e58a": ["Voraussichtlich fertig ", ["when"], "."],
-  "b8280dcc9dac7ca8": "Titel",
-  "7e68a91eb4e7dcf5": "Kommentar",
   "a3d330ab723946ff": "Kennung",
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
-  "92e0c20d16914811": "Labels",
-  "6522807e51cb29f1": "Status",
   "d37430d49c7b81e2": "Zugewiesene Personen",
   "543181390566de04": "Was er zurückgab",
   "43b09b5c335f7564": "Eine Antwort",
@@ -10644,7 +10683,6 @@
   "e9b326c742c0f184": "Keine",
   "5a2c9a176168d33a": ["das Ticket, das „", ["name"], "“ liefert"],
   "22cf98025d032530": ["der Pull Request, den „", ["name"], "“ liefert"],
-  "ba30007427030d21": "Keine",
   "23e1af7069cb6b6d": "ein Test startet ihn nicht, und er kann schreiben",
   "026f914651f28fc0": "arbeitet wirklich und kann mit seinen Werkzeugen schreiben",
   "224f4fa34b28cef0": ["Keine Antwort innerhalb von ", ["duration"], " gilt als Ja"],
@@ -10662,7 +10700,6 @@
   "d4091bf2a6e40a64": "Das Ticket prüfen",
   "cbf00138d3e04f91": "Lies dieses Ticket: ",
   "0892da6139575a62": "Sieh dir den betroffenen Code an. Fehlt etwas, um es zu bearbeiten, schreib die Fragen auf, die zu stellen sind. Sonst gib ihm eine Priorität von 1, der dringendsten, bis 4.",
-  "a4627c1533e29c7d": "Priorität",
   "66a4d2f829b33026": "Fehlt etwas?",
   "9fb618e70f25fecd": "Die Fragen stellen",
   "a1b638d8b5617e62": "Ticket sortiert: ",
@@ -14065,6 +14102,7 @@
   "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
   "b49fd118a0456f5d": "Ausführung ansehen",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
+  "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
   "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
@@ -14081,6 +14119,18 @@
     "“ gewählt."
   ],
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
+  "5590d52563aeea73": [
+    "Der Workflow „",
+    ["workflow"],
+    "“ ist pausiert. Die Automatisierung geht weiter, sobald er fortgesetzt wird."
+  ],
+  "7482d3e468ef8766": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den der Schritt „",
+    ["step"],
+    "“ gestartet hat, ist pausiert. Die Automatisierung geht weiter, sobald er fortgesetzt wird."
+  ],
   "00ec8baf60515e88": [
     "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Die Beschreibung von ",
     ["item"],
@@ -14562,19 +14612,6 @@
   "1a1bbef01a4c2aaf": "Ziel",
   "b67b79b4d373b29f": [["name"], " nicht verfügbar"],
   "2ae162803828606a": "Status",
-  "4ca6604763ab9ec4": "Zugewiesen an",
-  "3873edb6a2c785bc": "Das ist nicht mehr das, was zuvor in diesem Lauf genehmigt wurde. Wenn Sie fortsetzen, wird der korrigierte Schritt ohne erneute Genehmigung ausgeführt.",
-  "144cf375869b40b7": "Was der Schritt schreiben wollte, konnte nicht gelesen werden.",
-  "d2d7bec5f3ee5f4b": [
-    "Nur für dieses Mal. Für die nächsten Male",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "die Automatisierung ändern"
-    },
-    "."
-  ],
   "d0745bde808667b0": "Andere Bots, werden dem Projekt hinzugefügt",
   "f63db6072fadd9e4": "Ich",
   "71d374e384c306e2": "bug, ui",
@@ -24207,10 +24244,6 @@
   "a37dcc3021f46413": "In Bearbeitung",
   "ff2b9f57c7ada0ae": "In Review",
   "50c8d16fe223e3a2": "Keine Priorität",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Hoch",
-  "1385dbf1d12edecf": "Mittel",
-  "864a3c4e018e6a72": "Niedrig",
   "7196a691b6f6f9c1": [
     "Anfrage an die primäre Umgebung während ",
     ["operation"],

@@ -443,6 +443,13 @@
   "3f4c4394275ba960": ["Waiting for ", ["step"]],
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
+  "62544f1a54b2f0e6": [
+    "The workflow “",
+    ["workflow"],
+    "”, started by this step, is paused. The automation goes on once it is resumed."
+  ],
+  "1705248e5be3de78": ["The workflow “", ["workflow"], "”, started by this step, is paused."],
+  "da9d9f83878a2f99": "The automation goes on once they are resumed.",
   "51df8f73d691521f": "To change what this step does this time, open this run from its automation, on a computer.",
   "a454b3d98932b588": "The service",
   "b6a0137747022a0b": [["service"], " refused this step, and nothing was written."],
@@ -9751,6 +9758,7 @@
   "fc4bbe87a68a08d1": "This run was stopped before the end. What came next was not done.",
   "c2f1a89bf7ee14a8": "stopped here",
   "bc89262b027859b2": "running…",
+  "1075544af90c5aec": "its workflow is paused",
   "7a21a9d834c0c058": "waiting for your answer",
   "51d072c6f7316423": "waiting before it goes on",
   "7daf63ded7fae7a8": ["goes on ", ["when"]],
@@ -9759,6 +9767,7 @@
   "2a733a608975922c": "refused",
   "742cca3e444307fc": "the wait is over",
   "fd291d2517443b12": "nothing to write",
+  "8ac5c262769f895f": "its workflow was stopped",
   "f4e30e999cf333af": "This run did not go through this step",
   "ca6e2f9c23654c64": [
     [
@@ -9776,6 +9785,7 @@
   "ba78347364095189": ["Marked as already done ", ["when"]],
   "98f9fc309e01a7b5": ["Done ", ["when"], ", after a correction"],
   "f3f829fca9b78db4": ["Done ", ["when"]],
+  "3bea54733b4283d6": "Open the workflow's run",
   "d01855eb7e6dd326": "What the run did here",
   "f636cd45757698e4": [["service"], " is reconnected"],
   "16001dc86b606203": "What happened",
@@ -9817,6 +9827,12 @@
   ],
   "cdc79f89cc7f2c36": "Technical details",
   "cb923db587a27ee4": "What started it",
+  "2e30135cd716e0bc": "What it waits for",
+  "d1b8c5b15869f551": [
+    "The workflow “",
+    ["workflow"],
+    "” was stopped before the end. The automation went on without its result."
+  ],
   "677f72d5b862fa12": "The run went on with the “Yes” path.",
   "76a1dd6e91d0a04e": "The run went on with the “No” path.",
   "86a1c843e5320449": "Correct the step",
@@ -9837,8 +9853,6 @@
   "c10f2c8f6ac07e1c": "Resume or stop it in Workflows",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Choose another one"],
-  "52b426c7d194dd00": "One I name",
-  "699b36ab35fe13ff": "Its address",
   "32eb4273c43a5e00": "Choose…",
   "a736a93ba2b043cd": "Search, or paste an address",
   "0d9882870e8166a3": "Use this address",
@@ -9857,6 +9871,32 @@
   "ae5dfea42992dbd2": "It cannot be used here.",
   "31d3ac89e32b9541": "This issue is closed. The step is done on it all the same.",
   "22b7d0f6246d260f": "This pull request is closed. The step is done on it all the same.",
+  "b8280dcc9dac7ca8": "Title",
+  "7e68a91eb4e7dcf5": "Comment",
+  "43fd78982dfdb01f": "Description",
+  "6522807e51cb29f1": "State",
+  "a4627c1533e29c7d": "Priority",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "High",
+  "1385dbf1d12edecf": "Medium",
+  "864a3c4e018e6a72": "Low",
+  "ba30007427030d21": "None",
+  "92e0c20d16914811": "Labels",
+  "4ca6604763ab9ec4": "Assignee",
+  "3873edb6a2c785bc": "This is not what was approved earlier in this run. If you resume, the corrected step is done without asking for approval again.",
+  "144cf375869b40b7": "What the step was going to write could not be read.",
+  "d2d7bec5f3ee5f4b": [
+    "For this time only. For the next ones,",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "change the automation"
+    },
+    "."
+  ],
+  "52b426c7d194dd00": "One I name",
+  "699b36ab35fe13ff": "Its address",
   "281fb671ae439d19": "Search a label",
   "37f93cf8a394f529": "Search",
   "f6df9fb5e46ca92b": "No label matches.",
@@ -9977,7 +10017,6 @@
   "ee0d365eb4330a5f": "This try did not go through this step.",
   "0c18dc820b81c77d": "The steps after it go by the answers of the last run.",
   "f73c8d7bf7b73232": ["Files an issue in ", ["project"]],
-  "43fd78982dfdb01f": "Description",
   "d356535efd6915eb": ["Empty on this item: ", ["infos"]],
   "083fe4ba9f4a1fe1": "An info it uses comes from a step that is gone: it was left out.",
   "b20ecb0c50fbe86d": "Try the step",
@@ -10081,13 +10120,9 @@
     " times in the last hour, the most allowed: this one waits for room."
   ],
   "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
-  "b8280dcc9dac7ca8": "Title",
-  "7e68a91eb4e7dcf5": "Comment",
   "a3d330ab723946ff": "Identifier",
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Author",
-  "92e0c20d16914811": "Labels",
-  "6522807e51cb29f1": "State",
   "d37430d49c7b81e2": "Assignees",
   "543181390566de04": "What it returned",
   "43b09b5c335f7564": "An answer",
@@ -10400,7 +10435,6 @@
   "e9b326c742c0f184": "None",
   "5a2c9a176168d33a": ["the issue “", ["name"], "” gives"],
   "22cf98025d032530": ["the pull request “", ["name"], "” gives"],
-  "ba30007427030d21": "None",
   "23e1af7069cb6b6d": "a try does not start it, and it can write",
   "026f914651f28fc0": "works for real, and can write with its tools",
   "224f4fa34b28cef0": ["No answer within ", ["duration"], " counts as a yes"],
@@ -10418,7 +10452,6 @@
   "d4091bf2a6e40a64": "Study the issue",
   "cbf00138d3e04f91": "Read this issue: ",
   "0892da6139575a62": "Look at the code it is about. If something is missing to handle it, write the questions to ask. Otherwise, give it a priority from 1, the most urgent, to 4.",
-  "a4627c1533e29c7d": "Priority",
   "66a4d2f829b33026": "Is something missing?",
   "9fb618e70f25fecd": "Ask the questions",
   "a1b638d8b5617e62": "Issue sorted: ",
@@ -13709,6 +13742,7 @@
   "72ebe8d19a29eb03": "As things are, the automation stops there: a step cannot be done.",
   "b49fd118a0456f5d": "See the run",
   "94fc391493f773bd": "This message is put away: its run went on or was stopped, or you put it away.",
+  "5a82e9a79fe278f7": "This message is put away.",
   "a831858152688f2d": "You put this message away.",
   "dbd3bc67fdd781d0": "You approved. The automation went on.",
   "4ee96ab2ed21fbcf": ["You chose “", ["choice"], "”. The automation went on."],
@@ -13721,6 +13755,18 @@
     "” by itself."
   ],
   "7c7598069241141c": "The run ended before anyone answered.",
+  "5590d52563aeea73": [
+    "The workflow “",
+    ["workflow"],
+    "” is paused. The automation goes on once it is resumed."
+  ],
+  "7482d3e468ef8766": [
+    "The workflow “",
+    ["workflow"],
+    "”, started by the step “",
+    ["step"],
+    "”, is paused. The automation goes on once it is resumed."
+  ],
   "00ec8baf60515e88": [
     "It is on, but its last run stopped: the description of ",
     ["item"],
@@ -14190,19 +14236,6 @@
   "1a1bbef01a4c2aaf": "Destination",
   "b67b79b4d373b29f": [["name"], " unavailable"],
   "2ae162803828606a": "Status",
-  "4ca6604763ab9ec4": "Assignee",
-  "3873edb6a2c785bc": "This is not what was approved earlier in this run. If you resume, the corrected step is done without asking for approval again.",
-  "144cf375869b40b7": "What the step was going to write could not be read.",
-  "d2d7bec5f3ee5f4b": [
-    "For this time only. For the next ones,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "change the automation"
-    },
-    "."
-  ],
   "d0745bde808667b0": "Other bots, added to the project",
   "f63db6072fadd9e4": "Me",
   "71d374e384c306e2": "bug, ui",
@@ -23781,10 +23814,6 @@
   "a37dcc3021f46413": "In Progress",
   "ff2b9f57c7ada0ae": "In Review",
   "50c8d16fe223e3a2": "No priority",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "High",
-  "1385dbf1d12edecf": "Medium",
-  "864a3c4e018e6a72": "Low",
   "7196a691b6f6f9c1": [
     "Primary environment request failed during ",
     ["operation"],

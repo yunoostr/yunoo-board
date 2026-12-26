@@ -455,6 +455,15 @@ export class WorkflowStore extends Context.Service<
       state: "all" | "unfinished",
       result?: "preview",
     ) => Effect.Effect<ReadonlyArray<RunSummaryRow>>;
+    /**
+     * The paused runs below another, at any depth, with the run above and the wait of it they hold
+     * up: below `runId`, or below any run.
+     */
+    readonly pausedBelow: (
+      runId?: string,
+    ) => Effect.Effect<
+      ReadonlyArray<RunSummaryRow & { readonly above: string; readonly below: string }>
+    >;
     /** Close steps with no agent turn to stop, and steps whose turn is already stopped or ended. */
     readonly stepsCancelled: (
       runId: string,
@@ -1605,6 +1614,21 @@ export const make = Effect.gen(function* () {
         ${state === "unfinished" ? sql`AND ended_at IS NULL` : sql``}
       `.pipe(Effect.orDie);
       return result === "preview" ? yield* cacheResultPreviews(rows) : rows;
+    }),
+    pausedBelow: Effect.fn("WorkflowStore.pausedBelow")(function* (runId) {
+      return yield* sql<RunSummaryRow & { readonly above: string; readonly below: string }>`
+        WITH RECURSIVE chain(id, above, below) AS (
+          SELECT run_id, parent_run_id, parent_wait FROM workflow_runs
+          WHERE status = 'paused' AND parent_run_id IS NOT NULL
+          UNION ALL
+          SELECT chain.id, p.parent_run_id, p.parent_wait FROM chain
+          JOIN workflow_runs p ON p.run_id = chain.above AND p.ended_at IS NULL
+          WHERE p.parent_run_id IS NOT NULL
+        )
+        SELECT ${summaryColumns}, above, below FROM chain JOIN workflow_runs ON run_id = id
+        ${runId === undefined ? sql`` : sql`WHERE above = ${runId}`}
+        ORDER BY started_at, run_id
+      `.pipe(Effect.orDie);
     }),
     stepsCancelled: Effect.fn("WorkflowStore.stepsCancelled")(
       function* (runId, except, stopped, closeAgentSteps) {

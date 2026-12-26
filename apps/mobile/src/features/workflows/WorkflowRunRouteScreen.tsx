@@ -9,6 +9,7 @@ import {
   readWorkflowQuestion,
   workflowAnswer,
   workflowNotDoneText,
+  stepPausedText,
   workflowPausedBeat,
   workflowPauseNote,
   workflowPauseUnreadText,
@@ -434,6 +435,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             renderQuestion={(asked) => question(asked, true)}
             pausedAt={pausedAt}
             pause={pause}
+            pausedText={(step) => stepPausedText(detail.data, step, m)}
             onOpenStep={openStep}
             openedAtMs={openedAtMs}
           />

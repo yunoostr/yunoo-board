@@ -21,6 +21,7 @@ import {
   workflowAgentSummary,
   workflowChip,
   workflowFlowFocus,
+  stepPausedText,
   workflowPausedBeat,
   workflowPauseNote,
   workflowRunInvolves,
@@ -626,4 +627,23 @@ describe("workflowOneLine", () => {
     expect(workflowOneLine("He asked “Why?” She smiled.")).toBe("He asked “Why?”");
     expect(workflowOneLine("Renamed it to ‘draft.’ Tests pass.")).toBe("Renamed it to ‘draft.’");
   });
+});
+
+it("says that a paused workflow holds up a step, in an automation's run only", () => {
+  const pausedBelow = [{ step: "ship", workflow: "build", runId: "run-2" }];
+  const automation = run("run-1", { workflow: "automation:1", status: "waiting" });
+  expect(stepPausedText({ run: automation, pausedBelow }, "ship")).toBe(
+    "The workflow “build”, started by this step, is paused. The automation goes on once it is resumed.",
+  );
+  const two = [...pausedBelow, { step: "ship", workflow: "notes", runId: "run-3" }];
+  expect(stepPausedText({ run: automation, pausedBelow: two }, "ship")).toBe(
+    [
+      "The workflow “build”, started by this step, is paused.",
+      "The workflow “notes”, started by this step, is paused.",
+      "The automation goes on once they are resumed.",
+    ].join("\n"),
+  );
+  expect(stepPausedText({ run: automation, pausedBelow }, "say")).toBeNull();
+  expect(stepPausedText({ run: automation }, "ship")).toBeNull();
+  expect(stepPausedText({ run: run("run-1"), pausedBelow }, "ship")).toBeNull();
 });

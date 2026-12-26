@@ -9,10 +9,10 @@ import {
   ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
-import { workflowPauseNote } from "@yunoo/client-runtime/workflows";
+import { stepPausedLines, workflowPauseNote } from "@yunoo/client-runtime/workflows";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
@@ -33,6 +33,7 @@ import {
   commentUrl,
   doneSteps,
   ranStep,
+  ranStopped,
   ranTrigger,
   touchedBy,
 } from "./automationRun.logic";
@@ -84,6 +85,7 @@ export function useRanLine() {
         return step?.type === "bot" ? null : gt`running…`;
       case "waiting":
         if (step?.type === "bot") return null;
+        if (step?.type === "workflow") return gt`its workflow is paused`;
         if (step?.type !== "wait") return gt`waiting for your answer`;
         return ran.until === null
           ? gt`waiting before it goes on`
@@ -123,7 +125,9 @@ export function useRanLine() {
         });
       }
       default:
-        return did({ type: step.type, count: 1 });
+        return ranStopped(step, result)
+          ? gt`its workflow was stopped`
+          : did({ type: step.type, count: 1 });
     }
   };
   /** Null, the step is what started the run. */
@@ -341,6 +345,15 @@ export function AutomationRunStep(props: {
     onDraft: props.onDraft,
   });
   const thread = run?.thread ?? null;
+  const paused = step !== null && state === "waiting" ? stepPausedLines(detail, step.id, m) : [];
+  /** The run of the workflow the step started. */
+  const started = detail.children?.find((child) => child.parentStep === step?.id);
+  const runLink = (runId: string) => (
+    <Link to="/workflows" search={{ env: props.environmentId, run: runId }} className={LINK}>
+      {gt`Open the workflow's run`}
+      <ArrowUpRightIcon aria-hidden className="size-3.5" />
+    </Link>
+  );
   const facts =
     step === null
       ? infoPaths(graph.trigger).flatMap((path) => {
@@ -478,6 +491,26 @@ export function AutomationRunStep(props: {
         )}
         {step?.type === "bot" && run !== null && state !== "failed" && state !== "cut" ? (
           <BotStepResult bots={props.bots} step={step} run={run} />
+        ) : null}
+        {paused.length === 0 ? null : (
+          <Part title={gt`What it waits for`}>
+            {paused.map(({ text, runId }) => (
+              <Fragment key={runId ?? ""}>
+                <p>{withheld(text)}</p>
+                {runId === undefined ? null : runLink(runId)}
+              </Fragment>
+            ))}
+          </Part>
+        )}
+        {step?.type === "workflow" && state === "done" && ranStopped(step, main?.result ?? null) ? (
+          <div className="flex flex-col gap-2 text-sm">
+            <p>
+              {withheld(
+                gt`The workflow “${{ workflow: step.workflow ?? "" }}” was stopped before the end. The automation went on without its result.`,
+              )}
+            </p>
+            {started === undefined ? null : runLink(started.runId)}
+          </div>
         ) : null}
         {step?.type === "condition" && state === "done" ? (
           <p className="text-sm">
