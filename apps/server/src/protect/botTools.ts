@@ -126,6 +126,8 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   unlink_issue: threadArgs,
   list_thread_issues: threadArgs,
   yunoo_issues: "allowed",
+  // It prepares and tries, writing nothing; only the owner makes any of it run.
+  yunoo_automations: "allowed",
   link_pull_request: threadArgs,
   link_pull_requests: threadArgs,
   unlink_pull_request: threadArgs,

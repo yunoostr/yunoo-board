@@ -4,44 +4,20 @@ import * as NodeUtil from "node:util";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  type AutomationGraph,
-  AutomationId,
-  BotId,
-  BotNotFoundError,
-  ThreadId,
-  WITHHELD,
-} from "@yunoo/contracts";
-import * as Digest from "effect/crypto/Digest";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as DateTime from "effect/DateTime";
+import { type AutomationGraph, AutomationId, BotId, ThreadId, WITHHELD } from "@yunoo/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
-import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import * as Bots from "../bots/Bots.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import * as KnownSecrets from "../secrets/KnownSecrets.ts";
-import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
-import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
-import * as Workflows from "../workflows/Workflows.ts";
-import * as AutomationHistory from "./AutomationHistory.ts";
-import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationProposals from "./AutomationProposals.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
-import { fakeTracker, issueOf } from "./testing/fakeTracker.ts";
+import { issueOf } from "./testing/fakeTracker.ts";
+import { GRAPH, owned, SECRET, setUp } from "./testing/proposalServer.ts";
 
-const SECRET = "planted-9f27c1d4e8b05a63";
 const text = (value: string) => [{ text: value }];
 const proposer = (botId: string) =>
   ({
@@ -50,85 +26,6 @@ const proposer = (botId: string) =>
   }) as AutomationProposals.Proposer;
 const HUGO = proposer("hugo");
 const MEGUMI = proposer("megumi");
-const NAMES: Readonly<Record<string, string>> = { hugo: "Hugo", megumi: "Megumi" };
-
-const GRAPH: AutomationGraph = {
-  trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
-  steps: [
-    { id: "tell", title: "Me prévenir", type: "notify", message: text(`Clé ${SECRET}`) },
-    {
-      id: "ask",
-      title: "Poser les questions",
-      type: "issue",
-      action: "comment",
-      project: "project-1",
-      issue: [{ ref: { step: "trigger", path: ["url"] } }],
-      body: text("Deux questions"),
-    },
-  ],
-  links: [
-    { from: "trigger", to: "tell" },
-    { from: "tell", to: "ask" },
-  ],
-};
-
-const setUp = Effect.fnUntraced(function* () {
-  yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-26T09:00:00Z")));
-  const files = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const directory = yield* files.makeTempDirectoryScoped({ prefix: "yunoo-proposals-" });
-  yield* files.writeFileString(path.join(directory, "tracker-token.bin"), SECRET);
-  const tracker = fakeTracker();
-  tracker.issues.push(
-    issueOf({ key: "52", createdAt: "2026-12-26T08:00:00.000Z", title: "Export vide" }),
-  );
-  const deletedThreads = new Set<string>();
-  const layer = AutomationProposals.layer.pipe(
-    Layer.provideMerge(AutomationHistory.layer),
-    Layer.provideMerge(AutomationRuns.layerTest),
-    Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
-    Layer.provide(
-      Layer.mergeAll(
-        ManagedPolicy.layerTest(),
-        KnownSecrets.layer.pipe(
-          Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
-        ),
-        Layer.mock(Workflows.Workflows)({
-          get: () => Effect.succeed({ run: { resumesAt: null } } as never),
-        }),
-        Layer.mock(WorkflowDefinitions)({
-          health: Effect.succeed({ stopped: false, aside: new Map() }),
-        }),
-        Layer.succeed(WorkflowForge, tracker.service),
-        Layer.mock(Bots.Bots)({
-          get: (id) =>
-            NAMES[id] === undefined
-              ? Effect.fail(new BotNotFoundError({ id }))
-              : Effect.succeed({ id, name: NAMES[id] } as never),
-        }),
-        Layer.mock(ThreadManagementService.ThreadManagementService)({
-          getThreadShell: (id) =>
-            Effect.succeed(deletedThreads.has(id) ? null : ({ deletedAt: null } as never)),
-        }),
-        ServerSettings.layerTest({ automationsEnabled: true }),
-        SecureRandom.layerWebCrypto,
-        Digest.layerWebCrypto,
-      ),
-    ),
-    Layer.provideMerge(SqlitePersistence.layerMemory),
-  );
-  return { tracker, layer, deletedThreads };
-});
-
-/** The owner's automation, published and on. */
-const owned = Effect.gen(function* () {
-  const automations = yield* Automations.Automations;
-  const { id } = yield* automations.create({ name: "Tri", graph: GRAPH });
-  yield* automations.publish({ id, baseVersion: null, revision: 0 });
-  yield* automations.setEnabled({ id, enabled: true });
-  return id;
-});
-
 const withServer = <A, E>(
   use: (
     server: Effect.Success<ReturnType<typeof setUp>>,
@@ -161,6 +58,7 @@ it.effect("gives a bot nothing to apply, publish, turn on, resume or delete with
         "create",
         "history",
         "list",
+        "names",
         "pause",
         "read",
         "startOver",
@@ -177,14 +75,16 @@ it.effect("a bot's change leaves the owner's draft and what runs as they were", 
       const automations = yield* Automations.Automations;
       const id = yield* owned;
       const before = yield* automations.find({ id });
-      yield* proposals.change(HUGO, id, newBody("Une seule question"));
-      yield* proposals.change(HUGO, id, {
-        type: "setStep",
-        step: { id: "sort", title: "Ranger", type: "issue", action: "setState", state: "Todo" },
-      });
-      yield* proposals.change(HUGO, id, { type: "link", link: { from: "ask", to: "sort" } });
-      yield* proposals.change(HUGO, id, { type: "rename", name: " Tri du matin " });
-      const read = yield* proposals.change(HUGO, id, { type: "say", message: "Plus court." });
+      yield* proposals.change(HUGO, id, [newBody("Une seule question")]);
+      yield* proposals.change(HUGO, id, [
+        {
+          type: "setStep",
+          step: { id: "sort", title: "Ranger", type: "issue", action: "setState", state: "Todo" },
+        },
+      ]);
+      yield* proposals.change(HUGO, id, [{ type: "link", link: { from: "ask", to: "sort" } }]);
+      yield* proposals.change(HUGO, id, [{ type: "rename", name: " Tri du matin " }]);
+      const read = yield* proposals.change(HUGO, id, [{ type: "say", message: "Plus court." }]);
 
       assert.deepStrictEqual(yield* automations.find({ id }), before);
       assert.deepStrictEqual(
@@ -222,7 +122,7 @@ it.effect("sets and takes away one field at a time, and drops those of another t
       const id = yield* owned;
       const start = (fields: Readonly<Record<string, string | null>>) =>
         Effect.map(
-          proposals.change(HUGO, id, { type: "setStart", start: fields }),
+          proposals.change(HUGO, id, [{ type: "setStart", start: fields }]),
           ({ graph }) => graph.trigger,
         );
       assert.deepStrictEqual(yield* start({ team: "VEL" }), {
@@ -233,17 +133,19 @@ it.effect("sets and takes away one field at a time, and drops those of another t
       });
       assert.notProperty(yield* start({ state: null }), "state");
       assert.deepStrictEqual(yield* start({ type: "manual" }), { type: "manual" });
-      const { graph } = yield* proposals.change(HUGO, id, {
-        type: "setStep",
-        step: { id: "ask", type: "notify", message: text("Fait") },
-      });
+      const { graph } = yield* proposals.change(HUGO, id, [
+        {
+          type: "setStep",
+          step: { id: "ask", type: "notify", message: text("Fait") },
+        },
+      ]);
       assert.deepStrictEqual(graph.steps[1], {
         id: "ask",
         title: "Poser les questions",
         type: "notify",
         message: text("Fait"),
       });
-      const without = yield* proposals.change(HUGO, id, { type: "removeStep", step: "tell" });
+      const without = yield* proposals.change(HUGO, id, [{ type: "removeStep", step: "tell" }]);
       assert.deepStrictEqual(without.graph.links, []);
     }),
   ),
@@ -254,10 +156,10 @@ it.effect("refuses what cannot be drawn, naming it, and keeps the proposal as it
     Effect.gen(function* () {
       const proposals = yield* AutomationProposals.AutomationProposals;
       const id = yield* owned;
-      const { graph } = yield* proposals.change(HUGO, id, newBody("Mieux"));
+      const { graph } = yield* proposals.change(HUGO, id, [newBody("Mieux")]);
       const changes: ReadonlyArray<readonly [AutomationProposals.ProposalChange, string]> = [
-        [{ type: "link", link: { from: "ask", to: "nowhere" } }, "AutomationGraphError"],
-        [{ type: "link", link: { from: "ask", to: "tell" } }, "AutomationGraphError"],
+        [{ type: "link", link: { from: "ask", to: "nowhere" } }, "invalid"],
+        [{ type: "link", link: { from: "ask", to: "tell" } }, "invalid"],
         [{ type: "unlink", link: { from: "ask", to: "tell" } }, "invalid"],
         [{ type: "removeStep", step: "nowhere" }, "invalid"],
         [{ type: "setStep", step: { id: "ask", project: 5 } }, "invalid"],
@@ -267,7 +169,7 @@ it.effect("refuses what cannot be drawn, naming it, and keeps the proposal as it
         [{ type: "say", message: "x".repeat(2_001) }, "tooLong"],
       ];
       for (const [change, code] of changes) {
-        assert.strictEqual(yield* refusal(proposals.change(HUGO, id, change)), code);
+        assert.strictEqual(yield* refusal(proposals.change(HUGO, id, [change])), code);
       }
       assert.deepStrictEqual((yield* proposals.read(HUGO, id)).graph, graph);
     }),
@@ -280,18 +182,20 @@ it.effect("a secret is withheld, stays in place, and its mark is never saved ove
       const proposals = yield* AutomationProposals.AutomationProposals;
       const sql = yield* SqlClient.SqlClient;
       const id = yield* owned;
-      const read = yield* proposals.change(HUGO, id, newBody("Mieux"));
+      const read = yield* proposals.change(HUGO, id, [newBody("Mieux")]);
       assert.notInclude(JSON.stringify(read), SECRET);
       assert.include(JSON.stringify(read), `Clé ${WITHHELD}`);
       const step = { id: "tell", message: text(`La clé ${WITHHELD}`) };
       assert.strictEqual(
-        yield* refusal(proposals.change(HUGO, id, { type: "setStep", step })),
+        yield* refusal(proposals.change(HUGO, id, [{ type: "setStep", step }])),
         "withheld",
       );
-      yield* proposals.change(HUGO, id, {
-        type: "setStep",
-        step: { id: "tell", title: "Prévenir" },
-      });
+      yield* proposals.change(HUGO, id, [
+        {
+          type: "setStep",
+          step: { id: "tell", title: "Prévenir" },
+        },
+      ]);
       const [row] = yield* sql<{ readonly graph: string }>`
         SELECT graph_json AS graph FROM automation_proposals
       `;
@@ -321,8 +225,8 @@ it.effect.each<{ readonly what: string; readonly change: AutomationProposals.Pro
           steps: [{ ...tell!, title: `Clé ${SECRET}` }, ask!],
         },
       });
-      const error = yield* Effect.flip(proposals.change(HUGO, id, change));
-      assert.include(["AutomationGraphError", "AutomationProposalError"], error._tag);
+      const error = yield* Effect.flip(proposals.change(HUGO, id, [change]));
+      assert.strictEqual(error._tag, "AutomationProposalError");
       assert.notInclude(JSON.stringify([error, error.message]), SECRET);
     }),
   ),
@@ -334,7 +238,7 @@ it.effect("what could not be read is told without what was read", () =>
       const proposals = yield* AutomationProposals.AutomationProposals;
       const sql = yield* SqlClient.SqlClient;
       const id = yield* owned;
-      yield* proposals.change(HUGO, id, newBody("Mieux"));
+      yield* proposals.change(HUGO, id, [newBody("Mieux")]);
       yield* sql`UPDATE automation_proposals SET graph_json = ${`{"steps": "${SECRET}`}`;
       const error = yield* Effect.flip(proposals.read(HUGO, id));
       assert.strictEqual(error._tag, "AutomationStorageError");
@@ -368,16 +272,19 @@ it.effect.each([{ owner: "changed the draft" }, { owner: "published" }])(
         const proposals = yield* AutomationProposals.AutomationProposals;
         const automations = yield* Automations.Automations;
         const id = yield* owned;
-        yield* proposals.change(HUGO, id, newBody("Mieux"));
+        yield* proposals.change(HUGO, id, [newBody("Mieux")]);
         if (owner === "published") {
           yield* automations.publish({ id, baseVersion: 1, revision: 0 });
         } else {
           yield* automations.updateDraft({ id, revision: 0, graph: { ...GRAPH, links: [] } });
         }
         assert.isTrue((yield* proposals.read(HUGO, id)).proposal?.isStale);
-        assert.strictEqual(yield* refusal(proposals.change(HUGO, id, newBody("Encore"))), "stale");
+        assert.strictEqual(
+          yield* refusal(proposals.change(HUGO, id, [newBody("Encore")])),
+          "stale",
+        );
         assert.isNull((yield* proposals.startOver(HUGO, id)).proposal);
-        const again = yield* proposals.change(HUGO, id, newBody("Encore"));
+        const again = yield* proposals.change(HUGO, id, [newBody("Encore")]);
         assert.isFalse(again.proposal?.isStale);
         assert.lengthOf(again.graph.links, owner === "published" ? 2 : 0);
       }),
@@ -389,8 +296,8 @@ it.effect("one bot at a time prepares a change, and the other is told which", ()
     Effect.gen(function* () {
       const proposals = yield* AutomationProposals.AutomationProposals;
       const id = yield* owned;
-      yield* proposals.change(HUGO, id, newBody("Celle de Hugo"));
-      const error = yield* Effect.flip(proposals.change(MEGUMI, id, newBody("La mienne")));
+      yield* proposals.change(HUGO, id, [newBody("Celle de Hugo")]);
+      const error = yield* Effect.flip(proposals.change(MEGUMI, id, [newBody("La mienne")]));
       assert.include(error.message, "Hugo already prepares");
       assert.strictEqual(yield* refusal(proposals.startOver(MEGUMI, id)), "taken");
       const seen = yield* proposals.read(MEGUMI, id);
@@ -408,7 +315,7 @@ it.effect("a new automation is a proposal alone, which the owner's list does not
       const runs = yield* AutomationRuns.AutomationRuns;
       const { id, isNew } = yield* proposals.create(HUGO, "Relance du vendredi");
       assert.isTrue(isNew);
-      yield* proposals.change(HUGO, id, { type: "setStart", start: { type: "manual" } });
+      yield* proposals.change(HUGO, id, [{ type: "setStart", start: { type: "manual" } }]);
       assert.deepStrictEqual((yield* automations.list).automations, []);
       assert.deepStrictEqual((yield* runs.list).automations, []);
       assert.deepStrictEqual(yield* automations.runnable, []);
@@ -421,7 +328,7 @@ it.effect("a new automation is a proposal alone, which the owner's list does not
       assert.deepStrictEqual(yield* proposals.list(MEGUMI), []);
       const refusals = [
         yield* refusal(proposals.read(MEGUMI, id)),
-        yield* refusal(proposals.change(MEGUMI, id, { type: "rename", name: "À moi" })),
+        yield* refusal(proposals.change(MEGUMI, id, [{ type: "rename", name: "À moi" }])),
         yield* refusal(proposals.tryIt(MEGUMI, id)),
       ];
       assert.deepStrictEqual(
@@ -437,7 +344,7 @@ it.effect("a bot's try writes nothing, says nothing of a call, and allows no run
     Effect.gen(function* () {
       const proposals = yield* AutomationProposals.AutomationProposals;
       const id = yield* owned;
-      yield* proposals.change(HUGO, id, newBody("Mieux"));
+      yield* proposals.change(HUGO, id, [newBody("Mieux")]);
       const tried = yield* proposals.tryIt(HUGO, id);
       assert.strictEqual(tried.on, "VEL-52");
       assert.notProperty(tried, "tryId");
@@ -454,9 +361,9 @@ it.effect("a bot's try writes nothing, says nothing of a call, and allows no run
       const { proposal } = yield* proposals.read(HUGO, id);
       assert.deepStrictEqual(proposal?.lastTry?.result.steps, tried.steps);
       // It is told apart from what it was tried on once that changes, and not for a message.
-      yield* proposals.change(HUGO, id, { type: "say", message: "Essayée." });
+      yield* proposals.change(HUGO, id, [{ type: "say", message: "Essayée." }]);
       assert.isNotNull((yield* proposals.read(HUGO, id)).proposal?.lastTry);
-      yield* proposals.change(HUGO, id, newBody("Encore mieux"));
+      yield* proposals.change(HUGO, id, [newBody("Encore mieux")]);
       assert.isNull((yield* proposals.read(HUGO, id)).proposal?.lastTry);
     }),
   ),
@@ -502,7 +409,7 @@ it.effect("a try on a call shows none of those received", () =>
       const shownToOwnerAlone = Effect.fnUntraced(function* (said: string) {
         assert.include(JSON.stringify(yield* runs.tryIt({ id, graph })), said);
         assert.notInclude(JSON.stringify(yield* proposals.tryIt(HUGO, id)), said);
-        assert.notInclude(JSON.stringify(yield* proposals.history(id)), said);
+        assert.notInclude(JSON.stringify(yield* proposals.history(HUGO, id)), said);
       });
       yield* shownToOwnerAlone("commande privée");
       const example = JSON.stringify({ ...call, body: "exemple gardé" });
@@ -581,7 +488,7 @@ it.effect("tells why a step failed, and not what it was going to write", () =>
         INSERT INTO workflow_steps (run_id, name, kind, status, started_at, failure_json)
         VALUES ('failed', 'ask', 'step', 'failed', ${at}, ${JSON.stringify(failure)})
       `;
-      const { entries } = yield* proposals.history(id);
+      const { entries } = yield* proposals.history(HUGO, id);
       assert.deepStrictEqual(
         entries.map((entry) => (entry.kind === "run" ? entry.failed?.failure : null)),
         [{ code: "missingState", name: "Triage" }],
@@ -604,9 +511,12 @@ it.effect("a bot has an hour's worth of tries and changes, and others have their
       yield* proposals.tryIt(MEGUMI, id);
       yield* spend(
         AutomationProposals.CHANGES_PER_HOUR,
-        proposals.change(HUGO, id, newBody("Encore")),
+        proposals.change(HUGO, id, [newBody("Encore")]),
       );
-      assert.strictEqual(yield* refusal(proposals.change(HUGO, id, newBody("De trop"))), "tooMany");
+      assert.strictEqual(
+        yield* refusal(proposals.change(HUGO, id, [newBody("De trop")])),
+        "tooMany",
+      );
       yield* TestClock.adjust("41 minutes");
       yield* proposals.tryIt(HUGO, id);
     }),
@@ -638,8 +548,8 @@ it.effect("a proposal goes with its automation and its bot, and outlives its thr
       );
       const deleted = yield* owned;
       const kept = yield* owned;
-      yield* proposals.change(HUGO, deleted, { type: "rename", name: "A" });
-      yield* proposals.change(HUGO, kept, { type: "rename", name: "B" });
+      yield* proposals.change(HUGO, deleted, [{ type: "rename", name: "A" }]);
+      yield* proposals.change(HUGO, kept, [{ type: "rename", name: "B" }]);
       yield* proposals.create(HUGO, "C");
       yield* proposals.create(MEGUMI, "D");
       yield* automations.delete({ id: deleted });
@@ -661,9 +571,9 @@ it.effect("a proposal nobody touches is dropped after thirty days", () =>
       const proposals = yield* AutomationProposals.AutomationProposals;
       const id = yield* owned;
       yield* proposals.create(HUGO, "Oubliée");
-      yield* proposals.change(HUGO, id, newBody("Suivie"));
+      yield* proposals.change(HUGO, id, [newBody("Suivie")]);
       yield* TestClock.adjust(Duration.days(20));
-      yield* proposals.change(HUGO, id, newBody("Suivie encore"));
+      yield* proposals.change(HUGO, id, [newBody("Suivie encore")]);
       yield* TestClock.adjust(Duration.days(12));
       assert.deepStrictEqual(
         (yield* proposals.list(HUGO)).map((each) => [each.name, each.proposedBy]),
@@ -681,13 +591,13 @@ it.effect("a bot's pause is noted with its name, and leaves one already paused a
       const id = yield* owned;
       assert.isTrue(yield* proposals.pause(HUGO, id));
       assert.isFalse((yield* automations.find({ id })).enabled);
-      const { entries } = yield* proposals.history(id);
+      const { entries } = yield* proposals.history(HUGO, id);
       assert.deepStrictEqual(
         entries.map((entry) => (entry.kind === "event" ? entry.event.about : null)),
         [{ code: "pausedByBot", name: "Hugo" }],
       );
       assert.isFalse(yield* proposals.pause(MEGUMI, id));
-      assert.lengthOf((yield* proposals.history(id)).entries, 1);
+      assert.lengthOf((yield* proposals.history(HUGO, id)).entries, 1);
       const none = AutomationId.make("nowhere");
       assert.strictEqual(yield* refusal(proposals.pause(HUGO, none)), "AutomationNotFoundError");
     }),
@@ -725,4 +635,231 @@ it.effect("a try is refused any write, whatever asks for it", () =>
       assert.strictEqual(tracker.issueComments.size, 0);
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a list of changes is made whole, in order, and starts a new automation too", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const read = yield* proposals.create(HUGO, "Relance", [
+        { type: "setStart", start: { type: "manual" } },
+        { type: "setStep", step: { id: "tell", type: "notify", message: text("Fait") } },
+        { type: "link", link: { from: "trigger", to: "tell" } },
+        { type: "setWhileRunning", to: "queue" },
+        { type: "rename", name: "Relance du soir" },
+        { type: "say", message: "Chaque soir." },
+      ]);
+      assert.deepInclude(read, { name: "Relance du soir", problems: [] });
+      assert.strictEqual(read.proposal?.message, "Chaque soir.");
+      assert.strictEqual(read.graph.whileRunning, "queue");
+      const { graph } = yield* proposals.change(HUGO, read.id, [
+        { type: "setWhileRunning", to: null },
+      ]);
+      assert.notProperty(graph, "whileRunning");
+    }),
+  ),
+);
+
+it.effect("one change refused, none is made, and the bot is told which", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const id = yield* owned;
+      const wrong = [
+        newBody("Mieux"),
+        { type: "link", link: { from: "ask", to: "nowhere" } },
+        { type: "rename", name: "Autre" },
+      ] as const;
+      const { message } = yield* Effect.flip(proposals.change(HUGO, id, wrong));
+      assert.match(message, /^Change 2 of 3, link "ask" to "nowhere": .*None of the changes/su);
+      const read = yield* proposals.read(HUGO, id);
+      assert.deepInclude(read, { name: "Tri", proposal: null });
+      yield* Effect.flip(proposals.create(HUGO, "Neuve", wrong));
+      assert.lengthOf(yield* proposals.list(HUGO), 1);
+    }),
+  ),
+);
+
+it.effect("a list has a size, and each of its changes counts in the hour", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const id = yield* owned;
+      const list = (length: number) => Array.from({ length }, () => newBody("Encore"));
+      const most = AutomationProposals.CHANGES_AT_ONCE;
+      assert.strictEqual(yield* refusal(proposals.change(HUGO, id, [])), "invalid");
+      assert.strictEqual(yield* refusal(proposals.change(HUGO, id, list(most + 1))), "tooMany");
+      assert.strictEqual(yield* refusal(proposals.create(HUGO, "A", list(most + 1))), "tooMany");
+      // A list refused counts for one.
+      yield* refusal(proposals.change(HUGO, id, [...list(10), { type: "rename", name: "" }]));
+      for (let left = AutomationProposals.CHANGES_PER_HOUR - 1; left > 0; left -= most) {
+        const some = Math.min(most, left);
+        yield* proposals.change(HUGO, id, list(some));
+      }
+      assert.strictEqual(yield* refusal(proposals.change(HUGO, id, list(1))), "tooMany");
+      // One that no longer fits in the hour is not made at all.
+      yield* TestClock.adjust("61 minutes");
+      yield* proposals.change(HUGO, id, list(most));
+      yield* proposals.change(HUGO, id, list(most));
+      yield* proposals.change(HUGO, id, list(most));
+      yield* proposals.change(HUGO, id, list(most - 1));
+      assert.strictEqual(
+        yield* refusal(proposals.change(HUGO, id, [newBody("Trop"), newBody("Trop")])),
+        "tooMany",
+      );
+      assert.notInclude(JSON.stringify(yield* proposals.read(HUGO, id)), "Trop");
+    }),
+  ),
+);
+
+it.effect.each<{
+  readonly what: string;
+  readonly change: AutomationProposals.ProposalChange;
+  readonly told: ReadonlyArray<string>;
+}>([
+  {
+    what: "a type that does not exist",
+    change: { type: "setStep", step: { id: "ask", type: "email" } },
+    told: ['No step has the type "email"', "notify", "pullRequest"],
+  },
+  {
+    what: "a start that does not exist",
+    change: { type: "setStart", start: { type: "cron" } },
+    told: ['No start has the type "cron"', "interval", "issueOpened"],
+  },
+  {
+    what: "a field that does not exist",
+    change: { type: "setStep", step: { id: "ask", comment: "Bonjour" } },
+    told: ['There is no field "comment"', "issue takes action", "body"],
+  },
+  {
+    what: "a value that does not exist",
+    change: { type: "setStep", step: { id: "ask", action: "close" } },
+    told: ['"action" of "ask" cannot have this value', "setState"],
+  },
+  {
+    what: "a text where parts are due",
+    change: { type: "setStep", step: { id: "ask", body: "Bonjour" } },
+    told: ["body", "as parts", '[{"text": "New: "}'],
+  },
+  {
+    what: "another way to overlap",
+    change: { type: "setWhileRunning", to: "restart" },
+    told: ['"whileRunning" cannot have this value', '"skip", "queue" or "parallel"'],
+  },
+])("$what is refused with what was expected", ({ change, told }) =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const id = yield* owned;
+      const { message } = yield* Effect.flip(proposals.change(HUGO, id, [change]));
+      for (const each of told) assert.include(message, each);
+    }),
+  ),
+);
+
+it.effect("what a newer version wrote in the owner's draft does not stop a bot's change", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const automations = yield* Automations.Automations;
+      const [tell, ask] = GRAPH.steps;
+      const withMore = Object.assign({}, ask!, { added: 1 });
+      const { id } = yield* automations.create({
+        name: "Tri",
+        graph: { ...GRAPH, whileRunning: "newer", steps: [tell!, withMore] },
+      });
+      const { graph } = yield* proposals.change(HUGO, id, [newBody("Mieux")]);
+      assert.strictEqual(graph.whileRunning, "newer");
+      assert.deepInclude(graph.steps[1], { added: 1, body: text("Mieux") });
+    }),
+  ),
+);
+
+it.effect("a proposal never puts back the name the owner has since changed", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const automations = yield* Automations.Automations;
+      const id = yield* owned;
+      const named = Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const [row] = yield* sql<{ readonly name: string }>`SELECT name FROM automation_proposals`;
+        return [row?.name, (yield* proposals.read(HUGO, id)).name];
+      });
+      const rename = Effect.fnUntraced(function* (name: string) {
+        const { draft } = yield* automations.find({ id });
+        yield* automations.updateDraft({ id, name, revision: draft.revision });
+      });
+      yield* proposals.change(HUGO, id, [newBody("Mieux")]);
+      assert.deepStrictEqual(yield* named, ["", "Tri"]);
+      yield* rename("Tri du matin");
+      assert.deepStrictEqual(yield* named, ["", "Tri du matin"]);
+
+      // Taken up again after it, without a word of the name: what is saved still holds none.
+      yield* proposals.change(HUGO, id, [newBody("Encore mieux")]);
+      assert.deepStrictEqual(yield* named, ["", "Tri du matin"]);
+
+      yield* proposals.change(HUGO, id, [{ type: "rename", name: "Tri de Hugo" }]);
+      yield* proposals.change(HUGO, id, [newBody("Fini")]);
+      assert.deepStrictEqual(yield* named, ["Tri de Hugo", "Tri de Hugo"]);
+    }),
+  ),
+);
+
+it.effect("a bot's try reads only the issues of the project, where the owner's reads any", () =>
+  withServer(({ tracker }) =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const id = yield* owned;
+      const elsewhere = "https://linear.app/other/issue/PRIV-1";
+      tracker.issues.push({
+        ...issueOf({
+          key: "1",
+          createdAt: "2026-12-20T08:00:00.000Z",
+          title: "Salaires",
+          project: "other",
+        }),
+        url: elsewhere,
+      });
+      // As what it is tried on, and as what a step reads.
+      const asItem = yield* Effect.flip(proposals.tryIt(HUGO, id, elsewhere));
+      assert.notInclude(JSON.stringify([asItem, asItem.message]), "Salaires");
+      const { graph } = yield* proposals.change(HUGO, id, [
+        {
+          type: "setStep",
+          step: { id: "ask", action: "read", issue: text(elsewhere), body: null },
+        },
+      ]);
+      const tried = yield* proposals.tryIt(HUGO, id);
+      assert.notInclude(JSON.stringify(tried), "Salaires");
+      assert.include(JSON.stringify(tried), "not in the project's own team");
+      assert.include(JSON.stringify(yield* runs.tryIt({ id, graph })), "Salaires");
+    }),
+  ),
+);
+
+it.effect("tells the bots, and a project's states and labels, so many times an hour", () =>
+  withServer(({ tracker }) =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      tracker.can.labels = ["bug", `clé ${SECRET}`];
+      assert.deepStrictEqual(yield* proposals.names(HUGO), {
+        states: null,
+        labels: null,
+        bots: [
+          { id: HUGO.botId, name: "Hugo" },
+          { id: MEGUMI.botId, name: "Megumi" },
+        ],
+      });
+      const { states, labels } = yield* proposals.names(HUGO, "project-1");
+      assert.deepStrictEqual(states, ["Backlog", "Triage", "Todo"]);
+      assert.deepStrictEqual(labels, ["bug", `clé ${WITHHELD}`]);
+      const more = AutomationProposals.LOOKUPS_PER_HOUR - 1;
+      for (let asked = 0; asked < more; asked++) yield* proposals.names(HUGO, "project-1");
+      assert.strictEqual(yield* refusal(proposals.names(HUGO, "project-1")), "tooMany");
+      yield* proposals.names(HUGO);
+    }),
+  ),
 );

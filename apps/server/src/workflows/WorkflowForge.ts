@@ -616,6 +616,27 @@ export const readingOnly = ({ issues, pullRequests }: WorkflowForge["Service"]) 
     },
   });
 
+/**
+ * `forge`, reading only the issues of the project they are asked for in. A project's account can
+ * see other teams' issues, and whoever chooses the address is not always who may read them. A
+ * pull request is held to its project's repositories already.
+ */
+export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =>
+  WorkflowForge.of({
+    issues: {
+      ...issues,
+      read: Effect.fn("WorkflowForge.readingOwn")(function* (issue, options) {
+        if (!("project" in issue) || !(yield* issues.owns(issue))) {
+          return yield* new WorkflowForgeError({
+            reason: "This issue is not in the project's own team or repository.",
+          });
+        }
+        return yield* issues.read(issue, options);
+      }),
+    },
+    pullRequests,
+  });
+
 export const layer = Layer.effect(
   WorkflowForge,
   Effect.gen(function* () {
