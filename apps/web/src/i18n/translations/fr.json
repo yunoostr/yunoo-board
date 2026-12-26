@@ -478,6 +478,13 @@
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
+  "62544f1a54b2f0e6": [
+    "Le workflow « ",
+    ["workflow"],
+    " », lancé par cette étape, est en pause. L'automatisation continuera quand il aura repris."
+  ],
+  "1705248e5be3de78": ["Le workflow « ", ["workflow"], " », lancé par cette étape, est en pause."],
+  "da9d9f83878a2f99": "L'automatisation continuera quand ils auront repris.",
   "51df8f73d691521f": "Pour changer ce que fait cette étape cette fois, ouvrez cette exécution depuis son automatisation, sur un ordinateur.",
   "a454b3d98932b588": "Le service",
   "b6a0137747022a0b": [["service"], " a refusé cette étape, et rien n'a été écrit."],
@@ -9936,6 +9943,7 @@
   "fc4bbe87a68a08d1": "Cette exécution a été arrêtée avant la fin. La suite n'a pas été faite.",
   "c2f1a89bf7ee14a8": "arrêtée ici",
   "bc89262b027859b2": "en cours…",
+  "1075544af90c5aec": "son workflow est en pause",
   "7a21a9d834c0c058": "attend votre réponse",
   "51d072c6f7316423": "attend avant de continuer",
   "7daf63ded7fae7a8": ["continue ", ["when"]],
@@ -9944,6 +9952,7 @@
   "2a733a608975922c": "refusé",
   "742cca3e444307fc": "l'attente est finie",
   "fd291d2517443b12": "rien à écrire",
+  "8ac5c262769f895f": "son workflow a été arrêté",
   "f4e30e999cf333af": "Cette exécution n'est pas passée par cette étape",
   "ca6e2f9c23654c64": [
     [
@@ -9961,6 +9970,7 @@
   "ba78347364095189": ["Marquée comme déjà faite ", ["when"]],
   "98f9fc309e01a7b5": ["Faite ", ["when"], ", après une correction"],
   "f3f829fca9b78db4": ["Faite ", ["when"]],
+  "3bea54733b4283d6": "Ouvrir l'exécution du workflow",
   "d01855eb7e6dd326": "Ce que l'exécution a fait ici",
   "f636cd45757698e4": [["service"], " est reconnecté"],
   "16001dc86b606203": "Ce qui s’est passé",
@@ -10002,6 +10012,12 @@
   ],
   "cdc79f89cc7f2c36": "Détails techniques",
   "cb923db587a27ee4": "Ce qui l'a lancée",
+  "2e30135cd716e0bc": "Ce qu'elle attend",
+  "d1b8c5b15869f551": [
+    "Le workflow « ",
+    ["workflow"],
+    " » a été arrêté avant la fin. L'automatisation a continué sans son résultat."
+  ],
   "677f72d5b862fa12": "L'exécution a continué par le chemin « Oui ».",
   "76a1dd6e91d0a04e": "L'exécution a continué par le chemin « Non ».",
   "86a1c843e5320449": "Corriger l'étape",
@@ -10025,8 +10041,6 @@
   "c10f2c8f6ac07e1c": "La reprendre ou l'arrêter dans Workflows",
   "c58b93a7d1fc5b54": "Ticket",
   "e5abc49d43a24e15": [["item"], " : ", ["title"], ". Changer"],
-  "52b426c7d194dd00": "Un que je nomme",
-  "699b36ab35fe13ff": "Son adresse",
   "32eb4273c43a5e00": "Choisir…",
   "a736a93ba2b043cd": "Rechercher, ou coller une adresse",
   "0d9882870e8166a3": "Utiliser cette adresse",
@@ -10045,6 +10059,32 @@
   "ae5dfea42992dbd2": "Cette valeur ne peut pas être utilisée ici.",
   "31d3ac89e32b9541": "Ce ticket est fermé. L'étape s'y fera quand même.",
   "22b7d0f6246d260f": "Cette pull request est fermée. L'étape s'y fera quand même.",
+  "b8280dcc9dac7ca8": "Titre",
+  "7e68a91eb4e7dcf5": "Commentaire",
+  "43fd78982dfdb01f": "Description",
+  "6522807e51cb29f1": "État",
+  "a4627c1533e29c7d": "Priorité",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Élevée",
+  "1385dbf1d12edecf": "Moyenne",
+  "864a3c4e018e6a72": "Faible",
+  "ba30007427030d21": "Aucun",
+  "92e0c20d16914811": "Libellés",
+  "4ca6604763ab9ec4": "Assigné",
+  "3873edb6a2c785bc": "Ce n'est plus ce qui a été approuvé plus tôt dans cette exécution. Si vous reprenez, l'étape corrigée se fait sans redemander d'accord.",
+  "144cf375869b40b7": "Ce que l'étape allait écrire n'a pas pu être lu.",
+  "d2d7bec5f3ee5f4b": [
+    "Pour cette fois seulement. Pour les prochaines,",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "modifier l'automatisation"
+    },
+    "."
+  ],
+  "52b426c7d194dd00": "Un que je nomme",
+  "699b36ab35fe13ff": "Son adresse",
   "281fb671ae439d19": "Chercher un libellé",
   "37f93cf8a394f529": "Rechercher",
   "f6df9fb5e46ca92b": "Aucun libellé ne correspond.",
@@ -10165,7 +10205,6 @@
   "ee0d365eb4330a5f": "Cet essai n'est pas passé par cette étape.",
   "0c18dc820b81c77d": "Les étapes suivantes reprennent les réponses de la dernière exécution.",
   "f73c8d7bf7b73232": ["Crée un ticket dans ", ["project"]],
-  "43fd78982dfdb01f": "Description",
   "d356535efd6915eb": ["Vide sur cet élément : ", ["infos"]],
   "083fe4ba9f4a1fe1": "Une info qu'elle utilise vient d'une étape disparue : elle a été laissée de côté.",
   "b20ecb0c50fbe86d": "Essayer l'étape",
@@ -10272,13 +10311,9 @@
     " fois en une heure, le maximum permis : celle-ci attend qu’une place se libère."
   ],
   "c08e8bd8e6c0e58a": ["Fin prévue ", ["when"], "."],
-  "b8280dcc9dac7ca8": "Titre",
-  "7e68a91eb4e7dcf5": "Commentaire",
   "a3d330ab723946ff": "Identifiant",
   "83e7fe6401f0176f": "Lien",
   "61de31c970e377fb": "Auteur",
-  "92e0c20d16914811": "Libellés",
-  "6522807e51cb29f1": "État",
   "d37430d49c7b81e2": "Assignés",
   "543181390566de04": "Ce qu'il a rendu",
   "43b09b5c335f7564": "Une réponse",
@@ -10603,7 +10638,6 @@
   "e9b326c742c0f184": "Aucune",
   "5a2c9a176168d33a": ["le ticket donné par « ", ["name"], " »"],
   "22cf98025d032530": ["la pull request donnée par « ", ["name"], " »"],
-  "ba30007427030d21": "Aucun",
   "23e1af7069cb6b6d": "un essai ne la lance pas, et elle peut écrire",
   "026f914651f28fc0": "travaille pour de vrai, et peut écrire avec ses outils",
   "224f4fa34b28cef0": ["Sans réponse au bout de ", ["duration"], ", c'est un oui"],
@@ -10621,7 +10655,6 @@
   "d4091bf2a6e40a64": "Étudier le ticket",
   "cbf00138d3e04f91": "Lis ce ticket : ",
   "0892da6139575a62": "Regarde le code concerné. S'il manque quelque chose pour le traiter, écris les questions à poser. Sinon, donne-lui une priorité de 1, la plus urgente, à 4.",
-  "a4627c1533e29c7d": "Priorité",
   "66a4d2f829b33026": "Il manque quelque chose ?",
   "9fb618e70f25fecd": "Poser les questions",
   "a1b638d8b5617e62": "Ticket trié : ",
@@ -13997,6 +14030,7 @@
   "72ebe8d19a29eb03": "En l'état, l'automatisation s'arrêtera là : une étape est impossible.",
   "b49fd118a0456f5d": "Voir l'exécution",
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
+  "5a82e9a79fe278f7": "Ce message est rangé.",
   "a831858152688f2d": "Vous avez rangé ce message.",
   "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
   "4ee96ab2ed21fbcf": ["Vous avez choisi « ", ["choice"], " ». L'automatisation a continué."],
@@ -14013,6 +14047,18 @@
     " »."
   ],
   "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
+  "5590d52563aeea73": [
+    "Le workflow « ",
+    ["workflow"],
+    " » est en pause. L'automatisation continuera quand il aura repris."
+  ],
+  "7482d3e468ef8766": [
+    "Le workflow « ",
+    ["workflow"],
+    " », lancé par l'étape « ",
+    ["step"],
+    " », est en pause. L'automatisation continuera quand il aura repris."
+  ],
   "00ec8baf60515e88": [
     "Elle est active, mais sa dernière exécution s'est arrêtée : la description de ",
     ["item"],
@@ -14496,19 +14542,6 @@
   "1a1bbef01a4c2aaf": "Destination",
   "b67b79b4d373b29f": [["name"], " indisponible"],
   "2ae162803828606a": "Statut",
-  "4ca6604763ab9ec4": "Assigné",
-  "3873edb6a2c785bc": "Ce n'est plus ce qui a été approuvé plus tôt dans cette exécution. Si vous reprenez, l'étape corrigée se fait sans redemander d'accord.",
-  "144cf375869b40b7": "Ce que l'étape allait écrire n'a pas pu être lu.",
-  "d2d7bec5f3ee5f4b": [
-    "Pour cette fois seulement. Pour les prochaines,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "modifier l'automatisation"
-    },
-    "."
-  ],
   "d0745bde808667b0": "Autres bots, ajoutés au projet",
   "f63db6072fadd9e4": "Moi",
   "71d374e384c306e2": "bug, interface",
@@ -24233,10 +24266,6 @@
   "a37dcc3021f46413": "En cours",
   "ff2b9f57c7ada0ae": "En relecture",
   "50c8d16fe223e3a2": "Aucune priorité",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Élevée",
-  "1385dbf1d12edecf": "Moyenne",
-  "864a3c4e018e6a72": "Faible",
   "7196a691b6f6f9c1": [
     "La requête vers l’environnement principal a échoué pendant ",
     ["operation"],

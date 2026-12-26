@@ -1188,6 +1188,47 @@ it("leads from a failed run to the run, and says when it no longer waits", async
   await expect.element(screen.getByRole("link", { name: "See the run" })).not.toBeInTheDocument();
 });
 
+it("leads from a paused workflow to its run, even once it is put away", async () => {
+  const paused = {
+    ...approval(),
+    kind: "message",
+    text: "What the server says in English",
+    pausedWorkflow: { workflow: "build", runId: "run-2", stepTitle: "Ship" },
+  } as AutomationInboxItem;
+  const detail = (item: AutomationInboxItem) => (
+    <AutomationInboxDetail
+      entry={{ environmentId, item }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />
+  );
+  await using screen = await render(detail(paused));
+  await expect
+    .element(
+      screen.getByRole("heading", {
+        name: "The workflow “build”, started by the step “Ship”, is paused. The automation goes on once it is resumed.",
+      }),
+    )
+    .toBeVisible();
+  const link = screen.getByRole("link", { name: "Open the workflow's run" });
+  await expect.element(link).toHaveAttribute("href", "/workflows?env=env&run=run-2");
+  await expect.element(screen.getByRole("button", { name: "Resume" })).not.toBeInTheDocument();
+  await screen.rerender(detail({ ...paused, doneAt: "2026-12-23T11:00:00.000Z" }));
+  await expect.element(screen.getByText("This message is put away.")).toBeVisible();
+  await expect.element(link).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Put away" })).not.toBeInTheDocument();
+  const pausedWorkflow = { workflow: "build", runId: "run-2", stepTitle: "" };
+  await screen.rerender(detail({ ...paused, pausedWorkflow } as AutomationInboxItem));
+  await expect
+    .element(
+      screen.getByRole("heading", {
+        name: "The workflow “build” is paused. The automation goes on once it is resumed.",
+      }),
+    )
+    .toBeVisible();
+});
+
 it("says that the description of what started a run could not be read, and why", async () => {
   const failed = {
     ...approval(),

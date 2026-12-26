@@ -903,6 +903,76 @@ it("says a run has stopped when none of its steps failed, and where to resume it
     .toBeVisible();
 });
 
+it("says which paused workflow a step waits for, where to resume it, and that it was stopped", async () => {
+  await using _window = await seed();
+  const { graph } = server.source!;
+  const ship = { id: "ship", title: "Livrer", type: "workflow", workflow: "release" } as const;
+  server.source = {
+    ...server.source!,
+    graph: { ...graph, steps: [ship], links: [{ from: "trigger", to: "ship" }] },
+  };
+  server.detail = {
+    ...ran("waiting", [step("ship", { kind: "wait", status: "running", endedAt: null })]),
+    pausedBelow: [{ step: "ship", workflow: "build", runId: "run-9" }],
+  };
+  await using screen = await render(<RoutedRun />);
+  const shipped = card(screen, /Livrer/);
+  await expect.element(shipped).toHaveAccessibleName(/Its workflow is paused/);
+  await userEvent.click(shipped);
+  const waits = panel().getByRole("region", { name: "What it waits for" });
+  await expect
+    .element(
+      waits.getByText(
+        "The workflow “build”, started by this step, is paused. The automation goes on once it is resumed.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(waits.getByRole("link", { name: "Open the workflow's run" }))
+    .toHaveAttribute("href", "/workflows?env=mac&run=run-9");
+  await expect.element(panel().getByRole("button", { name: /resume/i })).not.toBeInTheDocument();
+
+  nowRan({
+    ...server.detail,
+    pausedBelow: [
+      { step: "ship", workflow: "build", runId: "run-9" },
+      { step: "ship", workflow: "notes", runId: "run-10" },
+    ],
+  });
+  for (const line of [
+    "The workflow “build”, started by this step, is paused.",
+    "The workflow “notes”, started by this step, is paused.",
+    "The automation goes on once they are resumed.",
+  ]) {
+    await expect.element(waits.getByText(line, { exact: true })).toBeVisible();
+  }
+  expect(
+    waits
+      .getByRole("link", { name: "Open the workflow's run" })
+      .elements()
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/workflows?env=mac&run=run-9", "/workflows?env=mac&run=run-10"]);
+
+  const { pausedBelow: _, ...going } = server.detail;
+  nowRan(going);
+  await expect.element(shipped).toHaveAccessibleName(/Running/);
+  await expect.element(waits).not.toBeInTheDocument();
+
+  const ended = ran("completed", [
+    step("ship", { kind: "wait", result: { outcome: "cancelled", reason: "Stopped" } }),
+  ]);
+  nowRan({ ...ended, children: [{ ...ended.run, runId: "run-9", parentStep: "ship" }] });
+  await expect.element(shipped).toHaveAccessibleName(/Its workflow was stopped/);
+  await expect
+    .element(
+      panel().getByText("The workflow “release” was stopped before the end.", { exact: false }),
+    )
+    .toBeVisible();
+  await expect
+    .element(panel().getByRole("link", { name: "Open the workflow's run" }))
+    .toHaveAttribute("href", "/workflows?env=mac&run=run-9");
+});
+
 it.each([
   { name: "its steps", unread: ["steps"] },
   { name: "both its version and its steps", unread: ["source", "steps"] },

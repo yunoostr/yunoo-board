@@ -403,6 +403,7 @@ const stopped = Workflows.Workflows.of({
   list: refuseStopped,
   about: refuseStopped,
   questions: refuseStopped(),
+  pausedForPerson: refuseStopped(),
   hooks: refuseStopped(),
   deliver: Effect.fn("Workflows.deliver")(function* ({ hookId }) {
     return yield* new Workflows.WorkflowNotRegisteredError({ workflow: hookId });
@@ -1117,6 +1118,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     }),
     questions: Effect.flatMap(current, (live) => live.questions),
     unfinished: Effect.flatMap(current, (live) => live.unfinished),
+    pausedForPerson: Effect.flatMap(current, (live) => live.pausedForPerson),
     hooks: Effect.flatMap(current, (live) => live.hooks),
     deliver: Effect.fn("Workflows.deliver")(function* (...input) {
       return yield* (yield* current).deliver(...input);
@@ -1418,6 +1420,7 @@ export const gate = Effect.fn("WorkflowRuntime.gate")(function* <E, R>(
     }),
     questions: Effect.flatMap(current, (service) => service.questions),
     unfinished: Effect.flatMap(current, (service) => service.unfinished),
+    pausedForPerson: Effect.flatMap(current, (service) => service.pausedForPerson),
     hooks: Effect.flatMap(current, (service) => service.hooks),
     deliver: Effect.fn("Workflows.deliver")(function* (...input) {
       return yield* (yield* current).deliver(...input);

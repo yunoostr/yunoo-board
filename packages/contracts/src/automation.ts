@@ -1691,6 +1691,13 @@ export const AutomationInboxAbout = Schema.Struct({
 });
 export type AutomationInboxAbout = typeof AutomationInboxAbout.Type;
 
+export const AutomationPausedWorkflow = Schema.Struct({
+  workflow: Schema.String,
+  runId: Schema.String,
+  /** Empty for a step without a name of its own. */
+  stepTitle: Schema.String,
+});
+
 /** A step that tells the owner something. */
 export const AutomationInboxMessage = Schema.Struct({
   ...AutomationInboxBase,
@@ -1699,6 +1706,8 @@ export const AutomationInboxMessage = Schema.Struct({
   about: Schema.optionalKey(AutomationInboxAbout),
   /** The run waits for this linked machine, which is off; stopping the run ends the wait. */
   waitsFor: Schema.optionalKey(Schema.Struct({ machine: Schema.String })),
+  /** The step waits for this workflow, paused until a person resumes it. */
+  pausedWorkflow: Schema.optionalKey(AutomationPausedWorkflow),
 });
 
 /** A step that waits for the owner's approval. */

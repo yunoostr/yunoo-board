@@ -2,6 +2,7 @@ import {
   type WorkflowCounts,
   type WorkflowHook,
   WorkflowQuestion,
+  type WorkflowPausedBelow,
   type WorkflowRunReference,
   type WorkflowRunsAboutInput,
   applyWorkflowRunsUpdate,
@@ -180,6 +181,7 @@ export class Workflows extends Context.Service<
         /** Its open questions. */
         readonly questions: ReadonlyArray<WorkflowQuestion>;
         readonly children?: ReadonlyArray<WorkflowStore.WorkflowRun>;
+        readonly pausedBelow?: ReadonlyArray<WorkflowPausedBelow>;
       },
       WorkflowRunNotFoundError | WorkflowInputError
     >;
@@ -218,6 +220,14 @@ export class Workflows extends Context.Service<
     /** What each run that has not ended is a run of, however many: no list limit applies. */
     readonly unfinished: Effect.Effect<
       ReadonlyArray<{ readonly workflow: string; readonly version: number }>
+    >;
+    /**
+     * The runs paused until a person resumes them, below another run, with that run and the wait
+     * of it they hold up, however many: no list limit applies.
+     */
+    readonly pausedForPerson: Effect.Effect<
+      ReadonlyArray<WorkflowPausedBelow & { readonly above: string; readonly pausedAt: string }>,
+      WorkflowInputError
     >;
     /** The hook URLs of the registered workflows. */
     readonly hooks: Effect.Effect<ReadonlyArray<WorkflowHook>, WorkflowInputError>;
@@ -284,6 +294,7 @@ export const disabled = Workflows.of({
   }),
   questions: Effect.succeed([]),
   unfinished: Effect.succeed([]),
+  pausedForPerson: Effect.succeed([]),
   hooks: Effect.succeed([]),
   deliver: Effect.fn("Workflows.deliver")(function* () {
     return yield* Effect.succeed(Option.none<{ readonly runId: string }>());
@@ -335,6 +346,7 @@ export const off = Workflows.of({
   list: refuseOff,
   about: refuseOff,
   questions: refuseOff(),
+  pausedForPerson: refuseOff(),
   hooks: refuseOff(),
   stored: refuseOff,
   storeSet: refuseOff,

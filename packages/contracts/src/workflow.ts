@@ -397,6 +397,13 @@ export const WorkflowReferenceKind = {
 export const WorkflowIssueAddress = IssueRef;
 export const WorkflowPullRequestAddress = PullRequestRef;
 
+export const WorkflowPausedBelow = Schema.Struct({
+  step: Schema.String,
+  workflow: Schema.String,
+  runId: Schema.String,
+});
+export type WorkflowPausedBelow = typeof WorkflowPausedBelow.Type;
+
 /** One run with its steps, in the order they started, and what it touched. */
 export const WorkflowRunDetail = Schema.Struct({
   run: WorkflowRun,
@@ -406,6 +413,11 @@ export const WorkflowRunDetail = Schema.Struct({
   questions: Schema.optional(Schema.Array(WorkflowQuestion)),
   /** Summaries of the runs it directly invoked, including runs the list leaves out. */
   children: Schema.optional(Schema.Array(WorkflowRun)),
+  /**
+   * The runs below it, at any depth, paused until a person resumes them, each with the step of this
+   * run that waits for it. Absent when there are none, and from an older server.
+   */
+  pausedBelow: Schema.optional(Schema.Array(WorkflowPausedBelow)),
 });
 export type WorkflowRunDetail = typeof WorkflowRunDetail.Type;
 

@@ -543,6 +543,34 @@ describe("an automation's request", () => {
     await expect.poll(() => store.putAway).toEqual(["m1", "r1"]);
   });
 
+  it.each([
+    {
+      what: "a paused workflow",
+      waits: { pausedWorkflow: { workflow: "build", runId: "run-9", stepTitle: "Ship" } },
+      title: /The workflow “build”, started by the step “Ship”, is paused/,
+    },
+    { what: "a machine that is off", waits: { waitsFor: { machine: "Mac" } }, title: "Message w1" },
+  ])("keeps the message on $what once it is left, until it is put away", async (told) => {
+    seed();
+    store.connected = true;
+    store.items = [];
+    const waiting = {
+      ...message("w1", "2026-01-01T10:00:00.000Z"),
+      ...told.waits,
+    } as AutomationInboxItem;
+    store.automations = [waiting, message("m1", "2026-01-01T09:00:00.000Z")];
+    await using screen = await render(<InboxPage />);
+    const heading = screen.getByRole("heading", { name: told.title });
+    await expect.element(heading).toBeVisible();
+    await userEvent.keyboard("j");
+    await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
+    await userEvent.keyboard("k");
+    await expect.element(heading).toBeVisible();
+    await expect.poll(() => store.putAway).toEqual(["m1"]);
+    await userEvent.click(screen.getByRole("button", { name: "Put away" }));
+    await expect.poll(() => store.putAway).toEqual(["m1", "w1"]);
+  });
+
   it("keeps the message of a service that is down once it is left, until it is put away", async () => {
     seed();
     store.connected = true;

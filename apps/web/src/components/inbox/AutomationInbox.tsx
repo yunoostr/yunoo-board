@@ -54,6 +54,9 @@ function useOutcomeText(item: AutomationInboxItem) {
       ? null
       : gt`This message is put away: its run went on or was stopped, or you put it away.`;
   }
+  if (item.kind === "message" && item.pausedWorkflow !== undefined) {
+    return item.doneAt === null ? null : gt`This message is put away.`;
+  }
   if (item.kind !== "approval") {
     return item.doneAt === null ? null : gt`You put this message away.`;
   }
@@ -102,7 +105,12 @@ function useItemTitle(item: AutomationInboxItem) {
     case "approval":
       return withheld(askedIn(item).title);
     case "message":
-      return withheld(item.text);
+      if (item.pausedWorkflow === undefined) return withheld(item.text);
+      return withheld(
+        item.pausedWorkflow.stepTitle === ""
+          ? gt`The workflow “${{ workflow: item.pausedWorkflow.workflow }}” is paused. The automation goes on once it is resumed.`
+          : gt`The workflow “${{ workflow: item.pausedWorkflow.workflow }}”, started by the step “${{ step: item.pausedWorkflow.stepTitle }}”, is paused. The automation goes on once it is resumed.`,
+      );
     case "failure":
       return failure(item).title;
     case "runFailed":
@@ -407,6 +415,18 @@ export function AutomationInboxDetail(props: {
       setError(failure instanceof Error ? failure.message : gt`The answer was not sent`);
     }
   };
+  const isOver = item.doneAt !== null || props.closed;
+  const pausedRun =
+    item.kind === "message" && item.pausedWorkflow !== undefined ? (
+      <Button
+        variant={isOver ? "outline" : "default"}
+        render={
+          <Link to="/workflows" search={{ env: environmentId, run: item.pausedWorkflow.runId }} />
+        }
+      >
+        {gt`Open the workflow's run`}
+      </Button>
+    ) : null;
   const decide = (approve: boolean) =>
     send(() => answer({ environmentId, input: { id: item.id, approve } }));
 
@@ -489,7 +509,8 @@ export function AutomationInboxDetail(props: {
             </Link>
           </div>
         ) : null}
-        {item.kind !== "approval" && item.doneAt === null && !props.closed ? (
+        {isOver && pausedRun !== null ? <div className="flex">{pausedRun}</div> : null}
+        {item.kind !== "approval" && !isOver ? (
           <div className="flex flex-wrap items-center gap-2">
             {item.kind === "failure" &&
             (item.trouble === "disconnected" || item.trouble === "missingTool") ? (
@@ -511,6 +532,7 @@ export function AutomationInboxDetail(props: {
                 {gt`Edit the automation`}
               </Button>
             ) : null}
+            {pausedRun}
             {item.kind === "runFailed" ? (
               <Button
                 render={

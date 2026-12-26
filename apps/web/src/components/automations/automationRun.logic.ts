@@ -48,6 +48,14 @@ export const hasEnded = (status: WorkflowRunStatus) => ENDED.has(status);
 /** The parts the engine runs after a step's own result, without which it is not over. */
 const LAST_PART: Readonly<Record<string, string>> = { bot: "uses", approval: "close" };
 
+/** Whether the workflow a step ran was stopped, and so gave it nothing. */
+export const ranStopped = (step: Pick<AutomationStep, "type">, result: Schema.Json) =>
+  step.type === "workflow" &&
+  typeof result === "object" &&
+  result !== null &&
+  "outcome" in result &&
+  (result["outcome"] === "cancelled" || result["outcome"] === "stopped");
+
 /** What the run did with a step. */
 export function ranStep(
   detail: WorkflowRunDetail,
@@ -77,6 +85,7 @@ export function ranStep(
     if (main?.status === "completed" && over) return "done";
     if (detail.run.status === "paused" || hasEnded(detail.run.status)) return "cut";
     return step.type === "wait" ||
+      detail.pausedBelow?.some((each) => each.step === step.id) === true ||
       (step.type === "approval" && main?.status === "running") ||
       detail.run.detail === `asks ${step.id}`
       ? "waiting"

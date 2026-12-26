@@ -515,6 +515,51 @@ it.effect("a try on a call shows none of those received", () =>
   ),
 );
 
+it.effect("the owner's try on a call writes nothing, and shows its example without its keys", () =>
+  withServer(({ tracker }) =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const sql = yield* SqlClient.SqlClient;
+      const from = (...path: ReadonlyArray<string>) => ({
+        ref: { step: "trigger", path: ["body", ...path] },
+      });
+      const graph: AutomationGraph = {
+        trigger: { type: "webhook" },
+        steps: [
+          {
+            id: "ask",
+            title: "",
+            type: "issue",
+            action: "comment",
+            project: "project-1",
+            issue: [from("url")],
+            body: [from("title"), { text: " " }, from("signingKey")],
+          },
+        ],
+        links: [{ from: "trigger", to: "ask" }],
+      };
+      const { id } = yield* automations.create({ name: "Appel", graph });
+      const example = JSON.stringify({
+        receivedAt: "2026-12-26T08:00:00.000Z",
+        method: "POST",
+        headers: {},
+        query: {},
+        body: { title: "Export vide", signingKey: "replaced-key", url: tracker.issues[0]!.url },
+      });
+      yield* sql`
+        INSERT INTO automation_hooks (automation_id, hook_id, token, example_json)
+        VALUES (${id}, 'hook', 'token', ${example})
+      `;
+      const tried = yield* runs.tryIt({ id, graph });
+      const asks = tried.steps.find(({ step }) => step === "ask");
+      assert.deepInclude(asks, { outcome: "held", text: `Export vide ${WITHHELD}` });
+      assert.notInclude(JSON.stringify(tried), "replaced-key");
+      assert.strictEqual(tracker.issueComments.size, 0);
+    }),
+  ),
+);
+
 it.effect("tells why a step failed, and not what it was going to write", () =>
   withServer(() =>
     Effect.gen(function* () {

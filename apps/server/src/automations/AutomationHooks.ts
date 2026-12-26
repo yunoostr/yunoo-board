@@ -47,6 +47,7 @@ import {
 } from "../scheduledTasks/webhookVerification.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
+import { exampleOf, withoutKey } from "./exampleCall.ts";
 import { resentParts } from "./resentCall.ts";
 
 /** Addresses of automations name a hook that starts with this; no other hook's id does. */
@@ -252,6 +253,7 @@ const make = Effect.gen(function* () {
     id: AutomationId,
     screens: ReadonlySet<Deferred.Deferred<Received>>,
     received: Omit<Received, "kind" | "callId">,
+    trigger: CallTrigger,
     nowMs: number,
   ) {
     for (const [each, { until }] of shown) if (until <= nowMs) shown.delete(each);
@@ -266,7 +268,7 @@ const make = Effect.gen(function* () {
       kind: "received",
       ...received,
       // The example keeps what came: a run made on it reads what a call says.
-      call: mask.json(received.call),
+      call: mask.json(exampleOf(received.call, trigger)),
       ...(keepable ? { callId } : {}),
     };
     yield* Effect.forEach(screens, (screen) => Deferred.succeed(screen, event));
@@ -416,7 +418,7 @@ const make = Effect.gen(function* () {
       const good = yield* signedFor(onScreen, key, request, place.at);
       const signature =
         onScreen.verifySignature !== true ? "notChecked" : good ? "verified" : "invalid";
-      yield* show(id, screens, { call: readCall(), signature, outcome }, place.at);
+      yield* show(id, screens, { call: readCall(), signature, outcome }, onScreen, place.at);
     });
     if (version === undefined || published?.type !== "webhook") {
       if (screens === undefined) {
@@ -546,9 +548,28 @@ const make = Effect.gen(function* () {
         });
       }
       yield* ensure(input.id);
-      yield* sql`
-        UPDATE automation_hooks SET signing_key = ${input.key} WHERE automation_id = ${input.id}
-      `.pipe(Effect.mapError(writeFailed), Effect.andThen(refreshLogMask));
+      // Together: once the key is replaced, nothing here can tell it from other text.
+      yield* Effect.gen(function* () {
+        const [row] = yield* sql<{ readonly key: string | null }>`
+          SELECT signing_key AS "key" FROM automation_hooks WHERE automation_id = ${input.id}
+        `;
+        const old = row?.key ?? null;
+        if (old !== null && old !== input.key) {
+          const last = shown.get(input.id);
+          if (last !== undefined) {
+            const json = yield* withoutKey(last.json, old);
+            if (shown.get(input.id) === last) shown.set(input.id, { ...last, json });
+          }
+          yield* runs.forgetKey(input.id, old);
+        }
+        yield* sql`
+          UPDATE automation_hooks SET signing_key = ${input.key} WHERE automation_id = ${input.id}
+        `;
+      }).pipe(
+        sql.withTransaction,
+        Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }),
+        Effect.andThen(refreshLogMask),
+      );
       return yield* read(input.id);
     }),
 
@@ -584,16 +605,22 @@ const make = Effect.gen(function* () {
 
     keepExample: Effect.fn("AutomationHooks.keepExample")(function* (input) {
       yield* automations.find(input);
-      const last = shown.get(input.id);
-      const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-      if (last === undefined || last.callId !== input.callId || last.until <= nowMs) {
-        return yield* new AutomationRunError({
-          problem: "This call is no longer at hand. Wait for another one to keep it.",
-        });
-      }
-      yield* sql`
-        UPDATE automation_hooks SET example_json = ${last.json} WHERE automation_id = ${input.id}
-      `.pipe(Effect.mapError(writeFailed));
+      // Read inside: a key replaced at the same time has been withheld from it, or will be.
+      yield* Effect.gen(function* () {
+        const last = shown.get(input.id);
+        const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+        if (last === undefined || last.callId !== input.callId || last.until <= nowMs) {
+          return yield* new AutomationRunError({
+            problem: "This call is no longer at hand. Wait for another one to keep it.",
+          });
+        }
+        yield* sql`
+          UPDATE automation_hooks SET example_json = ${last.json} WHERE automation_id = ${input.id}
+        `;
+      }).pipe(
+        sql.withTransaction,
+        Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }),
+      );
     }),
 
     deliver: Effect.fn("AutomationHooks.deliver")(
