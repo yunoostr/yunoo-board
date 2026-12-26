@@ -77,11 +77,17 @@ export function useReleasingText() {
         other: part`${{ count }} starts are waiting.`,
       },
     )}`;
+  const mostWaiting = (count: number) =>
+    gt`${{ count }} starts are waiting, which is the most it keeps.`;
+  /** What is read next goes after those it keeps: when they are done is then not the end. */
+  const readsMore = (automation: AutomationSummary) =>
+    automation.heldFull === true && readsLater(automation.trigger);
   return {
     waiting,
     /** In a few words, under its name in the list. */
     line: (automation: AutomationSummary) => {
       const count = automation.heldStarts ?? 0;
+      if (readsMore(automation)) return mostWaiting(count);
       const when = doneAt(automation);
       return when === null
         ? waiting(count)
@@ -99,10 +105,8 @@ export function useReleasingText() {
       const count = automation.heldStarts ?? 0;
       const perHour = automation.releasing?.perHour;
       const machineFull = automation.releasing?.machineFull;
-      const isFull = automation.heldFull === true;
-      const more = isFull && readsLater(automation.trigger);
       return [
-        isFull ? gt`${{ count }} starts are waiting, which is the most it keeps.` : waiting(count),
+        automation.heldFull === true ? mostWaiting(count) : waiting(count),
         ...(perHour === undefined || count === 1
           ? []
           : [gt`They go a few at a time, ${{ count: perHour }} an hour at most.`]),
@@ -111,8 +115,7 @@ export function useReleasingText() {
           : [
               gt`Your automations with a bot started ${{ count: machineFull }} times in the last hour, the most allowed: this one waits for room.`,
             ]),
-        // What is read next goes after them: that time is not the end.
-        ...(more
+        ...(readsMore(automation)
           ? [gt`The rest will be read once there is room.`]
           : when === null
             ? []

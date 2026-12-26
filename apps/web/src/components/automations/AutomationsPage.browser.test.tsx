@@ -312,6 +312,30 @@ it("says what fills one that takes no more run, before what it still has to star
   await expect.element(screen.getByText(/^5 starts/)).not.toBeInTheDocument();
 });
 
+it("says no end to the most starts it keeps, when more is read after them", async () => {
+  using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
+  vi.setSystemTime(new Date(2026, 11, 25, 14, 0));
+  store.environments = [mac];
+  const kept = {
+    heldStarts: 200,
+    heldFull: true,
+    releasing: { perHour: 20, lastAt: new Date(2026, 11, 25, 17, 51).toISOString() },
+  };
+  store.entries = [
+    automation("a1", "Tri", { ...kept, trigger: "issueOpened" }),
+    automation("a2", "Relance", { ...kept, trigger: "webhook" }),
+  ].map((each) => ({ environmentId: mac, automation: each }));
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  for (const said of [
+    "200 starts are waiting, which is the most it keeps.",
+    // A call that finds no room is not read again: these are the last.
+    "200 starts are waiting, all done around 6 PM",
+  ])
+    await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+});
+
 it("says what it did before of one whose server predates what fills it", async () => {
   store.environments = [mac];
   const lastRun = {
