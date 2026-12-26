@@ -24,7 +24,7 @@ import { parseTimestampDate } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { AnyBot } from "./AutomationBotStep";
-import { useReleasingText, useTimeOf } from "./automationHeld";
+import { useQueueFullText, useReleasingText, useTimeOf } from "./automationHeld";
 import { useOpening } from "./automationRunText";
 import { servicePresentation } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
@@ -266,6 +266,7 @@ function useAutomationLine() {
   const gt = useGT();
   const when = useWhen();
   const releasing = useReleasingText();
+  const queueFull = useQueueFullText();
   const opening = useOpening();
   const withheld = useWithheldText();
   const warning = (text: string) => (
@@ -302,6 +303,18 @@ function useAutomationLine() {
         default:
           return warning(gt`Change its steps, then publish it to put it back to work`);
       }
+    }
+    // Full, it reads nothing: a service that did not answer before is no longer asked.
+    const full =
+      automation.enabled &&
+      (automation.problem === undefined ||
+        automation.problem === "unavailable" ||
+        automation.problem === "waiting")
+        ? automation.queueFull
+        : undefined;
+    if (full !== undefined) {
+      const said = queueFull.line(full);
+      return full.by === "blocked" ? warning(said) : said;
     }
     switch (automation.problem) {
       case undefined:

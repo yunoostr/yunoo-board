@@ -79,7 +79,7 @@ import {
   triedSteps,
   updateStep,
 } from "./automationCanvas.logic";
-import { useReleasingText } from "./automationHeld";
+import { readsLater, useQueueFullText, useReleasingText } from "./automationHeld";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
@@ -350,6 +350,7 @@ function Editor(props: {
   const navigate = useNavigate();
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const releasingText = useReleasingText();
+  const queueFullText = useQueueFullText();
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
@@ -1004,11 +1005,28 @@ function Editor(props: {
   const heldStarts = published.enabled ? 0 : (summary?.heldStarts ?? 0);
   const releasing = published.enabled && (summary?.heldStarts ?? 0) > 0;
   // A project is read again later; a call past the most it keeps is refused.
-  const readsLater =
-    summary?.heldFull === true &&
-    ["issueOpened", "issueChanged", "pullRequestOpened"].includes(
-      published.graph?.trigger?.type ?? "",
-    );
+  const readsRestLater = summary?.heldFull === true && readsLater(published.graph?.trigger?.type);
+  /**
+   * The one thing said at the top of one that is on: what keeps it from starting at all, then
+   * what fills it, as it reads nothing meanwhile, then what goes on by itself.
+   */
+  const notice = !published.enabled
+    ? null
+    : listed.data?.stopped === true || summary?.cannotStart !== undefined
+      ? "cannotStart"
+      : summary?.problem === "disconnected" || summary?.problem === "missingTool"
+        ? "problem"
+        : summary?.queueFull !== undefined
+          ? "queueFull"
+          : releasing && summary?.heldFull === true
+            ? "releasing"
+            : summary?.problem === "unavailable" || summary?.problem === "waiting"
+              ? "problem"
+              : summary?.lastRun?.status === "stopped"
+                ? "lastRun"
+                : releasing
+                  ? "releasing"
+                  : null;
   const { root, loose } = canvasTree(graph);
   const textOf = (node: CanvasNode) =>
     node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
@@ -1442,12 +1460,7 @@ function Editor(props: {
         </div>
       ) : null}
       {/* On, but blind to what it watches: said here as in the list, with the way to fix it. */}
-      {published.enabled &&
-      error === null &&
-      (summary?.problem === "disconnected" ||
-        summary?.problem === "missingTool" ||
-        summary?.problem === "unavailable" ||
-        summary?.problem === "waiting") ? (
+      {notice === "problem" && summary !== undefined && error === null ? (
         <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1 text-warning-foreground">
             {summary.problem === "disconnected"
@@ -1469,8 +1482,29 @@ function Editor(props: {
           ) : null}
         </div>
       ) : null}
+      {/* On, but with no room for one more run: what waits, and what makes room. */}
+      {notice === "queueFull" && summary?.queueFull !== undefined && error === null ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
+        >
+          <span
+            className={cn(
+              "min-w-0 flex-1 basis-64",
+              summary.queueFull.by === "blocked" && "text-warning-foreground",
+            )}
+          >
+            {queueFullText.full(summary, summary.queueFull)}
+          </span>
+          {summary.queueFull.by === "blocked" && !showHistory ? (
+            <Button size="xs" variant="outline" onClick={() => props.onHistory(true)}>
+              {gt`See the history`}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {/* On again, it makes the starts it kept a few at a time. */}
-      {releasing && summary !== undefined && error === null ? (
+      {notice === "releasing" && summary !== undefined && error === null ? (
         <div
           role="status"
           className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
@@ -1492,7 +1526,7 @@ function Editor(props: {
           <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
             {summary?.pausedByPerson === true
               ? `${gt`It is paused.`} ${releasingText.waiting(heldStarts)}`
-              : readsLater
+              : readsRestLater
                 ? gt`Too many starts in an hour: it was paused. ${{ count: heldStarts }} starts are waiting, which is the most it keeps. The rest will be read once there is room.`
                 : gt`${plural(
                     { count: heldStarts },
@@ -1511,7 +1545,7 @@ function Editor(props: {
         </div>
       ) : null}
       {/* On, but stopping on an error: said at the top, with the run a click away. */}
-      {published.enabled && summary?.lastRun?.status === "stopped" ? (
+      {notice === "lastRun" && summary?.lastRun?.status === "stopped" ? (
         <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1 text-warning-foreground">
             {(summary.lastRun.failedStep ?? "") === ""

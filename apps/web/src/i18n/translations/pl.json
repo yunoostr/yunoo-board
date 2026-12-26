@@ -11184,6 +11184,11 @@
   "7de9b7fddf1d188a": "Żadna automatyzacja nie pasuje.",
   "969e6adce536dcf0": "Twoje automatyzacje",
   "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
+  "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
+  "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
+  "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],
+  "7263b5b7e63a0ed4": "Reszta zostanie odczytana, gdy jedno z nich się zakończy albo gdy jedno zatrzymasz.",
+  "c46799492288f943": "Reszta zostanie odczytana, gdy będzie miejsce.",
   "b72618e405ee806e": ["około ", ["time"]],
   "fd563acb52d107e0": ["jutro około ", ["time"]],
   "6156ceb670aa1f07": [
@@ -11210,6 +11215,7 @@
       }
     ]
   ],
+  "eb8b82134827531e": ["Oczekujące starty: ", ["count"], ", to maksimum."],
   "2ab9e8be51f99bef": ["Ruszają stopniowo, najwyżej ", ["count"], " na godzinę."],
   "18d96754a7ddf1f6": [
     "Liczba startów Twoich automatyzacji z botem w ciągu ostatniej godziny: ",

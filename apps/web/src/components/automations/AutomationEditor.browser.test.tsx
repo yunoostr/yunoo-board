@@ -14,6 +14,7 @@ import {
   type AutomationRunSource,
   type AutomationRunNowInput,
   type AutomationSetEnabledInput,
+  type AutomationSummary,
   type AutomationUpdateDraftInput,
   type Bot,
   BotId,
@@ -2849,6 +2850,116 @@ it.each([
   await expect.element(screen.getByText(/it was paused/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Pause it" }));
   await vi.waitFor(() => expect(server.enabled).toBe(false));
+});
+
+const TURNS = "20 runs are waiting their turn, which is the most it keeps.";
+const BLOCKED = "21 runs are blocked by an error, which is the most it keeps.";
+const MIXED = "20 runs are waiting, which is the most it keeps.";
+const KEPT = "200 starts are waiting, which is the most it keeps.";
+const PACE = "They go a few at a time, 20 an hour at most.";
+const LATER = "The rest will be read once there is room.";
+const lastAt = new Date(2026, 11, 25, 17, 51).toISOString();
+it.each<[string, Partial<AutomationSummary>]>([
+  [`${TURNS} ${LATER}`, { trigger: "issueOpened", queueFull: { count: 20, by: "turn" } }],
+  [`${MIXED} ${LATER}`, { trigger: "issueChanged", queueFull: { count: 20, by: "mixed" } }],
+  [
+    `${BLOCKED} The rest will be read once one of them finishes, or once you stop one.`,
+    { trigger: "pullRequestOpened", queueFull: { count: 21, by: "blocked" } },
+  ],
+  // A call or a time that finds no room is not read again.
+  [TURNS, { trigger: "webhook", queueFull: { count: 20, by: "turn" } }],
+  [MIXED, { trigger: "interval", queueFull: { count: 20, by: "mixed" } }],
+  [BLOCKED, { trigger: "time", queueFull: { count: 21, by: "blocked" } }],
+  [
+    `${KEPT} ${PACE} ${LATER}`,
+    {
+      trigger: "issueOpened",
+      heldStarts: 200,
+      heldFull: true,
+      releasing: { perHour: 20, lastAt },
+    },
+  ],
+  [
+    `${KEPT} ${PACE} Expected to finish around 6 PM.`,
+    { trigger: "webhook", heldStarts: 200, heldFull: true, releasing: { perHour: 20, lastAt } },
+  ],
+])("on with no room left, says %s", async (said, extra) => {
+  using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
+  vi.setSystemTime(new Date(2026, 11, 25, 14, 0));
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, ...extra }] };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+});
+
+it("opens the history from the runs an error blocks, and offers it for no other", async () => {
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  const open = (by: string) => {
+    server.list = { automations: [{ ...summary, queueFull: { count: 21, by } }] };
+    return render(editor());
+  };
+  {
+    await using screen = await open("turn");
+    await expect.element(screen.getByText(/^21 runs are waiting their turn/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "See the history" }))
+      .not.toBeInTheDocument();
+  }
+  await using screen = await open("blocked");
+  await userEvent.click(screen.getByRole("button", { name: "See the history" }));
+  await expect.element(screen.getByRole("complementary", { name: "History" })).toBeVisible();
+});
+
+it("says what it did before when its server predates what fills it", async () => {
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  const older = { trigger: "issueOpened", heldStarts: 200, releasing: { perHour: 20 } };
+  server.list = { automations: [{ ...summary, ...older }] };
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText(`200 starts are waiting. ${PACE}`, { exact: true }))
+    .toBeVisible();
+  await expect.element(screen.getByText(/the most it keeps/)).not.toBeInTheDocument();
+});
+
+const FAILED = "It is on, but its last run stopped: a step failed.";
+const held = { heldStarts: 200, releasing: { perHour: 20 } };
+const full = { ...held, heldFull: true };
+const queued = { ...full, queueFull: { count: 20, by: "turn" } };
+it.each<[string, Partial<AutomationSummary>]>([
+  [
+    "This automation cannot start. Publish it again to put it back to work.",
+    { ...queued, cannotStart: "publish" },
+  ],
+  [
+    "Its account is not connected: it cannot see what it watches.",
+    { ...queued, problem: "disconnected" },
+  ],
+  // Full, it no longer reads: that the service did not answer is what it saw before.
+  [TURNS, { ...queued, problem: "unavailable" }],
+  [`${KEPT} ${PACE}`, { ...full, problem: "unavailable" }],
+  [
+    "It cannot see what it watches for now: the service is not answering.",
+    { ...held, problem: "unavailable" },
+  ],
+  [FAILED, held],
+])("says one thing at a time at the top: %s", async (said, extra) => {
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  const lastRun = { status: "stopped", startedAt: summary.createdAt, endedAt: null, detail: null };
+  server.list = { automations: [{ ...summary, lastRun, ...extra }] } as AutomationListResult;
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+  for (const other of [TURNS, "200 starts are waiting", FAILED, "cannot see what it watches"]) {
+    if (!said.includes(other))
+      await expect.element(screen.getByText(other)).not.toBeInTheDocument();
+  }
 });
 
 it("paused by a person while it caught up, does not blame too many starts", async () => {
