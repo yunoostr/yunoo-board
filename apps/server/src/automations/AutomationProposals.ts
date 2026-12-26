@@ -41,7 +41,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
 import * as Bots from "../bots/Bots.ts";
-import { isWokenAlone, threadChain } from "../bots/threadChain.ts";
+import { unattended, type Unattended } from "../bots/threadChain.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -220,11 +220,16 @@ const refused = (code: AutomationProposalError["code"], problem: string) =>
   new AutomationProposalError({ code, problem });
 const invalid = (error: Schema.SchemaError) => refused("invalid", error.message);
 
+const UNATTENDED: { readonly [why in Unattended["why"]]: string } = {
+  lost: "What started this work can no longer be traced",
+  workflow: "An automation or a workflow started this work, not the owner",
+  automatic:
+    "A scheduled task, a workflow or a watched pull request asked for this work, not the owner",
+};
+
 /**
- * The bot of `threadId`, unless a workflow's run or a scheduled task set it to work, or did so for
- * a thread it came from or was asked by: such a bot reads what others wrote, and could change what
- * starts it. A thread one of them opened stays refused if a run did; one they woke is taken again
- * once a person writes there.
+ * The bot of `threadId`, unless no person is behind what it works on: such a bot reads what others
+ * wrote, and could change what starts it.
  */
 export const proposerOf = Effect.fn("AutomationProposals.proposerOf")(function* (
   threadId: ThreadId,
@@ -234,32 +239,18 @@ export const proposerOf = Effect.fn("AutomationProposals.proposerOf")(function* 
   if (own?.botId === undefined) {
     return yield* refused("denied", "Only a bot's own task works on automations.");
   }
-  const chain = yield* threadChain(own, { copies: true });
-  if (chain.lost || chain.isSenderGone) {
+  const alone = yield* unattended(own).pipe(
+    Effect.catchTags({ SqlError: (cause) => Effect.fail(readFailed(cause)) }),
+  );
+  if (alone !== null) {
     return yield* refused(
       "denied",
-      "What started this task can no longer be found, so it does not work on automations.",
+      `${UNATTENDED[alone.why]}, so it does not work on automations. Tell the owner what you would change, and ask them to write to you ${
+        alone.forGood
+          ? "in your main chat or in a new thread: an answer here changes nothing."
+          : "here if they want it."
+      }`,
     );
-  }
-  if (chain.threads.some((thread) => thread.workflowRun !== undefined)) {
-    return yield* refused(
-      "denied",
-      "An automation or a workflow started this work, so it does not work on automations. Tell the owner what you would change.",
-    );
-  }
-  for (const { id } of chain.threads) {
-    // What opened a thread counts as it was then: a person who writes there later did not ask.
-    const opened = chain.threads
-      .filter((thread) => thread.spawnedBy?.threadId === id || thread.lineage.parentThreadId === id)
-      .map((thread) => DateTime.formatIso(thread.createdAt));
-    for (const until of [undefined, ...opened]) {
-      if (yield* isWokenAlone(id, until).pipe(Effect.mapError(readFailed))) {
-        return yield* refused(
-          "denied",
-          "A scheduled task or a workflow asked for this work, not the owner, so it does not work on automations. Tell the owner what you would change.",
-        );
-      }
-    }
   }
   return Proposer({ botId: own.botId, threadId });
 });

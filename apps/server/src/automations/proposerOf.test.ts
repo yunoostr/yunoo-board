@@ -1,6 +1,5 @@
 // Which threads may prepare a change to an automation: a bot's own, and none that an automation's
 // run is behind, however far.
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   BotId,
@@ -9,21 +8,14 @@ import {
   type OrchestrationV2WorkflowOrigin,
   ThreadId,
 } from "@yunoo/contracts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import * as BotMail from "../bots/BotMail.ts";
-import * as Bots from "../bots/Bots.ts";
-import * as ServerConfig from "../config.ts";
-import * as Inbox from "../inbox/Inbox.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
-import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as AutomationProposals from "./AutomationProposals.ts";
 
 const RUN: OrchestrationV2WorkflowOrigin = {
@@ -46,7 +38,7 @@ const childOf = (parent: string, relationshipToParent: "fork" | "subagent") => (
 });
 
 interface Said {
-  readonly by: "person" | "schedule" | "workflow";
+  readonly by: keyof typeof SAID;
   /** The minute it was written, and that of the turn that took it when it waited in the queue. */
   readonly at: number;
   readonly taken?: number | "queued" | "cancelled";
@@ -58,12 +50,50 @@ const SAID = {
   // A task the owner made keeps the owner as its author.
   schedule: { createdBy: "user", creationSource: "web", scheduledTaskId: "task" },
   workflow: { createdBy: "system", creationSource: "server", fromWorkflow: true },
+  /** The thread "child", opened from this one, finished or asks a question. */
+  report: {
+    createdBy: "agent",
+    creationSource: "server",
+    notification: {
+      source: { kind: "background_task", work: "subagent", childThreadId: "child" },
+      outcome: "updated",
+      summary: "It is waiting for the user",
+    },
+  },
+  /** The task delegated to the thread "child" ended. */
+  completion: {
+    createdBy: "agent",
+    creationSource: "server",
+    delegatedCompletion: { parentRunId: "run", generation: 1, taskIds: ["delegated"] },
+  },
+  /** A watched pull request changed. */
+  watch: {
+    createdBy: "agent",
+    creationSource: "server",
+    notification: {
+      source: {
+        kind: "monitor",
+        pullRequest: {
+          host: "github.com",
+          repository: "owner/repo",
+          number: 1,
+          watchStartedAt: "2026-12-26T09:00:00.000Z",
+          headSha: null,
+        },
+      },
+      outcome: "updated",
+      summary: "#1: new comments",
+    },
+  },
 };
 
-/** Whether the first thread may, among these; `asks` are mails, and `person` writes at that time. */
+/**
+ * Whether the first thread may, among these; `asks` are mails, and `person` writes at that time.
+ * "denied for good" sends the owner to another thread, as writing in this one changes nothing.
+ */
 const mayPropose = (
   threads: ReadonlyArray<OrchestrationV2ThreadShell>,
-  asks: ReadonlyArray<{ readonly from: string; readonly to: string }> = [],
+  asks: ReadonlyArray<{ readonly from: string; readonly to: string; readonly at?: number }> = [],
   person?: string,
   said: ReadonlyArray<Said> = [],
 ) =>
@@ -88,19 +118,26 @@ const mayPropose = (
           ${minute(written)}, ${minute(written)}, ${JSON.stringify(SAID[by])})
       `;
     }
-    for (const { from, to } of asks) {
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_subagents (subagent_id, thread_id, parent_node_id,
+        provider, origin, status, child_thread_id, updated_at, payload_json)
+      VALUES ('delegated', 'own', 'node', 'claude', 'app_owned', 'completed', 'child',
+        ${minute(0)}, '{}')
+    `;
+    for (const [index, { from, to, at: written = 0 }] of asks.entries()) {
+      const mail = `mail-${index}`;
       yield* sql`
         INSERT INTO bot_messages (message_id, exchange_id, type, from_bot_id, from_thread_id,
           to_bot_id, to_thread_id, subject, body, links_json, status, created_at)
-        VALUES (${from}, ${from}, 'ask', 'megumi', ${from}, 'hugo', ${to}, 'Change it', '', '[]',
-          'delivered', '2026-12-26T09:00:00.000Z')
+        VALUES (${mail}, ${mail}, 'ask', 'megumi', ${from}, 'hugo', ${to}, 'Change it', '', '[]',
+          'delivered', ${minute(written)})
       `;
       const delivered = JSON.stringify({ createdBy: "agent", creationSource: "server" });
       yield* sql`
         INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, role, streaming,
           created_at, updated_at, payload_json)
-        VALUES (${`bot-mail:${from}`}, ${to}, 'user', 0,
-          '2026-12-26T09:00:00.000Z', '2026-12-26T09:00:00.000Z', ${delivered})
+        VALUES (${`bot-mail:${mail}`}, ${to}, 'user', 0,
+          ${minute(written)}, ${minute(written)}, ${delivered})
       `;
     }
     if (person !== undefined) {
@@ -117,35 +154,26 @@ const mayPropose = (
         assert.deepStrictEqual({ ...proposer }, { botId: BotId.make("hugo"), threadId: id });
         return "allowed";
       }),
-      Effect.catchTags({ AutomationProposalError: ({ code }) => Effect.succeed(code) }),
+      Effect.catchTags({
+        AutomationProposalError: ({ code, problem }) =>
+          Effect.succeed(problem.includes("in your main chat") ? "denied for good" : code),
+      }),
     );
   }).pipe(
     Effect.provide(
-      BotMail.layer.pipe(
-        Layer.provideMerge(Bots.layer),
-        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-proposer-" })),
-        Layer.provideMerge(SqlitePersistence.layerMemory),
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
-            Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-            Layer.mock(Inbox.Inbox)({}),
-          ),
-        ),
-        Layer.provideMerge(
-          Layer.mock(ThreadManagementService.ThreadManagementService)({
-            getThreadShell: (id) =>
-              Effect.succeed(threads.find((thread) => thread.id === id) ?? null),
-          }),
-        ),
-        Layer.provideMerge(SecureRandom.layerWebCrypto),
-        Layer.provideMerge(NodeServices.layer),
+      Layer.merge(
+        SqlitePersistence.layerMemory,
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadShell: (id) =>
+            Effect.succeed(threads.find((thread) => thread.id === id) ?? null),
+        }),
       ),
     ),
     Effect.scoped,
   );
 
 const launched = threadOf("launched", { workflowRun: RUN });
+const createdAt = (at: number) => ({ createdAt: DateTime.makeUnsafe(minute(at)) });
 const spawnedBy = (id: string) => ({ spawnedBy: { threadId: at(id) } });
 
 it.effect.each([
@@ -156,21 +184,21 @@ it.effect.each([
     may: "allowed",
   },
   { what: "a thread with no bot", threads: [liveThreadShell(at("own"))], may: "denied" },
-  { what: "a bot an automation started", threads: [launched], may: "denied" },
+  { what: "a bot an automation started", threads: [launched], may: "denied for good" },
   {
     what: "a task that bot opened",
     threads: [threadOf("own", spawnedBy("launched")), launched],
-    may: "denied",
+    may: "denied for good",
   },
   {
     what: "a copy of its thread",
     threads: [threadOf("own", childOf("launched", "fork")), launched],
-    may: "denied",
+    may: "denied for good",
   },
   {
     what: "a task it delegated",
     threads: [threadOf("own", childOf("launched", "subagent")), launched],
-    may: "denied",
+    may: "denied for good",
   },
   {
     what: "a task opened by a copy of a task it opened",
@@ -180,12 +208,12 @@ it.effect.each([
       threadOf("opened", spawnedBy("launched")),
       launched,
     ],
-    may: "denied",
+    may: "denied for good",
   },
   {
     what: "a task whose opener is gone",
     threads: [threadOf("own", spawnedBy("gone"))],
-    may: "denied",
+    may: "denied for good",
   },
 ])("$what: $may", ({ threads, may }) =>
   Effect.gen(function* () {
@@ -231,13 +259,15 @@ it.effect.each(WAKERS)("what a bot a $by set to work hands on is refused too", (
     const other = threadOf("other");
     const woken = { by, at: 5, in: "other" };
     const answered = [woken, { by: "person" as const, at: 9, in: "other" }];
-    const own = threadOf("own", spawnedBy("other"));
-    assert.strictEqual(yield* asked([own, other], [woken]), "denied");
-    assert.strictEqual(yield* asked([own, other], answered), "allowed");
-    // Opened before the person wrote to its opener: it still works on what woke the opener.
-    const opened = { ...own, createdAt: DateTime.makeUnsafe(minute(7)) };
-    assert.strictEqual(yield* asked([opened, other], answered), "denied");
-    const mails = [{ from: "other", to: "own" }];
+    const openedAt = (at: number) => threadOf("own", { ...spawnedBy("other"), ...createdAt(at) });
+    assert.strictEqual(yield* asked([openedAt(10), other], answered), "allowed");
+    // It still works on what woke its opener, whoever writes to either since.
+    for (const said of [[woken], answered, [...answered, { by: "person" as const, at: 10 }]]) {
+      assert.strictEqual(yield* asked([openedAt(7), other], said), "denied for good");
+    }
+    // Opened for a person, before its opener was woken.
+    assert.strictEqual(yield* asked([openedAt(4), other], [woken]), "allowed");
+    const mails = [{ from: "other", to: "own", at: 6 }];
     assert.strictEqual(
       yield* mayPropose([threadOf("own"), other], mails, undefined, [woken]),
       "denied",
@@ -260,5 +290,112 @@ it.effect("a message counts from the turn that took it, not from when it was que
       const person = { by: "person" as const, at: 1, taken: 1 };
       assert.strictEqual(yield* asked(own, [person, { by: "schedule", at: 2, taken }]), "allowed");
     }
+  }),
+);
+
+const PERSON = { by: "person" as const };
+const SCHEDULE = { by: "schedule" as const };
+
+const CHILDREN = [
+  { by: "report" as const, link: spawnedBy("own") },
+  { by: "completion" as const, link: childOf("own", "subagent") },
+];
+
+it.effect.each(CHILDREN)(
+  "a $by from a thread no person set to work is refused until one writes",
+  ({ by, link }) =>
+    Effect.gen(function* () {
+      const threads = [threadOf("own"), threadOf("child", { ...link, ...createdAt(3) })];
+      const heard = [
+        { ...PERSON, at: 1 },
+        { by, at: 8 },
+      ];
+      // The person's own work coming back.
+      assert.strictEqual(yield* asked(threads, heard), "allowed");
+      for (const waker of ["schedule", "watch"] as const) {
+        const woken = [...heard, { by: waker, at: 5, in: "child" }];
+        assert.strictEqual(yield* asked(threads, woken), "denied");
+        assert.strictEqual(yield* asked(threads, [...woken, { ...PERSON, at: 9 }]), "allowed");
+      }
+    }),
+);
+
+it.effect.each(CHILDREN)(
+  "a $by of work handed on before a person wrote is refused until one writes again",
+  ({ by, link }) =>
+    Effect.gen(function* () {
+      const threads = [threadOf("own"), threadOf("child", { ...link, ...createdAt(3) })];
+      const heard = [
+        { ...SCHEDULE, at: 2 },
+        { ...PERSON, at: 5 },
+        { by, at: 8 },
+      ];
+      assert.strictEqual(yield* asked(threads, heard), "denied");
+      assert.strictEqual(yield* asked(threads, [...heard, { ...PERSON, at: 9 }]), "allowed");
+    }),
+);
+
+it.effect("a report from a thread that is gone is refused", () =>
+  Effect.gen(function* () {
+    for (const by of ["report", "completion"] as const) {
+      assert.strictEqual(yield* asked([threadOf("own")], [{ by, at: 8 }]), "denied");
+    }
+  }),
+);
+
+it.effect("a bot a watched pull request woke is refused until a person writes there", () =>
+  Effect.gen(function* () {
+    const own = [threadOf("own")];
+    const woken = [
+      { ...PERSON, at: 1 },
+      { by: "watch" as const, at: 5 },
+    ];
+    assert.strictEqual(yield* asked(own, woken), "denied");
+    assert.strictEqual(yield* asked(own, [...woken, { ...PERSON, at: 6 }]), "allowed");
+  }),
+);
+
+it.effect("a mail counts as its sender was then, whoever writes to the sender later", () =>
+  Effect.gen(function* () {
+    const threads = [threadOf("own"), threadOf("other"), threadOf("first")];
+    const mails = [
+      { from: "first", to: "other", at: 6 },
+      { from: "other", to: "own", at: 7 },
+    ];
+    const may = (said: ReadonlyArray<Said>) => mayPropose(threads, mails, undefined, said);
+    for (const woken of ["other", "first"]) {
+      const said = [
+        { ...SCHEDULE, at: 5, in: woken },
+        { ...PERSON, at: 9, in: "other" },
+        { ...PERSON, at: 9, in: "first" },
+      ];
+      assert.strictEqual(yield* may(said), "denied");
+      assert.strictEqual(yield* may([...said, { ...PERSON, at: 10 }]), "allowed");
+    }
+    // Woken once its mail was sent.
+    assert.strictEqual(yield* may([{ ...SCHEDULE, at: 8, in: "first" }]), "allowed");
+  }),
+);
+
+it.effect("bots that write to each other are told apart by who started them", () =>
+  Effect.gen(function* () {
+    const threads = [threadOf("own"), threadOf("other")];
+    const mails = Array.from({ length: 50 }, (_, at) =>
+      at % 2 === 0 ? { from: "other", to: "own", at } : { from: "own", to: "other", at },
+    );
+    const may = (said: ReadonlyArray<Said>) => mayPropose(threads, mails, undefined, said);
+    assert.strictEqual(yield* may([{ ...PERSON, at: 0, in: "other" }]), "allowed");
+    assert.strictEqual(yield* may([{ ...SCHEDULE, at: 0, in: "other" }]), "denied");
+  }),
+);
+
+it.effect("a chain too long to follow is refused", () =>
+  Effect.gen(function* () {
+    const line = (length: number) =>
+      Array.from({ length }, (_, index) =>
+        threadOf(`bot-${index}`, index + 1 < length ? spawnedBy(`bot-${index + 1}`) : {}),
+      );
+    assert.strictEqual(yield* mayPropose(line(64)), "allowed");
+    assert.strictEqual(yield* mayPropose(line(66)), "denied for good");
   }),
 );
