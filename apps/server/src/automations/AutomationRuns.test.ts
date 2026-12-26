@@ -5509,6 +5509,39 @@ describe("a trigger on a change, published to wait for something else", () => {
       }).pipe(Effect.provide(layer));
     }),
   );
+
+  it.effect("while the same sweep reads another project, starts none for what it waited for", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        // Read first, so the other one is published between its listing and its read.
+        yield* automationWith(opened("project-2"));
+        tracker.issues.push(moved("0", old, old, "Triage"));
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.once.listed = publishAgain(id, changedTo("Todo")).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              tracker.issues[0] = moved("0", old, "2026-12-23T09:02:00.500Z", "Triage");
+            }),
+          ),
+          Effect.provideService(Automations.Automations, automations),
+          Effect.provideService(AutomationRuns.AutomationRuns, runs),
+          Effect.orDie,
+        );
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        assert.strictEqual((yield* automations.find({ id })).publishedVersion, 2);
+        assert.deepStrictEqual(startedOn(started), []);
+        tracker.issues[0] = moved("0", old, "2026-12-23T09:04:30.000Z", "Todo");
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(started), [0]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
 });
 
 describe("a read that goes far back for one automation", () => {

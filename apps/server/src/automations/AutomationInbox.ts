@@ -394,9 +394,13 @@ export class AutomationInbox extends Context.Service<
     ) => Effect.Effect<void, AutomationStorageError>;
     /** The list now, then again after every change. */
     readonly list: Stream.Stream<AutomationInboxList, AutomationStorageError>;
-    /** Where an automation stands in what it watches; none until it was first looked at. */
+    /**
+     * Where an automation stands in what it watches; none until it was first looked at, nor for a
+     * `version` whose place it no longer is, as the published one waits for something else.
+     */
     readonly watch: (
       automationId: AutomationId,
+      version?: number,
     ) => Effect.Effect<Watch | undefined, AutomationStorageError>;
     /** Its project could not be read: once it can, it starts from `since`. Not twice. */
     readonly watchFrom: (
@@ -1473,13 +1477,15 @@ const make = Effect.gen(function* () {
       yield* tell;
     }),
     watch: Effect.fn("AutomationInbox.watch")(
-      function* (automationId) {
+      function* (automationId, version) {
+        const watches =
+          version === undefined ? sql`TRUE` : yield* stillWatches(automationId, version);
         const [row] = yield* sql`
           SELECT w.marker_at AS "at", w.marker_ids_json AS "ids", w.since, w.settled,
                  b.complete, b.at AS "knownAt"
           FROM automation_watches w
           LEFT JOIN automation_baselines b ON b.automation_id = w.automation_id
-          WHERE w.automation_id = ${automationId}
+          WHERE w.automation_id = ${automationId} AND ${watches}
         `.pipe(Effect.flatMap(decodeWatches));
         if (row === undefined) return undefined;
         // Marks beside a row not settled are from before a pause made on the version before.

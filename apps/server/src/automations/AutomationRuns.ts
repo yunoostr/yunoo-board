@@ -2160,11 +2160,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /**
    * Starts a run on an item of a read: "failed" when it could not, so it is tried again,
    * and "stop" when it has no room to start or keep it, so it is read again later. Nor does it
-   * start once its source's mark is another: turned on again meanwhile, it starts from that one.
+   * start once its source's mark is another, or another version's: turned on again or published
+   * to wait for something else meanwhile, it starts from that one.
    */
   const startOn = Effect.fn("AutomationRuns.startOn")(
     function* (version: Automations.RunnableVersion, { item, source, mark }: Came, key: string) {
-      const now = (yield* inbox.watch(version.id))?.sources.get(source);
+      const now = (yield* inbox.watch(version.id, version.version))?.sources.get(source);
       if (now === undefined || !isSameMarker(now.marker, mark.marker)) return "stop";
       const trigger = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
       const outcome = yield* fireNow(version, trigger, key);
