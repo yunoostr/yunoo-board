@@ -29,6 +29,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Bots from "../bots/Bots.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -77,6 +78,7 @@ const setup = (permissions: RuntimeMode, deletedOnLaunch = false) => {
   };
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const stopped: Array<string | undefined> = [];
+  const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
   const layer = WorkflowAgentThreads.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -94,6 +96,12 @@ const setup = (permissions: RuntimeMode, deletedOnLaunch = false) => {
             }),
         }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadShell: (id) => Effect.succeed(liveThreadShell(id)),
+          sendToThread: (input) =>
+            Effect.sync(() => {
+              sends.push(input);
+              return { run: { id: "run-2" } } as never;
+            }),
           interruptThread: (input) =>
             Effect.sync(() => {
               stopped.push(input.threadId);
@@ -120,7 +128,7 @@ const setup = (permissions: RuntimeMode, deletedOnLaunch = false) => {
       ),
     ),
   );
-  return { layer, launches, stopped, bot };
+  return { layer, launches, stopped, sends, bot };
 };
 
 const start = (key: string, runtimeMode?: RuntimeMode, project?: string) =>
@@ -157,6 +165,29 @@ it.effect("starts a bot's job as its own task, never with more than its permissi
     yield* start("c", "full-access").pipe(Effect.provide(supervised.layer));
     assert.strictEqual(supervised.launches[0]?.runtimeMode, "approval-required");
     assert.strictEqual(supervised.launches[0]?.workspaceStrategy?.type, "worktree");
+  }),
+);
+
+it.effect("says on what it sends into a thread that a workflow sent it", () =>
+  Effect.gen(function* () {
+    const { layer, sends } = setup("full-access");
+    yield* Effect.flatMap(WorkflowAgents, (agents) =>
+      agents.start({
+        key: "a",
+        origin: { runId: "run", workflow: "automation", step: "again" },
+        title: "Go on",
+        prompt: "Go on.",
+        outputSchema: undefined,
+        model: undefined,
+        project: undefined,
+        environment: undefined,
+        thread: "thread:hugo",
+      }),
+    ).pipe(Effect.provide(layer));
+    assert.deepStrictEqual(
+      sends.map(({ threadId, fromWorkflow }) => [threadId, fromWorkflow]),
+      [[ThreadId.make("thread:hugo"), true]],
+    );
   }),
 );
 

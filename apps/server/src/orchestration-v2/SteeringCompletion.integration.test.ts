@@ -22,6 +22,7 @@ import {
   type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
+  ScheduledTaskId,
 } from "@yunoo/contracts";
 import {
   expandAssistantCitationsForProvider,
@@ -57,6 +58,8 @@ import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 const driver = ProviderDriverKind.make("codex");
 const instanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId, model: "test-model" };
+/** What says no person wrote a message: it stays on it wherever the message is sent again. */
+const automatic = { fromWorkflow: true, scheduledTaskId: ScheduledTaskId.make("task") } as const;
 
 it.effect.each(
   (
@@ -69,15 +72,23 @@ it.effect.each(
       [true, "settled only"],
       [false, "during continuation"],
       ["question", "during delivery"],
+      ["automatic", "during delivery"],
     ] as const
   ).map(([kind, timing]) => ({
     mailbox: kind === true,
     question: kind === "question",
+    marks: kind === "automatic" ? automatic : {},
     timing,
     label:
-      kind === "question" ? "delegated task question" : kind ? "mailbox notification" : "steering",
+      kind === "question"
+        ? "delegated task question"
+        : kind === "automatic"
+          ? "automatic message"
+          : kind
+            ? "mailbox notification"
+            : "steering",
   })),
-)("delivers $label when completion wins $timing", ({ mailbox, question, timing }) =>
+)("delivers $label when completion wins $timing", ({ mailbox, question, marks, timing }) =>
   Effect.gen(function* () {
     const cwd = yield* checkpointWorkspace(`steering-completion-${timing.replaceAll(" ", "-")}`);
     const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
@@ -315,6 +326,7 @@ it.effect.each(
           mailbox || question
             ? { type: "queue_after_active" }
             : { type: "steer_active", targetRunId: first.runId },
+        ...marks,
         createdBy: mailbox || question ? "agent" : "user",
         creationSource: mailbox || question ? "server" : "web",
         ...(question
@@ -447,7 +459,9 @@ it.effect.each(
       assert.equal(started.length, 2);
       assert.equal(started[1]?.message.messageId, messageId);
       if (mailbox) assert.include(started[1]?.message.text ?? "", String(taskId));
-      else assert.equal(started[1]?.message.text, "fix the popover");
+      else if ("fromWorkflow" in marks) {
+        assert.isTrue(started[1]?.message.text.endsWith("\n\nfix the popover"));
+      } else assert.equal(started[1]?.message.text, "fix the popover");
       assert.deepEqual(started[1]?.message.attachments, [
         {
           type: "image",
@@ -472,6 +486,10 @@ it.effect.each(
         );
       }
       assert.equal(final.messages.filter((message) => message.id === messageId).length, 1);
+      assert.deepInclude(
+        final.messages.find((message) => message.id === messageId),
+        marks,
+      );
       assert.equal(
         final.messages.find((message) => message.id === messageId)?.runId,
         started[1]?.runId,
@@ -1535,6 +1553,7 @@ const declinedSteerTimings = [
   "stop-after-decline",
   "queued-model",
   "two-steers",
+  "automatic",
 ] as const;
 
 it.effect.each(declinedSteerTimings)(
@@ -1637,6 +1656,7 @@ it.effect.each(declinedSteerTimings)(
           text: "follow up",
           attachments: [],
           ...(timing === "queued-model" ? { modelSelection: steerSelection } : {}),
+          ...(timing === "automatic" ? automatic : {}),
           dispatchMode: { type: "steer_active", targetRunId: first.runId },
           createdBy: "user",
           creationSource: "web",
@@ -1660,6 +1680,12 @@ it.effect.each(declinedSteerTimings)(
         }
         assert.equal(queued?.status, "queued");
         assert.equal(queued?.userMessageId, messageId);
+        if (timing === "automatic") {
+          assert.deepInclude(
+            pending.messages.find((message) => message.id === messageId),
+            automatic,
+          );
+        }
         if (timing === "queued-model") {
           assert.deepEqual(queued?.modelSelection, steerSelection);
           assert.deepEqual(

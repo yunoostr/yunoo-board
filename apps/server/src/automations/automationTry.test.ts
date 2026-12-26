@@ -15,7 +15,7 @@ import {
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 
-import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
+import { readingOnly, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import {
   ISSUE_ACTIONS,
   itemAt,
@@ -320,6 +320,43 @@ describe("a try", () => {
       [...READS.pullRequests, ...WRITES.pullRequests].toSorted(),
     );
   });
+
+  it.effect("is given an access that sends no write, and every read", () =>
+    Effect.gen(function* () {
+      const { forge, wrote } = setUp();
+      const reading = readingOnly(forge);
+      const on = { project: "project-1", url: PULL_REQUEST };
+      const { issues, pullRequests } = reading;
+      const writes = {
+        "issues.comment": issues.comment(on, "Hello"),
+        "issues.setState": issues.setState(on, "Done"),
+        "issues.update": issues.update(on, { priority: "high" }),
+        "issues.create": issues.create({ project: "project-1", title: "New" }),
+        "pullRequests.comment": pullRequests.comment(on, "Hello"),
+        "pullRequests.label": pullRequests.label(on, ["ready"]),
+        "pullRequests.act": pullRequests.act(on, "merge"),
+      };
+      assert.deepStrictEqual(
+        Object.keys(writes).toSorted(),
+        [
+          ...WRITES.issues.map((name) => `issues.${name}`),
+          ...WRITES.pullRequests.map((name) => `pullRequests.${name}`),
+        ].toSorted(),
+      );
+      for (const write of Object.values(writes)) {
+        assert.include((yield* Effect.flip(write)).message, "writes nothing");
+      }
+      assert.deepStrictEqual(wrote, []);
+      const same = (kind: "issues" | "pullRequests") =>
+        Object.entries(reading[kind])
+          .filter(([name, method]) =>
+            Object.entries(forge[kind]).some(([other, own]) => other === name && own === method),
+          )
+          .map(([name]) => name);
+      assert.deepStrictEqual(same("issues").toSorted(), READS.issues.toSorted());
+      assert.deepStrictEqual(same("pullRequests").toSorted(), READS.pullRequests.toSorted());
+    }),
+  );
 
   it("knows every action as one that reads or one that writes", () => {
     assert.deepStrictEqual(

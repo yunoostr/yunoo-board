@@ -581,6 +581,7 @@ const make = Effect.gen(function* () {
             attachments: [],
             mode: "queue",
             ...outputSchema,
+            fromWorkflow: true,
             createdBy: "system",
             creationSource: "server",
           })

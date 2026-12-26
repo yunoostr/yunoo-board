@@ -579,6 +579,43 @@ export const unavailable = WorkflowForge.of({
   },
 });
 
+const heldBack = () =>
+  Effect.fail(new WorkflowForgeError({ reason: "A try writes nothing, so this was not sent." }));
+
+/**
+ * `forge` to read with: whatever writes is refused before a request is made. Each method is named,
+ * so one added later is refused here until it is said to only read.
+ */
+export const readingOnly = ({ issues, pullRequests }: WorkflowForge["Service"]) =>
+  WorkflowForge.of({
+    issues: {
+      list: issues.list,
+      sourcePage: issues.sourcePage,
+      listsByCreation: issues.listsByCreation,
+      stateNames: issues.stateNames,
+      labelNames: issues.labelNames,
+      servicesOf: issues.servicesOf,
+      allServices: issues.allServices,
+      read: issues.read,
+      owns: issues.owns,
+      comment: heldBack,
+      setState: heldBack,
+      update: heldBack,
+      create: heldBack,
+    },
+    pullRequests: {
+      list: pullRequests.list,
+      listPage: pullRequests.listPage,
+      sourcePage: pullRequests.sourcePage,
+      notListingByCreation: pullRequests.notListingByCreation,
+      read: pullRequests.read,
+      comments: pullRequests.comments,
+      comment: heldBack,
+      label: heldBack,
+      act: heldBack,
+    },
+  });
+
 export const layer = Layer.effect(
   WorkflowForge,
   Effect.gen(function* () {
