@@ -10091,6 +10091,11 @@
   "7de9b7fddf1d188a": "No automation matches.",
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
+  "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
+  "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
+  "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],
+  "7263b5b7e63a0ed4": "The rest will be read once one of them finishes, or once you stop one.",
+  "c46799492288f943": "The rest will be read once there is room.",
   "b72618e405ee806e": ["around ", ["time"]],
   "fd563acb52d107e0": ["tomorrow around ", ["time"]],
   "6156ceb670aa1f07": [
@@ -10113,6 +10118,7 @@
       }
     ]
   ],
+  "eb8b82134827531e": [["count"], " starts are waiting, which is the most it keeps."],
   "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
   "18d96754a7ddf1f6": [
     "Your automations with a bot started ",
