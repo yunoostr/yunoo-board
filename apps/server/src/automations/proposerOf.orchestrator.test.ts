@@ -34,7 +34,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as BotChildReports from "../bots/BotChildReports.ts";
 import * as BotMail from "../bots/BotMail.ts";
 import * as Bots from "../bots/Bots.ts";
-import { threadChain } from "../bots/threadChain.ts";
+import { threadChain, unattended } from "../bots/threadChain.ts";
 import * as ServerConfig from "../config.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
@@ -489,31 +489,63 @@ const mcpClient = McpSchema.McpServerClient.of({
   getClient: Effect.die("unused"),
 });
 const LINK = { sessionId: "laptop", label: "Laptop" };
-/** Answers the question of a thread with the tool, as the agent of `from`, or of a linked machine. */
-const answer = (threadId: ThreadId, requestId: RuntimeRequestId, from: ThreadId | "linked") =>
+/** Calls a tool as the agent of `from`, or of a linked machine that names no thread. */
+const use = (name: string, input: Record<string, unknown>, from: ThreadId | "linked") =>
   Effect.gen(function* () {
     yield* TestClock.adjust("1 minute");
     const server = yield* McpServer.McpServer;
-    const result = yield* server
-      .callTool({
-        name: "yunoo_pending_request",
-        arguments: { action: "respond", threadId, requestId, answers: { one: "This one" } },
-      })
-      .pipe(
-        Effect.provideService(McpInvocationContext.McpInvocationContext, {
-          environmentId: EnvironmentId.make("here"),
-          requestNamespace: from,
-          thread:
-            from === "linked"
-              ? undefined
-              : { threadId: from, providerSessionId: from, providerInstanceId: instanceId },
-          client: from === "linked" ? { ...LINK, access: "full-access", linked: true } : undefined,
-          capabilities: new Set(["orchestration"] as const),
-          issuedAt: 0,
-        }),
-        Effect.provideService(McpSchema.McpServerClient, mcpClient),
-      );
+    const result = yield* server.callTool({ name, arguments: input }).pipe(
+      Effect.provideService(McpInvocationContext.McpInvocationContext, {
+        environmentId: EnvironmentId.make("here"),
+        requestNamespace: from,
+        thread:
+          from === "linked"
+            ? undefined
+            : { threadId: from, providerSessionId: from, providerInstanceId: instanceId },
+        client: from === "linked" ? { ...LINK, access: "full-access", linked: true } : undefined,
+        capabilities: new Set(["orchestration"] as const),
+        issuedAt: 0,
+      }),
+      Effect.provideService(McpSchema.McpServerClient, mcpClient),
+    );
     assert.isFalse(result.isError, JSON.stringify(result.content));
+  });
+const answer = (threadId: ThreadId, requestId: RuntimeRequestId, from: ThreadId | "linked") =>
+  use(
+    "yunoo_pending_request",
+    { action: "respond", threadId, requestId, answers: { one: "This one" } },
+    from,
+  );
+/** Changes the message that waits in a thread, with the tool or, for a person, in the app. */
+const edit = (threadId: ThreadId, from: ThreadId | "linked" | "app") =>
+  Effect.gen(function* () {
+    const { id: runId } = (yield* runsOf(threadId)).find((run) => run.status === "queued")!;
+    sent += 1;
+    const text = `Edit ${sent}`;
+    if (from !== "app") {
+      return yield* use(
+        "yunoo_queue",
+        { action: "edit", threadId, queuedRunId: runId, text },
+        from,
+      );
+    }
+    yield* TestClock.adjust("1 minute");
+    yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+      type: "queued-run.edit",
+      commandId: CommandId.make(`edit:${sent}`),
+      threadId,
+      runId,
+      text,
+    });
+  });
+const lastMessage = (threadId: ThreadId) =>
+  Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
+    projections.getThreadRecords(threadId, ["messages"]),
+  ).pipe(Effect.map(({ messages }) => messages.at(-1)!));
+const chainOf = (threadId: ThreadId) =>
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    return yield* threadChain((yield* threads.getThreadShell(threadId))!);
   });
 const KINDS = [
   { kind: "a question its turn waits on", live: true },
@@ -535,16 +567,12 @@ it.effect.each(
 )("$kind, answered by $by: $may", ({ live, woken, linked, may: expected }) =>
   Effect.gen(function* () {
     const other = ThreadId.make("thread:other");
-    const chain = Effect.gen(function* () {
-      const threads = yield* ThreadManagementService.ThreadManagementService;
-      return yield* threadChain((yield* threads.getThreadShell(main))!);
-    });
     yield* open(main, undefined, linked ? { linkOrigin: LINK } : {});
     yield* say(main);
     yield* open(other);
     yield* say(other, woken ? SCHEDULED : {});
     const request = yield* ask(main, live);
-    const before = yield* chain;
+    const before = yield* chainOf(main);
     yield* answer(main, request.id, linked ? "linked" : other);
     // Whoever writes to that bot once it has answered changes nothing here.
     yield* endTurn(other);
@@ -567,7 +595,7 @@ it.effect.each(
     }
     assert.strictEqual(yield* may(main), expected);
     // The rights on apps do not follow an answer.
-    assert.deepStrictEqual(yield* chain, before);
+    assert.deepStrictEqual(yield* chainOf(main), before);
     yield* say(main);
     yield* endTurn(main);
     assert.strictEqual(yield* may(main), "allowed");
@@ -699,4 +727,133 @@ it.effect("a message of a woken bot stays refused when a person then writes to t
     yield* say(main);
     assert.strictEqual(yield* may(main), "allowed");
   }).pipe(Effect.provide(layerTest)),
+);
+
+const asking = ThreadId.make("thread:asking");
+const waking = ThreadId.make("thread:waking");
+it.effect.each<{
+  readonly by: string;
+  readonly from: ReadonlyArray<ThreadId | "linked" | "app">;
+  readonly may: string;
+}>([
+  { by: "a person", from: ["app"], may: "allowed" },
+  { by: "a bot a person set to work", from: [asking], may: "allowed" },
+  { by: "a bot a schedule woke", from: [waking], may: "denied" },
+  { by: "a linked machine that names no thread", from: ["linked"], may: "denied" },
+  { by: "a woken bot, then a person", from: [waking, "app"], may: "denied" },
+  { by: "a woken bot, then one a person set to work", from: [waking, asking], may: "denied" },
+])("a person's waiting message, changed by $by: $may", ({ from, may: expected }) =>
+  Effect.gen(function* () {
+    yield* open(asking);
+    yield* say(asking);
+    yield* open(waking);
+    yield* say(waking, SCHEDULED);
+    yield* open(main, undefined, from.includes("linked") ? { linkOrigin: LINK } : {});
+    yield* say(main);
+    yield* say(main);
+    const written = yield* lastMessage(main);
+    const before = yield* chainOf(main);
+    for (const who of from) yield* edit(main, who);
+    // Whoever writes to that bot once it has changed the message changes nothing here.
+    yield* endTurn(waking);
+    yield* say(waking);
+    assert.strictEqual(yield* may(waking), "allowed");
+    // Nobody has read it yet.
+    assert.strictEqual(yield* may(main), "allowed");
+    yield* endTurn(main);
+    assert.strictEqual(yield* may(main), expected);
+    // It stays the person's on screen, and the rights on apps do not follow a change.
+    const { createdBy, creationSource, createdAt, text } = yield* lastMessage(main);
+    assert.deepStrictEqual(
+      { createdBy, creationSource, createdAt },
+      { createdBy: "user", creationSource: "web", createdAt: written.createdAt },
+    );
+    assert.notStrictEqual(text, written.text);
+    assert.deepStrictEqual(yield* chainOf(main), before);
+    yield* say(main);
+    yield* endTurn(main);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each([
+  { by: "a person", from: "app" as const, may: "allowed" },
+  { by: "a bot a person set to work", from: asking, may: "denied" },
+  { by: "a bot a schedule woke", from: waking, may: "denied" },
+])(
+  "in a thread a schedule woke, a person's message changed by $by: $may",
+  ({ from, may: expected }) =>
+    Effect.gen(function* () {
+      yield* open(asking);
+      yield* say(asking);
+      yield* open(waking);
+      yield* say(waking, SCHEDULED);
+      yield* open(main);
+      yield* say(main, SCHEDULED);
+      yield* say(main);
+      assert.strictEqual(yield* may(main), "denied");
+      yield* edit(main, from);
+      yield* endTurn(main);
+      assert.strictEqual(yield* may(main), expected);
+    }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a message changed over and over keeps a short trace that forgets no one", () =>
+  Effect.gen(function* () {
+    yield* open(asking);
+    yield* say(asking);
+    yield* open(waking);
+    yield* say(waking, SCHEDULED);
+    yield* open(main);
+    yield* say(main);
+    yield* say(main);
+    for (let index = 0; index < 32; index += 1) yield* edit(main, asking);
+    assert.lengthOf((yield* lastMessage(main)).editedFrom ?? [], 32);
+    for (let index = 0; index < 3; index += 1) yield* edit(main, waking);
+    const { editedFrom } = yield* lastMessage(main);
+    assert.lengthOf(editedFrom ?? [], 33);
+    assert.isNull(editedFrom?.at(-1)?.threadId);
+    yield* endTurn(main);
+    assert.strictEqual(yield* may(main), "denied");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each(WAKES)(
+  "a delegated task's question, answered by the bot $who set to work: $may",
+  ({ woken, may: expected }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* open(main);
+      yield* say(main, woken ? SCHEDULED : {});
+      const run = yield* liveRun(main);
+      yield* TestClock.adjust("1 minute");
+      yield* orchestrator.dispatch({
+        type: "delegated_task.request",
+        createdBy: "agent",
+        creationSource: "mcp",
+        commandId: CommandId.make("delegate"),
+        parentThreadId: main,
+        parentRunId: run.id,
+        parentNodeId: run.rootNodeId!,
+        task: "Work",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        completionWake: "always",
+      });
+      const { subagents } = yield* orchestrator.getThreadProjection(main);
+      const delegated = subagents[0]!.childThreadId!;
+      const request = yield* ask(delegated);
+      yield* answer(delegated, request.id, main);
+      yield* endTurn(delegated);
+      assert.strictEqual(
+        (yield* lastMessage(delegated)).id,
+        MessageId.make(`async-answer:${request.id}`),
+      );
+      // It is no bot's own thread, so the rule is asked directly.
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const why = yield* unattended((yield* threads.getThreadShell(delegated))!);
+      assert.strictEqual(why === null ? "allowed" : "denied", expected);
+      assert.strictEqual(yield* may(main), expected);
+    }).pipe(Effect.provide(layerTest)),
 );

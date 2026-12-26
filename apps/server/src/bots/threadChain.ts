@@ -75,8 +75,9 @@ interface Moment {
 
 /**
  * What set a thread to work as of `until`, since a person's last message there, taken at `led`. A
- * message counts once a turn takes it. What it hands on dates from when it was first sent, a
- * delegated task from its end; any other report also from when it was taken, as it may change.
+ * message counts once a turn takes it, and no longer as a person's once an agent has changed it.
+ * What it hands on dates from when it was first sent, a change to it from that change, a delegated
+ * task from its end; any other report also from when it was taken, as it may change.
  */
 const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
   const sql = yield* SqlClient.SqlClient;
@@ -99,7 +100,8 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
           OR COALESCE(json_extract(message.payload_json, '$.notification.source.kind'), '')
             = 'monitor' AS automatic,
         COALESCE(json_extract(message.payload_json, '$.createdBy'), 'user') = 'user'
-          AND json_extract(message.payload_json, '$.creationSource') IN ('web', 'mobile') AS person
+          AND json_extract(message.payload_json, '$.creationSource') IN ('web', 'mobile')
+          AND json_type(message.payload_json, '$.editedFrom') IS NULL AS person
       FROM orchestration_v2_projection_messages AS message
       LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = message.run_id
       WHERE message.thread_id = ${id}
@@ -160,6 +162,8 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
       UNION SELECT 'thread', thread_id, sent FROM reported
       UNION SELECT 'thread', thread_id, at FROM reported
       UNION SELECT 'thread', thread_id, at FROM answered
+      UNION SELECT 'thread', json_extract(edit.value, '$.threadId'), json_extract(edit.value, '$.at')
+      FROM since, json_each(since.payload, '$.editedFrom') AS edit
     )
     SELECT led.at AS "led", COALESCE(source.kind, 'none') AS "kind",
       source.thread_id AS "threadId", source.at AS "at"
