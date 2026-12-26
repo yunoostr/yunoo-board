@@ -225,6 +225,12 @@ const failureOf = (runId: string) =>
     Effect.map(({ steps }) => steps.findLast((step) => step.status === "failed")?.failure),
   );
 
+const resultOf = (runId: string, name: string) =>
+  Effect.map(
+    Effect.flatMap(Workflows.Workflows, (workflows) => workflows.get(runId)),
+    ({ steps }) => steps.find((each) => each.name === name)?.result,
+  );
+
 it.effect("a refused comment is corrected for its run only, and the run goes on", () => {
   const tracker = tracked();
   tracker.refuses.text = "refusé";
@@ -249,6 +255,7 @@ it.effect("a refused comment is corrected for its run only, and the run goes on"
       yield* over(pause.runId);
       assert.deepStrictEqual(tracker.comments(), [{ url: opened.url, body: "Texte corrigé" }]);
       assert.strictEqual(tracker.issues.at(-1)?.state.name, "Todo");
+      assert.deepStrictEqual(yield* resultOf(pause.runId, "move"), { state: "Todo" });
 
       const history = yield* AutomationHistory.AutomationHistory;
       const [line] = (yield* history.page({ id })).entries;
@@ -312,6 +319,7 @@ it.effect("a step whose issue is gone is done on another one of its project", ()
       yield* fixes.fixStep({ ...pause, step: "ask", values: { item: closed.url } });
       yield* over(pause.runId);
       assert.deepStrictEqual(tracker.comments(), [{ url: closed.url, body: "Une question" }]);
+      assert.deepInclude(yield* resultOf(pause.runId, "ask"), { corrected: { item: closed.url } });
       const history = yield* AutomationHistory.AutomationHistory;
       const [line] = (yield* history.page({ id })).entries;
       assert.strictEqual(line?.kind === "run" ? line.did[0]?.item?.name : null, "VEL-7");

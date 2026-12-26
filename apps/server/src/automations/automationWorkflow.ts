@@ -893,6 +893,21 @@ export const withFix = <Step extends IssueStep | PullRequestStep>(
     : {}),
 });
 
+/** What a corrected step gives: with where it was made, as an approval may have told of another. */
+const asMadeOn = (
+  made: Schema.Json,
+  { item, issueTitle }: Pick<AutomationStepValues, "item" | "issueTitle">,
+): Schema.Json =>
+  typeof made !== "object" || made === null || Array.isArray(made)
+    ? made
+    : {
+        ...made,
+        corrected: {
+          ...(item === undefined ? {} : { item }),
+          ...(issueTitle === undefined ? {} : { issueTitle }),
+        },
+      };
+
 /** The text a step was going to write, for the owner to have when it could not. */
 const writtenBy = (each: AutomationStep, results: ReadonlyMap<string, Schema.Json>) => {
   switch (each.type) {
@@ -1174,9 +1189,12 @@ export const automationDefinition = (input: {
                   yield* noteIntent(now, results, runId, key);
                 }
                 const writing = { results, automationId: input.id, runId, key, inbox, approvals };
-                return yield* now.type === "issue"
+                const made = yield* now.type === "issue"
                   ? issueAction(now, writing)
                   : pullRequestAction(now, writing);
+                return key === each.id || now.action === "read"
+                  ? made
+                  : asMadeOn(made, valuesOf(now, results));
               }),
             ),
           );
