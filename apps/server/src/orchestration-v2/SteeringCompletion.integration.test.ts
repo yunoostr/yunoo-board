@@ -1265,9 +1265,9 @@ it.effect("force sends multiple queued messages and can force send a requeued me
   }),
 );
 
-it.effect(
-  "a woken bot's message counts from when it was first sent, promoted or queued again",
-  () =>
+it.effect.each(["message", "change to a waiting message", "answer to a question"] as const)(
+  "a woken bot's %s counts from when it was first sent, promoted or queued again",
+  (what) =>
     Effect.gen(function* () {
       const { started, layer, startFirstTurn } = yield* nextTurnSelectionHarness("first-sent");
       yield* Effect.gen(function* () {
@@ -1306,19 +1306,75 @@ it.effect(
             creationSource: "web",
             ...more,
           });
+        const requestId = RuntimeRequestId.make("request:asked");
+        // Sent again as the server sends it: without a word of who changed or gave it.
         const hand = (commandId: string) =>
           orchestrator.dispatch({
             type: "message.dispatch",
             commandId: CommandId.make(commandId),
             threadId,
-            messageId: MessageId.make("handed"),
+            messageId: MessageId.make(
+              what === "answer to a question" ? `async-answer:${requestId}` : "handed",
+            ),
             text: "Change it",
             attachments: [],
             dispatchMode: { type: "queue_after_active" },
-            senderThreadId: woken,
-            createdBy: "agent",
-            creationSource: "mcp",
+            ...(what === "message"
+              ? { senderThreadId: woken, createdBy: "agent", creationSource: "mcp" }
+              : {
+                  createdBy: "user",
+                  creationSource: what === "answer to a question" ? "server" : "web",
+                }),
           });
+        const ask = Effect.gen(function* () {
+          const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+          const now = yield* DateTime.now;
+          const common = { threadId, runId: run.id, nodeId: run.rootNodeId!, occurredAt: now };
+          yield* (yield* EventSink.EventSinkV2).write({
+            events: [
+              {
+                ...common,
+                id: EventId.make("asked"),
+                type: "runtime-request.updated",
+                payload: {
+                  id: requestId,
+                  nodeId: run.rootNodeId!,
+                  providerTurnId: null,
+                  nativeRequestRef: null,
+                  kind: "user_input",
+                  status: "pending",
+                  responseCapability: { type: "message" },
+                  createdAt: now,
+                  resolvedAt: null,
+                },
+              },
+              {
+                ...common,
+                id: EventId.make("asked-card"),
+                type: "turn-item.updated",
+                payload: {
+                  id: TurnItemId.make("item:asked"),
+                  threadId,
+                  runId: run.id,
+                  nodeId: run.rootNodeId!,
+                  providerThreadId: null,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: 1,
+                  status: "pending",
+                  title: null,
+                  startedAt: now,
+                  completedAt: null,
+                  updatedAt: now,
+                  requestId,
+                  type: "user_input_request",
+                  questions: [{ id: "one", header: "One", question: "Which one?", options: [] }],
+                },
+              },
+            ],
+          });
+        });
         const promote = (commandId: string) =>
           Effect.gen(function* () {
             const { runs } = yield* orchestrator.getThreadProjection(threadId);
@@ -1344,7 +1400,31 @@ it.effect(
 
         yield* say(woken, "scheduled", { scheduledTaskId: ScheduledTaskId.make("task") });
         yield* TestClock.adjust("1 minute");
-        yield* hand("hand");
+        if (what === "answer to a question") {
+          yield* ask;
+          yield* orchestrator.dispatch({
+            type: "runtime-request.respond",
+            commandId: CommandId.make("answer"),
+            threadId,
+            requestId,
+            answers: { one: "This one" },
+            answeredFromThreadId: woken,
+          });
+        } else {
+          yield* hand("hand");
+        }
+        if (what === "change to a waiting message") {
+          const { runs } = yield* orchestrator.getThreadProjection(threadId);
+          yield* TestClock.adjust("1 minute");
+          yield* orchestrator.dispatch({
+            type: "queued-run.edit",
+            commandId: CommandId.make("edit"),
+            threadId,
+            runId: runs.find((run) => run.status === "queued")!.id,
+            text: "Changed",
+            editedFromThreadId: woken,
+          });
+        }
         yield* TestClock.adjust("1 minute");
         // The owner writes to the woken bot, which takes it: from now on they lead there.
         const run = (yield* orchestrator.getThreadProjection(woken)).runs[0]!;
@@ -1361,10 +1441,12 @@ it.effect(
           ],
         });
         yield* say(woken, "owner");
-        assert.isNull(yield* why);
-
-        yield* TestClock.adjust("1 minute");
-        yield* promote("promote");
+        // An answer joins the turn that asked at once.
+        if (what !== "answer to a question") {
+          assert.isNull(yield* why);
+          yield* TestClock.adjust("1 minute");
+          yield* promote("promote");
+        }
         assert.equal(yield* why, "automatic");
         yield* TestClock.adjust("1 minute");
         yield* hand("hand-again");

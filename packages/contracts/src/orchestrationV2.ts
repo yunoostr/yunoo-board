@@ -1693,6 +1693,13 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   createdAt: Schema.DateTimeUtc,
   /** When it was first sent, once a promotion or a requeue has moved `createdAt`. */
   firstSentAt: Schema.optional(Schema.DateTimeUtc),
+  /**
+   * Agents changed it while it waited in line: each one's thread, null when it is not known, and
+   * when. A person's change neither adds to it nor clears it.
+   */
+  editedFrom: Schema.optional(
+    Schema.Array(Schema.Struct({ threadId: Schema.NullOr(ThreadId), at: Schema.DateTimeUtc })),
+  ),
   updatedAt: Schema.DateTimeUtc,
   delegatedCompletion: Schema.optional(
     Schema.Struct({
@@ -3188,6 +3195,11 @@ export const OrchestrationV2ConversationMessageJson = OrchestrationV2Conversatio
     ...fields,
     createdAt: Schema.DateTimeUtcFromString,
     firstSentAt: Schema.optional(Schema.DateTimeUtcFromString),
+    editedFrom: Schema.optional(
+      Schema.Array(
+        Schema.Struct({ threadId: Schema.NullOr(ThreadId), at: Schema.DateTimeUtcFromString }),
+      ),
+    ),
     updatedAt: Schema.DateTimeUtcFromString,
   }),
 );
@@ -4173,6 +4185,8 @@ export const OrchestrationV2Command = Schema.Union([
     text: Schema.String,
     // Replaces all attachments; absent preserves them for older clients editing text.
     attachments: Schema.optional(Schema.Array(ChatAttachment)),
+    /** Set by the server for an agent's edit: its thread, null when it has none here. */
+    editedFromThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   }),
   Schema.Struct({
     type: Schema.Literal("runtime-request.respond"),

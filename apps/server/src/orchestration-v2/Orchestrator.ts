@@ -1431,6 +1431,22 @@ function runForSourcePoint(
   }
 }
 
+const MAX_KNOWN_EDITS = 32;
+
+/**
+ * The agents that changed a waiting message, with one more when `threadId` is given. Past the
+ * limit the next is kept as not known, which stands for every later one.
+ */
+function withEditor(
+  before: OrchestrationV2ConversationMessage["editedFrom"],
+  threadId: ThreadId | null | undefined,
+  at: DateTime.Utc,
+): OrchestrationV2ConversationMessage["editedFrom"] {
+  if (threadId === undefined || before?.some((edit) => edit.threadId === null)) return before;
+  const known = before ?? [];
+  return [...known, { threadId: known.length < MAX_KNOWN_EDITS ? threadId : null, at }];
+}
+
 const DELEGATED_CHILD_RUN_WINDOW = 20;
 
 type DelegatedChildControls = ProjectionRecords<
@@ -13713,6 +13729,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const editedAttachments =
       command.attachments === undefined ? {} : { attachments: command.attachments };
     const { followsThreadSelection: _followsThreadSelection, ...pinnedMessage } = queuedMessage;
+    const editedFrom = withEditor(queuedMessage.editedFrom, command.editedFromThreadId, now);
     yield* emitEvent({
       type: "message.updated",
       threadId: command.threadId,
@@ -13725,6 +13742,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         text: command.text,
         ...editedAttachments,
         ...(command.context ? { context: command.context } : {}),
+        ...(editedFrom === undefined ? {} : { editedFrom }),
         updatedAt: now,
       },
     });

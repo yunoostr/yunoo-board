@@ -3556,7 +3556,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 streaming = excluded.streaming,
                 created_at = excluded.created_at,
                 updated_at = excluded.updated_at,
-                payload_json = excluded.payload_json,
+                -- A message promoted, queued again or sent back by a provider comes without who
+                -- changed it.
+                payload_json = CASE
+                  WHEN excluded.role = 'user'
+                    AND json_type(excluded.payload_json, '$.editedFrom') IS NULL
+                    AND json_type(
+                      orchestration_v2_projection_messages.payload_json, '$.editedFrom'
+                    ) = 'array'
+                  THEN json_set(excluded.payload_json, '$.editedFrom', json_extract(
+                    orchestration_v2_projection_messages.payload_json, '$.editedFrom'
+                  ))
+                  ELSE excluded.payload_json
+                END,
                 search_text = excluded.search_text
             `;
               break;

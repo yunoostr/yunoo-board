@@ -965,6 +965,17 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
           assert.isTrue(DateTime.isGreaterThan(requeued.createdAt, firstSentAt));
           assert.deepEqual(requeued.firstSentAt, firstSentAt);
           yield* TestClock.adjust("1 second");
+          const editor = ThreadId.make("thread:editor");
+          yield* orchestrator.dispatch({
+            type: "queued-run.edit",
+            commandId: CommandId.make("edit"),
+            threadId,
+            runId: behind[0]!.id,
+            text: requeued.text,
+            editedFromThreadId: editor,
+          });
+          const editedFrom = [{ threadId: editor, at: yield* DateTime.now }];
+          assert.deepEqual((yield* steer).editedFrom, editedFrom);
           // Promoted into that run, Claude drops it again; it is queued again, then reaches Claude.
           const before = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
             (run) => run.userMessageId === MessageId.make("before"),
@@ -978,7 +989,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
           });
           yield* worker.drain();
           assert.equal(offers[3]?.priority, "next");
-          assert.deepEqual((yield* steer).firstSentAt, firstSentAt);
+          assert.deepInclude(yield* steer, { firstSentAt, editedFrom });
           yield* TestClock.adjust("1 second");
           const beforeEnded = yield* settled(before.id, "completed");
           const steerStarting = yield* watch(
@@ -997,7 +1008,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
           assert.equal(offers.length, 5);
           assert.equal(offers[4]?.priority, undefined);
           assert.include(offeredText(offers[4]), "Message steer");
-          assert.deepEqual((yield* steer).firstSentAt, firstSentAt);
+          assert.deepInclude(yield* steer, { firstSentAt, editedFrom });
           return;
         }
 
