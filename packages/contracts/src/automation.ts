@@ -1429,6 +1429,8 @@ export const AutomationRunDid = Schema.Struct({
   to: Schema.optionalKey(Schema.String),
   /** The id of the bot that did them, when it is one. */
   bot: Schema.optionalKey(Schema.String),
+  /** A person said they were done already, where the service could not tell: Yunoo did nothing. */
+  isSaidDone: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AutomationRunDid = typeof AutomationRunDid.Type;
 

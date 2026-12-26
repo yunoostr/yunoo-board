@@ -1360,7 +1360,7 @@ describe("new issues and pull requests", () => {
             },
           });
         }
-        yield* inbox.claim("run-1", "file", made.url);
+        yield* inbox.claim("run-1", "file", made.url, null);
         // The second's run is still open, and its step tried once to write.
         yield* sql`
           INSERT INTO workflow_runs (
@@ -1773,6 +1773,100 @@ describe("an issue that changes", () => {
         assert.lengthOf(started, 1);
       }).pipe(Effect.provide(layer));
     }),
+  );
+
+  it.effect.each([
+    { answer: "still unknown", retried: false },
+    { answer: "looked for by a next try", retried: true },
+  ])("a person's change starts it within the hour of a lost one, $answer", ({ retried }) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const issue = issueOf({
+          key: "1",
+          createdAt: "2026-12-22T00:00:00.000Z",
+          state: "Backlog",
+        });
+        tracker.issues.push(issue);
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        const value = AutomationInbox.changeValue("state", issue.state, true, "linear");
+        const triage = AutomationInbox.changeValue(
+          "state",
+          { name: "Triage", category: "open" },
+          true,
+          "linear",
+        );
+        assert.notStrictEqual(value, triage);
+        // Sent, and no answer came: it never reached the tracker, as the next looks show.
+        yield* at("2026-12-23T09:01:30.000Z");
+        yield* inbox.noteChange(issue.url, "state", triage);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 4);
+        assert.lengthOf(started, 0);
+        tracker.issues[0] = moved("1", "2026-12-22T00:00:00.000Z", "2026-12-23T09:20:10.000Z");
+        yield* at("2026-12-23T09:20:20.000Z");
+        // The step finds the state it wanted, and takes nothing of who put it there.
+        if (retried) yield* inbox.foundChange(issue.url, "state", [triage]);
+        yield* sweepFor("2026-12-23T09:21:00.000Z", 2);
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect.each([
+    { others: "nothing else is read", isAlone: true },
+    { others: "the project's other service is read", isAlone: false },
+  ])(
+    "a lost change that shows in the next look, however late, starts nothing: $others",
+    ({ isAlone }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const inbox = yield* AutomationInbox.AutomationInbox;
+          yield* at("2026-12-23T09:00:00.000Z");
+          const issue = issueOf({
+            key: "1",
+            createdAt: "2026-12-22T00:00:00.000Z",
+            state: "Backlog",
+          });
+          tracker.issues.push(issue);
+          if (!isAlone) {
+            tracker.issues.push(
+              issueOf({
+                key: "2",
+                createdAt: "2026-12-22T00:00:00.000Z",
+                state: "Backlog",
+                tracker: "github",
+              }),
+            );
+          }
+          yield* automationWith(changedTo("Triage"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          const triage = AutomationInbox.changeValue(
+            "state",
+            { name: "Triage", category: "open" },
+            true,
+            "linear",
+          );
+          yield* at("2026-12-23T09:01:30.000Z");
+          yield* inbox.noteChange(issue.url, "state", triage);
+          // The tracker is cut off for a while, and someone comments before it is read again.
+          if (isAlone) {
+            tracker.failing.reads = "Down.";
+            tracker.failing.trouble = "unavailable";
+          } else tracker.muted.add("linear");
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 4);
+          tracker.failing.reads = null;
+          tracker.muted.clear();
+          tracker.issues[0] = moved("1", "2026-12-22T00:00:00.000Z", "2026-12-23T09:20:10.000Z");
+          yield* sweepFor("2026-12-23T09:21:00.000Z", 8);
+          assert.lengthOf(started, 0);
+        }).pipe(Effect.provide(layer));
+      }),
   );
 
   it.effect("says a state gone from the tracker, and refuses to publish one it never had", () =>
@@ -2445,7 +2539,7 @@ describe("an issue that changes", () => {
             afterAt: null,
           },
         });
-        yield* inbox.claim("run-0", "file", made.url);
+        yield* inbox.claim("run-0", "file", made.url, null);
         yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
         tracker.issues[0] = {
           ...made,

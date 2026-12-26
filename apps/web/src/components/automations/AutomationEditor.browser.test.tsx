@@ -1287,6 +1287,19 @@ it("opens the comment a step posted, when its tracker says where it is", async (
     .toHaveAttribute("href", url);
 });
 
+it("says of a step a person took as done that its comment was there already", async () => {
+  freshServer();
+  published(toldAndSaid());
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  const taken = { ...ran.steps[0]!, name: "say", result: { commented: true, isSaidDone: true } };
+  server.runDetail = { ...ran, steps: [ran.steps[0]!, taken] };
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("Comment on VEL-52 marked as already posted"))
+    .toBeVisible();
+  await expect.element(screen.getByText("Commented on VEL-52")).not.toBeInTheDocument();
+});
+
 it("says of a step that had nothing to write that it wrote nothing", async () => {
   freshServer();
   published(toldAndSaid());

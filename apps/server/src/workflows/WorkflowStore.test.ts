@@ -272,6 +272,20 @@ it.effect("counts what waits on a person, and finds the run's latest agent threa
       const parallel = (yield* store.progress(["r2"])).get("r2");
       assert.strictEqual(parallel?.step?.name, "review");
       assert.strictEqual(parallel?.done, 2);
+
+      // What is known of the step that failed last, whichever step the run is on.
+      const lost = { code: "unavailable", service: "linear", unsure: true, writes: "Thanks" };
+      yield* store.stepStarted("r2", "older", "step");
+      yield* store.stepEnded("r2", "older", "failed", "No.", { code: "failed" });
+      yield* TestClock.adjust(1000);
+      yield* store.stepStarted("r2", "comment", "step");
+      yield* store.stepEnded("r2", "comment", "failed", "No answer.", lost);
+      yield* store.stepStarted("r2", "after", "step");
+      const { writes: _, ...known } = lost;
+      assert.deepStrictEqual((yield* store.progress(["r2"])).get("r2")?.failure, known);
+      yield* store.stepStarted("r2", "comment", "step");
+      yield* store.stepStarted("r2", "older", "step");
+      assert.notProperty((yield* store.progress(["r2"])).get("r2"), "failure");
     }),
   ),
 );

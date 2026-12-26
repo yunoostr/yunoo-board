@@ -446,6 +446,47 @@ describe("GitHubIssueTracker", () => {
     }),
   );
 
+  it.effect.each([
+    { status: 422, refusal: "Validation Failed; body is too long" },
+    { status: 403, refusal: "Validation Failed; body is too long" },
+    // Not one of the answers GitHub documents for a comment.
+    { status: 400 },
+    { status: 502 },
+    { status: 429 },
+    { status: 403, message: "You have exceeded a secondary rate limit." },
+    { status: 422, unreadable: true },
+  ])("says a comment was refused only as GitHub documents it: $status $message", (given) =>
+    Effect.gen(function* () {
+      const http = HttpClient.make((request) =>
+        Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            request.url === "https://api.github.com/graphql"
+              ? Response.json({
+                  data: {
+                    repository: { issue: { id: "I_42", state: "OPEN", stateReason: null } },
+                  },
+                })
+              : given.unreadable === true
+                ? new Response("<html>", { status: given.status })
+                : Response.json(
+                    {
+                      message: given.message ?? "Validation Failed",
+                      errors: [{ message: "body is too long" }],
+                    },
+                    { status: given.status },
+                  ),
+          ),
+        ),
+      );
+      const api = yield* GitHubIssueTracker.make.pipe(Effect.provide(transport(http)));
+      const error = yield* api
+        .comment({ cwd: "/w", host: "github.com", scope: "acme/web", key: "42", body: "Hello" })
+        .pipe(Effect.flip);
+      expect(error.refusal).toBe(given.refusal);
+    }),
+  );
+
   it.effect("moves an issue between the repository's issue statuses", () =>
     Effect.gen(function* () {
       const status = (id: string, name: string, key: string, stateReason: string | null) => ({

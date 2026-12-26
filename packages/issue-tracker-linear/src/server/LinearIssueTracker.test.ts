@@ -522,6 +522,58 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
+  const failure = (type: string, said?: string) => ({
+    message: "Argument Validation Error",
+    path: ["commentCreate"],
+    extensions: { type, ...(said === undefined ? {} : { userPresentableMessage: said }) },
+  });
+  it.effect.each([
+    {
+      name: "an input it turned down",
+      status: 400,
+      answer: { errors: [failure("invalid input", "The comment is too long.")] },
+      refusal: "The comment is too long.",
+    },
+    {
+      name: "one it turned down without words for people",
+      status: 200,
+      answer: { data: null, errors: [failure("invalid input")] },
+      refusal: "Argument Validation Error",
+    },
+    { name: "an error of its own", status: 200, answer: { errors: [failure("internal error")] } },
+    { name: "an error it does not name", status: 400, answer: { errors: [{ message: "No." }] } },
+    {
+      name: "a refusal beside another error",
+      status: 200,
+      answer: { errors: [failure("invalid input"), failure("internal error")] },
+    },
+    {
+      name: "a refusal beside something written",
+      status: 200,
+      answer: { data: { commentCreate: { success: true } }, errors: [failure("invalid input")] },
+    },
+    { name: "a server error", status: 503, answer: { errors: [failure("invalid input")] } },
+    { name: "an answer nobody can read", status: 400, answer: "<html>" },
+    {
+      name: "a change not applied",
+      status: 200,
+      answer: { data: { commentCreate: { success: false } } },
+    },
+  ])("says a write was refused only when nothing of it was made: $name", (given) =>
+    Effect.gen(function* () {
+      const { tracker } = fakeLinear({
+        YunooIssue: () => ({ issue: bareDetail("ENG-1") }),
+        YunooCommentCreate: () => Response.json(given.answer, { status: given.status }),
+      });
+      const error = yield* (yield* tracker)
+        .comment({ ...target, key: "ENG-1", body: "Hello" })
+        .pipe(Effect.flip);
+      expect(error.operation).toBe("createComment");
+      expect(error.reason).toBe("failed");
+      expect(error.refusal).toBe(given.refusal);
+    }),
+  );
+
   it.effect("closes through the team's completed state, without a key or outside the team", () =>
     Effect.gen(function* () {
       const updates: Array<Record<string, unknown>> = [];

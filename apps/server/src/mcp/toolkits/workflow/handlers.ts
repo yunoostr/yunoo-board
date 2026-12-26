@@ -14,7 +14,7 @@ const required = <A>(value: A | undefined, name: string) =>
   value === undefined
     ? Effect.fail(invalid(`This action needs \`${name}\`.`))
     : Effect.succeed(value);
-const refused = (error: Workflows.WorkflowError) => invalid(error.message);
+const refused = (error: { readonly message: string }) => invalid(error.message);
 const ownerOnly = invalid(
   "An automation's runs are started, answered, resumed and stopped by its owner, in the app.",
 );

@@ -29,6 +29,7 @@ import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 import { AUTOMATION_PREFIX, triggerIn, watchedOf } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
+import type { DoubtAnswer } from "../workflows/workflow.ts";
 
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
 export type InboxEntry =
@@ -137,10 +138,10 @@ export interface Sending {
   /** The account that writes, as the service names it; null when it does not say. */
   readonly writer: string | null;
   /**
-   * `asked` while the owner is to look whether it went through, `allowed` once they resumed the
-   * run after that: the step may then write again.
+   * `asked` while the owner is to look whether it went through. Then their last answer: `allowed`
+   * once they resumed the run, and the step may write again, or `done` once they said it is there.
    */
-  readonly look: "asked" | "allowed" | null;
+  readonly look: "asked" | DoubtAnswer | null;
 }
 
 /** Kept in a row of its own beside the intent's, under a name no step has. */
@@ -149,7 +150,7 @@ const SENDING = "sending";
 const SendingNote = Schema.fromJsonString(
   Schema.Struct({
     writer: Schema.NullOr(Schema.String),
-    look: Schema.NullOr(Schema.Literals(["asked", "allowed"])),
+    look: Schema.NullOr(Schema.Literals(["asked", "allowed", "done"])),
   }),
 );
 const encodeSending = Schema.encodeSync(SendingNote);
@@ -211,6 +212,12 @@ const PENDING_HIDES_AT_MOST_MS = 60 * 60_000;
 /** The newest items a list holds; older ones stay stored. */
 const LISTED = 200;
 
+/** A change an automation made, or tried to: with no answer, someone else may have made it. */
+export interface ChangeTrace {
+  readonly at: string;
+  readonly isAnswered: boolean;
+}
+
 /**
  * What automation runs tell the owner or wait on them for. Apart from the threads' inbox, whose
  * items each belong to a thread and whose wire format apps already installed cannot extend.
@@ -241,8 +248,11 @@ export class AutomationInbox extends Context.Service<
       readonly failure: WorkflowStepFailure;
       readonly about?: AutomationTryItem;
     }) => Effect.Effect<void, AutomationStorageError>;
-    /** Puts away what `runFailed` told of a run: it goes on. */
-    readonly runGoesOn: (runId: string) => Effect.Effect<void, AutomationStorageError>;
+    /** Puts away what `runFailed` told of a run: it goes on, on what its owner answered, if asked. */
+    readonly runGoesOn: (
+      runId: string,
+      options: { readonly answer: DoubtAnswer | null },
+    ) => Effect.Effect<void, AutomationStorageError>;
     /** Closes what a run that ended still had open, and forgets when it was to wake. */
     readonly closeRun: (runId: string) => Effect.Effect<void, AutomationStorageError>;
     readonly item: (
@@ -292,7 +302,7 @@ export class AutomationInbox extends Context.Service<
       field: IssueField,
       value: string,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** The write went through, and its trace holds; or it failed, and the trace goes. */
+    /** The write went through, and its trace holds; or it was refused, and the trace goes. */
     readonly settleChange: (
       url: string,
       field: IssueField,
@@ -300,12 +310,21 @@ export class AutomationInbox extends Context.Service<
       made: boolean,
     ) => Effect.Effect<void, AutomationStorageError>;
     /**
-     * The changes an automation made to these issues, by `changeKey`, with when. Kept a day, then
-     * until every automation that watched by then has read its sources since, a month at most.
+     * The values of a write whose answer was lost are there. Nothing says who put them there, so
+     * the trace keeps the time of that write, for as long as a made one.
+     */
+    readonly foundChange: (
+      url: string,
+      field: IssueField,
+      values: ReadonlyArray<string>,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /**
+     * The changes an automation made to these issues, by `changeKey`. Kept a day, then until every
+     * automation that watched by then has read its sources since, a month at most.
      */
     readonly changesAmong: (
       urls: ReadonlyArray<string>,
-    ) => Effect.Effect<ReadonlyMap<string, string>, AutomationStorageError>;
+    ) => Effect.Effect<ReadonlyMap<string, ChangeTrace>, AutomationStorageError>;
     /** A read begun at `readAt` saw the issue without that value: the next change is a person's. */
     readonly dropChange: (
       url: string,
@@ -413,11 +432,15 @@ export class AutomationInbox extends Context.Service<
       step: string,
       sending: Sending,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** Takes `item` for the step, unless a step has it already: false then. */
+    /**
+     * Takes `item` for the step, unless a step has it already: false then. `server` is whose
+     * numbers `item` is one of; null when it is an address, the same everywhere.
+     */
     readonly claim: (
       runId: string,
       step: string,
       item: string,
+      server: string | null,
     ) => Effect.Effect<boolean, AutomationStorageError>;
     /** Which of these issues of `project`, newest first, a run created or is creating now. */
     readonly createdAmong: (
@@ -685,6 +708,8 @@ const CHANGE_HELD_MS = 24 * 60 * 60_000;
 /** The longest an automation's change waits for a source that is down or a queue that is full. */
 const CHANGE_HELD_AT_MOST_MS = 30 * CHANGE_HELD_MS;
 const UNSETTLED_HELD_MS = 60 * 60_000;
+/** What `confirmed` says of a change: only the first of them ends after an hour. */
+const CHANGE = { sent: 0, made: 1, found: 2 } as const;
 /** A write noted this long before a read, and still unsettled, is not under way. */
 const WRITE_AT_MOST_MS = 2 * 60_000;
 
@@ -925,13 +950,16 @@ const make = Effect.gen(function* () {
       },
       Effect.mapError(failed("write")),
     ),
-    runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(function* (runId) {
+    runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(function* (runId, { answer }) {
       yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
-      // A run whose owner is to look is only resumed by a person: they looked.
-      yield* sql`
-        UPDATE automation_intents SET body = json_set(body, '$.look', 'allowed')
-        WHERE run_id = ${runId} AND kind = ${SENDING} AND json_extract(body, '$.look') = 'asked'
-      `.pipe(Effect.mapError(failed("write")));
+      if (answer !== null) {
+        // The last answer counts: a server that stopped at the one before may not have used it.
+        yield* sql`
+          UPDATE automation_intents SET body = json_set(body, '$.look', ${answer})
+          WHERE run_id = ${runId} AND kind = ${SENDING}
+            AND json_extract(body, '$.look') IS NOT NULL
+        `.pipe(Effect.mapError(failed("write")));
+      }
       yield* tell;
     }),
     closeRun: Effect.fn("AutomationInbox.closeRun")(function* (runId) {
@@ -1073,8 +1101,21 @@ const make = Effect.gen(function* () {
         if (values.length === 0) return;
         const these = sql`url = ${url} AND field = ${field} AND value IN ${sql.in(values)}`;
         yield* made
-          ? sql`UPDATE automation_changes SET confirmed = 1, noted_at = ${yield* nowIso} WHERE ${these}`
-          : sql`DELETE FROM automation_changes WHERE ${these} AND confirmed = 0`;
+          ? sql`UPDATE automation_changes SET confirmed = ${CHANGE.made}, noted_at = ${yield* nowIso} WHERE ${these}`
+          : sql`DELETE FROM automation_changes WHERE ${these} AND confirmed = ${CHANGE.sent}`;
+      },
+      Effect.mapError(failed("write")),
+    ),
+    foundChange: Effect.fn("AutomationInbox.foundChange")(
+      function* (url, field, values) {
+        const at = yield* nowIso;
+        for (const value of values) {
+          yield* sql`
+          INSERT INTO automation_changes (url, field, value, noted_at, confirmed)
+          VALUES (${url}, ${field}, ${value}, ${at}, ${CHANGE.found})
+          ON CONFLICT DO UPDATE SET confirmed = excluded.confirmed WHERE confirmed = ${CHANGE.sent}
+        `;
+        }
       },
       Effect.mapError(failed("write")),
     ),
@@ -1086,7 +1127,7 @@ const make = Effect.gen(function* () {
         yield* sql`
           DELETE FROM automation_changes
           WHERE noted_at < ${ago(CHANGE_HELD_AT_MOST_MS)}
-            OR (confirmed = 0 AND noted_at < ${ago(UNSETTLED_HELD_MS)})
+            OR (confirmed = ${CHANGE.sent} AND noted_at < ${ago(UNSETTLED_HELD_MS)})
             OR (
               noted_at < ${ago(CHANGE_HELD_MS)} AND NOT EXISTS (
                 SELECT 1 FROM automation_watches w
@@ -1098,17 +1139,23 @@ const make = Effect.gen(function* () {
               )
             )
         `;
-        if (urls.length === 0) return new Map<string, string>();
+        if (urls.length === 0) return new Map<string, ChangeTrace>();
         const rows = yield* sql<{
           readonly url: string;
           readonly field: string;
           readonly value: string;
           readonly at: string;
+          readonly confirmed: number;
         }>`
-          SELECT url, field, value, noted_at AS "at"
+          SELECT url, field, value, noted_at AS "at", confirmed
           FROM automation_changes WHERE url IN ${sql.in(urls)}
         `;
-        return new Map(rows.map((row) => [changeKey(row.url, row.field, row.value), row.at]));
+        return new Map(
+          rows.map((row) => [
+            changeKey(row.url, row.field, row.value),
+            { at: row.at, isAnswered: Number(row.confirmed) === CHANGE.made },
+          ]),
+        );
       },
       Effect.mapError(failed("read")),
     ),
@@ -1389,11 +1436,15 @@ const make = Effect.gen(function* () {
       return sending;
     }),
     setSending,
-    claim: Effect.fn("AutomationInbox.claim")(function* (runId, step, item) {
+    claim: Effect.fn("AutomationInbox.claim")(function* (runId, step, item, server) {
+      const claimed = server === null ? item : `${server} ${item}`;
+      // An earlier version noted the number alone.
       const rows = yield* sql`
-        UPDATE automation_intents SET claimed = ${item}
+        UPDATE automation_intents SET claimed = ${claimed}
         WHERE run_id = ${runId} AND step = ${step} AND claimed IS NULL
-          AND NOT EXISTS (SELECT 1 FROM automation_intents WHERE claimed = ${item})
+          AND NOT EXISTS (
+            SELECT 1 FROM automation_intents WHERE claimed IN ${sql.in([claimed, item])}
+          )
         RETURNING 1
       `.pipe(Effect.mapError(failed("write")));
       return rows.length > 0;

@@ -15,6 +15,7 @@ import {
   isOwnWorkflowAnswer,
   workflowAgentSummary,
   workflowAnswer,
+  workflowBeatProblem,
   workflowChip,
   workflowWithdrawal,
   type WorkflowBeat,
@@ -231,6 +232,7 @@ export function BeatCard(props: {
   const opener = props.onOpenThread;
   const child = beat.childRun;
   const summary = workflowAgentSummary(beat);
+  const problem = beat.status === "failed" ? workflowBeatProblem(beat, m) : null;
   const answer = beat.kind === "ask" ? workflowAnswer(beat.result) : null;
   const withdrawal = beat.kind === "ask" ? workflowWithdrawal(beat.result) : null;
   const running = beat.status === "running";
@@ -281,9 +283,9 @@ export function BeatCard(props: {
           {plain(summary.said)}
         </Text>
       )}
-      {beat.status === "failed" && beat.detail !== null ? (
+      {problem !== null ? (
         <Text fontSize={14} color={theme.danger}>
-          {beat.detail}
+          {problem}
         </Text>
       ) : null}
       {answer === null ? <Facts facts={summary.facts} /> : null}
