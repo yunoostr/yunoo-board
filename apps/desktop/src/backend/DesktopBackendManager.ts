@@ -36,6 +36,7 @@ import { waitForHttpReady as waitForHttpReadyShared } from "@yunoo/shared/httpRe
 import { manageTailscaleServe } from "@yunoo/tailscale";
 
 import * as DesktopObservability from "../app/DesktopObservability.ts";
+import type { OutputText } from "../app/DesktopSecretMask.ts";
 import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
 import * as DesktopBrowserHost from "../preview/DesktopBrowserHost.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
@@ -60,6 +61,8 @@ const BACKEND_READINESS_PATH = "/.well-known/yunoo/environment";
 // Three restarts without readiness is about 2 s of backoff: past a blip, early enough to help.
 const STARTUP_FAILURE_RESTART_ATTEMPTS = 3;
 const STARTUP_FAILURE_OUTPUT_CHARS = 4_000;
+/** Kept before them: the first line left of a longer output can start inside a secret. */
+const OUTPUT_KEPT_CHARS = STARTUP_FAILURE_OUTPUT_CHARS + 8_192;
 const { logWarning: logBackendProcessWarning } =
   DesktopObservability.makeComponentLogger("desktop-backend-process");
 
@@ -67,6 +70,43 @@ type BackendProcessLayerServices =
   | ChildProcessSpawner.ChildProcessSpawner
   | HttpClient.HttpClient
   | NetService.NetService;
+
+interface OutputTail {
+  readonly texts: ReadonlyArray<OutputText>;
+  readonly trimmed: ReadonlySet<BackendProcessOutputStream>;
+}
+
+const NO_OUTPUT: OutputTail = { texts: [], trimmed: new Set() };
+
+const appendOutput = (
+  tail: OutputTail,
+  streamName: BackendProcessOutputStream,
+  text: string,
+): OutputTail => {
+  if (text === "") return tail;
+  const last = tail.texts.at(-1);
+  const texts =
+    last?.streamName === streamName
+      ? [...tail.texts.slice(0, -1), { streamName, text: last.text + text }]
+      : [...tail.texts, { streamName, text }];
+  let excess = texts.reduce((sum, each) => sum + each.text.length, 0) - OUTPUT_KEPT_CHARS;
+  if (excess <= 0) return { ...tail, texts };
+  const trimmed = new Set(tail.trimmed);
+  const kept = texts.flatMap((each) => {
+    if (excess <= 0) return [each];
+    trimmed.add(each.streamName);
+    const rest = each.text.slice(excess);
+    excess -= each.text.length;
+    return rest === "" ? [] : [{ ...each, text: rest }];
+  });
+  return { texts: kept, trimmed };
+};
+
+const lastOutput = ({ texts }: OutputTail) =>
+  texts
+    .map(({ text }) => text)
+    .join("")
+    .slice(-STARTUP_FAILURE_OUTPUT_CHARS);
 
 type BackendProcessRunRequirements = BackendProcessLayerServices | Scope.Scope;
 
@@ -801,15 +841,22 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
   const net = yield* NetService.NetService;
   const state = yield* SubscriptionRef.make(initialState);
   const mutex = yield* Semaphore.make(1);
-  const outputTail = yield* Ref.make("");
+  const outputTail = yield* Ref.make(NO_OUTPUT);
   const migrationProgress = yield* Ref.make<DatabaseMigrationProgress | null>(null);
   // One streaming decoder per stream keeps UTF-8 characters split across chunks intact.
   const makeOutputDecoders = () => ({ stdout: new TextDecoder(), stderr: new TextDecoder() });
   let outputDecoders = makeOutputDecoders();
   const reportStartupFailure = (reason: string, managedPolicy = false) =>
     Ref.get(outputTail).pipe(
+      Effect.flatMap(({ texts, trimmed }) => backendOutputLog.withheld(texts, trimmed)),
       Effect.flatMap(
-        (output) => spec.onStartupFailure?.({ reason, managedPolicy, output }) ?? Effect.void,
+        (texts) =>
+          spec.onStartupFailure?.({
+            reason,
+            managedPolicy,
+            // A cut through a surrogate pair would make encodeURIComponent throw when rendering.
+            output: texts.join("").slice(-STARTUP_FAILURE_OUTPUT_CHARS).toWellFormed(),
+          }) ?? Effect.void,
       ),
     );
 
@@ -1074,7 +1121,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
               ...run,
               pid: Option.some(pid),
             }));
-            yield* Ref.set(outputTail, "");
+            yield* Ref.set(outputTail, NO_OUTPUT);
             yield* Ref.set(migrationProgress, null);
             yield* spec.onMigrationProgress?.(null) ?? Effect.void;
             outputDecoders = makeOutputDecoders();
@@ -1125,7 +1172,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
             function* (error) {
               if (
                 (yield* Ref.get(migrationProgress)) !== null ||
-                isRunningDatabaseMigrations(yield* Ref.get(outputTail))
+                isRunningDatabaseMigrations(lastOutput(yield* Ref.get(outputTail)))
               ) {
                 yield* logInstanceWarning("backend is still migrating its database; waiting", {
                   error: error.message,
@@ -1143,12 +1190,8 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
           ),
           onOutput: (streamName, chunk) =>
             Ref.modify(outputTail, (tail) => {
-              const output = tail + outputDecoders[streamName].decode(chunk, { stream: true });
-              return [
-                output,
-                // A cut through a surrogate pair would make encodeURIComponent throw when rendering.
-                output.slice(-STARTUP_FAILURE_OUTPUT_CHARS).toWellFormed(),
-              ];
+              const text = outputDecoders[streamName].decode(chunk, { stream: true });
+              return [lastOutput(tail) + text, appendOutput(tail, streamName, text)];
             }).pipe(
               Effect.flatMap((output) =>
                 Effect.gen(function* () {

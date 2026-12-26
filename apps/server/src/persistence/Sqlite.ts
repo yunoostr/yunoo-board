@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
@@ -10,6 +11,7 @@ import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 
 import { hasPendingMigrations, runMigrations } from "./Migrations.ts";
 import * as ServerConfig from "../config.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
 const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
@@ -86,6 +88,8 @@ const makeLayerSetup = <E, R>(migrate: Effect.Effect<unknown, E, R>) =>
       yield* sql`PRAGMA temp_store = MEMORY;`;
       // PASSIVE checkpoints retain peak WAL size until the last connection closes.
       yield* sql.unsafe(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES};`);
+      const logs = yield* Effect.serviceOption(LogMask.LogMask);
+      if (Option.isSome(logs)) yield* logs.value.readDatabase(sql);
       yield* migrate;
       // Collecting stats scans every page, and stale small-table stats cause scans after growth; use indexes by default.
       // Connections cache stats; reload after deleting them.
@@ -104,6 +108,7 @@ const makeLayerFromPath = <E, R>(makeSetup: (dbPath: string) => Layer.Layer<neve
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     yield* fs.makeDirectory(path.dirname(dbPath), { recursive: true });
+    const logs = yield* Effect.serviceOption(LogMask.LogMask);
 
     return Layer.provideMerge(
       makeSetup(dbPath),
@@ -112,6 +117,7 @@ const makeLayerFromPath = <E, R>(makeSetup: (dbPath: string) => Layer.Layer<neve
         readerWorker: true,
         // A slow disk then delays writes instead of freezing every client.
         writerWorker: true,
+        onFailure: Option.getOrUndefined(logs)?.databaseSaid,
         spanAttributes: {
           "db.name": path.basename(dbPath),
           "service.name": "yunoo-server",
@@ -121,10 +127,16 @@ const makeLayerFromPath = <E, R>(makeSetup: (dbPath: string) => Layer.Layer<neve
       Layer.catchTag("SqlError", (error) =>
         Layer.effect(
           SqlClient.SqlClient,
-          Effect.fail(
-            SqlError.isSqlError(error) && isDamagedDatabase(error)
-              ? damagedDatabaseError(dbPath, error)
-              : error,
+          Effect.andThen(
+            Option.match(logs, {
+              onNone: () => Effect.void,
+              onSome: ({ databaseUnopened }) => databaseUnopened,
+            }),
+            Effect.fail(
+              SqlError.isSqlError(error) && isDamagedDatabase(error)
+                ? damagedDatabaseError(dbPath, error)
+                : error,
+            ),
           ),
         ),
       ),

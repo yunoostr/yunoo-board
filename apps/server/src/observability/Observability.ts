@@ -102,7 +102,10 @@ export const layer = Layer.unwrap(
           );
 
     const layerOtelWarnings = Layer.effectDiscard(
-      Effect.forEach(config.otelEnvironment.warnings, (warning) => Effect.logWarning(warning)),
+      Effect.andThen(
+        mask.warn,
+        Effect.forEach(config.otelEnvironment.warnings, (warning) => Effect.logWarning(warning)),
+      ),
     );
 
     return layerOtelWarnings.pipe(

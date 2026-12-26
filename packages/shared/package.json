@@ -104,6 +104,22 @@
       "types": "./src/sourceControl.ts",
       "import": "./src/sourceControl.ts"
     },
+    "./secretMask": {
+      "types": "./src/secretMask.ts",
+      "import": "./src/secretMask.ts"
+    },
+    "./heldSecrets": {
+      "types": "./src/heldSecrets.ts",
+      "import": "./src/heldSecrets.ts"
+    },
+    "./maskedCause": {
+      "types": "./src/maskedCause.ts",
+      "import": "./src/maskedCause.ts"
+    },
+    "./maskedLogger": {
+      "types": "./src/maskedLogger.ts",
+      "import": "./src/maskedLogger.ts"
+    },
     "./logging": {
       "types": "./src/logging.ts",
       "import": "./src/logging.ts"

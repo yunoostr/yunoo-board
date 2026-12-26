@@ -174,6 +174,7 @@ function makeTestInstance(input: MakeInstanceInput) {
     persistFailureSnapshot: () => Effect.void,
     persistFailure: () => Effect.void,
     discardSession: Effect.void,
+    withheld: (texts) => Effect.succeed(texts.map(({ text }) => text)),
     ...input.backendOutputLog,
   };
   const layerServices = Layer.mergeAll(
@@ -852,6 +853,45 @@ describe("DesktopBackendManager", () => {
         assert.isTrue(progress.some((value) => value?.current === 1 && value.total === 3));
         assert.isNull(progress.at(-1));
       }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("reports a server's last output withheld, and keeps no more of a longer one", () =>
+    Effect.gen(function* () {
+      const kept = yield* Deferred.make<{ readonly size: number; readonly isTrimmed: boolean }>();
+      const reported = yield* Deferred.make<string>();
+      const instance = yield* makeTestInstance({
+        spawnerLayer: Layer.succeed(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() =>
+            Effect.succeed(
+              makeProcess({
+                stderr: Stream.make(
+                  ...Array.from({ length: 50 }, () => new TextEncoder().encode("x".repeat(1_000))),
+                ),
+                exitCode: Effect.succeed(
+                  ChildProcessSpawner.ExitCode(SERVER_EXIT_CODE_MANAGED_POLICY),
+                ),
+              }),
+            ),
+          ),
+        ),
+        httpClientLayer: layerHttpClient(() => Effect.never),
+        backendOutputLog: {
+          withheld: (texts, trimmed) =>
+            Deferred.succeed(kept, {
+              size: texts.reduce((sum, { text }) => sum + text.length, 0),
+              isTrimmed: trimmed.has("stderr"),
+            }).pipe(Effect.as(texts.map(() => "masked"))),
+        },
+        onStartupFailure: ({ output }) => Deferred.succeed(reported, output).pipe(Effect.asVoid),
+      });
+      yield* instance.start;
+      assert.strictEqual(yield* Deferred.await(reported), "masked");
+      const { size, isTrimmed } = yield* Deferred.await(kept);
+      assert.isTrue(isTrimmed);
+      assert.isAbove(size, 4_000);
+      assert.isBelow(size, 20_000);
+    }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("waits out a slow startup and reports one that never becomes ready", () =>

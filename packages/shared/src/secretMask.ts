@@ -1,4 +1,4 @@
-import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
+import { WITHHELD } from "@yunoo/contracts";
 
 /** A hexadecimal number, its letters in either case. */
 const hex = (value: number, width: number) =>
@@ -73,6 +73,16 @@ const landmarkOf = (secret: string) => {
 /** Around a cut, more than a secret takes however it is escaped. */
 const CUT_REACH = 8_192;
 
+/** Shorter, the end of a text is as likely a word as the first letters of a secret. */
+const SHORTEST_BEGINNING = 4;
+
+/** The forms a secret is most often written in, for a text that ends inside one. */
+const spellings = (secret: string) => [
+  secret,
+  JSON.stringify(secret).slice(1, -1),
+  encodeURIComponent(secret.toWellFormed()),
+];
+
 /** Finds `secrets` in a text, however JSON or an address writes them there. */
 export const secretMask = (secrets: ReadonlyArray<string>) => {
   const known = secrets.map((secret) => {
@@ -83,34 +93,74 @@ export const secretMask = (secrets: ReadonlyArray<string>) => {
       pattern: () => (pattern ??= patternOf(secret)),
     };
   });
+  // However it is written, a secret takes at least its own length.
+  const shortest = secrets.reduce((least, { length }) => Math.min(least, length), Infinity);
+  let begun: ReadonlyArray<string> | undefined;
   const within = (text: string) => {
     const plain = unescaped(text);
     return known.filter(({ landmark }) => landmark === null || plain.includes(landmark));
   };
-  return {
-    /** `text` with the secrets withheld. */
-    text: (text: string) =>
-      // With none of these, a text can only hold a secret as it is: most texts, and far quicker.
-      /[\\%+]/.test(text)
-        ? within(text).reduce((rest, { pattern }) => rest.replace(pattern(), WITHHELD), text)
-        : known.reduce((rest, { secret }) => rest.replaceAll(secret, () => WITHHELD), text),
-    /** The last place, `at` or before, that cuts `text` through no secret. */
-    cut: (text: string, at: number) => {
-      if (text.length <= at) return text.length;
-      const from = Math.max(0, at - CUT_REACH);
-      const near = text.slice(from, at + CUT_REACH);
-      const places = within(near).flatMap(({ pattern }) =>
-        Array.from(near.matchAll(pattern()), ({ 0: found, index }) => ({
-          from: from + index,
-          to: from + index + found.length,
-        })),
-      );
-      let place = at;
-      for (;;) {
-        const through = places.find((each) => each.from < place && place < each.to);
-        if (through === undefined) return place;
-        place = through.from;
+  /** `text` with the secrets withheld. */
+  const masked = (text: string) => {
+    if (text.length < shortest) return text;
+    // With none of these, a text can only hold a secret as it is: most texts, and far quicker.
+    return /[\\%+]/.test(text)
+      ? within(text).reduce((rest, { pattern }) => rest.replace(pattern(), WITHHELD), text)
+      : known.reduce((rest, { secret }) => rest.replaceAll(secret, () => WITHHELD), text);
+  };
+  /** The last place, `at` or before, that cuts `text` through no secret. */
+  const cut = (text: string, at: number) => {
+    if (text.length <= at) return text.length;
+    const from = Math.max(0, at - CUT_REACH);
+    const near = text.slice(from, at + CUT_REACH);
+    const places = within(near).flatMap(({ pattern }) =>
+      Array.from(near.matchAll(pattern()), ({ 0: found, index }) => ({
+        from: from + index,
+        to: from + index + found.length,
+      })),
+    );
+    let place = at;
+    for (;;) {
+      const through = places.find((each) => each.from < place && place < each.to);
+      if (through === undefined) return place;
+      place = through.from;
+    }
+  };
+  /** Where `text` starts to end with the first letters of a secret, or its length. */
+  const unfinished = (text: string) => {
+    begun ??= [...new Set(secrets.flatMap(spellings))];
+    let ending = 0;
+    for (const secret of begun) {
+      for (let size = Math.min(secret.length - 1, text.length); size > ending; size--) {
+        if (size < SHORTEST_BEGINNING) break;
+        if (text.endsWith(secret.slice(0, size))) ending = size;
       }
+    }
+    return ending === 0 ? text.length : cut(text, text.length - ending);
+  };
+  return {
+    text: masked,
+    cut,
+    /**
+     * The `parts` of one text in order, masked as the whole they make: a secret written across two
+     * of them is withheld. `isTrimmed` when it began before the first: its first line, which can
+     * start inside a secret, is left out. It can also end inside one.
+     */
+    parts: (parts: ReadonlyArray<string>, isTrimmed: boolean): ReadonlyArray<string> => {
+      const text = parts.join("");
+      const line = isTrimmed ? text.slice(0, CUT_REACH).search(/[\r\n]/) : 0;
+      const from = line === -1 ? Math.min(CUT_REACH, text.length) : line;
+      const to = Math.max(from, unfinished(text));
+      let end = 0;
+      let start = from;
+      return parts.map((part, index) => {
+        end += part.length;
+        const isLast = index === parts.length - 1;
+        const place = isLast ? to : Math.min(to, cut(text, end));
+        const shown = masked(text.slice(start, Math.max(start, place)));
+        start = Math.max(start, place);
+        return isLast && to < text.length ? `${shown}${WITHHELD}` : shown;
+      });
     },
   };
 };
