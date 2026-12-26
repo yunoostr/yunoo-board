@@ -82,6 +82,10 @@ const setup = Effect.fnUntraced(function* (
     registeredAfter: Infinity,
     /** The items whose start fails each time. */
     items: [] as Array<string>,
+    /** Fails once the gate opens. */
+    gated: false,
+    /** Starts whose run is stored and taken, but whose answer fails. */
+    answers: 0,
   };
   /** The question of every run, as the engine has it, and the answers it took. */
   const asked: { at: "soon" | "open" | "stopped" | "retired"; answers: Array<string> } = {
@@ -126,6 +130,7 @@ const setup = Effect.fnUntraced(function* (
               yield* Deferred.succeed(gate.entered, undefined);
               yield* Deferred.await(gate.open);
             }
+            if (failing.gated) return yield* Effect.die(new Error("The engine is restarting."));
             started.push({ key: start.idempotencyKey, trigger: input });
             const runId = `run-${started.length}`;
             if (options.recordRuns !== undefined && options.recordRuns !== false) {
@@ -140,6 +145,17 @@ const setup = Effect.fnUntraced(function* (
                   ${open ? "waiting" : "succeeded"}, ${at}, ${at}, ${open ? null : at}
                 )
               `.pipe(Effect.orDie);
+              // The engine took it, and it went through its step.
+              if (!open) {
+                yield* sql`
+                  INSERT INTO workflow_steps (run_id, name, kind, status, attempts, started_at)
+                  VALUES (${runId}, 'tell', 'step', 'succeeded', 1, ${at})
+                `.pipe(Effect.orDie);
+              }
+            }
+            if (failing.answers > 0) {
+              failing.answers -= 1;
+              return yield* Effect.die(new Error("The answer was lost."));
             }
             return { runId };
           }),
@@ -2912,9 +2928,10 @@ describe("what comes while a bot step's automation paused by itself", () => {
         harness.failing.registeredAfter = 1;
         yield* sweepFor("2026-12-23T10:40:00.000Z", 2);
         assert.deepStrictEqual(startedOn(harness.started), numbers(0, 5));
+        // Said once after an hour.
         assert.deepStrictEqual(
           (yield* events).filter((event) => event.kind !== "cancelled"),
-          [],
+          [{ kind: "missed", count: 1 }],
         );
       }).pipe(Effect.provide(harness.layer));
     }),
@@ -5551,6 +5568,74 @@ describe("a trigger on a change, published to wait for something else", () => {
     }),
   );
 
+  it.effect("is not published when its place cannot be forgotten with it", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(moved("0", old, old, "Backlog"));
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        yield* sql`
+          CREATE TRIGGER stopped BEFORE DELETE ON automation_watches
+          BEGIN SELECT RAISE(ABORT, 'stopped'); END
+        `;
+        yield* Effect.flip(publishAgain(id, changedTo("Todo")));
+        assert.strictEqual((yield* automations.find({ id })).publishedVersion, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("during a try, starts none of the next on the version before", () =>
+    Effect.gen(function* () {
+      const { started, failing, gate, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(moved("0", old, old, "Backlog"), moved("1", old, old, "Backlog"));
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues[0] = moved("0", old, "2026-12-23T09:01:10.000Z");
+        tracker.issues[1] = moved("1", old, "2026-12-23T09:01:20.000Z");
+        failing.starts = 2;
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 0);
+        gate.entered = yield* Deferred.make<void>();
+        gate.open = yield* Deferred.make<void>();
+        yield* at("2026-12-23T09:03:00.000Z");
+        const reading = yield* Effect.forkChild(runs.sweep);
+        yield* Deferred.await(gate.entered);
+        yield* republish(id, changedTo("Todo"));
+        yield* Deferred.succeed(gate.open, undefined);
+        yield* Fiber.join(reading);
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("from a state gone to a person, no longer says the state is gone", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const problem = Effect.map(automations.list, (list) => list.automations[0]?.problem);
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.can.states = ["Backlog", "Todo"];
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 5);
+        assert.strictEqual(yield* problem, "missingState");
+        yield* publishAgain(id, change("assignee", "ada"));
+        yield* sweepFor("2026-12-23T09:08:00.000Z", 1);
+        assert.isUndefined(yield* problem);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("says that a start waiting to be tried again no longer matches", () =>
     Effect.gen(function* () {
       const { started, failing, tracker, layer } = yield* setup();
@@ -5678,5 +5763,301 @@ describe("a read that goes far back for one automation", () => {
           assert.deepStrictEqual(yield* codes(upToDate), []);
         }).pipe(Effect.provide(layer));
       }),
+  );
+});
+
+describe("a start that keeps failing", () => {
+  const minutesAfter = (from: string, minutes: number) =>
+    DateTime.formatIso(DateTime.add(DateTime.makeUnsafe(from), { minutes }));
+  /** Sweeps every five minutes, for what lasts a day. */
+  const sweepsUntil = Effect.fnUntraced(function* (from: string, to: string) {
+    const runs = yield* AutomationRuns.AutomationRuns;
+    for (let now = from; now <= to; now = minutesAfter(now, 5)) {
+      yield* at(now);
+      yield* runs.sweep;
+    }
+  });
+  const codes = Effect.fnUntraced(function* (id: AutomationId) {
+    const { events: said } = yield* (yield* AutomationRuns.AutomationRuns).events({ id });
+    return said.flatMap(({ about, count }) =>
+      about?.code === "stillFailing" || about?.code === "gaveUp" ? [[about.code, count]] : [],
+    );
+  });
+  /** A run of another automation; `taken`: the engine took it, so it has a step. */
+  const anotherRan = Effect.fnUntraced(function* (startedAt: string, taken: boolean) {
+    const sql = yield* SqlClient.SqlClient;
+    const runId = `other-${startedAt}`;
+    yield* sql`
+      INSERT INTO workflow_runs (
+        run_id, workflow, version, engine_tag, idempotency_key, title, status,
+        started_at, updated_at
+      ) VALUES (
+        ${runId}, 'automation:another', 1, 'tag', ${runId}, 'run', 'running',
+        ${startedAt}, ${startedAt}
+      )
+    `;
+    if (!taken) return;
+    yield* sql`
+      INSERT INTO workflow_steps (run_id, name, kind, status, attempts, started_at)
+      VALUES (${runId}, 'tell', 'step', 'succeeded', 1, ${startedAt})
+    `;
+  });
+  const items = (from: number, count: number) => numbers(from, count).map((key) => `VEL-${key}`);
+
+  it.effect("six in front cost the others an hour in all, and are given up after their own", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 8);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.items = items(0, 6);
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 58);
+        assert.lengthOf(harness.started, 0);
+        yield* sweepFor("2026-12-23T10:05:00.000Z", 3);
+        assert.deepStrictEqual(startedOn(harness.started), [6, 7]);
+        // Only the first has failed for an hour.
+        assert.strictEqual((yield* listed)?.heldStarts, 5);
+        yield* sweepFor("2026-12-23T10:09:00.000Z", 50);
+        assert.strictEqual((yield* listed)?.heldStarts, 5);
+        yield* sweepFor("2026-12-23T11:00:00.000Z", 10);
+        assert.strictEqual((yield* listed)?.heldStarts, 0);
+        assert.deepStrictEqual(yield* codes(id), [
+          ["gaveUp", 6],
+          ["stillFailing", 1],
+        ]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("is kept while nothing starts anywhere, however long, and said once", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 3);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.starts = Infinity;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepsUntil("2026-12-23T09:10:00.000Z", "2026-12-24T14:00:00.000Z");
+        // Stored, and never taken by the engine: it proves nothing.
+        yield* anotherRan("2026-12-24T14:01:00.000Z", false);
+        yield* sweepsUntil("2026-12-24T14:05:00.000Z", "2026-12-24T14:30:00.000Z");
+        assert.strictEqual((yield* listed)?.heldStarts, 3);
+        assert.deepStrictEqual(yield* codes(id), [["stillFailing", 1]]);
+        harness.failing.starts = 0;
+        yield* sweepFor("2026-12-24T14:35:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(harness.started).toSorted(byNumber), [0, 1, 2]);
+        assert.deepStrictEqual(yield* codes(id), [["stillFailing", 1]]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("is given up while others start, once its automation started none for a day", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 45);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        // The last that goes does so the evening before.
+        yield* sweepFor("2026-12-23T22:00:00.000Z", 0);
+        assert.lengthOf(harness.started, 40);
+        harness.failing.starts = Infinity;
+        for (const hour of numbers(9, 13)) {
+          yield* anotherRan(`2026-12-24T${String(hour).padStart(2, "0")}:30:10.000Z`, true);
+        }
+        yield* sweepsUntil("2026-12-24T09:30:00.000Z", "2026-12-24T21:55:00.000Z");
+        assert.strictEqual((yield* listed)?.heldStarts, 5);
+        yield* sweepsUntil("2026-12-24T22:00:00.000Z", "2026-12-24T22:10:00.000Z");
+        assert.strictEqual((yield* listed)?.heldStarts, 0);
+        assert.lengthOf(harness.started, 40);
+        assert.deepStrictEqual(yield* codes(id), [
+          ["gaveUp", 5],
+          ["stillFailing", 1],
+        ]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("counts its day from when it was turned on again, not from before the pause", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 1);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.starts = Infinity;
+        yield* at("2026-12-26T09:00:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* anotherRan("2026-12-26T10:00:00.000Z", true);
+        yield* sweepsUntil("2026-12-26T09:05:00.000Z", "2026-12-26T10:50:00.000Z");
+        assert.strictEqual((yield* listed)?.heldStarts, 1);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("leaves nothing behind a failed try, and five in a sweep write twice each", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const stored = Effect.gen(function* () {
+          const tables = yield* sql<{ readonly name: string }>`
+            SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+          `;
+          return yield* Effect.forEach(tables, ({ name }) =>
+            Effect.map(sql`SELECT * FROM ${sql(name)}`, (rows) => [name, rows] as const),
+          );
+        });
+        const writes = Effect.map(
+          sql<{ readonly count: number }>`SELECT total_changes() AS count`,
+          ([row]) => row!.count,
+        );
+        const sweepWrites = Effect.gen(function* () {
+          const before = yield* writes;
+          yield* runs.sweep;
+          return (yield* writes) - before;
+        });
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 8);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        // Between two reads of the project, here and below: only the kept starts write more.
+        yield* at("2026-12-23T09:03:30.000Z");
+        const quiet = yield* sweepWrites;
+        harness.failing.items = items(0, 8);
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 65);
+        yield* at("2026-12-23T10:11:30.000Z");
+        const before = yield* stored;
+        assert.strictEqual((yield* sweepWrites) - quiet, 10);
+        assert.deepStrictEqual(yield* stored, before);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("does not fail while it waits for a run going on", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 2);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.items = items(0, 1);
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 39);
+        yield* running(id, 1);
+        yield* sweepFor("2026-12-23T09:46:00.000Z", 74);
+        yield* endRuns;
+        yield* sweepFor("2026-12-23T11:01:00.000Z", 10);
+        assert.lengthOf(harness.started, 0);
+        yield* sweepFor("2026-12-23T11:12:00.000Z", 12);
+        assert.deepStrictEqual(startedOn(harness.started), [1]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("of a read, does not fail while the queue is full", () =>
+    Effect.gen(function* () {
+      const { started, failing, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 0);
+        tracker.issues.push(issueOf({ key: "0", createdAt: "2026-12-23T09:01:00.000Z" }));
+        failing.refused = 1_000;
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 5);
+        yield* running(id, AutomationRuns.QUEUED_AT_MOST + 1);
+        yield* sweepFor("2026-12-23T09:08:00.000Z", 90);
+        yield* endRuns;
+        yield* sweepFor("2026-12-23T10:39:00.000Z", 2);
+        failing.refused = 0;
+        yield* sweepFor("2026-12-23T10:42:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(started), [0]);
+        assert.deepStrictEqual(yield* events, []);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("turned down for less than an hour, is not given up because another started", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 2);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.refused = 1;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(harness.started), [1, 0]);
+        assert.deepStrictEqual(yield* codes(id), []);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("only because its answer was lost, starts once", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 3);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.answers = 2;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 2);
+        assert.deepStrictEqual(startedOn(harness.started), [0, 1, 2]);
+        assert.strictEqual((yield* listed)?.heldStarts, 0);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("while the automation is turned on without what waits, is dropped too", () =>
+    Effect.gen(function* () {
+      const { started, failing, gate, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* runs.sweep;
+        tracker.issues.push(issueOf({ key: "0", createdAt: "2026-12-23T09:01:00.000Z" }));
+        failing.gated = true;
+        gate.entered = yield* Deferred.make<void>();
+        gate.open = yield* Deferred.make<void>();
+        yield* at("2026-12-23T09:02:00.000Z");
+        const reading = yield* Effect.forkChild(runs.sweep);
+        yield* Deferred.await(gate.entered);
+        const turning = yield* Effect.forkChild(
+          runs.setEnabled({ id, enabled: true, held: "drop" }),
+          { startImmediately: true },
+        );
+        yield* Deferred.succeed(gate.open, undefined);
+        yield* Fiber.join(reading);
+        yield* Fiber.join(turning);
+        failing.gated = false;
+        assert.lengthOf(yield* sql`SELECT 1 FROM automation_retries`, 0);
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 2);
+        assert.lengthOf(started, 0);
+      }).pipe(Effect.provide(layer));
+    }),
   );
 });
