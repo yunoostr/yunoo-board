@@ -17890,6 +17890,30 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     } satisfies OrchestratorV2DispatchResult;
   });
 
+  /** A message sent again, promoted or queued anew, is dated anew: keep when it was first sent. */
+  const withFirstSentAt = Effect.fnUntraced(function* (
+    command: DispatchCommand,
+    events: ReadonlyArray<OrchestrationV2DomainEvent>,
+  ) {
+    if (command.type !== "message.dispatch" && command.type !== "queued-message.promote-to-steer") {
+      return events;
+    }
+    const known = yield* projectionStore.getMessagesById(
+      command.threadId,
+      events.flatMap((event) =>
+        event.type === "message.updated" && event.payload.role === "user" ? [event.payload.id] : [],
+      ),
+    );
+    return events.map((event) => {
+      if (event.type !== "message.updated") return event;
+      const before = known.get(event.payload.id);
+      const firstSentAt = before?.firstSentAt ?? before?.createdAt;
+      return firstSentAt === undefined || DateTime.Equivalence(firstSentAt, event.payload.createdAt)
+        ? event
+        : { ...event, payload: { ...event.payload, firstSentAt } };
+    });
+  });
+
   /**
    * `cascadeIds` are the live threads a command cascades to, read under their locks: side chats and
    * subagents for a delete, side chats for an archive or unarchive.
@@ -18083,6 +18107,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       } satisfies OrchestratorV2DispatchResult;
     }
     const acceptedAt = plan.events.at(-1)?.occurredAt ?? (yield* DateTime.now);
+    const events = yield* withFirstSentAt(command, plan.events).pipe(mapDispatchError(command));
     const committed = yield* eventSink
       .commitCommand({
         commandId: command.commandId,
@@ -18091,9 +18116,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         acceptedAt,
         events:
           cancelledTask === undefined
-            ? plan.events
+            ? events
             : [
-                ...plan.events,
+                ...events,
                 yield* makeSystemEvent({
                   type: "subagent.updated",
                   threadId: cancelledTask.threadId,

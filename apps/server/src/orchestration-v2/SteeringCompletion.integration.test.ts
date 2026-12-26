@@ -38,6 +38,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import { unattended } from "../bots/threadChain.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EffectWorker from "./EffectWorker.ts";
@@ -1264,6 +1265,115 @@ it.effect("force sends multiple queued messages and can force send a requeued me
   }),
 );
 
+it.effect(
+  "a woken bot's message counts from when it was first sent, promoted or queued again",
+  () =>
+    Effect.gen(function* () {
+      const { started, layer, startFirstTurn } = yield* nextTurnSelectionHarness("first-sent");
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = yield* startFirstTurn;
+        const woken = ThreadId.make("thread:woken");
+        yield* TestClock.adjust("1 minute");
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create-woken"),
+          threadId: woken,
+          projectId: ProjectId.make("project:first-sent"),
+          title: "Woken",
+          modelSelection: runSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const say = (
+          to: ThreadId,
+          id: string,
+          more: Partial<Pick<OrchestrationV2ConversationMessage, "scheduledTaskId">> = {},
+        ) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`say:${id}`),
+            threadId: to,
+            messageId: MessageId.make(id),
+            text: id,
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "user",
+            creationSource: "web",
+            ...more,
+          });
+        const hand = (commandId: string) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(commandId),
+            threadId,
+            messageId: MessageId.make("handed"),
+            text: "Change it",
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            senderThreadId: woken,
+            createdBy: "agent",
+            creationSource: "mcp",
+          });
+        const promote = (commandId: string) =>
+          Effect.gen(function* () {
+            const { runs } = yield* orchestrator.getThreadProjection(threadId);
+            yield* orchestrator.dispatch({
+              type: "queued-message.promote-to-steer",
+              commandId: CommandId.make(commandId),
+              threadId,
+              queuedRunId: runs.find((run) => run.status === "queued")!.id,
+              targetRunId: started[0]!.runId,
+            });
+          });
+        const why = Effect.gen(function* () {
+          const own = yield* orchestrator.getThreadShell(threadId);
+          return (yield* unattended(own!))?.why ?? null;
+        }).pipe(
+          Effect.provideService(
+            ThreadManagementService.ThreadManagementService,
+            ThreadManagementService.ThreadManagementService.of({
+              getThreadShell: orchestrator.getThreadShell,
+            } as ThreadManagementService.ThreadManagementService["Service"]),
+          ),
+        );
+
+        yield* say(woken, "scheduled", { scheduledTaskId: ScheduledTaskId.make("task") });
+        yield* TestClock.adjust("1 minute");
+        yield* hand("hand");
+        yield* TestClock.adjust("1 minute");
+        // The owner writes to the woken bot, which takes it: from now on they lead there.
+        const run = (yield* orchestrator.getThreadProjection(woken)).runs[0]!;
+        const now = yield* DateTime.now;
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make("woken-ended"),
+              type: "run.updated",
+              threadId: woken,
+              occurredAt: now,
+              payload: { ...run, status: "completed", completedAt: now },
+            },
+          ],
+        });
+        yield* say(woken, "owner");
+        assert.isNull(yield* why);
+
+        yield* TestClock.adjust("1 minute");
+        yield* promote("promote");
+        assert.equal(yield* why, "automatic");
+        yield* TestClock.adjust("1 minute");
+        yield* hand("hand-again");
+        yield* promote("promote-again");
+        assert.equal(yield* why, "automatic");
+      }).pipe(Effect.provide(Layer.merge(layer, SqlitePersistence.layerMemory)));
+    }),
+);
+
 it.effect("keeps a message queued when send now races with a running turn", () =>
   Effect.gen(function* () {
     const { started, layer, startFirstTurn } = yield* nextTurnSelectionHarness("send-queued-race");
@@ -1648,6 +1758,8 @@ it.effect.each(declinedSteerTimings)(
             );
         }
         const messageId = MessageId.make("message:declined");
+        const sentAt = yield* DateTime.now;
+        if (timing === "automatic") beforeDecline = TestClock.adjust("1 second");
         yield* orchestrator.dispatch({
           type: "message.dispatch",
           commandId: CommandId.make("steer"),
@@ -1683,7 +1795,7 @@ it.effect.each(declinedSteerTimings)(
         if (timing === "automatic") {
           assert.deepInclude(
             pending.messages.find((message) => message.id === messageId),
-            automatic,
+            { ...automatic, firstSentAt: sentAt },
           );
         }
         if (timing === "queued-model") {
