@@ -77,7 +77,7 @@ function useChangeText() {
           ? gt`may be assigned`
           : made
             ? gt`was assigned to ${{ name: value }}`
-            : gt`assigned to ${{ name: value }}`;
+            : gt`will be assigned to ${{ name: value }}`;
       case "setState":
         return made ? gt`moved to ${{ state: value }}` : gt`moves to ${{ state: value }}`;
       case "setPriority": {
@@ -85,14 +85,15 @@ function useChangeText() {
           { urgent: gt`Urgent`, high: gt`High`, medium: gt`Medium`, low: gt`Low`, none: gt`None` }[
             value
           ] ?? value;
-        return gt`priority: ${{ priority }}`;
+        return made
+          ? gt`priority was set to ${{ priority }}`
+          : gt`priority will be set to ${{ priority }}`;
       }
       case "replaceLabels":
-        return value !== ""
-          ? gt`labels: ${{ labels: value }}`
-          : made
-            ? gt`lost its labels`
-            : gt`loses its labels`;
+        if (value === "") return made ? gt`lost its labels` : gt`loses its labels`;
+        return made
+          ? gt`labels were replaced with: ${{ labels: value }}`
+          : gt`labels will be replaced with: ${{ labels: value }}`;
       case "label":
         return made
           ? gt`got these labels: ${{ labels: value }}`
@@ -190,16 +191,57 @@ function useUnreadText() {
   };
 }
 
-/** What kept a change from being made, or from being known to be. */
+/** A change by its name, to tell it from the others of its item. */
+function useChangeName() {
+  const gt = useGT();
+  return ({ action, value = "", count }: CountedChange) => {
+    switch (action) {
+      case "comment":
+        return gt`${plural({ count }, { one: gtPart`a comment`, other: gtPart`${{ count }} comments` })}`;
+      case "replaceAssignees":
+        return gt`the assignment`;
+      case "setState":
+        return gt`the move to ${{ state: value }}`;
+      case "setPriority":
+        return gt`the priority`;
+      case "replaceLabels":
+      case "label":
+        return gt`the labels`;
+      case "create":
+        return gt`the creation`;
+      case "merge":
+        return gt`the merge`;
+      default:
+        return gt`a change`;
+    }
+  };
+}
+
+/** What kept a change from being made, or from being known to be: which one, among several. */
 function useNotes() {
   const gt = useGT();
+  const locale = useLocale();
   const failureText = useFailureText();
+  const nameOf = useChangeName();
+  const list = new Intl.ListFormat(locale, { type: "conjunction" });
   return ({ service: kind, changes }: StoodTarget) => {
     const service =
       kind === undefined ? gt`The service` : issueTrackerPresentation(kind).providerName;
-    const notes = changes.flatMap(({ standing, failure, blocked }) => {
-      if (standing === "unknown") return [gt`${{ service }} may have done this step already.`];
-      if (standing === "unmade") return [gt`The run ended before this was done.`];
+    const counted = countedChanges(changes);
+    const isAlone = counted.length === 1;
+    const namesOf = (standing: StoodChange["standing"]) =>
+      list.format(new Set(counted.filter((each) => each.standing === standing).map(nameOf)));
+    const notes = counted.flatMap(({ standing, failure, blocked }) => {
+      if (standing === "unknown") {
+        return isAlone
+          ? [gt`${{ service }} may have done this step already.`]
+          : [gt`${{ service }} may have done this already: ${{ changes: namesOf(standing) }}.`];
+      }
+      if (standing === "unmade") {
+        return isAlone
+          ? [gt`The run ended before this was done.`]
+          : [gt`Not done before the run ended: ${{ changes: namesOf(standing) }}.`];
+      }
       return failure === undefined || blocked !== undefined ? [] : [failureText.long(failure)];
     });
     return [...new Set(notes)];

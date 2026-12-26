@@ -1656,18 +1656,14 @@ export type AutomationQuestionPart = typeof AutomationQuestionPart.Type;
 export const QUESTION_LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
 
 /** What numbers a line of a list: a letter, a number, a Roman or a Chinese one. */
-const LIST_NUMBER = String.raw`(?:\p{L}|\p{N}+|x{0,3}(?:ix|iv|v?i{1,3}|v|x)|[一二三四五六七八九十]+)`;
-/** What opens a line of a list: "1.", "ii)", "(a)", "- [x]", "一、". */
-const LIST_MARKER = new RegExp(
-  String.raw`^(?:[-*+•]\s+)?(?:(?:\[[\p{L} ]?\]|\(${LIST_NUMBER}\)|${LIST_NUMBER}[.)])(?=\s|$)|${LIST_NUMBER}[、．）])`,
+const LIST_NUMBER = String.raw`(?:(?!\p{Script=Han})\p{L}|\p{N}+|x{0,3}(?:ix|iv|v?i{1,3}|v|x)|[一二三四五六七八九十]+)`;
+/** What opens a line of a list, after any sign: "1.", "ii)", "(a)", "- [x]", "> a)", "一、". */
+const LIST_MARKERS = new RegExp(
+  String.raw`^(?:[^\p{L}\p{N}]*(?:(?:\[[\p{L} ]?\]|\(${LIST_NUMBER}\)|${LIST_NUMBER}[.)])(?=\s|$)|${LIST_NUMBER}[、．）]))+`,
   "iu",
 );
 
-const withoutMarkers = (text: string) => {
-  let left = text.trim();
-  while (LIST_MARKER.test(left)) left = left.replace(LIST_MARKER, "").trimStart();
-  return left;
-};
+const withoutMarkers = (text: string) => text.replace(LIST_MARKERS, "");
 
 /** Whether the owner wrote words among the parts of a line: a bullet or a number says nothing. */
 export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {

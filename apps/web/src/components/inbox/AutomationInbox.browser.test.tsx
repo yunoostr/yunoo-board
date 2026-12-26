@@ -690,6 +690,55 @@ it.each([
     .toHaveTextContent(`VEL-55Calendrier décalé sur iOS${said}`);
 });
 
+it("tells a change still to come from one that is made, whatever it is", async () => {
+  const changes = [
+    { step: "tell", action: "comment" },
+    { step: "give", action: "replaceAssignees", value: "ada" },
+    { step: "rank", action: "setPriority", value: "high" },
+    { step: "tag", action: "replaceLabels", value: "iOS" },
+  ];
+  const [tell, ...others] = changes.map(({ step }) => wrote(step, { result: { ok: true } }));
+  using _run = runOf(ranTo("running", [tell!]));
+  const item = settled({ ifApproved: { targets: [{ ...onIssue, changes }] } });
+  await using screen = await render(<Detail item={item} />);
+  const table = screen.getByRole("list", { name: "What this changes" });
+  await expect
+    .element(table)
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSgot a comment, will be assigned to ada, priority will be set to High, and labels will be replaced with: iOS",
+    );
+  store.run = ranTo("completed", [tell!, ...others]);
+  await screen.rerender(<Detail item={{ ...item }} />);
+  await expect
+    .element(table)
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSgot a comment, was assigned to ada, priority was set to High, and labels were replaced with: iOS",
+    );
+});
+
+it("names the change that may be made and those that were not, on an item with several", async () => {
+  using _run = runOf(
+    ranTo("cancelled", [
+      wrote("tell", { result: { commented: true } }),
+      wrote("close", { status: "failed", detail: "cancelled" }),
+    ]),
+  );
+  const changes = [
+    { step: "tell", action: "comment" },
+    { step: "close", action: "setState", value: "Done" },
+    { step: "rank", action: "setPriority", value: "high" },
+    { step: "again", action: "comment" },
+  ];
+  await using screen = await render(
+    <Detail item={settled({ ifApproved: { targets: [{ ...onIssue, changes }] } })} />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSgot a comment, moves to Done, priority will be set to High, and gets a commentLinear may have done this already: the move to Done.Not done before the run ended: the priority and a comment.",
+    );
+});
+
 it("names what a step worked on once the run knows it", async () => {
   using _run = runOf(
     ranTo(

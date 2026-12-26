@@ -85,11 +85,15 @@ describe("askedOf", () => {
       "- [x] ",
       "(ii) ",
       "一、",
+      "> a) ",
+      ": a) ",
     ]) {
       expect(askedOf([own(marker), issue("Yunoo merges nothing")], "Review").titleFrom).toBe(
         "issue",
       );
     }
+    // A Chinese character says something by itself, unless it is a number.
+    expect(askedOf([own("关) "), issue("VEL-55")], "Review").titleFrom).toBeUndefined();
     const after = [issue("VEL-55"), own(" a) "), issue("Yunoo merges nothing")];
     expect(askedOf(after, "Review").titleFrom).toBe("issue");
     expect(askedOf([own("I. Close "), issue("VEL-55")], "Review").titleFrom).toBeUndefined();

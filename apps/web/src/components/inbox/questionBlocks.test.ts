@@ -45,7 +45,20 @@ it("sets apart a line where the owner wrote no words", () => {
   ]);
   // A word of the owner's is one, even after what numbers its line.
   expect(shown([own("(a) Read "), issue("VEL-55")])).toEqual([own("(a) Read VEL-55")]);
-  for (const marker of ["- ", "1. ", "a) ", "→ ", "(", "… : ", "- [x] ", "ii) ", "(a) ", "一、"]) {
+  for (const marker of [
+    "- ",
+    "1. ",
+    "a) ",
+    "→ ",
+    "(",
+    "… : ",
+    "- [x] ",
+    "ii) ",
+    "(a) ",
+    "一、",
+    "> a) ",
+    ": a) ",
+  ]) {
     expect(shown([own(`Read:\n${marker}`), issue("Yunoo merges nothing"), own("\nOk?")])).toEqual([
       own("Read:"),
       issue(`${marker}Yunoo merges nothing`),
