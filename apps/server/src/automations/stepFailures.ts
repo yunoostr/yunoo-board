@@ -267,3 +267,12 @@ export const explained =
   (step: AutomationStep, writes?: () => string) =>
   <A, R>(code: Effect.Effect<A, StepError, R>): Effect.Effect<A, StepFailure, R> =>
     Effect.mapError(code, (error) => told(error, step, writes?.()));
+
+/**
+ * A service may not find at once what it was just given. Nothing was written then, so a step looks
+ * again before it says the item is missing.
+ */
+export const MISSING_AT_FIRST = {
+  after: "15 seconds",
+  when: ({ failure }: StepFailure) => failure.code === "missingItem" && failure.unsure !== true,
+} as const;
