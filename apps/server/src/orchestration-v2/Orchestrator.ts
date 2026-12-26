@@ -12798,6 +12798,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.decision === undefined ? {} : { decision: command.decision }),
         ...(command.feedback === undefined ? {} : { feedback: command.feedback }),
         ...(answers === undefined ? {} : { answers }),
+        ...(command.answeredFromThreadId === undefined
+          ? {}
+          : { answeredFrom: { threadId: command.answeredFromThreadId, at: now } }),
       };
       const emitEvent = emit(events, command);
       const requestNode = context.node;

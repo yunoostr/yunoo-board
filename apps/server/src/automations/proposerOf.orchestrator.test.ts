@@ -1,17 +1,21 @@
 // The messages the orchestrator itself writes when work comes back to a bot, and whether the bot
 // may then prepare a change to an automation. Every other case is in proposerOf.test.ts.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   BotId,
   CommandId,
+  EnvironmentId,
   EventId,
   MessageId,
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
@@ -23,18 +27,37 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as TestClock from "effect/testing/TestClock";
+import { McpSchema, McpServer } from "effect/ai";
 
 import * as BotChildReports from "../bots/BotChildReports.ts";
+import * as BotMail from "../bots/BotMail.ts";
 import * as Bots from "../bots/Bots.ts";
+import { threadChain } from "../bots/threadChain.ts";
+import * as ServerConfig from "../config.ts";
+import * as Inbox from "../inbox/Inbox.ts";
+import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
+import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as AutomationProposals from "./AutomationProposals.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
@@ -57,17 +80,35 @@ const layerEngine = ProviderReplayHarness.layerWithRegistry(
   ProviderAdapterRegistry.layerFromAdapters([adapter]),
   { databaseLayer: layerDatabase, runEffectWorker: false, runContinuationWorker: true },
 );
-const layerTest = BotChildReports.layer.pipe(
-  Layer.provideMerge(
-    Layer.effect(
-      ThreadManagementService.ThreadManagementService,
-      Effect.map(Orchestrator.OrchestratorV2, ({ getThreadShell }) =>
-        ThreadManagementService.ThreadManagementService.of({
-          getThreadShell,
-        } as ThreadManagementService.ThreadManagementService["Service"]),
-      ),
+/** The tools an agent calls, on the real engine. */
+const layerTools = McpHttpServer.layerThreadToolkit.pipe(
+  Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+  Layer.provideMerge(BotMail.layer),
+  Layer.provide(
+    Layer.mergeAll(
+      Layer.mock(Inbox.Inbox)({}),
+      Layer.mock(PeerForwarding.PeerForwarding)({}),
+      Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
+      Layer.mock(PeerLinks.PeerLinks)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+      Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ThreadSearch.ThreadSearch)({}),
+      ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-proposer-of-" }),
+      SecureRandom.layerWebCrypto,
+      NodeCrypto.layer,
     ),
   ),
+  Layer.provide(NodeServices.layer),
+);
+const layerTest = Layer.mergeAll(
+  BotChildReports.layer,
+  layerTools,
+  ProviderRuntimeRecoveryService.layer.pipe(Layer.provide(IdAllocator.layer)),
+).pipe(
+  Layer.provideMerge(ThreadManagementService.layer),
+  Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+  Layer.provide(ServerSettings.layerTest()),
   Layer.provideMerge(
     Layer.mergeAll(
       layerDatabase,
@@ -122,8 +163,9 @@ const say = (threadId: ThreadId, more: Partial<Dispatch> = {}) =>
   });
 const SCHEDULED = { scheduledTaskId: ScheduledTaskId.make("task") };
 
+type Create = Extract<OrchestrationV2Command, { readonly type: "thread.create" }>;
 /** Opens a thread of Hugo's, from another when given. */
-const open = (threadId: ThreadId, from?: ThreadId) =>
+const open = (threadId: ThreadId, from?: ThreadId, more: Partial<Create> = {}) =>
   Effect.gen(function* () {
     yield* TestClock.adjust("1 minute");
     const by =
@@ -144,6 +186,7 @@ const open = (threadId: ThreadId, from?: ThreadId) =>
       botId: hugo,
       ...(from === undefined ? {} : { spawnedBy: { threadId: from } }),
       ...by,
+      ...more,
     });
     if (from !== undefined) yield* say(threadId, { ...by, senderThreadId: from });
   });
@@ -184,30 +227,67 @@ const endTurn = (threadId: ThreadId) =>
     });
   });
 
-/** The turn under way asks the owner a question. */
-const ask = (threadId: ThreadId) =>
+const session = ProviderSessionId.make("session:live");
+/** The provider starts the turn under way, which dates what the turn took. */
+const startTurn = (threadId: ThreadId) =>
+  Effect.gen(function* () {
+    const run = yield* liveRun(threadId);
+    const now = yield* DateTime.now;
+    yield* play({
+      id: EventId.make(`event:${run.id}:started`),
+      type: "run.updated",
+      threadId,
+      runId: run.id,
+      occurredAt: now,
+      payload: { ...run, startedAt: now },
+    });
+  });
+
+/** The turn under way asks the owner a question, and waits for the answer when `live`. */
+const ask = (threadId: ThreadId, live = false) =>
   Effect.gen(function* () {
     yield* TestClock.adjust("1 minute");
     const run = yield* liveRun(threadId);
     const now = yield* DateTime.now;
     const requestId = RuntimeRequestId.make(`request:${run.id}`);
     const common = { threadId, runId: run.id, occurredAt: now };
+    if (live) {
+      yield* play({
+        id: EventId.make(`event:${session}`),
+        type: "provider-session.attached",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: session,
+          driver: adapter.driver,
+          providerInstanceId: instanceId,
+          status: "ready",
+          cwd: "/repo",
+          model: modelSelection.model,
+          capabilities: CodexProviderCapabilitiesV2,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        },
+      });
+    }
+    const request = {
+      id: requestId,
+      nodeId: run.rootNodeId!,
+      providerTurnId: null,
+      nativeRequestRef: null,
+      kind: "user_input",
+      status: "pending",
+      responseCapability: live ? { type: "live", providerSessionId: session } : { type: "message" },
+      createdAt: now,
+      resolvedAt: null,
+    } satisfies OrchestrationV2RuntimeRequest;
     yield* play(
       {
         ...common,
         id: EventId.make(`event:${requestId}`),
         type: "runtime-request.updated",
-        payload: {
-          id: requestId,
-          nodeId: run.rootNodeId!,
-          providerTurnId: null,
-          nativeRequestRef: null,
-          kind: "user_input",
-          status: "pending",
-          responseCapability: { type: "message" },
-          createdAt: now,
-          resolvedAt: null,
-        },
+        payload: request,
       },
       {
         ...common,
@@ -235,6 +315,7 @@ const ask = (threadId: ThreadId) =>
         },
       },
     );
+    return request;
   });
 
 const may = (threadId: ThreadId) =>
@@ -331,6 +412,213 @@ it.effect.each(WAKES)("the end of a task delegated to a thread $who set to work:
     yield* endTurn(main);
     assert.strictEqual(yield* may(main), "allowed");
   }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each(WAKES)(
+  "a report joined by the end of a second task, delegated to a thread $who set to work: $may",
+  (wake) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* open(main);
+      yield* say(main);
+      const run = yield* liveRun(main);
+      for (const task of ["first", "second"]) {
+        yield* TestClock.adjust("1 minute");
+        yield* orchestrator.dispatch({
+          type: "delegated_task.request",
+          createdBy: "agent",
+          creationSource: "mcp",
+          commandId: CommandId.make(task),
+          parentThreadId: main,
+          parentRunId: run.id,
+          parentNodeId: run.rootNodeId!,
+          task,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          completionWake: "always",
+        });
+      }
+      const { subagents } = yield* orchestrator.getThreadProjection(main);
+      const [first, second] = ["first", "second"].map(
+        (task) => subagents.find(({ prompt }) => prompt === task)!.childThreadId!,
+      );
+      // Hugo is at something else, so the report waits in line.
+      yield* endTurn(main);
+      yield* say(main);
+      const told = (tasks: number) =>
+        orchestrator.streamDomainEvents.pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "message.updated" &&
+              event.payload.delegatedCompletion?.taskIds.length === tasks,
+          ),
+          Stream.runHead,
+          Effect.forkChild({ startImmediately: true }),
+        );
+      const one = yield* told(1);
+      yield* endTurn(first!);
+      yield* Fiber.join(one);
+      if (wake.woken) {
+        yield* say(second!, SCHEDULED);
+        yield* endTurn(second!);
+      }
+      const both = yield* told(2);
+      yield* endTurn(second!);
+      yield* Fiber.join(both);
+      assert.strictEqual(yield* may(main), "allowed");
+      yield* endTurn(main);
+      yield* startTurn(main);
+      assert.strictEqual(yield* may(main), wake.may);
+      yield* say(main);
+      yield* endTurn(main);
+      assert.strictEqual(yield* may(main), "allowed");
+    }).pipe(Effect.provide(layerTest)),
+);
+
+const mcpClient = McpSchema.McpServerClient.of({
+  clientId: 1,
+  protocolVersion: "2025-06-18",
+  clientCapabilities: {},
+  clientInfo: { name: "proposer-of", version: "1" },
+  initializePayload: {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "proposer-of", version: "1" },
+  },
+  getClient: Effect.die("unused"),
+});
+const LINK = { sessionId: "laptop", label: "Laptop" };
+/** Answers the question of a thread with the tool, as the agent of `from`, or of a linked machine. */
+const answer = (threadId: ThreadId, requestId: RuntimeRequestId, from: ThreadId | "linked") =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("1 minute");
+    const server = yield* McpServer.McpServer;
+    const result = yield* server
+      .callTool({
+        name: "yunoo_pending_request",
+        arguments: { action: "respond", threadId, requestId, answers: { one: "This one" } },
+      })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, {
+          environmentId: EnvironmentId.make("here"),
+          requestNamespace: from,
+          thread:
+            from === "linked"
+              ? undefined
+              : { threadId: from, providerSessionId: from, providerInstanceId: instanceId },
+          client: from === "linked" ? { ...LINK, access: "full-access", linked: true } : undefined,
+          capabilities: new Set(["orchestration"] as const),
+          issuedAt: 0,
+        }),
+        Effect.provideService(McpSchema.McpServerClient, mcpClient),
+      );
+    assert.isFalse(result.isError, JSON.stringify(result.content));
+  });
+const KINDS = [
+  { kind: "a question its turn waits on", live: true },
+  { kind: "a question it goes on without", live: false },
+];
+
+it.effect.each(
+  KINDS.flatMap((kind) => [
+    { ...kind, by: "a bot a person set to work", woken: false, linked: false, may: "allowed" },
+    { ...kind, by: "a bot a schedule woke", woken: true, linked: false, may: "denied" },
+    {
+      ...kind,
+      by: "a linked machine that names no thread",
+      woken: false,
+      linked: true,
+      may: "denied",
+    },
+  ]),
+)("$kind, answered by $by: $may", ({ live, woken, linked, may: expected }) =>
+  Effect.gen(function* () {
+    const other = ThreadId.make("thread:other");
+    const chain = Effect.gen(function* () {
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      return yield* threadChain((yield* threads.getThreadShell(main))!);
+    });
+    yield* open(main, undefined, linked ? { linkOrigin: LINK } : {});
+    yield* say(main);
+    yield* open(other);
+    yield* say(other, woken ? SCHEDULED : {});
+    const request = yield* ask(main, live);
+    const before = yield* chain;
+    yield* answer(main, request.id, linked ? "linked" : other);
+    // Whoever writes to that bot once it has answered changes nothing here.
+    yield* endTurn(other);
+    yield* say(other);
+    if (live) {
+      assert.strictEqual(yield* may(main), expected);
+      // A provider sends back its own copy of a question it saw answered.
+      const now = yield* DateTime.now;
+      yield* play({
+        id: EventId.make(`event:${request.id}:settled`),
+        type: "runtime-request.updated",
+        threadId: main,
+        occurredAt: now,
+        payload: { ...request, status: "resolved", resolvedAt: now },
+      });
+    } else {
+      // The answer waits in line like any message.
+      assert.strictEqual(yield* may(main), "allowed");
+      yield* endTurn(main);
+    }
+    assert.strictEqual(yield* may(main), expected);
+    // The rights on apps do not follow an answer.
+    assert.deepStrictEqual(yield* chain, before);
+    yield* say(main);
+    yield* endTurn(main);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each([{ answered: "before" }, { answered: "after" }])(
+  "a woken bot's answer still counts when it is given $answered the server restarts",
+  ({ answered }) =>
+    Effect.gen(function* () {
+      const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+      const other = ThreadId.make("thread:other");
+      yield* open(main);
+      yield* say(main);
+      yield* open(other);
+      yield* say(other, SCHEDULED);
+      const request = yield* ask(main, true);
+      if (answered === "before") yield* answer(main, request.id, other);
+      yield* TestClock.adjust("1 minute");
+      yield* recovery.recover;
+      if (answered === "after") {
+        assert.strictEqual(yield* may(main), "allowed");
+        yield* say(other, SCHEDULED);
+        yield* answer(main, request.id, other);
+      }
+      assert.strictEqual(yield* may(main), "denied");
+      yield* say(main);
+      if (answered === "after") yield* endTurn(main);
+      assert.strictEqual(yield* may(main), "allowed");
+    }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each(KINDS.flatMap((kind) => WAKES.map((wake) => ({ ...kind, ...wake }))))(
+  "$kind, answered in the app in a thread $who set to work: $may",
+  ({ live, woken, may: expected }) =>
+    Effect.gen(function* () {
+      yield* open(main);
+      yield* say(main, woken ? SCHEDULED : {});
+      const request = yield* ask(main, live);
+      yield* TestClock.adjust("1 minute");
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make("answer"),
+        threadId: main,
+        requestId: request.id,
+        answers: { one: "This one" },
+      });
+      assert.strictEqual(yield* may(main), expected);
+      if (!live) yield* endTurn(main);
+      assert.strictEqual(yield* may(main), expected);
+    }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("a watched pull request that changed: denied", () =>

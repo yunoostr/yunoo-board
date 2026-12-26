@@ -127,6 +127,21 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
         ON task.thread_id = ${id} AND task.subagent_id = ended.value
       WHERE task.subagent_id IS NULL OR task.child_thread_id IS NOT NULL
     ),
+    -- What an agent answered: it counts at once in the turn that waits for it, or once a turn takes
+    -- the message that carries it.
+    answered AS (
+      SELECT json_extract(payload_json, '$.answeredFrom.threadId') AS thread_id,
+        json_extract(payload_json, '$.answeredFrom.at') AS at
+      FROM orchestration_v2_projection_runtime_requests
+      WHERE thread_id = ${id}
+        AND json_type(payload_json, '$.answeredFrom') = 'object'
+        AND CASE json_extract(payload_json, '$.responseCapability.type')
+          WHEN 'message' THEN 'async-answer:' || runtime_request_id IN
+            (SELECT message_id FROM since)
+          ELSE json_extract(payload_json, '$.answeredFrom.at')
+            BETWEEN (SELECT at FROM led) AND ${until}
+        END
+    ),
     source AS (
       SELECT 'automatic' AS kind, NULL AS thread_id, MAX(at) AS at FROM since
       WHERE automatic HAVING COUNT(*) > 0
@@ -144,6 +159,7 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
         OR json_extract(since.payload, '$.linkedSender') IS NOT NULL
       UNION SELECT 'thread', thread_id, sent FROM reported
       UNION SELECT 'thread', thread_id, at FROM reported
+      UNION SELECT 'thread', thread_id, at FROM answered
     )
     SELECT led.at AS "led", COALESCE(source.kind, 'none') AS "kind",
       source.thread_id AS "threadId", source.at AS "at"
