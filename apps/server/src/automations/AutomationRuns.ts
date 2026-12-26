@@ -76,6 +76,7 @@ import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as Automations from "./Automations.ts";
+import { exampleOf, withoutKey } from "./exampleCall.ts";
 import {
   itemAt,
   kindOf,
@@ -101,9 +102,9 @@ type TriedRun = Required<AutomationRunNowInput>;
 interface Try {
   readonly automation: AutomationId;
   /** The address of its issue or pull request, or the digest of its call; null for neither. */
-  readonly on: string | null;
+  on: string | null;
   /** What tells that thing from another, whatever its address became. */
-  readonly thing: string | null;
+  thing: string | null;
   /** The digest of what the automation read of its item. */
   readonly read: string | null;
   /** The digest of the graph it walked. */
@@ -266,6 +267,11 @@ export class AutomationRuns extends Context.Service<
       kind: "refused" | "duplicate",
       reason: string,
       code: CallCode,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Withholds a key no longer in use from the example; the tries made on it stay good. */
+    readonly forgetKey: (
+      id: AutomationId,
+      key: string,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** The starts that did not happen and why, latest first. */
     readonly events: (
@@ -1684,15 +1690,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     encodeCall(call).pipe(Effect.orDie, Effect.flatMap(textDigest));
 
   /** The call a try was on, from where it was read; null once it is replaced or cleaned up. */
-  const triedCall = Effect.fn("AutomationRuns.triedCall")(function* (id: AutomationId, tried: Try) {
+  const triedCall = Effect.fn("AutomationRuns.triedCall")(function* (
+    id: AutomationId,
+    tried: Try,
+    trigger: AutomationGraph["trigger"],
+  ) {
     const kept = yield* keptCall(id);
-    if (kept !== null && (yield* callDigest(kept)) === tried.on) return kept;
+    if (kept !== null && (yield* callDigest(kept)) === tried.on) return exampleOf(kept, trigger);
     const [row] = yield* sql`
       SELECT run_id AS "runId", input_json AS "input" FROM workflow_runs
       WHERE workflow = ${Automations.workflowName(id)} AND run_id = ${tried.lastRun}
     `.pipe(Effect.flatMap(decodeLastRun), Effect.mapError(readFailed));
     const call = row === undefined ? null : startedOn(row.input);
-    return isCall(call) && (yield* callDigest(call)) === tried.on ? call : null;
+    return isCall(call) && (yield* callDigest(call)) === tried.on ? exampleOf(call, trigger) : null;
   });
 
   const setNext = (id: AutomationId, trigger: string, next: DateTime.Utc) =>
@@ -3023,6 +3033,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (tries.size > TRIES_KEPT && oldest !== undefined) tries.delete(oldest);
     return tryId;
   });
+  const forgetKey: AutomationRuns["Service"]["forgetKey"] = Effect.fn("AutomationRuns.forgetKey")(
+    function* (id, key) {
+      const [row] = yield* sql<{ readonly example: string | null }>`
+        SELECT example_json AS "example" FROM automation_hooks WHERE automation_id = ${id}
+      `.pipe(Effect.mapError(readFailed));
+      const before = row?.example ?? null;
+      if (before === null) return;
+      const after = yield* withoutKey(before, key);
+      yield* sql`
+        UPDATE automation_hooks SET example_json = ${after} WHERE automation_id = ${id}
+      `.pipe(Effect.mapError(storageFailed));
+      const digestOf = (json: string) =>
+        decodeCall(json).pipe(
+          Effect.flatMap(callDigest),
+          Effect.orElseSucceed(() => null),
+        );
+      const was = yield* digestOf(before);
+      const is = yield* digestOf(after);
+      for (const tried of tries.values()) {
+        if (was === null || tried.automation !== id || tried.on !== was) continue;
+        tried.on = is;
+        tried.thing = is;
+      }
+    },
+  );
   const runKeyOf = ({ id, tryId }: TriedRun) => `manual:${id}:${tryId}`;
   /** The try a run for real goes by, unless what it was on was run for real since. */
   const tryOf = Effect.fnUntraced(function* (input: TriedRun) {
@@ -3146,7 +3181,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         code: "itemChanged",
       });
     }
-    const call = trigger?.type === "webhook" ? yield* triedCall(input.id, tried) : null;
+    const call = trigger?.type === "webhook" ? yield* triedCall(input.id, tried, trigger) : null;
     if (trigger?.type === "webhook" && call === null) {
       return yield* tried.on === null
         ? new AutomationRunError({
@@ -3387,7 +3422,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         // person who did.
         const [newest] = items;
         const newestUrl = newest?.["url"];
-        const chosen =
+        const found =
           input.item !== undefined
             ? yield* itemAt(trigger, input.item, { body })
             : trigger?.type === "webhook"
@@ -3401,6 +3436,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
                     : null) ??
                   newest ??
                   null);
+        const chosen = isCall(found) ? exampleOf(found, trigger) : found;
         if (input.item !== undefined && chosen === null) {
           return yield* new WorkflowForgeError({
             reason: "This issue or pull request does not suit what starts the automation.",
@@ -3409,7 +3445,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered, waiting);
         const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
         const onItem = kindOf(trigger) !== null && chosen !== null && typeof url === "string";
-        const on = isCall(chosen) ? yield* callDigest(chosen) : onItem ? url : null;
+        // Of the call as it is stored: what is withheld of it can change while it stays the same.
+        const on = isCall(found) ? yield* callDigest(found) : onItem ? url : null;
         const thing = onItem ? thingOf(chosen) : on;
         const tryId = yield* keepTry({
           automation: input.id,
@@ -3439,7 +3476,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const call =
         trigger?.type === "webhook" ? yield* exampleCall(input.id, last?.fired ?? null) : null;
       const mask = yield* secrets;
-      const kept = call === null ? {} : { trigger: mask.json(call) };
+      const kept = call === null ? {} : { trigger: mask.json(exampleOf(call, trigger)) };
       if (last === null || (trigger?.type === "webhook" && !isCall(last.fired))) {
         return { results: kept };
       }
@@ -3448,16 +3485,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       }
       const results = yield* resultsOf(last.runId);
       const body = results[TRIGGER_BODY];
+      const fired = isCall(last.fired) ? exampleOf(last.fired, trigger) : last.fired;
       return {
         results: {
           ...results,
-          ...(last.fired === null
+          ...(fired === null
             ? {}
             : {
                 trigger: {
                   ...(typeof body === "string" ? { body } : {}),
                   ...Object.fromEntries(
-                    Object.entries(last.fired).map(([name, value]) => [name, mask.json(value)]),
+                    Object.entries(fired).map(([name, value]) => [name, mask.json(value)]),
                   ),
                 },
               }),
@@ -3475,6 +3513,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     startOnCall,
 
     noteCall,
+
+    forgetKey,
 
     events: Effect.fn("AutomationRuns.events")(function* (input) {
       yield* automations.find(input);

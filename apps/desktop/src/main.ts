@@ -250,17 +250,10 @@ const layerDesktopRuntime = layerDesktopLaunchLinks.pipe(
 
 DesktopApp.program.pipe(
   Effect.provide(layerDesktopRuntime),
-  Effect.catchCause((cause) =>
-    DesktopSecretMask.withheldFrom(cause).pipe(
-      Effect.provide(
-        DesktopSecretMask.layer.pipe(
-          Layer.provide(layerDesktopEnvironment),
-          Layer.provide(Layer.merge(NodeServices.layer, ElectronApp.layer)),
-        ),
-      ),
-      // Without a mask the app still says why it stopped.
-      Effect.catchCause(() => Effect.succeed(cause)),
-      Effect.flatMap(Effect.failCause),
+  DesktopSecretMask.withheldFrom(
+    DesktopSecretMask.layer.pipe(
+      Layer.provide(layerDesktopEnvironment),
+      Layer.provide(Layer.merge(NodeServices.layer, ElectronApp.layer)),
     ),
   ),
   NodeRuntime.runMain,

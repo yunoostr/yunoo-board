@@ -190,6 +190,7 @@ it.layer(NodeServices.layer)("the secrets of a database being opened", (it) => {
       const { exit, text, warnings } = yield* opened(damaged);
       assert.strictEqual(warnings.length, 1);
       assert.include(warnings[0], "could not be read yet to mask them");
+      assert.include(warnings[0], "SQLITE_NOTADB");
       assert.notInclude(warnings[0], "damaged");
       const alone = yield* Effect.void.pipe(
         Effect.provide(SqlitePersistence.layerFromPath(damaged)),

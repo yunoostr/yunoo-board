@@ -7,8 +7,11 @@ import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { WITHHELD } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { TestConsole } from "effect/testing";
@@ -255,6 +258,35 @@ it.effect("last writes that cannot be read are said, and what was written before
       }).pipe(Effect.withSpan("desktop-mask-wal-test")),
     );
     assert.include(logs, "could not be read to mask them");
+  }),
+);
+
+it.effect("what ends the app is told without its secrets, or as it is with no mask", () =>
+  Effect.gen(function* () {
+    const mask = Layer.mock(DesktopSecretMask.DesktopSecretMask)({
+      text: (text) => text.replaceAll(STORED, WITHHELD),
+      warn: Effect.void,
+    });
+    const ended = Effect.fnUntraced(function* (
+      masks: Layer.Layer<DesktopSecretMask.DesktopSecretMask>,
+    ) {
+      const started = yield* Deferred.make<void>();
+      const running = yield* Deferred.succeed(started, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.ensuring(Effect.die(new Error(`stopped by ${STORED}`))),
+        DesktopSecretMask.withheldFrom(masks),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(started);
+      yield* Fiber.interrupt(running);
+      const exit = yield* Fiber.await(running);
+      return exit._tag === "Failure" ? Cause.pretty(exit.cause) : "";
+    });
+    const shown = yield* ended(mask);
+    assert.include(shown, `stopped by ${WITHHELD}`);
+    assert.notInclude(shown, STORED);
+    const unmasked = Layer.effect(DesktopSecretMask.DesktopSecretMask, Effect.die("no mask"));
+    assert.include(yield* ended(unmasked), `stopped by ${STORED}`);
   }),
 );
 
