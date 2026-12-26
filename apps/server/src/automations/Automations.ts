@@ -70,8 +70,14 @@ export class Automations extends Context.Service<
     readonly updateDraft: (
       input: AutomationUpdateDraftInput,
     ) => Effect.Effect<Automation, AutomationError>;
-    /** The draft becomes the next version, unless one was published since `baseVersion`. */
-    readonly publish: (input: AutomationPublishInput) => Effect.Effect<Automation, AutomationError>;
+    /**
+     * The draft becomes the next version, unless one was published since `baseVersion`. What
+     * `alongside` writes is stored with it, or neither is.
+     */
+    readonly publish: (
+      input: AutomationPublishInput,
+      alongside?: (graph: AutomationGraph) => Effect.Effect<void, AutomationStorageError>,
+    ) => Effect.Effect<Automation, AutomationError>;
     /**
      * `pausedBy` says it is no person who pauses it: it started too often, or a bot does. Either
      * leaves one that is paused already as it is.
@@ -670,7 +676,7 @@ const make = Effect.gen(function* () {
       return yield* read(input.id);
     }),
 
-    publish: Effect.fn("Automations.publish")(function* (input) {
+    publish: Effect.fn("Automations.publish")(function* (input, alongside) {
       yield* enabled;
       yield* transaction(
         Effect.gen(function* () {
@@ -693,6 +699,7 @@ const make = Effect.gen(function* () {
             UPDATE automations SET published_version = ${version}, updated_at = ${now}
             WHERE automation_id = ${input.id}
           `;
+          if (alongside !== undefined) yield* alongside(graph);
         }),
       );
       yield* announce;
