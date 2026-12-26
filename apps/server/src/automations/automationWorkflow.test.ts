@@ -133,7 +133,11 @@ const harness = Effect.fnUntraced(function* (
             Layer.provide(NodeCrypto.layer),
           ),
         ),
-        Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+        Layer.provide(
+          Layer.mock(WorkflowDefinitions)({
+            health: Effect.succeed({ stopped: false, aside: new Map() }),
+          }),
+        ),
         Layer.provideMerge(
           Layer.succeedContext(
             yield* Effect.context<
@@ -538,6 +542,75 @@ it.effect("paused, an automation stops the runs its engine has not queued yet", 
           assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
         }
         assert.strictEqual((yield* workflows.get(first.runId)).run.status, "waiting");
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run stopped before its first step takes no room from the other automations", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const bot = { id: "sort", title: "", type: "bot", bot: "hugo", brief: text("Trie") } as const;
+    const { id, other } = yield* Effect.gen(function* () {
+      const queued = waitingForApproval("queue");
+      return {
+        id: yield* automationWith({
+          ...queued,
+          steps: [...queued.steps, bot],
+          links: [...queued.links, { from: "ok", to: "sort", branch: "yes" }],
+        }),
+        other: yield* automationWith({
+          trigger: { type: "manual" },
+          steps: [bot],
+          links: [{ from: "trigger", to: "sort" }],
+        }),
+      };
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const sql = yield* SqlClient.SqlClient;
+        const first = yield* launch({ id });
+        yield* workflows.waitFor(first.runId, (run) => run.detail === "ok");
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.detail?.startsWith("queue") === true);
+        yield* runs.setEnabled({ id, enabled: false });
+        // The engine writes its cleanup as a step, though it did none of its own.
+        assert.deepStrictEqual(
+          (yield* workflows.get(runId)).steps.flatMap(({ kind, name }) =>
+            kind === "queue" ? [] : [name],
+          ),
+          ["onEnd"],
+        );
+        // Ahead of the clock, which goes on by itself: all of them are of the last hour.
+        const ahead = "2999-01-01T00:00:00.000Z";
+        yield* sql`UPDATE workflow_runs SET started_at = ${ahead}`;
+        const makes = (key: string) => sql`
+          INSERT INTO workflow_runs (
+            run_id, workflow, version, engine_tag, idempotency_key, title, status,
+            started_at, updated_at, ended_at
+          ) VALUES (
+            ${key}, ${Automations.workflowName(id)}, 1, 'tag', ${key}, 'run', 'succeeded',
+            ${ahead}, ${ahead}, ${ahead}
+          )
+        `;
+        yield* Effect.forEach(
+          Array.from({ length: 58 }, (_, index) => `made-${index}`),
+          makes,
+        );
+        yield* sql`
+          INSERT INTO automation_held_starts (automation_id, start_key, trigger_json, watched, held_at)
+          VALUES (${other}, 'kept', '{}', '', ${ahead})
+        `;
+        const machineFull = Effect.map(
+          runs.list,
+          ({ automations }) => automations.find((each) => each.id === other)?.releasing,
+        );
+        // With the first run, whose step began, fifty-nine.
+        assert.deepStrictEqual(yield* machineFull, { perHour: 20 });
+        yield* makes("made-last");
+        assert.deepStrictEqual(yield* machineFull, { perHour: 20, machineFull: 60 });
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
