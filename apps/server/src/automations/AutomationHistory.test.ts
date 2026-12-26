@@ -1137,17 +1137,20 @@ it.effect("an answer stands for its own doubt: the next one asks again", () => {
     readingAs(tracker, nameless),
     Effect.fnUntraced(function* () {
       const workflows = yield* Workflows.Workflows;
+      const sql = yield* SqlClient.SqlClient;
       const runId = yield* openedIssue(tracker, "La page est vide");
       const { updatedAt: first } = yield* paused(runId, 1);
       tracker.cut.afterNextWrite = true;
       yield* workflows.resume(runId, { pausedAt: first });
-      const { resumesAt, updatedAt: second } = yield* paused(runId, 2);
-      assert.isNull(resumesAt);
+      assert.isNull((yield* paused(runId, 2)).resumesAt);
       assert.deepInclude(yield* failureOf(runId), { unsure: true, skippable: true });
+      // Going on by itself, it finds no answer to that doubt and writes nothing.
+      yield* sql`UPDATE workflow_runs SET held = 0 WHERE run_id = ${runId}`;
       yield* hoursLater;
-      assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+      const { status, updatedAt: pausedAt } = (yield* workflows.get(runId)).run;
+      assert.strictEqual(status, "paused");
       assert.lengthOf(commentsOf(tracker), 2);
-      yield* workflows.resume(runId, { pausedAt: second, isStepDone: true });
+      yield* workflows.resume(runId, { pausedAt, isStepDone: true });
       yield* workflows.waitFor(runId, (run) => run.status === "completed");
       assert.lengthOf(commentsOf(tracker), 2);
     }),
