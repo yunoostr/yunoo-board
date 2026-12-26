@@ -3721,6 +3721,34 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a server that starts again in the same moment gives its messages ids of their own", () =>
+  Effect.gen(function* () {
+    const { boot, database } = yield* harness();
+    /** The part of an id that tells one start of the engine from another. */
+    const starts = Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql<{ readonly part: number | bigint }>`
+        SELECT DISTINCT (id >> 12) & 1023 AS part FROM cluster_messages
+      `,
+    ).pipe(
+      Effect.map((rows) => rows.map(({ part }) => Number(part))),
+      Effect.provide(database),
+    );
+    const startOne = (id: string) =>
+      boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* workflows.start("pooled", { id }, { idempotencyKey: id });
+          yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+        }),
+      );
+    yield* startOne("k0");
+    const before = yield* starts;
+    yield* startOne("k1");
+    assert.isAbove((yield* starts).length, before.length);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a workflow with a concurrency runs that many at once and queues the rest", () =>
   Effect.gen(function* () {
     entered.length = 0;

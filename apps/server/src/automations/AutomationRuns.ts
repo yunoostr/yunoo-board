@@ -69,6 +69,7 @@ import {
   WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { isOutageCause, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import { engineTag } from "../workflows/workflow.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -2846,6 +2847,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
   });
 
+  const health = yield* StorageHealth;
+  let outageSeen = health.last();
   const sweep = Effect.gen(function* () {
     // Off, every automation forgets when it was next due and since when it looks at new items,
     // in the database, so turned on again, after a restart or not, it counts from then: what was
@@ -2856,6 +2859,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       return yield* sql`DELETE FROM automation_schedules`;
     }
     const now = yield* DateTime.now;
+    // First, as it tells whether the rest can be stored.
+    yield* inbox.forgetMade(
+      DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
+    );
+    yield* health.taken;
+    for (const outage of health.after(outageSeen)) {
+      yield* inbox.deadlinesMoved(outage);
+      outageSeen = outage.id;
+    }
     // Waits and approvals end on moments kept apart from the engine, whose timers start over.
     const { wakes, overdue } = yield* inbox.due(DateTime.formatIso(now));
     for (const { runId, step } of wakes) {
@@ -2869,9 +2881,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .withdraw(runId, step, { by: "the deadline", reason: "No answer came before it." })
         .pipe(Effect.catchCause((cause) => Effect.logWarning("An approval did not expire", cause)));
     }
-    yield* inbox.forgetMade(
-      DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
-    );
     yield* inbox
       .waitingForMachines(DateTime.formatIso(now))
       .pipe(
@@ -2910,7 +2919,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       );
     }
   }).pipe(
-    Effect.catchCause((cause) => Effect.logWarning("Automation schedules failed", cause)),
+    Effect.catchCause((cause) =>
+      isOutageCause(cause)
+        ? health.refused
+        : Effect.logWarning("Automation schedules failed", cause),
+    ),
     Effect.withSpan("AutomationRuns.sweep"),
   );
 
@@ -3591,10 +3604,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* workflows
         .answer(item.runId, item.step, { choice: input.approve ? "approve" : "refuse" }, by)
         .pipe(
-          Effect.catch(() =>
+          Effect.catch(({ problem }) =>
             Effect.flatMap(asked, (still) =>
               Effect.fail(
-                still === null ? new AutomationAnswerClosedError({ id: input.id }) : notAnswered,
+                still === null
+                  ? new AutomationAnswerClosedError({ id: input.id })
+                  : problem === UNSAVED
+                    ? new AutomationRunError({ problem })
+                    : notAnswered,
               ),
             ),
           ),

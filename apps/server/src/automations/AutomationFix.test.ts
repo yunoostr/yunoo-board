@@ -17,6 +17,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -33,6 +34,7 @@ import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
+import { makeStorageHealth, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { type Issue, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { issueReference, noteReference } from "../workflows/runReferences.ts";
@@ -78,10 +80,11 @@ const tracked = () => {
   const moved = new Map<string, string>();
   /** Refuses the comments that hold this. */
   const refuses = { text: null as string | null, tried: 0 };
-  /** Done as a comment is sent, and once it is there. */
-  const around: { before: Effect.Effect<void>; after: Effect.Effect<void> } = {
+  /** Done as a comment is sent, once it is there, and as one that was refused is to be kept. */
+  const around: Record<"before" | "after" | "noted", Effect.Effect<void>> = {
     before: Effect.void,
     after: Effect.void,
+    noted: Effect.void,
   };
   const urlOf = (address: object) => ("url" in address ? String(address.url) : "");
   const there = (address: object) =>
@@ -148,7 +151,17 @@ const served = Effect.fnUntraced(function* <A, E>(
     const inbox = yield* AutomationInbox.AutomationInbox;
     const definitions = (yield* automations.runnable).flatMap((version) =>
       "graph" in version
-        ? [automationDefinition({ ...version, inbox, workflowOf: () => undefined })]
+        ? [
+            automationDefinition({
+              ...version,
+              inbox: {
+                ...inbox,
+                noteValues: (...input) =>
+                  Effect.andThen(tracker.around.noted, inbox.noteValues(...input)),
+              },
+              workflowOf: () => undefined,
+            }),
+          ]
         : [],
     );
     const server = Layer.mergeAll(
@@ -167,6 +180,7 @@ const served = Effect.fnUntraced(function* <A, E>(
         ),
       ),
       Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+      Layer.provide(Layer.succeed(StorageHealth, makeStorageHealth())),
     );
     return yield* Effect.provide(use, server);
   }).pipe(
@@ -725,6 +739,95 @@ it.effect("a correction is kept with the resume, or neither is", () => {
       const { run } = yield* workflows.get(pause.runId);
       assert.deepInclude(run, { status: "paused", updatedAt: pause.pausedAt });
       assert.isNull(yield* inbox.fixOf(pause.runId, "ask"));
+    }),
+  );
+});
+
+/** Whether the database takes writes, as on a disk that fills up and has room again. */
+const takesWrites = (takes: boolean) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    Effect.orDie(sql.unsafe(`PRAGMA query_only = ${takes ? "OFF" : "ON"}`)),
+  );
+const openFailures = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return (yield* sql`
+    SELECT 1 FROM automation_inbox WHERE kind = 'runFailed' AND done_at IS NULL
+  `).length;
+});
+
+it.effect("a correction sent during an outage changes nothing, and goes once it is over", () => {
+  const tracker = tracked();
+  tracker.refuses.text = "refusé";
+  return withAutomation(
+    graphOf(ask("Texte refusé")),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const fixes = yield* AutomationFix.AutomationFix;
+      const workflows = yield* Workflows.Workflows;
+      const inbox = yield* AutomationInbox.AutomationInbox;
+      const { opened, ...pause } = yield* pausedRun(tracker, id);
+      const corrects = fixes.fixStep({ ...pause, step: "ask", values: { body: "Corrigé" } });
+      yield* takesWrites(false);
+      const refused = yield* Effect.flip(corrects);
+      assert.strictEqual("problem" in refused ? refused.problem : refused._tag, UNSAVED);
+      yield* Effect.sleep("1 minute");
+      yield* takesWrites(true);
+      yield* Effect.sleep("1 minute");
+      const { run } = yield* workflows.get(pause.runId);
+      assert.deepInclude(run, { status: "paused", updatedAt: pause.pausedAt });
+      assert.isNull(yield* inbox.fixOf(pause.runId, "ask"));
+      assert.strictEqual(yield* openFailures, 1);
+      assert.deepStrictEqual(yield* corrects, { problems: [] });
+      yield* over(pause.runId);
+      assert.strictEqual(yield* openFailures, 0);
+      assert.deepStrictEqual(tracker.comments(), [{ url: opened.url, body: "Corrigé" }]);
+    }),
+  );
+});
+
+it.effect("a text refused during an outage may be corrected once it is over", () => {
+  const tracker = tracked();
+  tracker.refuses.text = "refusé";
+  return withAutomation(
+    graphOf(ask("Texte refusé")),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const fixes = yield* AutomationFix.AutomationFix;
+      const context = yield* Effect.context<SqlClient.SqlClient>();
+      tracker.around.noted = Effect.provideContext(takesWrites(false), context);
+      const pausing = yield* Effect.forkScoped(pausedRun(tracker, id));
+      yield* Effect.sleep("5 minutes");
+      assert.isUndefined(pausing.pollUnsafe());
+      yield* takesWrites(true);
+      const { opened, ...pause } = yield* Fiber.join(pausing);
+      assert.strictEqual(tracker.refuses.tried, 1);
+      assert.deepInclude(yield* failureOf(pause.runId), { code: "refused", fixable: true });
+      const { values } = yield* fixes.stepToFix(pause);
+      assert.deepStrictEqual(values, { item: opened.url, body: "Texte refusé" });
+    }),
+  );
+});
+
+it.effect("a corrected step of a stopped run keeps its words until it is over", () => {
+  const tracker = tracked();
+  tracker.refuses.text = "refusé";
+  tracker.around.before = Effect.sleep("5 minutes");
+  return withAutomation(
+    graphOf(ask("Texte refusé")),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const fixes = yield* AutomationFix.AutomationFix;
+      const inbox = yield* AutomationInbox.AutomationInbox;
+      const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+      const body = `Corrigé ${SECRET}`;
+      yield* fixes.fixStep({ ...pause, step: "ask", values: { body } });
+      yield* Effect.sleep("1 minute");
+      assert.isTrue(yield* (yield* Workflows.Workflows).cancel(pause.runId));
+      yield* Effect.sleep("1 minute");
+      assert.strictEqual((yield* inbox.fixOf(pause.runId, "ask"))?.values.body, body);
+      yield* Effect.sleep("10 minutes");
+      const kept = yield* inbox.fixOf(pause.runId, "ask");
+      assert.strictEqual(kept?.values.body, `Corrigé ${WITHHELD}`);
     }),
   );
 });
