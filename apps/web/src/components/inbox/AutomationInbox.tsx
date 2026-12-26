@@ -26,7 +26,7 @@ import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
-import { AnswersAhead, useNamedBot } from "./AnswersAhead";
+import { AnswersAhead, givenAnswer, useNamedBot } from "./AnswersAhead";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { askedIn, questionBlocks } from "./questionBlocks";
 
@@ -67,8 +67,13 @@ function useOutcomeText(item: AutomationInboxItem) {
       return item.refuseLabel === ""
         ? gt`You refused. The automation took the other path.`
         : gt`You chose “${{ choice: item.refuseLabel }}”. The automation took the other path.`;
-    case "expired":
-      return gt`No answer came in time. The automation went on without it.`;
+    case "expired": {
+      const given = givenAnswer(item);
+      if (given === null) return gt`No answer came in time. The automation went on without it.`;
+      const choice =
+        given === "approve" ? item.approveLabel || gt`Approve` : item.refuseLabel || gt`Refuse`;
+      return gt`No answer came in time. The automation chose “${{ choice }}” by itself.`;
+    }
     case "cancelled":
       return gt`The run ended before anyone answered.`;
   }
@@ -288,6 +293,8 @@ export function AutomationInboxRow(props: {
   const outcome = useOutcomeText(item);
   const waiting = item.kind === "approval" && item.outcome === null;
   const title = useItemTitle(item);
+  const originText = useOriginText();
+  const titleFrom = item.kind === "approval" ? askedIn(item).titleFrom : undefined;
   const asker = useRequestBot(props.entry);
   const excerpt = props.done
     ? (outcome ?? "")
@@ -338,6 +345,9 @@ export function AutomationInboxRow(props: {
           >
             {title}
           </span>
+          {titleFrom === undefined ? null : (
+            <span className="text-xs text-muted-foreground">{originText(titleFrom, true)}</span>
+          )}
           {excerpt === "" ? null : (
             <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
               {excerpt}
@@ -365,16 +375,11 @@ export function AutomationInboxDetail(props: {
   const gt = useGT();
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
-  const answered =
-    item.kind === "approval" && (item.outcome === "approved" || item.outcome === "refused");
-  const run = useRequestRun(props.entry, answered);
+  const run = useRequestRun(props.entry, item.kind === "approval" && givenAnswer(item) !== null);
   const title = useItemTitle(item);
   const originText = useOriginText();
   const asked = item.kind === "approval" ? askedIn(item) : null;
   const asker = useRequestBot(props.entry);
-  // A run that ended well did every step it was sure to do; one still going, stopped or gone from
-  // the server does not say so.
-  const made = answered && run?.run.status === "completed";
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
@@ -449,7 +454,7 @@ export function AutomationInboxDetail(props: {
           )}
         </header>
         {item.kind === "approval" ? (
-          <AnswersAhead environmentId={environmentId} item={item} made={made} />
+          <AnswersAhead environmentId={environmentId} item={item} run={run} />
         ) : null}
         {item.kind === "approval" && item.outcome === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">

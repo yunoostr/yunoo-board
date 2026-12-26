@@ -10133,6 +10133,10 @@
   "94462360aca2f916": "ontem",
   "4a748b93515e6632": ["hoje às ", ["time"]],
   "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
+  "12dc7827a7b3600c": ["Aguarda sua aprovação, com as palavras de um bot: ", ["question"]],
+  "6660e82278823e63": ["Aguarda sua aprovação, com as palavras da issue: ", ["question"]],
+  "18679bf8b1cbc690": ["Aguarda sua aprovação, com as palavras do pull request: ", ["question"]],
+  "433f3c61d0092b8e": ["Aguarda sua aprovação, com palavras que a automação leu: ", ["question"]],
   "b5259d81113f81e0": "Publique-a de novo para que volte a funcionar",
   "60157f05686757d0": "Não é mais possível lê-la",
   "0cee1ccd8a4e4953": "Mude as etapas e publique-a para que volte a funcionar",
@@ -13733,6 +13737,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
   "889dc706634b035f": "Não foi possível carregar a pasta.",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
+  "c5be04da0678b9d7": ["marcado como já feito: ", ["change"]],
   "babb2176ac8074b8": ["não pode passar para ", ["state"], ": esse estado não existe mais"],
   "d17e005d21ae1d58": "não foi encontrado",
   "323f68f83011e573": "não pode ser mesclado: o commit não é conhecido",
@@ -13771,12 +13776,14 @@
   ],
   "94128d51e27389a8": "talvez seja atribuída",
   "9d818c7dccf7e29b": ["foi atribuída a ", ["name"]],
-  "f3371f4fb640d105": ["atribuída a ", ["name"]],
+  "adeab5de1625a272": ["será atribuída a ", ["name"]],
   "a2e6d8bfb02b98b1": ["passa para ", ["state"]],
-  "ecda106ca55dda7b": ["prioridade: ", ["priority"]],
-  "73328dd2612ccf16": ["rótulos: ", ["labels"]],
+  "c94b4ae51eb3acec": ["a prioridade passou a ", ["priority"]],
+  "d4f0fc691ec58a8e": ["a prioridade passará a ", ["priority"]],
   "d5467d62619c287e": "perdeu os rótulos",
   "96465f8e57b8473a": "perde os rótulos",
+  "e759733a5094738a": ["os rótulos foram substituídos por: ", ["labels"]],
+  "b20061fb8f919359": ["os rótulos serão substituídos por: ", ["labels"]],
   "44b769eace8cdee5": ["recebeu estes rótulos: ", ["labels"]],
   "6e31d6ec2eb141db": ["recebe estes rótulos: ", ["labels"]],
   "27d44f16a712d3a9": "pode ser criada",
@@ -13786,12 +13793,42 @@
   "f0b65813aec60dc8": ["será mesclado no commit ", ["commit"], ", e nenhum posterior"],
   "5e903ad8b646ff26": "mudou",
   "8c64acb67c8d85ce": "muda",
-  "7ff4bc4ef6b53354": [["change"], " (já era assim quando o pedido foi feito)"],
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (já era assim quando o pedido foi feito)"],
+        "other": [["changes"], " (tudo isso já era assim quando o pedido foi feito)"]
+      }
+    ]
+  ],
   "1c9f4dc6d6554720": "O Yunoo não conseguiu verificar.",
   "5935e555d36c954e": ["O Yunoo não conseguiu verificar: ", ["service"], " não está conectado."],
   "976469de09655fd5": ["O Yunoo não conseguiu verificar: ", ["service"], " pede para esperar."],
   "329d67fc77d64054": ["O Yunoo não conseguiu verificar: ", ["service"], " não está respondendo."],
   "1f4a649a55a78b9a": ["O Yunoo não conseguiu verificar no ", ["service"], "."],
+  "3571ef23c7cc70b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "um comentário",
+        "other": [["count"], " comentários"]
+      }
+    ]
+  ],
+  "c7360fa750473a0c": "a atribuição",
+  "f6b0055d2d259123": ["a mudança para ", ["state"]],
+  "9b1ec420f39cec37": "a prioridade",
+  "405f26314cc3c45f": "os rótulos",
+  "e63c12f3418b7888": "a criação",
+  "afe6742ba5c90276": "a mesclagem",
+  "279b98eadd527fd3": "uma mudança",
+  "938c5d0f294ea504": [["service"], " talvez já tenha feito esta etapa."],
+  "a25f5b557a19bf97": [["service"], " talvez já tenha feito isto: ", ["changes"], "."],
+  "54607f18086925d3": "A execução terminou antes de fazer isso.",
+  "630934960ba028bf": ["Não foi feito antes do fim da execução: ", ["changes"], "."],
   "4c2cd9cc5b2f23ed": "Nova issue",
   "12bea37f6f90c141": ["Nova issue: ", ["title"]],
   "535943ddadd9ae9b": "Um pull request ainda não conhecido",
@@ -13809,9 +13846,6 @@
     ["commit"],
     ", e nenhum posterior."
   ],
-  "475e91f8b7e45661": ["Se você escolher “", ["choice"], "”"],
-  "d59ce8b06c9fac47": "Nada muda: a automação termina aí.",
-  "72ebe8d19a29eb03": "Como está, a automação para aí: uma etapa não pode ser feita.",
   "d7511c4634917897": [
     "Depois disso, o workflow ",
     ["name"],
@@ -13822,6 +13856,10 @@
   "63a41326a3a23950": "A automação pode perguntar a você de novo mais adiante.",
   "06bebf565e02fedd": "Outras mudanças podem vir, dependendo do que acontecer depois.",
   "64c0e6c7e4f560e1": "Outras coisas podem mudar, e o Yunoo não sabe dizer quais.",
+  "475e91f8b7e45661": ["Se você escolher “", ["choice"], "”"],
+  "d59ce8b06c9fac47": "Nada muda: a automação termina aí.",
+  "72ebe8d19a29eb03": "Como está, a automação para aí: uma etapa não pode ser feita.",
+  "b49fd118a0456f5d": "Ver a execução",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
@@ -13829,6 +13867,11 @@
   "5b31d5ea11bc9652": "Você recusou. A automação seguiu o outro caminho.",
   "60a8125f4f35579a": ["Você escolheu “", ["choice"], "”. A automação seguiu o outro caminho."],
   "36fd2ec6ad168a2c": "Nenhuma resposta chegou a tempo. A automação continuou sem ela.",
+  "204c0962da978f2b": [
+    "Nenhuma resposta chegou a tempo. A automação escolheu “",
+    ["choice"],
+    "” por conta própria."
+  ],
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
   "d51b02cd94876e40": "Este título foi escrito por um bot",
   "502fd68ed19de45f": "Escrito por um bot",
@@ -13846,7 +13889,6 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "72e7c6715f434c10": "Ver a automação",
   "7265cc88f80607f7": "Editar a automação",
-  "b49fd118a0456f5d": "Ver a execução",
   "d27377e3d05dde53": "Arquivar",
   "3947010c65ccb2c6": ["“", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " está desconectado"],

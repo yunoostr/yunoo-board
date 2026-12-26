@@ -56,6 +56,7 @@ export type InboxEntry =
       readonly approveLabel: string;
       readonly refuseLabel: string;
       readonly deadline: string | null;
+      readonly onTimeout?: "approve" | "refuse";
       readonly merges?: ReadonlyArray<AutomationMergePin>;
       readonly about?: AutomationInboxAbout;
       readonly bot?: AutomationInboxBot;
@@ -528,6 +529,7 @@ const Entry = Schema.Union([
     approveLabel: Schema.String,
     refuseLabel: Schema.String,
     deadline: Schema.NullOr(Schema.String),
+    onTimeout: Schema.optionalKey(Schema.Literals(["approve", "refuse"])),
     merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
     about: Schema.optionalKey(AutomationInboxAbout),
     bot: Schema.optionalKey(AutomationInboxBot),
@@ -650,6 +652,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
             approveLabel: row.body.approveLabel,
             refuseLabel: row.body.refuseLabel,
             deadline: row.body.deadline,
+            ...(row.body.onTimeout === undefined ? {} : { onTimeout: row.body.onTimeout }),
             outcome: row.outcome,
             ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
             ...(row.body.about === undefined ? {} : { about: row.body.about }),

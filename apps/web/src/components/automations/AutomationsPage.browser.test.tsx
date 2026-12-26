@@ -248,6 +248,27 @@ it("says in words why one cannot see what it watches", async () => {
   await expect.element(screen.getByText("draft", { exact: true })).not.toBeInTheDocument();
 });
 
+it("says a bot wrote the question it waits on", async () => {
+  seed();
+  store.waiting = new Map([
+    [
+      "vps/a3",
+      {
+        itemId: "run-3:ok",
+        question: "Tout est vérifié",
+        questionFrom: "bot",
+        createdAt: "2026-12-20T09:00:00.000Z",
+        count: 1,
+      },
+    ],
+  ]);
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect
+    .element(screen.getByText("Waits for your approval, in a bot's words: Tout est vérifié"))
+    .toBeVisible();
+});
+
 it("says what cannot start, and on which machine all are stopped", async () => {
   using _none = { [Symbol.dispose]: () => void (store.stopped = []) };
   store.environments = [mac];

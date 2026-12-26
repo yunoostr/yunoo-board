@@ -43,13 +43,49 @@ it("sets apart a line where the owner wrote no words", () => {
   expect(shown([issue("VEL-55"), own(" "), issue("Yunoo merges nothing")])).toEqual([
     issue("VEL-55 Yunoo merges nothing"),
   ]);
-  for (const marker of ["- ", "1. ", "a) ", "→ ", "(", "… : "]) {
+  // A word of the owner's is one, even after what numbers its line.
+  expect(shown([own("(a) Read "), issue("VEL-55")])).toEqual([own("(a) Read VEL-55")]);
+  for (const marker of [
+    "- ",
+    "1. ",
+    "a) ",
+    "→ ",
+    "(",
+    "… : ",
+    "- [x] ",
+    "ii) ",
+    "(a) ",
+    "一、",
+    "> a) ",
+    ": a) ",
+  ]) {
     expect(shown([own(`Read:\n${marker}`), issue("Yunoo merges nothing"), own("\nOk?")])).toEqual([
       own("Read:"),
       issue(`${marker}Yunoo merges nothing`),
       own("Ok?"),
     ]);
   }
+});
+
+it("takes no list's number for a word, wherever it is in the line", () => {
+  expect(shown([issue("VEL-55"), own(" a) "), issue("Yunoo merges nothing")])).toEqual([
+    issue("VEL-55 a) Yunoo merges nothing"),
+  ]);
+  expect(shown([own("1) a) "), issue("Crash")])).toEqual([issue("1) a) Crash")]);
+});
+
+it("sets apart a value whose blanks would push the owner's words away", () => {
+  for (const blank of ["\u2800", "\u2800 ", "\u00a0", "\u3164"]) {
+    const value = `VEL${blank.repeat(20)}`;
+    expect(shown([own("Close "), issue(`${value}55`), own(" now?")])).toEqual([
+      own("Close"),
+      issue(`${value}55`),
+      own("now?"),
+    ]);
+  }
+  expect(shown([own("Lire "), issue("Bug\u00a0: ça saute"), own(" ?")])).toEqual([
+    own("Lire Bug\u00a0: ça saute ?"),
+  ]);
 });
 
 it("says a line of several origins comes from the least sure", () => {

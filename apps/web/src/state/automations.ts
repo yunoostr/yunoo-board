@@ -47,6 +47,8 @@ const automationsAtom = Atom.make((get) => {
 export interface WaitingApproval {
   readonly itemId: string;
   readonly question: string;
+  /** Who wrote `question` when the owner did not, as an approval's `titleFrom`. */
+  readonly questionFrom?: string | undefined;
   readonly createdAt: string;
   readonly count: number;
 }
@@ -64,6 +66,7 @@ const waitingApprovalsAtom = Atom.make((get) => {
           ? {
               itemId: item.id,
               question: item.asked?.title ?? item.question,
+              questionFrom: item.asked?.titleFrom,
               createdAt: item.createdAt,
             }
           : known),
