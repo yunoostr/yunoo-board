@@ -2597,6 +2597,57 @@ describe("a queue that is full", () => {
       }),
   );
 
+  it.effect("says what fills it while it is on: runs that wait, blocked ones, or both", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const id = yield* automationWith(opened("project-1"));
+        const fills = Effect.map(runs.list, ({ automations }) => automations[0]?.queueFull);
+        const stop = (count: number) => sql`
+          UPDATE workflow_runs SET status = 'paused' WHERE run_id IN (
+            SELECT run_id FROM workflow_runs WHERE ended_at IS NULL ORDER BY run_id LIMIT ${count}
+          )
+        `;
+        yield* running(id, AutomationRuns.QUEUED_AT_MOST + 1);
+        assert.deepStrictEqual(yield* fills, { count: 20, by: "turn" });
+        yield* stop(3);
+        assert.deepStrictEqual(yield* fills, { count: 20, by: "mixed" });
+        // All but the one going on, which makes room once it ends.
+        yield* stop(20);
+        assert.deepStrictEqual(yield* fills, { count: 20, by: "mixed" });
+        yield* stop(21);
+        assert.deepStrictEqual(yield* fills, { count: 21, by: "blocked" });
+        yield* sql`UPDATE workflow_runs SET ended_at = started_at WHERE run_id = 'held-0'`;
+        assert.isUndefined(yield* fills);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("says nothing of it once paused, nor where runs do not queue", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        const fills = Effect.map(runs.list, ({ automations }) =>
+          automations.map((each) => each.queueFull?.by),
+        );
+        const parallel = yield* automationWith(opened("project-1"), "parallel");
+        yield* running(parallel, AutomationRuns.QUEUED_AT_MOST + 1);
+        yield* sql`UPDATE workflow_runs SET run_id = 'other-' || run_id`;
+        const queued = yield* automationWith(opened("project-1"), "queue");
+        yield* running(queued, AutomationRuns.QUEUED_AT_MOST + 1);
+        assert.deepStrictEqual(yield* fills, [undefined, "turn"]);
+        yield* runs.setEnabled({ id: queued, enabled: false });
+        assert.deepStrictEqual(yield* fills, [undefined, undefined]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("keeps a start that failed to be tried again once there is room", () =>
     Effect.gen(function* () {
       const { started, failing, tracker, layer } = yield* setup();
@@ -2823,6 +2874,7 @@ describe("what comes while a bot step's automation paused by itself", () => {
         yield* runs.setEnabled({ id, enabled: true });
         yield* sweepFor("2026-12-23T09:06:00.000Z", 1);
         assert.deepStrictEqual(startedOn(harness.started), []);
+        assert.deepInclude(yield* listed, { enabled: true, heldStarts: 200, heldFull: true });
         // Each run ends before the next one starts.
         const later = DateTime.makeUnsafe("2026-12-23T10:10:00.000Z");
         for (let turn = 0; turn < 280; turn++) {

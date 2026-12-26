@@ -1152,7 +1152,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         : {};
     if (mismatch !== null) {
       yield* forgetHeld(id, start);
-      yield* noted(id, "skipped", "A start kept while it was paused no longer matches it.", {
+      yield* noted(id, "skipped", "A start that waited no longer matches it.", {
         code: "noLongerMatches",
         ...itemIn(trigger),
         ...mismatch,
@@ -1398,7 +1398,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         yield* noted(
           version.id,
           "missed",
-          `More than ${Automations.HELD_AT_MOST} starts came while it was paused: the ones after are not kept.`,
+          `More than ${Automations.HELD_AT_MOST} starts were waiting: the ones after are not kept.`,
           { code: "heldFull", count: kept.count },
         );
       }
@@ -3337,6 +3337,39 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return { starts, isWatching, keepsHeld: kept.length > 0 };
   });
 
+  /** Those with as many unfinished runs as a queue takes, and how many an error blocks. */
+  const filledQueues = sql<{
+    readonly workflow: string;
+    readonly count: number;
+    readonly blocked: number;
+  }>`
+    SELECT workflow, COUNT(*) AS count, COUNT(*) FILTER (WHERE status = 'paused') AS blocked
+    FROM workflow_runs WHERE ended_at IS NULL
+    GROUP BY workflow HAVING COUNT(*) > ${QUEUED_AT_MOST}
+  `.pipe(
+    Effect.map((rows) => new Map(rows.map((row) => [row.workflow, row]))),
+    Effect.mapError(readFailed),
+  );
+  /** What fills the queue of one that is on, as `turnedDown` finds it. */
+  const withQueue = Effect.fnUntraced(function* (
+    each: AutomationSummary,
+    filled: Effect.Success<typeof filledQueues>,
+  ) {
+    const runs = filled.get(Automations.workflowName(each.id));
+    if (!each.enabled || runs === undefined || each.publishedVersion === null) return each;
+    const graph = yield* automations.version(each.id, each.publishedVersion);
+    if (!Option.exists(graph, (known) => whileRunningOf(known) === "queue")) return each;
+    const { count, blocked } = runs;
+    return {
+      ...each,
+      queueFull:
+        blocked === count
+          ? { count, by: "blocked" }
+          : // One of the others is going on, and waits for nothing.
+            { count: count - 1, by: blocked === 0 ? "turn" : "mixed" },
+    };
+  });
+
   /** How one that is on again makes the starts it kept, while some wait. */
   const withReleasing = Effect.fnUntraced(function* (
     each: AutomationSummary,
@@ -3388,6 +3421,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const list = Effect.gen(function* () {
     const listed = yield* automations.list;
     const { stopped, aside } = yield* definitions.health;
+    const filled = yield* filledQueues;
     return {
       ...listed,
       ...(stopped ? { stopped } : {}),
@@ -3402,7 +3436,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
                     version: each.publishedVersion,
                   }),
                 );
-          if (why === undefined) return yield* withReleasing(each, listed.automations);
+          if (why === undefined) {
+            return yield* withQueue(yield* withReleasing(each, listed.automations), filled);
+          }
           // Published as it is, the same graph breaks the same way.
           if (why === "broken") return { ...each, cannotStart: "change" };
           const found = yield* Effect.option(automations.find({ id: each.id }));
