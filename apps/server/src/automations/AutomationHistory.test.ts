@@ -1120,9 +1120,15 @@ it.effect("an answer is noted for the step it was given to, and no other", () =>
       const sql = yield* SqlClient.SqlClient;
       const runId = yield* openedIssue(tracker, "La page est vide");
       yield* paused(runId, 1);
-      // A step before it whose doubt was answered too, and one whose name starts the same.
-      const answered = { at: "2026-12-23T09:00:00.000Z", writer: null, look: "done" } as const;
-      for (const step of ["first", "ask2"]) yield* inbox.setSending(runId, step, answered);
+      // Two steps answered before it, one whose name starts the same.
+      for (const step of ["first/sending", "ask2/sending"]) {
+        yield* sql`
+          INSERT INTO automation_intents (run_id, step, automation_id, kind, target, body, created_at)
+          SELECT run_id, ${step}, automation_id, kind, target,
+            json_set(body, '$.look', 'done'), created_at
+          FROM automation_intents WHERE run_id = ${runId} AND step = 'ask/sending'
+        `;
+      }
       yield* inbox.runGoesOn(runId, { answer: { step: "ask", said: "allowed" } });
       const noted = yield* sql<{ step: string; look: string | null }>`
         SELECT step, json_extract(body, '$.look') AS "look" FROM automation_intents
