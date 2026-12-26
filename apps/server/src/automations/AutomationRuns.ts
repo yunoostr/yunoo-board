@@ -3755,26 +3755,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       // watches another project reads it anew, and so does one after a version nobody can read.
       // Stored with it, or a server stopped in between would read on from the place of the last.
       let startsOver = false;
-      const published = yield* (
-        automations
-          .publish(
-            input,
-            Effect.fnUntraced(function* ({ trigger }) {
-              if (Option.isNone(before) || before.value !== watchedBy(trigger)) {
-                yield* inbox.forgetWatch(input.id);
-              } else if (
-                Automations.awaitedOf(Option.getOrNull(start)) !== Automations.awaitedOf(trigger)
-              ) {
-                // The issues that already match are others. A start to be tried again is kept: it is
-                // checked against this version when its turn comes.
-                yield* inbox.forgetPlace(input.id);
-              } else return;
-              yield* inbox.forgetIssues(input.id);
-              startsOver = true;
-            }),
-          )
-          // Not between a start's check against the last version and that start.
-          .pipe(lockOf(input.id).withPermits(1))
+      const published = yield* automations.publish(
+        input,
+        Effect.fnUntraced(function* ({ trigger }) {
+          if (Option.isNone(before) || before.value !== watchedBy(trigger)) {
+            yield* inbox.forgetWatch(input.id);
+          } else if (
+            Automations.awaitedOf(Option.getOrNull(start)) !== Automations.awaitedOf(trigger)
+          ) {
+            // The issues that already match are others. A start to be tried again is kept: it is
+            // checked against this version when its turn comes.
+            yield* inbox.forgetPlace(input.id);
+          } else return;
+          yield* inbox.forgetIssues(input.id);
+          startsOver = true;
+        }),
       );
       for (const { trigger } of lost?.starts ?? []) {
         yield* noted(
