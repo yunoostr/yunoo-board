@@ -33,6 +33,7 @@ import { botLaunch } from "../bots/botTask.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -161,7 +162,7 @@ const make = Effect.gen(function* () {
         projectId: issue.projectId,
         commandId: CommandId.make(`issue-task:${task.threadId}:${key}`),
         threadId: task.threadId,
-        messageId: MessageId.make(`issue-task:${task.threadId}:${key}`),
+        messageId: MessageId.make(`${OWN_MESSAGE.issueTask}${task.threadId}:${key}`),
         text,
         attachments: [],
         mode: "auto",
@@ -265,7 +266,7 @@ const make = Effect.gen(function* () {
         workspaceStrategy,
         botId: bot.id,
         initialMessage: {
-          messageId: MessageId.make(`issue-task:${id}`),
+          messageId: MessageId.make(`${OWN_MESSAGE.issueTask}${id}`),
           text: planText(issue),
           attachments: [],
         },

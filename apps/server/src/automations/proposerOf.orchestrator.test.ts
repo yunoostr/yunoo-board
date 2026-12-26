@@ -16,6 +16,8 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
+  ProviderTurnId,
+  RunId,
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
@@ -26,6 +28,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as TestClock from "effect/testing/TestClock";
@@ -34,7 +37,10 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as BotChildReports from "../bots/BotChildReports.ts";
 import * as BotMail from "../bots/BotMail.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as BotTask from "../bots/botTask.ts";
 import { threadChain, unattended } from "../bots/threadChain.ts";
+import * as AssetSigner from "../assets/AssetSigner.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
@@ -43,10 +49,13 @@ import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexA
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
+import * as RestartContinuation from "../orchestration-v2/RestartContinuation.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
 import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -54,10 +63,16 @@ import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ProjectService from "../project/ProjectService.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as AutomationProposals from "./AutomationProposals.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
@@ -81,7 +96,11 @@ const layerEngine = ProviderReplayHarness.layerWithRegistry(
   { databaseLayer: layerDatabase, runEffectWorker: false, runContinuationWorker: true },
 );
 /** The tools an agent calls, on the real engine. */
-const layerTools = McpHttpServer.layerThreadToolkit.pipe(
+const layerTools = Layer.mergeAll(
+  McpHttpServer.layerThreadToolkit,
+  McpHttpServer.layerOrchestratorToolkit,
+  McpHttpServer.layerAttachmentToolkit,
+).pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provideMerge(BotMail.layer),
   Layer.provide(
@@ -94,12 +113,20 @@ const layerTools = McpHttpServer.layerThreadToolkit.pipe(
       Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
       Layer.mock(ThreadSearch.ThreadSearch)({}),
-      ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-proposer-of-" }),
-      SecureRandom.layerWebCrypto,
-      NodeCrypto.layer,
+      Layer.mock(ProjectService.ProjectService)({}),
+      Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+      ProviderAdapterRegistry.layerFromAdapters([adapter]),
+      Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+      Layer.mock(SecretRequests.SecretRequests)({}),
+      HandoffTestkit.layerUnused,
+      AssetSigner.layer.pipe(
+        Layer.provideMerge(ServerSecretStore.layer),
+        Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-proposer-of-" })),
+      ),
+      DocumentText.layer,
     ),
   ),
-  Layer.provide(NodeServices.layer),
+  Layer.provide(Layer.mergeAll(SecureRandom.layerWebCrypto, NodeCrypto.layer, NodeServices.layer)),
 );
 const layerTest = Layer.mergeAll(
   BotChildReports.layer,
@@ -108,7 +135,7 @@ const layerTest = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(ThreadManagementService.layer),
   Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
-  Layer.provide(ServerSettings.layerTest()),
+  Layer.provideMerge(ServerSettings.layerTest()),
   Layer.provideMerge(
     Layer.mergeAll(
       layerDatabase,
@@ -117,6 +144,7 @@ const layerTest = Layer.mergeAll(
         Layer.provide(layerDatabase),
       ),
       layerEngine,
+      ProviderContinuationRequests.layer,
       Layer.mock(Bots.Bots)({
         get: (id) =>
           Effect.succeed({
@@ -509,6 +537,7 @@ const use = (name: string, input: Record<string, unknown>, from: ThreadId | "lin
       Effect.provideService(McpSchema.McpServerClient, mcpClient),
     );
     assert.isFalse(result.isError, JSON.stringify(result.content));
+    return result.structuredContent;
   });
 const answer = (threadId: ThreadId, requestId: RuntimeRequestId, from: ThreadId | "linked") =>
   use(
@@ -856,4 +885,455 @@ it.effect.each(WAKES)(
       assert.strictEqual(why === null ? "allowed" : "denied", expected);
       assert.strictEqual(yield* may(main), expected);
     }).pipe(Effect.provide(layerTest)),
+);
+
+const copied = Schema.decodeUnknownEffect(Schema.Struct({ targetThreadId: ThreadId }));
+it.effect.each<{
+  readonly copy: string;
+  readonly by: string;
+  /** Who works in the copy, first to last; only the first one's turn comes back. */
+  readonly work: ReadonlyArray<"person" | "schedule" | "waking">;
+  readonly from: ThreadId | "linked" | "app";
+  /** Who writes the message that carries the merge. */
+  readonly carrier?: "person";
+  readonly may: string;
+}>([
+  { copy: "a person worked in", by: "a person", work: ["person"], from: "app", may: "allowed" },
+  {
+    copy: "a person worked in",
+    by: "a bot a person set to work",
+    work: ["person"],
+    from: asking,
+    may: "allowed",
+  },
+  {
+    copy: "a woken bot worked in",
+    by: "that bot",
+    work: ["waking"],
+    from: waking,
+    may: "denied",
+  },
+  { copy: "a schedule woke", by: "a person", work: ["schedule"], from: "app", may: "denied" },
+  {
+    copy: "a schedule woke",
+    by: "a bot a person set to work",
+    work: ["schedule"],
+    from: asking,
+    may: "denied",
+  },
+  {
+    copy: "a person worked in after a schedule",
+    by: "a bot a person set to work",
+    work: ["schedule", "person"],
+    from: asking,
+    may: "denied",
+  },
+  {
+    copy: "a person worked in",
+    by: "a bot a schedule woke",
+    work: ["person"],
+    from: waking,
+    may: "denied",
+  },
+  {
+    copy: "a person worked in",
+    by: "a linked machine that names no thread",
+    work: ["person"],
+    from: "linked",
+    may: "denied",
+  },
+  {
+    copy: "a schedule woke",
+    by: "a person, whose own message carries it",
+    work: ["schedule"],
+    from: "app",
+    carrier: "person",
+    may: "allowed",
+  },
+])("a copy $copy, merged by $by: $may", ({ work, from, carrier, may: expected }) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* open(asking);
+    yield* say(asking);
+    yield* open(waking);
+    yield* say(waking, SCHEDULED);
+    yield* open(main, undefined, from === "linked" ? { linkOrigin: LINK } : {});
+    yield* say(main);
+    const first = (yield* liveRun(main)).id;
+    yield* endTurn(main);
+    const { targetThreadId: copy } = yield* use(
+      "yunoo_thread_transfer",
+      { action: "fork", threadId: main, sourcePoint: { type: "run", runId: first } },
+      from === "app" ? asking : from,
+    ).pipe(Effect.flatMap(copied));
+    const runs: Array<RunId> = [];
+    for (const who of work) {
+      yield* say(
+        copy,
+        who === "person"
+          ? {}
+          : who === "schedule"
+            ? SCHEDULED
+            : { createdBy: "agent", creationSource: "mcp", senderThreadId: waking },
+      );
+      runs.push((yield* liveRun(copy)).id);
+      yield* endTurn(copy);
+    }
+    const before = yield* chainOf(main);
+    const sourcePoint = { type: "run" as const, runId: runs[0]! };
+    if (from === "app") {
+      yield* TestClock.adjust("1 minute");
+      yield* orchestrator.dispatch({
+        type: "thread.merge_back",
+        commandId: CommandId.make("merge"),
+        sourceThreadId: copy,
+        targetThreadId: main,
+        sourcePoint,
+        createdBy: "user",
+        creationSource: "web",
+      });
+    } else {
+      yield* use(
+        "yunoo_thread_transfer",
+        { action: "merge_back", threadId: copy, targetThreadId: main, sourcePoint },
+        from,
+      );
+    }
+    // Whoever writes in the copy or to that bot once it is merged changes nothing here.
+    yield* say(copy);
+    yield* endTurn(waking);
+    yield* say(waking);
+    assert.strictEqual(yield* may(waking), "allowed");
+    // Nobody has read it yet, and the rights on apps do not follow a merge.
+    assert.strictEqual(yield* may(main), "allowed");
+    assert.deepStrictEqual(yield* chainOf(main), before);
+    yield* say(
+      main,
+      carrier === "person"
+        ? {}
+        : { createdBy: "agent", creationSource: "mcp", senderThreadId: asking },
+    );
+    const { contextTransfers } = yield* orchestrator.getThreadProjection(main);
+    assert.deepStrictEqual(
+      contextTransfers.filter(({ type }) => type === "merge_back").map(({ status }) => status),
+      ["consumed"],
+    );
+    assert.strictEqual(yield* may(main), expected);
+    yield* endTurn(main);
+    yield* say(main);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+const FILE = {
+  type: "file" as const,
+  id: "thread-main-file",
+  name: "notes.txt",
+  mimeType: "text/plain",
+  sizeBytes: 4,
+};
+it.effect.each([
+  { by: "a bot a person set to work", from: asking, may: "allowed" },
+  { by: "a bot a schedule woke", from: waking, may: "denied" },
+  { by: "a linked machine that names no thread", from: "linked" as const, may: "denied" },
+])("attachments sent by $by: $may", ({ from, may: expected }) =>
+  Effect.gen(function* () {
+    yield* open(asking);
+    yield* say(asking);
+    yield* open(waking);
+    yield* say(waking, SCHEDULED);
+    yield* open(main, undefined, from === "linked" ? { linkOrigin: LINK } : {});
+    yield* say(main, { attachments: [FILE] });
+    yield* endTurn(main);
+    assert.strictEqual(yield* may(main), "allowed");
+    yield* use(
+      "yunoo_thread_send_attachments",
+      { threadId: main, message: "Work", attachments: [FILE] },
+      from,
+    );
+    assert.strictEqual(yield* may(main), expected);
+    yield* endTurn(main);
+    yield* say(main);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+/** The starts of the ids Yunoo gives the messages it writes. */
+const OWN_IDS = [
+  ...Object.values(OWN_MESSAGE),
+  BotTask.SKILL_DRAFT_THREAD_PREFIX,
+  BotTask.SKILL_TRIAL_THREAD_PREFIX,
+];
+it.effect.each(OWN_IDS.map((start) => ({ start })))(
+  "a tool's message whose key starts as $start is not taken for one of Yunoo's",
+  ({ start }) =>
+    Effect.gen(function* () {
+      yield* open(main, undefined, { linkOrigin: LINK });
+      yield* say(main);
+      yield* endTurn(main);
+      yield* use(
+        "yunoo_thread_send",
+        { threadId: main, message: "Work", clientRequestId: `${start}1` },
+        "linked",
+      );
+      assert.include((yield* lastMessage(main)).id, encodeURIComponent(start));
+      assert.strictEqual(yield* may(main), "denied");
+      yield* endTurn(main);
+      yield* say(main);
+      assert.strictEqual(yield* may(main), "allowed");
+    }).pipe(Effect.provide(layerTest)),
+);
+
+type Needs = Layer.Success<typeof layerTest>;
+const messagesOf = (threadId: ThreadId) =>
+  Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
+    projections.getThreadRecords(threadId, ["messages"], { messageRoles: ["user"] }),
+  );
+const dispatch = (command: OrchestrationV2Command) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) => orchestrator.dispatch(command));
+const SERVER = { createdBy: "agent", creationSource: "server" } as const;
+const PERSONS = { createdBy: "user", creationSource: "server" } as const;
+const written = (start: string, by: Partial<Dispatch>) => (threadId: ThreadId) =>
+  say(threadId, { messageId: MessageId.make(`${start}${threadId}:1`), ...by });
+/** Work the provider did in the background ended; its message starts a turn. */
+const backgroundEnds = (
+  notification: NonNullable<
+    ProviderContinuationRequests.ProviderContinuationRequest["notification"]
+  >,
+  delivery: "adapter_buffered" | "message_text",
+) =>
+  Effect.fnUntraced(function* (threadId: ThreadId) {
+    yield* TestClock.adjust("1 minute");
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const told = yield* orchestrator.streamDomainEvents.pipe(
+      Stream.filter((event) => event.type === "run.created"),
+      Stream.runHead,
+      Effect.forkChild({ startImmediately: true }),
+    );
+    const { providerThreads } = yield* orchestrator.getThreadProjection(threadId);
+    yield* (yield* ProviderContinuationRequests.ProviderContinuationRequests).offer({
+      threadId,
+      providerThreadId: providerThreads[0]!.id,
+      driver: adapter.driver,
+      detail: "It ended.",
+      delivery,
+      notification,
+    });
+    yield* Fiber.join(told);
+  });
+
+/** What Yunoo writes in a thread itself. It is no one's work: it changes nothing to the answer. */
+const YUNOO: ReadonlyArray<{
+  readonly what: string;
+  readonly write: (threadId: ThreadId) => Effect.Effect<void, Error, Needs>;
+  /** The turn under way goes on, and is not ended first. */
+  readonly during?: true;
+}> = [
+  {
+    what: "a restart",
+    during: true,
+    write: Effect.fnUntraced(function* (threadId) {
+      yield* startTurn(threadId);
+      const { id, activeAttemptId, rootNodeId } = yield* liveRun(threadId);
+      const { providerThreads } = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(
+        threadId,
+      );
+      const now = yield* DateTime.now;
+      yield* play({
+        id: EventId.make(`event:${id}:provider-turn`),
+        type: "provider-turn.updated",
+        threadId,
+        runId: id,
+        occurredAt: now,
+        payload: {
+          id: ProviderTurnId.make(`provider-turn:${id}`),
+          providerThreadId: providerThreads[0]!.id,
+          nodeId: rootNodeId!,
+          runAttemptId: activeAttemptId,
+          nativeTurnRef: null,
+          ordinal: 1,
+          status: "running",
+          startedAt: now,
+          completedAt: null,
+        },
+      });
+      yield* (yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService).recover;
+      yield* RestartContinuation.continueRestartedRun({ threadId, sourceRunId: id });
+    }),
+  },
+  { what: "a usage limit that ended", write: written(OWN_MESSAGE.limitResume, SERVER) },
+  { what: "a compaction", write: written(OWN_MESSAGE.idleCompaction, SERVER) },
+  {
+    what: "a command that ended",
+    write: backgroundEnds(
+      { source: { kind: "command" }, outcome: "completed", summary: "Command finished" },
+      "message_text",
+    ),
+  },
+  {
+    what: "background work that ended",
+    write: backgroundEnds(
+      { source: { kind: "background_task" }, outcome: "updated", summary: "It moved on" },
+      "adapter_buffered",
+    ),
+  },
+  {
+    what: "native subagents that ended",
+    write: backgroundEnds(
+      { source: { kind: "subagent" }, outcome: "completed", summary: "2 subagents finished" },
+      "adapter_buffered",
+    ),
+  },
+  {
+    what: "a link card a person answered",
+    write: written("message:link-request:", {
+      ...SERVER,
+      notification: {
+        source: { kind: "background_task" },
+        outcome: "completed",
+        summary: "Linked Laptop",
+      },
+    }),
+  },
+  {
+    what: "a pull request Yunoo merged",
+    write: written(OWN_MESSAGE.merged, { createdBy: "system", creationSource: "server" }),
+  },
+  { what: "an issue a person gave the bot", write: written(OWN_MESSAGE.issueTask, PERSONS) },
+  {
+    what: "the owner's decision on bots that write to each other",
+    write: written(OWN_MESSAGE.ownerDecision, PERSONS),
+  },
+  { what: "a skill to write", write: written(BotTask.SKILL_DRAFT_THREAD_PREFIX, PERSONS) },
+  { what: "a skill to try", write: written(BotTask.SKILL_TRIAL_THREAD_PREFIX, PERSONS) },
+  {
+    what: "a person's answer to a question it went on without",
+    during: true,
+    write: Effect.fnUntraced(function* (threadId) {
+      const { id: requestId } = yield* ask(threadId);
+      yield* dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make("answer"),
+        threadId,
+        requestId,
+        answers: { one: "This one" },
+      });
+      yield* endTurn(threadId);
+    }),
+  },
+  {
+    what: "what a person wrote with a refusal",
+    during: true,
+    write: Effect.fnUntraced(function* (threadId) {
+      const request = yield* ask(threadId, true);
+      yield* play({
+        id: EventId.make(`event:${request.id}:approval`),
+        type: "runtime-request.updated",
+        threadId,
+        occurredAt: yield* DateTime.now,
+        payload: {
+          ...request,
+          kind: "command",
+          responseCapability: {
+            type: "live",
+            providerSessionId: session,
+            supportsFeedback: true,
+          },
+        },
+      });
+      yield* dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make("refuse"),
+        threadId,
+        requestId: request.id,
+        decision: "decline",
+        feedback: "Not this one",
+      });
+    }),
+  },
+  {
+    what: "its own move to a worktree",
+    write: (threadId) =>
+      dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("move"),
+        threadId,
+        branch: "work",
+        worktreePath: "/repo/work",
+        continuation: {
+          messageId: MessageId.make(`${OWN_MESSAGE.worktreeContinuation}1`),
+          text: "Go on",
+        },
+      }),
+  },
+  {
+    what: "what a provider tells its own subagent",
+    write: Effect.fnUntraced(function* (threadId) {
+      const now = yield* DateTime.now;
+      yield* play({
+        id: EventId.make("event:prompt"),
+        type: "message.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          createdBy: "agent",
+          creationSource: "provider",
+          id: MessageId.make("message:provider:codex:native-item:prompt"),
+          threadId,
+          runId: null,
+          nodeId: null,
+          role: "user",
+          text: "Look into it",
+          attachments: [],
+          streaming: false,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+    }),
+  },
+];
+it.effect.each(YUNOO.flatMap((message) => WAKES.map((wake) => ({ ...message, ...wake }))))(
+  "in a thread $who set to work, $what: $may",
+  ({ write, during, woken, may: expected }) =>
+    Effect.gen(function* () {
+      yield* open(main);
+      yield* say(main, woken ? SCHEDULED : {});
+      const { messages: before } = yield* messagesOf(main);
+      if (during === undefined) yield* endTurn(main);
+      yield* write(main);
+      const { messages } = yield* messagesOf(main);
+      assert.isAbove(messages.length, before.length);
+      assert.strictEqual(yield* may(main), expected);
+    }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a message of the server that nothing tells apart is refused until a person writes", () =>
+  Effect.gen(function* () {
+    yield* open(main);
+    yield* say(main);
+    yield* endTurn(main);
+    yield* say(main, SERVER);
+    assert.strictEqual(yield* may(main), "denied");
+    yield* endTurn(main);
+    yield* say(main);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("two agents that change the same waiting message at once are both kept", () =>
+  Effect.gen(function* () {
+    yield* open(asking);
+    yield* say(asking);
+    yield* open(waking);
+    yield* say(waking, SCHEDULED);
+    yield* open(main);
+    yield* say(main);
+    yield* say(main);
+    yield* Effect.all([edit(main, waking), edit(main, asking)], { concurrency: "unbounded" });
+    const { editedFrom } = yield* lastMessage(main);
+    assert.sameMembers(editedFrom?.map(({ threadId }) => threadId) ?? [], [waking, asking]);
+    yield* endTurn(main);
+    assert.strictEqual(yield* may(main), "denied");
+  }).pipe(Effect.provide(layerTest)),
 );

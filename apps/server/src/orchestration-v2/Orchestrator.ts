@@ -102,6 +102,7 @@ import {
 } from "./contextBoundary.ts";
 import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import { combinePullRequestWatchWakes, type PullRequestWatchWake } from "./pullRequestWatch.ts";
+import { OWN_MESSAGE } from "./ownMessages.ts";
 import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
@@ -6958,6 +6959,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       status: "pending",
       resolution: null,
       createdBy: command.createdBy,
+      ...(command.requestedFromThreadId === undefined
+        ? {}
+        : { requestedFromThreadId: command.requestedFromThreadId }),
       error:
         sourceProviderThread === undefined ? "Source merge-back run has no provider thread." : null,
       createdAt: now,
@@ -12821,7 +12825,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const emitEvent = emit(events, command);
       const requestNode = context.node;
       if (command.feedback !== undefined) {
-        const messageId = MessageId.make(`approval-feedback:${command.requestId}`);
+        const messageId = MessageId.make(`${OWN_MESSAGE.approvalFeedback}${command.requestId}`);
         // Record the reply for every client without dispatching a prompt to the parent agent.
         yield* emitEvent({
           type: "message.updated",
@@ -12992,7 +12996,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           type: "message.dispatch" as const,
           commandId: command.commandId,
           threadId: command.threadId,
-          messageId: MessageId.make(`async-answer:${command.requestId}`),
+          messageId: MessageId.make(`${OWN_MESSAGE.answer}${command.requestId}`),
           text: replies.join("\n\n"),
           attachments: Object.values(command.attachmentsByQuestionId ?? {}).flat(),
           createdBy: "user" as const,

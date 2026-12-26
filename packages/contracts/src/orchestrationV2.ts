@@ -357,6 +357,8 @@ export const OrchestrationV2ContextTransfer = Schema.Struct({
   ]),
   resolution: Schema.NullOr(OrchestrationV2ContextTransferResolution),
   createdBy: OrchestrationV2Actor,
+  /** An agent asked for this merge, not a person: its thread, null when it has none here. */
+  requestedFromThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   error: Schema.NullOr(Schema.String),
   createdAt: Schema.DateTimeUtc,
   updatedAt: Schema.DateTimeUtc,
@@ -4232,6 +4234,8 @@ export const OrchestrationV2Command = Schema.Union([
     sourceThreadId: ThreadId,
     targetThreadId: ThreadId,
     sourcePoint: OrchestrationV2ThreadForkSourcePoint,
+    /** Set by the server for an agent's request: its thread, null when it has none here. */
+    requestedFromThreadId: Schema.optional(Schema.NullOr(ThreadId)),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({

@@ -8,8 +8,10 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as BotMail from "./BotMail.ts";
+import { SKILL_DRAFT_THREAD_PREFIX, SKILL_TRIAL_THREAD_PREFIX } from "./botTask.ts";
 
 // More threads than any chain of bots asking bots; past it, the origin counts as lost.
 const MAX_CHAIN = 64;
@@ -73,11 +75,26 @@ interface Moment {
   readonly until: string;
 }
 
+const { worktreeContinuation, ...SERVER_WRITTEN } = OWN_MESSAGE;
+/** How the ids of the messages the server writes without a notification start. */
+const SERVER_WRITTEN_IDS = [
+  ...Object.values(SERVER_WRITTEN),
+  SKILL_DRAFT_THREAD_PREFIX,
+  SKILL_TRIAL_THREAD_PREFIX,
+];
+/** Notifications of the bot's own work, or of the server's. A thread they name is judged besides. */
+const OWN_NOTIFICATIONS = [
+  "system",
+  "command",
+  "background_command",
+  "subagent",
+  "background_task",
+];
+
 /**
  * What set a thread to work as of `until`, since a person's last message there, taken at `led`. A
- * message counts once a turn takes it, and no longer as a person's once an agent has changed it.
- * What it hands on dates from when it was first sent, a change to it from that change, a delegated
- * task from its end; any other report also from when it was taken, as it may change.
+ * message counts once a turn takes it. What Yunoo or a provider writes is no one's work and changes
+ * nothing; any other message whose sender is not known is of an unknown origin.
  */
 const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
   const sql = yield* SqlClient.SqlClient;
@@ -91,7 +108,7 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
     readonly at: string | null;
   }>`
     WITH taken AS (
-      SELECT message.message_id, message.payload_json AS payload,
+      SELECT message.message_id, message.run_id, message.payload_json AS payload,
         COALESCE(json_extract(message.payload_json, '$.firstSentAt'), message.created_at) AS sent,
         MAX(message.created_at,
           COALESCE(json_extract(run.payload_json, '$.startedAt'), message.created_at)) AS at,
@@ -100,8 +117,22 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
           OR COALESCE(json_extract(message.payload_json, '$.notification.source.kind'), '')
             = 'monitor' AS automatic,
         COALESCE(json_extract(message.payload_json, '$.createdBy'), 'user') = 'user'
-          AND json_extract(message.payload_json, '$.creationSource') IN ('web', 'mobile')
-          AND json_type(message.payload_json, '$.editedFrom') IS NULL AS person
+          AND COALESCE(json_extract(message.payload_json, '$.creationSource'), '')
+            IN ('web', 'mobile') AS typed,
+        json_type(message.payload_json, '$.editedFrom') IS NOT NULL AS edited,
+        CASE COALESCE(json_extract(message.payload_json, '$.creationSource'), '')
+          WHEN 'provider' THEN TRUE
+          WHEN 'mcp' THEN message.message_id GLOB ${`${worktreeContinuation}*`}
+          WHEN 'server' THEN ${sql.or(
+            SERVER_WRITTEN_IDS.map((start) => sql`message.message_id GLOB ${`${start}*`}`),
+          )}
+            OR json_type(message.payload_json, '$.delegatedCompletion') IS NOT NULL
+            OR COALESCE(json_extract(message.payload_json, '$.notification.source.kind'), '')
+              IN ${sql.in(OWN_NOTIFICATIONS)}
+            OR json_extract(message.payload_json, '$.notification.source.childThreadId')
+              IS NOT NULL
+          ELSE FALSE
+        END AS own
       FROM orchestration_v2_projection_messages AS message
       LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = message.run_id
       WHERE message.thread_id = ${id}
@@ -112,7 +143,7 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
     ),
     led AS (
       SELECT COALESCE(MAX(at), '') AS at FROM taken
-      WHERE person AND NOT automatic AND at <= ${until}
+      WHERE typed AND NOT edited AND NOT automatic AND at <= ${until}
     ),
     since AS (SELECT * FROM taken WHERE at <= ${until} AND at >= (SELECT at FROM led)),
     reported AS (
@@ -129,6 +160,22 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
         ON task.thread_id = ${id} AND task.subagent_id = ended.value
       WHERE task.subagent_id IS NULL OR task.child_thread_id IS NOT NULL
     ),
+    -- What came back from a copy, unless a person's own message brought it: it counts as of the turn
+    -- it comes from and of the merge, with who asked for the merge.
+    merged AS (
+      SELECT transfer.source_thread_id AS copy, transfer.payload_json AS payload,
+        json_extract(transfer.payload_json, '$.createdAt') AS asked,
+        json_extract(source.payload_json, '$.completedAt') AS ended
+      FROM since
+      JOIN orchestration_v2_projection_runs AS run ON run.run_id = since.run_id
+        AND json_extract(run.payload_json, '$.userMessageId') = since.message_id
+      JOIN orchestration_v2_projection_context_transfers AS transfer
+        ON transfer.target_thread_id = ${id} AND transfer.target_run_id = run.run_id
+          AND transfer.type = 'merge_back'
+      LEFT JOIN orchestration_v2_projection_runs AS source
+        ON source.run_id = json_extract(transfer.payload_json, '$.sourcePoint.runId')
+      WHERE edited OR NOT typed
+    ),
     -- What an agent answered: it counts at once in the turn that waits for it, or once a turn takes
     -- the message that carries it.
     answered AS (
@@ -138,12 +185,14 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
       WHERE thread_id = ${id}
         AND json_type(payload_json, '$.answeredFrom') = 'object'
         AND CASE json_extract(payload_json, '$.responseCapability.type')
-          WHEN 'message' THEN 'async-answer:' || runtime_request_id IN
+          WHEN 'message' THEN ${OWN_MESSAGE.answer} || runtime_request_id IN
             (SELECT message_id FROM since)
           ELSE json_extract(payload_json, '$.answeredFrom.at')
             BETWEEN (SELECT at FROM led) AND ${until}
         END
     ),
+    -- A message dates from when it was first sent, a change to it from that change, a delegated task
+    -- from its end; any other report also from when it was taken, as it may change.
     source AS (
       SELECT 'automatic' AS kind, NULL AS thread_id, MAX(at) AS at FROM since
       WHERE automatic HAVING COUNT(*) > 0
@@ -159,9 +208,15 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
       WHERE mail.message_id IS NOT NULL
         OR json_extract(since.payload, '$.senderThreadId') IS NOT NULL
         OR json_extract(since.payload, '$.linkedSender') IS NOT NULL
+        OR NOT (typed OR automatic OR own)
       UNION SELECT 'thread', thread_id, sent FROM reported
       UNION SELECT 'thread', thread_id, at FROM reported
       UNION SELECT 'thread', thread_id, at FROM answered
+      UNION SELECT 'thread', copy, asked FROM merged
+      UNION SELECT 'thread', copy, ended FROM merged WHERE ended IS NOT NULL
+      UNION SELECT 'thread', json_extract(payload, '$.requestedFromThreadId'), asked FROM merged
+      WHERE json_extract(payload, '$.createdBy') <> 'user'
+        OR json_type(payload, '$.requestedFromThreadId') IS NOT NULL
       UNION SELECT 'thread', json_extract(edit.value, '$.threadId'), json_extract(edit.value, '$.at')
       FROM since, json_each(since.payload, '$.editedFrom') AS edit
     )

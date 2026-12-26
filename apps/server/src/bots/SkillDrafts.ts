@@ -6,6 +6,7 @@ import {
   BotSkillRejectedError,
   type BotStorageError,
   CommandId,
+  MessageId,
   type SkillDraft,
   SkillDraftThreadError,
   type SkillDraftRef,
@@ -257,7 +258,7 @@ const make = Effect.gen(function* () {
         createdBy: "user",
         creationSource: "server",
         // The sentence alone: what a writing thread does with it is in the bot's instructions.
-        initialMessage: { text: request, attachments: [] },
+        initialMessage: { messageId: MessageId.make(threadId), text: request, attachments: [] },
       })
       .pipe(
         Effect.tapError(() => bots.removeSkillDraft({ botId, id })),
@@ -360,7 +361,11 @@ const make = Effect.gen(function* () {
         botId,
         createdBy: "user",
         creationSource: "server",
-        initialMessage: { text: mergeMessage(name, request, copied), attachments: [] },
+        initialMessage: {
+          messageId: MessageId.make(threadId),
+          text: mergeMessage(name, request, copied),
+          attachments: [],
+        },
       })
       .pipe(
         Effect.tapError(() =>
@@ -420,6 +425,7 @@ const make = Effect.gen(function* () {
         createdBy: "user",
         creationSource: "server",
         initialMessage: {
+          messageId: MessageId.make(threadId),
           text: draftTrialMessage(draft.name, yield* bots.skillDraftFile({ botId, id })),
           attachments: [],
         },
