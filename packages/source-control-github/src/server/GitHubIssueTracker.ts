@@ -55,11 +55,19 @@ const asksStatuses = (host: string) => host.toLowerCase() === "github.com";
 
 const isResponseError = Schema.is(GitHubRequestPolicy.GitHubApiResponseError);
 
-/** GitHub refused the status fields themselves, as it may for an account the preview skips. */
-const statusesRefused = (error: IssueTrackerError) =>
-  isResponseError(error.cause) &&
-  (error.cause.githubErrors ?? []).some((message) =>
-    /planningStatus|viewerCanSetStatus|\bstatus\b/i.test(message),
+const STATUS_FIELD = /planningStatus|viewerCanSetStatus|\bstatus\b/i;
+
+/**
+ * GitHub does not offer the status fields here, or forbids them, as it may for an account the
+ * preview skips. A failure on one of them says nothing of the kind: it is one of the read.
+ */
+const statusesRefused = ({ cause }: IssueTrackerError) =>
+  isResponseError(cause) &&
+  (cause.githubErrors ?? []).some(
+    (message, index) =>
+      STATUS_FIELD.test(message) &&
+      (message.includes("doesn't exist on type") ||
+        cause.githubErrorTypes?.[index] === "FORBIDDEN"),
   );
 
 const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+$/;

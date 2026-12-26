@@ -587,62 +587,92 @@ describe("GitHubIssueTracker", () => {
     }),
   );
 
-  it.effect("reads and lists issues without statuses when GitHub refuses the status fields", () =>
-    Effect.gen(function* () {
-      const operations: string[] = [];
-      const http = HttpClient.make((request) => {
-        if (request.body._tag !== "Uint8Array") return Effect.die("Expected a JSON request.");
-        const { query } = decodeVariables(new TextDecoder().decode(request.body.body));
-        const operation = query.match(/query\s+(\w+)/)?.[1] ?? "";
-        operations.push(operation);
-        const page = { hasNextPage: false, endCursor: null };
-        const detail = JSON.parse(DETAIL_RESPONSE);
-        Object.assign(detail.data.repository.issue, {
-          labels: { pageInfo: page, nodes: [] },
-          closedByPullRequestsReferences: { pageInfo: page, nodes: [] },
-        });
-        const body =
-          operation === "IssueSearchWithStatus" || operation === "IssueDetailWithStatus"
-            ? {
-                data: null,
-                errors: [{ message: "Field 'status' doesn't exist on type 'Issue'" }],
-              }
-            : operation === "IssueDetail"
-              ? detail
-              : { data: { search: { pageInfo: page, nodes: [] } } };
-        return Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            new Response(JSON.stringify(body), {
-              headers: { "content-type": "application/json" },
-            }),
-          ),
-        );
+  /** GitHub answering each query that names the statuses with `errors`, and any other in full. */
+  const failingOnStatuses = Effect.fnUntraced(function* (errors: ReadonlyArray<object>) {
+    const operations: string[] = [];
+    const http = HttpClient.make((request) => {
+      if (request.body._tag !== "Uint8Array") return Effect.die("Expected a JSON request.");
+      const { query } = decodeVariables(new TextDecoder().decode(request.body.body));
+      const operation = query.match(/query\s+(\w+)/)?.[1] ?? "";
+      operations.push(operation);
+      const page = { hasNextPage: false, endCursor: null };
+      const detail = JSON.parse(DETAIL_RESPONSE);
+      Object.assign(detail.data.repository.issue, {
+        labels: { pageInfo: page, nodes: [] },
+        closedByPullRequestsReferences: { pageInfo: page, nodes: [] },
       });
-      const api = yield* GitHubIssueTracker.make.pipe(Effect.provide(transport(http)));
-      const listing = yield* api.listIssues({
-        cwd: "/w",
-        host: "github.com",
-        scope: "acme/web",
+      const body =
+        operation === "IssueSearchWithStatus" || operation === "IssueDetailWithStatus"
+          ? { data: null, errors }
+          : operation === "IssueDetail"
+            ? detail
+            : { data: { search: { pageInfo: page, nodes: [] } } };
+      return Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          new Response(JSON.stringify(body), {
+            headers: { "content-type": "application/json" },
+          }),
+        ),
+      );
+    });
+    const api = yield* GitHubIssueTracker.make.pipe(Effect.provide(transport(http)));
+    const on = { cwd: "/w", host: "github.com", scope: "acme/web" };
+    return {
+      operations,
+      listing: api.listIssues({
+        ...on,
         state: "open",
         involvement: "all",
         sort: "updated",
         limit: 10,
-      });
-      expect(listing.items).toEqual([]);
-      const issue = yield* api.getIssue({
-        cwd: "/w",
-        host: "github.com",
-        scope: "acme/web",
-        key: "42",
-      });
-      expect(issue.key).toBe("42");
+      }),
+      issue: api.getIssue({ ...on, key: "42" }),
+    };
+  });
+
+  it.effect.each([
+    {
+      how: "does not offer the status fields",
+      error: {
+        path: ["query", "repository", "issue", "status"],
+        extensions: { code: "undefinedField", typeName: "Issue", fieldName: "status" },
+        message: "Field 'status' doesn't exist on type 'Issue'",
+      },
+    },
+    {
+      how: "forbids them to the account",
+      error: {
+        type: "FORBIDDEN",
+        path: ["repository", "planningStatuses"],
+        message: "Resource not accessible by personal access token",
+      },
+    },
+  ])("reads and lists issues without statuses when GitHub $how", ({ error }) =>
+    Effect.gen(function* () {
+      const { operations, listing, issue } = yield* failingOnStatuses([error]);
+      expect((yield* listing).items).toEqual([]);
+      expect((yield* issue).key).toBe("42");
       expect(operations).toEqual([
         "IssueSearchWithStatus",
         "IssueSearch",
         "IssueDetailWithStatus",
         "IssueDetail",
       ]);
+    }),
+  );
+
+  it.effect("a failure on the statuses alone fails the read, and gives no other states", () =>
+    Effect.gen(function* () {
+      const { operations, listing, issue } = yield* failingOnStatuses([
+        {
+          path: ["repository", "planningStatuses"],
+          message: "Something went wrong while executing your query.",
+        },
+      ]);
+      expect((yield* Effect.flip(listing)).reason).toBe("failed");
+      expect((yield* Effect.flip(issue)).reason).toBe("failed");
+      expect(operations).toEqual(["IssueSearchWithStatus", "IssueDetailWithStatus"]);
     }),
   );
 
