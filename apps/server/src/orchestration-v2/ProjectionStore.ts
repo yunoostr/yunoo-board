@@ -3505,7 +3505,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 status = excluded.status,
                 created_at = excluded.created_at,
                 resolved_at = excluded.resolved_at,
-                payload_json = excluded.payload_json
+                -- A provider sends back its own copy of an answered question, without its origin.
+                payload_json = CASE
+                  WHEN json_type(
+                    orchestration_v2_projection_runtime_requests.payload_json, '$.answeredFrom'
+                  ) = 'object'
+                  THEN json_set(excluded.payload_json, '$.answeredFrom', json_extract(
+                    orchestration_v2_projection_runtime_requests.payload_json, '$.answeredFrom'
+                  ))
+                  ELSE excluded.payload_json
+                END
             `;
               break;
             }

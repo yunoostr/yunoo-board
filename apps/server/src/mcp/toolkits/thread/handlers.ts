@@ -303,7 +303,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       Effect.gen(function* () {
         const requestId = yield* required(input.requestId, "requestId");
         const answers = yield* required(input.answers, "answers");
-        const { threads, projection } = yield* readQuestion({
+        const { threads, projection, caller } = yield* readQuestion({
           threadId: input.threadId,
           requestId,
         });
@@ -314,6 +314,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
             commandId: yield* newCommandId(),
             requestId,
             answers,
+            answeredFromThreadId: caller?.id ?? null,
           })
           .pipe(Effect.mapError(dispatchFailure));
         return { sequence: result.sequence };
