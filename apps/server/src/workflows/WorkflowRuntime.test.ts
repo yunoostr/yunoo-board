@@ -16,6 +16,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -35,6 +36,9 @@ import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_Workflow
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
+import { secretMask } from "@yunoo/shared/secretMask";
+import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { type AgentResult, WorkflowAgents } from "./WorkflowAgents.ts";
 import { every, Tick } from "./triggers.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
@@ -363,6 +367,80 @@ it.effect("a load error points at the file's line, not a helper whose name ends 
         ?.problems.map((problem) => [problem.file, problem.line]),
       [["greet.ts", 3]],
     );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** Longer than what is kept of a reason, which then ends inside the secret it quotes. */
+const planted = `planted-${"9f27c1d4".repeat(150)}`;
+const quoting = `${"x".repeat(1_300)} ${planted} and on`;
+const knowsPlanted = Effect.provideService(KnownSecrets.KnownSecrets, {
+  mask: Effect.succeed(KnownSecrets.maskOf(secretMask([planted]))),
+});
+const assertWithheld = (text: string | null | undefined) => {
+  assert.include(text ?? "", WITHHELD);
+  assert.notInclude(text ?? "", "planted-");
+  assert.notInclude(text ?? "", "9f27c1d4");
+};
+
+it.effect("why a file is not loaded, written or deleted is said without its secrets", () =>
+  Effect.gen(function* () {
+    let refused: "draft" | "file" | "removal" | undefined;
+    const denied = (method: string, path: string) =>
+      Effect.fail(
+        PlatformError.systemError({
+          _tag: "PermissionDenied",
+          module: "FileSystem",
+          method,
+          pathOrDescriptor: path,
+          description: quoting,
+        }),
+      );
+    const { fileSystem, at, made } = yield* setup((fileSystem) => ({
+      ...fileSystem,
+      writeFileString: (path, ...rest) =>
+        refused === (path.includes(".check-") ? "draft" : "file")
+          ? denied("writeFileString", path)
+          : fileSystem.writeFileString(path, ...rest),
+      remove: (path, ...rest) =>
+        refused === "removal" && !path.includes(".check-")
+          ? denied("remove", path)
+          : fileSystem.remove(path, ...rest),
+    }));
+    yield* fileSystem.writeFileString(
+      at("breaks.ts"),
+      `throw new Error(${JSON.stringify(quoting)});\n`,
+    );
+    yield* Effect.gen(function* () {
+      const definitions = yield* WorkflowRuntime.WorkflowDefinitions;
+      const read = yield* definitions.read;
+      const breaks = read.files.find((file) => file.name === "breaks.ts");
+      assertWithheld(breaks?.problems[0]?.message);
+      assertWithheld(read.problem);
+      for (const at of ["draft", "file", "removal"] as const) {
+        refused = at;
+        const answer = yield* at === "removal"
+          ? definitions.remove("breaks.ts")
+          : definitions.save("greet.ts", greet("hello"));
+        assert.isFalse(answer.changed);
+        assertWithheld(answer.problems[0]?.message);
+      }
+    }).pipe(Effect.provide(Layer.effectContext(knowsPlanted(made))), Effect.scoped);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("why no engine starts is said without its secrets", () =>
+  Effect.gen(function* () {
+    const { made } = yield* setup(undefined, () =>
+      Layer.effect(Workflows.Workflows, Effect.die(new Error(quoting))),
+    );
+    yield* Effect.gen(function* () {
+      const { problem } = yield* Effect.flatMap(
+        WorkflowRuntime.WorkflowDefinitions,
+        (definitions) => definitions.read,
+      );
+      assert.include(problem ?? "", "The workflow engine did not start");
+      assertWithheld(problem);
+    }).pipe(Effect.provide(Layer.effectContext(knowsPlanted(made))), Effect.scoped);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

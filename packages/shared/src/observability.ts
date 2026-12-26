@@ -620,7 +620,7 @@ export function redactCauseCredentials(
     return cause;
   }
   const pretty = Cause.pretty(cause);
-  const redacted = redact(redactUrlCredentials(pretty));
+  const redacted = redactUrlCredentials(redact(pretty));
   return redacted === pretty ? cause : Cause.die(new Error(redacted));
 }
 
@@ -766,7 +766,7 @@ class LocalFileSpan implements Tracer.Span {
     const cause = attributes?.["effect.cause"];
     const nextAttributes =
       typeof cause === "string"
-        ? { ...attributes, "effect.cause": redactUrlCredentials(cause) }
+        ? { ...attributes, "effect.cause": redactUrlCredentials(this.redact(cause)) }
         : (attributes ?? {});
     this.events.push([name, startTime, nextAttributes]);
     this.delegate.event(

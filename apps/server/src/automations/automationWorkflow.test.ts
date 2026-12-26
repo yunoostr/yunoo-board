@@ -40,7 +40,7 @@ import { TestClock } from "effect/testing";
 import { messagePreviewText } from "../orchestration-v2/WireProjection.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import { secretMask } from "./secretMask.ts";
+import { secretMask } from "@yunoo/shared/secretMask";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";

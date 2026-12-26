@@ -293,6 +293,7 @@ it.effect("the address where a token is exchanged is shown, unless it holds a se
           tokenEndpoint: "https://auth.example.com/oauth/token",
           token_endpoint: "https://auth.example.com/oauth/other",
           secretEndpoint: "https://auth.example.com/hook?key=tok-in-address-1",
+          revocationEndpoint: "https://auth.example.com/exchange/tok-in-path-123456",
           clientSecret: "tok-client-123456",
         }),
       );
@@ -300,6 +301,28 @@ it.effect("the address where a token is exchanged is shown, unless it holds a se
       assert.strictEqual(yield* masked(shown), shown);
       assert.strictEqual(
         yield* masked("https://auth.example.com/hook?key=tok-in-address-1 tok-client-123456"),
+        `${WITHHELD} ${WITHHELD}`,
+      );
+      assert.strictEqual(
+        yield* masked("https://auth.example.com/exchange/tok-in-path-123456 tok-in-path-123456"),
+        `${WITHHELD} ${WITHHELD}`,
+      );
+    }),
+  ),
+);
+
+it.effect("a stored secret that can no longer be read stays withheld", () =>
+  withSecrets(
+    Effect.fnUntraced(function* (write) {
+      const files = yield* FileSystem.FileSystem;
+      const { directory = "" } = yield* ServerSecretStore.ServerSecretStore;
+      yield* write("first", "tok-first-123456");
+      assert.strictEqual(yield* masked("tok-first-123456"), WITHHELD);
+      yield* files.remove(`${directory}/first.bin`);
+      yield* files.makeDirectory(`${directory}/first.bin`);
+      yield* write("second", "tok-second-123456");
+      assert.strictEqual(
+        yield* masked("tok-first-123456 tok-second-123456"),
         `${WITHHELD} ${WITHHELD}`,
       );
     }),
@@ -346,6 +369,38 @@ it.effect("a read begun before a secret was stored does not put back the mask of
         yield* Deferred.succeed(go, undefined);
         yield* Fiber.join(slow);
         assert.strictEqual(logs.text("tok-second-123456"), WITHHELD);
+        assert.strictEqual(yield* masked("tok-second-123456"), WITHHELD);
+      }),
+      Effect.suspend(() =>
+        held
+          ? Effect.andThen(Deferred.succeed(listed, undefined), Deferred.await(go))
+          : Effect.void,
+      ),
+    );
+  }),
+);
+
+it.effect("what an older read found of the folder does not take the place of a newer one", () =>
+  Effect.gen(function* () {
+    const listed = yield* Deferred.make<void>();
+    const go = yield* Deferred.make<void>();
+    let held = false;
+    yield* withSecrets(
+      Effect.fnUntraced(function* (write) {
+        const files = yield* FileSystem.FileSystem;
+        const { directory = "" } = yield* ServerSecretStore.ServerSecretStore;
+        yield* write("first", "tok-first-123456");
+        const at = Option.getOrThrow((yield* files.stat(directory)).mtime);
+        held = true;
+        const slow = yield* Effect.forkChild(masked("tok-first-123456"));
+        yield* Deferred.await(listed);
+        held = false;
+        // In the same tick of the disk's clock: only the order of the reads tells them apart.
+        yield* write("second", "tok-second-123456");
+        yield* files.utimes(directory, at, at);
+        assert.strictEqual(yield* masked("tok-second-123456"), WITHHELD);
+        yield* Deferred.succeed(go, undefined);
+        yield* Fiber.join(slow);
         assert.strictEqual(yield* masked("tok-second-123456"), WITHHELD);
       }),
       Effect.suspend(() =>

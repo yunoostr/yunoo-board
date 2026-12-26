@@ -12,6 +12,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
+import * as DesktopSecretMask from "./DesktopSecretMask.ts";
 
 const DesktopBackendChildLogRecord = Schema.Struct({
   message: Schema.String,
@@ -148,7 +149,12 @@ describe("DesktopObservability", () => {
         yield* outputLog.discardSession;
       }).pipe(
         Effect.annotateLogs({ runId: "test-run" }),
-        Effect.provide(DesktopObservability.layer.pipe(Layer.provideMerge(layerEnvironment))),
+        Effect.provide(
+          DesktopObservability.layer.pipe(
+            Layer.provideMerge(DesktopSecretMask.layer),
+            Layer.provideMerge(layerEnvironment),
+          ),
+        ),
       );
 
       const log = yield* fileSystem.readFileString(logPath);
@@ -212,7 +218,9 @@ describe("DesktopObservability", () => {
       const output = new Uint8Array(maxBufferedBytes + discardedPrefixBytes);
       output.fill("x".charCodeAt(0));
       output.fill("y".charCodeAt(0), 0, discardedPrefixBytes);
-      output.set(new TextEncoder().encode("échec\n"), discardedPrefixBytes - 1);
+      const cutLine = new TextEncoder().encode("échec");
+      output.set(cutLine, discardedPrefixBytes - 1);
+      output.set(new TextEncoder().encode("\n"), discardedPrefixBytes - 1 + cutLine.byteLength);
 
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -237,12 +245,17 @@ describe("DesktopObservability", () => {
               .writeOutputChunk("stdout", Uint8Array.of(0x7a))
               .pipe(Effect.repeat({ times: reads - 1 }));
           yield* outputLog.beginSession({ details: "pid=789" });
-          yield* Effect.all([err(0xf0), err(0x9f), out(254), err(0x98, 0x80, 0x6f, 0x6b)]);
+          yield* Effect.all([err(0xf0), err(0x9f), out(254), err(0x98, 0x80, 0x0a, 0x6f, 0x6b)]);
           yield* outputLog.persistFailureSnapshot({ details: "evicted lead byte" });
-          yield* Effect.all([err(0xc3), out(256), err(0xa9, 0x6f, 0x6b)]);
+          yield* Effect.all([err(0xc3), out(256), err(0xa9, 0x0a, 0x6f, 0x6b)]);
           yield* outputLog.persistFailure({ details: "code=1" });
         }).pipe(
-          Effect.provide(DesktopObservability.layer.pipe(Layer.provideMerge(layerEnvironment))),
+          Effect.provide(
+            DesktopObservability.layer.pipe(
+              Layer.provideMerge(DesktopSecretMask.layer),
+              Layer.provideMerge(layerEnvironment),
+            ),
+          ),
         ),
       );
 
@@ -254,8 +267,12 @@ describe("DesktopObservability", () => {
         .filter((record) => record.annotations.stream === "stderr")
         .map((record) => String(record.annotations.text))
         .join("");
-      assert.equal(text.split("\n", 1)[0], "chec");
-      assert.equal(new TextEncoder().encode(text).byteLength, 2 * (maxBufferedBytes - 1) + 4);
+      // The line the cut fell in is left out: it can start inside a secret, or a character.
+      assert.equal(text.split("\n", 1)[0], "");
+      assert.equal(
+        new TextEncoder().encode(text).byteLength,
+        2 * (maxBufferedBytes + 1 - cutLine.byteLength) + 2 * "\nok".length,
+      );
       assert.isFalse(text.includes("y"));
     }).pipe(
       Effect.scoped,
@@ -279,7 +296,12 @@ describe("DesktopObservability", () => {
       yield* Effect.scoped(
         Effect.logInfo("desktop log stays local when disabled").pipe(
           Effect.withSpan("desktop-disabled-test"),
-          Effect.provide(DesktopObservability.layer.pipe(Layer.provideMerge(layerEnvironment))),
+          Effect.provide(
+            DesktopObservability.layer.pipe(
+              Layer.provideMerge(DesktopSecretMask.layer),
+              Layer.provideMerge(layerEnvironment),
+            ),
+          ),
         ),
       );
 

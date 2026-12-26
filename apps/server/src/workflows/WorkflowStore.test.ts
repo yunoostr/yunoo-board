@@ -26,7 +26,7 @@ import AutomationHistoryMigration from "../persistence/Migrations/156_Automation
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
-import { secretMask } from "../automations/secretMask.ts";
+import { secretMask } from "@yunoo/shared/secretMask";
 import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 

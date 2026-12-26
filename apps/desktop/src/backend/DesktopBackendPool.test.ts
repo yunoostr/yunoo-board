@@ -179,6 +179,7 @@ function layerPool(
               persistFailureSnapshot: () => Effect.void,
               persistFailure: () => Effect.void,
               discardSession: Effect.void,
+              withheld: (texts) => Effect.succeed(texts.map(({ text }) => text)),
             } satisfies DesktopObservability.DesktopBackendOutputLogShape),
         } satisfies DesktopObservability.DesktopBackendOutputLogFactory["Service"]),
         Layer.succeed(DesktopTelemetryPublisher.DesktopTelemetryPublisher, {
