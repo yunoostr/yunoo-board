@@ -1574,6 +1574,10 @@ export const OrchestrationV2RuntimeRequest = Schema.Struct({
   decision: Schema.optional(ProviderApprovalDecision),
   feedback: Schema.optional(Schema.String),
   answers: Schema.optional(ProviderUserInputAnswers),
+  /** An agent answered, not a person: its thread, null when it has none here, and when. */
+  answeredFrom: Schema.optional(
+    Schema.Struct({ threadId: Schema.NullOr(ThreadId), at: Schema.DateTimeUtc }),
+  ),
 });
 export type OrchestrationV2RuntimeRequest = typeof OrchestrationV2RuntimeRequest.Type;
 
@@ -3172,6 +3176,9 @@ export const OrchestrationV2RuntimeRequestJson = OrchestrationV2RuntimeRequest.m
     ...fields,
     createdAt: Schema.DateTimeUtcFromString,
     resolvedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+    answeredFrom: Schema.optional(
+      Schema.Struct({ threadId: Schema.NullOr(ThreadId), at: Schema.DateTimeUtcFromString }),
+    ),
   }),
 );
 export type OrchestrationV2RuntimeRequestJson = typeof OrchestrationV2RuntimeRequestJson.Type;
@@ -4176,6 +4183,8 @@ export const OrchestrationV2Command = Schema.Union([
     feedback: Schema.optional(Schema.String),
     answers: Schema.optional(ProviderUserInputAnswers),
     attachmentsByQuestionId: Schema.optional(UserInputAttachments),
+    /** Set by the server for an agent's answer: its thread, null when it has none here. */
+    answeredFromThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.user-input.dismiss"),
