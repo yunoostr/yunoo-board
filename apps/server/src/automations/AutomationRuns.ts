@@ -312,6 +312,11 @@ const PAGE_SIZE = 100;
 const PAGES_AT_MOST = 10;
 /** The same as `STARTS_PER_HOUR`, for every automation with a bot step on this machine together. */
 const BOT_STARTS_PER_HOUR_HERE = 60;
+/**
+ * How many have to have come within that hour too: those that waited for room go together once it
+ * frees, and that is no loop. A loop comes for all the room but the share of those that catch up.
+ */
+const BOTS_CAME_PER_HOUR_HERE = 50;
 /** Past this many of those, kept starts leave the others room for their own. */
 const HELD_BOT_STARTS_PER_HOUR_HERE = BOT_STARTS_PER_HOUR_HERE - STARTS_PER_HOUR;
 /** Past it, one kept start still goes each time this has gone by, so all of them end up going. */
@@ -845,10 +850,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const isCounted = (graph: AutomationGraph) =>
     graph.steps.some((each) => each.type === "bot" || writesOutside(each));
 
+  /** Those with a bot step. One that cannot be read may have had a bot. */
+  const withBots = <Row extends { readonly id: AutomationId; readonly version: number }>(
+    rows: ReadonlyArray<Row>,
+  ) =>
+    Effect.filter(rows, (row) =>
+      Effect.map(
+        automations.version(row.id, row.version),
+        Option.match({ onNone: () => true, onSome: hasBot }),
+      ),
+    );
   /**
-   * The runs with a bot step of every automation here, since `since`, by version. One that cannot
-   * be read may have had a bot, so its runs count. `catchingUp` false leaves out what those turned
-   * back on had kept: a person asked for them, so they are no sign of a loop.
+   * The runs with a bot step of every automation here, since `since`, by version. `catchingUp` false leaves out what those turned
+   * back on had kept: a person asked for them, so they are no sign of a loop. Those that went on
+   * their share count, or the room they take from a loop would keep it from being stopped.
    */
   const botRunsSince = Effect.fnUntraced(function* (since: Statement.Fragment, catchingUp = true) {
     const started = yield* sql<{
@@ -864,22 +879,38 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         AND (${catchingUp ? 1 : 0} OR NOT EXISTS (
           SELECT 1 FROM automation_released_starts k
           WHERE k.automation_id = a.automation_id AND k.start_key = r.idempotency_key
-            AND k.catching_up = 1
+            AND k.catching_up = 1 AND k.shared = 0
         ))
       GROUP BY a.automation_id, r.version
     `.pipe(Effect.mapError(storageFailed));
-    return yield* Effect.filter(started, (row) =>
-      Effect.map(
-        automations.version(row.id, row.version),
-        Option.match({
-          onNone: () => true,
-          onSome: hasBot,
-        }),
-      ),
-    );
+    return yield* withBots(started);
   });
   const total = (rows: ReadonlyArray<{ readonly count: number }>) =>
     rows.reduce((sum, { count }) => sum + count, 0);
+  /** How many starts with a bot step came here since `since`, made or waiting for room. */
+  const botsCameSince = Effect.fnUntraced(function* (since: Statement.Fragment) {
+    const came = yield* sql<{
+      readonly id: AutomationId;
+      readonly version: number;
+      readonly count: number;
+    }>`
+      SELECT id, version, COUNT(*) AS "count" FROM (
+        SELECT a.automation_id AS id, r.version
+        FROM workflow_runs r
+        JOIN automations a ON r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
+        LEFT JOIN automation_released_starts k
+          ON k.automation_id = a.automation_id AND k.start_key = r.idempotency_key
+        WHERE r.started_at >= ${since} AND COALESCE(k.held_at, r.started_at) >= ${since}
+          AND COALESCE(k.catching_up, 0) = 0
+        UNION ALL
+        SELECT a.automation_id, a.published_version
+        FROM automation_held_starts h JOIN automations a ON a.automation_id = h.automation_id
+        WHERE h.held_at >= ${since} AND a.enabled = 1 AND a.held_batch_size IS NULL
+      )
+      GROUP BY id, version
+    `.pipe(Effect.mapError(storageFailed));
+    return total(yield* withBots(came));
+  });
   /** An hour ago, or since when its starts can pause it if that is later. */
   const countedSince = (id: AutomationId, hourAgo: string) => sql`
     MAX(${hourAgo}, COALESCE(
@@ -915,6 +946,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const botsHere = Effect.gen(function* () {
     return total(yield* botRunsSince(sql`${yield* hourAgo}`)) + botsStarting;
   });
+  /** When a start nobody turned back on last waited for room on this machine. */
+  let roomWantedAt = (yield* sql<{ readonly at: string | null }>`
+    SELECT MAX(made_at) AS "at" FROM automation_released_starts WHERE catching_up = 0
+  `.pipe(Effect.orDie))[0]?.at;
+  const wantsRoom = Effect.map(nowIso, (at) => void (roomWantedAt = at));
+  /**
+   * For an hour then, those that catch up keep to their share. They would take the room again each
+   * time theirs frees, and a loop that waits for it would never make enough starts to be stopped.
+   */
+  const isRoomWanted = Effect.map(hourAgo, (since) => (roomWantedAt ?? "") > since);
   /** Since when a kept start fails, by automation and start. */
   const heldFailing = new Map<string, number>();
   /** The automations whose kept starts wait for something else than their pace. */
@@ -974,10 +1015,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (!hasBot(version.graph)) return { catchingUp, shared: false };
     // This one is counted already.
     const here = (yield* botsHere) - 1;
-    if (here < (catchingUp ? HELD_BOT_STARTS_PER_HOUR_HERE : BOT_STARTS_PER_HOUR_HERE)) {
-      return { catchingUp, shared: false };
+    if (here < BOT_STARTS_PER_HOUR_HERE) {
+      const shared = catchingUp && (here >= HELD_BOT_STARTS_PER_HOUR_HERE || (yield* isRoomWanted));
+      return { catchingUp, shared };
     }
-    if (here < BOT_STARTS_PER_HOUR_HERE) return { catchingUp, shared: true };
+    if (!catchingUp) yield* wantsRoom;
     heldBack.add(id);
     return null;
   });
@@ -1426,7 +1468,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         (counted?.starts ?? 0) >= STARTS_PER_HOUR && (counted?.came ?? 0) >= CAME_PER_HOUR;
       // Every automation's: two that start each other stop too.
       const byBots = withBot ? yield* botRunsSince(since, false) : [];
-      if (tooMany || total(byBots) >= BOT_STARTS_PER_HOUR_HERE) {
+      const tooManyHere =
+        total(byBots) >= BOT_STARTS_PER_HOUR_HERE &&
+        (yield* botsCameSince(since)) >= BOTS_CAME_PER_HOUR_HERE;
+      if (tooMany || tooManyHere) {
         const busiest = [...Map.groupBy(byBots, ({ id }) => id).values()]
           .map((rows) => ({ name: rows[0]!.name, count: total(rows) }))
           .toSorted((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
@@ -1479,12 +1524,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // What the pause above leaves out still counts here: neither the automation nor the machine
     // goes past its limit. It waits for room instead.
     const inRoom = Effect.gen(function* () {
-      const full =
-        !kept &&
-        isCounted(version.graph) &&
-        ((yield* lastStarts(version.id)).length >= STARTS_PER_HOUR ||
-          (withBot && (yield* botsHere) > BOT_STARTS_PER_HOUR_HERE));
-      if (full) return yield* hold(version, trigger, key);
+      if (!kept && isCounted(version.graph)) {
+        const isMachineFull = withBot && (yield* botsHere) > BOT_STARTS_PER_HOUR_HERE;
+        if (isMachineFull) yield* wantsRoom;
+        if (isMachineFull || (yield* lastStarts(version.id)).length >= STARTS_PER_HOUR) {
+          return yield* hold(version, trigger, key);
+        }
+      }
       yield* start;
       return "started" as const;
     });
@@ -3190,6 +3236,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
     const sharesRoom =
       total(byBots) >= HELD_BOT_STARTS_PER_HOUR_HERE ||
+      (Option.exists(graph, hasBot) && (yield* isRoomWanted)) ||
       (Option.exists(graph, hasBot) && besides > HELD_BOT_STARTS_PER_HOUR_HERE - STARTS_PER_HOUR);
     return {
       ...each,

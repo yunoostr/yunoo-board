@@ -3579,6 +3579,133 @@ describe("the starts a bot step's automation kept, once it is on again", () => {
     }),
   );
 
+  /**
+   * `loops` automations whose starts each make one in the next, from `tokens` first ones, two hours
+   * after `kept` starts of others began to go, while five more start `others` times an hour.
+   */
+  const loopBeside = Effect.fnUntraced(function* (given: {
+    readonly loops: number;
+    readonly tokens: number;
+    readonly others: number;
+    readonly kept: ReadonlyArray<number>;
+    readonly hours: number;
+  }) {
+    const harness = yield* setup({ recordRuns: true });
+    return yield* Effect.gen(function* () {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const projects: Array<string> = [];
+      const comes = (project: string, at: string) => {
+        const key = String(projects.length);
+        projects.push(project);
+        harness.tracker.issues.push(issueOf({ key, createdAt: at, updatedAt: at, project }));
+      };
+      const kept: Array<AutomationId> = [];
+      for (const [index, count] of given.kept.entries()) {
+        kept.push((yield* pausedBot(harness.tracker, opened(`kept-${index}`), "parallel")).id);
+        for (const _ of numbers(0, count)) comes(`kept-${index}`, "2026-12-23T09:01:00.000Z");
+      }
+      if (kept.length === 0) yield* runMigrations();
+      else yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+      const from = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-23T12:00:00.000Z"));
+      yield* TestClock.setTime(from - 60_000);
+      const loops: Array<AutomationId> = [];
+      for (const index of numbers(0, given.loops)) {
+        loops.push(yield* activeBot(opened(`loop-${index}`)));
+      }
+      const others: Array<AutomationId> = [];
+      for (const index of numbers(0, 5)) others.push(yield* activeBot(opened(`other-${index}`)));
+      yield* runs.sweep;
+      yield* TestClock.setTime(from);
+      for (const id of kept) yield* runs.setEnabled({ id, enabled: true });
+      const pausedOf = (ids: ReadonlyArray<AutomationId>) =>
+        Effect.map(
+          runs.list,
+          (listed) =>
+            listed.automations.filter((each) => ids.includes(each.id) && !each.enabled).length,
+        );
+      let seen = 0;
+      let came = 0;
+      let made = 0;
+      let stoppedAfter: number | null = null;
+      for (let minute = 1; minute <= given.hours * 60; minute++) {
+        const now = from + minute * 60_000;
+        const at = DateTime.formatIso(DateTime.makeUnsafe(now - 30_000));
+        if (minute === 120)
+          for (const token of numbers(0, given.tokens)) comes(`loop-${token % given.loops}`, at);
+        const started = startedOn(harness.started);
+        for (; seen < started.length; seen++) {
+          const [kind, index] = projects[started[seen]!]!.split("-");
+          if (kind !== "loop") continue;
+          made++;
+          comes(`loop-${(Number(index) + 1) % given.loops}`, at);
+        }
+        for (; came < (minute * given.others) / 60; came++) comes(`other-${came % 5}`, at);
+        yield* TestClock.setTime(now);
+        yield* runs.sweep;
+        if ((yield* pausedOf(loops)) > 0) {
+          stoppedAfter = minute - 120;
+          break;
+        }
+      }
+      const events = yield* Effect.forEach(loops, (id) => runs.events({ id }));
+      return {
+        stoppedAfter,
+        made,
+        othersPaused: yield* pausedOf(others),
+        keptPaused: yield* pausedOf(kept),
+        about: events.flatMap(({ events: [last] }) =>
+          last?.kind === "cancelled" ? [last.about] : [],
+        ),
+        hourly: yield* hourly(yield* SqlClient.SqlClient),
+      };
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  const isStopped = (seen: Effect.Success<ReturnType<typeof loopBeside>>, within: number) => {
+    assert.isNotNull(seen.stoppedAfter, "it never stops");
+    assert.isAtMost(seen.stoppedAfter!, within);
+    assert.isAtMost(seen.hourly, 60);
+  };
+
+  it.effect.each([
+    { loops: 2, tokens: 1, others: 30, kept: [200] },
+    { loops: 2, tokens: 4, others: 30, kept: [45] },
+    { loops: 1, tokens: 1, others: 45, kept: [200] },
+    { loops: 2, tokens: 4, others: 30, kept: [] },
+  ])(
+    "keep no loop from being stopped: $loops from $tokens, $others an hour beside, $kept kept",
+    (given) =>
+      Effect.gen(function* () {
+        const seen = yield* loopBeside({ ...given, hours: 6 });
+        isStopped(seen, 75);
+        assert.isAtMost(seen.made, 45);
+      }),
+  );
+
+  // The starts that went at once with the click leave the hour together, and others wait for room.
+  it.effect.each([0, 20, 30, 35, 39, 41, 45, 55])(
+    "of three automations keep no loop from being stopped with %i an hour beside",
+    (others) =>
+      Effect.gen(function* () {
+        const kept = [200, 200, 200];
+        isStopped(yield* loopBeside({ loops: 2, tokens: 4, others, kept, hours: 5 }), 90);
+      }),
+  );
+
+  it.effect.each([
+    { others: 20, kept: [200] },
+    { others: 39, kept: [200] },
+    { others: 30, kept: [200, 200, 200] },
+    { others: 39, kept: [200, 200, 200] },
+    { others: 45, kept: [200, 200, 200] },
+  ])("pause nothing with no loop: $others an hour beside, $kept kept", (given) =>
+    Effect.gen(function* () {
+      const seen = yield* loopBeside({ loops: 0, tokens: 0, ...given, hours: 8 });
+      assert.deepInclude(seen, { othersPaused: 0, keptPaused: 0 });
+      assert.isAtMost(seen.hourly, 60);
+    }),
+  );
+
   it.effect("go first when it skips while it runs, and what comes during a run is skipped", () =>
     Effect.gen(function* () {
       const harness = yield* setup({ recordRuns: "open" });
