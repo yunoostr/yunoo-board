@@ -478,6 +478,44 @@
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
+  "a454b3d98932b588": "Der Dienst",
+  "b6a0137747022a0b": [
+    ["service"],
+    " hat diesen Schritt abgelehnt, und es wurde nichts geschrieben."
+  ],
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " hat diesen Schritt abgelehnt, und es wurde nichts geschrieben. Beim Fortsetzen wird dasselbe noch einmal angefragt."
+  ],
+  "fa179709162326ca": [["service"], " meldet: „", ["reason"], "“"],
+  "911942606f91a955": "der Dienst",
+  "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
+  "7595b3c16551e06c": [
+    ["service"],
+    " hat nicht gemeldet, ob das erledigt wurde, und Yunoo kann es nicht prüfen. Sehen Sie in ",
+    ["at"],
+    " nach: Wenn es schon erledigt ist, fahren Sie fort, ohne es zu wiederholen. Wenn nicht, wiederholen Sie den Schritt."
+  ],
+  "4a8907466d136f3a": "Schon erledigt, fortfahren",
+  "28f271e0c436984b": "Schritt wiederholen",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " hat nicht gemeldet, ob das geklappt hat, und Yunoo kann es nicht prüfen. Sehen Sie in ",
+    ["at"],
+    " nach, bevor Sie fortsetzen: Ist es schon da, geschieht es beim Fortsetzen ein zweites Mal."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " hat nicht gemeldet, ob das geklappt hat. Beim Fortsetzen wird dieselbe Änderung noch einmal vorgenommen, was nichts bewirkt, falls sie schon da ist."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
+  ],
+  "051d6f91ce18723f": "Dieser Schritt ist vielleicht schon erledigt, deshalb wurde der Lauf nicht fortgesetzt. Lesen Sie, was dazu steht, und entscheiden Sie dann.",
+  "5981ef597085937e": "Was diesen Lauf angehalten hat, konnte noch nicht gelesen werden. Lesen Sie es, bevor Sie fortsetzen.",
+  "4eb868e7a22f2530": "Der Lauf war schon weitergegangen und wurde deshalb nicht von hier fortgesetzt. So steht es jetzt um ihn.",
+  "425b7fcd586082d5": "Der Lauf war schon weitergegangen und wurde deshalb nicht gestoppt. So steht es jetzt um ihn.",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -9845,6 +9883,7 @@
   "72a60e13f5c8ce59": "Ältere anzeigen",
   "5d6dcaba35aea90b": "Jedes Mal, wenn sie gestartet ist",
   "ad12bb645ac898c8": "Nichts zu schreiben: Der Text war leer",
+  "0b3aa9010662430d": ["Kommentar zu ", ["item"], " als bereits veröffentlicht markiert"],
   "8d5bf9548766c607": [["name"], " ist fertig"],
   "b5152cef75404bae": "Ein Schritt konnte nicht fertig werden",
   "217e3cf1f7980d49": [["name"], " wartet auf Ihre Antwort zu ", ["item"]],
@@ -9857,7 +9896,6 @@
   "f188695fee2dba31": "Thread öffnen",
   "fb087026edfdd841": "Posteingang öffnen",
   "7b0aa21dde485b57": "Öffnen",
-  "a454b3d98932b588": "Der Dienst",
   "7b51f31cae89afa3": [
     "Diese Ausführung hier stoppen? ",
     ["lost"],
@@ -9887,7 +9925,6 @@
   "5462c0f5d9ebe8ac": "bereit zum Fortsetzen",
   "a109a66fc8f40ba0": "Dieser Durchlauf ist vor dem Ende stehen geblieben.",
   "1ebf9c09bfdb2e61": ["Er versucht es von selbst erneut: ", ["when"], "."],
-  "4eb868e7a22f2530": "Der Lauf war schon weitergegangen und wurde deshalb nicht von hier fortgesetzt. So steht es jetzt um ihn.",
   "92c6a06c0a215c51": "Der Lauf war schon beendet: Es gab nichts mehr zu stoppen.",
   "423d85d939871060": ["Fortgesetzt bei „", ["step"], "“."],
   "1e7c0d96a2553ac1": [
@@ -9924,6 +9961,7 @@
   "a3beb22cb87cecca": "Der Durchlauf wurde während dieses Schritts angehalten",
   "f0109e2aa7ef87f9": ["Begonnen ", ["when"]],
   "3201bbb50ecc01f8": ["Hat den Durchlauf gestartet: ", ["when"]],
+  "ba78347364095189": ["Als bereits erledigt markiert: ", ["when"]],
   "f3f829fca9b78db4": ["Erledigt ", ["when"]],
   "d01855eb7e6dd326": "Was der Durchlauf hier getan hat",
   "f636cd45757698e4": [["service"], " ist wieder verbunden"],
@@ -9963,20 +10001,6 @@
         "other": ["Die ", ["count"], " Schritte davor haben funktioniert."]
       }
     ]
-  ],
-  "2c905cba567b41a7": [
-    ["service"],
-    " hat nicht gemeldet, ob das geklappt hat. Beim Fortsetzen wird dieselbe Priorität noch einmal gesetzt, was nichts ändert, falls sie schon gesetzt ist."
-  ],
-  "b6f5fd4de01f1dcf": [
-    ["service"],
-    " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde. Beim Fortsetzen prüft Yunoo das zuerst, damit er nicht doppelt ausgeführt wird."
-  ],
-  "68227ce64c9bb67a": [
-    ["service"],
-    " hat nicht gemeldet, ob das geklappt hat, und Yunoo kann es nicht prüfen. Sehen Sie in ",
-    ["service"],
-    " nach, bevor Sie fortsetzen: Ist es schon da, geschieht es beim Fortsetzen ein zweites Mal."
   ],
   "cdc79f89cc7f2c36": "Technische Details",
   "cb923db587a27ee4": "Was sie gestartet hat",
@@ -10231,7 +10255,6 @@
   "37fb316d49c6654e": "Behalten Sie in den Einstellungen dessen, was sie startet, einen Aufruf als Beispiel: Was er mitbringt, erscheint hier.",
   "b64a8d1aec2d1534": "Beispiele vom letzten Mal.",
   "cfd7e6c7936126ba": "Angabe einfügen",
-  "911942606f91a955": "der Dienst",
   "c4ffc10db2241eb9": [["service"], " neu verbinden"],
   "f5b664189cf5860b": ["das Werkzeug für ", ["service"], " ist nicht installiert"],
   "74f065be0e5153c2": [["service"], " antwortet nicht"],
@@ -10245,6 +10268,7 @@
   "73656ccc30e12da8": ["„", ["text"], "“ ist keine Zahl"],
   "027c6bb9809e0a84": "Merge nicht genehmigt",
   "be21580d435dfaba": "neue Commits seit der Genehmigung",
+  "af5d13ca738809c4": [["service"], " hat den Schritt abgelehnt"],
   "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
   "b162f6aadb93cc58": "ein Schritt konnte nicht abgeschlossen werden",
@@ -10298,6 +10322,16 @@
       {
         "one": "Workflow ausgeführt",
         "other": [["count"], " Workflows ausgeführt"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Kommentar als bereits veröffentlicht markiert",
+        "other": [["count"], " Kommentare als bereits veröffentlicht markiert"]
       }
     ]
   ],

@@ -468,6 +468,41 @@
   "3f4c4394275ba960": ["Väntar på ", ["step"]],
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
+  "a454b3d98932b588": "Tjänsten",
+  "b6a0137747022a0b": [["service"], " avvisade steget, och ingenting skrevs."],
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " avvisade steget, och ingenting skrevs. När körningen återupptas görs samma begäran igen."
+  ],
+  "fa179709162326ca": [["service"], " svarar: ”", ["reason"], "”"],
+  "911942606f91a955": "tjänsten",
+  "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],
+  "7595b3c16551e06c": [
+    ["service"],
+    " sa inte om det blev gjort, och Yunoo kan inte kontrollera det. Titta i ",
+    ["at"],
+    ": om det redan är gjort, fortsätt utan att göra om det. Annars gör du om steget."
+  ],
+  "4a8907466d136f3a": "Det är redan gjort, fortsätt",
+  "28f271e0c436984b": "Gör om steget",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " sa inte om det här gick igenom, och Yunoo kan inte kontrollera det. Titta i ",
+    ["at"],
+    " innan du återupptar: om det redan finns där görs det en andra gång."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " sa inte om det här gick igenom. När körningen återupptas görs samma ändring igen, vilket inte ändrar något om den redan finns där."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
+  ],
+  "051d6f91ce18723f": "Steget kan redan vara gjort, så körningen återupptogs inte. Läs vad som står om det och välj sedan.",
+  "5981ef597085937e": "Det gick inte att läsa vad som stoppade körningen än. Läs det innan du återupptar.",
+  "4eb868e7a22f2530": "Körningen hade redan gått vidare, så den återupptogs inte härifrån. Så här är läget nu.",
+  "425b7fcd586082d5": "Körningen hade redan gått vidare, så den stoppades inte. Så här är läget nu.",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -9711,6 +9746,7 @@
   "72a60e13f5c8ce59": "Visa äldre",
   "5d6dcaba35aea90b": "Varje gång den startade",
   "ad12bb645ac898c8": "Inget att skriva: texten var tom",
+  "0b3aa9010662430d": ["Kommentar på ", ["item"], " markerad som redan publicerad"],
   "8d5bf9548766c607": [["name"], " är klar"],
   "b5152cef75404bae": "Ett steg kunde inte bli klart",
   "217e3cf1f7980d49": [["name"], " väntar på ditt svar om ", ["item"]],
@@ -9723,7 +9759,6 @@
   "f188695fee2dba31": "Öppna tråden",
   "fb087026edfdd841": "Öppna inkorgen",
   "7b0aa21dde485b57": "Öppna",
-  "a454b3d98932b588": "Tjänsten",
   "7b51f31cae89afa3": [
     "Stoppa körningen här? ",
     ["lost"],
@@ -9753,7 +9788,6 @@
   "5462c0f5d9ebe8ac": "redo att återuppta",
   "a109a66fc8f40ba0": "Den här körningen har stannat före slutet.",
   "1ebf9c09bfdb2e61": ["Den försöker igen av sig själv ", ["when"], "."],
-  "4eb868e7a22f2530": "Körningen hade redan gått vidare, så den återupptogs inte härifrån. Så här är läget nu.",
   "92c6a06c0a215c51": "Körningen var redan avslutad: det fanns inget kvar att stoppa.",
   "423d85d939871060": ["Återupptagen vid ”", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Återupptagen vid ”", ["step"], "”. Stegen före gjordes inte om."],
@@ -9786,6 +9820,7 @@
   "a3beb22cb87cecca": "Körningen stoppades under det här steget",
   "f0109e2aa7ef87f9": ["Började ", ["when"]],
   "3201bbb50ecc01f8": ["Startade körningen ", ["when"]],
+  "ba78347364095189": ["Markerat som redan gjort ", ["when"]],
   "f3f829fca9b78db4": ["Klart ", ["when"]],
   "d01855eb7e6dd326": "Vad körningen gjorde här",
   "f636cd45757698e4": [["service"], " är ansluten igen"],
@@ -9821,20 +9856,6 @@
         "other": ["De ", ["count"], " stegen före fungerade."]
       }
     ]
-  ],
-  "2c905cba567b41a7": [
-    ["service"],
-    " sa inte om det här gick igenom. När körningen återupptas sätts samma prioritet igen, vilket inte ändrar något om den redan är satt."
-  ],
-  "b6f5fd4de01f1dcf": [
-    ["service"],
-    " sa inte om steget gick igenom. När körningen återupptas kontrollerar Yunoo det först, så att det inte görs två gånger."
-  ],
-  "68227ce64c9bb67a": [
-    ["service"],
-    " sa inte om det här gick igenom, och Yunoo kan inte kontrollera det. Titta i ",
-    ["service"],
-    " innan du återupptar: om det redan finns där görs det en andra gång."
   ],
   "cdc79f89cc7f2c36": "Tekniska detaljer",
   "cb923db587a27ee4": "Vad som startade den",
@@ -10080,7 +10101,6 @@
   "37fb316d49c6654e": "Spara ett anrop som exempel i inställningarna för det som startar den: det som anropet för med sig visas här.",
   "b64a8d1aec2d1534": "Exempel från förra gången.",
   "cfd7e6c7936126ba": "Infoga en uppgift",
-  "911942606f91a955": "tjänsten",
   "c4ffc10db2241eb9": [["service"], " behöver anslutas igen"],
   "f5b664189cf5860b": ["verktyget för ", ["service"], " är inte installerat"],
   "74f065be0e5153c2": [["service"], " svarar inte"],
@@ -10094,6 +10114,7 @@
   "73656ccc30e12da8": ["”", ["text"], "” är inte ett tal"],
   "027c6bb9809e0a84": "sammanfogning inte godkänd",
   "be21580d435dfaba": "nya commits sedan godkännandet",
+  "af5d13ca738809c4": [["service"], " avvisade steget"],
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
   "b162f6aadb93cc58": "ett steg kunde inte slutföras",
@@ -10144,6 +10165,16 @@
       {
         "one": "arbetsflöde kört",
         "other": [["count"], " arbetsflöden körda"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "kommentar markerad som redan publicerad",
+        "other": [["count"], " kommentarer markerade som redan publicerade"]
       }
     ]
   ],

@@ -1,5 +1,7 @@
 import {
   applyWorkflowRunsUpdate,
+  WorkflowDoubtError,
+  WorkflowMovedOnError,
   type WorkflowQuestion,
   type WorkflowRun,
   type WorkflowStep,
@@ -7,6 +9,8 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  type WorkflowBeat,
+  workflowBeatProblem,
   allWorkflowRunNodes,
   buildWorkflowFeed,
   buildWorkflowTimeline,
@@ -18,9 +22,14 @@ import {
   workflowChip,
   workflowFlowFocus,
   workflowPausedBeat,
+  workflowPauseNote,
   workflowRunInvolves,
   workflowRunLists,
   workflowRunNow,
+  workflowNotDoneText,
+  workflowResumeInput,
+  workflowRunShown,
+  workflowRunToAct,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -373,6 +382,128 @@ describe("buildWorkflowTimeline", () => {
     expect(workflowFlowFocus({ rows: caught, status: "paused", ended: false, questions: [] })).toBe(
       "pause",
     );
+  });
+});
+
+describe("workflowPauseNote", () => {
+  it("says what may have been written before a run is resumed", () => {
+    const text = (failure: Parameters<typeof workflowPauseNote>[0]) =>
+      workflowPauseNote(failure)?.text ?? null;
+    const lost = { code: "unavailable", service: "github", unsure: true };
+    expect(text(undefined)).toBeNull();
+    expect(text({ code: "unavailable", service: "github" })).toBeNull();
+    expect(text(lost)).toContain("Look in GitHub before you resume");
+    expect(text({ ...lost, checkable: true })).toContain("Yunoo checks first");
+    expect(text({ ...lost, checkable: true, repeats: true })).toContain(
+      "the same change is made again",
+    );
+    expect(text({ code: "failed", unsure: true })).toContain("Look in the service before");
+  });
+
+  it("offers to take a step as done only when nothing can tell and nothing needs it", () => {
+    const lost = { code: "unavailable", service: "github", unsure: true };
+    const choicesOf = (failure: Parameters<typeof workflowPauseNote>[0]) =>
+      workflowPauseNote(failure)?.choices;
+    expect(workflowPauseNote({ ...lost, skippable: true })).toMatchObject({
+      text: expect.stringMatching(/Look in GitHub: if it is already done, go on without/),
+      choices: { done: "It is already done, go on", again: "Do the step again" },
+    });
+    expect(choicesOf(lost)).toBeNull();
+    expect(choicesOf({ ...lost, skippable: true, checkable: true })).toBeNull();
+    expect(choicesOf({ code: "refused", skippable: true })).toBeNull();
+  });
+
+  it("says a refusal with the service's words, and without them", () => {
+    const refused = { code: "refused", service: "jira" };
+    expect(workflowPauseNote({ ...refused, said: "No." })).toEqual({
+      outcome: "Jira refused this step, and nothing was written.",
+      text: expect.stringMatching(/^Jira refused this step, and nothing was written\./),
+      said: "Jira says: “No.”",
+      isDoubt: false,
+      choices: null,
+    });
+    expect(workflowPauseNote(refused)?.said).toBeNull();
+  });
+});
+
+describe("workflowBeatProblem", () => {
+  it("says why a step failed: what became of its write, else its error", () => {
+    const problem = (failure?: { code: string; service?: string; unsure?: boolean }) =>
+      workflowBeatProblem({ detail: "createComment failed", failure } as WorkflowBeat);
+    expect(problem({ code: "refused", service: "linear" })).toBe(
+      "Linear refused this step, and nothing was written.",
+    );
+    expect(problem({ code: "failed", unsure: true })).toBe(
+      "The service did not say whether this went through.",
+    );
+    expect(problem({ code: "failed" })).toBe("createComment failed");
+    expect(problem()).toBe("createComment failed");
+  });
+});
+
+describe("workflowRunNow", () => {
+  it("says of a paused run what became of its write, and else its error", () => {
+    const paused = (failure?: { code: string; service?: string; unsure?: boolean }) =>
+      workflowRunNow({
+        run: run("r", {
+          status: "paused",
+          detail: "createComment failed",
+          progress: { done: 0, failed: 1, step: null, ...(failure && { failure }) },
+        }),
+        children: [],
+        questions: [],
+      });
+    expect(paused({ code: "unavailable", service: "linear", unsure: true })).toBe(
+      "Linear did not say whether this went through.",
+    );
+    expect(paused({ code: "refused", service: "linear" })).toBe(
+      "Linear refused this step, and nothing was written.",
+    );
+    expect(paused({ code: "unavailable", service: "linear" })).toBe("createComment failed");
+    expect(paused()).toBe("createComment failed");
+  });
+});
+
+describe("workflowRunToAct", () => {
+  const paused = run("r", { status: "paused", updatedAt: at(5) });
+  it("knows a pause only from the steps read at that very pause, or a later one", () => {
+    expect(workflowRunToAct(paused, { ...paused })).toEqual({ run: paused, isPauseKnown: true });
+    const later = { ...paused, updatedAt: at(9) };
+    expect(workflowRunToAct(paused, later)).toEqual({ run: later, isPauseKnown: true });
+    const before = run("r", { status: "running", updatedAt: at(3) });
+    for (const read of [null, before, { ...paused, updatedAt: at(3) }]) {
+      expect(workflowRunToAct(paused, read)).toEqual({ run: paused, isPauseKnown: false });
+    }
+    const wentOn = run("r", { status: "running", updatedAt: at(9) });
+    expect(workflowRunToAct(paused, wentOn)).toEqual({ run: wentOn, isPauseKnown: false });
+  });
+
+  it("says as it resumes whether the doubt was shown", () => {
+    const doubt = workflowPauseNote({ code: "unavailable", service: "linear", unsure: true });
+    const refused = workflowPauseNote({ code: "refused", service: "linear" });
+    const input = { runId: "r", pausedAt: at(5) };
+    expect(workflowResumeInput(paused, doubt, false)).toEqual({ ...input, isDoubtShown: true });
+    for (const note of [refused, null]) {
+      expect(workflowResumeInput(paused, note, false)).toEqual({ ...input, isDoubtShown: false });
+    }
+  });
+});
+
+describe("workflowNotDoneText", () => {
+  it("says why nothing was done, and nothing of another failure", () => {
+    const doubt = new WorkflowDoubtError({ pausedAt: at(5) });
+    expect(workflowNotDoneText("resume", doubt)).toMatch(/^This step may already be done/);
+    const movedOn = new WorkflowMovedOnError({});
+    expect(workflowNotDoneText("stop", movedOn)).toMatch(/so it was not stopped/);
+    expect(workflowNotDoneText("resume", new Error("No answer."))).toBeNull();
+  });
+});
+
+describe("workflowRunShown", () => {
+  it("names the pause on screen, and none for a run at work", () => {
+    const paused = run("r", { status: "paused", updatedAt: at(5) });
+    expect(workflowRunShown(paused)).toEqual({ runId: "r", pausedAt: at(5) });
+    expect(workflowRunShown(run("r", { status: "running" }))).toEqual({ runId: "r" });
   });
 });
 

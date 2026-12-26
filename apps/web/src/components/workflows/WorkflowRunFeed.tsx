@@ -18,11 +18,12 @@ import { msg, T, useGT, useMessages, Var, ordinal, part as gtPart, plural } from
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
-  ExternalLinkIcon,
-  ChevronRightIcon,
   BotIcon,
   CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CircleAlertIcon,
+  ExternalLinkIcon,
   HourglassIcon,
   MoonIcon,
   SquareIcon,
@@ -52,6 +53,7 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -64,9 +66,16 @@ import {
   workflowAnswer,
   workflowChip,
   workflowFlowFocus,
+  workflowNotDoneText,
   workflowPausedBeat,
+  workflowBeatProblem,
+  workflowPauseNote,
   workflowResultLines,
   workflowRunNow,
+  workflowPauseUnreadText,
+  workflowResumeInput,
+  workflowRunShown,
+  workflowRunToAct,
   workflowRunState,
   workflowWithdrawal,
   workflowSaidStart,
@@ -75,6 +84,7 @@ import {
   workflowOneLine,
   type WorkflowBeat,
   type WorkflowFeedRow,
+  type WorkflowPauseNote,
   type WorkflowQuestionChoice,
   type WorkflowQuickSteps,
   type WorkflowRunNode,
@@ -278,10 +288,29 @@ export function WorkflowRunFeed({
   const parent = listedParent ?? parentDetail.data?.run ?? null;
   const canResume = useAtomValue(serverEnvironment.resumeWorkflowRun.permissionAtom(environmentId));
   const canCancel = useAtomValue(serverEnvironment.cancelWorkflowRun.permissionAtom(environmentId));
-  const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, { label: "workflow resume" });
-  const cancel = useAtomCommand(serverEnvironment.cancelWorkflowRun, { label: "workflow cancel" });
+  const resume = useAtomCommand(serverEnvironment.resumeWorkflowRun, {
+    label: "workflow resume",
+    reportFailure: false,
+  });
+  const cancel = useAtomCommand(serverEnvironment.cancelWorkflowRun, {
+    label: "workflow cancel",
+    reportFailure: false,
+  });
   const [busy, setBusy] = useState(false);
-  const target = { environmentId, input: { runId: run.runId } };
+  const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
+  const reported = (
+    asked: "resume" | "stop",
+    title: string,
+    result: AtomCommandResult<unknown, unknown>,
+  ) => {
+    const told =
+      result._tag === "Failure"
+        ? workflowNotDoneText(asked, squashAtomCommandFailure(result), m)
+        : null;
+    if (told === null) return reportFailure(title, result);
+    detail.refresh();
+    toastManager.add(stackedThreadToast({ type: "info", title: told }));
+  };
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(() => new Map());
   const answerDrafts = {
     get: (key: string) => drafts.get(key) ?? null,
@@ -293,12 +322,13 @@ export function WorkflowRunFeed({
         return next;
       }),
   };
-  const resumeRun = async () => {
+  const resumeRun = async (isStepDone: boolean) => {
     if (busy) return;
     setBusy(true);
-    const result = await resume(target);
+    const input = workflowResumeInput(current, pauseNote, isStepDone);
+    const result = await resume({ environmentId, input });
     setBusy(false);
-    reportFailure(gt`Could not resume the run`, result);
+    reported("resume", gt`Could not resume the run`, result);
   };
   const cancelRun = async () => {
     if (busy) return;
@@ -309,9 +339,9 @@ export function WorkflowRunFeed({
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return setBusy(false);
-    const result = await cancel(target);
+    const result = await cancel({ environmentId, input: workflowRunShown(current) });
     setBusy(false);
-    reportFailure(gt`Could not cancel the run`, result);
+    reported("stop", gt`Could not cancel the run`, result);
   };
   const ended = run.endedAt !== null;
   const ranMs = ended
@@ -358,15 +388,20 @@ export function WorkflowRunFeed({
     (question) => !beats.some((beat) => questionOf(beat) === question),
   );
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
+  // Until the steps of this pause say whether the write may have gone through, there is nothing to
+  // decide on: those of an earlier moment say nothing of it.
+  const pauseNote = isPauseKnown ? workflowPauseNote(pausedAt?.failure, m) : null;
   const pause = (name: string | null, attempts: number, reason: string | null) => (
     <WorkflowPauseCard
       run={run}
       name={name}
       attempts={attempts}
-      reason={reason}
+      reason={isPauseKnown ? reason : null}
+      note={pauseNote}
+      onRead={isPauseKnown || detail.isPending ? null : detail.refresh}
       nowMs={nowMs}
-      disabled={busy || !canResume || run.retired}
-      onResume={() => void resumeRun()}
+      disabled={busy || !canResume || run.retired || !isPauseKnown}
+      onResume={(isStepDone) => void resumeRun(isStepDone)}
       kept={(steps ?? []).some((step) => step.status === "completed")}
     />
   );
@@ -1325,7 +1360,7 @@ function WorkflowBeatRow({
     }
   })();
   const aside = (() => {
-    if (failed) return workflowOneLine(beat.detail ?? gt`failed`);
+    if (failed) return workflowOneLine(workflowBeatProblem(beat, m) ?? gt`failed`);
     if (under) return null;
     switch (beat.kind) {
       case "agent":
@@ -1761,6 +1796,7 @@ function WorkflowAgentCard({
   const under = beat.status === "running";
   const length = formatDuration(elapsedOf(beat), m);
   const summary = workflowAgentSummary(beat);
+  const problem = beat.status === "failed" ? workflowBeatProblem(beat, m) : null;
   const start = summary.said === null ? null : workflowSaidStart(summary.said, SAID_SHOWN);
   const liveWord = !under
     ? null
@@ -1822,10 +1858,10 @@ function WorkflowAgentCard({
           )
         }
       />
-      {beat.status === "failed" && beat.detail ? (
+      {problem ? (
         <p className="mt-3 flex gap-1.5 text-sm text-destructive">
           <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
-          <span className="break-words whitespace-pre-wrap">{beat.detail}</span>
+          <span className="break-words whitespace-pre-wrap">{problem}</span>
         </p>
       ) : null}
       {summary.said === null ? null : (
@@ -1858,6 +1894,8 @@ function WorkflowPauseCard({
   name,
   attempts,
   reason,
+  note,
+  onRead,
   nowMs,
   disabled,
   onResume,
@@ -1868,14 +1906,18 @@ function WorkflowPauseCard({
   readonly name: string | null;
   readonly attempts: number;
   readonly reason: string | null;
+  readonly note: WorkflowPauseNote | null;
+  /** Reads what stopped it, when that is not known; null once it is, or while it is read. */
+  readonly onRead: (() => void) | null;
   readonly nowMs: number;
   readonly disabled: boolean;
-  readonly onResume: () => void;
+  readonly onResume: (isStepDone: boolean) => void;
   /** Steps before it finished, and resuming keeps them. */
   readonly kept: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const choices = note?.choices ?? null;
   const resumes = run.resumesAt === null ? Number.NaN : Date.parse(run.resumesAt);
   const next = run.retired
     ? gt`cannot go on until its workflow version is registered again`
@@ -1900,12 +1942,67 @@ function WorkflowPauseCard({
           </>
         }
         action={
-          <Button size="compact" disabled={disabled} onClick={onResume}>
-            <T>Resume</T>
-          </Button>
+          choices === null ? (
+            <Button size="compact" disabled={disabled} onClick={() => onResume(false)}>
+              <T>Resume</T>
+            </Button>
+          ) : null
         }
       />
-      {reason ? <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p> : null}
+      {onRead === null ? null : (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <p>{workflowPauseUnreadText(m)}</p>
+          <Button size="compact" variant="outline" onClick={onRead}>
+            <T>Try again</T>
+          </Button>
+        </div>
+      )}
+      {note === null ? (
+        reason ? (
+          <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p>
+        ) : null
+      ) : (
+        <div className="mt-3 flex flex-col gap-1 text-sm">
+          <p>{note.text}</p>
+          {note.said === null ? null : (
+            <p className="break-words whitespace-pre-wrap">{note.said}</p>
+          )}
+          {choices === null ? null : (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => onResume(true)}
+              >
+                {choices.done}
+              </Button>
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={disabled}
+                onClick={() => onResume(false)}
+              >
+                {choices.again}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {note === null || !reason ? null : (
+        <Collapsible className="mt-3">
+          <CollapsibleTrigger className="group flex items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+            <ChevronDownIcon
+              aria-hidden
+              className="size-3.5 shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0"
+            />
+            {gt`Technical details`}
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            <p className="pt-2 text-sm break-words whitespace-pre-wrap">{reason}</p>
+          </CollapsiblePanel>
+        </Collapsible>
+      )}
       {kept ? (
         <p className="mt-2 text-xs text-muted-foreground">
           <T>Only the failed step runs again; what finished before it is kept.</T>

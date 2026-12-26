@@ -60,6 +60,8 @@ export class PullRequestProviderError extends Schema.TaggedError<PullRequestProv
       "failed",
     ]),
     detail: Schema.String,
+    /** What the host said as it turned a write down, as `IssueTrackerError` has it. */
+    refusal: Schema.optional(Schema.String),
     retryAt: Schema.optional(Schema.Number),
     /**
      * Why the host would not return a repository and what to change, in the reader's terms.

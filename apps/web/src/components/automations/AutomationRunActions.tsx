@@ -2,12 +2,16 @@ import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
+  isWorkflowMovedOn,
+  type WorkflowPauseNote,
+  workflowResumeInput,
+  workflowRunShown,
+} from "@yunoo/client-runtime/workflows";
+import {
   type EnvironmentId,
-  WorkflowMovedOnError,
   type WorkflowRunDetail,
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
-import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
@@ -23,8 +27,6 @@ export function useServiceName(failure: WorkflowStepFailure | undefined) {
   return servicePresentation(failure?.service ?? "").providerName || gt`The service`;
 }
 
-const isMovedOn = Schema.is(WorkflowMovedOnError);
-
 /** What came of asking the server about a run: done, refused, or too late for that pause. */
 type Outcome = "done" | "failed" | "movedOn";
 const outcomeOf = (
@@ -32,7 +34,7 @@ const outcomeOf = (
 ): Outcome =>
   "_tag" in result && result._tag === "Success"
     ? "done"
-    : "cause" in result && isMovedOn(squashAtomCommandFailure(result))
+    : "cause" in result && isWorkflowMovedOn(squashAtomCommandFailure(result))
       ? "movedOn"
       : "failed";
 
@@ -41,6 +43,7 @@ export function RunActions(props: {
   readonly environmentId: EnvironmentId;
   readonly run: WorkflowRunDetail["run"];
   readonly failure: WorkflowStepFailure | undefined;
+  readonly note: WorkflowPauseNote | null;
   readonly connection: ServiceConnection;
   /** What stopping the run here loses, as a sentence; null when nothing is. */
   readonly lost: string | null;
@@ -57,12 +60,17 @@ export function RunActions(props: {
   const stop = useAtomCommand(serverEnvironment.cancelWorkflowRun, { reportFailure: false });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<"resume" | "stop" | null>(null);
-  const input = { runId: run.runId, pausedAt: run.updatedAt };
+  const input = workflowRunShown(run);
 
-  const resumeHere = async () => {
+  const resumeHere = async (isStepDone: boolean) => {
     setBusy(true);
     setProblem(null);
-    const outcome = outcomeOf(await resume({ environmentId, input }));
+    const outcome = outcomeOf(
+      await resume({
+        environmentId,
+        input: workflowResumeInput(run, props.note, isStepDone),
+      }),
+    );
     setBusy(false);
     if (outcome === "done") props.onResumed();
     else if (outcome === "movedOn") props.onMovedOn("resume");
@@ -88,6 +96,8 @@ export function RunActions(props: {
   const connects = lostAccount || failure?.code === "notConnected";
   // While its account is known to be lost, trying the step again would only fail again.
   const resumes = !lostAccount || connection === "unknown";
+  const choices = props.note?.choices ?? null;
+  const cannotResume = busy || !mayResume || run.retired;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -96,13 +106,18 @@ export function RunActions(props: {
             {lostAccount ? gt`Reconnect ${{ service }}` : gt`Connect an app`}
           </Button>
         ) : null}
+        {choices === null ? null : (
+          <Button variant="outline" disabled={cannotResume} onClick={() => void resumeHere(true)}>
+            {choices.done}
+          </Button>
+        )}
         {resumes ? (
           <Button
-            variant={connects ? "outline" : "default"}
-            disabled={busy || !mayResume || run.retired}
-            onClick={() => void resumeHere()}
+            variant={connects || choices !== null ? "outline" : "default"}
+            disabled={cannotResume}
+            onClick={() => void resumeHere(false)}
           >
-            {gt`Resume at this step`}
+            {choices?.again ?? gt`Resume at this step`}
           </Button>
         ) : null}
         <Button variant="ghost" disabled={busy || !mayStop} onClick={() => void stopHere()}>
@@ -152,8 +167,7 @@ export function StopAgain(props: {
       { variant: "destructive", confirmLabel: gt`Stop here` },
     ) ?? Promise.resolve(false));
     if (!sure) return props.onOver("kept");
-    const input = { runId: run.runId, ...(isPaused ? { pausedAt: run.updatedAt } : {}) };
-    props.onOver(outcomeOf(await stop({ environmentId, input })));
+    props.onOver(outcomeOf(await stop({ environmentId, input: workflowRunShown(run) })));
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the question comes by itself, once
   useEffect(() => {

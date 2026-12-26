@@ -10,8 +10,9 @@ import {
   ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
+import { workflowPauseNote } from "@yunoo/client-runtime/workflows";
 import type * as Schema from "effect/Schema";
-import { part, plural, useGT, useLocale } from "gt-react";
+import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -30,7 +31,7 @@ import { SIDE_PANEL } from "./AutomationHistory";
 import { itemName } from "./AutomationLastRun";
 import { RunActions, useServiceName } from "./AutomationRunActions";
 import { branchTaken, commentUrl, doneSteps, ranStep } from "./automationRun.logic";
-import { useDidText, useFailureText, useMoments } from "./automationRunText";
+import { isSaidDone, useDidText, useFailureText, useMoments } from "./automationRunText";
 import { exampleOf, infoPaths, useInfoNames } from "./automationInfos";
 import type { StepText } from "./automationStepText";
 import type { ServiceConnection } from "./serviceConnection";
@@ -96,6 +97,7 @@ export function useRanLine() {
           ...(step.action === undefined ? {} : { action: step.action }),
           count: 1,
           ...(typeof to === "string" ? { to } : {}),
+          ...(isSaidDone(result) ? { isSaidDone: true } : {}),
         });
       }
       default:
@@ -197,6 +199,7 @@ export function AutomationRunStep(props: {
   const gt = useGT();
   const { moment } = useMoments();
   const failureText = useFailureText();
+  const m = useMessages();
   const infoName = useInfoNames();
   const locale = useLocale();
   const names = (all: ReadonlyArray<string>) =>
@@ -255,6 +258,7 @@ export function AutomationRunStep(props: {
       ? detail.run.startedAt
       : (endedAt ?? main?.startedAt ?? failed?.startedAt ?? detail.run.startedAt),
   );
+  const saidDone = state === "done" && isSaidDone(main?.result);
   const status = (() => {
     switch (state) {
       case "none":
@@ -273,7 +277,11 @@ export function AutomationRunStep(props: {
       case "waiting":
         return gt`Started ${{ when }}`;
       case "done":
-        return step === null ? gt`Started the run ${{ when }}` : gt`Done ${{ when }}`;
+        return step === null
+          ? gt`Started the run ${{ when }}`
+          : saidDone
+            ? gt`Marked as already done ${{ when }}`
+            : gt`Done ${{ when }}`;
     }
   })();
 
@@ -281,6 +289,7 @@ export function AutomationRunStep(props: {
   const before = done.length;
   const failure = failed?.failure;
   const service = useServiceName(failure);
+  const note = detail.run.status === "paused" ? workflowPauseNote(failure, m) : null;
   /** Its account works again: what is left is to resume it. */
   const ready = state === "failed" && awaitsResume(detail, connection);
   const restingBots = done.flatMap((each) =>
@@ -396,17 +405,10 @@ export function AutomationRunStep(props: {
                   ]
               ).join(" ")}
             </p>
-            {failure?.unsure === true && detail.run.status === "paused" ? (
-              <p>
-                {failure.checkable === true &&
-                step?.type === "issue" &&
-                step.action === "setPriority"
-                  ? gt`${{ service }} did not say whether this went through. When the run resumes, the same priority is set again, which changes nothing if it is already there.`
-                  : failure.checkable === true
-                    ? gt`${{ service }} did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice.`
-                    : gt`${{ service }} did not say whether this went through, and Yunoo cannot check it. Look in ${{ service }} before you resume: if it is already there, resuming does it a second time.`}
-              </p>
-            ) : null}
+            {note === null || failure?.code === "refused" ? null : <p>{note.text}</p>}
+            {note === null || note.said === null ? null : (
+              <p className="break-words whitespace-pre-wrap">{note.said}</p>
+            )}
             {raw === "" ? null : (
               <Collapsible>
                 <CollapsibleTrigger className="group flex items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
@@ -453,7 +455,7 @@ export function AutomationRunStep(props: {
         {said === "" ? null : (
           <Part
             title={
-              state === "failed"
+              state === "failed" || saidDone
                 ? on === null
                   ? gt`What the step was going to write`
                   : gt`What the step was going to write on ${{ item: on }}`
@@ -487,6 +489,7 @@ export function AutomationRunStep(props: {
               environmentId={props.environmentId}
               run={detail.run}
               failure={failure}
+              note={note}
               connection={connection}
               lost={
                 failure?.unsure === true

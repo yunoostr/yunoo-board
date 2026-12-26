@@ -435,6 +435,7 @@ import {
 } from "./settings.ts";
 import {
   WorkflowAnswerInput,
+  WorkflowDoubtError,
   WorkflowMovedOnError,
   WorkflowRequestError,
   WorkflowDefinitionChangeResult,
@@ -2768,7 +2769,12 @@ const WsWorkflowsAnswerRpc = Rpc.make(WS_METHODS.workflowsAnswer, {
 
 const WsWorkflowsResumeRpc = Rpc.make(WS_METHODS.workflowsResume, {
   payload: WorkflowRunResumeInput,
-  error: Schema.Union([WorkflowRequestError, WorkflowMovedOnError, EnvironmentAuthorizationError]),
+  error: Schema.Union([
+    WorkflowRequestError,
+    WorkflowMovedOnError,
+    WorkflowDoubtError,
+    EnvironmentAuthorizationError,
+  ]),
 });
 
 const WsWorkflowsCancelRpc = Rpc.make(WS_METHODS.workflowsCancel, {

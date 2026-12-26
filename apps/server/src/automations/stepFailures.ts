@@ -40,6 +40,8 @@ export type StepFailureCode =
   | "notApproved"
   /** Commits came after the approval. */
   | "newCommits"
+  /** The service turned the write down and made nothing of it; `said` is why, in its words. */
+  | "refused"
   /** The service cannot tell whether an earlier try wrote: a person has to look. */
   | "unverified"
   | "unsupported"
@@ -67,19 +69,22 @@ const Wrapped = Schema.Struct({
   ),
   tracker: Schema.optional(Schema.String),
   provider: Schema.optional(Schema.String),
+  refusal: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 });
 const isWrapped = Schema.is(Wrapped);
 const WRAPPED_AT_MOST = 10;
 
-/** The service `error` came from, and whether the request got no answer from it at all. */
+/** The service `error` came from, what it said if it turned a write down, or if it never answered. */
 const sentTo = (error: WorkflowForgeError) => {
   let service: string | undefined;
+  let refusal: string | undefined;
   let unanswered = false;
   let { cause } = error;
   for (let depth = 0; depth < WRAPPED_AT_MOST && isWrapped(cause); depth++) {
     const { _tag: tag, reason } = cause;
     service ??= cause.tracker ?? cause.provider;
+    refusal ??= cause.refusal;
     unanswered ||=
       tag === "TimeoutError" ||
       reason === "unreachable" ||
@@ -88,7 +93,7 @@ const sentTo = (error: WorkflowForgeError) => {
         reason.status === undefined);
     cause = cause.cause;
   }
-  return { service, unanswered };
+  return { service, refusal, unanswered };
 };
 
 /** Why a tracker or a host refused or did not answer. */
@@ -125,6 +130,7 @@ export const causeOf = (error: WorkflowForgeError): Cause => {
   }
   const sent = sentTo(error);
   const on = sent.service === undefined ? at : { service: sent.service, ...at };
+  if (sent.refusal !== undefined) return { ...on, code: "refused", said: sent.refusal };
   const otherwise = sent.unanswered ? "unavailable" : "failed";
   if (isIssueOperation(cause)) {
     return {
@@ -169,6 +175,7 @@ const REFUSED: ReadonlySet<string> = new Set<StepFailureCode>([
   "readOnly",
   "notConnected",
   "missingProject",
+  "refused",
 ]);
 const REFUSED_WHOLE: ReadonlySet<string> = new Set<StepFailureCode>([
   "waiting",
@@ -185,12 +192,29 @@ export const wasRefused = (error: StepError, options: { readonly whole: boolean 
   return REFUSED.has(code) || (options.whole && REFUSED_WHOLE.has(code));
 };
 
-/** The failure of a write that may have gone through all the same, and whether a try can tell. */
-export const unsureWrite = (error: StepError, options: { readonly checkable: boolean }) => {
-  const { reason, failure } = failureOf(error);
+/**
+ * The failure of a write that may have gone through all the same, and whether a try can tell; if
+ * not, `skippable` says whether a person may.
+ */
+export const unsureWrite = (
+  error: StepError,
+  options: { readonly checkable: boolean; readonly skippable?: boolean },
+) => {
+  const { reason, failure: known } = failureOf(error);
+  // This try was refused, and an earlier one may still have written.
+  const { said: _said, ...rest } = known;
+  const failure = known.code === "refused" ? { ...rest, code: "failed" } : known;
   return new StepFailure({
     reason,
-    failure: { ...failure, unsure: true, ...(options.checkable ? { checkable: true } : {}) },
+    failure: {
+      ...failure,
+      unsure: true,
+      ...(options.checkable
+        ? { checkable: true }
+        : options.skippable === true
+          ? { skippable: true }
+          : {}),
+    },
   });
 };
 
@@ -203,12 +227,17 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
     failure: {
       ...(project === undefined ? {} : { project }),
       ...known.failure,
+      // No service gives an issue's priority back.
+      ...(known.failure.checkable === true && step.type === "issue" && step.action === "setPriority"
+        ? { repeats: true }
+        : {}),
       ...(writes === undefined || writes.trim() === "" ? {} : { writes }),
     },
-    // Trying again changes nothing until a person reconnects the account or installs the tool, and
-    // could write twice until one has looked whether the write went through.
+    // Trying again changes nothing until a person reconnects the account, installs the tool or
+    // changes the step, and could write twice until one has looked whether the write went through.
     ...(known.failure.code === "disconnected" ||
     known.failure.code === "missingTool" ||
+    known.failure.code === "refused" ||
     (known.failure.unsure === true && known.failure.checkable !== true)
       ? { held: true }
       : {}),

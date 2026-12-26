@@ -4,6 +4,8 @@ import {
   type IssueRef,
   type PullRequestRef,
   WorkflowIssueAddress,
+  WorkflowDoubtError,
+  WorkflowMovedOnError,
   WorkflowPullRequestAddress,
   WorkflowReferenceKind,
   type WorkflowQuestion,
@@ -13,6 +15,7 @@ import {
   type WorkflowRunsSnapshot,
   type WorkflowRunSubject,
   type WorkflowStep,
+  type WorkflowStepFailure,
   type WorkflowSummary,
 } from "@yunoo/contracts";
 import * as Option from "effect/Option";
@@ -21,6 +24,8 @@ import { markdownLinkDestinationScanner } from "@yunoo/shared/markdownLinks";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import { graphemeCutIndex } from "@yunoo/shared/String";
 import { parseUrl } from "@yunoo/shared/url";
+
+import { sourceControlClients } from "./sourceControlClients.ts";
 
 export interface WorkflowQuestionChoice {
   readonly value: string;
@@ -535,7 +540,10 @@ export function workflowRunNow(node: WorkflowRunNode, resolve: M = mFallback): s
   );
   switch (run.status) {
     case "paused":
-      return detail === "" ? resolve(msg("A step failed")) : firstLine(detail);
+      return (
+        workflowPauseNote(run.progress?.failure, resolve)?.outcome ??
+        (detail === "" ? resolve(msg("A step failed")) : firstLine(detail))
+      );
     case "running":
     case "waiting":
       if (holding !== undefined) {
@@ -604,6 +612,8 @@ export interface WorkflowBeat {
   readonly attempts: number;
   /** A failure's reason, or when a sleep wakes. */
   readonly detail: string | null;
+  /** Why it failed, for a step that says it as data. */
+  readonly failure: WorkflowStepFailure | undefined;
   /** What it produced: a value, an agent's data or reply, the answer to a question. */
   readonly result: WorkflowStep["result"];
   /** What an agent said in closing, when its result is data. */
@@ -697,6 +707,7 @@ export function buildWorkflowTimeline(input: {
       status: step.status,
       attempts: step.attempts,
       detail: step.detail,
+      failure: step.failure,
       result: step.result,
       said: step.said,
       ahead: step.ahead,
@@ -834,6 +845,153 @@ export function workflowPausedBeat(
       : row !== failed && row.startMs >= failed.endMs,
   );
   return wentOn ? null : failed;
+}
+
+/** Trackers that are no git host, by kind. */
+export const STANDALONE_TRACKER_NAMES: Partial<Record<string, string>> = {
+  linear: "Linear",
+  jira: "Jira",
+};
+
+/** What its service made of a paused run's step, to know before the run is resumed. */
+export interface WorkflowPauseNote {
+  /** What became of the write, in a line. */
+  readonly outcome: string;
+  /** The same, with what resuming does. */
+  readonly text: string;
+  /** What the service said as it refused, in its own language. */
+  readonly said: string | null;
+  /** It says that the step may be done already. */
+  readonly isDoubt: boolean;
+  /** Its two ways on, when a person may say the step is done: neither is the usual one. */
+  readonly choices: { readonly done: string; readonly again: string } | null;
+}
+
+/** Null when nothing about the failed write has to be known before resuming. */
+export function workflowPauseNote(
+  failure: WorkflowStepFailure | undefined,
+  resolve: M = mFallback,
+): WorkflowPauseNote | null {
+  const kind = failure?.service ?? "";
+  const name = sourceControlClients.find(kind)?.label ?? STANDALONE_TRACKER_NAMES[kind];
+  const service = name ?? resolve(msg("The service"));
+  if (failure?.code === "refused") {
+    return {
+      outcome: resolve(msg`${{ service }} refused this step, and nothing was written.`),
+      text: resolve(
+        msg`${{ service }} refused this step, and nothing was written. Resuming asks for the same thing again.`,
+      ),
+      said:
+        failure.said === undefined
+          ? null
+          : resolve(msg`${{ service }} says: “${{ reason: failure.said }}”`),
+      isDoubt: false,
+      choices: null,
+    };
+  }
+  if (failure?.unsure !== true) return null;
+  const at = name ?? resolve(msg("the service"));
+  const outcome = resolve(msg`${{ service }} did not say whether this went through.`);
+  if (failure.checkable !== true && failure.skippable === true) {
+    return {
+      outcome,
+      text: resolve(
+        msg`${{ service }} did not say whether this was done, and Yunoo cannot check it. Look in ${{ at }}: if it is already done, go on without doing it again. If not, do the step again.`,
+      ),
+      said: null,
+      isDoubt: true,
+      choices: {
+        done: resolve(msg("It is already done, go on")),
+        again: resolve(msg("Do the step again")),
+      },
+    };
+  }
+  return {
+    outcome,
+    text:
+      failure.checkable !== true
+        ? resolve(
+            msg`${{ service }} did not say whether this went through, and Yunoo cannot check it. Look in ${{ at }} before you resume: if it is already there, resuming does it a second time.`,
+          )
+        : failure.repeats === true
+          ? resolve(
+              msg`${{ service }} did not say whether this went through. When the run resumes, the same change is made again, which does nothing if it is already there.`,
+            )
+          : resolve(
+              msg`${{ service }} did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice.`,
+            ),
+    said: null,
+    isDoubt: true,
+    choices: null,
+  };
+}
+
+/** Why a step failed, in a line: what became of its write where that is known, else its error. */
+export const workflowBeatProblem = (beat: WorkflowBeat, resolve: M = mFallback): string | null =>
+  workflowPauseNote(beat.failure, resolve)?.outcome ?? beat.detail;
+
+/**
+ * The run as its screen shows it, to resume or stop: the server does nothing once a paused one has
+ * left that pause.
+ */
+export const workflowRunShown = ({ runId, status, updatedAt }: WorkflowRun) => ({
+  runId,
+  ...(status === "paused" ? { pausedAt: updatedAt } : {}),
+});
+
+/**
+ * What a screen that lists a run and reads its steps apart acts on: the newer of the two. The pause
+ * is known once the steps are its own: before that, nothing says what to warn of.
+ */
+export const workflowRunToAct = (listed: WorkflowRun, read: WorkflowRun | null) => {
+  const run = read === null || read.updatedAt < listed.updatedAt ? listed : read;
+  return { run, isPauseKnown: run === read && run.status === "paused" };
+};
+
+/** How to resume the pause on screen, with the `note` the person has read beside the button. */
+export const workflowResumeInput = (
+  run: WorkflowRun,
+  note: WorkflowPauseNote | null,
+  isStepDone: boolean,
+) => ({
+  ...workflowRunShown(run),
+  isDoubtShown: note?.isDoubt === true,
+  ...(isStepDone ? { isStepDone } : {}),
+});
+
+/** Whether the server did nothing, since the run had left the pause it was asked about. */
+export const isWorkflowMovedOn = Schema.is(WorkflowMovedOnError);
+const isWorkflowInDoubt = Schema.is(WorkflowDoubtError);
+
+/** Why the server did nothing, for a screen that reads the run again; null for another failure. */
+export const workflowNotDoneText = (
+  asked: "resume" | "stop",
+  error: Parameters<typeof isWorkflowMovedOn>[0],
+  resolve: M = mFallback,
+): string | null =>
+  isWorkflowMovedOn(error)
+    ? workflowMovedOnText(asked, resolve)
+    : isWorkflowInDoubt(error)
+      ? resolve(
+          msg(
+            "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
+          ),
+        )
+      : null;
+
+/** Said in place of a pause whose steps are not read yet, beside a button that reads them. */
+export const workflowPauseUnreadText = (resolve: M = mFallback): string =>
+  resolve(msg("What stopped this run could not be read yet. Read it before you resume."));
+
+/** Said when a run had left the pause a person was shown before they acted on it. */
+export function workflowMovedOnText(asked: "resume" | "stop", resolve: M = mFallback): string {
+  return resolve(
+    asked === "resume"
+      ? msg(
+          "The run had already moved on, so it was not resumed from here. This is where it is now.",
+        )
+      : msg("The run had already moved on, so it was not stopped. This is where it is now."),
+  );
 }
 
 /**

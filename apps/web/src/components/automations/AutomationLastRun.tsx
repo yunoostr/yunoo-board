@@ -18,6 +18,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
 import { commentUrl, waitsForPerson } from "./automationRun.logic";
+import { isSaidDone } from "./automationRunText";
 import { useStepAction, useStepDone } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -160,14 +161,15 @@ export function AutomationLastRun(props: {
         ? ("running" as const)
         : ("done" as const);
     const name = step.type === "bot" ? (botOf(props.bots, step)?.name ?? gt`A bot`) : null;
-    const wroteNothing = Option.isSome(
-      isEmptyWrite(ran.find((each) => each.name === step.id)?.result),
-    );
+    const result = ran.find((each) => each.name === step.id)?.result;
+    const wroteNothing = Option.isSome(isEmptyWrite(result));
     const action =
       name === null && status === "done"
         ? wroteNothing
           ? gt`Nothing to write: its text was empty`
-          : stepDone(step, item)
+          : isSaidDone(result) && item !== null
+            ? gt`Comment on ${{ item }} marked as already posted`
+            : stepDone(step, item)
         : name === null || status === "running"
           ? stepAction(step, item)
           : status === "failed"

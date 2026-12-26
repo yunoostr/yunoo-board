@@ -1,5 +1,6 @@
 import type { IssueState, IssueTrackerKind } from "@yunoo/contracts";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
+import { STANDALONE_TRACKER_NAMES } from "@yunoo/client-runtime/workflows";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
@@ -17,10 +18,10 @@ export const YunooSourceIcon: Icon = ({ className }) => (
   <BrandMark size={16} still {...(className ? { className } : {})} />
 );
 
-/** Name and mark per standalone tracker kind; one missing here falls back to its kind and a ticket. */
-const STANDALONE_TRACKERS: Partial<Record<string, { providerName: string; Icon: Icon }>> = {
-  linear: { providerName: "Linear", Icon: LinearIcon },
-  jira: { providerName: "Jira", Icon: JiraIcon },
+/** The mark per standalone tracker kind; one missing here falls back to a ticket. */
+const STANDALONE_TRACKER_ICONS: Partial<Record<string, Icon>> = {
+  linear: LinearIcon,
+  jira: JiraIcon,
 };
 
 /** A git host's tracker wears the host's own icon and name; a standalone tracker wears its kind. */
@@ -28,7 +29,10 @@ export function issueTrackerPresentation(tracker: IssueTrackerKind | string) {
   if (sourceControlClients.find(tracker) !== undefined) {
     return getSourceControlPresentationForKind(tracker);
   }
-  return STANDALONE_TRACKERS[tracker] ?? { providerName: tracker, Icon: TicketIcon };
+  return {
+    providerName: STANDALONE_TRACKER_NAMES[tracker] ?? tracker,
+    Icon: STANDALONE_TRACKER_ICONS[tracker] ?? TicketIcon,
+  };
 }
 
 /**
