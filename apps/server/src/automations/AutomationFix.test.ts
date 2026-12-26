@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
 import { TestClock } from "effect/testing";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
@@ -76,6 +77,11 @@ const tracked = () => {
   const moved = new Map<string, string>();
   /** Refuses the comments that hold this. */
   const refuses = { text: null as string | null, tried: 0 };
+  /** Done as a comment is sent, and once it is there. */
+  const around: { before: Effect.Effect<void>; after: Effect.Effect<void> } = {
+    before: Effect.void,
+    after: Effect.void,
+  };
   const urlOf = (address: object) => ("url" in address ? String(address.url) : "");
   const there = (address: object) =>
     Effect.suspend(() => (gone.has(urlOf(address)) ? Effect.fail(missing) : Effect.void));
@@ -94,13 +100,15 @@ const tracked = () => {
           yield* there(address);
           refuses.tried += 1;
           if (refuses.text !== null && body.includes(refuses.text)) return yield* refusal;
+          yield* around.before;
           yield* tracker.service.issues.comment(address, body);
+          yield* around.after;
         }),
     },
   });
   const comments = () =>
     [...tracker.issueComments].flatMap(([url, all]) => all.map(({ body }) => ({ url, body })));
-  return { ...tracker, gone, moved, refuses, comments, service };
+  return { ...tracker, gone, moved, refuses, around, comments, service };
 };
 type Tracked = ReturnType<typeof tracked>;
 
@@ -110,68 +118,92 @@ type Services =
   | AutomationInbox.AutomationInbox
   | AutomationRuns.AutomationRuns
   | Automations.Automations
+  | SqlClient.SqlClient
   | Workflows.Workflows
   | Scope.Scope;
+
+const storageIn = Effect.fnUntraced(function* (directory: string) {
+  const files = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* files.writeFileString(path.join(directory, "tracker-token.bin"), SECRET);
+  return Layer.mergeAll(Automations.layer, AutomationInbox.layer).pipe(
+    Layer.provideMerge(Layer.merge(KnownSecrets.layer, MilestoneHub.layer)),
+    Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
+    Layer.provideMerge(ServerSettings.layerTest({ automationsEnabled: true })),
+    Layer.provideMerge(NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") })),
+  );
+});
+
+/** A server up on what `directory` holds. */
+const served = Effect.fnUntraced(function* <A, E>(
+  directory: string,
+  tracker: Tracked,
+  use: Effect.Effect<A, E, Services>,
+) {
+  const forged = Layer.succeed(WorkflowForge, tracker.service);
+  return yield* Effect.gen(function* () {
+    const automations = yield* Automations.Automations;
+    const inbox = yield* AutomationInbox.AutomationInbox;
+    const definitions = (yield* automations.runnable).flatMap((version) =>
+      "graph" in version
+        ? [automationDefinition({ ...version, inbox, workflowOf: () => undefined })]
+        : [],
+    );
+    const server = Layer.mergeAll(
+      AutomationRuns.layerTest,
+      AutomationHistory.layer,
+      AutomationFix.layer,
+    ).pipe(
+      Layer.provide(ManagedPolicy.layerTest()),
+      Layer.provide(Digest.layerWebCrypto),
+      Layer.provide(forged),
+      Layer.provideMerge(
+        WorkflowEngine.layer(definitions).pipe(
+          Layer.provide(Layer.mock(WorkflowAgents)({})),
+          Layer.provide(forged),
+          Layer.provide(NodeCrypto.layer),
+        ),
+      ),
+      Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+    );
+    return yield* Effect.provide(use, server);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(yield* storageIn(directory)),
+    // The engine shuts down on the clock, so time runs until the server is down.
+    Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+  );
+});
+
+const newDirectory = Effect.flatMap(FileSystem.FileSystem, (files) =>
+  files.makeTempDirectoryScoped({ prefix: "yunoo-fix-" }),
+);
+
+const automated = Effect.fnUntraced(function* <A, E>(
+  graph: AutomationGraph,
+  tracker: Tracked,
+  use: (id: AutomationId) => Effect.Effect<A, E, Services>,
+) {
+  // Before the server is up: its own timers would go through every second of a longer jump.
+  yield* at("2026-12-23T09:00:00Z");
+  const directory = yield* newDirectory;
+  const id = yield* Effect.gen(function* () {
+    yield* runMigrations();
+    const automations = yield* Automations.Automations;
+    const created = yield* automations.create({ name: "Triage", graph });
+    yield* automations.publish({ id: created.id, baseVersion: null, revision: 0 });
+    yield* automations.setEnabled({ id: created.id, enabled: true });
+    return created.id;
+  }).pipe(Effect.provide(yield* storageIn(directory)));
+  return yield* served(directory, tracker, use(id));
+});
 
 const withAutomation = <A, E>(
   graph: AutomationGraph,
   tracker: Tracked,
   use: (id: AutomationId) => Effect.Effect<A, E, Services>,
-) =>
-  Effect.gen(function* () {
-    // Before the server is up: its own timers would go through every second of a longer jump.
-    yield* at("2026-12-23T09:00:00Z");
-    const files = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* files.makeTempDirectoryScoped({ prefix: "yunoo-fix-" });
-    yield* files.writeFileString(path.join(directory, "tracker-token.bin"), SECRET);
-    const forged = Layer.succeed(WorkflowForge, tracker.service);
-    const storage = Layer.mergeAll(Automations.layer, AutomationInbox.layer).pipe(
-      Layer.provideMerge(Layer.merge(KnownSecrets.layer, MilestoneHub.layer)),
-      Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({ directory })),
-      Layer.provideMerge(SecureRandom.layerWebCrypto),
-      Layer.provideMerge(ServerSettings.layerTest({ automationsEnabled: true })),
-      Layer.provideMerge(
-        NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") }),
-      ),
-    );
-    return yield* Effect.gen(function* () {
-      yield* runMigrations();
-      const automations = yield* Automations.Automations;
-      const inbox = yield* AutomationInbox.AutomationInbox;
-      const { id } = yield* automations.create({ name: "Triage", graph });
-      yield* automations.publish({ id, baseVersion: null, revision: 0 });
-      yield* automations.setEnabled({ id, enabled: true });
-      const definitions = (yield* automations.runnable).flatMap((version) =>
-        "graph" in version
-          ? [automationDefinition({ ...version, inbox, workflowOf: () => undefined })]
-          : [],
-      );
-      const server = Layer.mergeAll(
-        AutomationRuns.layerTest,
-        AutomationHistory.layer,
-        AutomationFix.layer,
-      ).pipe(
-        Layer.provide(ManagedPolicy.layerTest()),
-        Layer.provide(Digest.layerWebCrypto),
-        Layer.provide(forged),
-        Layer.provideMerge(
-          WorkflowEngine.layer(definitions).pipe(
-            Layer.provide(Layer.mock(WorkflowAgents)({})),
-            Layer.provide(forged),
-            Layer.provide(NodeCrypto.layer),
-          ),
-        ),
-        Layer.provide(Layer.mock(WorkflowDefinitions)({})),
-      );
-      return yield* Effect.provide(use(id), server);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(storage),
-      // The engine shuts down on the clock, so time runs until the server is down.
-      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
-    );
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+) => automated(graph, tracker, use).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 const ON = { project: "project-1", issue: fromTrigger } as const;
 const graphOf = (...steps: AutomationGraph["steps"]): AutomationGraph => ({
@@ -326,6 +358,148 @@ it.effect("a step whose issue is gone is done on another one of its project", ()
     }),
   );
 });
+
+it.effect("a step is done on the address the service gives, whichever a person entered", () => {
+  const tracker = tracked();
+  tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
+  const entered = other("8");
+  const renamed = { ...entered, key: "WEB-8", url: "https://linear.app/atelier/issue/WEB-8" };
+  tracker.issues.push(entered, renamed);
+  tracker.moved.set(entered.url, renamed.url);
+  return withAutomation(
+    graphOf(ask("Une question")),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const fixes = yield* AutomationFix.AutomationFix;
+      const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+      yield* fixes.fixStep({ ...pause, step: "ask", values: { item: entered.url } });
+      yield* over(pause.runId);
+      assert.deepStrictEqual(tracker.comments(), [{ url: renamed.url, body: "Une question" }]);
+    }),
+  );
+});
+
+it.effect.each([
+  { then: "resumes as it is", change: null, on: "1", written: "Texte corrigé" },
+  { then: "changes the issue alone", change: "item", on: "7", written: "Texte corrigé" },
+  { then: "puts the first text back", change: "body", on: "1", written: "Texte refusé" },
+])(
+  "a correction kept by a server that stopped before the step ran again is shown, and a person $then",
+  ({ change, on, written }) => {
+    const tracker = tracked();
+    tracker.refuses.text = "refusé";
+    tracker.issues.push(other("7"));
+    return withAutomation(
+      graphOf(ask("Texte refusé")),
+      tracker,
+      Effect.fnUntraced(function* (id) {
+        const fixes = yield* AutomationFix.AutomationFix;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+        tracker.refuses.text = null;
+        yield* inbox.fix(id, pause.runId, "ask", { body: "Texte corrigé" });
+        const shown = (yield* fixes.stepToFix(pause)).values.body;
+        const values =
+          change === null
+            ? {}
+            : change === "item"
+              ? { item: other("7").url }
+              : { body: "Texte refusé" };
+        assert.deepStrictEqual(yield* fixes.fixStep({ ...pause, step: "ask", values }), {
+          problems: [],
+        });
+        yield* over(pause.runId);
+        assert.deepStrictEqual(
+          { shown, written: tracker.comments() },
+          { shown: "Texte corrigé", written: [{ url: other(on).url, body: written }] },
+        );
+      }),
+    );
+  },
+);
+
+/**
+ * A step corrected on a server killed `when` its comment is sent, then what `use` finds on the one
+ * that starts on the database it left.
+ */
+const killedOnFix = Effect.fnUntraced(
+  function* <A, E>(
+    tracker: Tracked,
+    when: "before" | "after",
+    use: (pause: Effect.Success<ReturnType<typeof pausedRun>>) => Effect.Effect<A, E, Services>,
+  ) {
+    const path = yield* Path.Path;
+    const left = yield* newDirectory;
+    tracker.refuses.text = "refusé";
+    const pause = yield* automated(
+      graphOf(ask("Texte refusé")),
+      tracker,
+      Effect.fnUntraced(function* (id) {
+        const fixes = yield* AutomationFix.AutomationFix;
+        const sql = yield* SqlClient.SqlClient;
+        const paused = yield* pausedRun(tracker, id);
+        const { opened: _opened, ...pausedAt } = paused;
+        // What a killed server leaves is what it had saved by then.
+        tracker.around[when] = sql`VACUUM INTO ${path.join(left, "state.sqlite")}`.pipe(
+          Effect.orDie,
+          Effect.asVoid,
+        );
+        yield* fixes.fixStep({ ...pausedAt, step: "ask", values: { body: "Texte corrigé" } });
+        yield* over(paused.runId);
+        tracker.around[when] = Effect.void;
+        return paused;
+      }),
+    );
+    // The first server went on past the kill: what it wrote then never was.
+    if (when === "before") tracker.issueComments.clear();
+    return yield* served(left, tracker, use(pause));
+  },
+  Effect.scoped,
+  Effect.provide(NodeServices.layer),
+);
+
+it.effect.each([{ when: "before" }, { when: "after" }] as const)(
+  "a server killed right $when a corrected step writes: the next one writes it once, and asks nothing",
+  ({ when }) => {
+    const tracker = tracked();
+    return killedOnFix(
+      tracker,
+      when,
+      Effect.fnUntraced(function* ({ opened, ...pause }) {
+        const workflows = yield* Workflows.Workflows;
+        const { status } = yield* workflows.waitFor(
+          pause.runId,
+          (run) => run.status === "completed" || run.status === "paused",
+        );
+        assert.strictEqual(status, "completed");
+        assert.deepStrictEqual(tracker.comments(), [{ url: opened.url, body: "Texte corrigé" }]);
+      }),
+    );
+  },
+);
+
+it.effect(
+  "a server killed once a corrected step wrote: it is not corrected before it is found",
+  () => {
+    const tracker = tracked();
+    return killedOnFix(
+      tracker,
+      "after",
+      Effect.fnUntraced(function* ({ opened, ...pause }) {
+        tracker.gone.add(opened.url);
+        const fixes = yield* AutomationFix.AutomationFix;
+        const again = { ...pause, ...(yield* pauseOf(pause.runId, 2)) };
+        const failure = yield* failureOf(pause.runId);
+        assert.deepInclude(failure, { code: "missingItem", unsure: true });
+        assert.notProperty(failure, "fixable");
+        const values = { body: "Une autre" };
+        const refused = yield* Effect.flip(fixes.fixStep({ ...again, step: "ask", values }));
+        assert.strictEqual(refused._tag, "AutomationRunError");
+        assert.lengthOf(tracker.comments(), 1);
+      }),
+    );
+  },
+);
 
 it.effect("what a corrected step changes on another issue starts no automation", () => {
   const tracker = tracked();

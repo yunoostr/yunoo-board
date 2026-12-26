@@ -187,9 +187,11 @@ const make = Effect.gen(function* () {
     const step = source.graph.steps.find((each) => each.id === id);
     if (failed?.failure?.fixable !== true || step === undefined) return yield* notFixable;
     if (step.type !== "issue" && step.type !== "pullRequest") return yield* notFixable;
-    const values = yield* inbox.notedValues(input.runId, step.id);
-    if (values === null) return yield* notFixable;
-    return { step, values };
+    const noted = yield* inbox.notedValues(input.runId, step.id);
+    if (noted === null) return yield* notFixable;
+    // A server that stopped before the step ran again left a correction that these do not have.
+    const fix = yield* inbox.fixOf(input.runId, step.id);
+    return { step, values: { ...noted, ...fix?.values } };
   });
 
   /** The item at an address of the step's own project, as it is now, or why there is none. */
