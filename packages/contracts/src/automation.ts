@@ -1084,6 +1084,8 @@ export const AutomationSummary = Schema.Struct({
   cannotStart: Schema.optionalKey(Schema.String),
   /** Publishing it now gives up what came while it could not start. */
   publishGivesUp: Schema.optionalKey(Schema.Boolean),
+  /** Not the starts a pause kept, though: those can go once it is on. */
+  publishKeepsHeld: Schema.optionalKey(Schema.Boolean),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -1102,6 +1104,21 @@ export const AutomationSummary = Schema.Struct({
   heldStarts: Schema.optionalKey(NonNegativeInt),
   /** It keeps as many as it can: what comes next is read once there is room. */
   heldFull: Schema.optionalKey(Schema.Boolean),
+  /** On again, it makes the starts it kept a few at a time: how many an hour at most. */
+  releasing: Schema.optionalKey(
+    Schema.Struct({
+      perHour: NonNegativeInt,
+      /** When the last of them goes, unless something else than that pace holds them back. */
+      lastAt: Schema.optionalKey(IsoDateTime),
+      /**
+       * Set while the automations with a bot, all together, started as often in the last hour as
+       * this machine lets them: that many.
+       */
+      machineFull: Schema.optionalKey(NonNegativeInt),
+    }),
+  ),
+  /** A person paused it, not itself: said while starts it kept wait. */
+  pausedByPerson: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationSummary = typeof AutomationSummary.Type;
 

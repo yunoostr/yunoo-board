@@ -78,6 +78,7 @@ import {
   triedSteps,
   updateStep,
 } from "./automationCanvas.logic";
+import { useReleasingText } from "./automationHeld";
 import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
@@ -347,6 +348,7 @@ function Editor(props: {
   const remove_ = useAtomCommand(automationEnvironment.delete, { reportFailure: false });
   const navigate = useNavigate();
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
+  const releasingText = useReleasingText();
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
@@ -1006,6 +1008,7 @@ function Editor(props: {
       ? null
       : botStepRun(newestRun, stepId, environmentId);
   const heldStarts = published.enabled ? 0 : (summary?.heldStarts ?? 0);
+  const releasing = published.enabled && (summary?.heldStarts ?? 0) > 0;
   // A project is read again later; a call past the most it keeps is refused.
   const readsLater =
     summary?.heldFull === true &&
@@ -1423,7 +1426,11 @@ function Editor(props: {
                 ? gt`This automation cannot start. Publish it again before you turn it on.`
                 : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
             {summary.publishGivesUp === true
-              ? ` ${gt`What came in meanwhile will start nothing.`}`
+              ? ` ${
+                  summary.publishKeepsHeld === true
+                    ? gt`Of what came in meanwhile, only the starts already waiting can still go.`
+                    : gt`What came in meanwhile will start nothing.`
+                }`
               : null}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
@@ -1461,6 +1468,20 @@ function Editor(props: {
           ) : null}
         </div>
       ) : null}
+      {/* On again, it makes the starts it kept a few at a time. */}
+      {releasing && summary !== undefined && error === null ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
+        >
+          <span className="min-w-0 flex-1 basis-64">{releasingText.full(summary)}</span>
+          {mayWrite ? (
+            <Button size="xs" variant="outline" onClick={() => void toggle()}>
+              <T>Pause it</T>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {/* Paused by itself, for its own starts or everyone's: what came since waits for a choice. */}
       {heldStarts > 0 && mayWrite && error === null ? (
         <div
@@ -1468,15 +1489,17 @@ function Editor(props: {
           className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
         >
           <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
-            {readsLater
-              ? gt`Too many starts in an hour: it was paused. ${{ count: heldStarts }} starts are waiting, which is the most it keeps. The rest will be read once there is room.`
-              : gt`${plural(
-                  { count: heldStarts },
-                  {
-                    one: part`Too many starts in an hour: it was paused. ${{ count: heldStarts }} start is waiting.`,
-                    other: part`Too many starts in an hour: it was paused. ${{ count: heldStarts }} starts are waiting.`,
-                  },
-                )}`}
+            {summary?.pausedByPerson === true
+              ? `${gt`It is paused.`} ${releasingText.waiting(heldStarts)}`
+              : readsLater
+                ? gt`Too many starts in an hour: it was paused. ${{ count: heldStarts }} starts are waiting, which is the most it keeps. The rest will be read once there is room.`
+                : gt`${plural(
+                    { count: heldStarts },
+                    {
+                      one: part`Too many starts in an hour: it was paused. ${{ count: heldStarts }} start is waiting.`,
+                      other: part`Too many starts in an hour: it was paused. ${{ count: heldStarts }} starts are waiting.`,
+                    },
+                  )}`}
           </span>
           <Button size="xs" variant="outline" onClick={() => void toggle("drop")}>
             <T>Turn it on without them</T>
@@ -1589,8 +1612,10 @@ function Editor(props: {
                 published.graph?.trigger?.type !== "webhook"
                   ? "shows"
                   : published.enabled
-                    ? "starts"
-                    : heldStarts > 0
+                    ? releasing
+                      ? "follows"
+                      : "starts"
+                    : heldStarts > 0 && summary?.pausedByPerson !== true
                       ? "waits"
                       : "shows",
               mayWrite,

@@ -24025,5 +24025,48 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "60a93c53e1cc200a": "Det här anropet väntar bakom de andra och startar automatiseringen när det är dess tur.",
+  "1f576e7db9754a13": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen har fortfarande starter som väntar, så anropet väntar bakom dem.",
+  "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
+  "7ae05af8e6978cb6": "Den är pausad.",
+  "b72618e405ee806e": ["omkring kl. ", ["time"]],
+  "fd563acb52d107e0": ["i morgon omkring kl. ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar."],
+        "other": [["count"], " starter väntar."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar, klart ", ["when"]],
+        "other": [["count"], " starter väntar, klart ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["De startar lite i taget, högst ", ["count"], " i timmen."],
+  "18d96754a7ddf1f6": [
+    "Dina automatiseringar med en bot startade ",
+    ["count"],
+    " gånger den senaste timmen, det högsta tillåtna: den här väntar tills det finns plats."
+  ],
+  "c08e8bd8e6c0e58a": ["Beräknas vara klart ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["pausades av sig själv: ", ["count"], " start till kom medan den kom ikapp"],
+        "other": ["pausades av sig själv: ", ["count"], " starter till kom medan den kom ikapp"]
+      }
+    ]
+  ]
 }

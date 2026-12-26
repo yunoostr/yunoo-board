@@ -179,7 +179,7 @@ function AddStep(props: {
             aria-label={props.label}
             className={cn(
               "relative z-10 flex h-7 items-center justify-center gap-1.5 rounded-md border bg-background text-muted-foreground hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              props.onLink ? "w-7" : "px-2 text-xs",
+              props.onLink ? "w-7" : "shrink-0 px-2 text-xs whitespace-nowrap",
               props.onLink && !open && "opacity-0 group-hover/link:opacity-100",
             )}
           />

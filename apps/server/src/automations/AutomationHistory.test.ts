@@ -739,12 +739,13 @@ it.effect.each([
       } else {
         yield* Effect.all([workflows.resume(runId), turnedOn], { concurrency: 2 });
       }
-      const all = yield* workflows.list();
-      assert.lengthOf(all, 3);
-      for (const run of all) {
-        yield* workflows.waitFor(run.runId, (now) => now.status === "completed");
+      // Those kept go one after the other, each once the run before it ended.
+      for (let turn = 0; turn < 3; turn++) {
+        for (const run of yield* workflows.list()) {
+          yield* workflows.waitFor(run.runId, (now) => now.status === "completed");
+        }
+        yield* runs.sweep;
       }
-      yield* runs.sweep;
       assert.lengthOf(yield* workflows.list(), 3);
       assert.lengthOf(yield* kept, 0);
       // Each issue once: the resumed one first, in its old turn, then those kept, as they came.

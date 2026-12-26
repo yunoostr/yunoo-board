@@ -1031,6 +1031,18 @@ it("lists by day what came of each run, and why others did not start", async () 
       },
       {
         kind: "event",
+        id: "4a",
+        event: {
+          kind: "cancelled",
+          reason: "Paused: too much came while it caught up.",
+          about: { code: "tooManyMeanwhile", count: 120 },
+          firstAt: at(21, 8, 15),
+          lastAt: at(21, 8, 15),
+          count: 1,
+        },
+      },
+      {
+        kind: "event",
         id: "4c",
         event: {
           kind: "missed",
@@ -1071,6 +1083,9 @@ it("lists by day what came of each run, and why others did not start", async () 
     .element(monday.getByText(/^no run started, for a reason .* does not know \(4 times\)$/i))
     .toBeVisible();
   await expect.element(monday.getByText(/a waiting run could not be stopped/i)).toBeVisible();
+  await expect
+    .element(monday.getByText("paused by itself: 120 more starts came while it caught up"))
+    .toBeVisible();
   await expect
     .element(monday.getByText(/60 times in an hour\. The most active: Sort \(30\), Remind \(18\)$/))
     .toBeVisible();
