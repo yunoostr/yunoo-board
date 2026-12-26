@@ -41,6 +41,7 @@ import {
 } from "./WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { subjectSet } from "./runReferences.ts";
+import { StorageWait, StorageWaits, stored } from "./storageWait.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { withoutRoutineSpans } from "@yunoo/shared/observability";
 
@@ -670,22 +671,27 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
     execute: Effect.gen(function* () {
       const timeout =
         options.timeout === undefined ? undefined : Duration.fromInputUnsafe(options.timeout);
-      const deadline =
-        timeout === undefined || !Duration.isFinite(timeout)
-          ? null
-          : DateTime.formatIso(DateTime.addDuration(yield* DateTime.now, timeout));
       yield* run.store.stepStarted(run.runId, name, kind);
-      yield* run.store.waitOpened({
-        runId: run.runId,
-        name,
-        workflow: run.workflow,
-        key: options.channel,
-        token: firstToken,
-        schemaJson: question.schemaJson,
-        requestJson: options.request === undefined ? null : WorkflowStore.jsonText(options.request),
-        watchJson: options.watch === undefined ? null : WorkflowStore.jsonText(options.watch),
-        deadline,
-      });
+      // Its time counts from when it can be answered.
+      yield* stored(
+        Effect.flatMap(DateTime.now, (at) =>
+          run.store.waitOpened({
+            runId: run.runId,
+            name,
+            workflow: run.workflow,
+            key: options.channel,
+            token: firstToken,
+            schemaJson: question.schemaJson,
+            requestJson:
+              options.request === undefined ? null : WorkflowStore.jsonText(options.request),
+            watchJson: options.watch === undefined ? null : WorkflowStore.jsonText(options.watch),
+            deadline:
+              timeout === undefined || !Duration.isFinite(timeout)
+                ? null
+                : DateTime.formatIso(DateTime.addDuration(at, timeout)),
+          }),
+        ),
+      );
       if (options.pool !== undefined) {
         yield* run.store.stepDetail(run.runId, name, options.pool.name);
         yield* run.placeAsked(name, options.pool.name, options.pool.size);
@@ -970,13 +976,18 @@ export interface WorkflowDefinition<P = never, A = unknown> {
   readonly onEnd:
     | ((payload: never, end: RunEnd) => Effect.Effect<void, string, InStep>)
     | undefined;
-  /** Told of a pause at a step just before it is recorded: again, if the server stops in between. */
-  readonly onPause?: (payload: never, pause: RunPause) => Effect.Effect<void>;
-  /** Told when a paused run goes on, by hand or by itself; `answer` is null when none was asked. */
+  /** What to store with a pause at a step. */
+  readonly onPause?: (payload: never, pause: RunPause) => WorkflowStore.Beside;
+  /**
+   * What to store as a paused run goes on, by hand or by itself: refused, the run stays paused.
+   * `answer` is null when nobody was asked.
+   */
   readonly onResume?: (
     runId: string,
     options: { readonly answer: DoubtAnswer | null },
-  ) => Effect.Effect<void>;
+  ) => WorkflowStore.Beside;
+  /** What to store as a run is cancelled. */
+  readonly onCancel?: (runId: string) => WorkflowStore.Beside;
   /** Stands in for a version no engine can run for now: nothing starts on it, and its runs wait. */
   readonly parked?: true;
   // The registry holds workflows of every payload type; `workflow` is where the types are checked.
@@ -1268,6 +1279,43 @@ export const isAtRest = (result: Workflow.Result<unknown, unknown>) =>
   result.cause !== undefined &&
   result.cause.reasons.some((reason) => Cause.isDieReason(reason) && reason.defect === AT_REST);
 
+/** Trying again changes nothing until a person has acted, and could write twice until one has looked. */
+export const waitsForPerson = (failure: WorkflowStepFailure) =>
+  failure.code === "disconnected" ||
+  failure.code === "missingTool" ||
+  failure.code === "refused" ||
+  (failure.unsure === true && failure.checkable !== true);
+
+/** Pauses a run at its step `name`, with what its workflow stores of it. */
+export const pauseAt = Effect.fn("workflow.pauseAt")(function* (
+  store: WorkflowStore.WorkflowStore["Service"],
+  link: EngineLink["Service"],
+  definition: WorkflowDefinition,
+  input: never,
+  at: {
+    readonly runId: string;
+    readonly name: string;
+    readonly reason: string;
+    readonly detail: string;
+    readonly held: boolean;
+    readonly failure: WorkflowStepFailure | undefined;
+  },
+) {
+  const { runId, name, reason, detail, held, failure } = at;
+  const row = yield* store.run(runId);
+  const failed = (yield* store.steps(runId)).find((each) => each.name === name);
+  const beside = definition.onPause?.(input, {
+    id: runId,
+    step: name,
+    reason,
+    failure,
+    tries: Math.max(1, Number(failed?.attempts ?? 1)),
+    resumes: !held && Number(row?.pauses ?? 0) < definition.resumeAfter.length,
+  });
+  const isSaid = yield* store.runPaused(runId, detail, held, beside);
+  if (!isSaid && beside !== undefined) link.unsaid.set(runId, beside);
+});
+
 /** At once: an engine that stops waits for every run under way. */
 const rest = Effect.flatMap(WorkflowEngine.WorkflowInstance, (instance) => {
   // Marked as a failure, so what comes for the run is kept without waking it each time.
@@ -1377,19 +1425,14 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
               if (link.current !== undefined) yield* link.current.placeLeft(runId, name);
             }),
             failedAt: Effect.fn("RunContext.failedAt")(function* (name, reason, held, failure) {
-              if (definition.onPause !== undefined) {
-                const row = yield* store.run(runId);
-                const failed = (yield* store.steps(runId)).find((each) => each.name === name);
-                yield* definition.onPause(input, {
-                  id: runId,
-                  step: name,
-                  reason,
-                  failure,
-                  tries: Math.max(1, Number(failed?.attempts ?? 1)),
-                  resumes: !held && Number(row?.pauses ?? 0) < definition.resumeAfter.length,
-                });
-              }
-              yield* store.runPaused(runId, `${name}: ${reason}`, held);
+              yield* pauseAt(store, link, definition, input, {
+                runId,
+                name,
+                reason,
+                detail: `${name}: ${reason}`,
+                held,
+                failure,
+              });
               yield* placesFreed;
             }),
             placesFreed,
@@ -1422,6 +1465,10 @@ export const layerDefinition = (definition: WorkflowDefinition, engine: EngineWo
               if (link.current !== undefined) yield* link.current.placesFreed;
             }),
       ),
+      (run) =>
+        Effect.flatMap(StorageWaits, ({ through }) =>
+          Effect.provideService(run, StorageWait, through),
+        ),
     ),
   );
 };
