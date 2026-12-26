@@ -2544,6 +2544,63 @@ it.each(["start", "drop"] as const)(
   },
 );
 
+it.each([
+  [
+    "today",
+    180,
+    { perHour: 20, lastAt: new Date(2026, 11, 25, 17, 51).toISOString() },
+    "180 starts are waiting. They go a few at a time, 20 an hour at most. Expected to finish around 6 PM.",
+  ],
+  [
+    "tomorrow",
+    200,
+    { perHour: 20, lastAt: new Date(2026, 11, 26, 3, 14).toISOString() },
+    "200 starts are waiting. They go a few at a time, 20 an hour at most. Expected to finish tomorrow around 3:15 AM.",
+  ],
+  [
+    "at a time nothing tells",
+    25,
+    { perHour: 20 },
+    "25 starts are waiting. They go a few at a time, 20 an hour at most.",
+  ],
+  [
+    "once others leave it room",
+    25,
+    { perHour: 20, machineFull: 60 },
+    "25 starts are waiting. They go a few at a time, 20 an hour at most. Your automations with a bot started 60 times in the last hour, the most allowed: this one waits for room.",
+  ],
+  ["with one left", 1, { perHour: 20 }, "1 start is waiting."],
+  ["at no counted pace", 2, undefined, "2 starts are waiting."],
+])("on again, says what it still has to start, done %s", async (_, heldStarts, releasing, said) => {
+  using _clock = { [Symbol.dispose]: () => vi.useRealTimers() };
+  vi.setSystemTime(new Date(2026, 11, 25, 14, 0));
+  freshServer();
+  published(onIssue([]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = {
+    automations: [{ ...summary, heldStarts, ...(releasing === undefined ? {} : { releasing }) }],
+  };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/it was paused/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Pause it" }));
+  await vi.waitFor(() => expect(server.enabled).toBe(false));
+});
+
+it("paused by a person while it caught up, does not blame too many starts", async () => {
+  freshServer();
+  published(onIssue([]));
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = { automations: [{ ...summary, heldStarts: 25, pausedByPerson: true }] };
+  await using screen = await render(editor());
+  await expect
+    .element(screen.getByText("It is paused. 25 starts are waiting.", { exact: true }))
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Turn it on and start them" }));
+  await vi.waitFor(() => expect(server.heldAsked).toEqual(["start"]));
+});
+
 it("offers to publish again one that cannot start, and says so once it can", async () => {
   freshServer();
   published(onIssue([]));
@@ -2577,6 +2634,33 @@ it("promises no start to one that is paused, and says what publishing gives up",
       ),
     )
     .toBeVisible();
+});
+
+it("says the starts a pause kept can still go, though the rest starts nothing", async () => {
+  freshServer();
+  published(onIssue([]));
+  server.enabled = false;
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = {
+    automations: [
+      {
+        ...summary,
+        cannotStart: "publish",
+        publishGivesUp: true,
+        publishKeepsHeld: true,
+        heldStarts: 3,
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await expect
+    .element(
+      screen.getByText(
+        "This automation cannot start. Publish it again before you turn it on. Of what came in meanwhile, only the starts already waiting can still go.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByText(/will start nothing/)).not.toBeInTheDocument();
 });
 
 it("asks to change one that would break again, and says when all are stopped", async () => {

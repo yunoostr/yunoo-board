@@ -217,6 +217,7 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       pausedAt: Schema.NullOr(Schema.String),
       heldStarts: Schema.Number,
       heldFull: Schema.Number,
+      pausedByPerson: Schema.Number,
       nextRunAt: Schema.NullOr(Schema.String),
       runStatus: Schema.NullOr(Schema.String),
       runStartedAt: Schema.NullOr(Schema.String),
@@ -432,6 +433,7 @@ const make = Effect.gen(function* () {
             )
             FROM automation_held_starts h WHERE h.automation_id = g.automation_id
           ) AS "heldFull",
+          g.enabled = 0 AND g.paused_by IS NOT 'starts' AS "pausedByPerson",
           v.graph_json AS "published",
           g.draft_json AS "draft",
           s.next_at AS "nextRunAt",
@@ -520,6 +522,7 @@ const make = Effect.gen(function* () {
             watching,
             problem,
             heldFull,
+            pausedByPerson,
             ...row
           }) => {
             const triggerService =
@@ -547,6 +550,7 @@ const make = Effect.gen(function* () {
               ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),
+              ...(pausedByPerson === 1 && row.heldStarts > 0 ? { pausedByPerson: true } : {}),
               ...(triggerService === null ? {} : { triggerService }),
               ...(stepServices.length === 0 ? {} : { stepServices }),
             };
@@ -702,8 +706,20 @@ const make = Effect.gen(function* () {
               updated_at = ${now},
               paused_at = ${input.enabled ? null : sql`COALESCE(paused_at, ${now})`},
               paused_by = ${input.enabled ? null : (pausedBy ?? null)},
-              starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`}
+              starts_counted_from = ${input.enabled ? now : sql`starts_counted_from`},
+              turned_on_at = ${input.enabled ? now : sql`turned_on_at`},
+              -- Turned on again, all it kept is let go together: 0 until the first of them does.
+              held_batch_size = ${
+                input.enabled
+                  ? sql`(
+                      SELECT 0 FROM automation_held_starts h
+                      WHERE h.automation_id = automations.automation_id LIMIT 1
+                    )`
+                  : null
+              }, held_batch_until = NULL, held_batch_few = NULL
             WHERE automation_id = ${input.id}
+              -- On already, it goes on counting what it started: another device can ask twice.
+              ${input.enabled ? sql`AND enabled = 0` : sql``}
               -- A person paused it just before: their pause stays theirs.
               ${pausedBy === undefined ? sql`` : sql`AND enabled = 1`}
           `,

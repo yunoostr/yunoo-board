@@ -25769,5 +25769,70 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "60a93c53e1cc200a": "To wywołanie czeka za pozostałymi i uruchomi automatyzację, gdy przyjdzie jego kolej.",
+  "1f576e7db9754a13": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja ma jeszcze oczekujące starty, więc wywołanie poczeka za nimi.",
+  "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
+  "7ae05af8e6978cb6": "Automatyzacja jest wstrzymana.",
+  "b72618e405ee806e": ["około ", ["time"]],
+  "fd563acb52d107e0": ["jutro około ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czekają ", ["count"], " uruchomienia."],
+        "many": ["Czeka ", ["count"], " uruchomień."],
+        "one": ["Czeka ", ["count"], " uruchomienie."],
+        "other": ["Czeka ", ["count"], " uruchomienia."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czekają ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]],
+        "many": ["Czeka ", ["count"], " uruchomień, przewidywany koniec: ", ["when"]],
+        "one": ["Czeka ", ["count"], " uruchomienie, przewidywany koniec: ", ["when"]],
+        "other": ["Czeka ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Ruszają stopniowo, najwyżej ", ["count"], " na godzinę."],
+  "18d96754a7ddf1f6": [
+    "Liczba startów Twoich automatyzacji z botem w ciągu ostatniej godziny: ",
+    ["count"],
+    ". To najwięcej, ile wolno: ta czeka na wolne miejsce."
+  ],
+  "c08e8bd8e6c0e58a": ["Przewidywany koniec: ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszły ",
+          ["count"],
+          " uruchomienia"
+        ],
+        "many": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomień"
+        ],
+        "one": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomienie"
+        ],
+        "other": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomienia"
+        ]
+      }
+    ]
+  ]
 }

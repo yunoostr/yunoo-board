@@ -24280,5 +24280,56 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "60a93c53e1cc200a": "Cet appel attend derrière les autres, et lancera l’automatisation à son tour.",
+  "1f576e7db9754a13": "Faites appeler l’adresse par votre service : ce qu’il envoie s’affiche ici. L’automatisation a encore des départs en attente, l’appel attend donc derrière eux.",
+  "31e7bed9f3102dd0": "De ce qui est arrivé entre-temps, seuls les départs déjà en attente pourront encore partir.",
+  "7ae05af8e6978cb6": "Elle est en pause.",
+  "b72618e405ee806e": ["vers ", ["time"]],
+  "fd563acb52d107e0": ["demain vers ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ attend."],
+        "other": [["count"], " départs attendent."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " départ attend, fin prévue ", ["when"]],
+        "other": [["count"], " départs attendent, fin prévue ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Ils partent peu à peu, ", ["count"], " par heure au plus."],
+  "18d96754a7ddf1f6": [
+    "Vos automatisations avec un bot se sont lancées ",
+    ["count"],
+    " fois en une heure, le maximum permis : celle-ci attend qu’une place se libère."
+  ],
+  "c08e8bd8e6c0e58a": ["Fin prévue ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "mise en pause toute seule : ",
+          ["count"],
+          " autre départ est arrivé pendant qu'elle rattrapait son retard"
+        ],
+        "other": [
+          "mise en pause toute seule : ",
+          ["count"],
+          " autres départs sont arrivés pendant qu'elle rattrapait son retard"
+        ]
+      }
+    ]
+  ]
 }
