@@ -62,8 +62,8 @@ const setup = Effect.fnUntraced(function* (
   options: {
     readonly on?: boolean;
     readonly bots?: Layer.Layer<Bots.Bots>;
-    /** Each start writes its run, ended or left open: what counts starts sees it. */
-    readonly recordRuns?: boolean | "open";
+    /** Each start writes its run, ended, left open or going on: what counts starts sees it. */
+    readonly recordRuns?: boolean | "open" | "going";
   } = {},
 ) {
   const started: Array<Started> = [];
@@ -86,6 +86,8 @@ const setup = Effect.fnUntraced(function* (
     gated: false,
     /** Starts whose run is stored and taken, but whose answer fails. */
     answers: 0,
+    /** The starts that still go through, a moment each, before an outage. */
+    until: Infinity,
   };
   /** The question of every run, as the engine has it, and the answers it took. */
   const asked: { at: "soon" | "open" | "stopped" | "retired"; answers: Array<string> } = {
@@ -122,6 +124,11 @@ const setup = Effect.fnUntraced(function* (
             if (failing.items.some((item) => start.idempotencyKey.endsWith(`/${item}`))) {
               return yield* Effect.die(new Error("This one never starts."));
             }
+            if (failing.until === 0) return yield* Effect.die(new Error("The engine is down."));
+            if (failing.until < Infinity) {
+              failing.until -= 1;
+              yield* TestClock.adjust("1 millis");
+            }
             if (failing.starts > 0) {
               failing.starts -= 1;
               return yield* Effect.die(new Error("The engine is restarting."));
@@ -135,7 +142,7 @@ const setup = Effect.fnUntraced(function* (
             const runId = `run-${started.length}`;
             if (options.recordRuns !== undefined && options.recordRuns !== false) {
               const at = DateTime.formatIso(yield* DateTime.now);
-              const open = options.recordRuns === "open";
+              const open = options.recordRuns !== true;
               yield* sql`
                 INSERT INTO workflow_runs (
                   run_id, workflow, version, engine_tag, idempotency_key, title, status,
@@ -146,7 +153,7 @@ const setup = Effect.fnUntraced(function* (
                 )
               `.pipe(Effect.orDie);
               // The engine took it, and it went through its step.
-              if (!open) {
+              if (options.recordRuns !== "open") {
                 yield* sql`
                   INSERT INTO workflow_steps (run_id, name, kind, status, attempts, started_at)
                   VALUES (${runId}, 'tell', 'step', 'succeeded', 1, ${at})
@@ -4177,6 +4184,11 @@ describe("the starts a bot step's automation kept, once it is on again", () => {
         assert.strictEqual((yield* listed)?.heldStarts, 3);
         yield* sweepFor("2026-12-23T09:57:00.000Z", 10);
         assert.deepStrictEqual(startedOn(harness.started), [1, 2]);
+        // Both went together, which an outage that ends just then does too: the next one tells.
+        assert.strictEqual((yield* listed)?.heldStarts, 1);
+        issuesAt("2026-12-23T10:08:00.000Z", 3, 1);
+        yield* sweepFor("2026-12-23T10:09:00.000Z", 2);
+        assert.deepStrictEqual(startedOn(harness.started), [1, 2, 3]);
         assert.strictEqual((yield* listed)?.heldStarts, 0);
         const { events: said } = yield* runs.events({ id });
         assert.strictEqual(
@@ -5819,16 +5831,15 @@ describe("a start that keeps failing", () => {
         assert.lengthOf(harness.started, 0);
         yield* sweepFor("2026-12-23T10:05:00.000Z", 3);
         assert.deepStrictEqual(startedOn(harness.started), [6, 7]);
-        // Only the first has failed for an hour.
+        // The first goes with the next that comes, and the others once they have had their hour.
+        assert.strictEqual((yield* listed)?.heldStarts, 6);
+        issuesAt("2026-12-23T10:09:00.000Z", 8, 1);
+        yield* sweepFor("2026-12-23T10:10:00.000Z", 48);
+        assert.deepStrictEqual(startedOn(harness.started), [6, 7, 8]);
         assert.strictEqual((yield* listed)?.heldStarts, 5);
-        yield* sweepFor("2026-12-23T10:09:00.000Z", 50);
-        assert.strictEqual((yield* listed)?.heldStarts, 5);
-        yield* sweepFor("2026-12-23T11:00:00.000Z", 10);
+        yield* sweepFor("2026-12-23T11:00:00.000Z", 20);
         assert.strictEqual((yield* listed)?.heldStarts, 0);
-        assert.deepStrictEqual(yield* codes(id), [
-          ["gaveUp", 6],
-          ["stillFailing", 1],
-        ]);
+        assert.deepStrictEqual((yield* codes(id))[0], ["gaveUp", 6]);
       }).pipe(Effect.provide(harness.layer));
     }),
   );
@@ -5854,6 +5865,142 @@ describe("a start that keeps failing", () => {
         yield* sweepFor("2026-12-24T14:35:00.000Z", 1);
         assert.deepStrictEqual(startedOn(harness.started).toSorted(byNumber), [0, 1, 2]);
         assert.deepStrictEqual(yield* codes(id), [["stillFailing", 1]]);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect.each([
+    { name: "short", minutes: 9 },
+    { name: "longer than an hour", minutes: 80 },
+  ])("because of a second outage, $name, is not given up", ({ minutes }) =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 30);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.starts = Infinity;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepFor("2026-12-23T09:06:00.000Z", 174);
+        harness.failing.starts = 0;
+        yield* sweepFor("2026-12-23T12:01:00.000Z", 50);
+        assert.lengthOf(harness.started, 20);
+        harness.failing.starts = Infinity;
+        yield* sweepFor("2026-12-23T12:55:00.000Z", minutes);
+        assert.strictEqual((yield* listed)?.heldStarts, 10);
+        harness.failing.starts = 0;
+        yield* sweepFor("2026-12-23T14:20:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(harness.started).toSorted(byNumber), numbers(0, 30));
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect.each(["ends", "begins"] as const)(
+    "because an outage %s between its try and the next, is not given up",
+    (how) =>
+      Effect.gen(function* () {
+        const harness = yield* setup({ recordRuns: true });
+        yield* Effect.gen(function* () {
+          const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+          const runs = yield* AutomationRuns.AutomationRuns;
+          issuesAt("2026-12-23T09:01:00.000Z", 0, 45);
+          yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+          harness.failing.starts = Infinity;
+          yield* at("2026-12-23T09:05:00.000Z");
+          yield* runs.setEnabled({ id, enabled: true });
+          yield* sweepFor("2026-12-23T09:06:00.000Z", 84);
+          harness.failing.starts = how === "ends" ? 1 : 0;
+          yield* sweepFor("2026-12-23T10:31:00.000Z", 50);
+          assert.lengthOf(harness.started, 20);
+          if (how === "ends") harness.failing.starts = Infinity;
+          else harness.failing.until = 5;
+          yield* sweepFor("2026-12-23T11:32:00.000Z", 80);
+          const left = how === "ends" ? 25 : 20;
+          assert.strictEqual((yield* listed)?.heldStarts, left);
+          harness.failing.starts = 0;
+          harness.failing.until = Infinity;
+          yield* sweepFor("2026-12-23T12:54:00.000Z", 125);
+          assert.deepStrictEqual(startedOn(harness.started).toSorted(byNumber), numbers(0, 45));
+        }).pipe(Effect.provide(harness.layer));
+      }),
+  );
+
+  it.effect("is not given up when another starts just before one more outage", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 3);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.starts = Infinity;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepsUntil("2026-12-23T09:10:00.000Z", "2026-12-24T12:00:00.000Z");
+        yield* anotherRan("2026-12-24T12:01:00.000Z", true);
+        yield* sweepsUntil("2026-12-24T12:05:00.000Z", "2026-12-24T14:00:00.000Z");
+        assert.strictEqual((yield* listed)?.heldStarts, 3);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("is not given up in an outage for what others did before its automation ran", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt, listed } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 22);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        // It alone fails, while another starts.
+        harness.failing.starts = Infinity;
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* sweepsUntil("2026-12-23T09:10:00.000Z", "2026-12-23T10:30:00.000Z");
+        for (const minute of [31, 36, 41]) {
+          yield* anotherRan(`2026-12-23T10:${minute}:00.000Z`, true);
+        }
+        yield* sweepsUntil("2026-12-23T10:35:00.000Z", "2026-12-23T10:50:00.000Z");
+        // Its automation starts the others, all in one pass.
+        harness.failing.starts = 0;
+        harness.failing.items = items(0, 2);
+        yield* sweepFor("2026-12-23T10:55:00.000Z", 1);
+        assert.lengthOf(harness.started, 20);
+        // Then everything does, for more than a day, but for one start in the middle.
+        harness.failing.starts = Infinity;
+        yield* sweepsUntil("2026-12-23T12:00:00.000Z", "2026-12-24T12:00:00.000Z");
+        yield* anotherRan("2026-12-24T12:01:00.000Z", true);
+        yield* sweepsUntil("2026-12-24T12:05:00.000Z", "2026-12-24T14:00:00.000Z");
+        assert.strictEqual((yield* listed)?.heldStarts, 2);
+      }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("is given up though its queue is never empty, one run at a time", () =>
+    Effect.gen(function* () {
+      const harness = yield* setup({ recordRuns: "going" });
+      yield* Effect.gen(function* () {
+        const { id, issuesAt } = yield* pausedBot(harness.tracker);
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const sql = yield* SqlClient.SqlClient;
+        issuesAt("2026-12-23T09:01:00.000Z", 0, 60);
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        harness.failing.items = items(0, 2);
+        yield* at("2026-12-23T09:05:00.000Z");
+        yield* runs.setEnabled({ id, enabled: true });
+        // Each run goes on for five minutes, and the next begins as it ends.
+        for (let round = 0; round < 36; round++) {
+          yield* endRuns;
+          yield* sweepFor(minutesAfter("2026-12-23T09:06:00.000Z", round * 5), 4);
+        }
+        const kept = yield* sql<{ readonly key: string }>`
+          SELECT start_key AS key FROM automation_held_starts ORDER BY held_at, start_key
+        `;
+        assert.isAbove(kept.length, 20);
+        assert.isFalse(kept.some(({ key }) => /VEL-[01]$/.test(key)));
+        assert.strictEqual(kept.length + harness.started.length, 58);
       }).pipe(Effect.provide(harness.layer));
     }),
   );

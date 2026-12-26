@@ -89,7 +89,7 @@ import {
   writesOutside,
 } from "./automationTry.ts";
 import { filterMismatch, itemOf, type Mismatch } from "./automationValues.ts";
-import { failingStarts } from "./failingStarts.ts";
+import { failingStarts, type Pass, type Span } from "./failingStarts.ts";
 import { CAME_PER_HOUR, lastStartAt, nextBatch, STARTS_PER_HOUR } from "./heldPace.ts";
 import { causeOf } from "./stepFailures.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -1150,43 +1150,48 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /**
-   * Whether the engine took a run since `since`: one that has a step. Its row alone says nothing,
-   * as it is stored before the engine has the run.
+   * Whether the engine took one of `runs` then: it has a step. Its row alone says nothing, as it is
+   * stored before the engine has the run.
    */
-  const ranSince = (runs: Statement.Fragment, since: number) =>
+  const wasTaken = (runs: Statement.Fragment, { from, to }: Span) =>
     sql`
       SELECT 1 FROM workflow_runs r
-      WHERE ${runs} AND r.started_at >= ${DateTime.formatIso(DateTime.makeUnsafe(since))}
+      WHERE ${runs} AND r.started_at >= ${DateTime.formatIso(DateTime.makeUnsafe(from))}
+        AND r.started_at < ${DateTime.formatIso(DateTime.makeUnsafe(to))}
         AND EXISTS (SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id)
       LIMIT 1
     `.pipe(Effect.map((rows) => rows.length > 0));
+  const runsOf = (id: AutomationId) => sql`r.workflow = ${Automations.workflowName(id)}`;
+  const runsOfOthers = (id: AutomationId) => sql`
+    r.workflow LIKE ${`${Automations.AUTOMATION_PREFIX}%`}
+      AND r.workflow != ${Automations.workflowName(id)}
+  `;
   /**
-   * Whether it is this automation that fails, and has for long: it started nothing for a day,
-   * on all along with this start kept, while another automation started in the last hour. When
-   * none starts, nothing works for now, and the start is kept.
+   * Whether it is this automation that fails, and has for long: it started nothing for a day, on
+   * all along with this start kept, and since then the start failed twice around the start of
+   * another automation, the last time within the hour. When none starts, nothing works for now,
+   * and the start is kept. What was seen before its last run says nothing of an outage since.
    */
   const failsAlone = Effect.fnUntraced(function* (
     id: AutomationId,
     start: HeldStart,
-    since: number,
+    others: ReadonlyArray<number>,
   ) {
-    const now = yield* DateTime.now;
-    const [last] = yield* sql<{ readonly at: string }>`
+    const [first, last] = others;
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    if (first === undefined || last === undefined || now - last > RETRIES_FOR_MS) return false;
+    const [idle] = yield* sql<{ readonly since: string }>`
       SELECT MAX(
         ${start.heldAt},
         COALESCE((SELECT turned_on_at FROM automations WHERE automation_id = ${id}), ''),
         COALESCE((
           SELECT MAX(started_at) FROM workflow_runs WHERE workflow = ${Automations.workflowName(id)}
         ), '')
-      ) AS at
+      ) AS since
     `;
-    const dayAgo = DateTime.formatIso(DateTime.subtractDuration(now, KEPT_AT_LEAST));
-    if (last === undefined || last.at > dayAgo) return false;
-    return yield* ranSince(
-      sql`r.workflow LIKE ${`${Automations.AUTOMATION_PREFIX}%`}
-        AND r.workflow != ${Automations.workflowName(id)}`,
-      Math.max(since, DateTime.toEpochMillis(now) - RETRIES_FOR_MS),
-    );
+    if (idle === undefined) return false;
+    const since = DateTime.toEpochMillis(DateTime.makeUnsafe(idle.since));
+    return now - since >= Duration.toMillis(KEPT_AT_LEAST) && first > since;
   });
 
   /**
@@ -1198,6 +1203,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     id: AutomationId,
     start: HeldStart,
     inTurn: boolean,
+    pass: Pass,
   ) {
     // Read under the lock: another release, a pause or a new version may have come meanwhile.
     const version = yield* automations.newest(id);
@@ -1272,7 +1278,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (outcome === "refused" || outcome === "failed" || outcome === "notRegistered") {
       heldBack.add(id);
       const now = DateTime.toEpochMillis(yield* DateTime.now);
-      const { failedFor, since } = heldFailing.failed(id, start.key, outcome, now);
+      const failing = heldFailing.failed(id, start.key, outcome, now, pass);
+      const { failedFor, since, between } = failing;
       const forLong = failedFor >= RETRIES_FOR_MS;
       // They all wait for an engine with their version.
       if (outcome === "notRegistered") return "waits" as const;
@@ -1281,11 +1288,23 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         if (forLong) yield* giveUpHeld(id, start);
         return "refused" as const;
       }
-      // Another went since it first failed, so what fails is that start, not the engine.
-      const otherWent = yield* ranSince(sql`r.workflow = ${Automations.workflowName(id)}`, since);
-      if (forLong && (otherWent || (yield* failsAlone(id, start, since)))) {
-        yield* giveUpHeld(id, start);
-      }
+      // Another went since it first failed: this one may be what fails, and not the engine.
+      const otherWent = yield* wasTaken(runsOf(id), { from: since, to: now + 1 });
+      // Letting the others go first loses nothing, giving it up does: that takes being sure, and
+      // the engine may have worked since only to fail again now.
+      const { own, others } =
+        between === undefined
+          ? failing
+          : heldFailing.proved(id, start.key, between, {
+              own: yield* wasTaken(runsOf(id), between),
+              others: yield* wasTaken(runsOfOthers(id), between),
+            });
+      const isSure = own !== undefined && own.last > own.first;
+      // One that waits its turn between its tries hardly adds up an hour of them.
+      const isGivenUp = isSure
+        ? forLong || own.last - own.first >= RETRIES_FOR_MS
+        : forLong && (yield* failsAlone(id, start, others));
+      if (isGivenUp) yield* giveUpHeld(id, start);
       // Else those after it wait for it, as an engine starting again fails any: not for good,
       // though.
       return forLong || otherWent ? ("stuck" as const) : ("failed" as const);
@@ -1305,11 +1324,27 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   interface SweptStarts {
+    readonly pass: Pass;
     readonly failed: Set<string>;
     stuck: boolean;
     started: boolean;
   }
-  const newSweep = (): SweptStarts => ({ failed: new Set(), stuck: false, started: false });
+  const newSweep = (pass: Pass): SweptStarts => ({
+    pass,
+    failed: new Set(),
+    stuck: false,
+    started: false,
+  });
+  /** Goes through kept starts, and notes when it is over. */
+  const inPass = <A, E, R>(release: (pass: Pass) => Effect.Effect<A, E, R>) =>
+    Effect.suspend(() => {
+      const pass: Pass = {};
+      return release(pass).pipe(
+        Effect.ensuring(
+          Effect.map(DateTime.now, (now) => void (pass.endedAt = DateTime.toEpochMillis(now))),
+        ),
+      );
+    });
   /**
    * Starts what was kept while it was paused, oldest first. The next sweep takes what is left.
    * `inTurn`: one start at most, then the others have theirs. True when one more may go.
@@ -1333,7 +1368,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     for (const start of inOrder) {
       if (sweep.failed.size >= FAILED_TRIES_PER_SWEEP) break;
       if (sweep.failed.has(start.key)) continue;
-      const outcome = yield* releaseOne(id, start, inTurn).pipe(
+      const outcome = yield* releaseOne(id, start, inTurn, sweep.pass).pipe(
         Effect.mapError((error) =>
           error._tag === "AutomationStorageError" ? error : storageFailed(error),
         ),
@@ -1350,7 +1385,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         if (inTurn) return true;
       }
     }
-    // One started: those that failed for an hour are given up at their next try, which says it.
+    // One started: what failed for an hour is tried once more before anything is said of it.
     if (sweep.started || heldFailing.told.has(id)) return false;
     // Said once until one starts, however many fail.
     const stuck = inOrder.find(({ key }) => {
@@ -1478,7 +1513,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // starts what it kept first, which came before.
     const read = startWatching(input.id).pipe(Effect.ignore);
     if (!reading) yield* read;
-    yield* releaseHeld(input.id, false, newSweep());
+    yield* inPass((pass) => releaseHeld(input.id, false, newSweep(pass)));
     if (reading) yield* read;
     return automation;
   });
@@ -3060,16 +3095,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         WHERE made_at < ${DateTime.formatIso(DateTime.subtract(now, { days: 1 }))}
       `;
     }
-    let turn = holding.map(({ id }) => ({ id, sweep: newSweep() }));
-    while (turn.length > 0) {
-      turn = yield* Effect.filter(turn, ({ id, sweep }) =>
-        releaseHeld(id, true, sweep).pipe(
-          Effect.catchCause((cause) =>
-            Effect.as(Effect.logWarning("Kept starts did not start", { id, cause }), false),
-          ),
-        ),
-      );
-    }
+    yield* inPass((pass) =>
+      Effect.gen(function* () {
+        let turn = holding.map(({ id }) => ({ id, sweep: newSweep(pass) }));
+        while (turn.length > 0) {
+          turn = yield* Effect.filter(turn, ({ id, sweep }) =>
+            releaseHeld(id, true, sweep).pipe(
+              Effect.catchCause((cause) =>
+                Effect.as(Effect.logWarning("Kept starts did not start", { id, cause }), false),
+              ),
+            ),
+          );
+        }
+      }),
+    );
     for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
         Effect.catchCause((cause) =>
