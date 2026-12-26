@@ -2158,10 +2158,27 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     }
   });
 
+  /**
+   * Whether a read holds all that came after an automation's own mark: one that went on for
+   * another, further behind, can stop short of that one's alone.
+   */
+  const isReadThrough = (
+    marks: AutomationInbox.Watch["sources"],
+    read: SourceRead,
+    dated: Dated,
+  ) => {
+    const mark = marks.get(read.key)?.marker.at;
+    return read.complete || (mark !== undefined && read.items.some((item) => dated(item) < mark));
+  };
+
   /** How many items the sources that could not be read far enough gave. */
-  const countRead = (marks: AutomationInbox.Watch["sources"], reads: ReadonlyArray<SourceRead>) =>
+  const countRead = (
+    marks: AutomationInbox.Watch["sources"],
+    reads: ReadonlyArray<SourceRead>,
+    dated: Dated,
+  ) =>
     reads
-      .filter((read) => !read.complete && marks.has(read.key))
+      .filter((read) => marks.has(read.key) && !isReadThrough(marks, read, dated))
       .reduce((count, read) => count + read.items.length, 0);
 
   /** Says in its history that a read did not cover everything. */
@@ -2181,11 +2198,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /**
    * Starts a run on an item of a read: "failed" when it could not, so it is tried again,
    * and "stop" when it has no room to start or keep it, so it is read again later. Nor does it
-   * start once its source's mark is another: turned on again meanwhile, it starts from that one.
+   * start once its source's mark is another, or another version's: turned on again or published
+   * to wait for something else meanwhile, it starts from that one.
    */
   const startOn = Effect.fn("AutomationRuns.startOn")(
     function* (version: Automations.RunnableVersion, { item, source, mark }: Came, key: string) {
-      const now = (yield* inbox.watch(version.id))?.sources.get(source);
+      const now = (yield* inbox.watch(version.id, version.version))?.sources.get(source);
       if (now === undefined || !isSameMarker(now.marker, mark.marker)) return "stop";
       const trigger = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
       const outcome = yield* fireNow(version, trigger, key);
@@ -2411,7 +2429,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const marks = yield* placed(version, watches.get(version.id), reads, createdAt, readAt);
       if (marks === null) continue;
       yield* notedSources(version, watched.project, marks, reads, readAt);
-      const missed = countRead(marks, reads);
+      const missed = countRead(marks, reads, createdAt);
       if (missed > 0) yield* notedIncomplete(version.id, watched, missed);
       const came = cameAfter(marks, reads, createdAt);
       let seen = came;
@@ -2645,7 +2663,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (marks === null) continue;
       if (!isFull) {
         yield* notedSources(version, watched.project, marks, reads, readAt);
-        const missed = countRead(marks, reads);
+        const missed = countRead(marks, reads, updatedAt);
         if (missed > 0) yield* notedIncomplete(version.id, watched, missed);
       }
       const set = new Set(yield* inbox.matching(version.id));
@@ -2657,7 +2675,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const value = AutomationInbox.changeValue(field, to, names, item.tracker);
         const trace = traces.get(AutomationInbox.changeKey(item.url, field, value));
         if (!matchesTarget(trigger, item, names)) {
-          if (set.delete(item.url)) yield* inbox.matches(version.id, source, item.url, false);
+          if (set.delete(item.url)) {
+            yield* inbox.matches(version.id, version.version, source, item.url, false);
+          }
           // Seen without it: putting it back is someone's own change.
           if (trace !== undefined && !carriesTarget(trigger, item, names)) {
             yield* inbox.dropChange(item.url, field, value, readAt);
@@ -2698,7 +2718,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             }
           }
           set.add(item.url);
-          yield* inbox.matches(version.id, source, item.url, true);
+          yield* inbox.matches(version.id, version.version, source, item.url, true);
         }
       }
       if (isFull) {
@@ -3605,7 +3625,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         ...(yield* callProblems(input.id, automation.draft.graph)),
       ];
       if (problems.length > 0) return yield* new AutomationGraphError({ problems });
-      const before = Option.map(yield* publishedStart(automation), watchedBy);
+      const start = yield* publishedStart(automation);
+      const before = Option.map(start, watchedBy);
       const lost = yield* givenUp(automation);
       const published = yield* automations.publish(input);
       for (const { trigger } of lost?.starts ?? []) {
@@ -3631,6 +3652,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       // watches another project reads it anew, and so does one after a version nobody can read.
       if (Option.isNone(before) || before.value !== watchedBy(published.published?.trigger)) {
         yield* inbox.forgetWatch(input.id);
+        yield* inbox.forgetIssues(input.id);
+        yield* startWatching(input.id).pipe(Effect.ignore);
+      } else if (
+        Automations.awaitedOf(Option.getOrNull(start)) !==
+        Automations.awaitedOf(published.published?.trigger ?? null)
+      ) {
+        // The issues that already match are others. A start to be tried again is kept: it is
+        // checked against this version when its turn comes.
+        yield* inbox.forgetPlace(input.id);
         yield* inbox.forgetIssues(input.id);
         yield* startWatching(input.id).pipe(Effect.ignore);
       }

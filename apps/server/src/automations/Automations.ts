@@ -168,6 +168,12 @@ export const watchedOf = (trigger: AutomationGraph["trigger"]) =>
     ? ""
     : `${trigger.type}:${"project" in trigger ? (trigger.project ?? "") : ""}`;
 
+/** What a trigger reads and, for one on changed issues, what they have to come to. */
+export const awaitedOf = (trigger: AutomationGraph["trigger"]) =>
+  trigger?.type === "issueChanged"
+    ? JSON.stringify([watchedOf(trigger), trigger.change, trigger.to, trigger.team])
+    : watchedOf(trigger);
+
 /** The triggers that read a project from where they last looked. */
 const WATCHERS: ReadonlyArray<string> = ["issueOpened", "issueChanged", "pullRequestOpened"];
 
