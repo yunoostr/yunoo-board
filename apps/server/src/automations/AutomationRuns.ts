@@ -71,7 +71,7 @@ import {
 } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isOutageCause, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
-import { engineTag } from "../workflows/workflow.ts";
+import { END_STEP, engineTag } from "../workflows/workflow.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
@@ -900,17 +900,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** Lets go of the starts kept while it was paused, and says so. */
   const dropHeld = Effect.fn("AutomationRuns.dropHeld")(function* (id: AutomationId) {
-    const dropped = yield* sql`
-      DELETE FROM automation_held_starts WHERE automation_id = ${id} RETURNING start_key
-    `;
-    heldFailing.forgetAll(id);
-    if (dropped.length === 0) return;
-    yield* noted(
-      id,
-      "skipped",
-      `${dropped.length} starts that came while it was paused were dropped.`,
-      { code: "dropped", count: dropped.length },
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const dropped = yield* sql`
+          DELETE FROM automation_held_starts WHERE automation_id = ${id} RETURNING start_key
+        `;
+        if (dropped.length === 0) return;
+        yield* noted(
+          id,
+          "skipped",
+          `${dropped.length} starts that came while it was paused were dropped.`,
+          { code: "dropped", count: dropped.length },
+        );
+      }),
     );
+    heldFailing.forgetAll(id);
   }, Effect.mapError(storageFailed));
 
   const hasBot = (graph: AutomationGraph) => graph.steps.some((each) => each.type === "bot");
@@ -929,6 +933,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       ),
     );
   /**
+   * Whether a run `r` was cancelled before its first step: it did nothing, so it takes no room from
+   * the others and makes no loop. The cleanup the engine then writes as a step is none of its own.
+   */
+  const neverBegan = sql`(
+    r.status = 'cancelled' AND NOT EXISTS (
+      SELECT 1 FROM workflow_steps s
+      WHERE s.run_id = r.run_id AND s.kind != 'queue' AND s.name != ${END_STEP}
+    )
+  )`;
+  /**
    * The runs with a bot step of every automation here, since `since`, by version. `catchingUp`
    * false leaves out what those turned back on had kept: a person asked for them, so they are no
    * sign of a loop. Those that went on their share count, or the room they take from a loop would
@@ -944,7 +958,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       SELECT a.automation_id AS "id", a.name, r.version, COUNT(*) AS "count"
       FROM workflow_runs r
       JOIN automations a ON r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
-      WHERE r.started_at >= ${since}
+      WHERE r.started_at >= ${since} AND NOT ${neverBegan}
         AND (${catchingUp ? 1 : 0} OR NOT EXISTS (
           SELECT 1 FROM automation_released_starts k
           WHERE k.automation_id = a.automation_id AND k.start_key = r.idempotency_key
@@ -979,7 +993,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         JOIN automations a ON r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
         LEFT JOIN automation_released_starts k
           ON k.automation_id = a.automation_id AND k.start_key = r.idempotency_key
-        WHERE r.started_at >= ${since} AND COALESCE(k.catching_up, 0) = 0
+        WHERE r.started_at >= ${since} AND COALESCE(k.catching_up, 0) = 0 AND NOT ${neverBegan}
         UNION ALL
         SELECT a.automation_id, a.published_version, h.held_at
         FROM automation_held_starts h JOIN automations a ON a.automation_id = h.automation_id
@@ -1025,7 +1039,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       : start;
   /** How many starts with a bot step this machine made in the last hour, or is making. */
   const botsHere = Effect.gen(function* () {
-    return total(yield* botRunsSince(sql`${yield* hourAgo}`)) + botsStarting;
+    // Read first: a start that ends meanwhile counts twice at worst, and never not at all.
+    const starting = botsStarting;
+    return starting + total(yield* botRunsSince(sql`${yield* hourAgo}`));
   });
   /** When a start nobody turned back on last waited for room on this machine. */
   let roomWantedAt = (yield* sql<{ readonly at: string | null }>`
@@ -1136,18 +1152,33 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     readonly watched: string;
     readonly heldAt: string;
   }
-  const forgetHeld = (id: AutomationId, start: HeldStart) =>
-    sql`
-      DELETE FROM automation_held_starts WHERE automation_id = ${id} AND start_key = ${start.key}
-    `.pipe(Effect.tap(() => Effect.sync(() => heldFailing.forget(id, start.key))));
+  /** `said`: what the history says of one that never starts, or it would be lost without a word. */
+  const forgetHeld = (
+    id: AutomationId,
+    start: HeldStart,
+    said: ReturnType<typeof noted> = Effect.void,
+  ) =>
+    sql
+      .withTransaction(
+        Effect.andThen(
+          sql`
+            DELETE FROM automation_held_starts
+            WHERE automation_id = ${id} AND start_key = ${start.key}
+          `,
+          said,
+        ),
+      )
+      .pipe(Effect.tap(() => Effect.sync(() => heldFailing.forget(id, start.key))));
   /** Gives up a kept start that failed for an hour, and says so. */
-  const giveUpHeld = Effect.fnUntraced(function* (id: AutomationId, start: HeldStart) {
-    yield* forgetHeld(id, start);
-    yield* noted(id, "missed", "A start it had kept failed for an hour, so it gave up on it.", {
-      code: "gaveUp",
-      ...itemIn(Option.getOrElse(triggerOf(start.trigger), () => ({}))),
-    });
-  });
+  const giveUpHeld = (id: AutomationId, start: HeldStart) =>
+    forgetHeld(
+      id,
+      start,
+      noted(id, "missed", "A start it had kept failed for an hour, so it gave up on it.", {
+        code: "gaveUp",
+        ...itemIn(Option.getOrElse(triggerOf(start.trigger), () => ({}))),
+      }),
+    );
 
   /**
    * Whether the engine took one of `runs` then: it has a step. Its row alone says nothing, as it is
@@ -1221,12 +1252,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         ? yield* noLongerStarts(version, trigger).pipe(Effect.orElseSucceed(() => null))
         : {};
     if (mismatch !== null) {
-      yield* forgetHeld(id, start);
-      yield* noted(id, "skipped", "A start that waited no longer matches it.", {
-        code: "noLongerMatches",
-        ...itemIn(trigger),
-        ...mismatch,
-      });
+      yield* forgetHeld(
+        id,
+        start,
+        noted(id, "skipped", "A start that waited no longer matches it.", {
+          code: "noLongerMatches",
+          ...itemIn(trigger),
+          ...mismatch,
+        }),
+      );
       return "gone" as const;
     }
     // It waits here for the run going on, not in the queue: a pause then leaves it kept.
@@ -1402,7 +1436,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           code: "stillFailing",
           ...itemIn(Option.getOrElse(triggerOf(stuck.trigger), () => ({}))),
         },
-      ).pipe(Effect.mapError(storageFailed));
+      ).pipe(
+        Effect.onError(() => Effect.sync(() => heldFailing.told.delete(id))),
+        Effect.mapError(storageFailed),
+      );
     }
     return false;
   });
@@ -2386,12 +2423,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       FROM automation_retries WHERE automation_id = ${id} ORDER BY failed_since, start_key
     `.pipe(Effect.mapError(storageFailed));
     const now = DateTime.toEpochMillis(yield* DateTime.now);
-    const forget = (key: string) => {
-      retryFailing.forget(id, key);
-      return sql`
-        DELETE FROM automation_retries WHERE automation_id = ${id} AND start_key = ${key}
-      `.pipe(Effect.mapError(storageFailed));
-    };
+    const forget = (key: string, said: ReturnType<typeof noted> = Effect.void) =>
+      sql
+        .withTransaction(
+          Effect.andThen(
+            sql`DELETE FROM automation_retries WHERE automation_id = ${id} AND start_key = ${key}`,
+            said,
+          ),
+        )
+        .pipe(
+          Effect.tap(() => Effect.sync(() => retryFailing.forget(id, key))),
+          Effect.mapError(storageFailed),
+        );
     // One line for a read, however many starts fail again: a long outage writes no more.
     let failedAgain = 0;
     let lastCause: Cause.Cause<unknown> | undefined;
@@ -2410,13 +2453,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           retry.watched === null || retry.watched === Automations.watchedOf(version.graph.trigger);
         const mismatch = watches ? yield* noLongerStarts(version, trigger) : {};
         if (mismatch !== null) {
-          yield* forget(retry.key);
-          yield* noted(
-            id,
-            "skipped",
-            `${retry.url} no longer matches the automation since it changed: it starts none.`,
-            { code: "noLongerMatches", ...itemIn(trigger), ...mismatch },
-          ).pipe(Effect.mapError(storageFailed));
+          yield* forget(
+            retry.key,
+            noted(
+              id,
+              "skipped",
+              `${retry.url} no longer matches the automation since it changed: it starts none.`,
+              { code: "noLongerMatches", ...itemIn(trigger), ...mismatch },
+            ),
+          );
           return "dropped" as const;
         }
         return yield* fireNow(version, trigger, retry.key).pipe(
@@ -2443,12 +2488,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const { failedFor } = retryFailing.failed(id, retry.key, outcome, now);
       if (failedFor < RETRIES_FOR_MS) continue;
       if (outcome === "refused") {
-        yield* forget(retry.key);
-        yield* noted(
-          id,
-          "missed",
-          `It could not start on ${retry.url} for an hour, so it gave up on it.`,
-          { code: "gaveUp", ...itemIn(trigger) },
+        yield* forget(
+          retry.key,
+          noted(
+            id,
+            "missed",
+            `It could not start on ${retry.url} for an hour, so it gave up on it.`,
+            { code: "gaveUp", ...itemIn(trigger) },
+          ),
         );
       } else if (!retryFailing.told.has(id)) {
         retryFailing.told.add(id);
@@ -2457,7 +2504,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           "missed",
           `It could not start on ${retry.url} for an hour: the automation cannot run for now. It starts once it can.`,
           { code: "stillFailing", ...itemIn(trigger) },
-        );
+        ).pipe(Effect.onError(() => Effect.sync(() => retryFailing.told.delete(id))));
       }
     }
     if (failedAgain > 0) {
