@@ -1687,6 +1687,8 @@ export const OrchestrationV2ConversationMessage = Schema.Struct({
   attachments: Schema.Array(ChatAttachment),
   streaming: Schema.Boolean,
   createdAt: Schema.DateTimeUtc,
+  /** When it was first sent, once a promotion or a requeue has moved `createdAt`. */
+  firstSentAt: Schema.optional(Schema.DateTimeUtc),
   updatedAt: Schema.DateTimeUtc,
   delegatedCompletion: Schema.optional(
     Schema.Struct({
@@ -3178,6 +3180,7 @@ export const OrchestrationV2ConversationMessageJson = OrchestrationV2Conversatio
   (fields) => ({
     ...fields,
     createdAt: Schema.DateTimeUtcFromString,
+    firstSentAt: Schema.optional(Schema.DateTimeUtcFromString),
     updatedAt: Schema.DateTimeUtcFromString,
   }),
 );
