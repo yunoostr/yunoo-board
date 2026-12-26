@@ -320,9 +320,17 @@ const PAGES_AT_MOST = 10;
 const BOT_STARTS_PER_HOUR_HERE = 60;
 /**
  * How many have to have come within that hour too: those that waited for room go together once it
- * frees, and that is no loop. A loop comes for all the room but the share of those that catch up.
+ * frees, and that is no loop. A loop comes for all the room but the share of those that catch up,
+ * and what a backlog took, which is taken off this.
  */
 const BOTS_CAME_PER_HOUR_HERE = 50;
+/**
+ * Those that waited longer are a backlog. A click alone makes none: what it starts at once leaves
+ * the hour together, and the others have room again.
+ */
+const BACKLOG_AFTER = Duration.hours(2);
+/** Never fewer: with a backlog taking the whole hour, the next one to come would be a loop. */
+const BOTS_CAME_AT_LEAST = 10;
 /** Past this many of those, kept starts leave the others room for their own. */
 const HELD_BOT_STARTS_PER_HOUR_HERE = BOT_STARTS_PER_HOUR_HERE - STARTS_PER_HOUR;
 /** Past it, one kept start still goes each time this has gone by, so all of them end up going. */
@@ -910,29 +918,41 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
   const total = (rows: ReadonlyArray<{ readonly count: number }>) =>
     rows.reduce((sum, { count }) => sum + count, 0);
-  /** How many starts with a bot step came here since `since`, made or waiting for room. */
-  const botsCameSince = Effect.fnUntraced(function* (since: Statement.Fragment) {
-    const came = yield* sql<{
+  /**
+   * Whether the starts with a bot step that came here since `since`, made or waiting for room, are
+   * as many as a loop would make in the room a backlog leaves.
+   */
+  const isLoopLikely = Effect.fnUntraced(function* (since: Statement.Fragment) {
+    const before = DateTime.formatIso(
+      DateTime.subtractDuration(yield* DateTime.now, BACKLOG_AFTER),
+    );
+    const starts = yield* sql<{
       readonly id: AutomationId;
       readonly version: number;
-      readonly count: number;
+      readonly came: number;
+      readonly backlog: number;
     }>`
-      SELECT id, version, COUNT(*) AS "count" FROM (
-        SELECT a.automation_id AS id, r.version
+      SELECT id, version,
+        COUNT(*) FILTER (WHERE came_at >= ${since}) AS came,
+        COUNT(*) FILTER (WHERE came_at < ${before}) AS backlog
+      FROM (
+        SELECT a.automation_id AS id, r.version, COALESCE(k.held_at, r.started_at) AS came_at
         FROM workflow_runs r
         JOIN automations a ON r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
         LEFT JOIN automation_released_starts k
           ON k.automation_id = a.automation_id AND k.start_key = r.idempotency_key
-        WHERE r.started_at >= ${since} AND COALESCE(k.held_at, r.started_at) >= ${since}
-          AND COALESCE(k.catching_up, 0) = 0
+        WHERE r.started_at >= ${since} AND COALESCE(k.catching_up, 0) = 0
         UNION ALL
-        SELECT a.automation_id, a.published_version
+        SELECT a.automation_id, a.published_version, h.held_at
         FROM automation_held_starts h JOIN automations a ON a.automation_id = h.automation_id
         WHERE h.held_at >= ${since} AND a.enabled = 1 AND a.held_batch_size IS NULL
       )
       GROUP BY id, version
     `.pipe(Effect.mapError(storageFailed));
-    return total(yield* withBots(came));
+    const byBots = yield* withBots(starts);
+    const came = byBots.reduce((sum, each) => sum + each.came, 0);
+    const backlog = byBots.reduce((sum, each) => sum + each.backlog, 0);
+    return came >= Math.max(BOTS_CAME_AT_LEAST, BOTS_CAME_PER_HOUR_HERE - backlog);
   });
   /** An hour ago, or since when its starts can pause it if that is later. */
   const countedSince = (id: AutomationId, hourAgo: string) => sql`
@@ -1491,9 +1511,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         (counted?.starts ?? 0) >= STARTS_PER_HOUR && (counted?.came ?? 0) >= CAME_PER_HOUR;
       // Every automation's: two that start each other stop too.
       const byBots = withBot ? yield* botRunsSince(since, false) : [];
-      const tooManyHere =
-        total(byBots) >= BOT_STARTS_PER_HOUR_HERE &&
-        (yield* botsCameSince(since)) >= BOTS_CAME_PER_HOUR_HERE;
+      const tooManyHere = total(byBots) >= BOT_STARTS_PER_HOUR_HERE && (yield* isLoopLikely(since));
       if (tooMany || tooManyHere) {
         const busiest = [...Map.groupBy(byBots, ({ id }) => id).values()]
           .map((rows) => ({ name: rows[0]!.name, count: total(rows) }))

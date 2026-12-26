@@ -3675,15 +3675,18 @@ describe("the starts a bot step's automation kept, once it is on again", () => {
 
   /**
    * `loops` automations whose starts each make one in the next, from `tokens` first ones, two hours
-   * after `kept` starts of others began to go, while five more start `others` times an hour.
+   * after `kept` starts of others began to go, while five more start `others` times an hour. Each
+   * of `bursts` comes at once for one more, just after that click.
    */
   const loopBeside = Effect.fnUntraced(function* (given: {
     readonly loops: number;
     readonly tokens: number;
     readonly others: number;
     readonly kept: ReadonlyArray<number>;
+    readonly bursts?: ReadonlyArray<number>;
     readonly hours: number;
   }) {
+    const bursts = given.bursts ?? [];
     const harness = yield* setup({ recordRuns: true });
     return yield* Effect.gen(function* () {
       const runs = yield* AutomationRuns.AutomationRuns;
@@ -3708,6 +3711,7 @@ describe("the starts a bot step's automation kept, once it is on again", () => {
       }
       const others: Array<AutomationId> = [];
       for (const index of numbers(0, 5)) others.push(yield* activeBot(opened(`other-${index}`)));
+      for (const index of bursts.keys()) others.push(yield* activeBot(opened(`burst-${index}`)));
       yield* runs.sweep;
       yield* TestClock.setTime(from);
       for (const id of kept) yield* runs.setEnabled({ id, enabled: true });
@@ -3726,6 +3730,11 @@ describe("the starts a bot step's automation kept, once it is on again", () => {
         const at = DateTime.formatIso(DateTime.makeUnsafe(now - 30_000));
         if (minute === 120)
           for (const token of numbers(0, given.tokens)) comes(`loop-${token % given.loops}`, at);
+        if (minute === 2) {
+          for (const [index, count] of bursts.entries()) {
+            for (const _ of numbers(0, count)) comes(`burst-${index}`, at);
+          }
+        }
         const started = startedOn(harness.started);
         for (; seen < started.length; seen++) {
           const [kind, index] = projects[started[seen]!]!.split("-");
@@ -3787,12 +3796,26 @@ describe("the starts a bot step's automation kept, once it is on again", () => {
   );
 
   it.effect.each([
+    { loops: 4, tokens: 2, bursts: [195] },
+    { loops: 4, tokens: 2, bursts: [60] },
+    { loops: 3, tokens: 3, bursts: [100, 100] },
+    { loops: 2, tokens: 2, bursts: [195, 195] },
+  ])("nor do bursts of $bursts that wait for room beside a loop of $loops", (given) =>
+    Effect.gen(function* () {
+      isStopped(yield* loopBeside({ ...given, others: 1, kept: [20, 20], hours: 5 }), 90);
+    }),
+  );
+
+  it.effect.each([
     { others: 20, kept: [200] },
     { others: 39, kept: [200] },
     { others: 30, kept: [200, 200, 200] },
     { others: 39, kept: [200, 200, 200] },
     { others: 45, kept: [200, 200, 200] },
-  ])("pause nothing with no loop: $others an hour beside, $kept kept", (given) =>
+    { others: 20, kept: [20, 20], bursts: [195] },
+    { others: 5, kept: [20, 20], bursts: [195, 195] },
+    { others: 1, kept: [20, 20], bursts: [195, 195, 195] },
+  ])("pause nothing with no loop: $others an hour beside, $kept kept, bursts of $bursts", (given) =>
     Effect.gen(function* () {
       const seen = yield* loopBeside({ loops: 0, tokens: 0, ...given, hours: 8 });
       assert.deepInclude(seen, { othersPaused: 0, keptPaused: 0 });
