@@ -680,7 +680,7 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("a state the tracker no longer has pauses the run with its name", () =>
+it.effect("a missing state pauses the run with its name, told once through a restart", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();
     const { boot, storage } = yield* harness(tracker.service);
@@ -699,6 +699,22 @@ it.effect("a state the tracker no longer has pauses the run with its name", () =
           found = yield* paused();
         }
         assert.include(found[0]?.detail ?? "", '"Done" no longer exists');
+      }),
+    );
+    const failures = Effect.map(
+      inboxWhen(() => true),
+      ({ items }) => items.filter((item) => item.kind === "runFailed"),
+    );
+    const told = yield* failures.pipe(Effect.provide(storage));
+    assert.lengthOf(told, 1);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* TestClock.adjust("3 hours");
+        yield* workflows.sweep;
+        const [run] = yield* workflows.list({ status: "paused" });
+        assert.deepInclude(run, { pauses: 1, resumesAt: null });
+        assert.deepStrictEqual(yield* failures, told);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

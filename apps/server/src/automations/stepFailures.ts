@@ -263,6 +263,8 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
     ...(known.failure.code === "disconnected" ||
     known.failure.code === "missingTool" ||
     known.failure.code === "refused" ||
+    known.failure.code === "missingItem" ||
+    known.failure.code === "missingState" ||
     (known.failure.unsure === true && known.failure.checkable !== true)
       ? { held: true }
       : {}),
