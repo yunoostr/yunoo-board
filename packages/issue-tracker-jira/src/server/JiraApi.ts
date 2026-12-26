@@ -292,7 +292,12 @@ export const make = Effect.gen(function* () {
       return yield* fail(operation, "unauthenticated", "Jira rejected the email or API token.");
     }
     if (response.status === 404) {
-      return yield* fail(operation, "not-found", said ?? "Jira has nothing at that address.");
+      // Without Jira's own words, what is missing may be the site, not the issue.
+      return yield* fail(
+        operation,
+        said === undefined ? "failed" : "not-found",
+        said ?? "Jira has nothing at that address.",
+      );
     }
     return yield* fail(
       operation,

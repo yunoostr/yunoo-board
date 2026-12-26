@@ -7,6 +7,7 @@ import {
   type AutomationGraph,
   type AutomationInboxItem,
   AutomationStorageError,
+  IssueOperationError,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Digest from "effect/crypto/Digest";
@@ -32,7 +33,7 @@ import { runMigrations } from "../persistence/Migrations.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
-import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { makeStorageHealth, StorageHealth } from "../workflows/storageWait.ts";
 import { step, wait, type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
@@ -44,7 +45,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
-import { launch } from "./testing/launch.ts";
+import { launch, triedRun } from "./testing/launch.ts";
 
 const text = (value: string) => [{ text: value }];
 
@@ -83,12 +84,38 @@ const harness = Effect.fnUntraced(function* (
       once.done = Effect.void;
       return done;
     });
+  /** The issue is not found the next `times` this is asked of it, and `done` is run then. */
+  const unfound = { what: "read" as "read" | "comment", times: 0, done: Effect.void };
+  const looked: Array<"missing" | "found"> = [];
+  const look = (what: "read" | "comment") =>
+    Effect.suspend(() => {
+      if (unfound.what !== what || unfound.times === 0) {
+        looked.push("found");
+        return Effect.void;
+      }
+      unfound.times -= 1;
+      looked.push("missing");
+      const cause = new IssueOperationError({
+        operation: "detail",
+        detail: "no",
+        reason: "not-found",
+      });
+      return Effect.andThen(
+        unfound.done,
+        Effect.fail(new WorkflowForgeError({ reason: "Could not find it", cause })),
+      );
+    });
   const { issues, pullRequests } = tracker.service;
   const forge = WorkflowForge.of({
     ...tracker.service,
     issues: {
       ...issues,
-      comment: (...input) => Effect.tap(issues.comment(...input), () => written("comment")),
+      read: (...input) => Effect.andThen(look("read"), issues.read(...input)),
+      comment: (...input) =>
+        look("comment").pipe(
+          Effect.andThen(issues.comment(...input)),
+          Effect.tap(() => written("comment")),
+        ),
       setState: (...input) => Effect.tap(issues.setState(...input), () => written("setState")),
       update: (...input) => Effect.tap(issues.update(...input), () => written("update")),
       create: (...input) => Effect.tap(issues.create(...input), () => written("create")),
@@ -257,6 +284,8 @@ const harness = Effect.fnUntraced(function* (
     tracker,
     sent,
     once,
+    unfound,
+    looked,
     stored,
     signalled,
     issue,
@@ -462,6 +491,64 @@ for (const moment of ["written", "stored"] as const satisfies ReadonlyArray<Mome
     );
   }
 }
+
+it.effect.each(
+  (["read", "comment"] as const).flatMap((missing) =>
+    (["as it is not found", "before the second look", "as the second look wrote"] as const).flatMap(
+      (moment) => [false, true].map((restarts) => ({ missing, moment, restarts })),
+    ),
+  ),
+)(
+  "an issue not found at first ($missing), the database down $moment, is written on once; restarts: $restarts",
+  ({ missing, moment, restarts }) =>
+    Effect.gen(function* () {
+      const { boot, storage, sent, once, unfound, looked, issue } = yield* harness();
+      const id = yield* published(inARow(comment(issue.url), after)).pipe(Effect.provide(storage));
+      let during: ReadonlyArray<string> = [];
+      const { runId, ended } = yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const context = yield* Effect.context<SqlClient.SqlClient | Scope.Scope>();
+          const run = yield* triedRun({ id });
+          const down = Effect.provideContext(breaks, context);
+          if (moment === "as the second look wrote") once.done = down;
+          else if (moment === "as it is not found") unfound.done = down;
+          else {
+            unfound.done = Effect.sleep("5 seconds").pipe(
+              Effect.andThen(down),
+              Effect.forkScoped,
+              Effect.provideContext(context),
+              Effect.asVoid,
+            );
+          }
+          Object.assign(unfound, { what: missing, times: 1 });
+          looked.length = 0;
+          const { runId } = yield* runs.runNow(run, "test");
+          yield* Effect.sleep("2 minutes");
+          const hasWritten = moment === "as the second look wrote";
+          assert.strictEqual(looked.at(-1), hasWritten ? "found" : "missing");
+          during = [...looked];
+          assert.deepStrictEqual(sent, hasWritten ? ["comment"] : []);
+          assert.strictEqual((yield* workflows.get(runId)).run.endedAt, null);
+          yield* repaired;
+          return { runId, ended: restarts ? undefined : yield* ends(runId) };
+        }),
+      );
+      const now = yield* boot(Effect.all([ends(runId), itemsNow]));
+      assert.strictEqual(restarts ? now[0] : ended, "completed");
+      assert.deepStrictEqual(said(now[1]), ["after"]);
+      assert.deepStrictEqual(sent, ["comment"]);
+      assert.lengthOf(
+        looked.filter((each) => each === "missing"),
+        1,
+      );
+      // What it had found or written is saved as it was, and not looked for again.
+      if (moment === "as the second look wrote" && !restarts) {
+        assert.deepStrictEqual(looked, during);
+      }
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
 
 it.effect("an outage of hours is said once as it starts and once as it ends", () =>
   Effect.gen(function* () {
@@ -756,6 +843,56 @@ it.effect.each(["during runFailed", "after runFailed"] as const)(
           yield* workflows.resume(runId);
           yield* workflows.waitFor(runId, (run) => run.status === "waiting");
           assert.deepStrictEqual(said(yield* itemsNow), ["failed work closed"]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  // What the stop left unsaved is done again: here, one read.
+  { stop: "while its pause is stored", at: "during runFailed", looks: 3 },
+  { stop: "once its pause is stored", at: "after runFailed", looks: 2 },
+  { stop: "with its failure stored and no pause", at: null, looks: 2 },
+] as const)(
+  "a run on a missing issue whose server stops $stop waits for its owner, told once",
+  ({ at, looks }) =>
+    Effect.gen(function* () {
+      const { boot, storage, issue, stops, reached, unfound, looked } = yield* harness();
+      const id = yield* published(commentThenWait(issue.url)).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const run = yield* triedRun({ id });
+          Object.assign(unfound, { what: "read", times: 99 });
+          looked.length = 0;
+          stops.at = at;
+          const { runId } = yield* runs.runNow(run, "test");
+          if (at === null) {
+            yield* waitsForOwner(runId);
+            // Its journal has the failure too.
+            yield* Effect.sleep("5 seconds");
+          } else yield* stopReached(reached);
+          return runId;
+        }),
+      );
+      assert.deepStrictEqual(looked, ["missing", "missing"]);
+      stops.at = null;
+      if (at === null) {
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`UPDATE workflow_runs SET status = 'running', detail = NULL, held = 0, pauses = 0`;
+          yield* sql`DELETE FROM automation_inbox`;
+        }).pipe(Effect.provide(storage));
+      }
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* Effect.sleep("3 hours");
+          const { run, steps } = yield* workflows.get(runId);
+          assert.deepInclude(run, { status: "paused", pauses: 1, resumesAt: null });
+          assert.deepInclude(steps.at(-1)?.failure, { code: "missingItem" });
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+          assert.lengthOf(looked, looks);
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
