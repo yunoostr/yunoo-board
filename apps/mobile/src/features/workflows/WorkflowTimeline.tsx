@@ -5,6 +5,7 @@ import {
   workflowWithdrawal,
   workflowOneLine,
   workflowResultLines,
+  workflowBeatProblem,
   workflowRunNow,
   workflowStepTime,
   type WorkflowBeat,
@@ -350,7 +351,8 @@ export function WorkflowTimeline(props: {
     }
   };
   const asideOf = (beat: WorkflowBeat): string | null => {
-    if (beat.status === "failed") return workflowOneLine(beat.detail ?? gt`failed`);
+    if (beat.status === "failed")
+      return workflowOneLine(workflowBeatProblem(beat, m) ?? gt`failed`);
     if (beat.status === "running") return null;
     switch (beat.kind) {
       case "agent": {

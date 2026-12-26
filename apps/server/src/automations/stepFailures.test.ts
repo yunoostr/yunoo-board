@@ -11,8 +11,9 @@ import {
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 
+import { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import { WorkflowForgeError } from "../workflows/WorkflowForge.ts";
-import { explained, stepFailure } from "./stepFailures.ts";
+import { explained, stepFailure, unsureWrite, wasRefused } from "./stepFailures.ts";
 
 const step: AutomationStep = {
   id: "ask",
@@ -87,6 +88,60 @@ it.effect.each([
     // Only a person can connect an account or install a tool: nothing else holds the run's tries.
     const held = code === "disconnected" || code === "missingTool";
     assert.strictEqual(told.held, held ? true : undefined);
+  }),
+);
+
+const turnedDown = forge({
+  cause: new IssueOperationError({
+    operation: "comment",
+    detail: "no",
+    cause: new IssueTrackerError({
+      tracker: linear,
+      operation: "createComment",
+      reason: "failed",
+      detail: "no",
+      refusal: "The comment is too long.",
+    }),
+  }),
+});
+
+it.effect("a write its service turned down says why, and waits for a person", () =>
+  Effect.gen(function* () {
+    const told = yield* Effect.flip(explained(step, () => "Bonjour")(Effect.fail(turnedDown)));
+    assert.deepStrictEqual(told.failure, {
+      code: "refused",
+      service: "linear",
+      said: "The comment is too long.",
+      project: "project-1",
+      writes: "Bonjour",
+    });
+    assert.isTrue(told.held);
+    assert.isTrue(wasRefused(turnedDown, { whole: false }));
+    // An earlier try may have written: this one's refusal does not say that nothing was.
+    const { failure } = unsureWrite(turnedDown, { checkable: true });
+    assert.deepStrictEqual(failure, {
+      code: "failed",
+      service: "linear",
+      unsure: true,
+      checkable: true,
+    });
+  }),
+);
+
+it.effect("a priority says that it is set again, and nothing else does", () =>
+  Effect.gen(function* () {
+    const unsure = unsureWrite(issue(), { checkable: true });
+    const repeats = (action: "setPriority" | "setState") =>
+      Effect.map(
+        Effect.flip(
+          explained({ id: "a", title: "", type: "issue", action, project: "p", issue: [] })(
+            Effect.fail(unsure),
+          ),
+        ),
+        (told) => told.failure.repeats,
+      );
+    assert.isTrue(yield* repeats("setPriority"));
+    assert.isUndefined(yield* repeats("setState"));
   }),
 );
 

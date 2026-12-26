@@ -482,6 +482,41 @@
   "3f4c4394275ba960": ["Oczekuje na ", ["step"]],
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończono wcześniej",
+  "a454b3d98932b588": "Usługa",
+  "b6a0137747022a0b": [["service"], " nie przyjął tego kroku i nic nie zostało zapisane."],
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " nie przyjął tego kroku i nic nie zostało zapisane. Wznowienie ponowi tę samą prośbę."
+  ],
+  "fa179709162326ca": [["service"], " odpowiada: „", ["reason"], "”"],
+  "911942606f91a955": "usługa",
+  "c1d271399b06019d": [["service"], " nie podaje, czy ten krok się powiódł."],
+  "7595b3c16551e06c": [
+    ["service"],
+    " nie podał, czy to zostało zrobione, a Yunoo nie może tego sprawdzić. Sprawdź w ",
+    ["at"],
+    ": jeśli to już zrobione, kontynuuj bez powtarzania. Jeśli nie, powtórz krok."
+  ],
+  "4a8907466d136f3a": "To już zrobione, kontynuuj",
+  "28f271e0c436984b": "Powtórz krok",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " nie podał, czy to się udało, a Yunoo nie może tego sprawdzić. Zajrzyj do ",
+    ["at"],
+    " przed wznowieniem: jeśli to już tam jest, wznowienie zrobi to drugi raz."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " nie podał, czy to się udało. Po wznowieniu ta sama zmiana zostanie wprowadzona ponownie, co niczego nie zmieni, jeśli już tam jest."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
+  ],
+  "051d6f91ce18723f": "Ten krok mógł już zostać wykonany, więc uruchomienie nie zostało wznowione. Przeczytaj, co o nim napisano, a potem wybierz.",
+  "5981ef597085937e": "Nie udało się jeszcze odczytać, co zatrzymało to uruchomienie. Przeczytaj to przed wznowieniem.",
+  "4eb868e7a22f2530": "Uruchomienie poszło już dalej, więc nie zostało stąd wznowione. Oto jego obecny stan.",
+  "425b7fcd586082d5": "Uruchomienie poszło już dalej, więc nie zostało zatrzymane. Oto jego obecny stan.",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [
@@ -10719,6 +10754,7 @@
   "72a60e13f5c8ce59": "Pokaż starsze",
   "5d6dcaba35aea90b": "Każde jej uruchomienie",
   "ad12bb645ac898c8": "Nie było czego zapisać: tekst był pusty",
+  "0b3aa9010662430d": ["Komentarz w ", ["item"], " oznaczony jako już opublikowany"],
   "8d5bf9548766c607": [["name"], ": gotowe"],
   "b5152cef75404bae": "Krok nie mógł się zakończyć",
   "217e3cf1f7980d49": [["name"], " czeka na Twoją odpowiedź w sprawie ", ["item"]],
@@ -10731,7 +10767,6 @@
   "f188695fee2dba31": "Otwórz wątek",
   "fb087026edfdd841": "Otwórz skrzynkę odbiorczą",
   "7b0aa21dde485b57": "Otwórz",
-  "a454b3d98932b588": "Usługa",
   "7b51f31cae89afa3": [
     "Zatrzymać to uruchomienie tutaj? ",
     ["lost"],
@@ -10757,7 +10792,6 @@
   "5462c0f5d9ebe8ac": "gotowy do wznowienia",
   "a109a66fc8f40ba0": "To uruchomienie zatrzymało się przed końcem.",
   "1ebf9c09bfdb2e61": ["Ponowi próbę samo ", ["when"], "."],
-  "4eb868e7a22f2530": "Uruchomienie poszło już dalej, więc nie zostało stąd wznowione. Oto jego obecny stan.",
   "92c6a06c0a215c51": "Uruchomienie było już zakończone: nie było czego zatrzymywać.",
   "423d85d939871060": ["Wznowiono od „", ["step"], "”."],
   "1e7c0d96a2553ac1": ["Wznowiono od „", ["step"], "”. Wcześniejszych kroków nie powtórzono."],
@@ -10792,6 +10826,7 @@
   "a3beb22cb87cecca": "Uruchomienie zatrzymano podczas tego kroku",
   "f0109e2aa7ef87f9": ["Rozpoczęto ", ["when"]],
   "3201bbb50ecc01f8": ["Rozpoczęło uruchomienie ", ["when"]],
+  "ba78347364095189": ["Oznaczono jako już zrobione ", ["when"]],
   "f3f829fca9b78db4": ["Wykonano ", ["when"]],
   "d01855eb7e6dd326": "Co zrobiło tu uruchomienie",
   "f636cd45757698e4": [["service"], ": połączono ponownie"],
@@ -10837,20 +10872,6 @@
         "other": [["count"], " poprzedniego kroku się powiodło."]
       }
     ]
-  ],
-  "2c905cba567b41a7": [
-    ["service"],
-    " nie podał, czy to się udało. Po wznowieniu ten sam priorytet zostanie ustawiony ponownie, co niczego nie zmieni, jeśli już jest ustawiony."
-  ],
-  "b6f5fd4de01f1dcf": [
-    ["service"],
-    " nie podaje, czy ten krok się powiódł. Po wznowieniu Yunoo najpierw to sprawdzi, aby nie wykonać go dwa razy."
-  ],
-  "68227ce64c9bb67a": [
-    ["service"],
-    " nie podał, czy to się udało, a Yunoo nie może tego sprawdzić. Zajrzyj do ",
-    ["service"],
-    " przed wznowieniem: jeśli to już tam jest, wznowienie zrobi to drugi raz."
   ],
   "cdc79f89cc7f2c36": "Szczegóły techniczne",
   "cb923db587a27ee4": "Co ją uruchomiło",
@@ -11089,7 +11110,6 @@
   "37fb316d49c6654e": "Zachowaj wywołanie jako przykład w ustawieniach tego, co ją uruchamia: to, co przyniesie, pojawi się tutaj.",
   "b64a8d1aec2d1534": "Przykłady z ostatniego razu.",
   "cfd7e6c7936126ba": "Wstaw informację",
-  "911942606f91a955": "usługa",
   "c4ffc10db2241eb9": [["service"], ": trzeba połączyć ponownie"],
   "f5b664189cf5860b": ["narzędzie dla ", ["service"], " nie jest zainstalowane"],
   "74f065be0e5153c2": [["service"], " nie odpowiada"],
@@ -11103,6 +11123,7 @@
   "73656ccc30e12da8": ["„", ["text"], "” to nie liczba"],
   "027c6bb9809e0a84": "scalenie niezatwierdzone",
   "be21580d435dfaba": "nowe commity od czasu zatwierdzenia",
+  "af5d13ca738809c4": [["service"], " nie przyjął kroku"],
   "202b350fb6d6f55c": ["do sprawdzenia w ", ["service"], " przed wznowieniem"],
   "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
   "b162f6aadb93cc58": "krok nie mógł się zakończyć",
@@ -11157,6 +11178,18 @@
         "few": ["wykonano ", ["count"], " workflowy"],
         "many": ["wykonano ", ["count"], " workflowów"],
         "other": ["wykonano ", ["count"], " workflowu"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "komentarz oznaczony jako już opublikowany",
+        "few": [["count"], " komentarze oznaczone jako już opublikowane"],
+        "many": [["count"], " komentarzy oznaczonych jako już opublikowane"],
+        "other": [["count"], " komentarza oznaczonego jako już opublikowane"]
       }
     ]
   ],

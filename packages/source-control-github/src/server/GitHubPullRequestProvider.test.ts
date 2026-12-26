@@ -102,6 +102,42 @@ it.effect.each([
   }),
 );
 
+it.effect.each([
+  { applied: true, status: 422, refusal: "Validation Failed" },
+  { applied: true, status: 403 },
+  { applied: true, status: 500 },
+  // One request each: a label before this one may be off already.
+  { applied: false, status: 422 },
+])("labels put on ($applied) and turned down with $status", ({ applied, status, refusal }) =>
+  Effect.gen(function* () {
+    const provider = yield* make.pipe(
+      Effect.provide(
+        Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({
+          revalidateChecks: (_input, read) => read,
+          setLabels: () =>
+            Effect.fail(
+              new GitHubRequestPolicy.GitHubApiResponseError({
+                host: "github.com",
+                operation: "setLabels",
+                status,
+                githubErrors: ["Validation Failed"],
+              }),
+            ),
+        }),
+      ),
+    );
+    const error = yield* provider.setLabels!({
+      cwd: "/w",
+      repository: "acme/web",
+      host: "github.com",
+      number: 7,
+      labels: ["bug"],
+      applied,
+    }).pipe(Effect.flip);
+    expect(error.refusal).toBe(refusal);
+  }),
+);
+
 describe("gitHubViewerPermissions", () => {
   it("offers everything to a viewer who can write to the repository", () => {
     expect(

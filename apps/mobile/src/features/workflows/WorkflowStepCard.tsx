@@ -5,6 +5,7 @@ import {
   workflowAgentSummary,
   isOwnWorkflowAnswer,
   workflowAnswer,
+  workflowBeatProblem,
   workflowWithdrawal,
   type WorkflowBeat,
   type WorkflowRunNode,
@@ -22,7 +23,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@yunoo/client-runtime/state/runtime";
-import { T, Var, useGT } from "gt-react-native";
+import { T, Var, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -123,6 +124,8 @@ export function BeatCard(props: {
   const thread = opener === null ? null : beat.thread;
   const child = beat.childRun;
   const summary = workflowAgentSummary(beat);
+  const m = useMessages();
+  const problem = beat.status === "failed" ? workflowBeatProblem(beat, m) : null;
   const answer = beat.kind === "ask" ? workflowAnswer(beat.result) : null;
   const withdrawal = beat.kind === "ask" ? workflowWithdrawal(beat.result) : null;
   const running = beat.status === "running";
@@ -193,9 +196,7 @@ export function BeatCard(props: {
       {summary.said === null ? null : (
         <Text className="text-sm text-foreground">{plain(summary.said)}</Text>
       )}
-      {beat.status === "failed" && beat.detail !== null ? (
-        <Text className="text-sm text-danger-foreground">{beat.detail}</Text>
-      ) : null}
+      {problem !== null ? <Text className="text-sm text-danger-foreground">{problem}</Text> : null}
       {answer === null ? <Facts facts={summary.facts} /> : null}
       {thread === null && child === null ? null : (
         <View className="flex-row gap-2 pt-1">

@@ -462,6 +462,8 @@ export class WorkflowForge extends Context.Service<
           readonly viewer: string | undefined;
           /** The host, by kind: `github`. */
           readonly service?: string;
+          /** The pull request's address, as its host writes it. */
+          readonly url?: string;
           /** Some of it was left out. */
           readonly truncated?: boolean;
         },
@@ -1093,6 +1095,7 @@ export const layer = Layer.effect(
             comments: activity.comments,
             viewer: detail.viewer,
             service: detail.provider,
+            url: detail.url,
             truncated: activity.commentsTruncated,
           };
         }),

@@ -465,7 +465,7 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
     )
     .toBeVisible();
   expect(server.asked).toEqual([
-    { what: "resume", input: { runId: "run-1", pausedAt: at(23, 17, 18) } },
+    { what: "resume", input: { runId: "run-1", pausedAt: at(23, 17, 18), isDoubtShown: false } },
   ]);
   // On the step again, before the step says so.
   await expect.element(card(screen, /Poser les questions.*running/)).toBeVisible();
@@ -519,35 +519,46 @@ it("says a step may have written before it is resumed", async () => {
   await expect.element(panel().getByText(/Look in Linear before you resume/)).toBeVisible();
 });
 
-it("says the same priority is set again, without promising a check", async () => {
+it("takes a step as done on a person's word, and says so from then on", async () => {
   await using _window = await seed();
-  const { graph } = source();
-  server.source = {
-    ...source(),
-    graph: {
-      ...graph,
-      steps: graph.steps.map((each) =>
-        each.id === "say"
-          ? {
-              id: "say",
-              title: "",
-              type: "issue",
-              action: "setPriority",
-              issue: [{ text: item.url }],
-              priority: "high",
-            }
-          : each,
-      ),
+  server.detail = stoppedOn({
+    code: "unavailable",
+    service: "linear",
+    unsure: true,
+    skippable: true,
+    writes: "Bonjour",
+  });
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByText(/if it is already done, go on without/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: "Do the step again" })).toBeEnabled();
+  server.onAsk = () =>
+    nowRan(
+      ran("completed", [
+        ...approved,
+        step("say", { result: { commented: true, isSaidDone: true } }),
+      ]),
+    );
+  await userEvent.click(panel().getByRole("button", { name: "It is already done, go on" }));
+  expect(server.asked).toEqual([
+    {
+      what: "resume",
+      input: { runId: "run-1", pausedAt: at(23, 17, 18), isDoubtShown: true, isStepDone: true },
     },
-  };
+  ]);
+  await expect.element(page.getByText("comment marked as already posted")).toBeVisible();
+});
+
+it("says the same change is made again, without promising a check", async () => {
+  await using _window = await seed();
   server.detail = stoppedOn({
     code: "unavailable",
     service: "linear",
     unsure: true,
     checkable: true,
+    repeats: true,
   });
   await using _screen = await render(<RoutedRun />);
-  await expect.element(panel().getByText(/the same priority is set again/)).toBeVisible();
+  await expect.element(panel().getByText(/the same change is made again/)).toBeVisible();
   await expect.element(panel().getByText(/not done twice/)).not.toBeInTheDocument();
 });
 
@@ -635,6 +646,23 @@ it("asks again when the run went on while its stop was being confirmed", async (
     { what: "cancel", input: { runId: "run-1", pausedAt: later } },
     { what: "cancel", input: { runId: "run-1" } },
   ]);
+});
+
+it("says what a service refused, in its words, and that nothing was written", async () => {
+  await using _window = await seed();
+  server.detail = stoppedOn({
+    code: "refused",
+    service: "linear",
+    said: "The comment is too long.",
+    writes: "Bonjour",
+  });
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByText(/^Linear refused this step, and nothing was written/))
+    .toBeVisible();
+  await expect.element(panel().getByText("Linear says: “The comment is too long.”")).toBeVisible();
+  await expect.element(panel().getByText(/did not say whether/)).not.toBeInTheDocument();
+  await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
 });
 
 it("says a run had ended before it was stopped", async () => {

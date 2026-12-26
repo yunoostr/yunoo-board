@@ -58,6 +58,7 @@ export const maskedFailure = (mask: Mask, failure: WorkflowStepFailure): Workflo
   ...(failure.account === undefined ? {} : { account: mask.text(failure.account) }),
   ...(failure.name === undefined ? {} : { name: mask.text(failure.name) }),
   ...(failure.writes === undefined ? {} : { writes: mask.text(failure.writes) }),
+  ...(failure.said === undefined ? {} : { said: mask.text(failure.said) }),
 });
 
 export const maskedItem = (mask: Mask, item: AutomationTryItem): AutomationTryItem =>

@@ -7,6 +7,7 @@ import {
   applyWorkflowRunsUpdate,
   type WorkflowRunsSnapshot,
   type WorkflowRunsUpdate,
+  WorkflowDoubtError,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
@@ -137,8 +138,18 @@ export class Workflows extends Context.Service<
       /** Who answered, as the server knows them; kept with the answer. */
       answeredBy?: { readonly label: string; readonly sessionId?: string | undefined },
     ) => Effect.Effect<void, WorkflowInputError>;
-    /** Run a paused run's failed step again: false when it was not paused, or no longer `at`. */
-    readonly resume: (runId: string, at?: AtPause) => Effect.Effect<boolean, WorkflowError>;
+    /**
+     * Run a paused run's failed step again: false when it was not paused, or no longer `at`. With
+     * `isStepDone`, take that step as done instead: false too when its failure is not `skippable`.
+     * Fails when `isDoubtShown` is false and that step may be done already, which nothing can check.
+     */
+    readonly resume: (
+      runId: string,
+      at?: AtPause & {
+        readonly isStepDone?: boolean | undefined;
+        readonly isDoubtShown?: boolean | undefined;
+      },
+    ) => Effect.Effect<boolean, WorkflowError | WorkflowDoubtError>;
     /** Stop a run for good: false when it had ended, or went on from the pause `at`. */
     readonly cancel: (
       runId: string,

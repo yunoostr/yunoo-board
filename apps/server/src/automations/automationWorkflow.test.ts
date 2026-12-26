@@ -879,6 +879,42 @@ it.effect.each(SKEWS)("two runs writing the same comment each keep their own (%d
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("comments two servers give the same number are each one's own", () =>
+  Effect.gen(function* () {
+    const { storage } = yield* harness();
+    yield* Effect.gen(function* () {
+      const automationId = yield* automationWith({
+        trigger: { type: "manual" },
+        steps: [{ id: "tell", title: "", type: "notify", message: text("Bonjour") }],
+        links: [{ from: "trigger", to: "tell" }],
+      });
+      const inbox = yield* AutomationInbox.AutomationInbox;
+      const claimed = Effect.fnUntraced(function* (runId: string, server: string | null) {
+        yield* inbox.intend({
+          runId,
+          step: "ask",
+          automationId,
+          intent: {
+            kind: "issueComment",
+            target: runId,
+            body: "Merci",
+            after: null,
+            afterAt: null,
+          },
+        });
+        return yield* inbox.claim(runId, "ask", "42", server);
+      });
+      assert.isTrue(yield* claimed("one", "github.com"));
+      assert.isTrue(yield* claimed("two", "git.example.com"));
+      assert.isFalse(yield* claimed("three", "github.com"));
+      // Noted by an earlier version, without its server: whose it is is not known.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE automation_intents SET claimed = '42' WHERE run_id = 'one' AND step = 'ask'`;
+      assert.isFalse(yield* claimed("four", "gitlab.com"));
+    }).pipe(Effect.provide(storage));
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("a run stopped before it wrote hides nothing: the same title by hand starts it", () =>
   Effect.gen(function* () {
     const tracker = fakeTracker();
@@ -1378,6 +1414,121 @@ it.effect("a merge whose answer was lost says so until the last pause", () =>
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  {
+    name: "a state",
+    trigger: { type: "issueChanged", project: "project-1", change: "state", to: "Todo" },
+    step: { action: "setState", state: "Todo" },
+  },
+  {
+    name: "a label",
+    trigger: { type: "issueChanged", project: "project-1", change: "label", to: "bug" },
+    step: { action: "replaceLabels", labels: ["bug"] },
+  },
+] as const)("$name changed without an answer starts no other automation", ({ trigger, step }) =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    tracker.can.labels = ["bug"];
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    tracker.issues.push(issueOf({ key: "90", createdAt: "2026-12-22T09:00:00Z" }));
+    yield* automationWith(
+      onIssue({
+        id: "change",
+        title: "",
+        type: "issue",
+        project: "project-1",
+        issue: fromTrigger,
+        ...step,
+      }),
+    ).pipe(Effect.provide(storage));
+    const other = yield* automationWith({
+      trigger,
+      steps: [{ id: "tell", title: "", type: "notify", message: text("Bonjour") }],
+      links: [{ from: "trigger", to: "tell" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        yield* runs.sweep;
+        yield* TestClock.adjust("1 minute");
+        tracker.cut.afterNextWrite = true;
+        const { automations } = yield* (yield* Automations.Automations).list;
+        const first = automations.find((each) => each.id !== other)!;
+        const { runId } = yield* workflows.start(
+          Automations.workflowName(first.id),
+          { trigger: { url: issueUrl("90") } },
+          { idempotencyKey: "cut", version: 1 },
+        );
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        for (let minute = 0; minute < 5; minute++) {
+          yield* TestClock.adjust("1 minute");
+          yield* runs.sweep;
+        }
+        assert.isEmpty(
+          (yield* workflows.list()).filter(
+            (run) => run.workflow === Automations.workflowName(other),
+          ),
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([{ first: "stop" }, { first: "resume" }])(
+  "after a restart, a stop and a resume from two windows, $first first: one is done",
+  ({ first }) =>
+    Effect.gen(function* () {
+      const tracker = fakeTracker();
+      const { boot, storage } = yield* harness(tracker.service);
+      yield* at("2026-12-23T09:00:00Z");
+      tracker.issues.push(issueOf({ key: "90", createdAt: "2026-12-22T09:00:00Z" }));
+      yield* automationWith(
+        onIssue({
+          id: "thanks",
+          title: "",
+          type: "issue",
+          action: "comment",
+          project: "project-1",
+          issue: fromTrigger,
+          body: text("Merci !"),
+        }),
+      ).pipe(Effect.provide(storage));
+      tracker.can.comment = false;
+      const { runId, updatedAt } = yield* boot(
+        Effect.gen(function* () {
+          const { runId } = yield* startOn({ url: issueUrl("90") }, "first");
+          const { updatedAt } = yield* (yield* Workflows.Workflows).waitFor(
+            runId,
+            (run) => run.status === "paused",
+          );
+          return { runId, updatedAt };
+        }),
+      );
+      tracker.can.comment = true;
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { run } = yield* workflows.get(runId);
+          assert.strictEqual(run.updatedAt, updatedAt);
+          const at = { pausedAt: updatedAt };
+          const stop = workflows.cancel(runId, undefined, at);
+          const resume = workflows.resume(runId, at);
+          const answers = yield* Effect.all(first === "stop" ? [stop, resume] : [resume, stop], {
+            concurrency: "unbounded",
+          });
+          assert.sameMembers(answers, [true, false]);
+          const ended = yield* workflows.waitFor(runId, (each) => each.endedAt !== null);
+          assert.strictEqual(
+            ended.status,
+            answers[first === "stop" ? 0 : 1] ? "cancelled" : "completed",
+          );
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("labels put on a pull request without an answer are put once", () =>

@@ -1586,6 +1586,33 @@ it.effect.each(["breaks", "was never made"] as const)(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a run that waits still does once refused a stop while its version was set aside", () =>
+  Effect.gen(function* () {
+    let broken = false;
+    const { publish, runtime } = yield* published({
+      made: (version) =>
+        broken && version === 1 ? breaking(waitsForWord(version)) : waitsForWord(version),
+    });
+    const runId = yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const run = yield* workflows.start("beside", {}, { idempotencyKey: "a", version: 1 });
+      yield* workflows.waitFor(run.runId, (row) => row.status === "waiting");
+      return run.runId;
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+    broken = true;
+    yield* publish(2);
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      yield* Effect.sleep("1 minute");
+      assert.isFalse(yield* workflows.cancelQueued(runId, "paused"));
+      broken = false;
+      yield* publish(1);
+      yield* Effect.sleep("5 minutes");
+      assert.strictEqual(yield* seeThrough("go"), "completed");
+    }).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect("starts what came due while its version was set aside, once it is back", () =>
   Effect.gen(function* () {
     let broken = false;

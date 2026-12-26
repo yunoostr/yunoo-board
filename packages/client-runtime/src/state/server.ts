@@ -1769,7 +1769,12 @@ export function createServerEnvironmentAtoms<R, E>(
     resumeWorkflowRun: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:workflows:resume",
       tag: WS_METHODS.workflowsResume,
-      concurrency: workflowRunConcurrency,
+      concurrency: {
+        mode: "singleFlight",
+        // Doing the step again and taking it as done are two answers: one never joins the other.
+        key: ({ environmentId, input }) =>
+          JSON.stringify([environmentId, input.runId, input.isStepDone === true]),
+      },
     }),
     cancelWorkflowRun: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:workflows:cancel",

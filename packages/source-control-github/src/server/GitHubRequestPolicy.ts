@@ -126,6 +126,25 @@ export class GitHubApiResponseError extends Schema.TaggedError<GitHubApiResponse
   }
 }
 
+const isResponseError = Schema.is(GitHubApiResponseError);
+
+/**
+ * What GitHub said as it turned a REST write down, for the statuses it documents for that write.
+ * One without its words may come from a proxy, and one from GraphQL has no documented meaning.
+ * https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api
+ */
+export const writeRefusal = (
+  error: { readonly _tag: string },
+  statuses: ReadonlyArray<number>,
+): string | undefined =>
+  isResponseError(error) &&
+  error.githubErrorTypes === undefined &&
+  error.githubErrors !== undefined &&
+  error.githubErrors.length > 0 &&
+  statuses.includes(error.status)
+    ? error.githubErrors.join("; ")
+    : undefined;
+
 /** GraphQL reports a refusal as typed errors on an HTTP 200. */
 export const isForbiddenResponse = (error: GitHubApiResponseError): boolean =>
   error.status === 403 ||

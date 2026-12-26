@@ -48,6 +48,11 @@ export class IssueTrackerError extends Schema.TaggedError<IssueTrackerError>()(
       "failed",
     ]),
     detail: Schema.String,
+    /**
+     * What the tracker said as it turned a write down. Only for an answer it documents as one, and
+     * only when nothing of the write was made: without it, a failed write may have gone through.
+     */
+    refusal: Schema.optional(Schema.String),
     retryAt: Schema.optional(Schema.Number),
     cause: Schema.optional(Schema.Defect()),
   },

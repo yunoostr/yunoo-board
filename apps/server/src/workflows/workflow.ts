@@ -945,6 +945,8 @@ const checkAskKinds = (workflow: string, asks: unknown): AskKinds => {
   return { ...(asks as AskKinds) };
 };
 
+export type DoubtAnswer = "allowed" | "done";
+
 // The defaults are every workflow: a registry holds workflows of every payload and result type.
 export interface WorkflowDefinition<P = never, A = unknown> {
   /** Types only: what a run is started with and what it returns, for `start` and `invoke`. */
@@ -966,8 +968,14 @@ export interface WorkflowDefinition<P = never, A = unknown> {
     | undefined;
   /** Told of a pause at a step just before it is recorded: again, if the server stops in between. */
   readonly onPause?: (payload: never, pause: RunPause) => Effect.Effect<void>;
-  /** Told when a paused run goes on, by hand or by itself. */
-  readonly onResume?: (runId: string) => Effect.Effect<void>;
+  /**
+   * Told when a paused run goes on, by hand or by itself. `answer` is what a person said of a step
+   * that may have written: it may write again, or it is done. Null when nobody was asked.
+   */
+  readonly onResume?: (
+    runId: string,
+    options: { readonly answer: DoubtAnswer | null },
+  ) => Effect.Effect<void>;
   /** Stands in for a version no engine can run for now: nothing starts on it, and its runs wait. */
   readonly parked?: true;
   // The registry holds workflows of every payload type; `workflow` is where the types are checked.

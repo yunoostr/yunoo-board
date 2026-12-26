@@ -235,6 +235,7 @@ const keptFailure = (failure: WorkflowStepFailure) =>
     ...(failure.writes === undefined || failure.writes.length <= STEP_RESULT_KEPT
       ? {}
       : { writes: stepResultCut(failure.writes) }),
+    ...(failure.said === undefined ? {} : { said: detailCut(failure.said) }),
   });
 const stepResultCut = (text: string) => `${cutGraphemes(text, STEP_RESULT_KEPT)}…`;
 /** The most runs waiting on a person the whole list holds, newest first. */
@@ -335,11 +336,16 @@ export class WorkflowStore extends Context.Service<
       status: "completed" | "stopped" | "skipped" | "cancelled",
       detail: string | null,
       result: Schema.Json,
-      /**
-       * Only while it did nothing but queue: looked at in the same write that ends it. `placed`
-       * takes one given its place too, for a run that cannot begin.
-       */
-      onlyQueued?: boolean | "placed",
+      /** Looked at in the same write that ends it: false, and nothing done, when it is not so. */
+      only?: {
+        /**
+         * Only while it did nothing but queue. `placed` takes one given its place too, for a run
+         * that cannot begin.
+         */
+        readonly queued?: true | "placed";
+        /** Only while it is still at this pause, by the run's `updatedAt`. */
+        readonly pausedAt?: string | undefined;
+      },
     ) => Effect.Effect<boolean>;
     readonly runTitle: (runId: string, title: string) => Effect.Effect<void>;
     /** The run's tags from now on, in place of any it had. */
@@ -1132,7 +1138,7 @@ export const make = Effect.gen(function* () {
       status,
       reason,
       result,
-      onlyQueued = false,
+      only = {},
     ) {
       const at = yield* now;
       const mask = yield* secrets;
@@ -1152,9 +1158,13 @@ export const make = Effect.gen(function* () {
                     ELSE input_json
                   END
               WHERE run_id = ${runId} AND ended_at IS NULL ${
-                onlyQueued
+                only.pausedAt === undefined
+                  ? sql``
+                  : sql`AND status = 'paused' AND updated_at = ${only.pausedAt}`
+              } ${
+                only.queued !== undefined
                   ? sql`
-                      AND (${onlyQueued === "placed" ? 1 : 0} = 1 OR NOT EXISTS (
+                      AND (${only.queued === "placed" ? 1 : 0} = 1 OR NOT EXISTS (
                         SELECT 1 FROM workflow_pool_places
                         WHERE run_id = ${runId} AND state != 'queued'
                       ))
@@ -1166,7 +1176,8 @@ export const make = Effect.gen(function* () {
               }
               RETURNING run_id
             `;
-            if (rows.length === 0 && onlyQueued) return { ended: false, closed: [] };
+            if (rows.length === 0 && (only.queued !== undefined || only.pausedAt !== undefined))
+              return { ended: false, closed: [] };
             const closed = yield* sql<Pick<WaitRow, "name" | "request_json" | "opened_at">>`
               DELETE FROM workflow_waits WHERE run_id = ${runId}
               RETURNING name, request_json, opened_at
@@ -1712,15 +1723,24 @@ export const make = Effect.gen(function* () {
         started_at: string;
         done: number;
         failed: number;
+        code: string | null;
+        service: string | null;
+        unsure: number | null;
       }>`
-        SELECT run_id, name, kind, status, started_at, done, failed FROM (
+        SELECT run_id, name, kind, status, started_at, done, failed,
+          failure ->> '$.code' AS code, failure ->> '$.service' AS service,
+          failure ->> '$.unsure' AS unsure
+        FROM (
           SELECT run_id, name, kind, status, started_at,
             SUM(status = 'completed') OVER (PARTITION BY run_id) AS done,
             SUM(status = 'failed') OVER (PARTITION BY run_id) AS failed,
             -- With steps in parallel, one still running is the current one, not the last started.
             ROW_NUMBER() OVER (
               PARTITION BY run_id ORDER BY status = 'running' DESC, started_at DESC, rowid DESC
-            ) AS latest
+            ) AS latest,
+            FIRST_VALUE(failure_json) OVER (
+              PARTITION BY run_id ORDER BY status = 'failed' DESC, ended_at DESC, rowid DESC
+            ) AS failure
           FROM workflow_steps
           WHERE run_id IN (SELECT value FROM json_each(${jsonText([...new Set(runIds)])}))
             AND kind != 'queue'
@@ -1738,6 +1758,15 @@ export const make = Effect.gen(function* () {
               status: row.status,
               startedAt: row.started_at,
             },
+            ...(row.code === null
+              ? {}
+              : {
+                  failure: {
+                    code: row.code,
+                    ...(row.service === null ? {} : { service: row.service }),
+                    ...(Number(row.unsure) === 1 ? { unsure: true } : {}),
+                  },
+                }),
           },
         ]),
       );

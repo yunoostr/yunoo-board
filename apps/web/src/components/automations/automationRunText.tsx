@@ -5,7 +5,9 @@ import type {
   EnvironmentId,
   WorkflowStepFailure,
 } from "@yunoo/contracts";
-import { part, plural, useGT, useLocale } from "gt-react";
+import type * as Schema from "effect/Schema";
+import { workflowPauseNote } from "@yunoo/client-runtime/workflows";
+import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -55,6 +57,7 @@ export function useMoments() {
 /** Why a step could not be done: in a few words, then as a sentence that says what it means. */
 export function useFailureText() {
   const gt = useGT();
+  const m = useMessages();
   const serviceOf = (failure: WorkflowStepFailure | undefined) =>
     servicePresentation(failure?.service ?? "").providerName || gt`the service`;
   return {
@@ -88,6 +91,8 @@ export function useFailureText() {
           return gt`merge not approved`;
         case "newCommits":
           return gt`new commits since the approval`;
+        case "refused":
+          return gt`${{ service }} refused the step`;
         case "unverified":
           return gt`to check in ${{ service }} before resuming`;
         case "unsupported":
@@ -126,6 +131,8 @@ export function useFailureText() {
           return gt`No approval before this step showed which commit to merge: nothing was merged.`;
         case "newCommits":
           return gt`New commits came after the approval: nothing was merged.`;
+        case "refused":
+          return workflowPauseNote(failure, m)?.text ?? "";
         case "unverified":
           return gt`The step was tried again, and nothing more was written.`;
         case "unsupported":
@@ -137,10 +144,16 @@ export function useFailureText() {
   };
 }
 
+/** Whether a person said the step was done already, so the run wrote nothing there. */
+export const isSaidDone = (result: Schema.Json | undefined) =>
+  typeof result === "object" && result !== null && "isSaidDone" in result;
+
 /** What steps of one kind did: "comment posted", "2 comments posted". Null for one that only reads or decides. */
 export function useDidText() {
   const gt = useGT();
-  return (did: Pick<AutomationRunDid, "type" | "action" | "count" | "to">): string | null => {
+  return (
+    did: Pick<AutomationRunDid, "type" | "action" | "count" | "to" | "isSaidDone">,
+  ): string | null => {
     const { count, to } = did;
     switch (did.type) {
       case "notify":
@@ -164,6 +177,15 @@ export function useDidText() {
     }
     switch (did.action) {
       case "comment":
+        if (did.isSaidDone === true) {
+          return gt`${plural(
+            { count },
+            {
+              one: "comment marked as already posted",
+              other: part`${{ count }} comments marked as already posted`,
+            },
+          )}`;
+        }
         return gt`${plural(
           { count },
           { one: "comment posted", other: part`${{ count }} comments posted` },

@@ -293,6 +293,8 @@ export const EVENTS_KEPT = 50;
 export const CALL_EVENTS = ["refused", "duplicate"] as const;
 /** How often a project is read for new issues or pull requests. */
 const LOOK_EVERY = Duration.minutes(1);
+/** A write sent without an answer is made and listed by its tracker within this time, or never. */
+const LOST_WRITE_SHOWS_WITHIN = Duration.toMillis(Duration.minutes(2));
 /**
  * Projects read in one sweep at most, those read longest ago first, so a restart spreads its reads.
  * Two sweeps a minute make 720 reads an hour at most, under a third of the 2,500 requests an hour
@@ -2046,6 +2048,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return found;
   });
 
+  /** When each automation last saw every changed issue: none since this server started. */
+  const sawAll = new Map<AutomationId, { readonly version: number; readonly at: string }>();
   /** When what a full automation watches was last read for what stopped matching. */
   const fullSeen = new Map<AutomationId, string>();
 
@@ -2209,17 +2213,27 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const { item, source, mark } = each;
         if (!("key" in item) || (!isFull && isLookedAt(mark, item, updatedAt))) continue;
         const value = AutomationInbox.changeValue(field, to, names, item.tracker);
-        const madeAt = traces.get(AutomationInbox.changeKey(item.url, field, value));
+        const trace = traces.get(AutomationInbox.changeKey(item.url, field, value));
         if (!matchesTarget(trigger, item, names)) {
           if (set.delete(item.url)) yield* inbox.matches(version.id, source, item.url, false);
           // Seen without it: putting it back is someone's own change.
-          if (madeAt !== undefined && !carriesTarget(trigger, item, names)) {
+          if (trace !== undefined && !carriesTarget(trigger, item, names)) {
             yield* inbox.dropChange(item.url, field, value, readAt);
           }
         } else if (!isFull && !set.has(item.url)) {
           // Its starting point is known when the first list was whole, or it is newer than it.
           const startKnown = mark.complete || item.createdAt > mark.knownAt;
-          if (madeAt !== undefined && AutomationInbox.isMadeSince(madeAt, watch?.since ?? null)) {
+          const last = sawAll.get(version.id);
+          // A write whose answer was lost would have shown in the look before this one.
+          const isOthers =
+            trace?.isAnswered === false &&
+            last?.version === version.version &&
+            Date.parse(last.at) > Date.parse(trace.at) + LOST_WRITE_SHOWS_WITHIN;
+          if (
+            trace !== undefined &&
+            !isOthers &&
+            AutomationInbox.isMadeSince(trace.at, watch?.since ?? null)
+          ) {
             yield* noted(
               version.id,
               "skipped",
@@ -2251,6 +2265,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       }
       fullSeen.delete(version.id);
       yield* moveMarks(version, marks, reads, seen, updatedAt, readAt, seen.length < came.length);
+      if (
+        seen.length === came.length &&
+        reads.every((read) => read.state === "read" && read.complete)
+      ) {
+        sawAll.set(version.id, { version: version.version, at: readAt });
+      } else sawAll.delete(version.id);
     }
   });
 
