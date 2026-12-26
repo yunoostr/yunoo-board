@@ -1578,6 +1578,8 @@ export const AutomationInboxChange = Schema.Struct({
   blocked: Schema.optionalKey(Schema.String),
   /** The item was so already when the owner was asked. It is made all the same. */
   already: Schema.optionalKey(Schema.Literal(true)),
+  /** The step that makes it, whose run says whether it was made; absent from an older server. */
+  step: Schema.optionalKey(Schema.String),
 });
 export type AutomationInboxChange = typeof AutomationInboxChange.Type;
 
@@ -1653,21 +1655,38 @@ export type AutomationQuestionPart = typeof AutomationQuestionPart.Type;
 /** What ends a line of a question, in the owner's words as in a value. */
 export const QUESTION_LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
 
-const LIST_MARKER = /^(?:[-*+•]\s+)?(?:\p{L}|\p{N}+)[.)](?=\s|$)/u;
+/** What numbers a line of a list: a letter, a number, a Roman or a Chinese one. */
+const LIST_NUMBER = String.raw`(?:\p{L}|\p{N}+|x{0,3}(?:ix|iv|v?i{1,3}|v|x)|[一二三四五六七八九十]+)`;
+/** What opens a line of a list: "1.", "ii)", "(a)", "- [x]", "一、". */
+const LIST_MARKER = new RegExp(
+  String.raw`^(?:[-*+•]\s+)?(?:(?:\[[\p{L} ]?\]|\(${LIST_NUMBER}\)|${LIST_NUMBER}[.)])(?=\s|$)|${LIST_NUMBER}[、．）])`,
+  "iu",
+);
+
+const withoutMarkers = (text: string) => {
+  let left = text.trim();
+  while (LIST_MARKER.test(left)) left = left.replace(LIST_MARKER, "").trimStart();
+  return left;
+};
 
 /** Whether the owner wrote words among the parts of a line: a bullet or a number says nothing. */
 export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {
-  const value = line.findIndex((part) => part.from !== undefined);
-  const start = value === -1 ? line.length : value;
-  const opening = line
-    .slice(0, start)
-    .map((part) => part.text)
-    .join("")
-    .trim()
-    .replace(LIST_MARKER, "");
-  const others = line.slice(start).flatMap((part) => (part.from === undefined ? part.text : []));
-  return [opening, ...others].some((text) => /\p{L}/u.test(text));
+  const runs = [""];
+  for (const part of line) {
+    if (part.from === undefined) runs.push(`${runs.pop() ?? ""}${part.text}`);
+    else runs.push("");
+  }
+  return runs.some((run) => /\p{L}/u.test(withoutMarkers(run)));
 };
+
+/** Whether a line is all the owner's and says something, be it a number, such as "42?". */
+export const isOwnerLine = (line: ReadonlyArray<AutomationQuestionPart>) =>
+  line.every((part) => part.from === undefined) &&
+  /[\p{L}\p{N}]/u.test(withoutMarkers(line.map((part) => part.text).join("")));
+
+/** Several blanks no screen draws as one: they would push the owner's next words out of sight. */
+const UNSEEN =
+  /[\u00A0\u00AD\u115F\u1160\u1680\u180E\u2000-\u200B\u202F\u205F-\u2064\u2800\u3000\u3164\uFEFF\uFFA0]{3}/;
 
 /**
  * Whether a value holds in a line of the owner's: longer, or with lines of its own, it would hide
@@ -1675,7 +1694,11 @@ export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {
  */
 export const fitsInLine = (value: string, after: ReadonlyArray<AutomationQuestionPart>) => {
   const text = value.trim();
-  return !QUESTION_LINE_BREAK.test(text) && [...text].length <= valueMost(after);
+  return (
+    !QUESTION_LINE_BREAK.test(text) &&
+    [...text].length <= valueMost(after) &&
+    !UNSEEN.test(text.replaceAll(/[ \t]/g, ""))
+  );
 };
 
 /** How much of a value a line shows: little before the owner's words, so they are seen too. */
@@ -1709,6 +1732,8 @@ export const AutomationInboxApproval = Schema.Struct({
   refuseLabel: Schema.String,
   /** When no answer counts as `onTimeout`; null for no limit. */
   deadline: Schema.NullOr(IsoDateTime),
+  /** The answer it takes by itself past `deadline`; absent with no limit or from an older server. */
+  onTimeout: Schema.optionalKey(Schema.Literals(["approve", "refuse"])),
   /** How it ended, with `doneAt`. `cancelled`: the run ended before anyone answered. */
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
   /** The pull requests an approval lets merge, each at the commit the owner sees. */

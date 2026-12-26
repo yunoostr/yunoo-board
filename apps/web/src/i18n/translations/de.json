@@ -10149,6 +10149,16 @@
   "94462360aca2f916": "gestern",
   "4a748b93515e6632": ["heute um ", ["time"]],
   "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
+  "12dc7827a7b3600c": ["Wartet auf Ihre Zustimmung, in den Worten eines Bots: ", ["question"]],
+  "6660e82278823e63": ["Wartet auf Ihre Zustimmung, in den Worten des Tickets: ", ["question"]],
+  "18679bf8b1cbc690": [
+    "Wartet auf Ihre Zustimmung, in den Worten des Pull Requests: ",
+    ["question"]
+  ],
+  "433f3c61d0092b8e": [
+    "Wartet auf Ihre Zustimmung, in Worten, die die Automatisierung gelesen hat: ",
+    ["question"]
+  ],
   "b5259d81113f81e0": "Veröffentlichen Sie sie erneut, damit sie wieder läuft",
   "60157f05686757d0": "Sie kann nicht mehr gelesen werden",
   "0cee1ccd8a4e4953": "Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft",
@@ -13851,12 +13861,23 @@
   "f0b65813aec60dc8": ["wird beim Commit ", ["commit"], " zusammengeführt, und keinem späteren"],
   "5e903ad8b646ff26": "geändert",
   "8c64acb67c8d85ce": "wird geändert",
-  "7ff4bc4ef6b53354": [["change"], " (war bei der Anfrage schon so)"],
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (war bei der Anfrage schon so)"],
+        "other": [["changes"], " (das alles war bei der Anfrage schon so)"]
+      }
+    ]
+  ],
   "1c9f4dc6d6554720": "Yunoo konnte es nicht prüfen.",
   "5935e555d36c954e": ["Yunoo konnte es nicht prüfen: ", ["service"], " ist nicht verbunden."],
   "976469de09655fd5": ["Yunoo konnte es nicht prüfen: ", ["service"], " bittet zu warten."],
   "329d67fc77d64054": ["Yunoo konnte es nicht prüfen: ", ["service"], " antwortet nicht."],
   "1f4a649a55a78b9a": ["Yunoo konnte es auf ", ["service"], " nicht prüfen."],
+  "938c5d0f294ea504": [["service"], " hat diesen Schritt vielleicht schon ausgeführt."],
+  "54607f18086925d3": "Die Ausführung endete, bevor das erledigt war.",
   "4c2cd9cc5b2f23ed": "Neues Issue",
   "12bea37f6f90c141": ["Neues Issue: ", ["title"]],
   "535943ddadd9ae9b": "Ein noch nicht bekannter Pull Request",
@@ -13870,15 +13891,16 @@
     ["commit"],
     " zusammengeführt werden, und keinem späteren."
   ],
-  "475e91f8b7e45661": ["Wenn du „", ["choice"], "“ wählst"],
-  "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
-  "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
   "d7511c4634917897": ["Danach kann der Workflow ", ["name"], " laufen und anderes ändern."],
   "dc5e28e99854e201": "Eine Nachricht kann in deinem Posteingang ankommen.",
   "7eca2b4333932ba6": "Die Automatisierung fragt dich noch einmal, bevor sie weitermacht.",
   "63a41326a3a23950": "Die Automatisierung fragt dich später vielleicht noch einmal.",
   "06bebf565e02fedd": "Je nachdem, was danach kommt, kann sich noch mehr ändern.",
   "64c0e6c7e4f560e1": "Anderes kann sich ändern, und Yunoo kann nicht sagen, was.",
+  "475e91f8b7e45661": ["Wenn du „", ["choice"], "“ wählst"],
+  "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
+  "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
+  "b49fd118a0456f5d": "Ausführung ansehen",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
@@ -13890,6 +13912,11 @@
     "“ gewählt. Die Automatisierung nahm den anderen Weg."
   ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
+  "204c0962da978f2b": [
+    "Keine Antwort kam rechtzeitig. Die Automatisierung hat selbst „",
+    ["choice"],
+    "“ gewählt."
+  ],
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
   "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
   "502fd68ed19de45f": "Von einem Bot geschrieben",
@@ -13911,7 +13938,6 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "72e7c6715f434c10": "Automatisierung ansehen",
   "7265cc88f80607f7": "Automatisierung bearbeiten",
-  "b49fd118a0456f5d": "Ausführung ansehen",
   "d27377e3d05dde53": "Ablegen",
   "3947010c65ccb2c6": ["„", ["name"], "“"],
   "2ec581c9a0c56c00": [["service"], " ist getrennt"],

@@ -1600,14 +1600,17 @@ it.effect("an approval names the bot before it and the issues it changes", () =>
         name: "VEL-55",
         title: "Title 55",
         url: second!.url,
-        changes: [{ action: "setState", value: "Todo" }, { action: "comment" }],
+        changes: [
+          { step: "close", action: "setState", value: "Todo" },
+          { step: "tell", action: "comment" },
+        ],
       },
       {
         tracker: "linear",
         name: "VEL-41",
         title: "Title 41",
         url: first!.url,
-        changes: [{ action: "replaceLabels", value: "Bug, iOS" }],
+        changes: [{ step: "sort", action: "replaceLabels", value: "Bug, iOS" }],
       },
     ]);
     assert.isUndefined(asked.mayChangeMore);
@@ -1652,7 +1655,7 @@ it.effect("an approval holds for sure nothing that goes by what comes after it",
     assert.isUndefined(unsure.bot);
     assert.deepStrictEqual(
       unsure.issues?.map((issue) => issue.changes),
-      [[{ action: "comment", unsure: true }]],
+      [[{ step: "tell", action: "comment", unsure: true }]],
     );
     assert.isTrue(unsure.mayChangeMore);
 
@@ -1825,6 +1828,7 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
     const askedAt = Date.parse(asked.createdAt);
     assert.isBelow(askedAt - startedAt, 30_000);
     assert.approximately(Date.parse(asked.deadline ?? "") - askedAt, 3_600_000, 1_000);
+    assert.strictEqual(asked.onTimeout, "refuse");
     assert.deepStrictEqual(reads.toSorted(), [silent, shown.url]);
     assert.deepStrictEqual(
       asked.issues?.map((issue) => [issue.name, issue.changes.map((change) => change.value)]),
@@ -1922,13 +1926,19 @@ it.effect("an approval says what a yes and a no each lead to", () =>
         {
           kind: "issue",
           service: "linear",
-          changes: [{ action: "create", value: "Follow up" }],
+          changes: [{ step: "file", action: "create", value: "Follow up" }],
         },
-        { ...onPull, changes: [{ action: "comment" }, { action: "label", value: "triaged" }] },
+        {
+          ...onPull,
+          changes: [
+            { step: "say", action: "comment" },
+            { step: "tag", action: "label", value: "triaged" },
+          ],
+        },
       ],
     });
     assert.deepStrictEqual(asked.ifRefused, {
-      targets: [{ ...onIssue, changes: [{ action: "setState", value: "Todo" }] }],
+      targets: [{ ...onIssue, changes: [{ step: "back", action: "setState", value: "Todo" }] }],
       bots: [HUGO],
       tells: true,
     });
@@ -1957,19 +1967,19 @@ it.effect("an approval says what is already so, and that it is made all the same
       tracker,
     );
     const already = true as const;
-    const targets = [
+    const targets = (end: string) => [
       {
         ...onIssue,
         changes: [
-          { action: "setState", value: "Triage", already },
-          { action: "replaceLabels", value: "Bug", already },
-          { action: "replaceAssignees", value: "ada", already },
+          { step: `state${end}`, action: "setState", value: "Triage", already },
+          { step: `sort${end}`, action: "replaceLabels", value: "Bug", already },
+          { step: `give${end}`, action: "replaceAssignees", value: "ada", already },
         ],
       },
-      { ...onPull, changes: [{ action: "label", value: "ready", already }] },
+      { ...onPull, changes: [{ step: `tag${end}`, action: "label", value: "ready", already }] },
     ];
-    assert.deepStrictEqual(asked.ifApproved, { targets });
-    assert.deepStrictEqual(asked.ifRefused, { targets, bots: [HUGO] });
+    assert.deepStrictEqual(asked.ifApproved, { targets: targets("") });
+    assert.deepStrictEqual(asked.ifRefused, { targets: targets("-no"), bots: [HUGO] });
 
     const back = yield* askedBy(
       asking([
@@ -1982,10 +1992,43 @@ it.effect("an approval says what is already so, and that it is made all the same
     assert.deepStrictEqual(
       back.ifApproved?.targets.flatMap((target) => target.changes),
       [
-        { action: "setState", value: "Todo" },
-        { action: "setState", value: "Triage" },
+        { step: "there", action: "setState", value: "Todo" },
+        { step: "back", action: "setState", value: "Triage" },
       ],
     );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an approval tells an item once, whatever the addresses given for it", () =>
+  Effect.gen(function* () {
+    const { tracker, issue, pullRequest, onIssue, onPull } = stocked();
+    tracker.pullRequests[0] = { ...pullRequest, headSha: "aaaaaaa1111111" };
+    const asked = yield* askedBy(
+      asking([
+        act("move", text(issue.url), { action: "setState", state: "Todo" }),
+        act("again", text(issue.key), { action: "setState", state: "Todo" }),
+        act("tell", text(issue.key), { action: "comment", body: text("Hi") }),
+        onPullRequest("tag", text(pullRequest.url), { action: "label", labels: ["triaged"] }),
+        onPullRequest("merge", text("7"), { action: "merge" }),
+      ]),
+      tracker,
+    );
+    assert.deepStrictEqual(asked.ifApproved?.targets, [
+      {
+        ...onIssue,
+        changes: [
+          { step: "move", action: "setState", value: "Todo" },
+          { step: "tell", action: "comment" },
+        ],
+      },
+      {
+        ...onPull,
+        changes: [
+          { step: "tag", action: "label", value: "triaged" },
+          { step: "merge", action: "merge", value: "aaaaaaa1111111" },
+        ],
+      },
+    ]);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -2003,7 +2046,9 @@ it.effect("an approval says which change cannot be made, and stops there", () =>
       targets: [
         {
           ...onIssue,
-          changes: [{ action: "setState", value: "Shipped", blocked: "missingState" }],
+          changes: [
+            { step: "close", action: "setState", value: "Shipped", blocked: "missingState" },
+          ],
         },
       ],
       stops: true,
@@ -2030,12 +2075,12 @@ it.effect("an approval names the service that did not say what an issue is", () 
       refusing(new WorkflowForgeError({ reason: "Signed out.", trouble: "disconnected" })),
     );
     assert.deepStrictEqual(out.ifApproved?.targets, [
-      { ...at, unread: "disconnected", changes: [{ action: "comment" }] },
+      { ...at, unread: "disconnected", changes: [{ step: "tell", action: "comment" }] },
     ]);
     assert.isTrue(out.mayChangeMore);
     const failed = yield* askedBy(graph, refusing(new WorkflowForgeError({ reason: "Oops." })));
     assert.deepStrictEqual(failed.ifApproved?.targets, [
-      { ...at, unread: "unavailable", changes: [{ action: "comment" }] },
+      { ...at, unread: "unavailable", changes: [{ step: "tell", action: "comment" }] },
     ]);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
@@ -2070,13 +2115,19 @@ it.effect("an approval follows a condition the run can decide already, and only 
     const known = yield* askedBy(sorted(text("a")), tracker);
     assert.deepStrictEqual(known.ifApproved, {
       targets: [
-        { ...onIssue, changes: [{ action: "comment" }, { action: "setState", value: "Todo" }] },
+        {
+          ...onIssue,
+          changes: [
+            { step: "tell", action: "comment" },
+            { step: "close", action: "setState", value: "Todo" },
+          ],
+        },
       ],
     });
     assert.isUndefined(known.botsAfter);
     const later = yield* askedBy(sorted([{ ref: { step: "tell", path: ["commented"] } }]), tracker);
     assert.deepStrictEqual(later.ifApproved, {
-      targets: [{ ...onIssue, changes: [{ action: "comment" }] }],
+      targets: [{ ...onIssue, changes: [{ step: "tell", action: "comment" }] }],
       bots: [HUGO],
       more: true,
     });
@@ -2216,7 +2267,7 @@ it.effect("a comment with words of the owner's is sure, whatever the run puts be
       tracker,
     );
     assert.deepStrictEqual(asked.ifApproved, {
-      targets: [{ ...onIssue, changes: [{ action: "comment" }] }],
+      targets: [{ ...onIssue, changes: [{ step: "tell", action: "comment" }] }],
       bots: [HUGO],
     });
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -2250,7 +2301,9 @@ it.effect("a merge is asked about with its commit, even when its host was silent
       { url: pullRequest.url, name: "acme/web#7", headSha: "aaaaaaa1111111" },
     ]);
     assert.deepStrictEqual(asked.ifApproved, {
-      targets: [{ ...onPull, changes: [{ action: "merge", value: "aaaaaaa1111111" }] }],
+      targets: [
+        { ...onPull, changes: [{ step: "merge", action: "merge", value: "aaaaaaa1111111" }] },
+      ],
     });
     assert.isUndefined(asked.mayChangeMore);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -2280,7 +2333,7 @@ it.effect("a merge whose host gives no commit is said to be impossible", () =>
         kind: "pullRequest",
         name: pullRequest.url,
         url: pullRequest.url,
-        changes: [{ action: "merge", blocked: "notApproved" }],
+        changes: [{ step: "merge", action: "merge", blocked: "notApproved" }],
       },
     ]);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
@@ -2337,7 +2390,10 @@ it.effect.each<{
         const second = yield* opened("again");
         assert.deepStrictEqual(second.ifRefused, {
           targets: [
-            { ...onPull, changes: [{ action: "merge", value: "aaaaaaa1111111", ...said }] },
+            {
+              ...onPull,
+              changes: [{ step: "merge", action: "merge", value: "aaaaaaa1111111", ...said }],
+            },
           ],
           ...end,
         });

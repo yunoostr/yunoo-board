@@ -116,7 +116,7 @@ export function InboxPage() {
   );
   const [selectedRef, setSelectedRef] = useState<PageRef | null>(linked);
   // In a narrow window the list and the request take turns: the list, until one is opened.
-  const wide = useMediaQuery("md");
+  const wide = useMediaQuery("lg");
   const [reading, setReading] = useState(linked !== null);
   const inView = wide || reading;
   const tabs = useRef<HTMLDivElement>(null);
@@ -262,6 +262,7 @@ export function InboxPage() {
   }, [messageEnvironment, messageId, putAway]);
 
   const pending = useInboxBadgeCount();
+  const openTab = () => tabs.current?.querySelector<HTMLElement>("[aria-pressed=true]");
   const sentAndNext = (entry: InboxPageEntry) => {
     setSentRef(pageEntryRef(entry));
     // The answered item leaves the list: the one that takes its place opens, or the last one when
@@ -273,6 +274,7 @@ export function InboxPage() {
     if (next === undefined) {
       setSelectedRef(null);
       setReading(false);
+      openTab()?.focus();
     } else open(next);
     setAnsweredElsewhere(null);
     if (entry.source === "automation") {
@@ -303,14 +305,16 @@ export function InboxPage() {
     setLastShown(null);
     setAnsweredElsewhere(null);
   };
-  /** Focus goes to the row of the request that was open, or to the first one once it has left. */
+  /**
+   * Focus goes to the row of the request that was open, or to the first one once it has left. A
+   * message leaves the list as soon as it is read.
+   */
   const leaveRequest = () => {
-    const row = list.current?.querySelector<HTMLElement>("[aria-current]");
+    const current = list.current?.querySelector<HTMLElement>("[aria-current]");
+    const leaves = message !== null;
     flushSync(backToList);
-    const target =
-      row ??
-      list.current?.querySelector("button") ??
-      tabs.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    const rows = [...(list.current?.querySelectorAll("button") ?? [])];
+    const target = (leaves ? null : current) ?? rows.find((row) => row !== current) ?? openTab();
     target?.focus();
   };
   const changeTab = (next: InboxTab) => {
@@ -366,7 +370,7 @@ export function InboxPage() {
             <div
               ref={list}
               hidden={!wide && reading}
-              className="flex w-full shrink-0 flex-col overflow-y-auto md:w-96 md:border-r"
+              className="flex w-full shrink-0 flex-col overflow-y-auto lg:w-80 lg:border-r xl:w-96"
             >
               <InboxList
                 entries={tabItems}

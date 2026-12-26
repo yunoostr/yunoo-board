@@ -623,6 +623,31 @@ describe("an automation's request", () => {
     await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
     await userEvent.click(back);
     await expect.poll(() => store.putAway).toEqual(["m1"]);
+    // The message leaves the list once read: the row that stays has the focus.
+    await expect.element(row).toHaveFocus();
+  });
+
+  it("moves focus to the tab after the last request is answered, in a narrow window", async () => {
+    await using _narrow = await narrow();
+    seed();
+    store.items = [pr(1)];
+    await using screen = await render(<InboxPage />);
+    await userEvent.click(screen.getByTestId("inbox-item-i1"));
+    await userEvent.click(screen.getByRole("button", { name: "send" }));
+    await expect.element(screen.getByRole("button", { name: "For you" })).toHaveFocus();
+  });
+
+  it("shows the list and the request together only where both have room", async () => {
+    await page.viewport(900, 800);
+    await using _narrow = { [Symbol.asyncDispose]: wide };
+    seed();
+    await using screen = await render(<InboxPage />);
+    await expect.element(screen.getByTestId("inbox-item-i1")).toBeVisible();
+    await expect.element(screen.getByTestId("detail")).not.toBeInTheDocument();
+    await page.viewport(1024, 800);
+    await expect.element(screen.getByTestId("detail")).toBeVisible();
+    const row = screen.getByTestId("inbox-item-i1").element().getBoundingClientRect();
+    expect(row.width).toBeLessThan(330);
   });
 
   it("opens the request a link names first in a narrow window", async () => {

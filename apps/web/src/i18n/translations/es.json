@@ -10069,6 +10069,13 @@
   "94462360aca2f916": "ayer",
   "4a748b93515e6632": ["hoy a las ", ["time"]],
   "8bd1c56b4e098eec": ["Espera su aprobación: ", ["question"]],
+  "12dc7827a7b3600c": ["Espera su aprobación, con palabras de un bot: ", ["question"]],
+  "6660e82278823e63": ["Espera su aprobación, con palabras de la incidencia: ", ["question"]],
+  "18679bf8b1cbc690": ["Espera su aprobación, con palabras de la pull request: ", ["question"]],
+  "433f3c61d0092b8e": [
+    "Espera su aprobación, con palabras que leyó la automatización: ",
+    ["question"]
+  ],
   "b5259d81113f81e0": "Publícala de nuevo para que vuelva a funcionar",
   "60157f05686757d0": "Ya no se puede leer",
   "0cee1ccd8a4e4953": "Cambia sus pasos y publícala para que vuelva a funcionar",
@@ -13712,12 +13719,23 @@
   "f0b65813aec60dc8": ["se fusionará en el commit ", ["commit"], ", y ninguno posterior"],
   "5e903ad8b646ff26": "cambió",
   "8c64acb67c8d85ce": "cambia",
-  "7ff4bc4ef6b53354": [["change"], " (ya era así al hacer la petición)"],
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (ya era así al hacer la petición)"],
+        "other": [["changes"], " (todo esto ya era así al hacer la petición)"]
+      }
+    ]
+  ],
   "1c9f4dc6d6554720": "Yunoo no ha podido comprobarlo.",
   "5935e555d36c954e": ["Yunoo no ha podido comprobarlo: ", ["service"], " no está conectado."],
   "976469de09655fd5": ["Yunoo no ha podido comprobarlo: ", ["service"], " pide esperar."],
   "329d67fc77d64054": ["Yunoo no ha podido comprobarlo: ", ["service"], " no responde."],
   "1f4a649a55a78b9a": ["Yunoo no ha podido comprobarlo en ", ["service"], "."],
+  "938c5d0f294ea504": ["Puede que ", ["service"], " ya haya hecho este paso."],
+  "54607f18086925d3": "La ejecución terminó antes de hacerlo.",
   "4c2cd9cc5b2f23ed": "Incidencia nueva",
   "12bea37f6f90c141": ["Incidencia nueva: ", ["title"]],
   "535943ddadd9ae9b": "Una pull request aún sin determinar",
@@ -13731,15 +13749,16 @@
     ["commit"],
     ", y ninguno posterior."
   ],
-  "475e91f8b7e45661": ["Si eliges «", ["choice"], "»"],
-  "d59ce8b06c9fac47": "No cambia nada: la automatización termina ahí.",
-  "72ebe8d19a29eb03": "Tal como está, la automatización se detiene ahí: un paso no se puede hacer.",
   "d7511c4634917897": ["Después, el flujo ", ["name"], " puede ejecutarse y cambiar otras cosas."],
   "dc5e28e99854e201": "Puede llegar un mensaje a tu bandeja de entrada.",
   "7eca2b4333932ba6": "La automatización te volverá a preguntar antes de continuar.",
   "63a41326a3a23950": "Puede que la automatización te vuelva a preguntar más adelante.",
   "06bebf565e02fedd": "Puede haber más cambios, según lo que venga después.",
   "64c0e6c7e4f560e1": "Pueden cambiar otras cosas y Yunoo no puede decir cuáles.",
+  "475e91f8b7e45661": ["Si eliges «", ["choice"], "»"],
+  "d59ce8b06c9fac47": "No cambia nada: la automatización termina ahí.",
+  "72ebe8d19a29eb03": "Tal como está, la automatización se detiene ahí: un paso no se puede hacer.",
+  "b49fd118a0456f5d": "Ver la ejecución",
   "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
   "a831858152688f2d": "Archivó este mensaje.",
   "dbd3bc67fdd781d0": "Aprobó. La automatización continuó.",
@@ -13747,6 +13766,11 @@
   "5b31d5ea11bc9652": "Rechazó. La automatización tomó el otro camino.",
   "60a8125f4f35579a": ["Eligió «", ["choice"], "». La automatización tomó el otro camino."],
   "36fd2ec6ad168a2c": "No llegó ninguna respuesta a tiempo. La automatización continuó sin ella.",
+  "204c0962da978f2b": [
+    "No llegó ninguna respuesta a tiempo. La automatización eligió «",
+    ["choice"],
+    "» por sí misma."
+  ],
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
   "d51b02cd94876e40": "Este título lo ha escrito un bot",
   "502fd68ed19de45f": "Escrito por un bot",
@@ -13768,7 +13792,6 @@
   "3541971c5ccfa397": "Esta solicitud ya no le espera.",
   "72e7c6715f434c10": "Ver la automatización",
   "7265cc88f80607f7": "Editar la automatización",
-  "b49fd118a0456f5d": "Ver la ejecución",
   "d27377e3d05dde53": "Archivar",
   "3947010c65ccb2c6": ["«", ["name"], "»"],
   "2ec581c9a0c56c00": [["service"], " está desconectado"],

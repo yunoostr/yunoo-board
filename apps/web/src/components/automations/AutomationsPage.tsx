@@ -18,7 +18,7 @@ import { type ReactNode, useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
-import { automationEnvironment, useAutomations } from "~/state/automations";
+import { automationEnvironment, useAutomations, type WaitingApproval } from "~/state/automations";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
@@ -282,8 +282,22 @@ function useAutomationLine() {
       <span className="truncate">{text}</span>
     </span>
   );
-  return (automation: AutomationSummary, question: string | undefined): ReactNode => {
-    if (question !== undefined) return gt`Waits for your approval: ${{ question }}`;
+  return (automation: AutomationSummary, approval: WaitingApproval | undefined): ReactNode => {
+    if (approval !== undefined) {
+      const { question, questionFrom } = approval;
+      switch (questionFrom) {
+        case undefined:
+          return gt`Waits for your approval: ${{ question }}`;
+        case "bot":
+          return gt`Waits for your approval, in a bot's words: ${{ question }}`;
+        case "issue":
+          return gt`Waits for your approval, in the issue's words: ${{ question }}`;
+        case "pullRequest":
+          return gt`Waits for your approval, in the pull request's words: ${{ question }}`;
+        default:
+          return gt`Waits for your approval, in words the automation read: ${{ question }}`;
+      }
+    }
     if (automation.enabled) {
       switch (automation.cannotStart) {
         case undefined:
@@ -567,7 +581,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                     .filter((part) => part !== null)
                     .join(" · ") || undefined
                 }
-                description={line(automation, approval?.question)}
+                description={line(automation, approval)}
                 trailing={
                   <span className="flex items-center gap-8">
                     <StepApps

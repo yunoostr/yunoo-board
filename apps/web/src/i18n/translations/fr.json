@@ -10125,6 +10125,13 @@
   "94462360aca2f916": "hier",
   "4a748b93515e6632": ["aujourd'hui à ", ["time"]],
   "8bd1c56b4e098eec": ["Attend votre accord : ", ["question"]],
+  "12dc7827a7b3600c": ["Attend votre accord, avec les mots d'un bot : ", ["question"]],
+  "6660e82278823e63": ["Attend votre accord, avec les mots du ticket : ", ["question"]],
+  "18679bf8b1cbc690": ["Attend votre accord, avec les mots de la pull request : ", ["question"]],
+  "433f3c61d0092b8e": [
+    "Attend votre accord, avec des mots lus par l'automatisation : ",
+    ["question"]
+  ],
   "b5259d81113f81e0": "Publiez-la de nouveau pour la remettre en marche",
   "60157f05686757d0": "Elle n'est plus lisible",
   "0cee1ccd8a4e4953": "Modifiez ses étapes, puis publiez-la pour la remettre en marche",
@@ -13787,12 +13794,23 @@
   "f0b65813aec60dc8": ["à fusionner au commit ", ["commit"], ", et aucun commit plus récent"],
   "5e903ad8b646ff26": "modifié",
   "8c64acb67c8d85ce": "à modifier",
-  "7ff4bc4ef6b53354": [["change"], " (déjà le cas au moment de la demande)"],
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (déjà le cas au moment de la demande)"],
+        "other": [["changes"], " (tout cela était déjà le cas au moment de la demande)"]
+      }
+    ]
+  ],
   "1c9f4dc6d6554720": "Yunoo n'a pas pu vérifier.",
   "5935e555d36c954e": ["Yunoo n'a pas pu vérifier : ", ["service"], " n'est pas connecté."],
   "976469de09655fd5": ["Yunoo n'a pas pu vérifier : ", ["service"], " demande d'attendre."],
   "329d67fc77d64054": ["Yunoo n'a pas pu vérifier : ", ["service"], " ne répond pas."],
   "1f4a649a55a78b9a": ["Yunoo n'a pas pu vérifier sur ", ["service"], "."],
+  "938c5d0f294ea504": [["service"], " a peut-être déjà fait cette étape."],
+  "54607f18086925d3": "L'exécution s'est terminée avant de le faire.",
   "4c2cd9cc5b2f23ed": "Nouveau ticket",
   "12bea37f6f90c141": ["Nouveau ticket : ", ["title"]],
   "535943ddadd9ae9b": "Une pull request pas encore connue",
@@ -13810,9 +13828,6 @@
     ["commit"],
     ", et aucun commit plus récent."
   ],
-  "475e91f8b7e45661": ["Si vous choisissez « ", ["choice"], " »"],
-  "d59ce8b06c9fac47": "Rien ne change : l'automatisation s'arrête là.",
-  "72ebe8d19a29eb03": "En l'état, l'automatisation s'arrêtera là : une étape est impossible.",
   "d7511c4634917897": [
     "Ensuite, le workflow ",
     ["name"],
@@ -13823,6 +13838,10 @@
   "63a41326a3a23950": "L'automatisation pourra vous demander un autre accord plus loin.",
   "06bebf565e02fedd": "D'autres changements sont possibles, selon la suite.",
   "64c0e6c7e4f560e1": "D'autres choses peuvent changer, sans que Yunoo puisse dire lesquelles.",
+  "475e91f8b7e45661": ["Si vous choisissez « ", ["choice"], " »"],
+  "d59ce8b06c9fac47": "Rien ne change : l'automatisation s'arrête là.",
+  "72ebe8d19a29eb03": "En l'état, l'automatisation s'arrêtera là : une étape est impossible.",
+  "b49fd118a0456f5d": "Voir l'exécution",
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
   "a831858152688f2d": "Vous avez rangé ce message.",
   "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
@@ -13834,6 +13853,11 @@
     " ». L'automatisation a pris l'autre chemin."
   ],
   "36fd2ec6ad168a2c": "Aucune réponse n'est arrivée à temps. L'automatisation a continué sans elle.",
+  "204c0962da978f2b": [
+    "Aucune réponse n'est arrivée à temps. L'automatisation a choisi d'elle-même « ",
+    ["choice"],
+    " »."
+  ],
   "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
   "d51b02cd94876e40": "Ce titre a été écrit par un bot",
   "502fd68ed19de45f": "Écrit par un bot",
@@ -13851,7 +13875,6 @@
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "72e7c6715f434c10": "Voir l'automatisation",
   "7265cc88f80607f7": "Modifier l'automatisation",
-  "b49fd118a0456f5d": "Voir l'exécution",
   "d27377e3d05dde53": "Ranger",
   "3947010c65ccb2c6": ["« ", ["name"], " »"],
   "2ec581c9a0c56c00": [["service"], " est déconnecté"],

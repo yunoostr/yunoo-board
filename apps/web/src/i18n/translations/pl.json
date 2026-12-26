@@ -11023,6 +11023,13 @@
   "94462360aca2f916": "wczoraj",
   "4a748b93515e6632": ["dzisiaj o ", ["time"]],
   "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
+  "12dc7827a7b3600c": ["Czeka na Twoją zgodę, słowami bota: ", ["question"]],
+  "6660e82278823e63": ["Czeka na Twoją zgodę, słowami zgłoszenia: ", ["question"]],
+  "18679bf8b1cbc690": ["Czeka na Twoją zgodę, słowami pull requesta: ", ["question"]],
+  "433f3c61d0092b8e": [
+    "Czeka na Twoją zgodę, słowami odczytanymi przez automatyzację: ",
+    ["question"]
+  ],
   "b5259d81113f81e0": "Opublikuj ją ponownie, aby znów działała",
   "60157f05686757d0": "Nie można jej już odczytać",
   "0cee1ccd8a4e4953": "Zmień jej kroki, a potem ją opublikuj, aby znów działała",
@@ -14805,12 +14812,25 @@
   "f0b65813aec60dc8": ["zostanie scalony na commicie ", ["commit"], ", i żadnym późniejszym"],
   "5e903ad8b646ff26": "zmieniono",
   "8c64acb67c8d85ce": "zmienia się",
-  "7ff4bc4ef6b53354": [["change"], " (tak było już w chwili pytania)"],
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (tak było już w chwili pytania)"],
+        "few": [["changes"], " (wszystko to było już tak w chwili pytania)"],
+        "many": [["changes"], " (wszystko to było już tak w chwili pytania)"],
+        "other": [["changes"], " (wszystko to było już tak w chwili pytania)"]
+      }
+    ]
+  ],
   "1c9f4dc6d6554720": "Yunoo nie mógł tego sprawdzić.",
   "5935e555d36c954e": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " nie jest połączony."],
   "976469de09655fd5": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " prosi o odczekanie."],
   "329d67fc77d64054": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " nie odpowiada."],
   "1f4a649a55a78b9a": ["Yunoo nie mógł tego sprawdzić w ", ["service"], "."],
+  "938c5d0f294ea504": [["service"], " mógł już wykonać ten krok."],
+  "54607f18086925d3": "Uruchomienie zakończyło się, zanim to zrobiono.",
   "4c2cd9cc5b2f23ed": "Nowe zgłoszenie",
   "12bea37f6f90c141": ["Nowe zgłoszenie: ", ["title"]],
   "535943ddadd9ae9b": "Jeszcze nieznany pull request",
@@ -14824,15 +14844,16 @@
     ["commit"],
     ", i żadnym późniejszym."
   ],
-  "475e91f8b7e45661": ["Jeśli wybierzesz „", ["choice"], "”"],
-  "d59ce8b06c9fac47": "Nic się nie zmienia: automatyzacja na tym się kończy.",
-  "72ebe8d19a29eb03": "W obecnym stanie automatyzacja zatrzyma się w tym miejscu: jednego kroku nie da się wykonać.",
   "d7511c4634917897": ["Potem przepływ ", ["name"], " może się uruchomić i zmienić inne rzeczy."],
   "dc5e28e99854e201": "Do twojej skrzynki może trafić wiadomość.",
   "7eca2b4333932ba6": "Automatyzacja zapyta cię ponownie, zanim pójdzie dalej.",
   "63a41326a3a23950": "Automatyzacja może zapytać cię ponownie później.",
   "06bebf565e02fedd": "W zależności od dalszych kroków może zmienić się coś jeszcze.",
   "64c0e6c7e4f560e1": "Mogą zmienić się inne rzeczy, a Yunoo nie potrafi powiedzieć jakie.",
+  "475e91f8b7e45661": ["Jeśli wybierzesz „", ["choice"], "”"],
+  "d59ce8b06c9fac47": "Nic się nie zmienia: automatyzacja na tym się kończy.",
+  "72ebe8d19a29eb03": "W obecnym stanie automatyzacja zatrzyma się w tym miejscu: jednego kroku nie da się wykonać.",
+  "b49fd118a0456f5d": "Zobacz uruchomienie",
   "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
@@ -14840,6 +14861,11 @@
   "5b31d5ea11bc9652": "Odrzucono. Automatyzacja poszła drugą ścieżką.",
   "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
   "36fd2ec6ad168a2c": "Odpowiedź nie nadeszła na czas. Automatyzacja działała dalej bez niej.",
+  "204c0962da978f2b": [
+    "Odpowiedź nie nadeszła na czas. Automatyzacja sama wybrała „",
+    ["choice"],
+    "”."
+  ],
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
   "d51b02cd94876e40": "Ten tytuł napisał bot",
   "502fd68ed19de45f": "Napisane przez bota",
@@ -14857,7 +14883,6 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "72e7c6715f434c10": "Zobacz automatyzację",
   "7265cc88f80607f7": "Edytuj automatyzację",
-  "b49fd118a0456f5d": "Zobacz uruchomienie",
   "d27377e3d05dde53": "Odłóż",
   "3947010c65ccb2c6": ["„", ["name"], "”"],
   "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
