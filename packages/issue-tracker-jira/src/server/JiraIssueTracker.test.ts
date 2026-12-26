@@ -409,6 +409,21 @@ describe("JiraIssueTracker", () => {
     }),
   );
 
+  it.effect.each([
+    { by: "Jira", answer: () => Response.json(said, { status: 404 }), reason: "not-found" },
+    {
+      by: "what stands in front of it",
+      answer: () => new Response("<html>", { status: 404 }),
+      reason: "failed",
+    },
+  ])("an issue is missing only when Jira says so: 404 from $by", ({ answer, reason }) =>
+    Effect.gen(function* () {
+      const { tracker } = fakeJira({ "GET /rest/api/3/issue/ENG-7": answer });
+      const error = yield* (yield* tracker).getIssue({ ...target, key: "ENG-7" }).pipe(Effect.flip);
+      expect(error.reason).toBe(reason);
+    }),
+  );
+
   it.effect("a read Jira turns down says nothing of the write after it", () =>
     Effect.gen(function* () {
       const { tracker } = fakeJira({
