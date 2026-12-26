@@ -1306,6 +1306,7 @@ describe("AutomationHooks", () => {
           started.map(({ call }) => call),
           [shows, shows],
         );
+        yield* TestClock.adjust("1 second");
         const screen = yield* listen(id);
         yield* send(id, { body: JSON.stringify(kept.body), query: "key=replaced-1&page=2" });
         const received = (yield* Fiber.join(screen)).at(-1);
