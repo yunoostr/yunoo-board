@@ -50,8 +50,11 @@ type ReceivedCall = Extract<AutomationCallWait, { readonly kind: "received" }>;
 /** The automation a call starts, as its editor knows it. */
 export interface CalledAutomation {
   readonly id: AutomationId;
-  /** What a call does now besides showing: starts it, waits for it to be on again, or nothing. */
-  readonly onCall: "starts" | "waits" | "shows";
+  /**
+   * What a call does now besides showing: starts it, goes behind the starts it still has to make,
+   * waits for it to be on again, or nothing.
+   */
+  readonly onCall: "starts" | "follows" | "waits" | "shows";
   /** Whether this device may change it, which reading its address asks too. */
   readonly mayWrite: boolean;
   /** Whether the version already applied checks signatures; null while none is started by calls. */
@@ -75,7 +78,7 @@ function Section(props: { readonly title: string; readonly children: ReactNode }
 }
 
 /** What a call did, in a sentence. */
-function useOutcomeText() {
+function useOutcomeText(onCall: CalledAutomation["onCall"]) {
   const gt = useGT();
   return ({ outcome, signature }: ReceivedCall) => {
     switch (outcome) {
@@ -84,7 +87,9 @@ function useOutcomeText() {
       case "shown":
         return gt`It started nothing: the automation is not on.`;
       case "held":
-        return gt`The automation is paused: this call waits with the others.`;
+        return onCall === "waits"
+          ? gt`The automation is paused: this call waits with the others.`
+          : gt`This call waits behind the others, and starts the automation in its turn.`;
       case "skipped":
         return gt`It started nothing: a run was still going on.`;
       case "duplicate":
@@ -104,14 +109,15 @@ function useOutcomeText() {
 /** One call as it came: its first fields, what it did, and the way to keep it as the example. */
 function CallCard(props: {
   readonly environmentId: EnvironmentId;
-  readonly id: AutomationId;
+  readonly called: CalledAutomation;
   readonly received: ReceivedCall;
 }) {
   const gt = useGT();
-  const { environmentId, id, received } = props;
+  const { environmentId, received } = props;
+  const { id, onCall } = props.called;
   const { call, callId, signature } = received;
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const outcomeText = useOutcomeText();
+  const outcomeText = useOutcomeText(onCall);
   const keepExample = useAtomCommand(automationEnvironment.keepExample, { reportFailure: false });
   const examples = useEnvironmentQuery(
     automationEnvironment.examples({ environmentId, input: { id } }),
@@ -215,11 +221,12 @@ function CallCard(props: {
 /** Listens for as long as it is on the screen, two minutes at most, then shows what came. */
 function Listening(props: {
   readonly environmentId: EnvironmentId;
-  readonly id: AutomationId;
+  readonly called: CalledAutomation;
   readonly onStop: () => void;
 }) {
   const gt = useGT();
-  const { environmentId, id } = props;
+  const { environmentId, called } = props;
+  const { id } = called;
   const wait = useEnvironmentQuery(
     automationEnvironment.waitForCall({ environmentId, input: { id } }),
   );
@@ -245,7 +252,7 @@ function Listening(props: {
         <CallCard
           key={`${wait.data.call.receivedAt} ${wait.data.callId ?? ""}`}
           environmentId={environmentId}
-          id={id}
+          called={called}
           received={wait.data}
         />
         {again}
@@ -286,14 +293,16 @@ function TryCall(props: {
       <p className="text-sm text-muted-foreground">
         {called.onCall === "starts"
           ? gt`Make your service call: what it sends shows here. The automation is on, so the call starts it too.`
-          : called.onCall === "waits"
-            ? gt`Make your service call: what it sends shows here. The automation is paused, so the call waits with the others.`
-            : gt`Make your service call: what it sends shows here, and starts nothing.`}
+          : called.onCall === "follows"
+            ? gt`Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.`
+            : called.onCall === "waits"
+              ? gt`Make your service call: what it sends shows here. The automation is paused, so the call waits with the others.`
+              : gt`Make your service call: what it sends shows here, and starts nothing.`}
       </p>
       {listening ? (
         <Listening
           environmentId={props.environmentId}
-          id={called.id}
+          called={called}
           onStop={() => setListening(false)}
         />
       ) : (

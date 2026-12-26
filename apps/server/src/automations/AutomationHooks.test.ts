@@ -890,7 +890,48 @@ describe("AutomationHooks", () => {
       }),
   );
 
-  it.effect("starts what it kept as its queue makes room, though turned back on before", () =>
+  it.effect("keeps a call that comes while it makes those it kept, behind them", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* pausedByStarts();
+        for (let count = 21; count < 45; count++) yield* send(id, numbered(count));
+        yield* TestClock.adjust("61 seconds");
+        yield* runs.setEnabled({ id, enabled: true });
+        assert.lengthOf(started, 40);
+        assert.deepStrictEqual(yield* heldStarts, [5]);
+        // Its sender is told the same as when it waits its turn, and what listens that it waits.
+        const screen = yield* listen(id);
+        assert.strictEqual(yield* send(id, numbered(45)), "accepted");
+        assert.deepInclude(yield* heard(screen), { outcome: "held" });
+        assert.strictEqual(yield* send(id, numbered(45)), "duplicate");
+        assert.lengthOf(started, 40);
+        assert.deepStrictEqual(yield* heldStarts, [6]);
+        yield* sql`
+          INSERT INTO automation_held_starts (
+            automation_id, start_key, trigger_json, watched, held_at
+          )
+          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 194)
+          SELECT ${id}, 'kept-' || i, '{}', 'webhook:', '2026-12-24T09:00:00.000Z' FROM n
+        `;
+        assert.strictEqual(yield* send(id, numbered(46)), "queue_full");
+        assert.deepInclude(yield* causes(id), { code: "heldFull" });
+        yield* sql`DELETE FROM automation_held_starts WHERE start_key LIKE 'kept-%'`;
+        yield* TestClock.adjust("61 minutes");
+        yield* runs.sweep;
+        assert.deepStrictEqual(
+          started.map(({ call }) => call.body),
+          Array.from({ length: 46 }, (_, n) => ({ n })),
+        );
+        // None waits any more: the next starts at once.
+        assert.strictEqual(yield* send(id, numbered(46)), "accepted");
+        assert.lengthOf(started, 47);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("starts what it kept once no run goes on, though turned back on before", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
       yield* Effect.gen(function* () {
@@ -906,6 +947,9 @@ describe("AutomationHooks", () => {
           "queueFull",
         );
         yield* sql`DELETE FROM workflow_runs WHERE run_id = 'held-1'`;
+        yield* runs.sweep;
+        assert.deepStrictEqual(yield* heldStarts, [1]);
+        yield* sql`DELETE FROM workflow_runs WHERE run_id LIKE 'held-%'`;
         yield* runs.sweep;
         yield* runs.sweep;
         assert.deepStrictEqual(

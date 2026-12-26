@@ -16,15 +16,15 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { automationEnvironment, useAutomations, type WaitingApproval } from "~/state/automations";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
-import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
+import { parseTimestampDate } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { AnyBot } from "./AutomationBotStep";
+import { useReleasingText, useTimeOf } from "./automationHeld";
 import { servicePresentation } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -214,17 +214,7 @@ const dayOf = (date: Date) =>
 function useWhen() {
   const gt = useGT();
   const locale = useLocale();
-  const hour12 = resolveHour12(useClientSettings((settings) => settings.timestampFormat));
-  // The hour without a leading zero: "9 h", not the "09 h" some engines give for an hour alone.
-  const time = (date: Date) =>
-    new Intl.DateTimeFormat(locale, {
-      hour: "numeric",
-      ...(date.getMinutes() === 0 ? {} : { minute: "2-digit" }),
-      hour12,
-    })
-      .formatToParts(date)
-      .map((part) => (part.type === "hour" ? String(Number(part.value)) : part.value))
-      .join("");
+  const time = useTimeOf();
   const say = (date: Date, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, options).format(date);
   const daysFromNow = (date: Date) => dayOf(date) - dayOf(new Date());
@@ -274,6 +264,7 @@ function useAutomationLine() {
   const gt = useGT();
   const locale = useLocale();
   const when = useWhen();
+  const releasing = useReleasingText();
   // A phrase that opens the line takes a capital, as "Yesterday at 22:59: finished".
   const opening = (text: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
   const warning = (text: string) => (
@@ -346,6 +337,9 @@ function useAutomationLine() {
       return pausedAt === null ? gt`Paused` : gt`Paused since ${{ when: when.past(pausedAt) }}`;
     }
     const run = automation.lastRun ?? null;
+    if (automation.enabled && (automation.heldStarts ?? 0) > 0 && run?.status !== "stopped") {
+      return releasing.line(automation);
+    }
     if (run !== null) {
       const at = when.past(run.startedAt);
       switch (run.status) {

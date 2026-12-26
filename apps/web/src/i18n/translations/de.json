@@ -24282,5 +24282,56 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "60a93c53e1cc200a": "Dieser Aufruf wartet hinter den anderen und startet die Automatisierung, wenn er an der Reihe ist.",
+  "1f576e7db9754a13": "Lassen Sie Ihren Dienst die Adresse aufrufen: Was er sendet, erscheint hier. Bei der Automatisierung warten noch Starts, der Aufruf wartet also hinter ihnen.",
+  "31e7bed9f3102dd0": "Von dem, was in der Zwischenzeit eingegangen ist, können nur die bereits wartenden Starts noch ausgeführt werden.",
+  "7ae05af8e6978cb6": "Die Automatisierung ist pausiert.",
+  "b72618e405ee806e": ["gegen ", ["time"]],
+  "fd563acb52d107e0": ["morgen gegen ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet."],
+        "other": [["count"], " Starts warten."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Start wartet, fertig ", ["when"]],
+        "other": [["count"], " Starts warten, alle fertig ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Sie starten nach und nach, höchstens ", ["count"], " pro Stunde."],
+  "18d96754a7ddf1f6": [
+    "Ihre Automatisierungen mit einem Bot starteten in der letzten Stunde ",
+    ["count"],
+    "-mal, mehr ist nicht erlaubt: Diese wartet, bis wieder Platz ist."
+  ],
+  "c08e8bd8e6c0e58a": ["Voraussichtlich fertig ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "von selbst pausiert: ",
+          ["count"],
+          " weiterer Start kam hinzu, während sie aufholte"
+        ],
+        "other": [
+          "von selbst pausiert: ",
+          ["count"],
+          " weitere Starts kamen hinzu, während sie aufholte"
+        ]
+      }
+    ]
+  ]
 }

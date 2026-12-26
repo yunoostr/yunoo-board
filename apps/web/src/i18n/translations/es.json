@@ -24199,5 +24199,48 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "60a93c53e1cc200a": "Esta llamada espera detrás de las demás e iniciará la automatización cuando le toque.",
+  "1f576e7db9754a13": "Haz que tu servicio llame a la dirección: lo que envíe se muestra aquí. La automatización aún tiene inicios en espera, así que la llamada espera detrás de ellos.",
+  "31e7bed9f3102dd0": "De lo que llegó mientras tanto, solo los inicios que ya esperan aún pueden salir.",
+  "7ae05af8e6978cb6": "Está en pausa.",
+  "b72618e405ee806e": ["hacia las ", ["time"]],
+  "fd563acb52d107e0": ["mañana hacia las ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio está en espera."],
+        "other": [["count"], " inicios están en espera."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " inicio en espera, fin previsto ", ["when"]],
+        "other": [["count"], " inicios en espera, fin previsto ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Salen poco a poco, ", ["count"], " por hora como máximo."],
+  "18d96754a7ddf1f6": [
+    "Tus automatizaciones con un bot se iniciaron ",
+    ["count"],
+    " veces en la última hora, el máximo permitido: esta espera a que haya sitio."
+  ],
+  "c08e8bd8e6c0e58a": ["Fin previsto ", ["when"], "."],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["se pausó sola: llegó ", ["count"], " inicio más mientras se ponía al día"],
+        "other": ["se pausó sola: llegaron ", ["count"], " inicios más mientras se ponía al día"]
+      }
+    ]
+  ]
 }
