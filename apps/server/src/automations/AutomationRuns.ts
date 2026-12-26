@@ -89,6 +89,7 @@ import {
   writesOutside,
 } from "./automationTry.ts";
 import { filterMismatch, itemOf, type Mismatch } from "./automationValues.ts";
+import { failingStarts, type Pass, type Span } from "./failingStarts.ts";
 import { CAME_PER_HOUR, lastStartAt, nextBatch, STARTS_PER_HOUR } from "./heldPace.ts";
 import { causeOf } from "./stepFailures.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -371,6 +372,10 @@ const TRIES_KEPT = 500;
 const CALL_RETRIED_FOR = Duration.seconds(8);
 /** How long a start that fails is tried again before it is given up: a short outage loses none. */
 const RETRIES_FOR_MS = 60 * 60_000;
+/** The starts one automation kept that may fail in one sweep: each try writes, then undoes it. */
+const FAILED_TRIES_PER_SWEEP = 5;
+/** How long a start is kept, at least, before it is given up on what the others' starts say. */
+const KEPT_AT_LEAST = Duration.hours(24);
 /**
  * How long a project's states and labels are kept between reads. One renamed meanwhile is caught
  * all the same: an issue about to leave what matches has them read again first.
@@ -889,11 +894,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return null;
   });
 
+  /** The kept starts that fail, and those of a read that are tried again. */
+  const heldFailing = failingStarts();
+  const retryFailing = failingStarts();
+
   /** Lets go of the starts kept while it was paused, and says so. */
   const dropHeld = Effect.fn("AutomationRuns.dropHeld")(function* (id: AutomationId) {
     const dropped = yield* sql`
       DELETE FROM automation_held_starts WHERE automation_id = ${id} RETURNING start_key
     `;
+    heldFailing.forgetAll(id);
     if (dropped.length === 0) return;
     yield* noted(
       id,
@@ -1027,8 +1037,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
    * time theirs frees, and a loop that waits for it would never make enough starts to be stopped.
    */
   const isRoomWanted = Effect.map(hourAgo, (since) => (roomWantedAt ?? "") > since);
-  /** Since when a kept start fails, by automation and start. */
-  const heldFailing = new Map<string, number>();
   /** The automations whose kept starts wait for something else than their pace. */
   const heldBack = new Set<AutomationId>();
   /**
@@ -1106,10 +1114,6 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   ) {
     const now = yield* DateTime.now;
     const at = DateTime.formatIso(now);
-    yield* sql`
-      DELETE FROM automation_released_starts
-      WHERE made_at < ${DateTime.formatIso(DateTime.subtract(now, { days: 1 }))}
-    `;
     const since = DateTime.formatIso(DateTime.subtractDuration(now, HELD_SHARE_EVERY));
     const taken = yield* sql`
       INSERT INTO automation_released_starts (
@@ -1135,11 +1139,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const forgetHeld = (id: AutomationId, start: HeldStart) =>
     sql`
       DELETE FROM automation_held_starts WHERE automation_id = ${id} AND start_key = ${start.key}
-    `;
+    `.pipe(Effect.tap(() => Effect.sync(() => heldFailing.forget(id, start.key))));
   /** Gives up a kept start that failed for an hour, and says so. */
   const giveUpHeld = Effect.fnUntraced(function* (id: AutomationId, start: HeldStart) {
     yield* forgetHeld(id, start);
-    heldFailing.delete(`${id} ${start.key}`);
     yield* noted(id, "missed", "A start it had kept failed for an hour, so it gave up on it.", {
       code: "gaveUp",
       ...itemIn(Option.getOrElse(triggerOf(start.trigger), () => ({}))),
@@ -1147,14 +1150,60 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
 
   /**
-   * Makes one kept start. `waits`: those after it wait too. `failing`: it failed for an hour, and
-   * those after it go before it. `inTurn`: it is its turn among the automations, so it may go on
-   * the share of the hour.
+   * Whether the engine took one of `runs` then: it has a step. Its row alone says nothing, as it is
+   * stored before the engine has the run.
+   */
+  const wasTaken = (runs: Statement.Fragment, { from, to }: Span) =>
+    sql`
+      SELECT 1 FROM workflow_runs r
+      WHERE ${runs} AND r.started_at >= ${DateTime.formatIso(DateTime.makeUnsafe(from))}
+        AND r.started_at < ${DateTime.formatIso(DateTime.makeUnsafe(to))}
+        AND EXISTS (SELECT 1 FROM workflow_steps s WHERE s.run_id = r.run_id)
+      LIMIT 1
+    `.pipe(Effect.map((rows) => rows.length > 0));
+  const runsOf = (id: AutomationId) => sql`r.workflow = ${Automations.workflowName(id)}`;
+  const runsOfOthers = (id: AutomationId) => sql`
+    r.workflow LIKE ${`${Automations.AUTOMATION_PREFIX}%`}
+      AND r.workflow != ${Automations.workflowName(id)}
+  `;
+  /**
+   * Whether it is this automation that fails, and has for long: it started nothing for a day, on
+   * all along with this start kept, and since then the start failed twice around the start of
+   * another automation, the last time within the hour. When none starts, nothing works for now,
+   * and the start is kept. What was seen before its last run says nothing of an outage since.
+   */
+  const failsAlone = Effect.fnUntraced(function* (
+    id: AutomationId,
+    start: HeldStart,
+    others: ReadonlyArray<number>,
+  ) {
+    const [first, last] = others;
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    if (first === undefined || last === undefined || now - last > RETRIES_FOR_MS) return false;
+    const [idle] = yield* sql<{ readonly since: string }>`
+      SELECT MAX(
+        ${start.heldAt},
+        COALESCE((SELECT turned_on_at FROM automations WHERE automation_id = ${id}), ''),
+        COALESCE((
+          SELECT MAX(started_at) FROM workflow_runs WHERE workflow = ${Automations.workflowName(id)}
+        ), '')
+      ) AS since
+    `;
+    if (idle === undefined) return false;
+    const since = DateTime.toEpochMillis(DateTime.makeUnsafe(idle.since));
+    return now - since >= Duration.toMillis(KEPT_AT_LEAST) && first > since;
+  });
+
+  /**
+   * Makes one kept start. `waits`: those after it wait too, as they do for one that `failed`.
+   * `refused` or `stuck`, it fails for what it is or has for an hour: they go before it. `inTurn`:
+   * it is its turn among the automations, so it may go on the share of the hour.
    */
   const releaseOne = Effect.fnUntraced(function* (
     id: AutomationId,
     start: HeldStart,
     inTurn: boolean,
+    pass: Pass,
   ) {
     // Read under the lock: another release, a pause or a new version may have come meanwhile.
     const version = yield* automations.newest(id);
@@ -1189,6 +1238,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         (whileRunningOf(version.graph) === "queue" && (yield* isGoing(id))))
     ) {
       heldBack.add(id);
+      heldFailing.waits(id);
       return "waits" as const;
     }
     const outcome = yield* countingBots(
@@ -1214,7 +1264,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         );
       }),
     );
-    if (outcome === "notYet") return "waits" as const;
+    if (outcome === "notYet") {
+      heldFailing.waits(id);
+      return "waits" as const;
+    }
     // It did not go, so it leaves its share to the next.
     if (outcome !== "started" && outcome !== "already") {
       yield* sql`
@@ -1222,69 +1275,134 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         WHERE automation_id = ${id} AND start_key = ${start.key}
       `;
     }
-    if (outcome === "refused" || outcome === "failed") {
-      const failingKey = `${id} ${start.key}`;
-      const now = DateTime.toEpochMillis(yield* DateTime.now);
-      const since = heldFailing.get(failingKey) ?? now;
-      heldFailing.set(failingKey, since);
+    if (outcome === "refused" || outcome === "failed" || outcome === "notRegistered") {
       heldBack.add(id);
-      const forLong = now - since >= RETRIES_FOR_MS;
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const failing = heldFailing.failed(id, start.key, outcome, now, pass);
+      const { failedFor, since, between } = failing;
+      const forLong = failedFor >= RETRIES_FOR_MS;
+      // They all wait for an engine with their version.
+      if (outcome === "notRegistered") return "waits" as const;
       // Turned down for what it is, it holds up nothing, and never starts.
       if (outcome === "refused") {
         if (forLong) yield* giveUpHeld(id, start);
-        return "failing" as const;
+        return "refused" as const;
       }
-      // Those after it wait for it, as an engine starting again fails any: not for good, though.
-      return forLong ? ("failing" as const) : ("waits" as const);
+      // Another went since it first failed: this one may be what fails, and not the engine.
+      const otherWent = yield* wasTaken(runsOf(id), { from: since, to: now + 1 });
+      // Letting the others go first loses nothing, giving it up does: that takes being sure, and
+      // the engine may have worked since only to fail again now.
+      const { own, others } =
+        between === undefined
+          ? failing
+          : heldFailing.proved(id, start.key, between, {
+              own: yield* wasTaken(runsOf(id), between),
+              others: yield* wasTaken(runsOfOthers(id), between),
+            });
+      const isSure = own !== undefined && own.last > own.first;
+      // One that waits its turn between its tries hardly adds up an hour of them.
+      const isGivenUp = isSure
+        ? forLong || own.last - own.first >= RETRIES_FOR_MS
+        : forLong && (yield* failsAlone(id, start, others));
+      if (isGivenUp) yield* giveUpHeld(id, start);
+      // Else those after it wait for it, as an engine starting again fails any: not for good,
+      // though.
+      return forLong || otherWent ? ("stuck" as const) : ("failed" as const);
     }
-    heldFailing.delete(`${id} ${start.key}`);
-    // Paused again, by itself or by a person, turned down, or with no engine to start it: it waits
-    // with its first time.
+    heldFailing.forget(id, start.key);
+    // Paused again, by itself or by a person, or turned down: it waits with its first time.
     if (outcome !== "started" && outcome !== "already" && outcome !== "gone") {
       heldBack.add(id);
       return "waits" as const;
     }
     heldBack.delete(id);
+    if (outcome === "started") heldFailing.told.delete(id);
     // Each row goes once its start is made: a release cut short leaves the rest, and its start
     // key keeps the next one from starting any twice.
     yield* forgetHeld(id, start);
     return outcome === "started" ? ("started" as const) : ("gone" as const);
   });
 
+  interface SweptStarts {
+    readonly pass: Pass;
+    readonly failed: Set<string>;
+    stuck: boolean;
+    started: boolean;
+  }
+  const newSweep = (pass: Pass): SweptStarts => ({
+    pass,
+    failed: new Set(),
+    stuck: false,
+    started: false,
+  });
+  /** Goes through kept starts, and notes when it is over. */
+  const inPass = <A, E, R>(release: (pass: Pass) => Effect.Effect<A, E, R>) =>
+    Effect.suspend(() => {
+      const pass: Pass = {};
+      return release(pass).pipe(
+        Effect.ensuring(
+          Effect.map(DateTime.now, (now) => void (pass.endedAt = DateTime.toEpochMillis(now))),
+        ),
+      );
+    });
   /**
    * Starts what was kept while it was paused, oldest first. The next sweep takes what is left.
    * `inTurn`: one start at most, then the others have theirs. True when one more may go.
+   * `sweep`: what it did in this sweep already. One that failed is not tried again in it, and once
+   * one is stuck, those that begin to fail hold up none either.
    */
   const releaseHeld = Effect.fn("AutomationRuns.releaseHeld")(function* (
     id: AutomationId,
     inTurn: boolean,
+    sweep: SweptStarts,
   ): Effect.fn.Return<boolean, AutomationStorageError> {
-    const kept = yield* sql<HeldStart>`
+    const [first, ...others] = yield* sql<HeldStart>`
       SELECT start_key AS "key", trigger_json AS "trigger", watched, held_at AS "heldAt"
       FROM automation_held_starts WHERE automation_id = ${id} ORDER BY held_at, start_key
     `.pipe(Effect.mapError(storageFailed));
-    const failing: Array<HeldStart> = [];
-    for (const start of kept) {
-      const outcome = yield* releaseOne(id, start, inTurn).pipe(
+    if (first === undefined) return false;
+    // Those that failed longest ago come last, after all that never did: however many fail, one
+    // that can start is found.
+    const triedAt = ({ key }: HeldStart) => heldFailing.get(id, key)?.triedAt ?? 0;
+    const inOrder = [first, ...others.toSorted((left, right) => triedAt(left) - triedAt(right))];
+    for (const start of inOrder) {
+      if (sweep.failed.size >= FAILED_TRIES_PER_SWEEP) break;
+      if (sweep.failed.has(start.key)) continue;
+      const outcome = yield* releaseOne(id, start, inTurn, sweep.pass).pipe(
         Effect.mapError((error) =>
           error._tag === "AutomationStorageError" ? error : storageFailed(error),
         ),
         lockOf(id).withPermits(1),
       );
-      if (outcome === "waits") return false;
-      if (outcome === "failing") failing.push(start);
-      // Another went, so what fails is that start, not the engine.
+      if (outcome === "waits") break;
+      if (outcome === "stuck") sweep.stuck = true;
+      if (outcome === "refused" || outcome === "stuck" || outcome === "failed") {
+        sweep.failed.add(start.key);
+      }
+      if (outcome === "failed" && !sweep.stuck) break;
       if (outcome === "started") {
-        for (const failed of failing.splice(0)) {
-          if (heldFailing.has(`${id} ${failed.key}`)) {
-            yield* giveUpHeld(id, failed).pipe(
-              Effect.mapError(storageFailed),
-              lockOf(id).withPermits(1),
-            );
-          }
-        }
+        sweep.started = true;
         if (inTurn) return true;
       }
+    }
+    // One started: what failed for an hour is tried once more before anything is said of it.
+    if (sweep.started || heldFailing.told.has(id)) return false;
+    // Said once until one starts, however many fail.
+    const stuck = inOrder.find(({ key }) => {
+      const failing = heldFailing.get(id, key);
+      return failing !== undefined && !failing.waited && failing.failedFor >= RETRIES_FOR_MS;
+    });
+    if (stuck !== undefined) {
+      heldFailing.told.add(id);
+      yield* noted(
+        id,
+        "missed",
+        "A start it had kept could not be made for an hour. It is made once it can.",
+        {
+          code: "stillFailing",
+          ...itemIn(Option.getOrElse(triggerOf(stuck.trigger), () => ({}))),
+        },
+      ).pipe(Effect.mapError(storageFailed));
     }
     return false;
   });
@@ -1395,7 +1513,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     // starts what it kept first, which came before.
     const read = startWatching(input.id).pipe(Effect.ignore);
     if (!reading) yield* read;
-    yield* releaseHeld(input.id, false);
+    yield* inPass((pass) => releaseHeld(input.id, false, newSweep(pass)));
     if (reading) yield* read;
     return automation;
   });
@@ -2250,35 +2368,28 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     (effect, version) => lockOf(version.id).withPermits(1)(effect),
   );
 
-  /** The automations already told that they could not start for an hour. */
-  const toldStuck = new Set<AutomationId>();
-  /** Since when a start is turned down for what it is, with an engine there to take it. */
-  const refusedSince = new Map<string, number>();
-
   /**
    * Tries again the starts that failed. One turned down for an hour for what it is is given up, and
    * said. Any other failure is the engine's or the database's, and loses none: it is said once, and
    * they start when they can.
    */
-  const retryStarts = Effect.fn("AutomationRuns.retryStarts")(function* (
-    version: Automations.RunnableVersion,
-  ) {
+  const retryStarts = Effect.fn("AutomationRuns.retryStarts")(function* ({
+    id,
+  }: Automations.RunnableVersion) {
     const kept = yield* sql<{
       readonly key: string;
       readonly url: string;
       readonly trigger: string;
-      readonly since: string;
       readonly watched: string | null;
     }>`
-      SELECT start_key AS "key", url, trigger_json AS "trigger", failed_since AS "since", watched
-      FROM automation_retries WHERE automation_id = ${version.id} ORDER BY failed_since, start_key
+      SELECT start_key AS "key", url, trigger_json AS "trigger", watched
+      FROM automation_retries WHERE automation_id = ${id} ORDER BY failed_since, start_key
     `.pipe(Effect.mapError(storageFailed));
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const forget = (key: string) => {
-      refusedSince.delete(`${version.id} ${key}`);
+      retryFailing.forget(id, key);
       return sql`
-        DELETE FROM automation_retries
-        WHERE automation_id = ${version.id} AND start_key = ${key}
+        DELETE FROM automation_retries WHERE automation_id = ${id} AND start_key = ${key}
       `.pipe(Effect.mapError(storageFailed));
     };
     // One line for a read, however many starts fail again: a long outage writes no more.
@@ -2286,65 +2397,66 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     let lastCause: Cause.Cause<unknown> | undefined;
     for (const retry of kept) {
       const trigger = Option.getOrElse(triggerOf(retry.trigger), () => ({ url: retry.url }));
-      // A version published since may no longer start on it, or watch something else.
-      const watches =
-        retry.watched === null || retry.watched === Automations.watchedOf(version.graph.trigger);
-      const mismatch = watches ? yield* noLongerStarts(version, trigger) : {};
-      if (mismatch !== null) {
-        yield* forget(retry.key);
-        yield* noted(
-          version.id,
-          "skipped",
-          `${retry.url} no longer matches the automation since it changed: it starts none.`,
-          { code: "noLongerMatches", ...itemIn(trigger), ...mismatch },
-        );
-        continue;
-      }
       const outcome = yield* Effect.gen(function* () {
         // Dropped by whoever turned it on again since it was listed.
         const [still] = yield* sql`
-          SELECT 1 FROM automation_retries
-          WHERE automation_id = ${version.id} AND start_key = ${retry.key}
-        `;
-        return still === undefined ? "gone" : yield* fireNow(version, trigger, retry.key);
-      }).pipe(
-        lockOf(version.id).withPermits(1),
-        Effect.catchCause((cause) =>
-          Effect.sync(() => {
-            failedAgain++;
-            lastCause = cause;
-            return "failed" as const;
-          }),
-        ),
-      );
-      // No room left for it: it waits here.
-      if (outcome === "heldFull" || outcome === "queueFull") break;
-      const started = outcome !== "failed";
-      if (started) toldStuck.delete(version.id);
-      else if (isRefused(lastCause)) {
-        const since = refusedSince.get(`${version.id} ${retry.key}`) ?? now;
-        refusedSince.set(`${version.id} ${retry.key}`, since);
-        if (now - since < RETRIES_FOR_MS) continue;
-      } else {
-        refusedSince.delete(`${version.id} ${retry.key}`);
-        const failingFor = now - DateTime.toEpochMillis(DateTime.makeUnsafe(retry.since));
-        if (failingFor < RETRIES_FOR_MS || toldStuck.has(version.id)) continue;
-        toldStuck.add(version.id);
-        yield* noted(
-          version.id,
-          "missed",
-          `It could not start on ${retry.url} for an hour: the automation cannot run for now. It starts once it can.`,
-          { code: "stillFailing", ...itemIn(trigger) },
+          SELECT 1 FROM automation_retries WHERE automation_id = ${id} AND start_key = ${retry.key}
+        `.pipe(Effect.mapError(storageFailed));
+        // Read under the lock: a new version may have been published since the read began.
+        const version = yield* automations.newest(id);
+        if (still === undefined || version === undefined) return "gone" as const;
+        // That version may no longer start on it, or watch something else.
+        const watches =
+          retry.watched === null || retry.watched === Automations.watchedOf(version.graph.trigger);
+        const mismatch = watches ? yield* noLongerStarts(version, trigger) : {};
+        if (mismatch !== null) {
+          yield* forget(retry.key);
+          yield* noted(
+            id,
+            "skipped",
+            `${retry.url} no longer matches the automation since it changed: it starts none.`,
+            { code: "noLongerMatches", ...itemIn(trigger), ...mismatch },
+          ).pipe(Effect.mapError(storageFailed));
+          return "dropped" as const;
+        }
+        return yield* fireNow(version, trigger, retry.key).pipe(
+          Effect.catchCause((cause) =>
+            Effect.sync(() => {
+              failedAgain++;
+              lastCause = cause;
+              return isRefused(cause) ? ("refused" as const) : ("failed" as const);
+            }),
+          ),
         );
+      }).pipe(lockOf(id).withPermits(1));
+      if (outcome === "dropped") continue;
+      // No room left for it: it waits here, and does not fail meanwhile.
+      if (outcome === "heldFull" || outcome === "queueFull") {
+        retryFailing.waits(id);
+        break;
+      }
+      if (outcome !== "refused" && outcome !== "failed") {
+        retryFailing.told.delete(id);
+        yield* forget(retry.key);
         continue;
       }
-      yield* forget(retry.key);
-      if (!started) {
+      const { failedFor } = retryFailing.failed(id, retry.key, outcome, now);
+      if (failedFor < RETRIES_FOR_MS) continue;
+      if (outcome === "refused") {
+        yield* forget(retry.key);
         yield* noted(
-          version.id,
+          id,
           "missed",
           `It could not start on ${retry.url} for an hour, so it gave up on it.`,
           { code: "gaveUp", ...itemIn(trigger) },
+        );
+      } else if (!retryFailing.told.has(id)) {
+        retryFailing.told.add(id);
+        yield* noted(
+          id,
+          "missed",
+          `It could not start on ${retry.url} for an hour: the automation cannot run for now. It starts once it can.`,
+          { code: "stillFailing", ...itemIn(trigger) },
         );
       }
     }
@@ -2623,7 +2735,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         });
         continue;
       }
-      if (field !== "assignee") yield* inbox.targetFound(version.id);
+      yield* inbox.targetFound(version.id);
       const marks = isFull
         ? marked
         : yield* placed(version, watch, reads, updatedAt, readAt, (starts) =>
@@ -2772,6 +2884,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           (waitsForRoom.has(version.id) &&
             (yield* turnedDown(version.id, version.graph))?.kind === "queueFull")) &&
         (yield* inbox.watch(version.id)) !== undefined;
+      if (isFull) retryFailing.waits(version.id);
       // It still has to see an issue that stops matching: its return is then a new change.
       if (isFull && trigger.type !== "issueChanged") continue;
       if (!isFull) waitsForRoom.delete(version.id);
@@ -2976,15 +3089,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         WHERE r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
       ), automation_id
     `;
-    for (let turn = holding; turn.length > 0;) {
-      turn = yield* Effect.filter(turn, ({ id }) =>
-        releaseHeld(id, true).pipe(
-          Effect.catchCause((cause) =>
-            Effect.as(Effect.logWarning("Kept starts did not start", { id, cause }), false),
-          ),
-        ),
-      );
+    if (holding.length > 0) {
+      yield* sql`
+        DELETE FROM automation_released_starts
+        WHERE made_at < ${DateTime.formatIso(DateTime.subtract(now, { days: 1 }))}
+      `;
     }
+    yield* inPass((pass) =>
+      Effect.gen(function* () {
+        let turn = holding.map(({ id }) => ({ id, sweep: newSweep(pass) }));
+        while (turn.length > 0) {
+          turn = yield* Effect.filter(turn, ({ id, sweep }) =>
+            releaseHeld(id, true, sweep).pipe(
+              Effect.catchCause((cause) =>
+                Effect.as(Effect.logWarning("Kept starts did not start", { id, cause }), false),
+              ),
+            ),
+          );
+        }
+      }),
+    );
     for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
         Effect.catchCause((cause) =>
@@ -3335,6 +3459,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .pipe(Effect.mapError((error) => new AutomationRunError({ problem: error.message })));
     }
     yield* automations.delete(input);
+    heldFailing.forgetAll(input.id);
+    retryFailing.forgetAll(input.id);
     return { stoppedRuns: running.length };
   });
   const remove = Effect.fn("AutomationRuns.delete")(function* (input: AutomationDeleteInput) {
@@ -3664,7 +3790,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const start = yield* publishedStart(automation);
       const before = Option.map(start, watchedBy);
       const lost = yield* givenUp(automation);
-      const published = yield* automations.publish(input);
+      // A version that watches what the last one did reads on from the same place; one that
+      // watches another project reads it anew, and so does one after a version nobody can read.
+      // Stored with it, or a server stopped in between would read on from the place of the last.
+      let startsOver = false;
+      const published = yield* automations.publish(
+        input,
+        Effect.fnUntraced(function* ({ trigger }) {
+          if (Option.isNone(before) || before.value !== watchedBy(trigger)) {
+            yield* inbox.forgetWatch(input.id);
+          } else if (
+            Automations.awaitedOf(Option.getOrNull(start)) !== Automations.awaitedOf(trigger)
+          ) {
+            // The issues that already match are others. A start to be tried again is kept: it is
+            // checked against this version when its turn comes.
+            yield* inbox.forgetPlace(input.id);
+          } else return;
+          yield* inbox.forgetIssues(input.id);
+          startsOver = true;
+        }),
+      );
       for (const { trigger } of lost?.starts ?? []) {
         yield* noted(
           input.id,
@@ -3684,22 +3829,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           { code: "notReadMeanwhile" },
         ).pipe(Effect.mapError(storageFailed));
       }
-      // A version that watches what the last one did reads on from the same place; one that
-      // watches another project reads it anew, and so does one after a version nobody can read.
-      if (Option.isNone(before) || before.value !== watchedBy(published.published?.trigger)) {
-        yield* inbox.forgetWatch(input.id);
-        yield* inbox.forgetIssues(input.id);
-        yield* startWatching(input.id).pipe(Effect.ignore);
-      } else if (
-        Automations.awaitedOf(Option.getOrNull(start)) !==
-        Automations.awaitedOf(published.published?.trigger ?? null)
-      ) {
-        // The issues that already match are others. A start to be tried again is kept: it is
-        // checked against this version when its turn comes.
-        yield* inbox.forgetPlace(input.id);
-        yield* inbox.forgetIssues(input.id);
-        yield* startWatching(input.id).pipe(Effect.ignore);
-      }
+      if (startsOver) yield* startWatching(input.id).pipe(Effect.ignore);
       return published;
     }),
 
