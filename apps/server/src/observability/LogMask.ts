@@ -25,7 +25,7 @@ export class LogMask extends Context.Service<
     /** After a secret is stored: nothing logs it before the next read. */
     readonly refresh: Effect.Effect<void>;
     /** What SQLite said of a failure. It can quote anything: withheld while a secret is unread. */
-    readonly databaseSaid: (said: string) => void;
+    readonly databaseSaid: (said: string, code?: number) => void;
     /** Adds the secrets of a database just opened, before anything else is asked of it. */
     readonly readDatabase: (sql: SqlClient.SqlClient) => Effect.Effect<void>;
     /** Says that a database which does not open could not be asked for its secrets. */
@@ -39,6 +39,18 @@ export class LogMask extends Context.Service<
 const READ_WITHIN = "1 second";
 /** Sentences of SQLite kept to be withheld: a failure met again and again says the same. */
 const SENTENCES_KEPT = 100;
+
+/** What tells a person where to look, and quotes nothing. https://sqlite.org/rescode.html */
+const CODE_NAMES = new Map([
+  [5, "SQLITE_BUSY"],
+  [6, "SQLITE_LOCKED"],
+  [8, "SQLITE_READONLY"],
+  [10, "SQLITE_IOERR"],
+  [11, "SQLITE_CORRUPT"],
+  [13, "SQLITE_FULL"],
+  [14, "SQLITE_CANTOPEN"],
+  [26, "SQLITE_NOTADB"],
+]);
 
 const make = Effect.fn("LogMask.make")(function* (
   stored: Effect.Effect<{ readonly secrets: ReadonlyArray<string>; readonly isWhole: boolean }>,
@@ -56,6 +68,7 @@ const make = Effect.fn("LogMask.make")(function* (
   /** The longest first: one can hold another. */
   let said: ReadonlyArray<string> = [];
   let saidInPieces: ReturnType<typeof maskOfSecrets> | undefined;
+  let lastCode: number | undefined;
   const known = () => {
     atStart = maskOfSecrets([...inFolder, ...inDatabase]);
     saidInPieces = undefined;
@@ -76,11 +89,14 @@ const make = Effect.fn("LogMask.make")(function* (
     isFolderRead = read.isWhole;
     known();
   });
-  const databaseUnread = (reason: string) =>
-    Effect.logWarning(
+  const databaseUnread = (reason: string) => {
+    const sqlite =
+      lastCode === undefined ? undefined : (CODE_NAMES.get(lastCode & 0xff) ?? lastCode);
+    return Effect.logWarning(
       "The addresses that start runs could not be read yet to mask them. Until they are, what the database says of a failure is withheld.",
-      { reason },
+      { reason, ...(sqlite === undefined ? {} : { sqlite }) },
     );
+  };
   yield* readFolder;
   let read: Effect.Effect<void> = readFolder;
   return LogMask.of({
@@ -101,7 +117,8 @@ const make = Effect.fn("LogMask.make")(function* (
       yield* next;
     }),
     refresh: Effect.suspend(() => read),
-    databaseSaid: (sentence) => {
+    databaseSaid: (sentence, code) => {
+      lastCode = code;
       if (isWhole || sentence === "" || said.length >= SENTENCES_KEPT) return;
       if (said.includes(sentence)) return;
       said = [...said, sentence].toSorted((a, b) => b.length - a.length);
@@ -113,6 +130,7 @@ const make = Effect.fn("LogMask.make")(function* (
     readDatabase: Effect.fn("LogMask.readDatabase")((sql) => {
       isDatabaseAsked = true;
       isDatabaseRead = false;
+      lastCode = undefined;
       return databaseSecrets(sql).pipe(
         Effect.timeout(READ_WITHIN),
         Effect.matchEffect({
