@@ -478,6 +478,41 @@
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
+  "a454b3d98932b588": "Le service",
+  "b6a0137747022a0b": [["service"], " a refusé cette étape, et rien n'a été écrit."],
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " a refusé cette étape, et rien n'a été écrit. Reprendre refait la même demande."
+  ],
+  "fa179709162326ca": [["service"], " répond : « ", ["reason"], " »"],
+  "911942606f91a955": "le service",
+  "c1d271399b06019d": [["service"], " n'a pas dit si cette étape a abouti."],
+  "7595b3c16551e06c": [
+    ["service"],
+    " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",
+    ["at"],
+    " : si c'est déjà fait, continuez sans le refaire. Sinon, refaites l'étape."
+  ],
+  "4a8907466d136f3a": "C'est déjà fait, continuer",
+  "28f271e0c436984b": "Refaire l'étape",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",
+    ["at"],
+    " avant de reprendre : si c'est déjà fait, reprendre le fera une seconde fois."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " n'a pas dit si c'était fait. À la reprise, la même modification est refaite, ce qui ne change rien si elle y est déjà."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
+  ],
+  "051d6f91ce18723f": "Cette étape est peut-être déjà faite, l'exécution n'a donc pas été reprise. Lisez ce qui en est dit, puis choisissez.",
+  "5981ef597085937e": "Ce qui a arrêté cette exécution n'a pas encore pu être lu. Lisez-le avant de reprendre.",
+  "4eb868e7a22f2530": "L'exécution avait déjà continué, elle n'a donc pas été reprise d'ici. Voici où elle en est.",
+  "425b7fcd586082d5": "L'exécution avait déjà continué, elle n'a donc pas été arrêtée. Voici où elle en est.",
   "714fc58594f960e9": [["seconds"], " s"],
   "449bdf8b5897d197": [
     [
@@ -9825,6 +9860,7 @@
   "72a60e13f5c8ce59": "Voir les plus anciennes",
   "5d6dcaba35aea90b": "Chaque fois qu'elle s'est lancée",
   "ad12bb645ac898c8": "Rien à écrire : le texte était vide",
+  "0b3aa9010662430d": ["Commentaire sur ", ["item"], " marqué comme déjà posté"],
   "8d5bf9548766c607": [["name"], " a fini"],
   "b5152cef75404bae": "Une étape n'a pas pu finir",
   "217e3cf1f7980d49": [["name"], " attend votre réponse sur ", ["item"]],
@@ -9837,7 +9873,6 @@
   "f188695fee2dba31": "Ouvrir le fil",
   "fb087026edfdd841": "Ouvrir la boîte de réception",
   "7b0aa21dde485b57": "Ouvrir",
-  "a454b3d98932b588": "Le service",
   "7b51f31cae89afa3": [
     "Arrêter cette exécution ici ? ",
     ["lost"],
@@ -9867,7 +9902,6 @@
   "5462c0f5d9ebe8ac": "prête à reprendre",
   "a109a66fc8f40ba0": "Cette exécution s'est arrêtée avant la fin.",
   "1ebf9c09bfdb2e61": ["Elle réessaie toute seule ", ["when"], "."],
-  "4eb868e7a22f2530": "L'exécution avait déjà continué, elle n'a donc pas été reprise d'ici. Voici où elle en est.",
   "92c6a06c0a215c51": "L'exécution était déjà terminée : il n'y avait plus rien à arrêter.",
   "423d85d939871060": ["Repris à « ", ["step"], " »."],
   "1e7c0d96a2553ac1": ["Repris à « ", ["step"], " ». Les étapes d'avant n'ont pas été refaites."],
@@ -9900,6 +9934,7 @@
   "a3beb22cb87cecca": "L'exécution a été arrêtée pendant cette étape",
   "f0109e2aa7ef87f9": ["Commencée ", ["when"]],
   "3201bbb50ecc01f8": ["A lancé l'exécution ", ["when"]],
+  "ba78347364095189": ["Marquée comme déjà faite ", ["when"]],
   "f3f829fca9b78db4": ["Faite ", ["when"]],
   "d01855eb7e6dd326": "Ce que l'exécution a fait ici",
   "f636cd45757698e4": [["service"], " est reconnecté"],
@@ -9939,20 +9974,6 @@
         "other": ["Les ", ["count"], " étapes d'avant ont marché."]
       }
     ]
-  ],
-  "2c905cba567b41a7": [
-    ["service"],
-    " n'a pas dit si c'était fait. À la reprise, la même priorité est mise de nouveau, ce qui ne change rien si elle y est déjà."
-  ],
-  "b6f5fd4de01f1dcf": [
-    ["service"],
-    " n'a pas dit si cette étape a abouti. À la reprise, Yunoo vérifie d'abord, pour ne pas la faire deux fois."
-  ],
-  "68227ce64c9bb67a": [
-    ["service"],
-    " n'a pas dit si c'était fait, et Yunoo ne peut pas le vérifier. Regardez dans ",
-    ["service"],
-    " avant de reprendre : si c'est déjà fait, reprendre le fera une seconde fois."
   ],
   "cdc79f89cc7f2c36": "Détails techniques",
   "cb923db587a27ee4": "Ce qui l'a lancée",
@@ -10191,7 +10212,6 @@
   "37fb316d49c6654e": "Gardez un appel comme exemple, dans les réglages de ce qui la lance : ce qu’il apporte s’affichera ici.",
   "b64a8d1aec2d1534": "Exemples tirés de la dernière fois.",
   "cfd7e6c7936126ba": "Insérer une info",
-  "911942606f91a955": "le service",
   "c4ffc10db2241eb9": [["service"], " à reconnecter"],
   "f5b664189cf5860b": ["l'outil pour ", ["service"], " n'est pas installé"],
   "74f065be0e5153c2": [["service"], " ne répond pas"],
@@ -10205,6 +10225,7 @@
   "73656ccc30e12da8": ["« ", ["text"], " » n'est pas un nombre"],
   "027c6bb9809e0a84": "fusion non approuvée",
   "be21580d435dfaba": "nouveaux commits depuis l'accord",
+  "af5d13ca738809c4": [["service"], " a refusé l'étape"],
   "202b350fb6d6f55c": ["à vérifier dans ", ["service"], " avant de reprendre"],
   "7ff6a654dbb50430": "demande une version plus récente de Yunoo",
   "b162f6aadb93cc58": "une étape n'a pas pu finir",
@@ -10255,6 +10276,16 @@
       {
         "one": "workflow exécuté",
         "other": [["count"], " workflows exécutés"]
+      }
+    ]
+  ],
+  "3f229c21404df68f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "commentaire marqué comme déjà posté",
+        "other": [["count"], " commentaires marqués comme déjà postés"]
       }
     ]
   ],

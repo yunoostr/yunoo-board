@@ -4673,6 +4673,41 @@
   "3f4c4394275ba960": ["Waiting for ", ["step"]],
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
+  "a454b3d98932b588": "The service",
+  "b6a0137747022a0b": [["service"], " refused this step, and nothing was written."],
+  "ba2dc3c6bcd49164": [
+    ["service"],
+    " refused this step, and nothing was written. Resuming asks for the same thing again."
+  ],
+  "fa179709162326ca": [["service"], " says: “", ["reason"], "”"],
+  "911942606f91a955": "the service",
+  "c1d271399b06019d": [["service"], " did not say whether this went through."],
+  "7595b3c16551e06c": [
+    ["service"],
+    " did not say whether this was done, and Yunoo cannot check it. Look in ",
+    ["at"],
+    ": if it is already done, go on without doing it again. If not, do the step again."
+  ],
+  "4a8907466d136f3a": "It is already done, go on",
+  "28f271e0c436984b": "Do the step again",
+  "5f49c70e2cd5a388": [
+    ["service"],
+    " did not say whether this went through, and Yunoo cannot check it. Look in ",
+    ["at"],
+    " before you resume: if it is already there, resuming does it a second time."
+  ],
+  "4cadfac375dc4b60": [
+    ["service"],
+    " did not say whether this went through. When the run resumes, the same change is made again, which does nothing if it is already there."
+  ],
+  "b6f5fd4de01f1dcf": [
+    ["service"],
+    " did not say whether this went through. When the run resumes, Yunoo checks first, so it is not done twice."
+  ],
+  "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
+  "5981ef597085937e": "What stopped this run could not be read yet. Read it before you resume.",
+  "4eb868e7a22f2530": "The run had already moved on, so it was not resumed from here. This is where it is now.",
+  "425b7fcd586082d5": "The run had already moved on, so it was not stopped. This is where it is now.",
   "714fc58594f960e9": [["seconds"], "s"],
   "449bdf8b5897d197": [
     [

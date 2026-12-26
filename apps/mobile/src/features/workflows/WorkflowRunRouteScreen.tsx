@@ -1,11 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  squashAtomCommandFailure,
+  type AtomCommandResult,
+} from "@yunoo/client-runtime/state/runtime";
+import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
   readWorkflowQuestion,
   workflowAnswer,
+  workflowNotDoneText,
   workflowPausedBeat,
+  workflowPauseNote,
+  workflowPauseUnreadText,
+  workflowResumeInput,
   workflowResultLines,
+  workflowRunShown,
+  workflowRunToAct,
   workflowRunState,
   type WorkflowBeat,
   type WorkflowQuestionChoice,
@@ -211,9 +221,28 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     acting.current = false;
     setBusy(false);
   };
-  const target = { environmentId, input: { runId: run.runId } };
-  const resumeRun = () =>
-    act(async () => reportFailure(gt`Could not resume the run`, await resume(target)));
+  const { run: current, isPauseKnown } = workflowRunToAct(run, detail.data?.run ?? null);
+  const reported = (
+    asked: "resume" | "stop",
+    title: string,
+    result: AtomCommandResult<unknown, unknown>,
+  ) => {
+    const told =
+      result._tag === "Failure"
+        ? workflowNotDoneText(asked, squashAtomCommandFailure(result), m)
+        : null;
+    if (told === null) return reportFailure(title, result);
+    detail.refresh();
+    Dialog.alert(title, told);
+  };
+  const resumeRun = (isStepDone: boolean) =>
+    act(async () =>
+      reported(
+        "resume",
+        gt`Could not resume the run`,
+        await resume({ environmentId, input: workflowResumeInput(current, note, isStepDone) }),
+      ),
+    );
   const cancelRun = () =>
     act(
       () =>
@@ -227,10 +256,12 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
                 text: gt`Cancel run`,
                 style: "destructive",
                 onPress: () => {
-                  void cancel(target).then((result) => {
-                    reportFailure(gt`Could not cancel the run`, result);
-                    done();
-                  });
+                  void cancel({ environmentId, input: workflowRunShown(current) }).then(
+                    (result) => {
+                      reported("stop", gt`Could not cancel the run`, result);
+                      done();
+                    },
+                  );
                 },
               },
             ],
@@ -276,12 +307,27 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     );
   };
   const pausedAt = feed === null ? null : workflowPausedBeat(feed, run.status);
+  // Until the steps of this pause say whether the write may have gone through, there is nothing to
+  // decide on: those of an earlier moment say nothing of it.
+  const note = isPauseKnown ? workflowPauseNote(pausedAt?.failure, m) : null;
+  const isReading = detail.isPending;
+  const choices = note?.choices ?? null;
+  const cannotResume = busy || !canOperate || run.retired || !isPauseKnown;
   const pause = (
     <Card tone="failed">
       <Text className="font-yunoo-medium text-sm text-danger-foreground">
         {gt({ context: "workflow run status" })`Paused`}
       </Text>
-      <Text className="text-sm text-foreground">{run.detail ?? gt`A step failed.`}</Text>
+      {!isPauseKnown && isReading ? null : (
+        <Text className="text-sm text-foreground">
+          {!isPauseKnown
+            ? workflowPauseUnreadText(m)
+            : (note?.text ?? run.detail ?? gt`A step failed.`)}
+        </Text>
+      )}
+      {note === null || note.said === null ? null : (
+        <Text className="text-sm text-foreground">{note.said}</Text>
+      )}
       <Text className="text-xs text-foreground-muted">
         {run.retired
           ? gt`It cannot go on until its workflow version is registered again.`
@@ -289,12 +335,23 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             ? gt`It waits for you to resume it.`
             : gt`It tries again by itself, or resume it now.`}
       </Text>
+      {choices === null ? null : (
+        <Button
+          label={choices.done}
+          tone="secondary"
+          disabled={cannotResume}
+          onPress={() => void resumeRun(true)}
+        />
+      )}
+      {isPauseKnown || isReading ? null : (
+        <Button label={gt`Try again`} tone="secondary" onPress={detail.refresh} />
+      )}
       <Button
-        label={gt`Resume now`}
-        tone="primary"
-        disabled={busy || !canOperate || run.retired}
-        loading={busy}
-        onPress={() => void resumeRun()}
+        label={choices?.again ?? gt`Resume now`}
+        tone={choices === null ? "primary" : "secondary"}
+        disabled={cannotResume}
+        loading={busy && choices === null}
+        onPress={() => void resumeRun(false)}
       />
     </Card>
   );

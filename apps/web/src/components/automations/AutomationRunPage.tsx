@@ -9,8 +9,9 @@ import {
   type EnvironmentId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
+import { workflowMovedOnText } from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
@@ -65,6 +66,7 @@ function RunCanvas(
   },
 ) {
   const gt = useGT();
+  const m = useMessages();
   const { detail, environmentId, showHistory, source } = props;
   const { graph } = source;
   const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
@@ -213,7 +215,7 @@ function RunCanvas(
               {movedOn.asked === "failed"
                 ? gt`The run could not be stopped. Try again.`
                 : movedOn.asked === "resume"
-                  ? gt`The run had already moved on, so it was not resumed from here. This is where it is now.`
+                  ? workflowMovedOnText("resume", m)
                   : gt`The run had already ended: there was nothing left to stop.`}
             </Note>
           )

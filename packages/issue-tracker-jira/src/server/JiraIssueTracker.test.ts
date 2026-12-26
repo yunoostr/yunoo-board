@@ -370,6 +370,57 @@ describe("JiraIssueTracker", () => {
     }),
   );
 
+  const said = { errorMessages: ["Jira says no."] };
+  it.effect.each([
+    { write: "comment", status: 400, refusal: "Jira says no." },
+    { write: "comment", status: 413, refusal: "Jira says no." },
+    // Not one of the answers Jira documents for a comment.
+    { write: "comment", status: 403 },
+    { write: "comment", status: 500 },
+    { write: "comment", status: 429 },
+    { write: "comment", status: 400, unreadable: true },
+    { write: "setState", status: 400, refusal: "Jira says no." },
+    { write: "setState", status: 409 },
+    { write: "update", status: 403, refusal: "Jira says no." },
+    { write: "update", status: 409 },
+  ] as const)("says $write was refused only as Jira documents it: $status", (given) =>
+    Effect.gen(function* () {
+      const answer = () =>
+        "unreadable" in given
+          ? new Response("<html>", { status: given.status })
+          : Response.json(said, { status: given.status });
+      const { tracker } = fakeJira({
+        "GET /rest/api/3/issue/ENG-7": () =>
+          issue("ENG-7", {}, { transitions: [{ id: "31", name: "Finish", to: DONE }] }),
+        "POST /rest/api/3/issue/ENG-7/transitions": answer,
+        "POST /rest/api/3/issue/ENG-7/comment": answer,
+        "PUT /rest/api/3/issue/ENG-7": answer,
+      });
+      const api = yield* tracker;
+      const on = { ...target, key: "ENG-7" };
+      const error = yield* Effect.flip(
+        given.write === "comment"
+          ? api.comment({ ...on, body: "Hello" })
+          : given.write === "setState"
+            ? api.setState({ ...on, state: "Done" })
+            : api.update({ ...on, title: "Hello" }),
+      );
+      expect(error.refusal).toBe("refusal" in given ? given.refusal : undefined);
+    }),
+  );
+
+  it.effect("a read Jira turns down says nothing of the write after it", () =>
+    Effect.gen(function* () {
+      const { tracker } = fakeJira({
+        "GET /rest/api/3/issue/ENG-7": () => Response.json(said, { status: 400 }),
+      });
+      const error = yield* (yield* tracker)
+        .comment({ ...target, key: "ENG-7", body: "Hello" })
+        .pipe(Effect.flip);
+      expect(error.refusal).toBeUndefined();
+    }),
+  );
+
   it.effect("files an issue as a Task with names turned into what Jira addresses", () =>
     Effect.gen(function* () {
       const { tracker, requests } = fakeJira({

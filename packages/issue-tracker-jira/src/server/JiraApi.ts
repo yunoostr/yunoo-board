@@ -124,7 +124,11 @@ export const fail = (
   operation: string,
   reason: IssueTrackerError["reason"],
   detail: string,
-  extra: { readonly retryAt?: number | undefined; readonly cause?: unknown } = {},
+  extra: {
+    readonly retryAt?: number | undefined;
+    readonly refusal?: string | undefined;
+    readonly cause?: unknown;
+  } = {},
 ) =>
   new IssueTrackerError({
     tracker: KIND,
@@ -132,6 +136,7 @@ export const fail = (
     reason,
     detail,
     ...(extra.retryAt === undefined ? {} : { retryAt: extra.retryAt }),
+    ...(extra.refusal === undefined ? {} : { refusal: extra.refusal }),
     ...(extra.cause === undefined ? {} : { cause: extra.cause }),
   });
 
@@ -267,6 +272,7 @@ export const make = Effect.gen(function* () {
   const refusal = Effect.fn("JiraApi.refusal")(function* (
     operation: string,
     response: HttpClientResponse.HttpClientResponse,
+    refusedWith: ReadonlyArray<number>,
   ): Effect.fn.Return<never, IssueTrackerError> {
     const now = yield* Clock.currentTimeMillis;
     const body = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
@@ -295,6 +301,8 @@ export const make = Effect.gen(function* () {
         (response.status === 403
           ? "This Jira account is not allowed to do that."
           : `Jira returned HTTP ${response.status}.`),
+      // Without Jira's own words, the answer may come from something in front of it.
+      { refusal: refusedWith.includes(response.status) ? said : undefined },
     );
   });
 
@@ -306,6 +314,11 @@ export const make = Effect.gen(function* () {
       readonly path: string;
       readonly query?: Query;
       readonly body?: unknown;
+      /**
+       * The statuses Jira documents for this write when it makes nothing of it.
+       * https://developer.atlassian.com/cloud/jira/platform/rest/v3
+       */
+      readonly refusedWith?: ReadonlyArray<number>;
       readonly credential?: IssueTrackerCredential | undefined;
     },
   ): Effect.fn.Return<S["Type"], IssueTrackerError, S["DecodingServices"]> {
@@ -331,7 +344,7 @@ export const make = Effect.gen(function* () {
         )
         .pipe(Effect.mapError(unreachable));
       if (response.status < 200 || response.status >= 300) {
-        return yield* refusal(operation, response);
+        return yield* refusal(operation, response, request.refusedWith ?? []);
       }
       // A write answers 204 with no body; `Schema.Void` reads nothing.
       if (response.status === 204) return undefined as S["Type"];
@@ -477,6 +490,7 @@ export const make = Effect.gen(function* () {
       method: "POST",
       path: "/rest/api/3/issue",
       body: { fields },
+      refusedWith: [400, 403, 422],
     });
 
   const updateIssue: JiraApi["Service"]["updateIssue"] = (key, fields) =>
@@ -484,6 +498,7 @@ export const make = Effect.gen(function* () {
       method: "PUT",
       path: `/rest/api/3/issue/${encodeURIComponent(key)}`,
       body: { fields },
+      refusedWith: [400, 403, 422],
     });
 
   const transition: JiraApi["Service"]["transition"] = (key, id) =>
@@ -491,6 +506,7 @@ export const make = Effect.gen(function* () {
       method: "POST",
       path: `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`,
       body: { transition: { id } },
+      refusedWith: [400, 413, 422],
     });
 
   const addComment: JiraApi["Service"]["addComment"] = Effect.fn("JiraApi.addComment")(
@@ -516,6 +532,7 @@ export const make = Effect.gen(function* () {
       yield* send("addComment", Schema.Unknown, {
         method: "POST",
         path: `/rest/api/3/issue/${encodeURIComponent(key)}/comment`,
+        refusedWith: [400, 413],
         body: serviceDesk
           ? {
               body,
