@@ -32,6 +32,7 @@ import {
   type RunEnd,
   skip,
   step,
+  stepLookingAgain,
   title,
   wait,
   workflow,
@@ -83,6 +84,7 @@ import { DATA_NOTE, RESULT_NOTE, escaped } from "./botBriefText.ts";
 import {
   explained,
   isFixable,
+  MISSING_AT_FIRST,
   type StepError,
   stepFailure,
   unsureWrite,
@@ -959,9 +961,9 @@ const triggerBody = (
       ? trigger.project
       : "";
   const address = { project, url: textOf(fired["url"]) };
-  return step(
+  return stepLookingAgain(
     TRIGGER_BODY,
-    { returns: Schema.String },
+    { returns: Schema.String, ...MISSING_AT_FIRST },
     Effect.gen(function* () {
       const forge = yield* WorkflowForge;
       const read =
@@ -1096,9 +1098,9 @@ export const automationDefinition = (input: {
         return Effect.gen(function* () {
           const question = resolve(each.question, results);
           // The merges it lets happen, each at the commit the owner sees: only that one merges.
-          const pins = yield* step(
+          const pins = yield* stepLookingAgain(
             `${each.id}/pins`,
-            { returns: Schema.Array(PinnedMerge) },
+            { returns: Schema.Array(PinnedMerge), ...MISSING_AT_FIRST },
             explain(Effect.suspend(() => pinMerges(graph, each.id, results))),
           );
           yield* step(
@@ -1198,16 +1200,16 @@ export const automationDefinition = (input: {
             return { result };
           }
           // Noted before the step writes, so a step tried again finds what it wrote itself.
-          yield* step(
+          yield* stepLookingAgain(
             `${each.id}/intent`,
-            { returns: Schema.Null },
+            { returns: Schema.Null, ...MISSING_AT_FIRST },
             asCorrected(each, results, runId, (now, key) =>
               Effect.as(noteIntent(now, results, runId, key), null),
             ),
           );
-          const result = yield* step(
+          const result = yield* stepLookingAgain(
             each.id,
-            { returns: Schema.Json },
+            { returns: Schema.Json, ...MISSING_AT_FIRST },
             asCorrected(
               each,
               results,

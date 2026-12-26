@@ -12,8 +12,10 @@ import {
   type AutomationValue,
   EnvironmentId,
   type IssueDetail,
+  IssueOperationError,
   OrchestratorMcpFailure,
   PeerLinkError,
+  PullRequestOperationError,
   ThreadId,
 } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
@@ -4373,6 +4375,307 @@ it.effect("a message in the inbox says which issue started its run, with its add
           name: shown.displayKey,
           url: shown.url,
         });
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** A service that does not find `url` the first times it is asked to read it, or to write on it. */
+const slowToFind = (url: string) => {
+  const tracker = fakeTracker();
+  const missing = { reads: 0, writes: 0 };
+  /** When each read of it was asked, and whether it was found. */
+  const reads: Array<{ readonly at: number; readonly isFound: boolean }> = [];
+  const asked =
+    (kind: "issue" | "pullRequest", what: "reads" | "writes") =>
+    (address: object): Effect.Effect<void, WorkflowForgeError> =>
+      Effect.gen(function* () {
+        if (!("url" in address) || address.url !== url) return;
+        const isFound = missing[what] === 0;
+        if (what === "reads") {
+          reads.push({ at: DateTime.toEpochMillis(yield* DateTime.now), isFound });
+        }
+        if (isFound) return;
+        missing[what] -= 1;
+        const told = { operation: "detail", detail: "no", reason: "not-found" } as const;
+        const cause =
+          kind === "issue" ? new IssueOperationError(told) : new PullRequestOperationError(told);
+        return yield* new WorkflowForgeError({ reason: "Could not find it", cause });
+      });
+  const { issues, pullRequests } = tracker.service;
+  const service = WorkflowForge.of({
+    issues: {
+      ...issues,
+      read: (address, options) =>
+        Effect.andThen(asked("issue", "reads")(address), issues.read(address, options)),
+      comment: (address, body) =>
+        Effect.andThen(asked("issue", "writes")(address), issues.comment(address, body)),
+    },
+    pullRequests: {
+      ...pullRequests,
+      read: (address, options) =>
+        Effect.andThen(asked("pullRequest", "reads")(address), pullRequests.read(address, options)),
+      comments: (address) =>
+        Effect.andThen(asked("pullRequest", "reads")(address), pullRequests.comments(address)),
+    },
+  });
+  const written = () =>
+    [...tracker.issueComments, ...tracker.pullRequestComments].flatMap(([on, all]) =>
+      all.map(({ body }) => ({ on, body })),
+    );
+  /** Ends five seconds after the first read that did not find it: before the second. */
+  const waiting = Effect.sleep("200 millis").pipe(
+    Effect.repeat({ until: () => reads.length > 0 }),
+    Effect.andThen(Effect.sleep("5 seconds")),
+  );
+  return { ...tracker, service, missing, reads, written, waiting };
+};
+
+const LATE_ISSUE = issueOf({ key: "150", createdAt: "2026-12-23T08:59:00Z", title: "Tout neuf" });
+const LATE_PULL_REQUEST = pullRequestOf({ number: 150, createdAt: "2026-12-23T08:59:00Z" });
+const sayOnPullRequest = {
+  id: "say",
+  title: "",
+  type: "pullRequest",
+  action: "comment",
+  project: "project-1",
+  pullRequest: fromTrigger,
+  body: text("Bonjour"),
+} as const;
+const alone = (
+  trigger: AutomationGraph["trigger"],
+  step: AutomationGraph["steps"][number],
+): AutomationGraph => ({ trigger, steps: [step], links: [{ from: "trigger", to: step.id }] });
+const ISSUE_OPENED = { type: "issueOpened", project: "project-1" } as const;
+const PULL_REQUEST_OPENED = { type: "pullRequestOpened", project: "project-1" } as const;
+
+/** A run on `item`, which the service does not find the first `times` it is read. */
+const lateRun = Effect.fnUntraced(function* (
+  graph: AutomationGraph,
+  item: { readonly url: string },
+  times = 1,
+) {
+  const tracker = slowToFind(item.url);
+  tracker.issues.push(LATE_ISSUE);
+  tracker.pullRequests.push(LATE_PULL_REQUEST);
+  tracker.bodies.set(item.url, "Sa description");
+  const { boot, storage } = yield* harness(tracker.service);
+  yield* at("2026-12-23T09:00:00Z");
+  yield* automationWith(graph).pipe(Effect.provide(storage));
+  tracker.missing.reads = times;
+  return { tracker, boot, start: startOn({ url: item.url, title: "Tout neuf" }, "late") };
+});
+
+const failuresTold = Effect.map(
+  inboxWhen(() => true),
+  ({ items }) => items.filter((item) => item.kind === "runFailed"),
+);
+
+it.effect.each([
+  {
+    what: "a comment on an issue",
+    item: LATE_ISSUE,
+    graph: alone(ISSUE_OPENED, commentOn(fromTrigger)),
+    step: "say/intent",
+    written: [{ on: LATE_ISSUE.url, body: "About Tout neuf" }],
+  },
+  {
+    what: "a comment on a pull request",
+    item: LATE_PULL_REQUEST,
+    graph: alone(PULL_REQUEST_OPENED, sayOnPullRequest),
+    step: "say/intent",
+    written: [{ on: LATE_PULL_REQUEST.url, body: "Bonjour" }],
+  },
+  {
+    what: "a change of state",
+    item: LATE_ISSUE,
+    graph: alone(ISSUE_OPENED, act("sort", fromTrigger, { action: "setState", state: "Todo" })),
+    step: "sort",
+    written: [],
+  },
+  {
+    what: "a pull request just opened, read as its run starts",
+    item: LATE_PULL_REQUEST,
+    graph: alone(PULL_REQUEST_OPENED, {
+      ...sayOnPullRequest,
+      body: [{ ref: { step: "trigger", path: ["body"] } }],
+    }),
+    step: "trigger/body",
+    written: [{ on: LATE_PULL_REQUEST.url, body: "Sa description" }],
+  },
+])(
+  "not found for a moment, $what is looked at again and goes on",
+  ({ item, graph, step, written }) =>
+    Effect.gen(function* () {
+      const { tracker, boot, start } = yield* lateRun(graph, item);
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* start;
+          yield* tracker.waiting;
+          const during = yield* workflows.get(runId);
+          assert.deepInclude(during.run, { status: "running", pauses: 0 });
+          assert.deepInclude(during.steps.at(-1), { name: step, status: "running" });
+          assert.notProperty(during.steps.at(-1), "failure");
+          assert.deepStrictEqual(yield* failuresTold, []);
+
+          const ended = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+          assert.deepInclude(ended, { status: "completed", pauses: 0 });
+          const [first, second] = tracker.reads;
+          assert.deepStrictEqual([first?.isFound, second?.isFound], [false, true]);
+          assert.isAtLeast(second!.at - first!.at, 15_000);
+          assert.isBelow(second!.at - first!.at, 25_000);
+          assert.deepStrictEqual(tracker.written(), written);
+          assert.deepStrictEqual(yield* failuresTold, []);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("not found twice, an item is told missing once and looked at no more", () =>
+  Effect.gen(function* () {
+    const { tracker, boot, start } = yield* lateRun(
+      alone(ISSUE_OPENED, commentOn(fromTrigger)),
+      LATE_ISSUE,
+      9,
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* start;
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        assert.lengthOf(tracker.reads, 2);
+        const [told, ...others] = yield* failuresTold;
+        assert.deepStrictEqual(others, []);
+        assert.deepInclude(told, { runId, step: "say" });
+
+        yield* TestClock.adjust("3 hours");
+        yield* workflows.sweep;
+        const { run, steps } = yield* workflows.get(runId);
+        assert.deepInclude(run, { status: "paused", pauses: 1, resumesAt: null });
+        assert.deepInclude(steps.at(-1)?.failure, { code: "missingItem" });
+        assert.lengthOf(tracker.reads, 2);
+        assert.lengthOf(yield* failuresTold, 1);
+
+        // Resumed by a person, it is read once and told again at once.
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (each) => each.status === "paused" && each.pauses === 2);
+        assert.lengthOf(tracker.reads, 3);
+        assert.deepStrictEqual(tracker.written(), []);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a comment the service did not find the issue for is written once", () =>
+  Effect.gen(function* () {
+    const { tracker, boot, start } = yield* lateRun(
+      alone(ISSUE_OPENED, commentOn(fromTrigger)),
+      LATE_ISSUE,
+      0,
+    );
+    tracker.missing.writes = 1;
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* start;
+        const ended = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        assert.deepInclude(ended, { status: "completed", pauses: 0 });
+        assert.strictEqual(tracker.missing.writes, 0);
+        assert.lengthOf(tracker.written(), 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a step that may have written is not run again when its issue is not found", () =>
+  Effect.gen(function* () {
+    const { tracker, boot, start } = yield* lateRun(
+      alone(ISSUE_OPENED, commentOn(fromTrigger)),
+      LATE_ISSUE,
+      0,
+    );
+    tracker.cut.afterNextWrite = true;
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* start;
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        const before = tracker.reads.length;
+        tracker.missing.reads = 9;
+        yield* workflows.resume(runId);
+        yield* workflows.waitFor(runId, (run) => run.status === "paused" && run.pauses === 2);
+        assert.lengthOf(tracker.reads, before + 1);
+        const { steps } = yield* workflows.get(runId);
+        assert.deepInclude(steps.at(-1)?.failure, { code: "missingItem", unsure: true });
+        assert.lengthOf(tracker.written(), 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a restart before the second look loses nothing and writes nothing twice", () =>
+  Effect.gen(function* () {
+    const done = issueOf({ key: "151", createdAt: "2026-12-22T09:00:00Z" });
+    const { tracker, boot, start } = yield* lateRun(
+      {
+        trigger: ISSUE_OPENED,
+        steps: [{ ...commentOn(text(done.url)), id: "before" }, commentOn(fromTrigger)],
+        links: [
+          { from: "trigger", to: "before" },
+          { from: "before", to: "say" },
+        ],
+      },
+      LATE_ISSUE,
+    );
+    tracker.issues.push(done);
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const { runId } = yield* start;
+        yield* tracker.waiting;
+        return runId;
+      }),
+    );
+    assert.lengthOf(tracker.reads, 1);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.sweep;
+        const ended = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        assert.deepInclude(ended, { status: "completed", pauses: 0 });
+        const [first, second] = tracker.reads;
+        assert.isTrue(second?.isFound);
+        assert.isAtLeast(second!.at - first!.at, 15_000);
+        assert.deepStrictEqual(
+          tracker.written().map(({ on }) => on),
+          [done.url, LATE_ISSUE.url],
+        );
+        assert.deepStrictEqual(yield* failuresTold, []);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run cancelled before the second look makes none", () =>
+  Effect.gen(function* () {
+    const { tracker, boot, start } = yield* lateRun(
+      alone(ISSUE_OPENED, commentOn(fromTrigger)),
+      LATE_ISSUE,
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* start;
+        yield* tracker.waiting;
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "running");
+        yield* workflows.cancel(runId);
+        yield* Effect.sleep("1 minute");
+        yield* workflows.sweep;
+        const { run, steps } = yield* workflows.get(runId);
+        assert.strictEqual(run.status, "cancelled");
+        assert.notStrictEqual(steps.at(-1)?.status, "running");
+        assert.lengthOf(tracker.reads, 1);
+        assert.deepStrictEqual(tracker.written(), []);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

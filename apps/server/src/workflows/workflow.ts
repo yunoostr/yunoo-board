@@ -349,6 +349,11 @@ export const step = Object.assign(
   },
 );
 
+/** What the journal keeps of a first run of a step whose code is to run once more. */
+const LookAgain = Schema.Struct({ "yunoo/lookAgain": Schema.Literal(true) });
+const LOOK_AGAIN: typeof LookAgain.Type = { "yunoo/lookAgain": true };
+const isLookAgain = Schema.is(LookAgain);
+
 const stepAs = <A, I, X, E>(
   claimed: Effect.Effect<RunContext["Service"], never, InRun>,
   name: string,
@@ -358,6 +363,8 @@ const stepAs = <A, I, X, E>(
   settle: (tried: Effect.Effect<X, E>, run: RunContext["Service"]) => Effect.Effect<A, E> = (
     tried,
   ) => tried as unknown as Effect.Effect<A, E>,
+  /** Its name in the journal, for a step with two. */
+  action = `step/${name}`,
 ): Effect.Effect<A, StepFailed, InRun> =>
   Effect.flatMap(claimed, (run) => {
     const retry = options.retry ?? DEFAULT_RETRY;
@@ -371,7 +378,7 @@ const stepAs = <A, I, X, E>(
     return journaled(
       run,
       name,
-      `step/${name}`,
+      action,
       options.returns,
       settle(
         // A step and its retry schedule are the workflow author's own work, never sampled.
@@ -390,16 +397,49 @@ const stepAs = <A, I, X, E>(
           Effect.flatMap(
             Effect.catch(encodeResult(value), (error) => unstorable(error, value)),
             (json) =>
-              Effect.andThen(
-                run.store.stepEnded(run.runId, name, "completed", null),
-                // For a person reading the run.
-                Effect.ignore(run.store.stepResult(run.runId, name, json as Schema.Json)),
-              ),
+              isLookAgain(value)
+                ? Effect.void
+                : Effect.andThen(
+                    run.store.stepEnded(run.runId, name, "completed", null),
+                    // For a person reading the run.
+                    Effect.ignore(run.store.stepResult(run.runId, name, json as Schema.Json)),
+                  ),
           ),
         ),
       ),
     );
   });
+
+/**
+ * As `step`, but a first failure that is `when` is not told: the step goes on, and its code runs
+ * once more `after`, restarts or not. What that second run gives is the step's.
+ */
+export const stepLookingAgain = Effect.fn("workflow.stepLookingAgain")(function* <A, I, E>(
+  name: string,
+  options: {
+    readonly returns: Schema.Codec<A, I>;
+    readonly after: Duration.Input;
+    readonly when: (error: E) => boolean;
+  },
+  code: Effect.Effect<A, E, InStep>,
+): Effect.fn.Return<A, never, InRun> {
+  const { returns, after, when } = options;
+  const claimed = Effect.succeed(yield* claim(name));
+  const first = yield* stepAs(
+    claimed,
+    name,
+    { returns: Schema.Union([LookAgain, returns]) },
+    code,
+    (tried) => Effect.catchIf(tried, when, () => Effect.succeed(LOOK_AGAIN)),
+  ).pipe(Effect.orDie);
+  if (!isLookAgain(first)) return first;
+  yield* DurableClock.sleep({
+    name: `again/${name}`,
+    duration: after,
+    inMemoryThreshold: Duration.zero,
+  });
+  return yield* Effect.orDie(stepAs(claimed, name, { returns }, code, undefined, `again/${name}`));
+});
 
 /** A sleep that survives a restart. */
 export const sleep = Effect.fn("workflow.sleep")(function* (

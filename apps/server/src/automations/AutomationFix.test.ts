@@ -363,7 +363,7 @@ it.effect("a step whose issue is gone is done on another one of its project", ()
 it.effect.each([
   { gone: "issue", step: ask("Une question"), code: "missingItem" },
   { gone: "state", step: move("Fini"), code: "missingState" },
-])("a missing $gone is told at once, once, and is not tried again", ({ gone, step, code }) => {
+])("a missing $gone is told once, and is not tried again", ({ gone, step, code }) => {
   const tracker = tracked();
   if (gone === "issue") tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
   return withAutomation(
