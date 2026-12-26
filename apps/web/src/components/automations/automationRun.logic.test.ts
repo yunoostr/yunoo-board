@@ -7,6 +7,7 @@ import {
   doneSteps,
   ranPath,
   ranStep,
+  ranStopped,
   ranTrigger,
   stoppedOn,
   waitsForPerson,
@@ -104,6 +105,25 @@ it("follows a run from one step to the next as it goes", () => {
   expect(ranPath(graph, resting, { from: "ok", branch: "yes" })).toBe("waiting");
   expect(ranPath(graph, resting, { from: "ok", branch: "no" })).toBe("none");
   expect(ranStep(resting, tell).state).toBe("none");
+});
+
+it("waits on the step that a paused workflow holds up, and no other", () => {
+  const ship = { id: "ship", type: "workflow" } as const;
+  const going = ran("waiting", [step("ship/start"), step("ship", "running", { kind: "wait" })]);
+  expect(ranStep(going, ship).state).toBe("running");
+  const held = { ...going, pausedBelow: [{ step: "ship", workflow: "build", runId: "run-2" }] };
+  expect(ranStep(held, ship).state).toBe("waiting");
+  expect(ranStep(held, tell).state).toBe("none");
+});
+
+it.each([
+  { outcome: "cancelled", stopped: true },
+  { outcome: "stopped", stopped: true },
+  { outcome: "completed", stopped: false },
+  { outcome: "skipped", stopped: false },
+])("tells whether a workflow that ended $outcome was stopped", ({ outcome, stopped }) => {
+  expect(ranStopped({ type: "workflow" }, { outcome })).toBe(stopped);
+  expect(ranStopped({ type: "notify" }, { outcome })).toBe(false);
 });
 
 it.each([

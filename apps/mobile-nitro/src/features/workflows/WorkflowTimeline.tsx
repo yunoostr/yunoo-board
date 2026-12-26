@@ -278,9 +278,12 @@ export function WorkflowTimeline(props: {
   readonly renderQuestion: (question: WorkflowQuestion) => ReactNode;
   readonly pausedAt: WorkflowBeat | null;
   readonly pause: ReactNode;
+  /** What holds up a step that waits for a paused workflow, in an automation's run. */
+  readonly pausedText: (step: string) => string | null;
   /** `title` names the sheet: the step, or the quick steps it opens together. */
   readonly onOpenStep: (step: string, title: string) => void;
 }) {
+  const theme = useTheme();
   const { node } = props;
   const { run } = node;
   const m = useMessages();
@@ -388,8 +391,16 @@ export function WorkflowTimeline(props: {
   };
   const under = (beat: WorkflowBeat) => {
     const asked = props.question(beat);
+    const paused = props.pausedText(beat.name);
     return (
       <>
+        {paused === null ? null : (
+          <View layout={QUESTION_LAYOUT}>
+            <Text fontSize={14} color={theme.foreground}>
+              {paused}
+            </Text>
+          </View>
+        )}
         {asked === null ? null : (
           <View layout={QUESTION_LAYOUT}>{props.renderQuestion(asked)}</View>
         )}

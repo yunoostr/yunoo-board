@@ -473,6 +473,13 @@
   "3f4c4394275ba960": ["Aguardando ", ["step"]],
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
+  "62544f1a54b2f0e6": [
+    "O workflow “",
+    ["workflow"],
+    "”, iniciado por esta etapa, está pausado. A automação continuará quando ele for retomado."
+  ],
+  "1705248e5be3de78": ["O workflow “", ["workflow"], "”, iniciado por esta etapa, está pausado."],
+  "da9d9f83878a2f99": "A automação continuará quando eles forem retomados.",
   "51df8f73d691521f": "Para mudar o que esta etapa faz desta vez, abra esta execução pela automação, em um computador.",
   "a454b3d98932b588": "O serviço",
   "b6a0137747022a0b": [["service"], " recusou esta etapa, e nada foi gravado."],
@@ -9929,6 +9936,7 @@
   "fc4bbe87a68a08d1": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
   "c2f1a89bf7ee14a8": "interrompida aqui",
   "bc89262b027859b2": "em andamento…",
+  "1075544af90c5aec": "o workflow dela está pausado",
   "7a21a9d834c0c058": "aguarda sua resposta",
   "51d072c6f7316423": "aguarda antes de continuar",
   "7daf63ded7fae7a8": ["continua ", ["when"]],
@@ -9937,6 +9945,7 @@
   "2a733a608975922c": "recusado",
   "742cca3e444307fc": "a espera acabou",
   "fd291d2517443b12": "nada a escrever",
+  "8ac5c262769f895f": "o workflow dela foi interrompido",
   "f4e30e999cf333af": "Esta execução não passou por esta etapa",
   "ca6e2f9c23654c64": [
     [
@@ -9954,6 +9963,7 @@
   "ba78347364095189": ["Marcada como já feita ", ["when"]],
   "98f9fc309e01a7b5": ["Feita ", ["when"], ", após uma correção"],
   "f3f829fca9b78db4": ["Feita ", ["when"]],
+  "3bea54733b4283d6": "Abrir a execução do workflow",
   "d01855eb7e6dd326": "O que a execução fez aqui",
   "f636cd45757698e4": [["service"], " foi reconectado"],
   "16001dc86b606203": "O que aconteceu",
@@ -9995,6 +10005,12 @@
   ],
   "cdc79f89cc7f2c36": "Detalhes técnicos",
   "cb923db587a27ee4": "O que a iniciou",
+  "2e30135cd716e0bc": "O que ela aguarda",
+  "d1b8c5b15869f551": [
+    "O workflow “",
+    ["workflow"],
+    "” foi interrompido antes do fim. A automação continuou sem o resultado dele."
+  ],
   "677f72d5b862fa12": "A execução seguiu pelo caminho “Sim”.",
   "76a1dd6e91d0a04e": "A execução seguiu pelo caminho “Não”.",
   "86a1c843e5320449": "Corrigir a etapa",
@@ -10018,8 +10034,6 @@
   "c10f2c8f6ac07e1c": "Retomar ou interromper em Workflows",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Escolher outra"],
-  "52b426c7d194dd00": "Um que eu nomeio",
-  "699b36ab35fe13ff": "O endereço",
   "32eb4273c43a5e00": "Escolher…",
   "a736a93ba2b043cd": "Pesquisar ou colar um endereço",
   "0d9882870e8166a3": "Usar este endereço",
@@ -10038,6 +10052,32 @@
   "ae5dfea42992dbd2": "Este valor não pode ser usado aqui.",
   "31d3ac89e32b9541": "Esta issue está fechada. A etapa será feita nela mesmo assim.",
   "22b7d0f6246d260f": "Este pull request está fechado. A etapa será feita nele mesmo assim.",
+  "b8280dcc9dac7ca8": "Título",
+  "7e68a91eb4e7dcf5": "Comentário",
+  "43fd78982dfdb01f": "Descrição",
+  "6522807e51cb29f1": "Estado",
+  "a4627c1533e29c7d": "Prioridade",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Alta",
+  "1385dbf1d12edecf": "Média",
+  "864a3c4e018e6a72": "Baixa",
+  "ba30007427030d21": "Nenhum",
+  "92e0c20d16914811": "Rótulos",
+  "4ca6604763ab9ec4": "Responsável",
+  "3873edb6a2c785bc": "Isto não é mais o que foi aprovado antes nesta execução. Se você retomar, a etapa corrigida será feita sem pedir aprovação de novo.",
+  "144cf375869b40b7": "Não foi possível ler o que a etapa ia escrever.",
+  "d2d7bec5f3ee5f4b": [
+    "Só desta vez. Para as próximas,",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "altere a automação"
+    },
+    "."
+  ],
+  "52b426c7d194dd00": "Um que eu nomeio",
+  "699b36ab35fe13ff": "O endereço",
   "281fb671ae439d19": "Buscar um rótulo",
   "37f93cf8a394f529": "Pesquisar",
   "f6df9fb5e46ca92b": "Nenhum rótulo corresponde.",
@@ -10158,7 +10198,6 @@
   "ee0d365eb4330a5f": "Este teste não passou por esta etapa.",
   "0c18dc820b81c77d": "As etapas seguintes usam as respostas da última execução.",
   "f73c8d7bf7b73232": ["Cria uma issue em ", ["project"]],
-  "43fd78982dfdb01f": "Descrição",
   "d356535efd6915eb": ["Vazio neste item: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Uma informação que ela usa vem de uma etapa que não existe mais: foi deixada de fora.",
   "b20ecb0c50fbe86d": "Testar a etapa",
@@ -10262,13 +10301,9 @@
     " vezes na última hora, o máximo permitido: esta espera abrir espaço."
   ],
   "c08e8bd8e6c0e58a": ["Término previsto ", ["when"], "."],
-  "b8280dcc9dac7ca8": "Título",
-  "7e68a91eb4e7dcf5": "Comentário",
   "a3d330ab723946ff": "Identificador",
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
-  "92e0c20d16914811": "Rótulos",
-  "6522807e51cb29f1": "Estado",
   "d37430d49c7b81e2": "Responsáveis",
   "543181390566de04": "O que ele retornou",
   "43b09b5c335f7564": "Uma resposta",
@@ -10590,7 +10625,6 @@
   "e9b326c742c0f184": "Nenhuma",
   "5a2c9a176168d33a": ["a issue que “", ["name"], "” fornece"],
   "22cf98025d032530": ["o pull request que “", ["name"], "” fornece"],
-  "ba30007427030d21": "Nenhum",
   "23e1af7069cb6b6d": "um teste não o inicia, e ele pode escrever",
   "026f914651f28fc0": "trabalha de verdade e pode escrever com suas ferramentas",
   "224f4fa34b28cef0": ["Sem resposta em ", ["duration"], ", vale como um sim"],
@@ -10608,7 +10642,6 @@
   "d4091bf2a6e40a64": "Estudar a issue",
   "cbf00138d3e04f91": "Leia esta issue: ",
   "0892da6139575a62": "Veja o código envolvido. Se faltar algo para tratá-la, escreva as perguntas a fazer. Senão, dê uma prioridade de 1, a mais urgente, a 4.",
-  "a4627c1533e29c7d": "Prioridade",
   "66a4d2f829b33026": "Falta alguma coisa?",
   "9fb618e70f25fecd": "Fazer as perguntas",
   "a1b638d8b5617e62": "Issue triada: ",
@@ -13968,6 +14001,7 @@
   "72ebe8d19a29eb03": "Como está, a automação para aí: uma etapa não pode ser feita.",
   "b49fd118a0456f5d": "Ver a execução",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
+  "5a82e9a79fe278f7": "Esta mensagem está arquivada.",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
   "4ee96ab2ed21fbcf": ["Você escolheu “", ["choice"], "”. A automação continuou."],
@@ -13980,6 +14014,18 @@
     "” por conta própria."
   ],
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
+  "5590d52563aeea73": [
+    "O workflow “",
+    ["workflow"],
+    "” está pausado. A automação continuará quando ele for retomado."
+  ],
+  "7482d3e468ef8766": [
+    "O workflow “",
+    ["workflow"],
+    "”, iniciado pela etapa “",
+    ["step"],
+    "”, está pausado. A automação continuará quando ele for retomado."
+  ],
   "00ec8baf60515e88": [
     "Está ativa, mas a última execução parou: não foi possível ler a descrição de ",
     ["item"],
@@ -14460,19 +14506,6 @@
   "1a1bbef01a4c2aaf": "Destino",
   "b67b79b4d373b29f": [["name"], " indisponível"],
   "2ae162803828606a": "Status",
-  "4ca6604763ab9ec4": "Responsável",
-  "3873edb6a2c785bc": "Isto não é mais o que foi aprovado antes nesta execução. Se você retomar, a etapa corrigida será feita sem pedir aprovação de novo.",
-  "144cf375869b40b7": "Não foi possível ler o que a etapa ia escrever.",
-  "d2d7bec5f3ee5f4b": [
-    "Só desta vez. Para as próximas,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "altere a automação"
-    },
-    "."
-  ],
   "d0745bde808667b0": "Outros bots, adicionados ao projeto",
   "f63db6072fadd9e4": "Eu",
   "71d374e384c306e2": "bug, ui",
@@ -24130,10 +24163,6 @@
   "a37dcc3021f46413": "Em andamento",
   "ff2b9f57c7ada0ae": "Em revisão",
   "50c8d16fe223e3a2": "Sem prioridade",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Alta",
-  "1385dbf1d12edecf": "Média",
-  "864a3c4e018e6a72": "Baixa",
   "7196a691b6f6f9c1": [
     "A requisição ao ambiente principal falhou durante ",
     ["operation"],

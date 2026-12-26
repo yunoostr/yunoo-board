@@ -482,6 +482,17 @@
   "3f4c4394275ba960": ["Oczekuje na ", ["step"]],
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończono wcześniej",
+  "62544f1a54b2f0e6": [
+    "Workflow „",
+    ["workflow"],
+    "”, uruchomiony przez ten krok, jest wstrzymany. Automatyzacja będzie kontynuowana, gdy zostanie wznowiony."
+  ],
+  "1705248e5be3de78": [
+    "Workflow „",
+    ["workflow"],
+    "”, uruchomiony przez ten krok, jest wstrzymany."
+  ],
+  "da9d9f83878a2f99": "Automatyzacja będzie kontynuowana, gdy zostaną wznowione.",
   "51df8f73d691521f": "Aby tym razem zmienić działanie tego kroku, otwórz to uruchomienie z jego automatyzacji na komputerze.",
   "a454b3d98932b588": "Usługa",
   "b6a0137747022a0b": [["service"], " nie przyjął tego kroku i nic nie zostało zapisane."],
@@ -10826,6 +10837,7 @@
   "fc4bbe87a68a08d1": "To uruchomienie zatrzymano przed końcem. Dalsze kroki nie zostały wykonane.",
   "c2f1a89bf7ee14a8": "zatrzymano tutaj",
   "bc89262b027859b2": "w toku…",
+  "1075544af90c5aec": "jego workflow jest wstrzymany",
   "7a21a9d834c0c058": "czeka na Twoją odpowiedź",
   "51d072c6f7316423": "czeka przed dalszym ciągiem",
   "7daf63ded7fae7a8": ["ciąg dalszy ", ["when"]],
@@ -10834,6 +10846,7 @@
   "2a733a608975922c": "odrzucono",
   "742cca3e444307fc": "oczekiwanie zakończone",
   "fd291d2517443b12": "nic do zapisania",
+  "8ac5c262769f895f": "jego workflow zatrzymano",
   "f4e30e999cf333af": "To uruchomienie nie przeszło przez ten krok",
   "ca6e2f9c23654c64": [
     [
@@ -10853,6 +10866,7 @@
   "ba78347364095189": ["Oznaczono jako już zrobione ", ["when"]],
   "98f9fc309e01a7b5": ["Wykonano ", ["when"], ", po poprawce"],
   "f3f829fca9b78db4": ["Wykonano ", ["when"]],
+  "3bea54733b4283d6": "Otwórz uruchomienie workflowu",
   "d01855eb7e6dd326": "Co zrobiło tu uruchomienie",
   "f636cd45757698e4": [["service"], ": połączono ponownie"],
   "16001dc86b606203": "Co się stało",
@@ -10900,6 +10914,12 @@
   ],
   "cdc79f89cc7f2c36": "Szczegóły techniczne",
   "cb923db587a27ee4": "Co ją uruchomiło",
+  "2e30135cd716e0bc": "Na co czeka",
+  "d1b8c5b15869f551": [
+    "Workflow „",
+    ["workflow"],
+    "” zatrzymano przed końcem. Automatyzacja była kontynuowana bez jego wyniku."
+  ],
   "677f72d5b862fa12": "Uruchomienie poszło ścieżką „Tak”.",
   "76a1dd6e91d0a04e": "Uruchomienie poszło ścieżką „Nie”.",
   "86a1c843e5320449": "Popraw krok",
@@ -10923,8 +10943,6 @@
   "c10f2c8f6ac07e1c": "Wznów lub zatrzymaj w Workflowach",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Wybierz inne"],
-  "52b426c7d194dd00": "Taki, który podam",
-  "699b36ab35fe13ff": "Jego adres",
   "32eb4273c43a5e00": "Wybierz…",
   "a736a93ba2b043cd": "Szukaj lub wklej adres",
   "0d9882870e8166a3": "Użyj tego adresu",
@@ -10943,6 +10961,32 @@
   "ae5dfea42992dbd2": "Tej wartości nie można tu użyć.",
   "31d3ac89e32b9541": "To zgłoszenie jest zamknięte. Krok i tak zostanie na nim wykonany.",
   "22b7d0f6246d260f": "Ten pull request jest zamknięty. Krok i tak zostanie na nim wykonany.",
+  "b8280dcc9dac7ca8": "Tytuł",
+  "7e68a91eb4e7dcf5": "Komentarz",
+  "43fd78982dfdb01f": "Opis",
+  "6522807e51cb29f1": "Stan",
+  "a4627c1533e29c7d": "Priorytet",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Wysoki",
+  "1385dbf1d12edecf": "Średni",
+  "864a3c4e018e6a72": "Niski",
+  "ba30007427030d21": "Brak",
+  "92e0c20d16914811": "Etykiety",
+  "4ca6604763ab9ec4": "Przypisano",
+  "3873edb6a2c785bc": "To nie jest już to, co wcześniej zatwierdzono w tym uruchomieniu. Po wznowieniu poprawiony krok zostanie wykonany bez ponownej prośby o zatwierdzenie.",
+  "144cf375869b40b7": "Nie udało się odczytać, co krok miał napisać.",
+  "d2d7bec5f3ee5f4b": [
+    "Tylko tym razem. Na przyszłość",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "zmień automatyzację"
+    },
+    "."
+  ],
+  "52b426c7d194dd00": "Taki, który podam",
+  "699b36ab35fe13ff": "Jego adres",
   "281fb671ae439d19": "Szukaj etykiety",
   "37f93cf8a394f529": "Szukaj",
   "f6df9fb5e46ca92b": "Brak pasującej etykiety.",
@@ -11063,7 +11107,6 @@
   "ee0d365eb4330a5f": "Ta próba nie przeszła przez ten krok.",
   "0c18dc820b81c77d": "Kolejne kroki korzystają z odpowiedzi z ostatniego uruchomienia.",
   "f73c8d7bf7b73232": ["Tworzy zgłoszenie w ", ["project"]],
-  "43fd78982dfdb01f": "Opis",
   "d356535efd6915eb": ["Puste w tym elemencie: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Informacja, której używa, pochodzi z usuniętego kroku: została pominięta.",
   "b20ecb0c50fbe86d": "Wypróbuj krok",
@@ -11174,13 +11217,9 @@
     ". To najwięcej, ile wolno: ta czeka na wolne miejsce."
   ],
   "c08e8bd8e6c0e58a": ["Przewidywany koniec: ", ["when"], "."],
-  "b8280dcc9dac7ca8": "Tytuł",
-  "7e68a91eb4e7dcf5": "Komentarz",
   "a3d330ab723946ff": "Identyfikator",
   "83e7fe6401f0176f": "Link",
   "61de31c970e377fb": "Autor",
-  "92e0c20d16914811": "Etykiety",
-  "6522807e51cb29f1": "Stan",
   "d37430d49c7b81e2": "Przypisani",
   "543181390566de04": "Co zwrócił",
   "43b09b5c335f7564": "Odpowiedź",
@@ -11523,7 +11562,6 @@
   "e9b326c742c0f184": "Brak",
   "5a2c9a176168d33a": ["zgłoszenie podane przez „", ["name"], "”"],
   "22cf98025d032530": ["pull request podany przez „", ["name"], "”"],
-  "ba30007427030d21": "Brak",
   "23e1af7069cb6b6d": "próba go nie uruchamia, a może zapisywać",
   "026f914651f28fc0": "pracuje naprawdę i może zapisywać swoimi narzędziami",
   "224f4fa34b28cef0": ["Brak odpowiedzi przez ", ["duration"], " oznacza zgodę"],
@@ -11541,7 +11579,6 @@
   "d4091bf2a6e40a64": "Przeanalizuj zgłoszenie",
   "cbf00138d3e04f91": "Przeczytaj to zgłoszenie: ",
   "0892da6139575a62": "Obejrzyj kod, którego dotyczy. Jeśli czegoś brakuje, by się nim zająć, napisz pytania do zadania. W przeciwnym razie nadaj mu priorytet od 1, najpilniejszego, do 4.",
-  "a4627c1533e29c7d": "Priorytet",
   "66a4d2f829b33026": "Czy czegoś brakuje?",
   "9fb618e70f25fecd": "Zadaj pytania",
   "a1b638d8b5617e62": "Posortowane zgłoszenie: ",
@@ -15027,6 +15064,7 @@
   "72ebe8d19a29eb03": "W obecnym stanie automatyzacja zatrzyma się w tym miejscu: jednego kroku nie da się wykonać.",
   "b49fd118a0456f5d": "Zobacz uruchomienie",
   "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
+  "5a82e9a79fe278f7": "Ta wiadomość jest odłożona.",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
   "4ee96ab2ed21fbcf": ["Wybrano „", ["choice"], "”. Automatyzacja działała dalej."],
@@ -15039,6 +15077,18 @@
     "”."
   ],
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "5590d52563aeea73": [
+    "Workflow „",
+    ["workflow"],
+    "” jest wstrzymany. Automatyzacja będzie kontynuowana, gdy zostanie wznowiony."
+  ],
+  "7482d3e468ef8766": [
+    "Workflow „",
+    ["workflow"],
+    "”, uruchomiony przez krok „",
+    ["step"],
+    "”, jest wstrzymany. Automatyzacja będzie kontynuowana, gdy zostanie wznowiony."
+  ],
   "00ec8baf60515e88": [
     "Jest włączona, ale ostatnie uruchomienie zatrzymało się: nie udało się odczytać opisu ",
     ["item"],
@@ -15526,19 +15576,6 @@
   "1a1bbef01a4c2aaf": "Miejsce docelowe",
   "b67b79b4d373b29f": [["name"], " niedostępny"],
   "2ae162803828606a": "Status",
-  "4ca6604763ab9ec4": "Przypisano",
-  "3873edb6a2c785bc": "To nie jest już to, co wcześniej zatwierdzono w tym uruchomieniu. Po wznowieniu poprawiony krok zostanie wykonany bez ponownej prośby o zatwierdzenie.",
-  "144cf375869b40b7": "Nie udało się odczytać, co krok miał napisać.",
-  "d2d7bec5f3ee5f4b": [
-    "Tylko tym razem. Na przyszłość",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "zmień automatyzację"
-    },
-    "."
-  ],
   "d0745bde808667b0": "Inne boty, dodawane do projektu",
   "f63db6072fadd9e4": "Ja",
   "71d374e384c306e2": "bug, ui",
@@ -25727,10 +25764,6 @@
   "a37dcc3021f46413": "W toku",
   "ff2b9f57c7ada0ae": "W recenzji",
   "50c8d16fe223e3a2": "Brak priorytetu",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Wysoki",
-  "1385dbf1d12edecf": "Średni",
-  "864a3c4e018e6a72": "Niski",
   "7196a691b6f6f9c1": [
     "Żądanie do głównego środowiska nie powiodło się podczas ",
     ["operation"],
