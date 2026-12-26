@@ -544,6 +544,30 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
     }),
   );
 
+  it.effect("keeps on a message that a workflow over there sent it", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const threadId = yield* launch(laptop, "Written to by a workflow");
+      for (const [scope, message] of [
+        [laptop, "From an agent."],
+        [engineOf(laptop), "From a workflow."],
+      ] as const) {
+        const sent = yield* call(scope, "yunoo_thread_send", { threadId, message, mode: "queue" });
+        assert.equal(sent.isError, false, JSON.stringify(sent.content));
+      }
+      const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+        messageRoles: ["user"],
+      });
+      assert.sameDeepMembers(
+        messages.map(({ text, fromWorkflow }) => [text, fromWorkflow]),
+        [
+          ["From an agent.", undefined],
+          ["From a workflow.", true],
+        ],
+      );
+    }),
+  );
+
   it.effect("takes the bot a job is for from a linked machine's workflow engine only", () =>
     Effect.gen(function* () {
       const job = { projectId, title: "Its job", message: "Sort it.", botId: "nobody" };

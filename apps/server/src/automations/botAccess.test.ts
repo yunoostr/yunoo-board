@@ -35,11 +35,29 @@ const CHANGES = [
   WS_METHODS.automationsDelete,
   WS_METHODS.automationsRunNow,
   WS_METHODS.automationsAnswer,
+  WS_METHODS.automationsStepToFix,
+  WS_METHODS.automationsFixItem,
+  WS_METHODS.automationsFixStep,
+  WS_METHODS.automationsInboxDone,
   WS_METHODS.automationsHook,
   WS_METHODS.automationsRotateHook,
   WS_METHODS.automationsSetHookKey,
   WS_METHODS.automationsWaitForCall,
   WS_METHODS.automationsKeepExample,
+];
+
+/** What only reads, which is not kept from a client that may only read. */
+const READS = [
+  WS_METHODS.automationsList,
+  WS_METHODS.automationsGet,
+  WS_METHODS.automationsNames,
+  WS_METHODS.automationsExamples,
+  WS_METHODS.automationsInboxSubscribe,
+  WS_METHODS.automationsEvents,
+  WS_METHODS.automationsHistory,
+  WS_METHODS.automationsRun,
+  /** It writes nothing, but reads the services as the owner does. */
+  WS_METHODS.automationsTry,
 ];
 
 const bearer = (token: string) =>
@@ -70,6 +88,11 @@ describe("what a bot can do to an automation", () => {
     for (const method of CHANGES) {
       expect(requiredScopeForRpcMethod(method), method).toBe(AuthOrchestrationOperateScope);
     }
+  });
+
+  it("knows every method of the automations as a read or a change", () => {
+    const methods = Object.values(WS_METHODS).filter((method) => method.startsWith("automations."));
+    expect(methods.toSorted()).toEqual([...CHANGES, ...READS].toSorted());
   });
 
   it.effect("refuses a thread's credentials outside /mcp, so no RPC reaches the automations", () =>

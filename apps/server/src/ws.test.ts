@@ -5125,12 +5125,20 @@ const botsDeleteRpcs = WsRpcGroup.omit(
 );
 
 it.effect.each([
-  { case: "deletes the bot's automations after the bot", automationsFail: false },
+  { case: "deletes the bot's automations and proposals after the bot", automationsFail: false },
   { case: "still deletes the bot when its automations cannot be deleted", automationsFail: true },
 ])("botsDelete $case", ({ automationsFail }) =>
   Effect.gen(function* () {
     const calls: Array<string> = [];
     const scopes = [AuthSettingsWriteScope];
+    const sql = yield* SqlClient.SqlClient;
+    for (const bot of ["arthur", "camille"]) {
+      yield* sql`
+        INSERT INTO automation_proposals (
+          proposal_id, bot_id, thread_id, name, graph_json, created_at, updated_at
+        ) VALUES (${bot}, ${bot}, 'thread', 'Tri', '{}', '2026-12-26', '2026-12-26')
+      `;
+    }
     const services = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
@@ -5166,6 +5174,7 @@ it.effect.each([
             ),
           ),
       }),
+      Layer.succeed(SqlClient.SqlClient, sql),
     );
     const client = yield* RpcTest.makeClient(botsDeleteRpcs).pipe(
       Effect.provide(
@@ -5191,7 +5200,15 @@ it.effect.each([
     assert.equal(missing._tag, "BotNotFoundError");
     // Its automation threads stop before it goes, and say who was deleted.
     assert.deepEqual(calls, ["stopForBot:arthur:Arthur", "remove:arthur", "deleteForBot:arthur"]);
-  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+    assert.deepEqual(yield* sql`SELECT bot_id AS "bot" FROM automation_proposals`, [
+      { bot: "camille" },
+    ]);
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(layerWorkflowRpcTest, Layer.fresh(SqlitePersistence.layerMemory)),
+    ),
+    Effect.scoped,
+  ),
 );
 
 const omittableShellTags = [
