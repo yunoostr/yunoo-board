@@ -863,9 +863,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       ),
     );
   /**
-   * The runs with a bot step of every automation here, since `since`, by version. `catchingUp` false leaves out what those turned
-   * back on had kept: a person asked for them, so they are no sign of a loop. Those that went on
-   * their share count, or the room they take from a loop would keep it from being stopped.
+   * The runs with a bot step of every automation here, since `since`, by version. `catchingUp`
+   * false leaves out what those turned back on had kept: a person asked for them, so they are no
+   * sign of a loop. Those that went on their share count, or the room they take from a loop would
+   * keep it from being stopped.
    */
   const botRunsSince = Effect.fnUntraced(function* (since: Statement.Fragment, catchingUp = true) {
     const started = yield* sql<{
@@ -951,7 +952,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /** When a start nobody turned back on last waited for room on this machine. */
   let roomWantedAt = (yield* sql<{ readonly at: string | null }>`
     SELECT MAX(made_at) AS "at" FROM automation_released_starts WHERE catching_up = 0
-  `.pipe(Effect.orDie))[0]?.at;
+  `.pipe(Effect.orElseSucceed(() => [])))[0]?.at;
   const wantsRoom = Effect.map(nowIso, (at) => void (roomWantedAt = at));
   /**
    * For an hour then, those that catch up keep to their share. They would take the room again each
