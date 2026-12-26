@@ -15,7 +15,7 @@ import { useId } from "react";
 
 import { useBotsOf } from "~/state/bots";
 import { hasEnded } from "../automations/automationRun.logic";
-import { useFailureText } from "../automations/automationRunText";
+import { useDidText, useFailureText } from "../automations/automationRunText";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { type StoodChange, type StoodTarget, stoodTargets } from "./answersAhead.logic";
@@ -38,7 +38,15 @@ interface CountedChange extends StoodChange {
 /** What an answer does to an item, or did once it is made, in a few words. */
 function useChangeText() {
   const gt = useGT();
-  const textOf = ({ action, value = "", unsure, blocked, standing, count }: CountedChange) => {
+  const didText = useDidText();
+  const nameOf = useChangeName();
+  const textOf = (change: CountedChange) => {
+    const { action, value = "", unsure, blocked, standing, count } = change;
+    if (standing === "saidDone") {
+      return action === "comment"
+        ? (didText({ type: "issue", action, count, isSaidDone: true }) ?? "")
+        : gt`marked as already done: ${{ change: nameOf(change) }}`;
+    }
     const made = standing === "made";
     if (blocked !== undefined) {
       switch (blocked) {
@@ -264,7 +272,9 @@ function Target(props: { readonly target: StoodTarget }) {
   const [first] = target.changes;
   const isNew = first?.action === "create";
   const told = notesOf(target);
-  const unread = target.changes.every((change) => change.standing === "made")
+  const unread = target.changes.every(
+    ({ standing }) => standing === "made" || standing === "saidDone",
+  )
     ? null
     : unreadText(target);
   const notes = told.length > 0 ? told : unread === null ? [] : [unread];

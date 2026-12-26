@@ -739,6 +739,88 @@ it("names the change that may be made and those that were not, on an item with s
     );
 });
 
+const saidDone = { commented: true, isSaidDone: true };
+const commented = { result: { commented: true } };
+it.each([
+  {
+    name: "alone",
+    changes: [{ step: "tell", action: "comment" }],
+    said: "comment marked as already posted",
+  },
+  {
+    name: "beside comments Yunoo posted",
+    changes: [
+      { step: "before", action: "comment" },
+      { step: "tell", action: "comment" },
+      { step: "after", action: "comment" },
+    ],
+    said: "got 2 comments and comment marked as already posted",
+  },
+  {
+    name: "a state",
+    changes: [{ step: "tell", action: "setState", value: "Done" }],
+    said: "marked as already done: the move to Done",
+  },
+  {
+    name: "a priority",
+    changes: [{ step: "tell", action: "setPriority", value: "high" }],
+    said: "marked as already done: the priority",
+  },
+  {
+    name: "labels",
+    changes: [{ step: "tell", action: "replaceLabels", value: "iOS" }],
+    said: "marked as already done: the labels",
+  },
+  {
+    name: "a person",
+    changes: [{ step: "tell", action: "replaceAssignees", value: "ada" }],
+    said: "marked as already done: the assignment",
+  },
+])("never says Yunoo made what a person said was done: $name", async ({ changes, said }) => {
+  using _run = runOf(
+    ranTo("completed", [
+      wrote("before", commented),
+      wrote("tell", { result: saidDone }),
+      wrote("after", commented),
+    ]),
+  );
+  await using screen = await render(
+    <Detail item={settled({ ifApproved: { targets: [{ ...onIssue, changes }] } })} />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(`VEL-55Calendrier décalé sur iOS${said}`);
+});
+
+it.each([
+  { action: "comment", said: "comment marked as already posted" },
+  { action: "label", said: "marked as already done: the labels" },
+  { action: "merge", said: "marked as already done: the merge" },
+])("names the pull request whose only step a person said was done: $action", async (each) => {
+  using _run = runOf(
+    ranTo(
+      "completed",
+      [wrote("tell", { result: saidDone })],
+      [
+        {
+          kind: "pullRequest",
+          key: JSON.stringify(["github.com", "acme/web", 7]),
+          title: "Corriger le calendrier",
+          url: onPull.url,
+          steps: ["tell"],
+        },
+      ],
+    ),
+  );
+  const changes = [{ step: "tell", action: each.action }];
+  await using screen = await render(
+    <Detail item={settled({ ifApproved: { targets: [{ kind: "pullRequest", changes }] } })} />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(`acme/web#7Corriger le calendrier${each.said}`);
+});
+
 it("names what a step worked on once the run knows it", async () => {
   using _run = runOf(
     ranTo(

@@ -10,10 +10,10 @@ import { itemName } from "../automations/AutomationLastRun";
 import { hasEnded, ranStep } from "../automations/automationRun.logic";
 
 /**
- * Where a change stands: still to come, made for sure, never made, or `unknown` when its service
- * did not say whether it went through.
+ * Where a change stands: still to come, made for sure, never made, `unknown` when its service did
+ * not say whether it went through, or `saidDone` when a person then said it had.
  */
-export type Standing = "ahead" | "made" | "unmade" | "unknown";
+export type Standing = "ahead" | "made" | "saidDone" | "unmade" | "unknown";
 
 export interface StoodChange extends AutomationInboxChange {
   readonly standing: Standing;
@@ -52,10 +52,12 @@ const stoodChange = (
   const { blocked: _, ...told } = change;
   switch (ran.state) {
     case "done": {
-      if ("empty" in resultOf(detail, step)) return [];
+      const result = resultOf(detail, step);
+      if ("empty" in result) return [];
       const value = change.value ?? textIn(detail, step, "assignee");
       const { unsure: __, ...sure } = told;
-      return [{ ...sure, ...(value === undefined ? {} : { value }), standing: "made" }];
+      const standing = "isSaidDone" in result ? "saidDone" : "made";
+      return [{ ...sure, ...(value === undefined ? {} : { value }), standing }];
     }
     case "cut":
       return [{ ...told, standing: "unknown" }];
@@ -77,7 +79,9 @@ const touchedBy = (
   changes: ReadonlyArray<StoodChange>,
 ): Pick<AutomationInboxTarget, "name" | "title" | "url"> => {
   const steps = new Set(
-    changes.flatMap(({ standing, step }) => (standing === "made" && step ? [step] : [])),
+    changes.flatMap(({ standing, step }) =>
+      (standing === "made" || standing === "saidDone") && step ? [step] : [],
+    ),
   );
   const found = detail.references.find(
     ({ kind, steps: by }) =>

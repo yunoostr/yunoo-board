@@ -13697,6 +13697,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' no existe."],
   "889dc706634b035f": "No se puede cargar la carpeta.",
   "5b1c5de444b1e917": "No se pudo descargar el archivo",
+  "c5be04da0678b9d7": ["marcado como ya hecho: ", ["change"]],
   "babb2176ac8074b8": ["no puede pasar a ", ["state"], ": ese estado ya no existe"],
   "d17e005d21ae1d58": "no se encuentra",
   "323f68f83011e573": "no se puede fusionar: no se conoce su commit",

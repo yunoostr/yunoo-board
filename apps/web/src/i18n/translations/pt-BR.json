@@ -13737,6 +13737,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
   "889dc706634b035f": "Não foi possível carregar a pasta.",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
+  "c5be04da0678b9d7": ["marcado como já feito: ", ["change"]],
   "babb2176ac8074b8": ["não pode passar para ", ["state"], ": esse estado não existe mais"],
   "d17e005d21ae1d58": "não foi encontrado",
   "323f68f83011e573": "não pode ser mesclado: o commit não é conhecido",

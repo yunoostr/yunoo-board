@@ -14786,6 +14786,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' nie istnieje."],
   "889dc706634b035f": "Nie udało się wczytać folderu.",
   "5b1c5de444b1e917": "Nie udało się pobrać pliku",
+  "c5be04da0678b9d7": ["oznaczono jako już zrobione: ", ["change"]],
   "babb2176ac8074b8": ["nie może przejść do ", ["state"], ": tego stanu już nie ma"],
   "d17e005d21ae1d58": "nie można znaleźć",
   "323f68f83011e573": "nie można scalić: commit nie jest znany",
