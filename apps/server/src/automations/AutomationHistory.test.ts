@@ -1112,44 +1112,30 @@ it.effect.each([
 it.effect("an answer is noted for the step it was given to, and no other", () => {
   const tracker = tracked();
   tracker.cut.afterNextWrite = true;
-  const [ask] = commenting().steps;
-  const twice: AutomationGraph = {
-    ...commenting(),
-    steps: [ask!, { ...ask!, id: "ask2" }],
-    links: [...commenting().links, { from: "ask", to: "ask2" }],
-  };
   return withAutomation(
-    twice,
+    commenting(),
     readingAs(tracker, nameless),
     Effect.fnUntraced(function* () {
-      const workflows = yield* Workflows.Workflows;
+      const inbox = yield* AutomationInbox.AutomationInbox;
       const sql = yield* SqlClient.SqlClient;
-      const noted = Effect.map(
-        sql<{ step: string; look: string | null }>`
-          SELECT step, json_extract(body, '$.look') AS "look" FROM automation_intents
-          WHERE kind = 'sending' ORDER BY step
-        `,
-        (rows) => rows.map(({ step, look }) => [step, look]),
-      );
       const runId = yield* openedIssue(tracker, "La page est vide");
-      const { updatedAt: first } = yield* paused(runId, 1);
-      tracker.cut.afterNextWrite = true;
-      yield* workflows.resume(runId, { pausedAt: first, isStepDone: true });
-      const pausedAfter = (before: string) =>
-        workflows.waitFor(runId, (run) => run.status === "paused" && run.updatedAt !== before);
-      const { updatedAt: second } = yield* pausedAfter(first);
-      assert.deepStrictEqual(yield* noted, [
-        ["ask/sending", "done"],
-        ["ask2/sending", "asked"],
-      ]);
-      tracker.cut.afterNextWrite = true;
-      yield* workflows.resume(runId, { pausedAt: second });
-      yield* pausedAfter(second);
-      assert.lengthOf(commentsOf(tracker), 3);
-      assert.deepStrictEqual(yield* noted, [
-        ["ask/sending", "done"],
-        ["ask2/sending", "asked"],
-      ]);
+      yield* paused(runId, 1);
+      // A step before it whose doubt was answered too, and one whose name starts the same.
+      const answered = { at: "2026-12-23T09:00:00.000Z", writer: null, look: "done" } as const;
+      for (const step of ["first", "ask2"]) yield* inbox.setSending(runId, step, answered);
+      yield* inbox.runGoesOn(runId, { answer: { step: "ask", said: "allowed" } });
+      const noted = yield* sql<{ step: string; look: string | null }>`
+        SELECT step, json_extract(body, '$.look') AS "look" FROM automation_intents
+        WHERE kind = 'sending' ORDER BY step
+      `;
+      assert.deepStrictEqual(
+        noted.map(({ step, look }) => [step, look]),
+        [
+          ["ask/sending", "allowed"],
+          ["ask2/sending", "done"],
+          ["first/sending", "done"],
+        ],
+      );
     }),
   );
 });
