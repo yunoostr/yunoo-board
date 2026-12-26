@@ -1933,6 +1933,7 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
     tracker.issues.push(late);
     const silent = late.url;
     const reads: Array<string> = [];
+    let waited = 0;
     const slow = {
       ...tracker,
       service: WorkflowForge.of({
@@ -1943,7 +1944,17 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
             const url = "url" in address ? address.url : address.key;
             reads.push(url);
             const read = tracker.service.issues.read(address);
-            return url === silent ? Effect.delay(read, "1 minute") : read;
+            if (url !== silent) return read;
+            return Effect.flatMap(DateTime.now, (from) =>
+              read.pipe(
+                Effect.delay("1 minute"),
+                Effect.ensuring(
+                  Effect.map(DateTime.now, (until) => {
+                    waited = DateTime.toEpochMillis(until) - DateTime.toEpochMillis(from);
+                  }),
+                ),
+              ),
+            );
           },
         },
       }),
@@ -1955,7 +1966,6 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
         state: index % 2 === 1 ? "Todo" : "Triage",
       }),
     );
-    let startedAt = 0;
     const asked = yield* askedBy(
       {
         trigger: { type: "manual" },
@@ -1968,13 +1978,15 @@ it.effect("an approval is asked in seconds when a tracker takes minutes to answe
       },
       slow,
       {},
-      Effect.map(DateTime.now, (now) => {
-        startedAt = DateTime.toEpochMillis(now);
+      Effect.sync(() => {
         reads.length = 0;
+        waited = 0;
       }),
     );
     const askedAt = Date.parse(asked.createdAt);
-    assert.isBelow(askedAt - startedAt, 30_000);
+    // Not the time since the run started: the clock goes on while the database really writes.
+    assert.isAbove(waited, 0);
+    assert.isBelow(waited, 30_000);
     assert.approximately(Date.parse(asked.deadline ?? "") - askedAt, 3_600_000, 1_000);
     assert.deepStrictEqual(reads.toSorted(), [silent, shown.url]);
     assert.deepStrictEqual(
