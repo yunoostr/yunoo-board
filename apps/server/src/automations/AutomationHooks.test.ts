@@ -254,10 +254,18 @@ const fillQueue = (sql: SqlClient.SqlClient, id: AutomationId) => sql`
 `;
 
 /** Changes the draft of a published automation, and nothing of what is published. */
-const redraft = Effect.fnUntraced(function* (id: AutomationId, trigger: Trigger) {
+const redraft = Effect.fnUntraced(function* (
+  id: AutomationId,
+  trigger: Trigger,
+  graph?: Partial<AutomationGraph>,
+) {
   const automations = yield* Automations.Automations;
   const { draft } = yield* automations.find({ id });
-  yield* automations.updateDraft({ id, graph: graphOn(trigger), revision: draft.revision });
+  yield* automations.updateDraft({
+    id,
+    graph: graphOn(trigger, graph),
+    revision: draft.revision,
+  });
 });
 
 describe("AutomationHooks", () => {
@@ -1215,6 +1223,13 @@ describe("AutomationHooks", () => {
         const onScreen = yield* receive();
         yield* hooks.setKey({ id, key: KEY });
         const tried = yield* triedRun({ id });
+        const other = yield* live();
+        yield* hooks.setKey({ id: other, key: KEY });
+        yield* sql`
+          UPDATE automation_hooks SET example_json = ${yield* stored}
+          WHERE automation_id = ${other}
+        `;
+        const triedOnOther = yield* triedRun({ id: other });
         const before = started.length;
         yield* hooks.setKey({ id, key: "another signing key" });
         const withheld = { title: "Bug", note: "with [withheld] in it" };
@@ -1226,6 +1241,9 @@ describe("AutomationHooks", () => {
           started.slice(before).map(({ call }) => call.body),
           [withheld],
         );
+        // The same call, kept by an automation whose key did not change.
+        yield* runs.runNow(triedOnOther, "test");
+        assert.lengthOf(started, before + 2);
         yield* hooks.keepExample({ id, callId: onScreen });
         assert.include(yield* stored, "Bug");
         assert.notInclude(yield* stored, KEY);
@@ -1239,7 +1257,11 @@ describe("AutomationHooks", () => {
       yield* Effect.gen(function* () {
         const runs = yield* AutomationRuns.AutomationRuns;
         const signature = { header: "X-Acme-Check", encoding: "hex" as const };
-        const id = yield* live();
+        const token = { step: "trigger", path: ["body", "verification-token"] };
+        const steps: AutomationGraph["steps"] = [
+          { id: "tell", title: "", type: "notify", message: [{ text: "Told " }, { ref: token }] },
+        ];
+        const id = yield* live({}, { steps });
         yield* (yield* AutomationHooks.AutomationHooks).address({ id });
         const kept = {
           receivedAt: "2026-12-24T09:00:00.000Z",
@@ -1252,7 +1274,7 @@ describe("AutomationHooks", () => {
             "verification-token": "replaced-5",
           },
         };
-        yield* redraft(id, { signature });
+        yield* redraft(id, { signature }, { steps });
         yield* runs.publish({ id, baseVersion: 1, revision: 1 }, true);
         const shows = {
           ...kept,
@@ -1269,14 +1291,30 @@ describe("AutomationHooks", () => {
           WHERE automation_id = ${id}
         `;
         assert.deepStrictEqual((yield* runs.examples({ id })).results, { trigger: shows });
+        const graph = graphOn({ signature }, { steps });
+        const shown = JSON.stringify(yield* runs.tryIt({ id, graph }));
+        assert.include(shown, WITHHELD);
+        assert.notInclude(shown, "replaced-");
         yield* launch({ id });
-        // The run just made is on the example: without one, it is what an example shows.
+        // Without an example, the call of the last run is one: here a run of before.
         yield* sql`UPDATE automation_hooks SET example_json = NULL`;
+        yield* sql`UPDATE workflow_runs SET input_json = ${JSON.stringify({ trigger: kept })}`;
         assert.deepStrictEqual((yield* runs.examples({ id })).results, { trigger: shows });
+        yield* TestClock.adjust("1 second");
+        yield* launch({ id });
         assert.deepStrictEqual(
           started.map(({ call }) => call),
-          [shows],
+          [shows, shows],
         );
+        const screen = yield* listen(id);
+        yield* send(id, { body: JSON.stringify(kept.body), query: "key=replaced-1&page=2" });
+        const received = (yield* Fiber.join(screen)).at(-1);
+        if (received?.kind !== "received") return assert.fail("No call was shown.");
+        assert.deepStrictEqual(received.call.body, shows.body);
+        assert.deepStrictEqual(received.call.query, shows.query);
+        // With no trigger from now on, its last run is still the one of a call.
+        yield* redraft(id, {}, { trigger: null, links: [] });
+        assert.notInclude(JSON.stringify(yield* runs.examples({ id })), "replaced-");
       }).pipe(Effect.provide(server()));
     }),
   );
