@@ -2888,6 +2888,17 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           Effect.logWarning("What waits for a machine that is off was not said", cause),
         ),
       );
+    yield* workflows.list({ status: "paused" }).pipe(
+      Effect.flatMap((runs) =>
+        inbox.pausedWorkflows(
+          new Set(runs.flatMap((run) => (run.resumesAt === null ? [] : [run.runId]))),
+          DateTime.formatIso(now),
+        ),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("What waits for a paused workflow was not said", cause),
+      ),
+    );
     yield* watch(now);
     // What a full queue, a failure or a restart left when it was turned back on.
     // One start each in turn, the one that started longest ago first: none keeps the others from

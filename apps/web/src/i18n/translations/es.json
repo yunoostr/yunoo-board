@@ -473,6 +473,11 @@
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "62544f1a54b2f0e6": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "», iniciado por este paso, está en pausa. La automatización continuará cuando se reanude."
+  ],
   "51df8f73d691521f": "Para cambiar lo que hace este paso esta vez, abra esta ejecución desde su automatización, en un ordenador.",
   "a454b3d98932b588": "El servicio",
   "b6a0137747022a0b": [["service"], " rechazó este paso y no se escribió nada."],
@@ -9883,6 +9888,7 @@
   "fc4bbe87a68a08d1": "Esta ejecución se detuvo antes del final. Lo que seguía no se hizo.",
   "c2f1a89bf7ee14a8": "detenida aquí",
   "bc89262b027859b2": "en curso…",
+  "1075544af90c5aec": "su flujo de trabajo está en pausa",
   "7a21a9d834c0c058": "espera tu respuesta",
   "51d072c6f7316423": "espera antes de continuar",
   "7daf63ded7fae7a8": ["continúa ", ["when"]],
@@ -9891,6 +9897,7 @@
   "2a733a608975922c": "rechazado",
   "742cca3e444307fc": "la espera ha terminado",
   "fd291d2517443b12": "nada que escribir",
+  "8ac5c262769f895f": "su flujo de trabajo se detuvo",
   "f4e30e999cf333af": "Esta ejecución no pasó por este paso",
   "ca6e2f9c23654c64": [
     [
@@ -9908,6 +9915,7 @@
   "ba78347364095189": ["Marcado como ya hecho ", ["when"]],
   "98f9fc309e01a7b5": ["Hecho ", ["when"], ", tras una corrección"],
   "f3f829fca9b78db4": ["Hecho ", ["when"]],
+  "3bea54733b4283d6": "Abrir la ejecución del flujo de trabajo",
   "d01855eb7e6dd326": "Lo que hizo la ejecución aquí",
   "f636cd45757698e4": [["service"], " está conectado de nuevo"],
   "16001dc86b606203": "Qué ocurrió",
@@ -9945,6 +9953,12 @@
   ],
   "cdc79f89cc7f2c36": "Detalles técnicos",
   "cb923db587a27ee4": "Lo que la inició",
+  "2e30135cd716e0bc": "Lo que espera",
+  "d1b8c5b15869f551": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "» se detuvo antes del final. La automatización continuó sin su resultado."
+  ],
   "677f72d5b862fa12": "La ejecución siguió por el camino “Sí”.",
   "76a1dd6e91d0a04e": "La ejecución siguió por el camino “No”.",
   "86a1c843e5320449": "Corregir el paso",
@@ -9969,8 +9983,6 @@
   "c10f2c8f6ac07e1c": "Reanudarla o detenerla en Flujos de trabajo",
   "c58b93a7d1fc5b54": "Issue",
   "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Elegir otra"],
-  "52b426c7d194dd00": "Una que nombro",
-  "699b36ab35fe13ff": "Su dirección",
   "32eb4273c43a5e00": "Elegir…",
   "a736a93ba2b043cd": "Buscar o pegar una dirección",
   "0d9882870e8166a3": "Usar esta dirección",
@@ -9989,6 +10001,32 @@
   "ae5dfea42992dbd2": "Este valor no se puede usar aquí.",
   "31d3ac89e32b9541": "Esta issue está cerrada. El paso se hará igualmente en ella.",
   "22b7d0f6246d260f": "Esta pull request está cerrada. El paso se hará igualmente en ella.",
+  "b8280dcc9dac7ca8": "Título",
+  "7e68a91eb4e7dcf5": "Comentario",
+  "43fd78982dfdb01f": "Descripción",
+  "6522807e51cb29f1": "Estado",
+  "a4627c1533e29c7d": "Prioridad",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Alta",
+  "1385dbf1d12edecf": "Media",
+  "864a3c4e018e6a72": "Baja",
+  "ba30007427030d21": "Ninguno",
+  "92e0c20d16914811": "Etiquetas",
+  "4ca6604763ab9ec4": "Asignado a",
+  "3873edb6a2c785bc": "Esto ya no es lo que se aprobó antes en esta ejecución. Si la reanuda, el paso corregido se hará sin volver a pedir aprobación.",
+  "144cf375869b40b7": "No se pudo leer lo que el paso iba a escribir.",
+  "d2d7bec5f3ee5f4b": [
+    "Solo por esta vez. Para las próximas,",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "cambie la automatización"
+    },
+    "."
+  ],
+  "52b426c7d194dd00": "Una que nombro",
+  "699b36ab35fe13ff": "Su dirección",
   "281fb671ae439d19": "Buscar una etiqueta",
   "37f93cf8a394f529": "Buscar",
   "f6df9fb5e46ca92b": "Ninguna etiqueta coincide.",
@@ -10109,7 +10147,6 @@
   "ee0d365eb4330a5f": "Esta prueba no pasó por este paso.",
   "0c18dc820b81c77d": "Los pasos siguientes usan las respuestas de la última ejecución.",
   "f73c8d7bf7b73232": ["Crea una incidencia en ", ["project"]],
-  "43fd78982dfdb01f": "Descripción",
   "d356535efd6915eb": ["Vacío en este elemento: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Un dato que usa viene de un paso que ya no existe: se omitió.",
   "b20ecb0c50fbe86d": "Probar el paso",
@@ -10216,13 +10253,9 @@
     " veces en la última hora, el máximo permitido: esta espera a que haya sitio."
   ],
   "c08e8bd8e6c0e58a": ["Fin previsto ", ["when"], "."],
-  "b8280dcc9dac7ca8": "Título",
-  "7e68a91eb4e7dcf5": "Comentario",
   "a3d330ab723946ff": "Identificador",
   "83e7fe6401f0176f": "Enlace",
   "61de31c970e377fb": "Autor",
-  "92e0c20d16914811": "Etiquetas",
-  "6522807e51cb29f1": "Estado",
   "d37430d49c7b81e2": "Asignados",
   "543181390566de04": "Lo que devolvió",
   "43b09b5c335f7564": "Una respuesta",
@@ -10534,7 +10567,6 @@
   "e9b326c742c0f184": "Ninguna",
   "5a2c9a176168d33a": ["la incidencia que da «", ["name"], "»"],
   "22cf98025d032530": ["la pull request que da «", ["name"], "»"],
-  "ba30007427030d21": "Ninguno",
   "23e1af7069cb6b6d": "una prueba no lo inicia, y puede escribir",
   "026f914651f28fc0": "trabaja de verdad y puede escribir con sus herramientas",
   "224f4fa34b28cef0": ["Sin respuesta en ", ["duration"], ", cuenta como un sí"],
@@ -10552,7 +10584,6 @@
   "d4091bf2a6e40a64": "Estudiar la incidencia",
   "cbf00138d3e04f91": "Lee esta incidencia: ",
   "0892da6139575a62": "Mira el código afectado. Si falta algo para tratarla, escribe las preguntas que hacer. Si no, dale una prioridad de 1, la más urgente, a 4.",
-  "a4627c1533e29c7d": "Prioridad",
   "66a4d2f829b33026": "¿Falta algo?",
   "9fb618e70f25fecd": "Hacer las preguntas",
   "a1b638d8b5617e62": "Incidencia ordenada: ",
@@ -13906,6 +13937,7 @@
   "72ebe8d19a29eb03": "Tal como está, la automatización se detiene ahí: un paso no se puede hacer.",
   "b49fd118a0456f5d": "Ver la ejecución",
   "94fc391493f773bd": "Este mensaje está archivado: su ejecución continuó o se detuvo, o lo archivaste tú.",
+  "5a82e9a79fe278f7": "Este mensaje está archivado.",
   "a831858152688f2d": "Archivó este mensaje.",
   "dbd3bc67fdd781d0": "Aprobó. La automatización continuó.",
   "4ee96ab2ed21fbcf": ["Eligió «", ["choice"], "». La automatización siguió."],
@@ -13918,6 +13950,18 @@
     "» por sí misma."
   ],
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
+  "5590d52563aeea73": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "» está en pausa. La automatización continuará cuando se reanude."
+  ],
+  "7482d3e468ef8766": [
+    "El flujo de trabajo «",
+    ["workflow"],
+    "», iniciado por el paso «",
+    ["step"],
+    "», está en pausa. La automatización continuará cuando se reanude."
+  ],
   "00ec8baf60515e88": [
     "Está activa, pero su última ejecución se detuvo: no se pudo leer la descripción de ",
     ["item"],
@@ -14402,19 +14446,6 @@
   "1a1bbef01a4c2aaf": "Destino",
   "b67b79b4d373b29f": [["name"], " no disponible"],
   "2ae162803828606a": "Estado",
-  "4ca6604763ab9ec4": "Asignado a",
-  "3873edb6a2c785bc": "Esto ya no es lo que se aprobó antes en esta ejecución. Si la reanuda, el paso corregido se hará sin volver a pedir aprobación.",
-  "144cf375869b40b7": "No se pudo leer lo que el paso iba a escribir.",
-  "d2d7bec5f3ee5f4b": [
-    "Solo por esta vez. Para las próximas,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "cambie la automatización"
-    },
-    "."
-  ],
   "d0745bde808667b0": "Otros bots, se añaden al proyecto",
   "f63db6072fadd9e4": "Yo",
   "71d374e384c306e2": "bug, ui",
@@ -24102,10 +24133,6 @@
   "a37dcc3021f46413": "En curso",
   "ff2b9f57c7ada0ae": "En revisión",
   "50c8d16fe223e3a2": "Sin prioridad",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Alta",
-  "1385dbf1d12edecf": "Media",
-  "864a3c4e018e6a72": "Baja",
   "7196a691b6f6f9c1": [
     "Falló una solicitud al entorno principal durante ",
     ["operation"],

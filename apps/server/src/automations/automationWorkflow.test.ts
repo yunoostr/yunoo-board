@@ -51,7 +51,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { unavailable, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
-import { type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
+import { invoke, step, type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -4359,5 +4359,187 @@ it.effect("a message in the inbox says which issue started its run, with its add
         });
       }),
     );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** "build", whose step fails while `broken`, alone or run by "release"; it is never tried again. */
+const pausing = (resumeAfter: ReadonlyArray<Duration.Input> = []) => {
+  const state = { broken: true, linkBroken: false };
+  const linked = Effect.suspend(() =>
+    state.linkBroken ? Effect.fail("It does not link") : Effect.succeed(2),
+  );
+  const build = workflow("build", { version: 1, payload: Schema.Json, resumeAfter }, () =>
+    step(
+      "compile",
+      { returns: Schema.Json },
+      Effect.suspend(() => (state.broken ? Effect.fail("It does not compile") : Effect.succeed(1))),
+    ).pipe(Effect.andThen(step("link", { returns: Schema.Json }, linked))),
+  );
+  const release = workflow("release", { version: 1, payload: Schema.Json }, () =>
+    Effect.as(invoke("built", build, {}), 3),
+  );
+  return { state, children: [build, release] };
+};
+const runsWorkflow = (name: string): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [
+    { id: "ship", title: `Ship ${name}`, type: "workflow", workflow: name },
+    {
+      id: "say",
+      title: "",
+      type: "notify",
+      message: [{ text: "Ended: " }, { ref: { step: "ship", path: ["outcome"] } }],
+    },
+  ],
+  links: [
+    { from: "trigger", to: "ship" },
+    { from: "ship", to: "say" },
+  ],
+});
+const pausesTold = (list: AutomationInboxList) =>
+  list.items.flatMap((item) =>
+    item.kind === "message" && item.pausedWorkflow !== undefined ? [item] : [],
+  );
+const inboxNow = inboxWhen(() => true);
+
+it.effect.each(["build", "release"])(
+  "a workflow paused below the step that runs %s is told once a pause, until it goes on",
+  (name) =>
+    Effect.gen(function* () {
+      const { state, children } = pausing();
+      const { boot, storage } = yield* harness(undefined, undefined, undefined, children);
+      const id = yield* automationWith(runsWorkflow(name)).pipe(Effect.provide(storage));
+      const pausedBuild = Effect.flatMap(Workflows.Workflows, (workflows) =>
+        workflows.list({ status: "paused" }).pipe(
+          Effect.repeat({
+            until: (runs) => runs.length > 0,
+            schedule: Schedule.spaced("1 second"),
+          }),
+          Effect.map((runs) => runs[0]!),
+        ),
+      );
+      const [runId, buildId] = yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          const run = yield* launch({ id });
+          const paused = yield* pausedBuild;
+          assert.strictEqual(paused.workflow, "build");
+          yield* runs.sweep;
+          yield* runs.sweep;
+          const told = pausesTold(yield* inboxNow);
+          assert.lengthOf(told, 1);
+          assert.deepInclude(told[0], { automationId: id, runId: run.runId, step: "ship" });
+          assert.deepInclude(told[0], { doneAt: null });
+          const below = { workflow: "build", runId: paused.runId };
+          assert.deepStrictEqual(told[0]!.pausedWorkflow, {
+            ...below,
+            stepTitle: `Ship ${name}`,
+          });
+          assert.deepStrictEqual((yield* workflows.get(run.runId)).pausedBelow, [
+            { step: "ship", ...below },
+          ]);
+          return [run.runId, paused.runId] as const;
+        }),
+      );
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          yield* runs.sweep;
+          assert.lengthOf(pausesTold(yield* inboxNow), 1);
+          // Resumed, it stops on its next step before anyone looks: another pause.
+          state.broken = false;
+          state.linkBroken = true;
+          yield* workflows.resume(buildId);
+          yield* workflows.waitFor(
+            buildId,
+            (run) => run.status === "paused" && run.detail?.includes("It does not link") === true,
+          );
+          yield* runs.sweep;
+          const again = pausesTold(yield* inboxNow);
+          assert.lengthOf(again, 2);
+          assert.lengthOf(
+            again.filter((item) => item.doneAt === null),
+            1,
+          );
+          // Put away by hand, it is not told again.
+          yield* runs.inboxDone({
+            ids: again.flatMap((item) => (item.doneAt === null ? [item.id] : [])),
+            putAway: true,
+          });
+          yield* runs.sweep;
+          assert.isTrue(pausesTold(yield* inboxNow).every((item) => item.doneAt !== null));
+          state.linkBroken = false;
+          yield* workflows.resume(buildId);
+          yield* workflows.waitFor(runId, (run) => run.status === "completed");
+          assert.isUndefined((yield* workflows.get(runId)).pausedBelow);
+          assert.lengthOf(pausesTold(yield* inboxNow), 2);
+          assert.include(messages(yield* inboxNow), "Ended: completed");
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  { stops: "the workflow", told: ["Ended: cancelled"] },
+  { stops: "the automation's run", told: [] },
+])("the message on a paused workflow goes once $stops is stopped", ({ stops, told }) =>
+  Effect.gen(function* () {
+    const { children } = pausing();
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, children);
+    const id = yield* automationWith(runsWorkflow("build")).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* pass(1);
+        yield* runs.sweep;
+        const paused = pausesTold(yield* inboxNow)[0]!;
+        assert.isNull(paused.doneAt);
+        if (stops === "the workflow") {
+          yield* workflows.cancel(paused.pausedWorkflow!.runId);
+          yield* workflows.waitFor(runId, (run) => run.status === "completed");
+          yield* runs.sweep;
+        } else yield* workflows.cancel(runId);
+        assert.isTrue(pausesTold(yield* inboxNow).every((item) => item.doneAt !== null));
+        assert.deepStrictEqual(
+          messages(yield* inboxNow).filter((line) => line.startsWith("Ended")),
+          told,
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a paused workflow is told once its own tries are over, its secrets withheld", () =>
+  Effect.gen(function* () {
+    const { children } = pausing(["10 minutes"]);
+    const { boot, storage } = yield* harness(undefined, undefined, undefined, children);
+    const id = yield* automationWith(runsWorkflow("build")).pipe(Effect.provide(storage));
+    const known = Layer.succeed(KnownSecrets.KnownSecrets, {
+      mask: Effect.succeed(KnownSecrets.maskOf(secretMask(["build"]))),
+    });
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* pass(5);
+        yield* runs.sweep;
+        assert.lengthOf(pausesTold(yield* inboxNow), 0);
+        assert.isUndefined((yield* workflows.get(runId)).pausedBelow);
+        yield* pass(10);
+        yield* runs.sweep;
+        const [told] = pausesTold(yield* inboxNow);
+        const [below] = (yield* workflows.get(runId)).pausedBelow ?? [];
+        assert.isDefined(told);
+        const { workflow: named, stepTitle } = told!.pausedWorkflow!;
+        for (const said of [told!.text, named, stepTitle, below!.workflow]) {
+          assert.notInclude(said, "build");
+        }
+      }),
+    ).pipe(Effect.provide(known));
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

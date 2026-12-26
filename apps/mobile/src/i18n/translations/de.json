@@ -4717,6 +4717,11 @@
   "3f4c4394275ba960": ["Wartet auf ", ["step"]],
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
+  "62544f1a54b2f0e6": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den dieser Schritt gestartet hat, ist pausiert. Die Automatisierung geht weiter, sobald er fortgesetzt wird."
+  ],
   "51df8f73d691521f": "Um diesmal zu ändern, was dieser Schritt tut, öffnen Sie diesen Lauf über seine Automatisierung an einem Computer.",
   "a454b3d98932b588": "Der Dienst",
   "b6a0137747022a0b": [

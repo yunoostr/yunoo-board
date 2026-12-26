@@ -1788,11 +1788,17 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       const steps = yield* store.steps(runId);
       const children = yield* store.children(runId, "all", "preview");
       const mask = yield* secrets;
+      const pausedBelow = (yield* store.pausedBelow(runId)).flatMap((paused) =>
+        resumesAt(paused) === undefined
+          ? [{ step: paused.below, workflow: mask.text(paused.workflow), runId: paused.run_id }]
+          : [],
+      );
       return {
         run: toRun(row, mask),
         references: yield* store.references(runId),
         questions: yield* questionsOf(yield* store.requestsOf([runId])),
         ...(children.length === 0 ? {} : { children: yield* toRuns(children) }),
+        ...(pausedBelow.length === 0 ? {} : { pausedBelow }),
         steps: steps.map((step) => ({
           name: step.name,
           kind: step.kind,

@@ -300,6 +300,8 @@ export function WorkflowTimeline(props: {
   readonly renderQuestion: (question: WorkflowQuestion) => ReactNode;
   readonly pausedAt: WorkflowBeat | null;
   readonly pause: ReactNode;
+  /** What holds up a step that waits for a paused workflow, in an automation's run. */
+  readonly pausedText: (step: string) => string | null;
   readonly onOpenStep: (step: string) => void;
   /** When the run was opened here: steps that start after it arrive with a short fade. */
   readonly openedAtMs: number;
@@ -418,8 +420,12 @@ export function WorkflowTimeline(props: {
   );
   const under = (beat: WorkflowBeat) => {
     const asked = props.question(beat);
+    const paused = props.pausedText(beat.name);
     return (
       <>
+        {paused === null ? null : (
+          <Text className="mt-1 mb-2 ms-8 text-sm text-foreground">{paused}</Text>
+        )}
         {asked === null ? null : (
           <View className="mt-1 mb-2 ms-8">{props.renderQuestion(asked)}</View>
         )}

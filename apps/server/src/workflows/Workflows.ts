@@ -2,6 +2,7 @@ import {
   type WorkflowCounts,
   type WorkflowHook,
   WorkflowQuestion,
+  type WorkflowPausedBelow,
   type WorkflowRunReference,
   type WorkflowRunsAboutInput,
   applyWorkflowRunsUpdate,
@@ -180,6 +181,7 @@ export class Workflows extends Context.Service<
         /** Its open questions. */
         readonly questions: ReadonlyArray<WorkflowQuestion>;
         readonly children?: ReadonlyArray<WorkflowStore.WorkflowRun>;
+        readonly pausedBelow?: ReadonlyArray<WorkflowPausedBelow>;
       },
       WorkflowRunNotFoundError | WorkflowInputError
     >;

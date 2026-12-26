@@ -847,6 +847,21 @@ export function workflowPausedBeat(
   return wentOn ? null : failed;
 }
 
+/** Which paused workflow holds up a step of an automation's run; null when none does. */
+export function stepPausedText(
+  detail: Pick<WorkflowRunDetail, "run" | "pausedBelow"> | null | undefined,
+  step: string,
+  resolve: M = mFallback,
+): string | null {
+  if (detail?.run.workflow.startsWith("automation:") !== true) return null;
+  const paused = detail.pausedBelow?.find((each) => each.step === step);
+  return paused === undefined
+    ? null
+    : resolve(
+        msg`The workflow “${{ workflow: paused.workflow }}”, started by this step, is paused. The automation goes on once it is resumed.`,
+      );
+}
+
 /** Trackers that are no git host, by kind. */
 export const STANDALONE_TRACKER_NAMES: Partial<Record<string, string>> = {
   linear: "Linear",

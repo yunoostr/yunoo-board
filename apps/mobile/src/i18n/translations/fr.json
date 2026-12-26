@@ -4762,6 +4762,11 @@
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
+  "62544f1a54b2f0e6": [
+    "Le workflow « ",
+    ["workflow"],
+    " », lancé par cette étape, est en pause. L'automatisation continuera quand il aura repris."
+  ],
   "51df8f73d691521f": "Pour changer ce que fait cette étape cette fois, ouvrez cette exécution depuis son automatisation, sur un ordinateur.",
   "a454b3d98932b588": "Le service",
   "b6a0137747022a0b": [["service"], " a refusé cette étape, et rien n'a été écrit."],

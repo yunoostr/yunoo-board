@@ -18,6 +18,7 @@ const { Children, server } = vi.hoisted(() => ({
     isPending: false,
     hasMovedOn: false,
     asked: [] as Array<unknown>,
+    pausedBelow: [] as Array<{ step: string; workflow: string; runId: string }>,
     refresh: vi.fn(),
     alert: vi.fn(),
   },
@@ -68,6 +69,7 @@ vi.mock("../../state/query", () => ({
               steps: server.steps,
               children: [],
               references: [],
+              pausedBelow: server.pausedBelow,
             }
           : null,
     error: asked === "run" ? server.error : null,
@@ -108,7 +110,12 @@ vi.mock("./WorkflowSubject", () => ({
   workflowSubjectLine: () => "",
 }));
 vi.mock("./WorkflowTimeline", () => ({
-  WorkflowTimeline: ({ pause }: { pause: ReactNode }) => <>{pause}</>,
+  WorkflowTimeline: (props: { pause: ReactNode; pausedText: (step: string) => string | null }) => (
+    <>
+      {props.pause}
+      {props.pausedText("ask")}
+    </>
+  ),
 }));
 
 import { WorkflowRunRouteScreen } from "./WorkflowRunRouteScreen";
@@ -166,6 +173,7 @@ beforeEach(() => {
   Object.assign(server, { readWith: null, error: null, isPending: false });
   server.hasMovedOn = false;
   server.asked.length = 0;
+  server.pausedBelow = [];
   server.refresh.mockClear();
   server.alert.mockClear();
 });
@@ -182,6 +190,14 @@ it("says what a service refused, in its words", () => {
   using screen = shown();
   expect(screen.page.textContent).toContain("Linear refused this step, and nothing was written.");
   expect(screen.page.textContent).toContain("Linear says: “Body is too long”");
+});
+
+it("says under a step that the workflow it started is paused", () => {
+  server.pausedBelow = [{ step: "ask", workflow: "build", runId: "run-2" }];
+  using screen = shown();
+  expect(screen.page.textContent).toContain(
+    "The workflow “build”, started by this step, is paused. The automation goes on once it is resumed.",
+  );
 });
 
 it("says why a step stopped and where it can be corrected", () => {
