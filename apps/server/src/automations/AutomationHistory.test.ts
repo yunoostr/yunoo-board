@@ -8,6 +8,7 @@ import {
   type AutomationHistoryEntry,
   type AutomationId,
   automationHistoryPlace,
+  AutomationInboxList,
   type AutomationValue,
   type IssueDetail,
   IssueOperationError,
@@ -317,11 +318,19 @@ const withAutomation = <A, E>(
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
+const inboxCodec = Schema.toCodecJson(AutomationInboxList);
+const sentInbox = (list: AutomationInboxList) =>
+  Schema.encodeEffect(inboxCodec)(list).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(inboxCodec)),
+    Effect.orDie,
+  );
 const inboxNow = Effect.flatMap(AutomationInbox.AutomationInbox, (inbox) =>
   inbox.list.pipe(
     Stream.take(1),
     Stream.runCollect,
-    Effect.map((lists) => lists[0]!.items),
+    // As it is sent: a list with one item no app takes would reach none.
+    Effect.flatMap((lists) => sentInbox(lists[0]!)),
+    Effect.map(({ items }) => items),
   ),
 );
 /** What the owner was told of runs that failed, open or put away. */
@@ -468,6 +477,33 @@ it.effect("a disconnected account stops the tries and tells the owner at once", 
         did: [{ step: "ask", type: "issue", action: "comment", count: 1, item }],
       });
       assert.notProperty(done, "failed");
+    }),
+  );
+});
+
+it.effect("a description that cannot be read is told as such, and read again on a resume", () => {
+  const tracker = tracked();
+  tracker.reads.failure = down("disconnected");
+  return withAutomation(
+    commenting([...text("Vu : "), ...fromTrigger("body")]),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const runId = yield* openedIssue(tracker, "La page est vide");
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      const [message, ...others] = yield* told;
+      assert.lengthOf(others, 0);
+      assert.deepInclude(message, { runId, onTrigger: true, stepTitle: "", tries: 1 });
+      assert.strictEqual(message?.failure.code, "disconnected");
+      assert.strictEqual(message?.about?.name, "VEL-1");
+      const [line] = (yield* pageOf(id)).entries;
+      assert.strictEqual(line?.kind === "run" ? line.failed?.step : null, "trigger");
+
+      tracker.reads.failure = null;
+      yield* workflows.resume(runId);
+      yield* workflows.waitFor(runId, (run) => run.status === "completed");
+      assert.strictEqual(tracker.comments.tried, 1);
+      assert.isNotNull((yield* told)[0]?.doneAt);
     }),
   );
 });

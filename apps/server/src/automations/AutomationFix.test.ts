@@ -501,6 +501,27 @@ it.effect(
   },
 );
 
+it.effect("a run stopped on what started it has no step to correct", () => {
+  const tracker = tracked();
+  tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
+  const step = { ...ask(""), body: [{ ref: { step: "trigger", path: ["body"] } }] };
+  return withAutomation(
+    graphOf(step),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const fixes = yield* AutomationFix.AutomationFix;
+      const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+      const failure = yield* failureOf(pause.runId);
+      assert.deepInclude(failure, { code: "missingItem" });
+      assert.notProperty(failure, "fixable");
+      assert.strictEqual((yield* Effect.flip(fixes.stepToFix(pause)))._tag, "AutomationRunError");
+      const values = { item: other("7").url };
+      const refused = yield* Effect.flip(fixes.fixStep({ ...pause, step: "trigger", values }));
+      assert.strictEqual(refused._tag, "AutomationRunError");
+    }),
+  );
+});
+
 it.effect("what a corrected step changes on another issue starts no automation", () => {
   const tracker = tracked();
   const chosen = { ...other("7"), state: { name: "Triage", category: "open" as const } };

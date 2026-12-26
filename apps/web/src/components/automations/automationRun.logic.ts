@@ -2,6 +2,7 @@ import {
   AUTOMATION_TRIGGER_ID,
   type AutomationGraph,
   type AutomationStep,
+  TRIGGER_BODY,
   type WorkflowRunDetail,
   type WorkflowRunStatus,
   type WorkflowStep,
@@ -50,12 +51,12 @@ const LAST_PART: Readonly<Record<string, string>> = { bot: "uses", approval: "cl
 /** What the run did with a step. */
 export function ranStep(
   detail: WorkflowRunDetail,
-  step: Pick<AutomationStep, "id" | "type">,
+  step: Pick<AutomationStep, "id" | "type"> | { readonly id: string; readonly type: "trigger" },
 ): RanStep {
   const own = detail.steps.filter(
     (each) => each.name === step.id || each.name.startsWith(`${step.id}/`),
   );
-  const main = own.find((each) => each.name === step.id);
+  const main = own.find((each) => each.name === (step.type === "trigger" ? TRIGGER_BODY : step.id));
   // Stopping a run marks what it was doing as failed: that step did not fail, it was cut short.
   // Resumed, a run is on its failed step again a moment before the step says so.
   const failed = own.findLast(
@@ -84,20 +85,28 @@ export function ranStep(
   return { state, main, failed, until: typeof wakes === "string" ? wakes : null };
 }
 
+/** What the run did with what started it: read its description, when a step uses it. */
+export function ranTrigger(detail: WorkflowRunDetail): RanStep {
+  const ran = ranStep(detail, { id: AUTOMATION_TRIGGER_ID, type: "trigger" });
+  return ran.state === "none" ? { ...ran, state: "done" } : ran;
+}
+
 /** What the trigger and each step gave, by step id, as the steps after them read it. */
 export const ranResults = (
   graph: AutomationGraph,
   detail: WorkflowRunDetail,
   trigger: Readonly<Record<string, Schema.Json>> | null,
-): Readonly<Record<string, Schema.Json>> =>
-  Object.fromEntries([
-    [AUTOMATION_TRIGGER_ID, trigger],
+): Readonly<Record<string, Schema.Json>> => {
+  const body = detail.steps.find((each) => each.name === TRIGGER_BODY)?.result ?? null;
+  return Object.fromEntries([
+    [AUTOMATION_TRIGGER_ID, body === null ? trigger : { ...trigger, body }],
     ...graph.steps.flatMap((step) => {
       const name = step.type === "bot" ? `${step.id}/uses` : step.id;
       const found = detail.steps.find((each) => each.name === name);
       return found === undefined ? [] : [[step.id, found.result] as const];
     }),
   ]);
+};
 
 /**
  * The issue or the pull request a step touched: the one its address names, as a step corrected in
@@ -156,9 +165,14 @@ export function ranPath(graph: AutomationGraph, detail: WorkflowRunDetail, place
   return ranStep(detail, target).state;
 }
 
-/** The step the run stopped on, when it did. */
-export const failedStep = (graph: AutomationGraph, detail: WorkflowRunDetail) =>
-  graph.steps.find((step) => ranStep(detail, step).state === "failed") ?? null;
+/** Where the run stopped, when it did: on a step, or on what started it. */
+export const stoppedOn = (graph: AutomationGraph, detail: WorkflowRunDetail) => {
+  const found = [
+    { id: AUTOMATION_TRIGGER_ID, ran: ranTrigger(detail) },
+    ...graph.steps.map((step) => ({ id: step.id, ran: ranStep(detail, step) })),
+  ].find(({ ran }) => ran.state === "failed");
+  return found === undefined ? null : { id: found.id, failure: found.ran.failed?.failure };
+};
 
 /** The steps the run finished. */
 export const doneSteps = (graph: AutomationGraph, detail: WorkflowRunDetail) =>

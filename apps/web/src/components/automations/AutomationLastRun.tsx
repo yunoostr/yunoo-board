@@ -20,8 +20,14 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { addressOf } from "./automationInfos";
 import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
-import { commentUrl, ranResults, touchedBy, waitsForPerson } from "./automationRun.logic";
-import { isSaidDone } from "./automationRunText";
+import {
+  commentUrl,
+  ranResults,
+  ranTrigger,
+  touchedBy,
+  waitsForPerson,
+} from "./automationRun.logic";
+import { isSaidDone, useFailureText } from "./automationRunText";
 import { useStepAction, useStepDone } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -129,6 +135,7 @@ export function AutomationLastRun(props: {
   const locale = useLocale();
   const stepAction = useStepAction(props.bots);
   const stepDone = useStepDone();
+  const failureText = useFailureText();
   // "2026-12-24T11:57", in UTC: the minute it is now, which draws it again each minute.
   const now = Date.parse(`${useNowMinute()}Z`);
   const { detail } = props;
@@ -210,9 +217,11 @@ export function AutomationLastRun(props: {
         )}
         <span className="min-w-0 flex-1 font-medium">
           {stuck
-            ? unable === null
-              ? gt`A step could not finish`
-              : gt`${{ name: unable }} could not finish`
+            ? ranTrigger(detail).state === "failed"
+              ? failureText.unreadTrigger(on)
+              : unable === null
+                ? gt`A step could not finish`
+                : gt`${{ name: unable }} could not finish`
             : waiting
               ? asker !== undefined
                 ? on === null

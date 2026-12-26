@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_TRIGGER_ID,
   AutomationId,
   type AutomationInboxItem,
   AutomationInboxAbout,
@@ -696,7 +697,14 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           ...(row.body.gone === undefined ? {} : { gone: row.body.gone }),
         }
       : row.body.kind === "runFailed"
-        ? { ...base, ...row.body, tries: Math.max(1, row.body.tries) }
+        ? {
+            ...base,
+            ...(row.step === AUTOMATION_TRIGGER_ID
+              ? { step: "trigger-body", onTrigger: true as const }
+              : {}),
+            ...row.body,
+            tries: Math.max(1, row.body.tries),
+          }
         : {
             ...base,
             kind: "approval",

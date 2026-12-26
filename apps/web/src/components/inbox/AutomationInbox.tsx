@@ -26,6 +26,8 @@ import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
+import { useFailureText as useStepFailureText } from "../automations/automationRunText";
+import { useWithheldText } from "../automations/withheldText";
 import { AnswersAhead, givenAnswer, useNamedBot } from "./AnswersAhead";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { askedIn, questionBlocks } from "./questionBlocks";
@@ -95,14 +97,18 @@ function useRequestRun({ environmentId, item }: EnvironmentAutomationItem, neede
 function useItemTitle(item: AutomationInboxItem) {
   const gt = useGT();
   const failure = useFailureText();
+  const withheld = useWithheldText();
   switch (item.kind) {
     case "approval":
-      return askedIn(item).title;
+      return withheld(askedIn(item).title);
     case "message":
-      return item.text;
+      return withheld(item.text);
     case "failure":
       return failure(item).title;
     case "runFailed":
+      if (item.onTrigger === true && item.about !== undefined) {
+        return gt`It is on, but its last run stopped: the description of ${{ item: item.about.name }} could not be read.`;
+      }
       return item.stepTitle === ""
         ? gt`It is on, but its last run stopped: a step failed.`
         : gt`It is on, but its last run stopped: the step “${{ step: item.stepTitle }}” failed.`;
@@ -131,6 +137,7 @@ function useOriginText() {
 /** The rest of a question. What the owner did not write is set apart and says where it is from. */
 function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionPart> }) {
   const originText = useOriginText();
+  const withheld = useWithheldText();
   return questionBlocks(props.parts).map(({ parts, from }, at) =>
     from === undefined ? (
       // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
@@ -138,10 +145,10 @@ function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionP
         {/* A value whose letters run the other way does not turn the owner's words round. */}
         {parts.map((part, index) =>
           part.from === undefined ? (
-            part.text
+            withheld(part.text)
           ) : (
             // oxlint-disable-next-line react/no-array-index-key -- the parts of a question never move
-            <bdi key={index}>{part.text}</bdi>
+            <bdi key={index}>{withheld(part.text)}</bdi>
           ),
         )}
       </p>
@@ -152,7 +159,7 @@ function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionP
           <span className="text-xs text-muted-foreground">{originText(from, false)}</span>
         )}
         <bdi className="whitespace-pre-line wrap-anywhere">
-          {parts.map((part) => part.text).join("")}
+          {withheld(parts.map((part) => part.text).join(""))}
         </bdi>
       </blockquote>
     ),
@@ -376,6 +383,7 @@ export function AutomationInboxDetail(props: {
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
   const run = useRequestRun(props.entry, item.kind === "approval" && givenAnswer(item) !== null);
+  const stepFailure = useStepFailureText();
   const title = useItemTitle(item);
   const originText = useOriginText();
   const asked = item.kind === "approval" ? askedIn(item) : null;
@@ -438,6 +446,9 @@ export function AutomationInboxDetail(props: {
             </a>
           )}
           {item.kind === "failure" ? <FailureBody item={item} /> : null}
+          {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (
+            <p className="text-sm wrap-anywhere">{stepFailure.long(item.failure)}</p>
+          ) : null}
           {item.kind === "approval" && item.outcome === null && item.deadline !== null ? (
             <p className="text-sm text-muted-foreground">
               {gt`Without an answer by ${{ deadline: formatDateTimeTimestamp(item.deadline, timestampFormat) }}, the automation decides by itself.`}

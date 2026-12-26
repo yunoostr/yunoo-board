@@ -32,6 +32,7 @@ import { Choice, Field, Missing, StillToFill } from "./automationFields";
 import type { Outcome } from "./AutomationRunActions";
 import { LabelsField, StateField, useNames } from "./AutomationStepPanel";
 import { servicePresentation } from "./automationStepText";
+import { useWithheldField, useWithheldText } from "./withheldText";
 
 /** What a person changed of a failed step and has not sent yet. */
 export interface StepDraft {
@@ -105,7 +106,9 @@ function ItemField(props: {
   readonly onPick: (url: string) => void;
 }) {
   const gt = useGT();
+  const withheld = useWithheldText();
   const { item, kind } = props;
+  const title = withheld(item?.title ?? "");
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const query = useDebouncedValue(typed.trim(), TYPING_MS);
@@ -135,7 +138,7 @@ function ItemField(props: {
               aria-label={
                 item === undefined
                   ? label
-                  : gt`${{ item: item.name }}: ${{ title: item.title }}. Choose another one`
+                  : gt`${{ item: item.name }}: ${{ title }}. Choose another one`
               }
             />
           }
@@ -150,7 +153,7 @@ function ItemField(props: {
                 <Logo aria-hidden className="size-4 shrink-0" />
               )}
               <span className="shrink-0 text-muted-foreground">{item.name}</span>
-              <span className="min-w-0 truncate">{item.title}</span>
+              <span className="min-w-0 truncate">{title}</span>
             </span>
           )}
         </PopoverTrigger>
@@ -340,6 +343,7 @@ function Fields(props: {
   const gt = useGT();
   const { draft, environmentId, known, step } = props;
   const kind = step.type === "pullRequest" ? "pullRequest" : "issue";
+  const hidden = useWithheldField();
   const problemText = useProblemText(kind);
   const names = useNames(environmentId, known.project);
   const lookUp = useAtomCommand(automationEnvironment.fixItem, { reportFailure: false });
@@ -390,9 +394,13 @@ function Fields(props: {
         {issueTitle === undefined ? null : (
           <Field label={gt`Title`} name="issueTitle">
             <Input
-              value={issueTitle}
+              value={hidden.shown(issueTitle)}
               aria-invalid={props.problems.has("issueTitle")}
-              onChange={(event) => change("issueTitle", { issueTitle: event.target.value })}
+              onChange={(event) =>
+                change("issueTitle", {
+                  issueTitle: hidden.typed(event.target.value, known.values.issueTitle),
+                })
+              }
             />
           </Field>
         )}
@@ -406,9 +414,11 @@ function Fields(props: {
             name="body"
           >
             <Textarea
-              value={body}
+              value={hidden.shown(body)}
               aria-invalid={props.problems.has("body")}
-              onChange={(event) => change("body", { body: event.target.value })}
+              onChange={(event) =>
+                change("body", { body: hidden.typed(event.target.value, known.values.body) })
+              }
             />
           </Field>
         )}
@@ -448,9 +458,13 @@ function Fields(props: {
         {assignee === undefined ? null : (
           <Field label={gt`Assignee`} name="assignee">
             <Input
-              value={assignee}
+              value={hidden.shown(assignee)}
               aria-invalid={props.problems.has("assignee")}
-              onChange={(event) => change("assignee", { assignee: event.target.value })}
+              onChange={(event) =>
+                change("assignee", {
+                  assignee: hidden.typed(event.target.value, known.values.assignee),
+                })
+              }
             />
           </Field>
         )}

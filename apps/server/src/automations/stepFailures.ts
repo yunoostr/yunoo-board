@@ -1,5 +1,6 @@
 // Why a step of an automation failed, as data: the app writes the sentence and offers what to do.
 import {
+  AUTOMATION_TRIGGER_ID,
   type AutomationStep,
   AutomationStorageError,
   IssueOperationError,
@@ -226,13 +227,15 @@ const FIXABLE: ReadonlySet<string> = new Set<StepFailureCode>([
 
 /**
  * Whether what a step writes is what stopped it, so a person may correct it for the run: never
- * while an earlier try may have written, nor for a merge, which only an approval decides.
+ * while an earlier try may have written, nor for a merge, which only an approval decides, nor for
+ * what started the run, which is no step of its graph.
  */
 export const isFixable = (error: StepError, step: AutomationStep) => {
   const { failure } = failureOf(error);
   return (
     FIXABLE.has(failure.code) &&
     failure.unsure !== true &&
+    step.id !== AUTOMATION_TRIGGER_ID &&
     (step.type === "issue" || (step.type === "pullRequest" && step.action !== "merge")) &&
     // What a new issue is filed in is the project's, which stays.
     (step.type !== "issue" || step.action !== "create" || failure.code === "refused")

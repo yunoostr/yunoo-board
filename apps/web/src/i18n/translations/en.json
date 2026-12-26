@@ -9389,6 +9389,7 @@
   "2323511ba43cafcb": "It started the automation.",
   "e5b504242275bd00": "It started nothing: the automation is not on.",
   "ba0f2bd88f74992e": "The automation is paused: this call waits with the others.",
+  "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
   "72bbbb2641fe926d": "It started nothing: a run was still going on.",
   "a13f7aa726ce1088": "It is the same call as before: it started nothing more.",
   "47d7f193b950c669": "It started nothing: too many are already waiting.",
@@ -9422,6 +9423,7 @@
   "bc135855c1b081f2": "Stop waiting",
   "6f35ce6463235127": "Try it",
   "865db050db82d63b": "Make your service call: what it sends shows here. The automation is on, so the call starts it too.",
+  "1f576e7db9754a13": "Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.",
   "a68a54406d7d4ee6": "Make your service call: what it sends shows here. The automation is paused, so the call waits with the others.",
   "1d9ef16d355b9ebc": "Make your service call: what it sends shows here, and starts nothing.",
   "69499123eb9a57a7": "Wait for a call",
@@ -9533,11 +9535,14 @@
   "aa68d5d3b8f18d46": ["If you say yes to “", ["name"], "”:"],
   "d8bf52041e4d5dde": ["maybe: ", ["line"]],
   "6c1317c06aa5ee85": ["If you say no to “", ["name"], "”:"],
+  "60266775bb030e46": ["If you say no to “", ["name"], "”, after a no to ", ["names"], ":"],
+  "3947010c65ccb2c6": ["“", ["name"], "”"],
   "dc7e7191d4d0f65e": "nothing more is written",
   "4a22f0d1ddcf24d9": "Do it for real?",
   "aa64c127765f0573": "It runs the automation as it is turned on. Nothing it does writes.",
   "ee128422e7b0ef25": "It will really write:",
   "70c07aa6b2be6b28": ["It will really write on ", ["item"], ":"],
+  "0a7867f1dfca7640": "The run before it is not over: this one starts once it is.",
   "5845a29c8e314266": "Run it",
   "c53908eb9dba0dcb": "Write for real",
   "e26d7cfbcd88d760": ["Write on ", ["item"]],
@@ -9552,7 +9557,7 @@
     " changed since the try: nothing was written. Make a new try to see what will be written."
   ],
   "4a2e3515ea319444": "It already ran for real since this try. Make a new try to run it once more.",
-  "a9213a3db38d1afc": "Yunoo restarted since this try: nothing was written. Make a new try first.",
+  "f8c9f351d7485b21": "Yunoo no longer keeps this try: nothing was written. Make a new try first.",
   "c50b12f1488f07b2": "A step of this try failed: nothing was written. Make a new try first.",
   "5710c8249ab860f4": "What was tried is not what runs: nothing was written. Make a new try first.",
   "c9a3db80cc0b95b4": "Nothing was run. Make a try first, then do it for real.",
@@ -9577,6 +9582,16 @@
   "bf4630b0adb59ac6": ["Try on ", ["item"]],
   "3310304df7775e18": "See how to install it",
   "54696ff0d5fe1b8e": "Connect",
+  "34a70cd17e0d86d6": [
+    "The try stopped at “",
+    ["name"],
+    "”: what comes after it is not known. Update Yunoo to try it whole."
+  ],
+  "f929baf2a975aba2": [
+    "The try stopped at “",
+    ["name"],
+    "”: what comes after it is not known. Correct this step, then make a new try."
+  ],
   "2b25d1e1ff0fc60e": [
     "The try stopped at “",
     ["name"],
@@ -9584,26 +9599,32 @@
   ],
   "f688d52f2952c5b1": "No issue or pull request suits what starts it yet",
   "da60688c417a672c": "Try: nothing was written in your apps",
-  "78dee485e82478d3": [
+  "ae59364a451c54c9": [
     [
       "count",
       "plural",
       {
-        "one": [
-          ["services"],
-          " did not answer: its issues are not in this try. Try again in a moment."
-        ],
-        "other": [
-          ["services"],
-          " did not answer: their issues are not in this try. Try again in a moment."
-        ]
+        "one": [["services"], " did not answer: what it holds is not in this try."],
+        "other": [["services"], " did not answer: what they hold is not in this try."]
       }
     ]
   ],
+  "a6f0864f58839418": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["services"], " asks to wait: what it holds is not in this try."],
+        "other": [["services"], " ask to wait: what they hold is not in this try."]
+      }
+    ]
+  ],
+  "d87189f4efe88d9a": "Try again in a moment.",
   "d4fd3a61a1912093": "This automation cannot start. Publish it again to put it back to work.",
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
   "10d111f3bca5e174": "This automation cannot start. Publish it again before you turn it on.",
   "a1ed4b487744fd78": "This automation cannot start. Change its steps, then publish it before you turn it on.",
+  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
   "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
@@ -9615,6 +9636,7 @@
   ],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
+  "7ae05af8e6978cb6": "It is paused.",
   "b9f033b9ebe47354": [
     "Too many starts in an hour: it was paused. ",
     ["count"],
@@ -9638,14 +9660,14 @@
   "9dc22774232e58d9": "This automation could not be read.",
   "f65a5f58a1a1ca3d": "Try on another one",
   "9136d176885f47ad": "Try on it",
-  "a3bf9c945c7318bb": "Automations",
   "d6a2fed7345a37c6": "Do it for real",
   "ab8d20793d6873ff": "Close the try",
+  "e20c131d6ea42c01": "Your changes do not run yet",
+  "3c23ca6d10f67270": "Apply the changes",
+  "a3bf9c945c7318bb": "Automations",
   "1634284963571239": "History",
   "16919c4ea289b112": "Try",
   "f77d000c0710f066": "Turn on",
-  "e20c131d6ea42c01": "Your changes do not run yet",
-  "3c23ca6d10f67270": "Apply the changes",
   "2543655df54b5176": "Active",
   "6e1cf7870eb5af9c": "Paused",
   "453a2e093239530a": "Turn it on and start what waited",
@@ -9658,6 +9680,7 @@
   "22039ec2757b28f9": "Keep my version",
   "6e32f8f1015a0a7a": "Take the other one",
   "c8358fa8f2841a40": "Make a new try",
+  "0a43e49ed53d17bc": "Correct the step",
   "6ff5e2b2c74346dc": "Automations are stopped for now. Yunoo tries again by itself.",
   "9269b0b5b909d804": "Publish",
   "dd4f92a41dd071fc": "Turn it on without them",
@@ -9907,11 +9930,6 @@
   "e19e783dc8dbff1c": "Its description",
   "32096534989eb4fb": "The comment",
   "0908a66d3aa1d0f5": "The priority",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "High",
-  "1385dbf1d12edecf": "Medium",
-  "864a3c4e018e6a72": "Low",
-  "ba30007427030d21": "None",
   "501eeb2d20d96a8d": "Its labels, in place of those it has",
   "61de1f4884a6ad66": "Who, in place of those it has",
   "3ba2d0480561d9b4": "Read the pull request",
@@ -10034,6 +10052,35 @@
   "7de9b7fddf1d188a": "No automation matches.",
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
+  "b72618e405ee806e": ["around ", ["time"]],
+  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting."],
+        "other": [["count"], " starts are waiting."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting, done ", ["when"]],
+        "other": [["count"], " starts are waiting, all done ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
+  "18d96754a7ddf1f6": [
+    "Your automations with a bot started ",
+    ["count"],
+    " times in the last hour, the most allowed: this one waits for room."
+  ],
+  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
   "b8280dcc9dac7ca8": "Title",
   "7e68a91eb4e7dcf5": "Comment",
   "a3d330ab723946ff": "Identifier",
@@ -10067,7 +10114,6 @@
   "af5d13ca738809c4": [["service"], " refused the step"],
   "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
-  "b162f6aadb93cc58": "a step could not finish",
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
   "089b55530c9397e7": [
     "The tool Yunoo reads ",
@@ -10097,7 +10143,11 @@
   "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
   "917faaa780c0f56d": "The step was tried again, and nothing more was written.",
   "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
+  "b162f6aadb93cc58": "a step could not finish",
+  "209a7a145ff494ea": "its description could not be read",
   "c1ca49535570474c": "The step could not finish.",
+  "fa161198d5d91652": "The description of what started the run could not be read.",
+  "cec540657daaef97": ["The description of ", ["item"], " could not be read."],
   "a9e6a8e1617d8ff6": [
     [
       "count",
@@ -10199,6 +10249,16 @@
   "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
   "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
+        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
+      }
+    ]
+  ],
   "f979daeed7c999f2": [
     "paused by itself: your automations with a bot started ",
     ["count"],
@@ -10333,8 +10393,14 @@
   "e8519cac1f0ffd2e": "Filed an issue",
   "7320a0976cf33a42": ["Labeled ", ["item"]],
   "52aebe432a59210c": ["Merged ", ["item"]],
+  "f98b62c5982b26c9": "Urgent",
+  "7250e8c92a1eb519": "High",
+  "2ed55b381a940e5d": "Medium",
+  "dac82900bd64559e": "Low",
+  "e9b326c742c0f184": "None",
   "5a2c9a176168d33a": ["the issue “", ["name"], "” gives"],
   "22cf98025d032530": ["the pull request “", ["name"], "” gives"],
+  "ba30007427030d21": "None",
   "23e1af7069cb6b6d": "a try does not start it, and it can write",
   "026f914651f28fc0": "works for real, and can write with its tools",
   "224f4fa34b28cef0": ["No answer within ", ["duration"], " counts as a yes"],
@@ -10347,21 +10413,6 @@
   "8dcef898f6611599": [["action"], ": nothing to write, so nothing is written"],
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
   "9056fd0312873c7e": ["Description: ", ["text"]],
-  "e2879f006ebefa6f": "It stopped here.",
-  "2df4d69c55b811c2": "Too many ways lead here: this try did not go further",
-  "071eacc8ce9f42db": ["Not known in advance: it goes by what “", ["name"], "” gives"],
-  "11e8df860bd4b920": "A try does not wait",
-  "70f18a99d0c638f1": "Brief ready, bot not launched",
-  "9aab07384bef70fa": "A try does not start it",
-  "1bc24e583bd63a62": "Message ready, not sent",
-  "bd6eaff750112e8a": "Question ready, not asked; goes on as if approved",
-  "3172fc5a0f13d819": "Nothing to write, so nothing is written",
-  "7c6ff2565a0eebb7": "Issue ready, not filed",
-  "a443cc9d113f0ecd": ["Would move to ", ["state"]],
-  "8957f6997ddca2de": "Merge ready, not done",
-  "aeddc59873504599": "Nothing to post: the comment is empty",
-  "aa91835455402603": "Comment ready, not posted",
-  "a4c3a562c66454c9": "Change ready, not made",
   "7cf6451346717e4f": "Sort new issues",
   "0efc4bc2e02dbd42": "A bot reads each new issue: it asks what is missing, or the issue moves to the state you choose.",
   "d4091bf2a6e40a64": "Study the issue",
@@ -10402,6 +10453,22 @@
   "143c08b46c0b3802": "No project has pull requests yet.",
   "241e46e1f0300cb6": ["The tool for ", ["service"], " is not installed."],
   "da3b756717fe1866": [["service"], " is not connected."],
+  "e2879f006ebefa6f": "It stopped here.",
+  "2df4d69c55b811c2": "Too many ways lead here: this try did not go further",
+  "071eacc8ce9f42db": ["Not known in advance: it goes by what “", ["name"], "” gives"],
+  "11e8df860bd4b920": "A try does not wait",
+  "70f18a99d0c638f1": "Brief ready, bot not launched",
+  "9aab07384bef70fa": "A try does not start it",
+  "1bc24e583bd63a62": "Message ready, not sent",
+  "bd6eaff750112e8a": "Question ready, not asked; goes on as if approved",
+  "3172fc5a0f13d819": "Nothing to write, so nothing is written",
+  "7c6ff2565a0eebb7": "Issue ready, not filed",
+  "a443cc9d113f0ecd": ["Would move to ", ["state"]],
+  "8957f6997ddca2de": "Merge ready, not done",
+  "aeddc59873504599": "Nothing to post: the comment is empty",
+  "aa91835455402603": "Comment ready, not posted",
+  "a4c3a562c66454c9": "Change ready, not made",
+  "9e1628fd93520797": "[hidden]",
   "2a387d9b2eb2c654": [["label"], " is disconnected. Its bots are hidden until it reconnects."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
@@ -13611,9 +13678,11 @@
     ]
   ],
   "c7360fa750473a0c": "the assignment",
+  "a36220353d0d1c65": ["the assignment to ", ["name"]],
   "f6b0055d2d259123": ["the move to ", ["state"]],
-  "9b1ec420f39cec37": "the priority",
-  "405f26314cc3c45f": "the labels",
+  "dab2fd37574ed78a": ["the priority (", ["priority"], ")"],
+  "780c7cdaf6287beb": "the removal of its labels",
+  "4410f6d54443cf84": ["the labels (", ["labels"], ")"],
   "e63c12f3418b7888": "the creation",
   "afe6742ba5c90276": "the merge",
   "279b98eadd527fd3": "a change",
@@ -13652,6 +13721,11 @@
     "” by itself."
   ],
   "7c7598069241141c": "The run ended before anyone answered.",
+  "00ec8baf60515e88": [
+    "It is on, but its last run stopped: the description of ",
+    ["item"],
+    " could not be read."
+  ],
   "d51b02cd94876e40": "A bot wrote this title",
   "502fd68ed19de45f": "Written by a bot",
   "21c538ce28683a88": "This title comes from the issue",
@@ -13673,7 +13747,6 @@
   "72e7c6715f434c10": "See the automation",
   "7265cc88f80607f7": "Edit the automation",
   "d27377e3d05dde53": "Put away",
-  "3947010c65ccb2c6": ["“", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " is disconnected"],
   "f7673f0a0b3c0848": [
     [
@@ -23708,6 +23781,10 @@
   "a37dcc3021f46413": "In Progress",
   "ff2b9f57c7ada0ae": "In Review",
   "50c8d16fe223e3a2": "No priority",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "High",
+  "1385dbf1d12edecf": "Medium",
+  "864a3c4e018e6a72": "Low",
   "7196a691b6f6f9c1": [
     "Primary environment request failed during ",
     ["operation"],
@@ -23871,48 +23948,5 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide",
-  "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
-  "1f576e7db9754a13": "Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.",
-  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
-  "7ae05af8e6978cb6": "It is paused.",
-  "b72618e405ee806e": ["around ", ["time"]],
-  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start is waiting."],
-        "other": [["count"], " starts are waiting."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start is waiting, done ", ["when"]],
-        "other": [["count"], " starts are waiting, all done ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
-  "18d96754a7ddf1f6": [
-    "Your automations with a bot started ",
-    ["count"],
-    " times in the last hour, the most allowed: this one waits for room."
-  ],
-  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
-        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Could not start a review guide"
 }
