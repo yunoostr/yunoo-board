@@ -17,15 +17,18 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import { deadlinePast, isOutageCause, type Outage, stored } from "./storageWait.ts";
 
 export { WorkflowRun, WorkflowRunStatus, WorkflowStep };
 
@@ -43,6 +46,9 @@ export interface SignalSender {
   readonly answeredBySession?: string | undefined;
   readonly answeredAt: string;
 }
+
+/** Stored with a change of a run, or neither is. What it gives is done once both are. */
+export type Beside = Effect.Effect<Effect.Effect<void>>;
 
 /** The run that invoked another, and the wait in it that hears how the other ended. */
 export interface RunParent {
@@ -316,8 +322,16 @@ export class WorkflowStore extends Context.Service<
      * side by side is still out, which it then waits on.
      */
     readonly runResumed: (runId: string) => Effect.Effect<void>;
-    /** `held` unsaid keeps what the run had: a run put back to paused is still held. */
-    readonly runPaused: (runId: string, detail: string, held?: boolean) => Effect.Effect<void>;
+    /**
+     * `held` unsaid keeps what the run had: a run put back to paused is still held. False when
+     * the pause is stored and `beside` never can be.
+     */
+    readonly runPaused: (
+      runId: string,
+      detail: string,
+      held?: boolean,
+      beside?: Beside,
+    ) => Effect.Effect<boolean>;
     /**
      * A paused run is running again. With `current`, only while that is still the pause: the
      * sweep's deadline was worked out from it. False when the run was not changed.
@@ -325,6 +339,7 @@ export class WorkflowStore extends Context.Service<
     readonly runUnpaused: (
       runId: string,
       current?: { readonly pauses: number; readonly updatedAt: string },
+      beside?: Beside,
     ) => Effect.Effect<boolean>;
     /**
      * The resume has reached the engine, so the run no longer waits for a person, and the places
@@ -346,6 +361,8 @@ export class WorkflowStore extends Context.Service<
         /** Only while it is still at this pause, by the run's `updatedAt`. */
         readonly pausedAt?: string | undefined;
       },
+      /** The run ends even when this never can be stored. */
+      beside?: Beside,
     ) => Effect.Effect<boolean>;
     readonly runTitle: (runId: string, title: string) => Effect.Effect<void>;
     /** The run's tags from now on, in place of any it had. */
@@ -479,6 +496,10 @@ export class WorkflowStore extends Context.Service<
       key: string,
       workflow: string | undefined,
     ) => Effect.Effect<ReadonlyArray<WaitRow>>;
+    /** Gives open waits back the time of `outage`, in which nobody's answer could be stored. */
+    readonly deadlinesMoved: (outage: Outage) => Effect.Effect<void>;
+    /** Stores by itself what a change was stored without: false when it is refused again. */
+    readonly savedBeside: (beside: Beside) => Effect.Effect<boolean>;
     readonly waitsPastDeadline: Effect.Effect<ReadonlyArray<WaitRow>>;
     readonly requests: Effect.Effect<ReadonlyArray<WaitRow>>;
     /** The open questions of these runs. */
@@ -542,6 +563,7 @@ export class WorkflowStore extends Context.Service<
     /** Who sent the kept signal and when it came. Undefined when none is kept, or it kept neither. */
     readonly mailSender: (signalId: string) => Effect.Effect<SignalSender | undefined>;
     readonly mailDelete: (signalId: string) => Effect.Effect<void>;
+    /** Always writes, so it also tells whether the database takes writes. */
     readonly mailExpire: Effect.Effect<void>;
     readonly run: (runId: string) => Effect.Effect<RunRow | undefined>;
     /** The run a workflow was started as under `key`, of whichever version. */
@@ -641,7 +663,11 @@ export const make = Effect.gen(function* () {
   // A write here is bookkeeping for a run the engine already journaled: failing it would park a
   // healthy run, so a database that cannot take it is a defect of the process instead.
   const write = <A, E>(runId: string, effect: Effect.Effect<A, E>) =>
-    effect.pipe(Effect.orDie, Effect.andThen(PubSub.publish(changes, runId)), Effect.asVoid);
+    stored(effect).pipe(
+      Effect.orDie,
+      Effect.andThen(PubSub.publish(changes, runId)),
+      Effect.asVoid,
+    );
   const waitColumns = sql`run_id, name, token, schema_json, request_json, watch_json, deadline, opened_at, woke_json`;
   // A run is also about each issue and pull request it touched, such as one it opened.
   const touchedKinds = [WorkflowReferenceKind.issue, WorkflowReferenceKind.pullRequest];
@@ -720,6 +746,24 @@ export const make = Effect.gen(function* () {
   });
 
   const hub = yield* Effect.serviceOption(MilestoneHub.MilestoneHub);
+  /** Stores `beside` in the transaction of a change that is kept even when `beside` never can be. */
+  const saved = Effect.fnUntraced(function* (beside: Beside | undefined) {
+    const said = yield* Effect.exit(
+      beside === undefined ? Effect.succeed(Effect.void) : sql.withTransaction(beside),
+    );
+    // An outage undoes the change too, and both are stored once it is over.
+    if (Exit.isFailure(said) && isOutageCause(said.cause)) {
+      return yield* Effect.failCause(said.cause);
+    }
+    return said;
+  });
+  const told = (said: Exit.Exit<Effect.Effect<void>, SqlError.SqlError>) =>
+    Exit.isSuccess(said)
+      ? Effect.as(said.value, true)
+      : Effect.as(
+          Effect.logWarning("A run changed without what goes with it being stored", said.cause),
+          false,
+        );
   /** Tells the milestone hub of a transition this store just wrote, under an id stable for it. */
   const tell = Effect.fn("WorkflowStore.tell")(function* (
     runId: string,
@@ -897,7 +941,7 @@ export const make = Effect.gen(function* () {
             };
           }),
         )
-        .pipe(Effect.orDie);
+        .pipe(stored, Effect.orDie);
       yield* PubSub.publish(changes, place.runId);
       return asked;
     }),
@@ -927,7 +971,7 @@ export const make = Effect.gen(function* () {
             return true;
           }),
         )
-        .pipe(Effect.orDie);
+        .pipe(stored, Effect.orDie);
       yield* PubSub.publish(changes, runId);
       return back;
     }),
@@ -945,7 +989,7 @@ export const make = Effect.gen(function* () {
       return rows.length > 0;
     }),
     placesGiven: Effect.gen(function* () {
-      const given = yield* sql.withTransaction(give).pipe(Effect.orDie);
+      const given = yield* sql.withTransaction(give).pipe(stored, Effect.orDie);
       for (const place of given) yield* PubSub.publish(changes, place.run_id);
       return given;
     }),
@@ -974,7 +1018,7 @@ export const make = Effect.gen(function* () {
           )
           ON CONFLICT DO NOTHING
           RETURNING run_id
-        `.pipe(Effect.orDie);
+        `.pipe(stored, Effect.orDie);
       if (inserted.length === 0) return;
       yield* PubSub.publish(changes, run.runId);
       yield* tell(run.runId, run.runId, at, { type: "workflow.run_started" });
@@ -1076,7 +1120,7 @@ export const make = Effect.gen(function* () {
         `,
       );
     }),
-    runPaused: Effect.fn("WorkflowStore.runPaused")(function* (runId, detail, held) {
+    runPaused: Effect.fn("WorkflowStore.runPaused")(function* (runId, detail, held, beside) {
       const at = yield* now;
       const reason = detailCut((yield* secrets).text(detail));
       const paused = yield* sql
@@ -1096,26 +1140,39 @@ export const make = Effect.gen(function* () {
                 WHERE run_id = ${runId} AND state IN ('held', 'back')
               `;
             }
-            return rows;
+            return { rows, said: yield* saved(rows.length === 0 ? undefined : beside) };
           }),
         )
-        .pipe(Effect.orDie);
+        .pipe(stored, Effect.orDie);
       yield* PubSub.publish(changes, runId);
-      if (paused.length > 0) {
+      if (paused.rows.length > 0) {
         yield* tell(runId, `${runId}:${at}`, at, { type: "workflow.run_paused", reason });
       }
+      return yield* told(paused.said);
     }),
-    runUnpaused: Effect.fn("WorkflowStore.runUnpaused")(function* (runId, current) {
+    runUnpaused: Effect.fn("WorkflowStore.runUnpaused")(function* (runId, current, beside) {
       const at = yield* now;
-      const rows = yield* sql`
-        UPDATE workflow_runs SET status = 'running', detail = NULL, updated_at = ${at}
-        WHERE run_id = ${runId} AND ended_at IS NULL AND status = 'paused'
-          AND (${current === undefined ? 1 : 0} = 1
-            OR (pauses = ${current?.pauses ?? 0} AND updated_at = ${current?.updatedAt ?? ""}))
-        RETURNING run_id
-      `.pipe(Effect.orDie);
+      const said = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const rows = yield* sql`
+              UPDATE workflow_runs SET status = 'running', detail = NULL, updated_at = ${at}
+              WHERE run_id = ${runId} AND ended_at IS NULL AND status = 'paused'
+                AND (${current === undefined ? 1 : 0} = 1
+                  OR (pauses = ${current?.pauses ?? 0} AND updated_at = ${current?.updatedAt ?? ""}))
+              RETURNING run_id
+            `;
+            return rows.length === 0
+              ? undefined
+              : beside === undefined
+                ? Effect.void
+                : yield* beside;
+          }),
+        )
+        .pipe(stored, Effect.orDie);
       yield* PubSub.publish(changes, runId);
-      if (rows.length === 0) return false;
+      if (said === undefined) return false;
+      yield* said;
       yield* tell(runId, `${runId}:${at}`, at, { type: "workflow.run_resumed" });
       return true;
     }),
@@ -1139,6 +1196,7 @@ export const make = Effect.gen(function* () {
       reason,
       result,
       only = {},
+      beside,
     ) {
       const at = yield* now;
       const mask = yield* secrets;
@@ -1177,7 +1235,7 @@ export const make = Effect.gen(function* () {
               RETURNING run_id
             `;
             if (rows.length === 0 && (only.queued !== undefined || only.pausedAt !== undefined))
-              return { ended: false, closed: [] };
+              return { ended: false, closed: [], said: Exit.succeed(Effect.void) };
             const closed = yield* sql<Pick<WaitRow, "name" | "request_json" | "opened_at">>`
               DELETE FROM workflow_waits WHERE run_id = ${runId}
               RETURNING name, request_json, opened_at
@@ -1192,12 +1250,14 @@ export const make = Effect.gen(function* () {
               }
               yield* sql`DELETE FROM workflow_pool_places WHERE run_id = ${runId}`;
             }
-            return { ended: rows.length > 0, closed };
+            const said = yield* saved(rows.length === 0 ? undefined : beside);
+            return { ended: rows.length > 0, closed, said };
           }),
         )
-        .pipe(Effect.orDie);
+        .pipe(stored, Effect.orDie);
       yield* PubSub.publish(changes, runId);
       if (!ended.ended) return false;
+      yield* told(ended.said);
       for (const wait of ended.closed) {
         if (wait.request_json === null) continue;
         yield* tell(runId, `${runId}:${wait.name}:${wait.opened_at}`, at, {
@@ -1256,6 +1316,7 @@ export const make = Effect.gen(function* () {
             started_at = excluded.started_at
         RETURNING attempts
       `.pipe(
+        stored,
         Effect.orDie,
         Effect.tap(() => PubSub.publish(changes, runId)),
         Effect.uninterruptible,
@@ -1303,7 +1364,7 @@ export const make = Effect.gen(function* () {
         FROM workflow_runs WHERE run_id = ${wait.runId} AND ended_at IS NULL
         ON CONFLICT (run_id, name) DO NOTHING
         RETURNING name
-      `.pipe(Effect.orDie);
+      `.pipe(stored, Effect.orDie);
       if (opened.length === 0) return;
       yield* PubSub.publish(changes, wait.runId);
       if (wait.requestJson === null) return;
@@ -1351,7 +1412,7 @@ export const make = Effect.gen(function* () {
         return taken.length > 0;
       },
       (effect, runId, name, woke) =>
-        sql.withTransaction(effect).pipe(
+        stored(sql.withTransaction(effect)).pipe(
           Effect.catchIf(
             (error) => error === "seen",
             () => Effect.succeed(false),
@@ -1420,6 +1481,7 @@ export const make = Effect.gen(function* () {
           }),
         )
         .pipe(
+          stored,
           Effect.catchIf(
             (error) => error === "gone",
             () => Effect.succeed("gone" as const),
@@ -1533,7 +1595,7 @@ export const make = Effect.gen(function* () {
         INSERT INTO workflow_marks (run_id, name, count) VALUES (${runId}, ${name}, 1)
         ON CONFLICT (run_id, name) DO UPDATE SET count = count + 1
         RETURNING count
-      `.pipe(Effect.orDie);
+      `.pipe(stored, Effect.orDie);
       return Number(rows[0]?.count ?? 1);
     }),
     children: Effect.fn("WorkflowStore.children")(function* (runId, state, result) {
@@ -1685,6 +1747,34 @@ export const make = Effect.gen(function* () {
         ORDER BY opened_at
       `.pipe(Effect.orDie);
     }),
+    savedBeside: Effect.fn("WorkflowStore.savedBeside")(function* (beside) {
+      const said = yield* saved(beside);
+      if (Exit.isFailure(said)) return false;
+      yield* said.value;
+      return true;
+    }, Effect.orDie),
+    deadlinesMoved: Effect.fn("WorkflowStore.deadlinesMoved")(function* (outage) {
+      yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const open = yield* sql<
+              Pick<WaitRow, "run_id" | "name" | "opened_at"> & { deadline: string }
+            >`
+              SELECT run_id, name, opened_at, deadline FROM workflow_waits
+              WHERE deadline IS NOT NULL AND signalled_at IS NULL
+            `;
+            for (const wait of open) {
+              const deadline = deadlinePast(outage, wait.deadline, wait.opened_at);
+              if (deadline === wait.deadline) continue;
+              yield* sql`
+                UPDATE workflow_waits SET deadline = ${deadline}
+                WHERE run_id = ${wait.run_id} AND name = ${wait.name}
+              `;
+            }
+          }),
+        )
+        .pipe(Effect.orDie);
+    }),
     waitsPastDeadline: Effect.flatMap(now, (at) =>
       sql<WaitRow>`
         SELECT ${waitColumns} FROM workflow_waits
@@ -1805,7 +1895,7 @@ export const make = Effect.gen(function* () {
       yield* sql`
         UPDATE workflow_steps SET result_json = ${kept}, said = ${keptSaid}
         WHERE run_id = ${runId} AND name = ${name}
-      `.pipe(Effect.orDie);
+      `.pipe(stored, Effect.orDie);
     }),
     cut: Effect.fnUntraced(function* (reason) {
       const kept = detailCut(reason);
@@ -1877,7 +1967,7 @@ export const make = Effect.gen(function* () {
             `,
           ),
         )
-        .pipe(Effect.orDie);
+        .pipe(stored, Effect.orDie);
     }),
     mailNext: Effect.fn("WorkflowStore.mailNext")(function* (addresses, passed = new Set()) {
       const at = yield* now;
@@ -1912,11 +2002,20 @@ export const make = Effect.gen(function* () {
     mailDelete: Effect.fn("WorkflowStore.mailDelete")(function* (signalId) {
       yield* sql`DELETE FROM workflow_mail WHERE signal_id = ${signalId}`.pipe(Effect.orDie);
     }),
-    mailExpire: Effect.gen(function* () {
-      const at = yield* DateTime.now;
-      yield* sql`DELETE FROM workflow_mail WHERE expires_at <= ${DateTime.formatIso(at)}`;
-      yield* sql`DELETE FROM workflow_signals WHERE kept_until <= ${DateTime.formatIso(at)}`;
-    }).pipe(Effect.orDie),
+    mailExpire: sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const at = DateTime.formatIso(yield* DateTime.now);
+          yield* sql`DELETE FROM workflow_mail WHERE expires_at <= ${at}`;
+          // Written to be deleted: a full disk takes a statement that changes nothing.
+          yield* sql`
+            INSERT INTO workflow_signals (signal_id, kept_until) VALUES ('', ${at})
+            ON CONFLICT (signal_id) DO UPDATE SET kept_until = excluded.kept_until
+          `;
+          yield* sql`DELETE FROM workflow_signals WHERE kept_until <= ${at}`;
+        }),
+      )
+      .pipe(Effect.orDie),
     run: Effect.fn("WorkflowStore.run")(function* (runId) {
       const rows = yield* sql<RunRow>`SELECT * FROM workflow_runs WHERE run_id = ${runId}`.pipe(
         Effect.orDie,
@@ -2162,7 +2261,7 @@ export const make = Effect.gen(function* () {
             return true;
           }),
         )
-        .pipe(Effect.orDie);
+        .pipe(stored, Effect.orDie);
       if (changed) yield* PubSub.publish(changes, runId);
     }),
     references: Effect.fn("WorkflowStore.references")(function* (runId) {

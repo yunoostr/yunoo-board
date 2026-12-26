@@ -1,0 +1,826 @@
+// A step that did its work and could not save it: the real engine on a database that refuses its
+// writes, for one table or for all of them, until it is repaired.
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import {
+  type AutomationGraph,
+  type AutomationInboxItem,
+  AutomationStorageError,
+} from "@yunoo/contracts";
+import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as Digest from "effect/crypto/Digest";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Clock from "effect/Clock";
+import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
+import { TestClock } from "effect/testing";
+
+import { runMigrations } from "../persistence/Migrations.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { makeStorageHealth, StorageHealth } from "../workflows/storageWait.ts";
+import { step, wait, type WorkflowDefinition, workflow } from "../workflows/workflow.ts";
+import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
+import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
+import * as WorkflowStore from "../workflows/WorkflowStore.ts";
+import * as Workflows from "../workflows/Workflows.ts";
+import * as AutomationInbox from "./AutomationInbox.ts";
+import * as AutomationRuns from "./AutomationRuns.ts";
+import * as Automations from "./Automations.ts";
+import { automationDefinition } from "./automationWorkflow.ts";
+import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
+import { launch } from "./testing/launch.ts";
+
+const text = (value: string) => [{ text: value }];
+
+/** When the database stops taking writes: with the write a step made, or once its result is stored. */
+type Moment = "written" | "stored";
+
+const harness = Effect.fnUntraced(function* (
+  children: ReadonlyArray<WorkflowDefinition<Schema.Json>> = [],
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-unsaved-" });
+  const database = NodeSqliteClient.layer({ filename: path.join(directory, "state.sqlite") });
+  yield* Effect.provide(runMigrations(), database);
+  yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-26T09:00:00Z")));
+  const storage = Layer.mergeAll(Automations.layer, AutomationInbox.layer).pipe(
+    Layer.provideMerge(SecureRandom.layerWebCrypto),
+    Layer.provideMerge(ServerSettings.layerTest({ automationsEnabled: true })),
+    Layer.provideMerge(database),
+  );
+
+  const tracker = fakeTracker();
+  const issue = issueOf({ key: "52", createdAt: "2026-12-20T09:00:00Z" });
+  const pullRequest = pullRequestOf({ number: 7, createdAt: "2026-12-20T08:00:00Z" });
+  tracker.issues.push(issue);
+  tracker.pullRequests.push(pullRequest);
+
+  /** Every write a service or a bot's launch got, by what it was. */
+  const sent: Array<string> = [];
+  /** Run once, as the first write of the step under test is done. */
+  const once: { done: Effect.Effect<void> } = { done: Effect.void };
+  const written = (what: string) =>
+    Effect.suspend(() => {
+      sent.push(what);
+      const done = once.done;
+      once.done = Effect.void;
+      return done;
+    });
+  const { issues, pullRequests } = tracker.service;
+  const forge = WorkflowForge.of({
+    ...tracker.service,
+    issues: {
+      ...issues,
+      comment: (...input) => Effect.tap(issues.comment(...input), () => written("comment")),
+      setState: (...input) => Effect.tap(issues.setState(...input), () => written("setState")),
+      update: (...input) => Effect.tap(issues.update(...input), () => written("update")),
+      create: (...input) => Effect.tap(issues.create(...input), () => written("create")),
+    },
+    pullRequests: {
+      ...pullRequests,
+      comment: (...input) => Effect.tap(pullRequests.comment(...input), () => written("comment")),
+      label: (...input) => Effect.tap(pullRequests.label(...input), () => written("label")),
+      act: (...input) =>
+        Effect.tap(pullRequests.act(...input), () => {
+          tracker.pullRequests[0] = { ...pullRequest, state: "merged" };
+          return written("merge");
+        }),
+    },
+  });
+  /** Run once, as the result of the step "work" is stored, before the engine's journal has it. */
+  const stored: { done: Effect.Effect<void> } = { done: Effect.void };
+  const store = Layer.effect(
+    WorkflowStore.WorkflowStore,
+    Effect.map(WorkflowStore.WorkflowStore, (kept) =>
+      WorkflowStore.WorkflowStore.of({
+        ...kept,
+        stepResult: (runId, name, result) =>
+          Effect.andThen(
+            kept.stepResult(runId, name, result),
+            Effect.suspend(() => {
+              if (name !== "work") return Effect.void;
+              const done = stored.done;
+              stored.done = Effect.void;
+              return done;
+            }),
+          ),
+      }),
+    ),
+  ).pipe(Layer.provide(WorkflowStore.layer));
+  /** What the server logged, but for what it says of each start. */
+  const logged: Array<string> = [];
+  const logs = Logger.layer([
+    Logger.make(({ logLevel, message }) => {
+      if (logLevel !== "Debug" && logLevel !== "Trace") {
+        logged.push(`${logLevel} ${[message].flat().map(String).join(" ")}`);
+      }
+    }),
+  ]);
+  const threads = new Set<string>();
+  const agents = Layer.succeed(
+    WorkflowAgents,
+    WorkflowAgents.of({
+      // As the real one: a start under a key it has already gives the thread of that key.
+      start: ({ key }) =>
+        Effect.suspend(() => {
+          const isNew = !threads.has(key);
+          threads.add(key);
+          return isNew ? written("thread") : Effect.void;
+        }).pipe(Effect.as({ threadId: `thread ${key}`, turnId: "turn" })),
+      result: () =>
+        Effect.succeed({ ending: "completed" as const, detail: "", reply: "", output: {} }),
+      uses: () => Effect.succeed({ used: [], unused: [] }),
+      asked: () => Effect.succeed({ waitedMs: 0, waitingSince: null }),
+      interrupt: () => Effect.succeed("stopped" as const),
+    }),
+  );
+
+  /** The server stops for good as this change of the inbox is being stored, or just after. */
+  const stops: { at: `${"during" | "after"} ${"runFailed" | "runGoesOn"}` | null } = { at: null };
+  const reached = { stop: false };
+  /** The disk is full from the moment what a run leaves open is to be closed. */
+  const full = { closing: false };
+  const stopAt = (moment: NonNullable<typeof stops.at>) =>
+    Effect.suspend(() => {
+      if (stops.at !== moment) return Effect.void;
+      reached.stop = true;
+      return Effect.never;
+    });
+  const stoppable = <E>(
+    what: "runFailed" | "runGoesOn",
+    change: Effect.Effect<Effect.Effect<void>, E>,
+  ) =>
+    change.pipe(
+      Effect.tap(() => stopAt(`during ${what}`)),
+      Effect.map((said) => Effect.andThen(said, stopAt(`after ${what}`))),
+    );
+
+  const boot = <A, E>(
+    use: Effect.Effect<
+      A,
+      E,
+      | Workflows.Workflows
+      | AutomationRuns.AutomationRuns
+      | Automations.Automations
+      | AutomationInbox.AutomationInbox
+      | SqlClient.SqlClient
+      | Scope.Scope
+    >,
+  ) =>
+    Effect.gen(function* () {
+      const automations = yield* Automations.Automations;
+      const inbox = yield* AutomationInbox.AutomationInbox;
+      const definitions = [
+        ...(yield* automations.runnable).flatMap((version) =>
+          "graph" in version
+            ? [
+                automationDefinition({
+                  ...version,
+                  inbox: {
+                    ...inbox,
+                    runFailed: (...input) => stoppable("runFailed", inbox.runFailed(...input)),
+                    runGoesOn: (...input) => stoppable("runGoesOn", inbox.runGoesOn(...input)),
+                    closeRun: (...input) =>
+                      Effect.suspend(() =>
+                        full.closing ? Effect.fail(diskFull) : inbox.closeRun(...input),
+                      ),
+                  },
+                  workflowOf: (name) => children.find((each) => each.name === name),
+                }),
+              ]
+            : [],
+        ),
+        ...children,
+      ];
+      const server = AutomationRuns.layer.pipe(
+        Layer.provide(ManagedPolicy.layerTest()),
+        Layer.provide(Digest.layerWebCrypto),
+        Layer.provide(Layer.succeed(WorkflowForge, forge)),
+        Layer.provideMerge(
+          WorkflowEngine.layer(definitions, store).pipe(
+            Layer.provide(agents),
+            Layer.provide(Layer.succeed(WorkflowForge, forge)),
+            Layer.provide(NodeCrypto.layer),
+          ),
+        ),
+        Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+        Layer.provideMerge(Layer.succeed(StorageHealth, makeStorageHealth())),
+        Layer.provideMerge(logs),
+        Layer.provideMerge(
+          Layer.succeedContext(
+            yield* Effect.context<
+              | Automations.Automations
+              | AutomationInbox.AutomationInbox
+              | SqlClient.SqlClient
+              | ServerSettings.ServerSettingsService
+              | SecureRandom.SecureRandom
+            >(),
+          ),
+        ),
+      );
+      return yield* Effect.provide(use, server);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(storage),
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+    );
+  return {
+    boot,
+    storage,
+    tracker,
+    sent,
+    once,
+    stored,
+    issue,
+    pullRequest,
+    stops,
+    reached,
+    full,
+    logged,
+  };
+});
+
+const diskFull = new AutomationStorageError({
+  operation: "write",
+  cause: Object.assign(new Error("full"), { errcode: 13 }),
+});
+/** The database takes no write until `repaired`. */
+const breaks = Effect.flatMap(SqlClient.SqlClient, (sql) =>
+  Effect.orDie(sql.unsafe("PRAGMA query_only = ON")),
+);
+/** One table refuses a change for good: no wait helps. */
+const refuses = (table: string, change: "INSERT" | "UPDATE", when = "") =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
+    Effect.orDie(
+      sql.unsafe(
+        `CREATE TRIGGER refused BEFORE ${change} ON ${table} ${when}
+         BEGIN SELECT RAISE(ABORT, 'refused'); END`,
+      ),
+    ),
+  );
+const repaired = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql.unsafe("PRAGMA query_only = OFF");
+  yield* sql.unsafe("DROP TRIGGER IF EXISTS refused");
+}).pipe(Effect.orDie);
+
+type Step = AutomationGraph["steps"][number];
+type Given = { readonly issue: string; readonly pullRequest: string };
+interface Case {
+  readonly name: string;
+  readonly step: (given: Given) => Step;
+  readonly sent: string;
+}
+const onIssue = (action: string, more: object) => (given: Given) =>
+  ({
+    id: "work",
+    title: "",
+    type: "issue",
+    action,
+    project: "project-1",
+    issue: text(given.issue),
+    ...more,
+  }) as Step;
+const onPull = (action: string, more: object) => (given: Given) =>
+  ({
+    id: "work",
+    title: "",
+    type: "pullRequest",
+    action,
+    project: "project-1",
+    pullRequest: text(given.pullRequest),
+    ...more,
+  }) as Step;
+
+const cases: ReadonlyArray<Case> = [
+  {
+    name: "create",
+    step: () => ({
+      id: "work",
+      title: "",
+      type: "issue",
+      action: "create",
+      project: "project-1",
+      issueTitle: text("New"),
+      body: text("Body"),
+    }),
+    sent: "create",
+  },
+  { name: "comment", step: onIssue("comment", { body: text("Hello") }), sent: "comment" },
+  { name: "move", step: onIssue("setState", { state: "Todo" }), sent: "setState" },
+  { name: "priority", step: onIssue("setPriority", { priority: "high" }), sent: "update" },
+  { name: "labels", step: onIssue("replaceLabels", { labels: ["bug"] }), sent: "update" },
+  {
+    name: "assignee",
+    step: onIssue("replaceAssignees", { assignee: text("yunoo") }),
+    sent: "update",
+  },
+  { name: "merge", step: onPull("merge", {}), sent: "merge" },
+  { name: "PR comment", step: onPull("comment", { body: text("Hello") }), sent: "comment" },
+  { name: "PR label", step: onPull("label", { labels: ["bug"] }), sent: "label" },
+  {
+    name: "bot",
+    step: () => ({ id: "work", title: "", type: "bot", bot: "hugo", brief: text("Look") }) as Step,
+    sent: "thread",
+  },
+];
+
+const said = (items: ReadonlyArray<AutomationInboxItem>) =>
+  items.flatMap((item) =>
+    item.kind === "runFailed"
+      ? [`failed ${item.step} ${item.doneAt === null ? "open" : "closed"}`]
+      : item.kind === "message"
+        ? [item.text]
+        : [],
+  );
+const itemsNow = Effect.flatMap(AutomationInbox.AutomationInbox, (inbox) =>
+  inbox.list.pipe(
+    Stream.take(1),
+    Stream.runCollect,
+    Effect.map((lists) => lists[0]!.items),
+  ),
+);
+
+const published = (graph: AutomationGraph) =>
+  Effect.gen(function* () {
+    const automations = yield* Automations.Automations;
+    const created = yield* automations.create({ name: "Test", graph });
+    yield* automations.publish({ id: created.id, baseVersion: null, revision: 0 });
+    yield* automations.setEnabled({ id: created.id, enabled: true });
+    return created.id;
+  });
+const stopReached = (reached: { readonly stop: boolean }) =>
+  Effect.repeat(Effect.sleep("1 second"), { until: () => reached.stop });
+const ends = (runId: string) =>
+  Effect.gen(function* () {
+    const workflows = yield* Workflows.Workflows;
+    const ended = yield* workflows
+      .waitFor(runId, (run) => run.endedAt !== null)
+      .pipe(Effect.timeoutOption("3 hours"));
+    return Option.getOrUndefined(Option.map(ended, (run) => run.status));
+  });
+const answers = (approve: boolean) =>
+  Effect.gen(function* () {
+    const runs = yield* AutomationRuns.AutomationRuns;
+    const approval = (yield* itemsNow).find((item) => item.kind === "approval");
+    return yield* runs.answer({ id: approval!.id, approve }, { label: "test", sessionId: "s" });
+  });
+const after: Step = { id: "after", title: "", type: "notify", message: text("after") };
+const inARow = (...steps: ReadonlyArray<Step>): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps,
+  links: steps.map((each, index) => {
+    const from = steps[index - 1];
+    return {
+      from: from?.id ?? "trigger",
+      to: each.id,
+      ...(from?.type === "approval" ? { branch: "yes" as const } : {}),
+    };
+  }),
+});
+const approval = (more: object = {}): Step =>
+  ({ id: "ok", title: "", type: "approval", question: text("Go on?"), ...more }) as Step;
+const comment = (issue: string) =>
+  onIssue("comment", { body: text("Hello") })({ issue, pullRequest: "" });
+const commentThenWait = (issue: string) =>
+  inARow(comment(issue), {
+    id: "rest",
+    title: "",
+    type: "wait",
+    duration: { amount: 2, unit: "days" },
+  });
+const DOWN =
+  "Warn The database takes no writes: runs keep what they did, and store it once it does";
+const BACK = "Info The database takes writes again: runs go on";
+
+for (const moment of ["written", "stored"] as const satisfies ReadonlyArray<Moment>) {
+  for (const restarts of [false, true]) {
+    it.effect.each(cases)(
+      `the database down once the work is ${moment}${restarts ? ", and a restart" : ""}: $name is done once`,
+      (each) =>
+        Effect.gen(function* () {
+          const { boot, storage, sent, once, stored, issue, pullRequest } = yield* harness();
+          const work = each.step({ issue: issue.url, pullRequest: pullRequest.url });
+          const needsYes = each.name === "merge";
+          const id = yield* published(inARow(...(needsYes ? [approval()] : []), work, after)).pipe(
+            Effect.provide(storage),
+          );
+          const { runId, ended } = yield* boot(
+            Effect.gen(function* () {
+              const workflows = yield* Workflows.Workflows;
+              const context = yield* Effect.context<SqlClient.SqlClient>();
+              (moment === "written" ? once : stored).done = Effect.provideContext(breaks, context);
+              const { runId } = yield* launch({ id });
+              if (needsYes) {
+                yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+                yield* Effect.sleep("5 seconds");
+                yield* answers(true);
+              }
+              yield* Effect.sleep("2 minutes");
+              assert.lengthOf(sent, 1);
+              assert.strictEqual((yield* workflows.get(runId)).run.endedAt, null);
+              yield* repaired;
+              return { runId, ended: restarts ? undefined : yield* ends(runId) };
+            }),
+          );
+          const now = yield* boot(Effect.all([ends(runId), itemsNow]));
+          assert.strictEqual(restarts ? now[0] : ended, "completed");
+          // It goes on by itself, so its owner hears of nothing but what the run says.
+          assert.deepStrictEqual(said(now[1]), ["after"]);
+          // No service tells a priority back: what the stop left unsaved is written again.
+          const twice = restarts && moment === "written" && each.name === "priority";
+          assert.deepStrictEqual(sent, twice ? [each.sent, each.sent] : [each.sent]);
+        }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+    );
+  }
+}
+
+it.effect("an outage of hours is said once as it starts and once as it ends", () =>
+  Effect.gen(function* () {
+    const { boot, storage, sent, once, issue, logged } = yield* harness();
+    const id = yield* published(inARow(comment(issue.url), after)).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const context = yield* Effect.context<SqlClient.SqlClient>();
+        yield* Effect.sleep("1 minute");
+        logged.length = 0;
+        once.done = Effect.provideContext(breaks, context);
+        const { runId } = yield* launch({ id });
+        yield* Effect.sleep("3 hours");
+        assert.deepStrictEqual(
+          logged.map((line) => line.slice(0, DOWN.length)),
+          [DOWN],
+        );
+        yield* repaired;
+        assert.strictEqual(yield* ends(runId), "completed");
+        yield* Effect.sleep("5 minutes");
+        assert.deepStrictEqual(
+          logged.map((line) => (line.startsWith(BACK) ? BACK : line)),
+          [DOWN, BACK],
+        );
+        assert.deepStrictEqual(sent, ["comment"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a server stops at once during an outage, and its runs go on after it", () =>
+  Effect.gen(function* () {
+    const { boot, storage, sent, once, issue } = yield* harness();
+    const id = yield* published(inARow(comment(issue.url), after)).pipe(Effect.provide(storage));
+    const { runId, stoppedAt } = yield* boot(
+      Effect.gen(function* () {
+        const context = yield* Effect.context<SqlClient.SqlClient>();
+        once.done = Effect.provideContext(breaks, context);
+        const { runId } = yield* launch({ id });
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual(sent, ["comment"]);
+        return { runId, stoppedAt: yield* Clock.currentTimeMillis };
+      }),
+    );
+    assert.isBelow((yield* Clock.currentTimeMillis) - stoppedAt, 5_000);
+    // A new connection takes writes again.
+    assert.strictEqual(yield* boot(ends(runId)), "completed");
+    assert.deepStrictEqual(sent, ["comment"]);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("many runs waiting for the database each end once it is back, their work done once", () =>
+  Effect.gen(function* () {
+    const count = 15;
+    const { boot, storage, sent, once, issue } = yield* harness();
+    const id = yield* published({
+      ...inARow(comment(issue.url), after),
+      whileRunning: "parallel",
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const context = yield* Effect.context<SqlClient.SqlClient>();
+        // Each has written, and none has stored it, when the database goes down.
+        const together: Effect.Effect<void> = Effect.suspend(() => {
+          once.done = together;
+          return Effect.sleep("1 second").pipe(
+            Effect.repeat({ until: () => sent.length === count }),
+            Effect.andThen(Effect.provideContext(breaks, context)),
+          );
+        });
+        once.done = together;
+        const runs = yield* Effect.forEach(Array.from({ length: count }), () => launch({ id }));
+        yield* Effect.sleep("10 minutes");
+        for (const { runId } of runs) {
+          assert.strictEqual((yield* workflows.get(runId)).run.endedAt, null);
+        }
+        yield* repaired;
+        for (const { runId } of runs) assert.strictEqual(yield* ends(runId), "completed");
+        assert.lengthOf(sent, count);
+        assert.lengthOf(said(yield* itemsNow), count);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a result that can never be stored pauses the run and tells its owner", () =>
+  Effect.gen(function* () {
+    const { boot, storage, sent, issue } = yield* harness();
+    const id = yield* published(inARow(comment(issue.url), after)).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* refuses(
+          "workflow_steps",
+          "UPDATE",
+          "WHEN NEW.name = 'work' AND NEW.status = 'completed'",
+        );
+        const { runId } = yield* launch({ id });
+        yield* Effect.sleep("1 minute");
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+        yield* Effect.sleep("3 hours");
+        assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+        yield* repaired;
+        yield* workflows.resume(runId);
+        assert.strictEqual(yield* ends(runId), "completed");
+        assert.deepStrictEqual(sent, ["comment"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run that waits for the database is stopped once that is stored, and not before", () =>
+  Effect.gen(function* () {
+    const { boot, storage, once, issue } = yield* harness();
+    const id = yield* published(inARow(comment(issue.url), after)).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const context = yield* Effect.context<SqlClient.SqlClient>();
+        once.done = Effect.provideContext(breaks, context);
+        const { runId } = yield* launch({ id });
+        yield* Effect.sleep("2 minutes");
+        const refused = yield* Effect.flip(workflows.cancel(runId, "Enough."));
+        assert.strictEqual(refused._tag, "WorkflowInputError");
+        assert.strictEqual((yield* workflows.get(runId)).run.endedAt, null);
+        yield* repaired;
+        assert.isTrue(yield* workflows.cancel(runId, "Enough."));
+        yield* Effect.sleep("5 minutes");
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+        assert.deepStrictEqual(said(yield* itemsNow), []);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["approve", "refuse"] as const)(
+  "an approval keeps its time to be answered through an outage: %s at its end",
+  (onTimeout) =>
+    Effect.gen(function* () {
+      const { boot, storage, sent, issue } = yield* harness();
+      const asks = approval({ timeout: { amount: 1, unit: "hours" }, onTimeout });
+      const id = yield* published(inARow(asks, comment(issue.url))).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+          yield* Effect.sleep("30 minutes");
+          yield* breaks;
+          yield* Effect.sleep("3 hours");
+          assert.isTrue(Exit.isFailure(yield* Effect.exit(answers(false))));
+          yield* repaired;
+          yield* Effect.sleep("20 minutes");
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "waiting");
+          yield* Effect.sleep("15 minutes");
+          assert.strictEqual(yield* ends(runId), "completed");
+          assert.lengthOf(sent, onTimeout === "approve" ? 1 : 0);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a workflow of a project waits for the database too, and its waits keep their time", () =>
+  Effect.gen(function* () {
+    let done = 0;
+    let context: Context.Context<SqlClient.SqlClient> | undefined;
+    const child = workflow(
+      "child",
+      { version: 1, payload: Schema.Json },
+      Effect.fn(function* () {
+        yield* step(
+          "work",
+          { returns: Schema.Null },
+          Effect.suspend(() => {
+            done++;
+            return context === undefined
+              ? Effect.succeed(null)
+              : Effect.as(Effect.provideContext(breaks, context), null);
+          }),
+        );
+        yield* wait("answer", { returns: Schema.Null, timeout: "1 hour" });
+      }),
+    );
+    const { boot } = yield* harness([child as WorkflowDefinition<Schema.Json>]);
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        context = yield* Effect.context<SqlClient.SqlClient>();
+        const { runId } = yield* workflows.start("child", null, { idempotencyKey: "one" });
+        yield* Effect.sleep("2 hours");
+        yield* repaired;
+        yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+        yield* Effect.sleep("30 minutes");
+        yield* breaks;
+        yield* Effect.sleep("2 hours");
+        yield* repaired;
+        yield* Effect.sleep("20 minutes");
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "waiting");
+        yield* Effect.sleep("15 minutes");
+        assert.strictEqual(yield* ends(runId), "completed");
+        assert.strictEqual(done, 1);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a stop the disk fills up during is undone whole, and made once there is room", () =>
+  Effect.gen(function* () {
+    const { boot, storage, tracker, issue, full } = yield* harness();
+    tracker.can.comment = false;
+    const id = yield* published(commentThenWait(issue.url)).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        yield* waitsForOwner(runId);
+        full.closing = true;
+        assert.strictEqual(
+          (yield* Effect.flip(workflows.cancel(runId)))._tag,
+          "WorkflowInputError",
+        );
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+        assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+        full.closing = false;
+        assert.isTrue(yield* workflows.cancel(runId));
+        assert.strictEqual((yield* workflows.get(runId)).run.status, "cancelled");
+        assert.deepStrictEqual(said(yield* itemsNow), ["failed work closed"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const waitsForOwner = (runId: string) =>
+  Effect.flatMap(Workflows.Workflows, (workflows) =>
+    workflows.waitFor(runId, (run) => run.status === "paused" && run.resumesAt === null),
+  );
+
+it.effect.each(["during runGoesOn", "after runGoesOn"] as const)(
+  "a run whose server stops %s waits for its owner again, its message open",
+  (at) =>
+    Effect.gen(function* () {
+      const { boot, storage, tracker, issue, stops, reached } = yield* harness();
+      tracker.can.comment = false;
+      const id = yield* published(commentThenWait(issue.url)).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* launch({ id });
+          yield* waitsForOwner(runId);
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+          stops.at = at;
+          const resuming = yield* Effect.forkScoped(workflows.resume(runId));
+          yield* stopReached(reached);
+          yield* Fiber.interrupt(resuming);
+          return runId;
+        }),
+      );
+      stops.at = null;
+      yield* boot(
+        Effect.gen(function* () {
+          yield* waitsForOwner(runId);
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["during runFailed", "after runFailed"] as const)(
+  "a run whose server stops %s has a message open only while it waits for its owner",
+  (at) =>
+    Effect.gen(function* () {
+      const { boot, storage, tracker, issue, stops, reached } = yield* harness();
+      tracker.can.comment = false;
+      const id = yield* published(commentThenWait(issue.url)).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          stops.at = at;
+          const { runId } = yield* launch({ id });
+          yield* stopReached(reached);
+          return runId;
+        }),
+      );
+      stops.at = null;
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* Effect.sleep("1 minute");
+          yield* waitsForOwner(runId);
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+          tracker.can.comment = true;
+          yield* workflows.resume(runId);
+          yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work closed"]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(["done", "again", "stop"] as const)(
+  "what the owner says of a doubtful write is stored with what follows, or not at all: %s",
+  (choice) =>
+    Effect.gen(function* () {
+      const { boot, storage, tracker, sent, issue } = yield* harness();
+      const id = yield* published(commentThenWait(issue.url)).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          tracker.cut.afterNextWrite = true;
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.status === "paused");
+          // The service rewrote the text: nothing says for sure whose it is.
+          const [first] = tracker.issueComments.get(issue.url)!;
+          tracker.issueComments.set(issue.url, [{ ...first!, body: "Rewritten" }]);
+          const { updatedAt: pausedAt } = yield* waitsForOwner(runId);
+          const says = Effect.suspend(() =>
+            choice === "stop"
+              ? workflows.cancel(runId, undefined, { pausedAt })
+              : workflows.resume(runId, { pausedAt, isStepDone: choice === "done" }),
+          );
+          yield* breaks;
+          assert.strictEqual((yield* Effect.flip(says))._tag, "WorkflowInputError");
+          yield* Effect.sleep("1 minute");
+          yield* repaired;
+          yield* Effect.sleep("1 minute");
+          const { run } = yield* workflows.get(runId);
+          assert.deepInclude(run, { status: "paused", resumesAt: null, updatedAt: pausedAt });
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+          assert.isTrue(yield* says);
+          yield* Effect.sleep("1 minute");
+          assert.strictEqual(
+            (yield* workflows.get(runId)).run.status,
+            choice === "stop" ? "cancelled" : "waiting",
+          );
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work closed"]);
+          assert.lengthOf(tracker.issueComments.get(issue.url)!, choice === "again" ? 2 : 1);
+          assert.isAtMost(sent.length, 2);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect(
+  "an inbox that alone refuses a message pauses the run, and tells it once it takes it",
+  () =>
+    Effect.gen(function* () {
+      const { boot, storage, tracker, issue } = yield* harness();
+      tracker.can.comment = false;
+      const id = yield* published(commentThenWait(issue.url)).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* refuses("automation_inbox", "INSERT");
+          const { runId } = yield* launch({ id });
+          yield* waitsForOwner(runId);
+          yield* Effect.sleep("5 minutes");
+          assert.deepStrictEqual(said(yield* itemsNow), []);
+          yield* repaired;
+          yield* Effect.sleep("1 minute");
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+          // Stopped all the same, and its message goes once it can.
+          yield* refuses("automation_inbox", "UPDATE");
+          assert.isTrue(yield* workflows.cancel(runId));
+          yield* Effect.sleep("1 minute");
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+          yield* repaired;
+          yield* Effect.sleep("10 minutes");
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work closed"]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);

@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { stored } from "../workflows/storageWait.ts";
 import {
   invoke,
   type InRun,
@@ -30,6 +31,7 @@ import {
   step,
   title,
   wait,
+  wholeText,
   workflow,
   type WorkflowDefinition,
 } from "../workflows/workflow.ts";
@@ -862,14 +864,16 @@ interface Outcome {
 
 /** An approval nobody can answer any more leaves the inbox's "For you", whatever the version. */
 export const closesRequests =
-  (inbox: AutomationInbox["Service"]) => (_payload: unknown, end: Pick<RunEnd, "id">) =>
-    inbox
-      .closeRun(end.id)
-      .pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("An ended run's requests were not closed", error),
-        ),
-      );
+  (inbox: AutomationInbox["Service"]) => (_payload: unknown, end: Pick<RunEnd, "id" | "outcome">) =>
+    inbox.closeRun(end.id).pipe(
+      Effect.flatten,
+      // The cleanup of a cancelled run is tried again; that of another would pause a run that is done.
+      Effect.catchIf(
+        () => end.outcome !== "cancelled",
+        (error) => Effect.logWarning("An ended run's requests were not closed", error),
+      ),
+      Effect.mapError(wholeText),
+    );
 
 /**
  * The definition of one version. `workflowOf` finds a TypeScript workflow the graph starts, among
@@ -973,32 +977,37 @@ export const automationDefinition = (input: {
                 state === "merged" ? [] : [{ url, name, headSha }],
               );
               const ahead = yield* aheadOf(graph, each.id, { results, approvals, pins });
-              const deadline =
-                each.timeout === undefined
-                  ? null
-                  : DateTime.formatIso(
-                      DateTime.addDuration(yield* DateTime.now, durationOf(each.timeout)),
-                    );
-              yield* inbox.put({
-                automationId: input.id,
-                runId,
-                step: each.id,
-                entry: {
-                  kind: "approval",
-                  question,
-                  parts: partsOf(graph, each.question ?? [], (part) => resolve([part], results)),
-                  approveLabel: each.approveLabel ?? "",
-                  refuseLabel: each.refuseLabel ?? "",
-                  deadline,
-                  ...(each.timeout === undefined
-                    ? {}
-                    : { onTimeout: each.onTimeout === "approve" ? "approve" : "refuse" }),
-                  ...(merges.length === 0 ? {} : { merges }),
-                  ...aboutOf(results),
-                  ...lastBot(results),
-                  ...ahead,
-                },
-              });
+              const asked = (deadline: string | null) =>
+                inbox.put({
+                  automationId: input.id,
+                  runId,
+                  step: each.id,
+                  entry: {
+                    kind: "approval",
+                    question,
+                    parts: partsOf(graph, each.question ?? [], (part) => resolve([part], results)),
+                    approveLabel: each.approveLabel ?? "",
+                    refuseLabel: each.refuseLabel ?? "",
+                    deadline,
+                    ...(each.timeout === undefined
+                      ? {}
+                      : { onTimeout: each.onTimeout === "approve" ? "approve" : "refuse" }),
+                    ...(merges.length === 0 ? {} : { merges }),
+                    ...aboutOf(results),
+                    ...lastBot(results),
+                    ...ahead,
+                  },
+                });
+              // Its time counts from when the owner can answer.
+              yield* stored(
+                Effect.flatMap(DateTime.now, (now) =>
+                  asked(
+                    each.timeout === undefined
+                      ? null
+                      : DateTime.formatIso(DateTime.addDuration(now, durationOf(each.timeout))),
+                  ),
+                ),
+              );
               return null;
             }).pipe(explain),
           );
@@ -1197,7 +1206,7 @@ export const automationDefinition = (input: {
     ...definition,
     // Its own tries come first: the owner hears of a failure once only they can do something.
     onPause: (payload: AutomationRunInput | Fired, pause) => {
-      if (pause.resumes) return Effect.void;
+      if (pause.resumes) return Effect.succeed(Effect.void);
       const item = itemOf(firedOf(payload));
       const failed = pause.step.split("/", 1)[0] ?? pause.step;
       return inbox
@@ -1210,19 +1219,9 @@ export const automationDefinition = (input: {
           failure: pause.failure ?? { code: "failed" },
           ...(item === null ? {} : { about: item }),
         })
-        .pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("The owner was not told of a run that failed", error),
-          ),
-        );
+        .pipe(Effect.orDie);
     },
-    onResume: (runId, options) =>
-      inbox
-        .runGoesOn(runId, options)
-        .pipe(
-          Effect.catch((error) =>
-            Effect.logWarning("A resumed run's message was not put away", error),
-          ),
-        ),
+    onResume: (runId, options) => Effect.orDie(inbox.runGoesOn(runId, options)),
+    onCancel: (runId) => Effect.orDie(inbox.closeRun(runId)),
   };
 };

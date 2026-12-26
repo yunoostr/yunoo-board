@@ -11,7 +11,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { StepFailure, wholeText } from "../workflows/workflow.ts";
+import { StepFailure, waitsForPerson, wholeText } from "../workflows/workflow.ts";
 import { WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 
 /** The failures an automation's steps give; an engine's own are read as `failed`. */
@@ -233,14 +233,7 @@ const told = (error: StepError, step: AutomationStep, writes: string | undefined
         : {}),
       ...(writes === undefined || writes.trim() === "" ? {} : { writes }),
     },
-    // Trying again changes nothing until a person reconnects the account, installs the tool or
-    // changes the step, and could write twice until one has looked whether the write went through.
-    ...(known.failure.code === "disconnected" ||
-    known.failure.code === "missingTool" ||
-    known.failure.code === "refused" ||
-    (known.failure.unsure === true && known.failure.checkable !== true)
-      ? { held: true }
-      : {}),
+    ...(waitsForPerson(known.failure) ? { held: true } : {}),
   });
 };
 

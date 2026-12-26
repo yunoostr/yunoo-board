@@ -13,10 +13,12 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { checkOptions } from "./options.ts";
 import { type StepReferences, stepReferences } from "./runReferences.ts";
+import { stored } from "./storageWait.ts";
 import type { WorkflowDefinition } from "./workflow.ts";
 import { type SubjectInput, subjectReference, WorkflowForge } from "./WorkflowForge.ts";
 import type { WorkflowError, WorkflowInputError } from "./Workflows.ts";
 import {
+  type Beside,
   prefixUpperBound,
   type ReferenceInput,
   type RunParent,
@@ -161,6 +163,8 @@ export class EngineLink extends Context.Service<
           readonly placesFreed: Effect.Effect<void>;
         }
       | undefined;
+    /** What to tell of runs paused without it: the sweep tries again while they stay paused. */
+    readonly unsaid: Map<string, Beside>;
     /** The steps of each run that are running in this process right now. */
     readonly inFlight: InFlight;
   }
@@ -207,6 +211,7 @@ const makeInFlight = (): InFlight => {
 
 export const layerEngineLink = Layer.sync(EngineLink, () => ({
   current: undefined,
+  unsaid: new Map<string, Beside>(),
   inFlight: makeInFlight(),
 }));
 
@@ -307,10 +312,10 @@ export const layerKeyValues = Layer.effect(
           VALUES (${key}, ${valueJson}, ${at})
           ON CONFLICT (key) DO UPDATE
           SET value_json = excluded.value_json, updated_at = excluded.updated_at
-        `.pipe(Effect.orDie);
+        `.pipe(stored, Effect.orDie);
       }),
       delete: Effect.fn("KeyValues.delete")(function* (key) {
-        yield* sql`DELETE FROM workflow_store WHERE key = ${key}`.pipe(Effect.orDie);
+        yield* sql`DELETE FROM workflow_store WHERE key = ${key}`.pipe(stored, Effect.orDie);
       }),
       list: Effect.fn("KeyValues.list")(function* (prefix) {
         // LIKE would read `%` and `_` in a prefix as patterns; a range does not.
@@ -323,7 +328,9 @@ export const layerKeyValues = Layer.effect(
         return rows.map((row) => ({ key: row.key, valueJson: row.value_json }));
       }),
       transaction: Effect.fn("KeyValues.transaction")(function* (effect) {
-        return yield* sql.withTransaction(effect).pipe(Effect.catchTags({ SqlError: Effect.die }));
+        return yield* sql
+          .withTransaction(effect)
+          .pipe(stored, Effect.catchTags({ SqlError: Effect.die }));
       }),
     });
   }),
