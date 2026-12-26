@@ -15,6 +15,7 @@ import {
   type AutomationTryStep,
   type AutomationValue,
   type PullRequestDetail,
+  type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -22,7 +23,13 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
-import { type ForgeSource, Issue, PullRequest, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import {
+  type ForgeSource,
+  Issue,
+  PullRequest,
+  WorkflowForge,
+  type WorkflowForgeError,
+} from "../workflows/WorkflowForge.ts";
 import {
   addressOf,
   decide,
@@ -35,6 +42,7 @@ import {
   textOf,
   writesNothing,
 } from "./automationValues.ts";
+import { causeOf } from "./stepFailures.ts";
 
 /** What each action does to its app: a try runs those that read and holds those that write. */
 export const ISSUE_ACTIONS = {
@@ -110,6 +118,17 @@ interface Done {
   readonly isGuess?: true;
 }
 
+/** Why a step could not be tried, in the server's words and as the app says it. */
+export interface TryFailure {
+  readonly reason: string;
+  readonly failure: WorkflowStepFailure;
+}
+
+const notDone = (error: WorkflowForgeError): TryFailure => ({
+  reason: error.reason,
+  failure: causeOf(error),
+});
+
 /** What a step would write on, as people name it; by its address alone when it cannot be read. */
 const writtenOn = Effect.fnUntraced(function* (
   each: Extract<AutomationStep, { readonly type: "issue" | "pullRequest" }>,
@@ -139,11 +158,11 @@ export const tryStep = Effect.fnUntraced(function* (
     each: Extract<AutomationStep, { readonly type: "issue" | "pullRequest" }>,
     results: ReadonlyMap<string, Schema.Json>,
   ) => Effect.Effect<AutomationTryItem | null, never, WorkflowForge>,
-): Effect.fn.Return<Done, string, WorkflowForge> {
+): Effect.fn.Return<Done, TryFailure, WorkflowForge> {
   const step = each.id;
   switch (each.type) {
     case "condition": {
-      const branch = yield* Effect.mapError(decide(each, results), (error) => error.reason);
+      const branch = yield* decide(each, results);
       return { shown: { step, outcome: "decided", branch }, result: branch };
     }
     case "wait":
@@ -179,7 +198,10 @@ export const tryStep = Effect.fnUntraced(function* (
     case "pullRequest": {
       const does = actionOf(each);
       if (does === undefined) {
-        return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
+        return yield* Effect.fail({
+          reason: `"${each.action ?? ""}" needs a newer version of Yunoo.`,
+          failure: { code: "unsupported" },
+        });
       }
       if (does === "writes") {
         const on = yield* named(each, results);
@@ -202,7 +224,7 @@ export const tryStep = Effect.fnUntraced(function* (
         each.type === "issue"
           ? Effect.map(forge.issues.read(address), jsonOfDetail)
           : Effect.map(forge.pullRequests.read(address), jsonOfDetail),
-        (error) => error.reason,
+        notDone,
       );
       const title = isFired(detail) ? detail["title"] : undefined;
       return {
@@ -211,7 +233,10 @@ export const tryStep = Effect.fnUntraced(function* (
       };
     }
     case "unsupported":
-      return yield* Effect.fail("This step needs a newer version of Yunoo.");
+      return yield* Effect.fail({
+        reason: "This step needs a newer version of Yunoo.",
+        failure: { code: "unsupported" },
+      });
   }
 });
 
@@ -311,8 +336,15 @@ const listedAs = (read: PullRequestDetail, url: string) => {
   return read.state === "open" && host !== undefined ? { ...read, host } : null;
 };
 
-/** The item at this address, read now, as the trigger would give it; null when it does not suit. */
-export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | null, url: string) {
+/**
+ * The item at this address, read now, as the trigger would give it; null when it does not suit.
+ * `body` adds its description, which no listing gives.
+ */
+export const itemAt = Effect.fnUntraced(function* (
+  trigger: AutomationTrigger | null,
+  url: string,
+  { body = false } = {},
+) {
   const kind = kindOf(trigger);
   if (trigger === null || kind === null) return null;
   const forge = yield* WorkflowForge;
@@ -326,21 +358,24 @@ export const itemAt = Effect.fnUntraced(function* (trigger: AutomationTrigger | 
       ? yield* forge.issues.read(address, { anew: true })
       : listedAs(yield* forge.pullRequests.read(address, { anew: true }), address.url);
   const fired = read === null ? null : firedOf(read, kind);
-  return fired !== null && suits(trigger, fired) ? fired : null;
+  if (read === null || fired === null || !suits(trigger, fired)) return null;
+  return body ? { ...fired, body: read.body } : fired;
 });
 
 /**
- * What a try can run on, newest first: the item of the last run first when it still suits, as it is
- * now, then those the project has that suit. `unanswered` are the services that gave none, being
- * down. An issue change asks the tracker only for issues that already
- * are what it waits for: never the newest of a tracker shared with other work.
+ * What a try can run on: the last run's item as it is now, if it still suits, then the newest that
+ * do; of a tracker shared with other work, only issues already as an issue change waits for.
+ * `unanswered` services were down, `waiting` ones ask to wait. `isRead`: the first was read alone.
  */
 export const tryItems = Effect.fnUntraced(function* (
   trigger: AutomationTrigger | null,
   last: typeof Fired.Type | null,
+  options: { readonly body?: boolean } = {},
 ) {
   const kind = kindOf(trigger);
-  if (trigger === null || kind === null) return { items: [], unanswered: [] };
+  if (trigger === null || kind === null) {
+    return { items: [], unanswered: [], waiting: [], isRead: false };
+  }
   const forge = yield* WorkflowForge;
   const project =
     "project" in trigger && typeof trigger.project === "string" ? trigger.project : "";
@@ -371,19 +406,24 @@ export const tryItems = Effect.fnUntraced(function* (
   });
   const lastUrl = last !== null && suits(trigger, last) ? last["url"] : undefined;
   // Closed or changed since, it would be refused for real: what is listed is what it is now.
-  const again =
-    typeof lastUrl !== "string"
-      ? null
-      : (listed.find((item) => item["url"] === lastUrl) ??
-        (yield* itemAt(trigger, lastUrl).pipe(Effect.orElseSucceed(() => null))));
+  const known =
+    typeof lastUrl === "string" ? listed.find((item) => item["url"] === lastUrl) : undefined;
+  const read =
+    typeof lastUrl === "string" && known === undefined
+      ? yield* itemAt(trigger, lastUrl, options).pipe(Effect.orElseSucceed(() => null))
+      : null;
+  const again = known ?? read;
+  const down = sources.filter((source) => source.state === "down");
   return {
     items: [
       ...(again === null ? [] : [again]),
       ...listed.filter((item) => again === null || item["url"] !== again["url"]),
     ],
-    unanswered: [
-      ...new Set(sources.flatMap(({ name, state }) => (state === "down" ? [name] : []))),
+    unanswered: [...new Set(down.map((source) => source.name))],
+    waiting: [
+      ...new Set(down.flatMap((source) => (source.asksToWait === true ? [source.name] : []))),
     ],
+    isRead: read !== null,
   };
 });
 
@@ -484,12 +524,16 @@ export const walkerOf = (
   attempt: (
     each: AutomationStep,
     results: ReadonlyMap<string, Schema.Json>,
-  ) => Effect.Effect<Done, string, WorkflowForge>,
+  ) => Effect.Effect<Done, TryFailure, WorkflowForge>,
   { untilAsked = false } = {},
 ) => {
   const steps = new Map(graph.steps.map((each) => [each.id, each] as const));
   const next = (from: string, branch?: "yes" | "no") => nextIn(graph, from, branch);
-  const refusals: Array<{ readonly step: string; readonly steps: Array<AutomationTryStep> }> = [];
+  const refusals: Array<{
+    readonly step: string;
+    readonly after: ReadonlyArray<string>;
+    readonly steps: Array<AutomationTryStep>;
+  }> = [];
   const told = new Set<string>();
   let walked = 0;
   const walk = Effect.fnUntraced(function* (
@@ -499,6 +543,8 @@ export const walkerOf = (
     passed: ReadonlySet<string>,
     /** The steps whose result only a run knows. */
     unsure: ReadonlySet<string>,
+    /** The approvals refused on the way here. */
+    after: ReadonlyArray<string> = [],
   ): Effect.fn.Return<void, never, WorkflowForge> {
     const results = new Map(before);
     const seen = new Set(passed);
@@ -531,14 +577,21 @@ export const walkerOf = (
         ({ step, value }) =>
           value === undefined && (step !== AUTOMATION_TRIGGER_ID || each.type === "condition"),
       );
-      const tried: Result.Result<Done, string> =
+      const tried: Result.Result<Done, TryFailure | null> =
         missing !== undefined && !isBeyond(each)
-          ? Result.fail("")
+          ? Result.fail(null)
           : yield* attempt(each, results).pipe(Effect.result);
       // It fails, or cannot be said, only for what a run alone knows: that is no failure.
       const guess = isBeyond(each) ? undefined : (missing ?? guessed[0]);
       if (Result.isFailure(tried) && guess === undefined) {
-        shown.push({ step: each.id, outcome: "failed", text: tried.failure, ...said });
+        shown.push({
+          step: each.id,
+          outcome: "failed",
+          ...(tried.failure === null
+            ? {}
+            : { text: tried.failure.reason, failure: tried.failure.failure }),
+          ...said,
+        });
         return;
       }
       const isApproval = each.type === "approval";
@@ -559,9 +612,9 @@ export const walkerOf = (
         const key = `${each.id} ${usedAfter(graph, refused, without)}`;
         if (!told.has(key)) {
           told.add(key);
-          const refusal = { step: each.id, steps: [] };
+          const refusal = { step: each.id, after, steps: [] };
           refusals.push(refusal);
-          yield* walk(refused, without, refusal.steps, seen, guesses);
+          yield* walk(refused, without, refusal.steps, seen, guesses, [...after, each.id]);
         }
       }
       results.set(each.id, done.result);
@@ -582,6 +635,8 @@ export const tryGraph = Effect.fnUntraced(function* (
   answered: Readonly<Record<string, Schema.Json>> = {},
   /** The services that did not say what they have. */
   unanswered: ReadonlyArray<string> = [],
+  /** Those of them that asked to wait. */
+  waiting: ReadonlyArray<string> = [],
 ) {
   const title = fired === null ? undefined : fired["title"];
   const shown: Array<AutomationTryStep> = [
@@ -611,6 +666,7 @@ export const tryGraph = Effect.fnUntraced(function* (
     ...(typeof url === "string" ? { url } : {}),
     ...(kindOf(graph.trigger) === null ? {} : { items: listedItems(items) }),
     ...(unanswered.length === 0 ? {} : { unanswered }),
+    ...(waiting.length === 0 ? {} : { waiting }),
     steps: shown,
     ...(refusals.length === 0 ? {} : { refusals }),
   } satisfies AutomationTryResult;

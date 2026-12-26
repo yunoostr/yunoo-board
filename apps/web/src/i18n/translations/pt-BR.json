@@ -9543,6 +9543,7 @@
   "2323511ba43cafcb": "Iniciou a automação.",
   "e5b504242275bd00": "Não iniciou nada: a automação não está ativa.",
   "ba0f2bd88f74992e": "A automação está pausada: esta chamada espera com as outras.",
+  "60a93c53e1cc200a": "Esta chamada espera atrás das outras e inicia a automação na sua vez.",
   "72bbbb2641fe926d": "Não iniciou nada: ainda havia uma execução em andamento.",
   "a13f7aa726ce1088": "É a mesma chamada de antes: não iniciou mais nada.",
   "47d7f193b950c669": "Não iniciou nada: já há muitas esperando.",
@@ -9576,6 +9577,7 @@
   "bc135855c1b081f2": "Parar de esperar",
   "6f35ce6463235127": "Experimentar",
   "865db050db82d63b": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação está ativa, então a chamada também a inicia.",
+  "1f576e7db9754a13": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação ainda tem inícios em espera, então a chamada espera atrás deles.",
   "a68a54406d7d4ee6": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação está pausada, então a chamada espera com as outras.",
   "1d9ef16d355b9ebc": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui e não inicia nada.",
   "69499123eb9a57a7": "Esperar uma chamada",
@@ -9695,11 +9697,20 @@
   "aa68d5d3b8f18d46": ["Se você disser sim a “", ["name"], "”:"],
   "d8bf52041e4d5dde": ["talvez: ", ["line"]],
   "6c1317c06aa5ee85": ["Se você disser não a “", ["name"], "”:"],
+  "60266775bb030e46": [
+    "Se você disser não a “",
+    ["name"],
+    "”, depois de um não a ",
+    ["names"],
+    ":"
+  ],
+  "3947010c65ccb2c6": ["“", ["name"], "”"],
   "dc7e7191d4d0f65e": "nada mais é escrito",
   "4a22f0d1ddcf24d9": "Fazer de verdade?",
   "aa64c127765f0573": "Executa a automação como está ativada. Nada do que ela faz escreve.",
   "ee128422e7b0ef25": "Vai escrever de verdade:",
   "70c07aa6b2be6b28": ["Vai escrever de verdade em ", ["item"], ":"],
+  "0a7867f1dfca7640": "A execução anterior não terminou: esta vai esperar a sua vez.",
   "5845a29c8e314266": "Executar",
   "c53908eb9dba0dcb": "Escrever de verdade",
   "e26d7cfbcd88d760": ["Escrever em ", ["item"]],
@@ -9715,7 +9726,7 @@
     " mudou desde o teste: nada foi escrito. Faça um novo teste para ver o que será escrito."
   ],
   "4a2e3515ea319444": "Ela já foi executada de verdade desde este teste. Faça um novo teste para executá-la outra vez.",
-  "a9213a3db38d1afc": "O Yunoo reiniciou desde este teste: nada foi escrito. Faça primeiro um novo teste.",
+  "f8c9f351d7485b21": "O Yunoo não guarda mais este teste: nada foi escrito. Faça primeiro um novo teste.",
   "c50b12f1488f07b2": "Uma etapa deste teste falhou: nada foi escrito. Faça primeiro um novo teste.",
   "5710c8249ab860f4": "O que foi testado não é o que é executado: nada foi escrito. Faça primeiro um novo teste.",
   "c9a3db80cc0b95b4": "Nada foi executado. Faça primeiro um teste e depois faça de verdade.",
@@ -9740,6 +9751,16 @@
   "bf4630b0adb59ac6": ["Teste com ", ["item"]],
   "3310304df7775e18": "Ver como instalar",
   "54696ff0d5fe1b8e": "Conectar",
+  "34a70cd17e0d86d6": [
+    "O teste parou em “",
+    ["name"],
+    "”: não se sabe o que vem depois. Atualize o Yunoo para testar tudo."
+  ],
+  "f929baf2a975aba2": [
+    "O teste parou em “",
+    ["name"],
+    "”: não se sabe o que vem depois. Corrija esta etapa e faça um novo teste."
+  ],
   "2b25d1e1ff0fc60e": [
     "O teste parou em “",
     ["name"],
@@ -9747,26 +9768,32 @@
   ],
   "f688d52f2952c5b1": "Nenhuma issue ou pull request combina ainda com o que a inicia",
   "da60688c417a672c": "Teste: nada foi escrito nos seus apps",
-  "78dee485e82478d3": [
+  "ae59364a451c54c9": [
     [
       "count",
       "plural",
       {
-        "one": [
-          ["services"],
-          " não respondeu: as issues dele não estão neste teste. Tente de novo em instantes."
-        ],
-        "other": [
-          ["services"],
-          " não responderam: as issues deles não estão neste teste. Tente de novo em instantes."
-        ]
+        "one": [["services"], " não respondeu: o conteúdo dele não está neste teste."],
+        "other": [["services"], " não responderam: o conteúdo deles não está neste teste."]
       }
     ]
   ],
+  "a6f0864f58839418": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["services"], " pede para esperar: o conteúdo dele não está neste teste."],
+        "other": [["services"], " pedem para esperar: o conteúdo deles não está neste teste."]
+      }
+    ]
+  ],
+  "d87189f4efe88d9a": "Tente de novo em instantes.",
   "d4fd3a61a1912093": "Esta automação não pode iniciar. Publique-a de novo para que volte a funcionar.",
   "3e857ea92e98e44e": "Esta automação não pode iniciar. Mude as etapas e publique-a para que volte a funcionar.",
   "10d111f3bca5e174": "Esta automação não pode iniciar. Publique-a de novo antes de ativá-la.",
   "a1ed4b487744fd78": "Esta automação não pode iniciar. Mude as etapas e publique-a antes de ativá-la.",
+  "31e7bed9f3102dd0": "Do que chegou nesse meio-tempo, só os inícios que já esperam ainda podem sair.",
   "261c99aa1521fb24": "O que chegou nesse meio-tempo não iniciará nada.",
   "c6bf9a1c54204423": "A conta dela não está conectada: ela não vê o que observa.",
   "81a1bd68f5f270a9": [["service"], " não está conectado: ela não vê o que observa."],
@@ -9778,6 +9805,7 @@
   ],
   "9bc89d1a217c6cc5": "Por enquanto ela não vê o que observa: o serviço pede para esperar.",
   "f6570b3057a490f7": "Por enquanto ela não vê o que observa: o serviço não responde.",
+  "7ae05af8e6978cb6": "Ela está pausada.",
   "b9f033b9ebe47354": [
     "Inícios demais em uma hora: ela foi pausada. ",
     ["count"],
@@ -9809,14 +9837,14 @@
   "9dc22774232e58d9": "Não foi possível ler esta automação.",
   "f65a5f58a1a1ca3d": "Testar em outro",
   "9136d176885f47ad": "Testar nele",
-  "a3bf9c945c7318bb": "Automações",
   "d6a2fed7345a37c6": "Fazer de verdade",
   "ab8d20793d6873ff": "Fechar o teste",
+  "e20c131d6ea42c01": "Suas mudanças ainda não rodam",
+  "3c23ca6d10f67270": "Aplicar as mudanças",
+  "a3bf9c945c7318bb": "Automações",
   "1634284963571239": "Histórico",
   "16919c4ea289b112": "Testar",
   "f77d000c0710f066": "Ativar",
-  "e20c131d6ea42c01": "Suas mudanças ainda não rodam",
-  "3c23ca6d10f67270": "Aplicar as mudanças",
   "2543655df54b5176": "Ativa",
   "6e1cf7870eb5af9c": "Pausada",
   "453a2e093239530a": "Ativar e iniciar o que esperava",
@@ -9829,6 +9857,7 @@
   "22039ec2757b28f9": "Manter minha versão",
   "6e32f8f1015a0a7a": "Usar a outra",
   "c8358fa8f2841a40": "Fazer um novo teste",
+  "0a43e49ed53d17bc": "Corrigir a etapa",
   "6ff5e2b2c74346dc": "As automações estão paradas por enquanto. O Yunoo tenta de novo sozinho.",
   "9269b0b5b909d804": "Publicar",
   "dd4f92a41dd071fc": "Ativar sem iniciá-los",
@@ -10060,11 +10089,6 @@
   "e19e783dc8dbff1c": "A descrição",
   "32096534989eb4fb": "O comentário",
   "0908a66d3aa1d0f5": "A prioridade",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Alta",
-  "1385dbf1d12edecf": "Média",
-  "864a3c4e018e6a72": "Baixa",
-  "ba30007427030d21": "Nenhum",
   "501eeb2d20d96a8d": "Os rótulos, no lugar dos que tem",
   "61de1f4884a6ad66": "Quem, no lugar dos atribuídos",
   "3ba2d0480561d9b4": "Ler o pull request",
@@ -10187,6 +10211,35 @@
   "7de9b7fddf1d188a": "Nenhuma automação corresponde.",
   "969e6adce536dcf0": "Suas automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
+  "b72618e405ee806e": ["por volta das ", ["time"]],
+  "fd563acb52d107e0": ["amanhã por volta das ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início está em espera."],
+        "other": [["count"], " inícios estão em espera."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " início em espera, término previsto ", ["when"]],
+        "other": [["count"], " inícios em espera, término previsto ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Eles saem aos poucos, no máximo ", ["count"], " por hora."],
+  "18d96754a7ddf1f6": [
+    "Suas automações com um bot foram iniciadas ",
+    ["count"],
+    " vezes na última hora, o máximo permitido: esta espera abrir espaço."
+  ],
+  "c08e8bd8e6c0e58a": ["Término previsto ", ["when"], "."],
   "b8280dcc9dac7ca8": "Título",
   "a3d330ab723946ff": "Identificador",
   "83e7fe6401f0176f": "Link",
@@ -10219,7 +10272,6 @@
   "af5d13ca738809c4": [["service"], " recusou a etapa"],
   "202b350fb6d6f55c": ["a verificar em ", ["service"], " antes de retomar"],
   "7ff6a654dbb50430": "precisa de uma versão mais nova do Yunoo",
-  "b162f6aadb93cc58": "uma etapa não pôde terminar",
   "b3e4e57da36818d9": [["service"], " recusou a etapa: a conta não está mais conectada."],
   "089b55530c9397e7": [
     "A ferramenta de que o Yunoo precisa para ",
@@ -10249,7 +10301,11 @@
   "c6e6f211b77e274d": "Novos commits chegaram após a aprovação: nada foi mesclado.",
   "917faaa780c0f56d": "A etapa foi tentada de novo, e nada mais foi escrito.",
   "3dec8ff0a7b1181a": "Esta etapa vem de uma versão mais nova do Yunoo.",
+  "b162f6aadb93cc58": "uma etapa não pôde terminar",
+  "209a7a145ff494ea": "não foi possível ler a descrição",
   "c1ca49535570474c": "A etapa não pôde terminar.",
+  "fa161198d5d91652": "Não foi possível ler a descrição do que iniciou a execução.",
+  "cec540657daaef97": ["Não foi possível ler a descrição de ", ["item"], "."],
   "a9e6a8e1617d8ff6": [
     [
       "count",
@@ -10350,6 +10406,24 @@
   "26bdf82b119a691c": ["ignorado, não está mais atribuído a ", ["person"]],
   "4189ee4e1669e5b6": "não foi possível parar uma execução em espera, ela ainda pode começar",
   "d1662f802f09036b": ["pausada sozinha: foi iniciada ", ["count"], " vezes em uma hora"],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "pausada sozinha: mais ",
+          ["count"],
+          " início chegou enquanto ela recuperava o atraso"
+        ],
+        "other": [
+          "pausada sozinha: mais ",
+          ["count"],
+          " inícios chegaram enquanto ela recuperava o atraso"
+        ]
+      }
+    ]
+  ],
   "f979daeed7c999f2": [
     "pausada sozinha: suas automações com um bot foram iniciadas ",
     ["count"],
@@ -10485,8 +10559,14 @@
   "e8519cac1f0ffd2e": "Criou uma issue",
   "7320a0976cf33a42": ["Rotulou ", ["item"]],
   "52aebe432a59210c": ["Fez o merge de ", ["item"]],
+  "f98b62c5982b26c9": "Urgente",
+  "7250e8c92a1eb519": "Alta",
+  "2ed55b381a940e5d": "Média",
+  "dac82900bd64559e": "Baixa",
+  "e9b326c742c0f184": "Nenhuma",
   "5a2c9a176168d33a": ["a issue que “", ["name"], "” fornece"],
   "22cf98025d032530": ["o pull request que “", ["name"], "” fornece"],
+  "ba30007427030d21": "Nenhum",
   "23e1af7069cb6b6d": "um teste não o inicia, e ele pode escrever",
   "026f914651f28fc0": "trabalha de verdade e pode escrever com suas ferramentas",
   "224f4fa34b28cef0": ["Sem resposta em ", ["duration"], ", vale como um sim"],
@@ -10499,21 +10579,6 @@
   "8dcef898f6611599": [["action"], ": nada a escrever, então nada é escrito"],
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
   "9056fd0312873c7e": ["Descrição: ", ["text"]],
-  "e2879f006ebefa6f": "Parou aqui.",
-  "2df4d69c55b811c2": "Muitos caminhos levam até aqui: o teste não foi além",
-  "071eacc8ce9f42db": ["Não se sabe de antemão: depende do que “", ["name"], "” fornecer"],
-  "11e8df860bd4b920": "Um teste não espera",
-  "70f18a99d0c638f1": "Instruções prontas, bot não iniciado",
-  "9aab07384bef70fa": "Um teste não o inicia",
-  "1bc24e583bd63a62": "Mensagem pronta, não enviada",
-  "bd6eaff750112e8a": "Pergunta pronta, não feita; segue como se aprovada",
-  "3172fc5a0f13d819": "Nada a escrever, então nada é escrito",
-  "7c6ff2565a0eebb7": "Issue pronta, não criada",
-  "a443cc9d113f0ecd": ["Passaria para ", ["state"]],
-  "8957f6997ddca2de": "Mesclagem pronta, não feita",
-  "aeddc59873504599": "Nada a publicar: o comentário está vazio",
-  "aa91835455402603": "Comentário pronto, não publicado",
-  "a4c3a562c66454c9": "Alteração pronta, não feita",
   "7cf6451346717e4f": "Triar as novas issues",
   "0efc4bc2e02dbd42": "Um bot lê cada nova issue: pergunta o que falta, ou a issue vai para o estado que você escolher.",
   "d4091bf2a6e40a64": "Estudar a issue",
@@ -10554,6 +10619,22 @@
   "143c08b46c0b3802": "Nenhum projeto tem pull requests ainda.",
   "241e46e1f0300cb6": ["A ferramenta para ", ["service"], " não está instalada."],
   "da3b756717fe1866": [["service"], " não está conectado."],
+  "e2879f006ebefa6f": "Parou aqui.",
+  "2df4d69c55b811c2": "Muitos caminhos levam até aqui: o teste não foi além",
+  "071eacc8ce9f42db": ["Não se sabe de antemão: depende do que “", ["name"], "” fornecer"],
+  "11e8df860bd4b920": "Um teste não espera",
+  "70f18a99d0c638f1": "Instruções prontas, bot não iniciado",
+  "9aab07384bef70fa": "Um teste não o inicia",
+  "1bc24e583bd63a62": "Mensagem pronta, não enviada",
+  "bd6eaff750112e8a": "Pergunta pronta, não feita; segue como se aprovada",
+  "3172fc5a0f13d819": "Nada a escrever, então nada é escrito",
+  "7c6ff2565a0eebb7": "Issue pronta, não criada",
+  "a443cc9d113f0ecd": ["Passaria para ", ["state"]],
+  "8957f6997ddca2de": "Mesclagem pronta, não feita",
+  "aeddc59873504599": "Nada a publicar: o comentário está vazio",
+  "aa91835455402603": "Comentário pronto, não publicado",
+  "a4c3a562c66454c9": "Alteração pronta, não feita",
+  "9e1628fd93520797": "[oculto]",
   "2a387d9b2eb2c654": [
     ["label"],
     " está desconectado. Os bots dele ficam ocultos até que ele se reconecte."
@@ -13819,9 +13900,11 @@
     ]
   ],
   "c7360fa750473a0c": "a atribuição",
+  "a36220353d0d1c65": ["a atribuição a ", ["name"]],
   "f6b0055d2d259123": ["a mudança para ", ["state"]],
-  "9b1ec420f39cec37": "a prioridade",
-  "405f26314cc3c45f": "os rótulos",
+  "dab2fd37574ed78a": ["a prioridade (", ["priority"], ")"],
+  "780c7cdaf6287beb": "a remoção dos rótulos",
+  "4410f6d54443cf84": ["os rótulos (", ["labels"], ")"],
   "e63c12f3418b7888": "a criação",
   "afe6742ba5c90276": "a mesclagem",
   "279b98eadd527fd3": "uma mudança",
@@ -13873,6 +13956,11 @@
     "” por conta própria."
   ],
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
+  "00ec8baf60515e88": [
+    "Está ativa, mas a última execução parou: não foi possível ler a descrição de ",
+    ["item"],
+    "."
+  ],
   "d51b02cd94876e40": "Este título foi escrito por um bot",
   "502fd68ed19de45f": "Escrito por um bot",
   "21c538ce28683a88": "Este título vem da issue",
@@ -13890,7 +13978,6 @@
   "72e7c6715f434c10": "Ver a automação",
   "7265cc88f80607f7": "Editar a automação",
   "d27377e3d05dde53": "Arquivar",
-  "3947010c65ccb2c6": ["“", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
     [
@@ -24007,6 +24094,10 @@
   "a37dcc3021f46413": "Em andamento",
   "ff2b9f57c7ada0ae": "Em revisão",
   "50c8d16fe223e3a2": "Sem prioridade",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Alta",
+  "1385dbf1d12edecf": "Média",
+  "864a3c4e018e6a72": "Baixa",
   "7196a691b6f6f9c1": [
     "A requisição ao ambiente principal falhou durante ",
     ["operation"],
@@ -24171,56 +24262,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "60a93c53e1cc200a": "Esta chamada espera atrás das outras e inicia a automação na sua vez.",
-  "1f576e7db9754a13": "Faça o seu serviço chamar o endereço: o que ele enviar aparece aqui. A automação ainda tem inícios em espera, então a chamada espera atrás deles.",
-  "31e7bed9f3102dd0": "Do que chegou nesse meio-tempo, só os inícios que já esperam ainda podem sair.",
-  "7ae05af8e6978cb6": "Ela está pausada.",
-  "b72618e405ee806e": ["por volta das ", ["time"]],
-  "fd563acb52d107e0": ["amanhã por volta das ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " início está em espera."],
-        "other": [["count"], " inícios estão em espera."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " início em espera, término previsto ", ["when"]],
-        "other": [["count"], " inícios em espera, término previsto ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["Eles saem aos poucos, no máximo ", ["count"], " por hora."],
-  "18d96754a7ddf1f6": [
-    "Suas automações com um bot foram iniciadas ",
-    ["count"],
-    " vezes na última hora, o máximo permitido: esta espera abrir espaço."
-  ],
-  "c08e8bd8e6c0e58a": ["Término previsto ", ["when"], "."],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "pausada sozinha: mais ",
-          ["count"],
-          " início chegou enquanto ela recuperava o atraso"
-        ],
-        "other": [
-          "pausada sozinha: mais ",
-          ["count"],
-          " inícios chegaram enquanto ela recuperava o atraso"
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

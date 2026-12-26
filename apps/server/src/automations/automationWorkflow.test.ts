@@ -726,6 +726,39 @@ const startOn = (trigger: Record<string, string>, key: string) =>
     );
   });
 
+it.effect("a step uses the description of the issue that started the run, read once", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const issue = issueOf({ key: "60", createdAt: "2026-12-23T08:00:00Z" });
+    tracker.issues.push(issue);
+    tracker.bodies.set(issue.url, "It charged me twice.");
+    const say = {
+      id: "say",
+      title: "",
+      type: "issue",
+      action: "comment",
+      project: "project-1",
+      issue: fromTrigger,
+      body: [{ text: "You said: " }, { ref: { step: "trigger", path: ["body"] } }],
+    } as const;
+    yield* automationWith(onIssue(say)).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* startOn({ url: issue.url, title: issue.title }, "described");
+        const ended = yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+        assert.strictEqual(ended.status, "completed");
+        assert.deepStrictEqual(
+          (tracker.issueComments.get(issue.url) ?? []).map((comment) => comment.body),
+          ["You said: It charged me twice."],
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 /** A run stopped once after its write, then resumed: what it wrote before counts. */
 const cutThenResumed = (tracker: ReturnType<typeof fakeTracker>, trigger: Record<string, string>) =>
   Effect.gen(function* () {

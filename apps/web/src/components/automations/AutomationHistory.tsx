@@ -180,7 +180,7 @@ function Lines(
                 return (
                   <li key={`event:${entry.id}`} className={cn(LINE, "text-muted-foreground")}>
                     <Mark tone="nothing" />
-                    <span className={cn("block min-w-0 flex-1 break-words", PHRASE)}>
+                    <span className="block min-w-0 flex-1 break-words">
                       {eventLine(entry.event)}
                     </span>
                     {at}
@@ -203,9 +203,7 @@ function Lines(
                     )}
                   >
                     <Mark tone={line.tone} />
-                    <span className={cn("block min-w-0 flex-1 break-words", PHRASE)}>
-                      {line.text}
-                    </span>
+                    <span className="block min-w-0 flex-1 break-words">{line.text}</span>
                     {at}
                   </Link>
                 </li>

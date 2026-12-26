@@ -30,11 +30,18 @@ import {
 import { SIDE_PANEL } from "./AutomationHistory";
 import { itemName } from "./AutomationLastRun";
 import { RunActions, useServiceName } from "./AutomationRunActions";
-import { branchTaken, commentUrl, doneSteps, ranStep } from "./automationRun.logic";
-import { isSaidDone, useDidText, useFailureText, useMoments } from "./automationRunText";
+import { branchTaken, commentUrl, doneSteps, ranStep, ranTrigger } from "./automationRun.logic";
+import {
+  isSaidDone,
+  useDidText,
+  useFailureText,
+  useMoments,
+  useOpening,
+} from "./automationRunText";
 import { exampleOf, infoPaths, useInfoNames } from "./automationInfos";
 import type { StepText } from "./automationStepText";
 import type { ServiceConnection } from "./serviceConnection";
+import { useWithheldText } from "./withheldText";
 
 type Results = Readonly<Record<string, Schema.Json>>;
 
@@ -48,27 +55,32 @@ export function useRanLine() {
   const did = useDidText();
   const failure = useFailureText();
   const { moment } = useMoments();
-  return (step: AutomationStep, detail: WorkflowRunDetail): string | null => {
-    const ran = ranStep(detail, step);
+  const opening = useOpening();
+  const withheld = useWithheldText();
+  const lineOf = (step: AutomationStep | null, detail: WorkflowRunDetail): string | null => {
+    const ran = step === null ? ranTrigger(detail) : ranStep(detail, step);
     const result = ran.main?.result ?? null;
     switch (ran.state) {
       case "none":
         return null;
       case "failed":
-        return failure.short(ran.failed?.failure);
+        return step === null
+          ? failure.shortOfTrigger(ran.failed?.failure)
+          : failure.short(ran.failed?.failure);
       case "cut":
         return gt`stopped here`;
       case "running":
-        return step.type === "bot" ? null : gt`running…`;
+        return step?.type === "bot" ? null : gt`running…`;
       case "waiting":
-        if (step.type === "bot") return null;
-        if (step.type !== "wait") return gt`waiting for your answer`;
+        if (step?.type === "bot") return null;
+        if (step?.type !== "wait") return gt`waiting for your answer`;
         return ran.until === null
           ? gt`waiting before it goes on`
           : gt`goes on ${{ when: moment(ran.until) }}`;
       case "done":
         break;
     }
+    if (step === null) return null;
     switch (step.type) {
       case "condition":
         return branchTaken(step, ran) === "yes" ? gt`Yes` : gt`No`;
@@ -85,7 +97,6 @@ export function useRanLine() {
         const fields =
           typeof result === "object" && result !== null && !Array.isArray(result) ? result : {};
         if ("empty" in fields) return gt`nothing to write`;
-        if (step.action === "read") return exampleOf({ [step.id]: result }, titleOf(step.id));
         const to =
           step.action === "setState"
             ? step.state
@@ -103,6 +114,17 @@ export function useRanLine() {
       default:
         return did({ type: step.type, count: 1 });
     }
+  };
+  /** Null, the step is what started the run. */
+  return (step: AutomationStep | null, detail: WorkflowRunDetail): string | null => {
+    const line = lineOf(step, detail);
+    if (line !== null) return opening(line);
+    if (step === null) return null;
+    const { main, state } = ranStep(detail, step);
+    // What it read is told by its own title, as it is written.
+    if (state !== "done" || !("action" in step) || step.action !== "read") return null;
+    const title = exampleOf({ [step.id]: main?.result ?? null }, titleOf(step.id));
+    return title === null ? null : withheld(title);
   };
 }
 
@@ -168,11 +190,14 @@ function Part(props: { readonly title: string; readonly children: ReactNode }) {
   );
 }
 
-const Words = (props: { readonly text: string }) => (
-  <p className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 px-3.5 py-3">
-    {props.text}
-  </p>
-);
+function Words(props: { readonly text: string }) {
+  const withheld = useWithheldText();
+  return (
+    <p className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 px-3.5 py-3">
+      {withheld(props.text)}
+    </p>
+  );
+}
 
 const LINK =
   "inline-flex items-center gap-1.5 self-start rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
@@ -199,15 +224,15 @@ export function AutomationRunStep(props: {
   const gt = useGT();
   const { moment } = useMoments();
   const failureText = useFailureText();
+  const withheld = useWithheldText();
   const m = useMessages();
   const infoName = useInfoNames();
   const locale = useLocale();
   const names = (all: ReadonlyArray<string>) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(new Set(all));
   const { connection, detail, graph, results, step, text } = props;
-  const ran = step === null ? null : ranStep(detail, step);
-  const state = ran?.state ?? "done";
-  const { failed, main } = ran ?? {};
+  const ran = step === null ? ranTrigger(detail) : ranStep(detail, step);
+  const { failed, main, state } = ran;
   const bot = step?.type === "bot" ? botOf(props.bots, step) : undefined;
   const run = step?.type === "bot" ? botStepRun(detail, step.id, props.environmentId) : null;
 
@@ -254,7 +279,7 @@ export function AutomationRunStep(props: {
 
   const endedAt = failed?.endedAt ?? main?.endedAt ?? null;
   const when = moment(
-    step === null
+    step === null && state === "done"
       ? detail.run.startedAt
       : (endedAt ?? main?.startedAt ?? failed?.startedAt ?? detail.run.startedAt),
   );
@@ -387,7 +412,10 @@ export function AutomationRunStep(props: {
                         ]),
                   ]
                 : [
-                    failureText.long(failure),
+                    ...(step === null ? [failureText.unreadTrigger(props.item?.name ?? null)] : []),
+                    ...(step === null && !failureText.isExplained(failure)
+                      ? []
+                      : [failureText.long(failure)]),
                     ...(before === 0
                       ? []
                       : [
@@ -407,7 +435,7 @@ export function AutomationRunStep(props: {
             </p>
             {note === null || failure?.code === "refused" ? null : <p>{note.text}</p>}
             {note === null || note.said === null ? null : (
-              <p className="break-words whitespace-pre-wrap">{note.said}</p>
+              <p className="break-words whitespace-pre-wrap">{withheld(note.said)}</p>
             )}
             {raw === "" ? null : (
               <Collapsible>
@@ -429,7 +457,7 @@ export function AutomationRunStep(props: {
         )}
         {step !== null || props.item === undefined ? null : (
           <Part title={gt`What started it`}>
-            <p>{gt`${{ item: props.item.name }}: ${{ title: props.item.title }}`}</p>
+            <p>{withheld(gt`${{ item: props.item.name }}: ${{ title: props.item.title }}`)}</p>
           </Part>
         )}
         {facts.length === 0 ? null : (
@@ -437,7 +465,7 @@ export function AutomationRunStep(props: {
             {facts.map(({ label, value }) => (
               <div key={label} className="col-span-2 grid grid-cols-subgrid border-b py-2.5">
                 <dt className="pe-4 text-muted-foreground">{label}</dt>
-                <dd className="break-words">{value}</dd>
+                <dd className="break-words">{withheld(value)}</dd>
               </div>
             ))}
           </dl>
@@ -445,7 +473,7 @@ export function AutomationRunStep(props: {
         {step?.type === "bot" && run !== null && state !== "failed" && state !== "cut" ? (
           <BotStepResult bots={props.bots} step={step} run={run} />
         ) : null}
-        {step?.type === "condition" && ran !== null && state === "done" ? (
+        {step?.type === "condition" && state === "done" ? (
           <p className="text-sm">
             {branchTaken(step, ran) === "yes"
               ? gt`The run went on with the “Yes” path.`

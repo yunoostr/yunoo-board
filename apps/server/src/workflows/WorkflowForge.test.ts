@@ -229,10 +229,10 @@ it.effect.each(["rate-limited", "failed"] as const)(
       const { issues } = yield* WorkflowForge.WorkflowForge;
       const sources = yield* issues.sourcePage({ project: "/home/me/app" });
       assert.deepStrictEqual(
-        sources.map(({ name, state }) => [name, state]),
+        sources.map(({ name, state, asksToWait }) => [name, state, asksToWait]),
         [
-          ["github", "down"],
-          ["linear", "read"],
+          ["github", "down", reason === "rate-limited" ? true : undefined],
+          ["linear", "read", undefined],
         ],
       );
     }).pipe(Effect.provide(listing(["github"], reason))),
