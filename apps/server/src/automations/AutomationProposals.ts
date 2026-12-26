@@ -15,6 +15,7 @@ import {
   type AutomationProblem,
   automationGraphText,
   automationProblems,
+  AutomationRunError,
   AutomationsDisabledError,
   AutomationStep,
   AutomationStorageError,
@@ -44,6 +45,7 @@ import { threadChain } from "../bots/threadChain.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { wholeText } from "../workflows/workflow.ts";
 import * as AutomationHistory from "./AutomationHistory.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
@@ -322,6 +324,40 @@ const writtenBy = (change: ProposalChange) =>
           ? change.message
           : "";
 
+/** A refusal as a bot reads it: one can name a step by its title, or quote what was stored. */
+const withheldIn = (mask: KnownSecrets.Mask, error: ProposalError): ProposalError => {
+  switch (error._tag) {
+    case "AutomationGraphError":
+      return new AutomationGraphError({
+        problems: error.problems.map((problem) => mask.json(problem)),
+      });
+    case "AutomationProposalError":
+      return refused(error.code, mask.text(error.problem));
+    case "AutomationRunError": {
+      const { problem, code, trouble, service, toolMissing } = error;
+      return new AutomationRunError({
+        problem: mask.text(problem),
+        ...(code === undefined ? {} : { code }),
+        ...(trouble === undefined ? {} : { trouble }),
+        ...(service === undefined ? {} : { service }),
+        ...(toolMissing === undefined ? {} : { toolMissing }),
+      });
+    }
+    case "AutomationStorageError":
+      return new AutomationStorageError({
+        operation: error.operation,
+        cause: mask.text(wholeText(error.cause)),
+      });
+    case "AutomationsDisabledError":
+    case "AutomationNotFoundError":
+    case "AutomationGraphTooLargeError":
+    case "AutomationConflictError":
+    case "AutomationNotPublishedError":
+    case "AutomationPausedError":
+      return error;
+  }
+};
+
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
@@ -482,7 +518,7 @@ const make = Effect.gen(function* () {
   }).pipe(Effect.catchCause((cause) => Effect.logWarning("Old proposals were not dropped", cause)));
   yield* forgetOld.pipe(Effect.repeat(Schedule.spaced("1 day")), Effect.forkScoped);
 
-  return AutomationProposals.of({
+  const service: AutomationProposals["Service"] = {
     list: Effect.fn("AutomationProposals.list")(function* (by) {
       const { automations: listed } = yield* automations.list;
       const proposals = yield* sql<{
@@ -680,6 +716,25 @@ const make = Effect.gen(function* () {
       yield* counted(by, "changes", CHANGES_PER_HOUR);
       return yield* runs.pauseForBot(id, yield* nameOf(by.botId));
     }),
+  };
+  /** Every method goes through this: what a bot reads of a refusal is masked as the rest is. */
+  const told =
+    <Input extends ReadonlyArray<string | object | undefined>, A>(
+      ask: (...input: Input) => Effect.Effect<A, ProposalError>,
+    ) =>
+    (...input: Input) =>
+      Effect.catch(ask(...input), (error) =>
+        Effect.flatMap(secrets, (mask) => Effect.fail(withheldIn(mask, error))),
+      );
+  return AutomationProposals.of({
+    list: told(service.list),
+    read: told(service.read),
+    create: told(service.create),
+    change: told(service.change),
+    startOver: told(service.startOver),
+    tryIt: told(service.tryIt),
+    history: told(service.history),
+    pause: told(service.pause),
   });
 });
 

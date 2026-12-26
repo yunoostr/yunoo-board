@@ -1,5 +1,7 @@
 // What a bot prepares stays apart from the owner's draft and from what runs, is tried without
 // writing, and goes with its automation or its bot.
+import * as NodeUtil from "node:util";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -29,7 +31,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationHistory from "./AutomationHistory.ts";
@@ -298,6 +300,64 @@ it.effect("a secret is withheld, stays in place, and its mark is never saved ove
       assert.strictEqual(steps.find((each) => each.step === "tell")?.text, `Clé ${WITHHELD}`);
     }),
   ),
+);
+
+it.effect.each<{ readonly what: string; readonly change: AutomationProposals.ProposalChange }>([
+  { what: "a second link", change: { type: "link", link: { from: "tell", to: "ask" } } },
+  { what: "a loop", change: { type: "link", link: { from: "ask", to: "tell" } } },
+  { what: "a step's field", change: { type: "setStep", step: { id: "tell", message: 5 } } },
+  { what: "the start's field", change: { type: "setStart", start: { project: 5 } } },
+])("a refusal of $what cites no secret, though the owner's draft has one there", ({ change }) =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const automations = yield* Automations.Automations;
+      const [tell, ask] = GRAPH.steps;
+      const { id } = yield* automations.create({
+        name: "Tri",
+        graph: {
+          ...GRAPH,
+          trigger: { type: "issueOpened", project: "project-1", state: SECRET },
+          steps: [{ ...tell!, title: `Clé ${SECRET}` }, ask!],
+        },
+      });
+      const error = yield* Effect.flip(proposals.change(HUGO, id, change));
+      assert.include(["AutomationGraphError", "AutomationProposalError"], error._tag);
+      assert.notInclude(JSON.stringify([error, error.message]), SECRET);
+    }),
+  ),
+);
+
+it.effect("what could not be read is told without what was read", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const sql = yield* SqlClient.SqlClient;
+      const id = yield* owned;
+      yield* proposals.change(HUGO, id, newBody("Mieux"));
+      yield* sql`UPDATE automation_proposals SET graph_json = ${`{"steps": "${SECRET}`}`;
+      const error = yield* Effect.flip(proposals.read(HUGO, id));
+      assert.strictEqual(error._tag, "AutomationStorageError");
+      assert.notInclude(NodeUtil.inspect(error, { depth: 20 }), SECRET);
+    }),
+  ),
+);
+
+it.effect("a refused try cites no secret of what a service answered", () =>
+  Effect.gen(function* () {
+    const { tracker, layer } = yield* setUp();
+    Object.assign(tracker.service.issues, {
+      read: () => Effect.fail(new WorkflowForgeError({ reason: `No access with ${SECRET}` })),
+    });
+    yield* Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const id = yield* owned;
+      const { url } = tracker.issues[0]!;
+      const error = yield* Effect.flip(proposals.tryIt(HUGO, id, url));
+      assert.include(error.message, "No access with");
+      assert.notInclude(JSON.stringify([error, error.message]), SECRET);
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([{ owner: "changed the draft" }, { owner: "published" }])(
