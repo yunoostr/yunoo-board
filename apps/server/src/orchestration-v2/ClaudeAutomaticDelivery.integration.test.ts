@@ -372,6 +372,7 @@ it.effect.each(deliveries)(
             text: "Change direction now.",
             attachments: [],
             dispatchMode: { type: "queue_after_active" },
+            fromWorkflow: true,
             createdBy: "user",
             creationSource: "web",
           });
@@ -385,10 +386,9 @@ it.effect.each(deliveries)(
           });
           const promoted = yield* orchestrator.getThreadProjection(threadId);
           assert.equal(promoted.runs.find((run) => run.id === queuedRun.id)?.status, "cancelled");
-          assert.equal(
-            promoted.messages.find((message) => message.id === messageId)?.runId,
-            parent.id,
-          );
+          const steered = promoted.messages.find((message) => message.id === messageId);
+          assert.equal(steered?.runId, parent.id);
+          assert.equal(steered?.fromWorkflow, true);
           const steer = promoted.turnItems.find(
             (item) => item.type === "user_message" && item.messageId === messageId,
           );

@@ -168,6 +168,7 @@ import Migration0155 from "./Migrations/155_AutomationPausedBy.ts";
 import Migration0156 from "./Migrations/156_AutomationHistory.ts";
 import Migration0157 from "./Migrations/157_AutomationWatchSources.ts";
 import Migration0158 from "./Migrations/158_AutomationHeldBatch.ts";
+import Migration0159 from "./Migrations/159_AutomationProposals.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -329,6 +330,7 @@ const migrationEntries = [
   [156, "AutomationHistory", Migration0156],
   [157, "AutomationWatchSources", Migration0157],
   [158, "AutomationHeldBatch", Migration0158],
+  [159, "AutomationProposals", Migration0159],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

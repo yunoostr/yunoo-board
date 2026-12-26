@@ -860,6 +860,25 @@ it.effect("a run for real whose answer was lost writes once when it is resumed",
   );
 });
 
+it.effect("a run for real writes what its try only showed", () => {
+  const tracker = tracked();
+  return withAutomation(
+    commenting(),
+    tracker.service,
+    Effect.fnUntraced(function* (id) {
+      const runs = yield* AutomationRuns.AutomationRuns;
+      const workflows = yield* Workflows.Workflows;
+      const issue = issueOf({ key: "1", createdAt: "2026-12-22T09:01:00.000Z" });
+      tracker.issues.push(issue);
+      const run = yield* triedRun({ id, item: issue.url });
+      assert.strictEqual(tracker.comments.tried, 0);
+      const { runId } = yield* runs.runNow(run, "test");
+      yield* workflows.waitFor(runId, (each) => each.status === "completed");
+      assert.lengthOf(commentsOf(tracker), 1);
+    }),
+  );
+});
+
 it.effect("a tool missing for a write leaves no doubt, and waits for a person", () => {
   const tracker = tracked();
   return withAutomation(
