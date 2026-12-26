@@ -57,8 +57,11 @@ const isResponseError = Schema.is(GitHubRequestPolicy.GitHubApiResponseError);
 
 const STATUS_FIELD = /planningStatus|viewerCanSetStatus|\bstatus\b/i;
 
+/** GraphQL error types of a field the account or its token may not read. */
+const REFUSALS: ReadonlyArray<string | null | undefined> = ["FORBIDDEN", "INSUFFICIENT_SCOPES"];
+
 /**
- * GitHub does not offer the status fields here, or forbids them, as it may for an account the
+ * GitHub does not offer the status fields here, or refuses them, as it may for an account the
  * preview skips. A failure on one of them says nothing of the kind: it is one of the read.
  */
 const statusesRefused = ({ cause }: IssueTrackerError) =>
@@ -67,7 +70,7 @@ const statusesRefused = ({ cause }: IssueTrackerError) =>
     (message, index) =>
       STATUS_FIELD.test(message) &&
       (message.includes("doesn't exist on type") ||
-        cause.githubErrorTypes?.[index] === "FORBIDDEN"),
+        REFUSALS.includes(cause.githubErrorTypes?.[index])),
   );
 
 const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9_.-]+$/;

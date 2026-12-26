@@ -648,6 +648,14 @@ describe("GitHubIssueTracker", () => {
         message: "Resource not accessible by personal access token",
       },
     },
+    {
+      how: "wants a scope for them that the token lacks",
+      error: {
+        type: "INSUFFICIENT_SCOPES",
+        message:
+          "Your token has not been granted the required scopes to execute this query. The 'planningStatuses' field requires one of the following scopes: ['repo'].",
+      },
+    },
   ])("reads and lists issues without statuses when GitHub $how", ({ error }) =>
     Effect.gen(function* () {
       const { operations, listing, issue } = yield* failingOnStatuses([error]);
