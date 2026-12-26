@@ -268,11 +268,14 @@ export class AutomationRuns extends Context.Service<
       reason: string,
       code: CallCode,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** Withholds a key no longer in use from the example; the tries made on it stay good. */
+    /**
+     * Withholds a key no longer in use from the example; the tries made on it stay good. What it
+     * gives puts them back, for when the change it is part of is not stored.
+     */
     readonly forgetKey: (
       id: AutomationId,
       key: string,
-    ) => Effect.Effect<void, AutomationStorageError>;
+    ) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
     /** The starts that did not happen and why, latest first. */
     readonly events: (
       input: AutomationEventsInput,
@@ -3033,7 +3036,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         SELECT example_json AS "example" FROM automation_hooks WHERE automation_id = ${id}
       `.pipe(Effect.mapError(readFailed));
       const before = row?.example ?? null;
-      if (before === null) return;
+      if (before === null) return Effect.void;
       const after = yield* withoutKey(before, key);
       yield* sql`
         UPDATE automation_hooks SET example_json = ${after} WHERE automation_id = ${id}
@@ -3045,11 +3048,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         );
       const was = yield* digestOf(before);
       const is = yield* digestOf(after);
-      for (const tried of tries.values()) {
-        if (was === null || tried.automation !== id || tried.on !== was) continue;
-        tried.on = is;
-        tried.thing = is;
-      }
+      const moved = [...tries.values()].filter(
+        (tried) => was !== null && tried.automation === id && tried.on === was,
+      );
+      const moveTo = (on: string | null) => {
+        for (const tried of moved) Object.assign(tried, { on, thing: on });
+      };
+      moveTo(is);
+      return Effect.sync(() => moveTo(was));
     },
   );
   const runKeyOf = ({ id, tryId }: TriedRun) => `manual:${id}:${tryId}`;

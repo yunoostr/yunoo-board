@@ -1251,6 +1251,36 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect("a key that could not be replaced leaves the example, and the tries made on it", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live();
+        const screen = yield* listen(id);
+        yield* send(id, { body: JSON.stringify({ note: KEY }) });
+        const last = (yield* Fiber.join(screen)).at(-1);
+        const callId = last?.kind === "received" ? (last.callId ?? "") : "";
+        yield* hooks.keepExample({ id, callId });
+        yield* hooks.setKey({ id, key: KEY });
+        const tried = yield* triedRun({ id });
+        const example = sql`SELECT example_json FROM automation_hooks`;
+        const before = yield* example;
+        yield* sql`
+          CREATE TRIGGER refuses BEFORE UPDATE OF signing_key ON automation_hooks
+          BEGIN SELECT RAISE(ABORT, 'refused'); END
+        `;
+        const refused = yield* Effect.flip(hooks.setKey({ id, key: "another signing key" }));
+        assert.strictEqual(refused._tag, "AutomationStorageError");
+        assert.deepStrictEqual(yield* example, before);
+        const count = started.length;
+        yield* runs.runNow(tried, "test");
+        assert.lengthOf(started, count + 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   it.effect("an example kept with a key replaced since shows no field that carries one", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();

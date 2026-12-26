@@ -548,6 +548,7 @@ const make = Effect.gen(function* () {
         });
       }
       yield* ensure(input.id);
+      let putBack: Effect.Effect<void> = Effect.void;
       // Together: once the key is replaced, nothing here can tell it from other text.
       yield* Effect.gen(function* () {
         const [row] = yield* sql<{ readonly key: string | null }>`
@@ -560,13 +561,16 @@ const make = Effect.gen(function* () {
             const json = yield* withoutKey(last.json, old);
             if (shown.get(input.id) === last) shown.set(input.id, { ...last, json });
           }
-          yield* runs.forgetKey(input.id, old);
+          putBack = yield* runs.forgetKey(input.id, old);
         }
         yield* sql`
           UPDATE automation_hooks SET signing_key = ${input.key} WHERE automation_id = ${input.id}
         `;
       }).pipe(
         sql.withTransaction,
+        Effect.onError(() => putBack),
+        // Stored or not, and never cut short in between: the tries follow the example.
+        Effect.uninterruptible,
         Effect.catchTags({ SqlError: (cause) => Effect.fail(writeFailed(cause)) }),
         Effect.andThen(refreshLogMask),
       );
