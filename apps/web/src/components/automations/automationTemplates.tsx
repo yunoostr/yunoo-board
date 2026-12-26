@@ -438,23 +438,23 @@ export function AutomationTemplates(props: {
   };
   return (
     <CatalogSection title={gt`Templates to try`} count={templates.length}>
-      <ul className="grid gap-x-10 px-2 md:grid-cols-2">
+      <ul className="grid gap-x-10 px-2 xl:grid-cols-2">
         {templates.map((template) => {
           const missing = template.needs
             .map((need) => ({ need, ...serviceFor(need) }))
             .find((each) => !each.connected);
           const chain = (
-            <span aria-hidden className="flex w-44 shrink-0 items-center">
+            <span aria-hidden className="flex w-36 shrink-0 items-center">
               {chainOf(template.graph({ issues: "", pullRequests: "" })).map(([id, link]) => {
                 const { Icon, logo } = iconOf(link);
                 return (
                   <span key={id} className="flex items-center">
-                    {id === AUTOMATION_TRIGGER_ID ? null : <span className="h-px w-3 bg-border" />}
+                    {id === AUTOMATION_TRIGGER_ID ? null : <span className="h-px w-2 bg-border" />}
                     <span
                       className={
                         logo
-                          ? "flex size-8 items-center justify-center rounded-lg border text-foreground [&_svg]:size-4"
-                          : "flex size-8 items-center justify-center rounded-lg border text-muted-foreground [&_svg]:size-4"
+                          ? "flex size-7 items-center justify-center rounded-lg border text-foreground [&_svg]:size-3.5"
+                          : "flex size-7 items-center justify-center rounded-lg border text-muted-foreground [&_svg]:size-3.5"
                       }
                     >
                       <Icon />
@@ -494,28 +494,30 @@ export function AutomationTemplates(props: {
                   {chain}
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     {text}
-                    <span className="text-sm text-warning-foreground">
-                      {missing.service === null
-                        ? missing.need === "issues"
-                          ? gt`No project has issues yet.`
-                          : gt`No project has pull requests yet.`
-                        : missing.toolMissing
-                          ? gt`The tool for ${{ service: servicePresentation(missing.service).providerName }} is not installed.`
-                          : gt`${{ service: servicePresentation(missing.service).providerName }} is not connected.`}
+                    <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-warning-foreground">
+                      <span>
+                        {missing.service === null
+                          ? missing.need === "issues"
+                            ? gt`No project has issues yet.`
+                            : gt`No project has pull requests yet.`
+                          : missing.toolMissing
+                            ? gt`The tool for ${{ service: servicePresentation(missing.service).providerName }} is not installed.`
+                            : gt`${{ service: servicePresentation(missing.service).providerName }} is not connected.`}
+                      </span>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() =>
+                          void navigate({
+                            to: "/settings/source-control",
+                            search: { machine: props.environmentId },
+                          })
+                        }
+                      >
+                        {missing.toolMissing ? gt`See how to install it` : gt`Connect`}
+                      </Button>
                     </span>
                   </span>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    onClick={() =>
-                      void navigate({
-                        to: "/settings/source-control",
-                        search: { machine: props.environmentId },
-                      })
-                    }
-                  >
-                    {missing.toolMissing ? gt`See how to install it` : gt`Connect`}
-                  </Button>
                 </div>
               )}
             </li>

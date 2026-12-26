@@ -876,11 +876,15 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         Effect.fail(new WorkflowInputError({ problem: UNSAVED })),
       ),
     );
+  interface ResumeWith {
+    readonly answer?: DoubtAnswer | null;
+    readonly along?: Effect.Effect<void> | undefined;
+  }
   /** With `pause`, the sweep's own resume, which only resumes that pause and not a later one. */
   const resumeRun = Effect.fn("WorkflowEngine.resumeRun")(function* (
     runId: string,
     pause?: WorkflowStore.RunRow,
-    answer: DoubtAnswer | null = null,
+    { answer = null, along }: ResumeWith = {},
   ) {
     const row = yield* requireRun(runId);
     const engine = byTag.get(row.engine_tag);
@@ -911,13 +915,16 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // Marked first: once the engine is resumed, the step may fail again and pause the run, and
       // that must be the last word. A crash in between leaves `running`, which the sweep corrects.
       if (row.status === "paused") {
+        const goesOn =
+          definitionByTag.get(row.engine_tag)?.onResume?.(runId, { answer }) ??
+          Effect.succeed(Effect.void);
         const unpaused = yield* orUnsaved(
           store.runUnpaused(
             runId,
             pause === undefined
               ? undefined
               : { pauses: Number(pause.pauses), updatedAt: pause.updated_at },
-            definitionByTag.get(row.engine_tag)?.onResume?.(runId, { answer }),
+            along === undefined ? goesOn : Effect.andThen(along, goesOn),
           ),
         );
         if (!unpaused && pause !== undefined) return false;
@@ -938,16 +945,20 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   });
   const isAtPause = (row: WorkflowStore.RunRow, at: AtPause) =>
     row.status === "paused" && row.updated_at === at.pausedAt;
-  /** Why the step `runId` is paused on failed, when it says so as data. */
-  const failureOf = Effect.fnUntraced(function* (runId: string) {
+  /** The step `runId` is paused on, and why it failed when it says so as data. */
+  const pausedOn = Effect.fnUntraced(function* (runId: string) {
     const failed = (yield* store.steps(runId)).findLast((step) => step.status === "failed");
-    return Option.getOrUndefined(decodeFailure(failed?.failure_json ?? "null"));
+    return {
+      step: failed?.name ?? "",
+      failure: Option.getOrUndefined(decodeFailure(failed?.failure_json ?? "null")),
+    };
   });
   const resume: Workflows["Service"]["resume"] = Effect.fn("Workflows.resume")(
     function* (runId, at) {
       const row = yield* requireRun(runId);
       const isStepDone = at?.isStepDone === true;
-      if (at?.pausedAt === undefined ? isStepDone : !isAtPause(row, at)) return false;
+      const isAnswer = isStepDone || at?.along !== undefined;
+      if (at?.pausedAt === undefined ? isAnswer : !isAtPause(row, at)) return false;
       // Taken now, it would wait unseen for its version: the run stays paused, and it is said.
       if (row.ended_at === null && definitionByTag.get(row.engine_tag)?.parked) {
         return yield* new WorkflowNotRegisteredError({
@@ -956,15 +967,18 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           ofRun: true,
         });
       }
-      const failure = row.status === "paused" ? yield* failureOf(runId) : undefined;
+      const { step = "", failure } = row.status === "paused" ? yield* pausedOn(runId) : {};
       if (isStepDone && !(failure?.unsure === true && failure.skippable === true)) return false;
       const isInDoubt = failure?.unsure === true && failure.checkable !== true;
       if (at?.isDoubtShown === false && !isStepDone && isInDoubt) {
         return yield* new WorkflowDoubtError({ pausedAt: row.updated_at });
       }
       // Only a pause that asks takes an answer: one given to an earlier pause is not turned over.
-      const answer = isStepDone ? "done" : isInDoubt ? "allowed" : null;
-      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, answer);
+      const said = isStepDone ? "done" : isInDoubt ? "allowed" : null;
+      return yield* resumeRun(runId, at?.pausedAt === undefined ? undefined : row, {
+        answer: said === null ? null : { step, said },
+        along: at?.along,
+      });
     },
   );
 
@@ -1012,7 +1026,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       yield* store.runPaused(row.run_id, detail);
     } else {
       // The server stopped between the failure and its pause, or as the run was resumed.
-      const failure = yield* failureOf(row.run_id);
+      const { failure } = yield* pausedOn(row.run_id);
       yield* pauseAt(store, link, definition, input.value as never, {
         runId: row.run_id,
         name: failed.name,

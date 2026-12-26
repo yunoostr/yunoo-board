@@ -110,6 +110,8 @@ export const fakeTracker = () => {
   const pullRequests: Array<HeldPullRequest> = [];
   const issueComments = new Map<string, Array<IssueComment>>();
   const pullRequestComments = new Map<string, Array<PullRequestComment>>();
+  /** Descriptions, by address: no listing gives them. */
+  const bodies = new Map<string, string>();
   const states: Array<string> = [];
   const merged: Array<{ readonly url: string; readonly headSha: string | undefined }> = [];
   /** How many times each project was listed. */
@@ -165,7 +167,7 @@ export const fakeTracker = () => {
           ],
     viewerPermissions: { setState: true, comment: true, edit: true, labels: true, assignees: true },
     viewer: VIEWER,
-    body: "",
+    body: bodies.get(issue.url) ?? "",
     comments: issueComments.get(issue.url) ?? [],
     commentsCursor: null,
     events: [],
@@ -193,7 +195,7 @@ export const fakeTracker = () => {
         requestReviewers: false,
       },
       workspaceRoot: "/workspace/atelier",
-      body: "",
+      body: bodies.get(pullRequest.url) ?? "",
       changedFiles: 0,
       mergedAt: null,
       closedAt: null,
@@ -547,6 +549,7 @@ export const fakeTracker = () => {
     pullRequests,
     issueComments,
     pullRequestComments,
+    bodies,
     states,
     merged,
     listings,

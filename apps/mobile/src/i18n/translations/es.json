@@ -4746,6 +4746,7 @@
   "3f4c4394275ba960": ["Esperando a ", ["step"]],
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
+  "51df8f73d691521f": "Para cambiar lo que hace este paso esta vez, abra esta ejecución desde su automatización, en un ordenador.",
   "a454b3d98932b588": "El servicio",
   "b6a0137747022a0b": [["service"], " rechazó este paso y no se escribió nada."],
   "ba2dc3c6bcd49164": [

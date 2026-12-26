@@ -1918,6 +1918,7 @@ function WorkflowPauseCard({
   const gt = useGT();
   const m = useMessages();
   const choices = note?.choices ?? null;
+  const hasOutcome = note !== null && note.outcome !== null;
   const resumes = run.resumesAt === null ? Number.NaN : Date.parse(run.resumesAt);
   const next = run.retired
     ? gt`cannot go on until its workflow version is registered again`
@@ -1957,11 +1958,10 @@ function WorkflowPauseCard({
           </Button>
         </div>
       )}
-      {note === null ? (
-        reason ? (
-          <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p>
-        ) : null
-      ) : (
+      {hasOutcome || !reason ? null : (
+        <p className="mt-3 text-sm break-words whitespace-pre-wrap">{reason}</p>
+      )}
+      {note === null ? null : (
         <div className="mt-3 flex flex-col gap-1 text-sm">
           <p>{note.text}</p>
           {note.said === null ? null : (
@@ -1989,7 +1989,7 @@ function WorkflowPauseCard({
           )}
         </div>
       )}
-      {note === null || !reason ? null : (
+      {!hasOutcome || !reason ? null : (
         <Collapsible className="mt-3">
           <CollapsibleTrigger className="group flex items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
             <ChevronDownIcon

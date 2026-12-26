@@ -855,9 +855,9 @@ export const STANDALONE_TRACKER_NAMES: Partial<Record<string, string>> = {
 
 /** What its service made of a paused run's step, to know before the run is resumed. */
 export interface WorkflowPauseNote {
-  /** What became of the write, in a line. */
-  readonly outcome: string;
-  /** The same, with what resuming does. */
+  /** What became of the write, in a line; null when its error says more. */
+  readonly outcome: string | null;
+  /** What to know before resuming. */
   readonly text: string;
   /** What the service said as it refused, in its own language. */
   readonly said: string | null;
@@ -871,16 +871,31 @@ export interface WorkflowPauseNote {
 export function workflowPauseNote(
   failure: WorkflowStepFailure | undefined,
   resolve: M = mFallback,
+  /** Its screen offers to correct the step; the others say where that is done. */
+  { correctsHere = false }: { readonly correctsHere?: boolean } = {},
 ): WorkflowPauseNote | null {
+  const elsewhere =
+    failure?.fixable === true && !correctsHere
+      ? resolve(
+          msg(
+            "To change what this step does this time, open this run from its automation, on a computer.",
+          ),
+        )
+      : null;
   const kind = failure?.service ?? "";
   const name = sourceControlClients.find(kind)?.label ?? STANDALONE_TRACKER_NAMES[kind];
   const service = name ?? resolve(msg("The service"));
   if (failure?.code === "refused") {
+    const outcome = resolve(msg`${{ service }} refused this step, and nothing was written.`);
+    const refused =
+      failure.fixable === true && correctsHere
+        ? outcome
+        : resolve(
+            msg`${{ service }} refused this step, and nothing was written. Resuming asks for the same thing again.`,
+          );
     return {
-      outcome: resolve(msg`${{ service }} refused this step, and nothing was written.`),
-      text: resolve(
-        msg`${{ service }} refused this step, and nothing was written. Resuming asks for the same thing again.`,
-      ),
+      outcome,
+      text: elsewhere === null ? refused : `${refused} ${elsewhere}`,
       said:
         failure.said === undefined
           ? null
@@ -889,7 +904,11 @@ export function workflowPauseNote(
       choices: null,
     };
   }
-  if (failure?.unsure !== true) return null;
+  if (failure?.unsure !== true) {
+    return elsewhere === null
+      ? null
+      : { outcome: null, text: elsewhere, said: null, isDoubt: false, choices: null };
+  }
   const at = name ?? resolve(msg("the service"));
   const outcome = resolve(msg`${{ service }} did not say whether this went through.`);
   if (failure.checkable !== true && failure.skippable === true) {

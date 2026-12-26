@@ -468,6 +468,7 @@
   "3f4c4394275ba960": ["Väntar på ", ["step"]],
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
+  "51df8f73d691521f": "För att ändra vad steget gör den här gången, öppna körningen från dess automatisering på en dator.",
   "a454b3d98932b588": "Tjänsten",
   "b6a0137747022a0b": [["service"], " avvisade steget, och ingenting skrevs."],
   "ba2dc3c6bcd49164": [
@@ -9451,6 +9452,7 @@
   "2323511ba43cafcb": "Det startade automatiseringen.",
   "e5b504242275bd00": "Det startade ingenting: automatiseringen är inte aktiv.",
   "ba0f2bd88f74992e": "Automatiseringen är pausad: det här anropet väntar med de andra.",
+  "60a93c53e1cc200a": "Det här anropet väntar bakom de andra och startar automatiseringen när det är dess tur.",
   "72bbbb2641fe926d": "Det startade ingenting: en körning pågick fortfarande.",
   "a13f7aa726ce1088": "Det är samma anrop som förut: det startade inget mer.",
   "47d7f193b950c669": "Det startade ingenting: för många väntar redan.",
@@ -9484,6 +9486,7 @@
   "bc135855c1b081f2": "Sluta vänta",
   "6f35ce6463235127": "Prova",
   "865db050db82d63b": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen är aktiv, så anropet startar den också.",
+  "1f576e7db9754a13": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen har fortfarande starter som väntar, så anropet väntar bakom dem.",
   "a68a54406d7d4ee6": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen är pausad, så anropet väntar med de andra.",
   "1d9ef16d355b9ebc": "Låt din tjänst anropa adressen: det den skickar visas här och startar ingenting.",
   "69499123eb9a57a7": "Vänta på ett anrop",
@@ -9599,11 +9602,20 @@
   "aa68d5d3b8f18d46": ["Om du säger ja till ”", ["name"], "”:"],
   "d8bf52041e4d5dde": ["kanske: ", ["line"]],
   "6c1317c06aa5ee85": ["Om du säger nej till ”", ["name"], "”:"],
+  "60266775bb030e46": [
+    "Om du säger nej till ”",
+    ["name"],
+    "”, efter ett nej till ",
+    ["names"],
+    ":"
+  ],
+  "3947010c65ccb2c6": ["”", ["name"], "”"],
   "dc7e7191d4d0f65e": "inget mer skrivs",
   "4a22f0d1ddcf24d9": "Göra det på riktigt?",
   "aa64c127765f0573": "Den kör automatiseringen som den är påslagen. Inget den gör skriver.",
   "ee128422e7b0ef25": "Den kommer verkligen att skriva:",
   "70c07aa6b2be6b28": ["Den kommer verkligen att skriva på ", ["item"], ":"],
+  "0a7867f1dfca7640": "Den förra körningen är inte klar: den här väntar på sin tur.",
   "5845a29c8e314266": "Kör",
   "c53908eb9dba0dcb": "Skriv på riktigt",
   "e26d7cfbcd88d760": ["Skriv i ", ["item"]],
@@ -9618,7 +9630,7 @@
     " har ändrats sedan testet: inget skrevs. Gör ett nytt test för att se vad som kommer att skrivas."
   ],
   "4a2e3515ea319444": "Den har redan körts på riktigt sedan det här testet. Gör ett nytt test för att köra den en gång till.",
-  "a9213a3db38d1afc": "Yunoo har startat om sedan det här testet: inget skrevs. Gör först ett nytt test.",
+  "f8c9f351d7485b21": "Yunoo har inte kvar det här testet: inget skrevs. Gör först ett nytt test.",
   "c50b12f1488f07b2": "Ett steg i testet misslyckades: inget skrevs. Gör ett nytt test först.",
   "5710c8249ab860f4": "Det som testades är inte det som körs: inget skrevs. Gör ett nytt test först.",
   "c9a3db80cc0b95b4": "Inget kördes. Gör först ett test och gör det sedan på riktigt.",
@@ -9643,6 +9655,16 @@
   "bf4630b0adb59ac6": ["Test med ", ["item"]],
   "3310304df7775e18": "Se hur du installerar det",
   "54696ff0d5fe1b8e": "Anslut",
+  "34a70cd17e0d86d6": [
+    "Testet stannade vid ”",
+    ["name"],
+    "”: vad som följer är inte känt. Uppdatera Yunoo för att testa allt."
+  ],
+  "f929baf2a975aba2": [
+    "Testet stannade vid ”",
+    ["name"],
+    "”: vad som följer är inte känt. Rätta till det här steget och gör sedan ett nytt test."
+  ],
   "2b25d1e1ff0fc60e": [
     "Testet stannade vid ”",
     ["name"],
@@ -9650,26 +9672,32 @@
   ],
   "f688d52f2952c5b1": "Inget ärende eller pull request passar ännu det som startar den",
   "da60688c417a672c": "Test: inget skrevs i dina appar",
-  "78dee485e82478d3": [
+  "ae59364a451c54c9": [
     [
       "count",
       "plural",
       {
-        "one": [
-          ["services"],
-          " svarade inte: dess ärenden finns inte i det här testet. Försök igen om en stund."
-        ],
-        "other": [
-          ["services"],
-          " svarade inte: deras ärenden finns inte i det här testet. Försök igen om en stund."
-        ]
+        "one": [["services"], " svarade inte: dess innehåll finns inte i det här testet."],
+        "other": [["services"], " svarade inte: deras innehåll finns inte i det här testet."]
       }
     ]
   ],
+  "a6f0864f58839418": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["services"], " ber om att få vänta: dess innehåll finns inte i det här testet."],
+        "other": [["services"], " ber om att få vänta: deras innehåll finns inte i det här testet."]
+      }
+    ]
+  ],
+  "d87189f4efe88d9a": "Försök igen om en stund.",
   "d4fd3a61a1912093": "Den här automatiseringen kan inte starta. Publicera den igen så att den fungerar på nytt.",
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
   "10d111f3bca5e174": "Den här automatiseringen kan inte starta. Publicera den igen innan du slår på den.",
   "a1ed4b487744fd78": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den innan du slår på den.",
+  "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
   "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
   "c6bf9a1c54204423": "Dess konto är inte anslutet: den ser inte det den bevakar.",
   "81a1bd68f5f270a9": [["service"], " är inte ansluten: den ser inte det den bevakar."],
@@ -9681,6 +9709,7 @@
   ],
   "9bc89d1a217c6cc5": "Den ser inte det den bevakar just nu: tjänsten ber dig vänta.",
   "f6570b3057a490f7": "Den ser inte det den bevakar just nu: tjänsten svarar inte.",
+  "7ae05af8e6978cb6": "Den är pausad.",
   "b9f033b9ebe47354": [
     "För många starter på en timme: den pausades. ",
     ["count"],
@@ -9708,14 +9737,14 @@
   "9dc22774232e58d9": "Den här automatiseringen kunde inte läsas.",
   "f65a5f58a1a1ca3d": "Testa på ett annat",
   "9136d176885f47ad": "Testa på det",
-  "a3bf9c945c7318bb": "Automatiseringar",
   "d6a2fed7345a37c6": "Gör det på riktigt",
   "ab8d20793d6873ff": "Stäng testet",
+  "e20c131d6ea42c01": "Dina ändringar körs inte än",
+  "3c23ca6d10f67270": "Tillämpa ändringarna",
+  "a3bf9c945c7318bb": "Automatiseringar",
   "1634284963571239": "Historik",
   "16919c4ea289b112": "Testa",
   "f77d000c0710f066": "Aktivera",
-  "e20c131d6ea42c01": "Dina ändringar körs inte än",
-  "3c23ca6d10f67270": "Tillämpa ändringarna",
   "2543655df54b5176": "Aktiv",
   "6e1cf7870eb5af9c": "Pausad",
   "453a2e093239530a": "Aktivera och starta det som väntade",
@@ -9728,6 +9757,7 @@
   "22039ec2757b28f9": "Behåll min version",
   "6e32f8f1015a0a7a": "Ta den andra",
   "c8358fa8f2841a40": "Gör ett nytt test",
+  "0a43e49ed53d17bc": "Rätta steget",
   "6ff5e2b2c74346dc": "Automatiseringarna är stoppade just nu. Yunoo försöker igen av sig själv.",
   "9269b0b5b909d804": "Publicera",
   "dd4f92a41dd071fc": "Aktivera utan att starta dem",
@@ -9821,6 +9851,7 @@
   "f0109e2aa7ef87f9": ["Började ", ["when"]],
   "3201bbb50ecc01f8": ["Startade körningen ", ["when"]],
   "ba78347364095189": ["Markerat som redan gjort ", ["when"]],
+  "98f9fc309e01a7b5": ["Klart ", ["when"], ", efter en rättning"],
   "f3f829fca9b78db4": ["Klart ", ["when"]],
   "d01855eb7e6dd326": "Vad körningen gjorde här",
   "f636cd45757698e4": [["service"], " är ansluten igen"],
@@ -9861,6 +9892,7 @@
   "cb923db587a27ee4": "Vad som startade den",
   "677f72d5b862fa12": "Körningen fortsatte på vägen ”Ja”.",
   "76a1dd6e91d0a04e": "Körningen fortsatte på vägen ”Nej”.",
+  "86a1c843e5320449": "Rätta steget",
   "f291e929055ae865": "Vad steget skulle skriva",
   "5cd730952c6d9e5a": ["Vad steget skulle skriva på ", ["item"]],
   "72a918c86fc7580f": "Dess fråga",
@@ -9879,9 +9911,28 @@
   "a787e50859c39b4f": "Öppna dess tråd",
   "23bc2fffc7b65740": "Svara i inkorgen",
   "c10f2c8f6ac07e1c": "Återuppta eller stoppa den i Arbetsflöden",
+  "c58b93a7d1fc5b54": "Issue",
+  "e5abc49d43a24e15": [["item"], ": ", ["title"], ". Välj ett annat"],
   "52b426c7d194dd00": "Ett som jag anger",
   "699b36ab35fe13ff": "Dess adress",
   "32eb4273c43a5e00": "Välj…",
+  "a736a93ba2b043cd": "Sök eller klistra in en adress",
+  "0d9882870e8166a3": "Använd den här adressen",
+  "fb6d5d4aea48abbb": "Listan kunde inte läsas. Du kan klistra in en adress.",
+  "9aa824a77c5a23d1": "Inga träffar.",
+  "f064cc2142a88af2": "Fältet får inte vara tomt.",
+  "48891e8183cc62ef": "Det är för långt.",
+  "dcbc0d58bb002bbd": "Det är för många.",
+  "ba6d4030022e3ff2": "En del av texten är dold här eftersom den är hemlig. Skriv texten utan den, eller återställ den som den var.",
+  "52da070093c6b944": "Ärendet hittades inte i stegets projekt.",
+  "0210ae39297db3ee": "Pull requesten hittades inte i stegets projekt.",
+  "8ac796b5618efe86": "Ärendet finns i ett annat projekt. Välj ett i stegets projekt.",
+  "c82ca8ac068d55f7": "Pull requesten finns i ett annat projekt. Välj en i stegets projekt.",
+  "26dc9213731726ff": "Värdet finns inte längre. Välj ett annat.",
+  "d535aedfb842b451": "Det gick inte att kontrollera: tjänsten svarade inte. Försök igen.",
+  "ae5dfea42992dbd2": "Värdet kan inte användas här.",
+  "31d3ac89e32b9541": "Ärendet är stängt. Steget görs på det ändå.",
+  "22b7d0f6246d260f": "Pull requesten är stängd. Steget görs på den ändå.",
   "281fb671ae439d19": "Sök en etikett",
   "37f93cf8a394f529": "Sök",
   "f6df9fb5e46ca92b": "Ingen etikett matchar.",
@@ -9955,11 +10006,6 @@
   "e19e783dc8dbff1c": "Dess beskrivning",
   "32096534989eb4fb": "Kommentaren",
   "0908a66d3aa1d0f5": "Prioriteten",
-  "9eccae11c9ff1fc9": "Urgent",
-  "b8a476b047eed214": "Hög",
-  "1385dbf1d12edecf": "Medel",
-  "864a3c4e018e6a72": "Låg",
-  "ba30007427030d21": "Ingen",
   "501eeb2d20d96a8d": "Dess etiketter, i stället för de nuvarande",
   "61de1f4884a6ad66": "Vem, i stället för de tilldelade",
   "3ba2d0480561d9b4": "Läs pull requesten",
@@ -10085,7 +10131,37 @@
   "7de9b7fddf1d188a": "Ingen automatisering matchar.",
   "969e6adce536dcf0": "Dina automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
+  "b72618e405ee806e": ["omkring kl. ", ["time"]],
+  "fd563acb52d107e0": ["i morgon omkring kl. ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar."],
+        "other": [["count"], " starter väntar."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start väntar, klart ", ["when"]],
+        "other": [["count"], " starter väntar, klart ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["De startar lite i taget, högst ", ["count"], " i timmen."],
+  "18d96754a7ddf1f6": [
+    "Dina automatiseringar med en bot startade ",
+    ["count"],
+    " gånger den senaste timmen, det högsta tillåtna: den här väntar tills det finns plats."
+  ],
+  "c08e8bd8e6c0e58a": ["Beräknas vara klart ", ["when"], "."],
   "b8280dcc9dac7ca8": "Titel",
+  "7e68a91eb4e7dcf5": "Kommentar",
   "a3d330ab723946ff": "Id",
   "83e7fe6401f0176f": "Länk",
   "61de31c970e377fb": "Författare",
@@ -10117,7 +10193,6 @@
   "af5d13ca738809c4": [["service"], " avvisade steget"],
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
-  "b162f6aadb93cc58": "ett steg kunde inte slutföras",
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
   "089b55530c9397e7": [
     "Verktyget som Yunoo behöver för ",
@@ -10147,7 +10222,11 @@
   "c6e6f211b77e274d": "Nya commits kom efter godkännandet: inget sammanfogades.",
   "917faaa780c0f56d": "Steget försökte igen, och inget mer skrevs.",
   "3dec8ff0a7b1181a": "Det här steget kommer från en nyare version av Yunoo.",
+  "b162f6aadb93cc58": "ett steg kunde inte slutföras",
+  "209a7a145ff494ea": "beskrivningen kunde inte läsas",
   "c1ca49535570474c": "Steget kunde inte slutföras.",
+  "fa161198d5d91652": "Beskrivningen av det som startade körningen kunde inte läsas.",
+  "cec540657daaef97": ["Beskrivningen av ", ["item"], " kunde inte läsas."],
   "a9e6a8e1617d8ff6": [
     [
       "count",
@@ -10209,6 +10288,7 @@
   "90496d8a34284b13": "etiketter ändrade",
   "3cb6a17902e56c0d": "tilldelat",
   "7694774f30bd06d2": "sammanfogad",
+  "a68d54eac964fad2": [["result"], " (efter en rättning)"],
   "207d3770a3e6e292": "startades inte, den pausades först",
   "0c0f7d6ebb1ecbaf": "ignorerades, passar inte längre det som startar den",
   "3f978d4b156da42c": "klar, inget att skriva",
@@ -10248,6 +10328,16 @@
   "26bdf82b119a691c": ["ignorerades, inte längre tilldelat ", ["person"]],
   "4189ee4e1669e5b6": "en väntande körning kunde inte stoppas, den kan fortfarande starta",
   "d1662f802f09036b": ["pausades av sig själv: den startade ", ["count"], " gånger på en timme"],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["pausades av sig själv: ", ["count"], " start till kom medan den kom ikapp"],
+        "other": ["pausades av sig själv: ", ["count"], " starter till kom medan den kom ikapp"]
+      }
+    ]
+  ],
   "f979daeed7c999f2": [
     "pausades av sig själv: dina automatiseringar med en bot startade ",
     ["count"],
@@ -10382,8 +10472,14 @@
   "e8519cac1f0ffd2e": "Skapade ett ärende",
   "7320a0976cf33a42": ["Satte etikett på ", ["item"]],
   "52aebe432a59210c": ["Slog ihop ", ["item"]],
+  "f98b62c5982b26c9": "Brådskande",
+  "7250e8c92a1eb519": "Hög",
+  "2ed55b381a940e5d": "Medel",
+  "dac82900bd64559e": "Låg",
+  "e9b326c742c0f184": "Ingen",
   "5a2c9a176168d33a": ["ärendet som ”", ["name"], "” ger"],
   "22cf98025d032530": ["pull requesten som ”", ["name"], "” ger"],
+  "ba30007427030d21": "Ingen",
   "23e1af7069cb6b6d": "ett test startar det inte, och det kan skriva",
   "026f914651f28fc0": "arbetar på riktigt och kan skriva med sina verktyg",
   "224f4fa34b28cef0": ["Inget svar inom ", ["duration"], " räknas som ett ja"],
@@ -10396,21 +10492,6 @@
   "8dcef898f6611599": [["action"], ": inget att skriva, så inget skrivs"],
   "8f3cd8ddd230282b": [["action"], ": ", ["text"]],
   "9056fd0312873c7e": ["Beskrivning: ", ["text"]],
-  "e2879f006ebefa6f": "Det stannade här.",
-  "2df4d69c55b811c2": "För många vägar leder hit: testet gick inte längre",
-  "071eacc8ce9f42db": ["Inte känt i förväg: det beror på vad ”", ["name"], "” ger"],
-  "11e8df860bd4b920": "Ett test väntar inte",
-  "70f18a99d0c638f1": "Instruktionen klar, boten inte startad",
-  "9aab07384bef70fa": "Ett test startar det inte",
-  "1bc24e583bd63a62": "Meddelandet klart, inte skickat",
-  "bd6eaff750112e8a": "Frågan klar, inte ställd; fortsätter som om du godkände",
-  "3172fc5a0f13d819": "Inget att skriva, så inget skrivs",
-  "7c6ff2565a0eebb7": "Ärendet klart, inte skapat",
-  "a443cc9d113f0ecd": ["Skulle flyttas till ", ["state"]],
-  "8957f6997ddca2de": "Sammanslagningen klar, inte gjord",
-  "aeddc59873504599": "Inget att posta: kommentaren är tom",
-  "aa91835455402603": "Kommentaren klar, inte publicerad",
-  "a4c3a562c66454c9": "Ändringen klar, inte gjord",
   "7cf6451346717e4f": "Sortera nya ärenden",
   "0efc4bc2e02dbd42": "En bot läser varje nytt ärende: den frågar efter det som saknas, eller så flyttas ärendet till den status du väljer.",
   "d4091bf2a6e40a64": "Studera ärendet",
@@ -10451,6 +10532,22 @@
   "143c08b46c0b3802": "Inget projekt har pull requests än.",
   "241e46e1f0300cb6": ["Verktyget för ", ["service"], " är inte installerat."],
   "da3b756717fe1866": [["service"], " är inte ansluten."],
+  "e2879f006ebefa6f": "Det stannade här.",
+  "2df4d69c55b811c2": "För många vägar leder hit: testet gick inte längre",
+  "071eacc8ce9f42db": ["Inte känt i förväg: det beror på vad ”", ["name"], "” ger"],
+  "11e8df860bd4b920": "Ett test väntar inte",
+  "70f18a99d0c638f1": "Instruktionen klar, boten inte startad",
+  "9aab07384bef70fa": "Ett test startar det inte",
+  "1bc24e583bd63a62": "Meddelandet klart, inte skickat",
+  "bd6eaff750112e8a": "Frågan klar, inte ställd; fortsätter som om du godkände",
+  "3172fc5a0f13d819": "Inget att skriva, så inget skrivs",
+  "7c6ff2565a0eebb7": "Ärendet klart, inte skapat",
+  "a443cc9d113f0ecd": ["Skulle flyttas till ", ["state"]],
+  "8957f6997ddca2de": "Sammanslagningen klar, inte gjord",
+  "aeddc59873504599": "Inget att posta: kommentaren är tom",
+  "aa91835455402603": "Kommentaren klar, inte publicerad",
+  "a4c3a562c66454c9": "Ändringen klar, inte gjord",
+  "9e1628fd93520797": "[dolt]",
   "2a387d9b2eb2c654": [["label"], " är frånkopplad. Dess botar är dolda tills den återansluter."],
   "a6462a3ec66aef12": "t.ex. Utveckling",
   "e4c8d8802467786c": "Gruppnamn",
@@ -13712,9 +13809,11 @@
     ]
   ],
   "c7360fa750473a0c": "tilldelningen",
+  "a36220353d0d1c65": ["tilldelningen till ", ["name"]],
   "f6b0055d2d259123": ["flytten till ", ["state"]],
-  "9b1ec420f39cec37": "prioriteten",
-  "405f26314cc3c45f": "etiketterna",
+  "dab2fd37574ed78a": ["prioriteten (", ["priority"], ")"],
+  "780c7cdaf6287beb": "borttagningen av etiketterna",
+  "4410f6d54443cf84": ["etiketterna (", ["labels"], ")"],
   "e63c12f3418b7888": "skapandet",
   "afe6742ba5c90276": "sammanslagningen",
   "279b98eadd527fd3": "en ändring",
@@ -13753,6 +13852,11 @@
     "” på egen hand."
   ],
   "7c7598069241141c": "Körningen tog slut innan någon svarade.",
+  "00ec8baf60515e88": [
+    "Den är på, men den senaste körningen stannade: beskrivningen av ",
+    ["item"],
+    " kunde inte läsas."
+  ],
   "d51b02cd94876e40": "Den här titeln har skrivits av en bot",
   "502fd68ed19de45f": "Skrivet av en bot",
   "21c538ce28683a88": "Den här titeln kommer från ärendet",
@@ -13770,7 +13874,6 @@
   "72e7c6715f434c10": "Visa automatiseringen",
   "7265cc88f80607f7": "Redigera automatiseringen",
   "d27377e3d05dde53": "Lägg undan",
-  "3947010c65ccb2c6": ["”", ["name"], "”"],
   "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
   "f7673f0a0b3c0848": [
     [
@@ -14218,6 +14321,18 @@
   "b67b79b4d373b29f": [["name"], " är inte tillgänglig"],
   "2ae162803828606a": "Status",
   "4ca6604763ab9ec4": "Tilldelad",
+  "3873edb6a2c785bc": "Det här är inte längre det som godkändes tidigare i körningen. Om du återupptar görs det rättade steget utan ny fråga om godkännande.",
+  "144cf375869b40b7": "Det gick inte att läsa vad steget skulle skriva.",
+  "d2d7bec5f3ee5f4b": [
+    "Bara den här gången. För kommande gånger,",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "ändra automatiseringen"
+    },
+    "."
+  ],
   "d0745bde808667b0": "Andra botar, läggs till i projektet",
   "f63db6072fadd9e4": "Jag",
   "71d374e384c306e2": "bug, ui",
@@ -23835,6 +23950,10 @@
   "a37dcc3021f46413": "Pågår",
   "ff2b9f57c7ada0ae": "I granskning",
   "50c8d16fe223e3a2": "Ingen prioritet",
+  "9eccae11c9ff1fc9": "Urgent",
+  "b8a476b047eed214": "Hög",
+  "1385dbf1d12edecf": "Medel",
+  "864a3c4e018e6a72": "Låg",
   "7196a691b6f6f9c1": [
     "Begäran till den primära miljön misslyckades under ",
     ["operation"],
@@ -23998,48 +24117,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "60a93c53e1cc200a": "Det här anropet väntar bakom de andra och startar automatiseringen när det är dess tur.",
-  "1f576e7db9754a13": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen har fortfarande starter som väntar, så anropet väntar bakom dem.",
-  "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
-  "7ae05af8e6978cb6": "Den är pausad.",
-  "b72618e405ee806e": ["omkring kl. ", ["time"]],
-  "fd563acb52d107e0": ["i morgon omkring kl. ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start väntar."],
-        "other": [["count"], " starter väntar."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start väntar, klart ", ["when"]],
-        "other": [["count"], " starter väntar, klart ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["De startar lite i taget, högst ", ["count"], " i timmen."],
-  "18d96754a7ddf1f6": [
-    "Dina automatiseringar med en bot startade ",
-    ["count"],
-    " gånger den senaste timmen, det högsta tillåtna: den här väntar tills det finns plats."
-  ],
-  "c08e8bd8e6c0e58a": ["Beräknas vara klart ", ["when"], "."],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["pausades av sig själv: ", ["count"], " start till kom medan den kom ikapp"],
-        "other": ["pausades av sig själv: ", ["count"], " starter till kom medan den kom ikapp"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }

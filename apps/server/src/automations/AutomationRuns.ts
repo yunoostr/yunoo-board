@@ -31,11 +31,14 @@ import {
   AutomationTryItem,
   type AutomationTryInput,
   type AutomationTryResult,
+  type AutomationTryStep,
   type AutomationSetEnabledInput,
   type AutomationSummary,
   AutomationsDisabledError,
   AutomationStorageError,
   managedPolicyDeniedMessage,
+  TRIGGER_BODY,
+  usesTriggerBody,
   whileRunningOf,
   ThreadId,
 } from "@yunoo/contracts";
@@ -85,6 +88,7 @@ import {
 } from "./automationTry.ts";
 import { filterMismatch, itemOf, type Mismatch } from "./automationValues.ts";
 import { CAME_PER_HOUR, lastStartAt, nextBatch, STARTS_PER_HOUR } from "./heldPace.ts";
+import { causeOf } from "./stepFailures.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -317,9 +321,17 @@ const PAGES_AT_MOST = 10;
 const BOT_STARTS_PER_HOUR_HERE = 60;
 /**
  * How many have to have come within that hour too: those that waited for room go together once it
- * frees, and that is no loop. A loop comes for all the room but the share of those that catch up.
+ * frees, and that is no loop. A loop comes for all the room but the share of those that catch up,
+ * and what a backlog took, which is taken off this.
  */
 const BOTS_CAME_PER_HOUR_HERE = 50;
+/**
+ * Those that waited longer are a backlog. A click alone makes none: what it starts at once leaves
+ * the hour together, and the others have room again.
+ */
+const BACKLOG_AFTER = Duration.hours(2);
+/** Never fewer: with a backlog taking the whole hour, the next one to come would be a loop. */
+const BOTS_CAME_AT_LEAST = 10;
 /** Past this many of those, kept starts leave the others room for their own. */
 const HELD_BOT_STARTS_PER_HOUR_HERE = BOT_STARTS_PER_HOUR_HERE - STARTS_PER_HOUR;
 /** Past it, one kept start still goes each time this has gone by, so all of them end up going. */
@@ -568,6 +580,22 @@ const isInputError = Schema.is(Workflows.WorkflowInputError);
 const isRefused = (cause: Cause.Cause<unknown> | undefined) => {
   const error = cause && Option.getOrUndefined(Cause.findErrorOption(cause));
   return isInputError(error) && error.final === true;
+};
+
+const maskedTry = (mask: KnownSecrets.Mask, tried: AutomationTryResult): AutomationTryResult => {
+  const { steps, refusals, ...rest } = tried;
+  const maskedSteps = (all: ReadonlyArray<AutomationTryStep>) =>
+    all.map(({ failure, ...step }) => ({
+      ...mask.json(step),
+      ...(failure === undefined ? {} : { failure: KnownSecrets.maskedFailure(mask, failure) }),
+    }));
+  return {
+    ...mask.json(rest),
+    steps: maskedSteps(steps),
+    ...(refusals === undefined
+      ? {}
+      : { refusals: refusals.map((each) => ({ ...each, steps: maskedSteps(each.steps) })) }),
+  };
 };
 
 const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
@@ -891,29 +919,41 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   });
   const total = (rows: ReadonlyArray<{ readonly count: number }>) =>
     rows.reduce((sum, { count }) => sum + count, 0);
-  /** How many starts with a bot step came here since `since`, made or waiting for room. */
-  const botsCameSince = Effect.fnUntraced(function* (since: Statement.Fragment) {
-    const came = yield* sql<{
+  /**
+   * Whether the starts with a bot step that came here since `since`, made or waiting for room, are
+   * as many as a loop would make in the room a backlog leaves.
+   */
+  const isLoopLikely = Effect.fnUntraced(function* (since: Statement.Fragment) {
+    const before = DateTime.formatIso(
+      DateTime.subtractDuration(yield* DateTime.now, BACKLOG_AFTER),
+    );
+    const starts = yield* sql<{
       readonly id: AutomationId;
       readonly version: number;
-      readonly count: number;
+      readonly came: number;
+      readonly backlog: number;
     }>`
-      SELECT id, version, COUNT(*) AS "count" FROM (
-        SELECT a.automation_id AS id, r.version
+      SELECT id, version,
+        COUNT(*) FILTER (WHERE came_at >= ${since}) AS came,
+        COUNT(*) FILTER (WHERE came_at < ${before}) AS backlog
+      FROM (
+        SELECT a.automation_id AS id, r.version, COALESCE(k.held_at, r.started_at) AS came_at
         FROM workflow_runs r
         JOIN automations a ON r.workflow = ${Automations.AUTOMATION_PREFIX} || a.automation_id
         LEFT JOIN automation_released_starts k
           ON k.automation_id = a.automation_id AND k.start_key = r.idempotency_key
-        WHERE r.started_at >= ${since} AND COALESCE(k.held_at, r.started_at) >= ${since}
-          AND COALESCE(k.catching_up, 0) = 0
+        WHERE r.started_at >= ${since} AND COALESCE(k.catching_up, 0) = 0
         UNION ALL
-        SELECT a.automation_id, a.published_version
+        SELECT a.automation_id, a.published_version, h.held_at
         FROM automation_held_starts h JOIN automations a ON a.automation_id = h.automation_id
         WHERE h.held_at >= ${since} AND a.enabled = 1 AND a.held_batch_size IS NULL
       )
       GROUP BY id, version
     `.pipe(Effect.mapError(storageFailed));
-    return total(yield* withBots(came));
+    const byBots = yield* withBots(starts);
+    const came = byBots.reduce((sum, each) => sum + each.came, 0);
+    const backlog = byBots.reduce((sum, each) => sum + each.backlog, 0);
+    return came >= Math.max(BOTS_CAME_AT_LEAST, BOTS_CAME_PER_HOUR_HERE - backlog);
   });
   /** An hour ago, or since when its starts can pause it if that is later. */
   const countedSince = (id: AutomationId, hourAgo: string) => sql`
@@ -1472,9 +1512,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         (counted?.starts ?? 0) >= STARTS_PER_HOUR && (counted?.came ?? 0) >= CAME_PER_HOUR;
       // Every automation's: two that start each other stop too.
       const byBots = withBot ? yield* botRunsSince(since, false) : [];
-      const tooManyHere =
-        total(byBots) >= BOT_STARTS_PER_HOUR_HERE &&
-        (yield* botsCameSince(since)) >= BOTS_CAME_PER_HOUR_HERE;
+      const tooManyHere = total(byBots) >= BOT_STARTS_PER_HOUR_HERE && (yield* isLoopLikely(since));
       if (tooMany || tooManyHere) {
         const busiest = [...Map.groupBy(byBots, ({ id }) => id).values()]
           .map((rows) => ({ name: rows[0]!.name, count: total(rows) }))
@@ -3012,32 +3050,31 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
 
   /** A service that could not be read, with why, so the person is told in their language. */
   const unread = (error: WorkflowForgeError) =>
-    Effect.flatMap(secrets, (mask) =>
-      Effect.fail(
+    Effect.flatMap(secrets, (mask) => {
+      const { code, service } = causeOf(error);
+      return Effect.fail(
         new AutomationRunError({
           problem: mask.text(error.reason),
-          ...(error.trouble === undefined
-            ? {}
-            : error.trouble === "missingTool"
-              ? { trouble: "disconnected" as const, toolMissing: true as const }
-              : { trouble: error.trouble }),
-          ...(error.service === undefined ? {} : { service: error.service }),
+          ...(code === "missingTool"
+            ? { trouble: "disconnected" as const, toolMissing: true as const }
+            : code === "disconnected" || code === "unavailable" || code === "waiting"
+              ? { trouble: code }
+              : {}),
+          ...(service === undefined ? {} : { service }),
         }),
-      ),
-    );
+      );
+    });
 
   /** The item a run for real is on, read before the lock: a slow tracker holds up nothing. */
-  const itemToRun = Effect.fnUntraced(function* (
-    trigger: AutomationTrigger | null,
-    item: string | null,
-  ) {
+  const itemToRun = Effect.fnUntraced(function* (graph: AutomationGraph, item: string | null) {
+    const { trigger } = graph;
     if (kindOf(trigger) === null) return null;
     if (item === null) {
       return yield* new AutomationRunError({
         problem: "Choose the issue or pull request to run it on.",
       });
     }
-    return yield* itemAt(trigger, item).pipe(
+    return yield* itemAt(trigger, item, { body: usesTriggerBody(graph) }).pipe(
       Effect.provideService(WorkflowForge, forge),
       Effect.catchTags({ WorkflowForgeError: unread }),
     );
@@ -3185,7 +3222,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     const run: TriedRun = { id, tryId, version };
     const { automation } = yield* runnable(run);
     const { on } = yield* tryOf(run);
-    const fired = yield* itemToRun((automation.published ?? automation.draft.graph).trigger, on);
+    const fired = yield* itemToRun(automation.published ?? automation.draft.graph, on);
     return yield* lockOf(id).withPermits(1)(runNowLocked(run, by, fired));
   });
 
@@ -3333,7 +3370,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const going = { automation: input.id, ran: new Set<string | null>() };
       triesGoing.add(going);
       return yield* Effect.gen(function* () {
-        const { items, unanswered } = yield* tryItems(trigger, last?.fired ?? null);
+        const body = usesTriggerBody(input.graph);
+        const { items, unanswered, waiting, isRead } = yield* tryItems(
+          trigger,
+          last?.fired ?? null,
+          { body },
+        );
         // The one asked for, read now as a run for real will; else the newest that suits, the last
         // run's first. A trigger with no item is tried on what last started it, its time or the
         // person who did.
@@ -3341,13 +3383,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         const newestUrl = newest?.["url"];
         const chosen =
           input.item !== undefined
-            ? yield* itemAt(trigger, input.item)
+            ? yield* itemAt(trigger, input.item, { body })
             : trigger?.type === "webhook"
               ? yield* exampleCall(input.id, last?.fired ?? null)
               : kindOf(trigger) === null
                 ? (last?.fired ?? null)
-                : ((typeof newestUrl === "string"
-                    ? yield* itemAt(trigger, newestUrl).pipe(Effect.orElseSucceed(() => null))
+                : ((typeof newestUrl === "string" && !isRead
+                    ? yield* itemAt(trigger, newestUrl, { body }).pipe(
+                        Effect.orElseSucceed(() => null),
+                      )
                     : null) ??
                   newest ??
                   null);
@@ -3356,7 +3400,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
             reason: "This issue or pull request does not suit what starts the automation.",
           });
         }
-        const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered);
+        const tried = yield* tryGraph(input.graph, chosen, items, answered, unanswered, waiting);
         const url = chosen !== null && "url" in chosen ? chosen["url"] : null;
         const onItem = kindOf(trigger) !== null && chosen !== null && typeof url === "string";
         const on = isCall(chosen) ? yield* callDigest(chosen) : onItem ? url : null;
@@ -3373,7 +3417,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           lastRun: last?.runId ?? null,
           used: going.ran.has(thing),
         });
-        return { ...(yield* secrets).json(tried), tryId };
+        return { ...maskedTry(yield* secrets, tried), tryId };
       }).pipe(
         Effect.provideService(WorkflowForge, forge),
         Effect.catchTags({ WorkflowForgeError: unread }),
@@ -3396,10 +3440,21 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       if (kindOf(trigger) !== null && (last.fired === null || !suits(trigger, last.fired))) {
         return { results: {} };
       }
+      const results = yield* resultsOf(last.runId);
+      const body = results[TRIGGER_BODY];
       return {
         results: {
-          ...(yield* resultsOf(last.runId)),
-          ...(last.fired === null ? {} : { trigger: mask.json(last.fired) }),
+          ...results,
+          ...(last.fired === null
+            ? {}
+            : {
+                trigger: {
+                  ...(typeof body === "string" ? { body } : {}),
+                  ...Object.fromEntries(
+                    Object.entries(last.fired).map(([name, value]) => [name, mask.json(value)]),
+                  ),
+                },
+              }),
           ...kept,
         },
       };

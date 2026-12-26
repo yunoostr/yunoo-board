@@ -192,6 +192,8 @@ export interface ForgeSource<Item> {
   readonly name: string;
   /** "unconnected": no account, no tool, or not found, so waiting for it changes nothing. */
   readonly state: "read" | "down" | "unconnected";
+  /** With "down": its service answered, and asks to wait. */
+  readonly asksToWait?: true;
   readonly entries: ReadonlyArray<Item>;
   /** Where it carries on, to give back as `cursors`. */
   readonly cursors?: Readonly<Record<string, string>>;
@@ -537,6 +539,8 @@ const unreadState = (reason: string | undefined): ForgeSource<never>["state"] =>
   reason === "invalid"
     ? "unconnected"
     : "down";
+const asksToWait = (reason: string | undefined) =>
+  reason === "rate-limited" ? { asksToWait: true as const } : {};
 const sourceKey = (host: string, scope: string) => `${host} ${scope}`.toLowerCase();
 
 const missing = (what: string) => () =>
@@ -692,7 +696,9 @@ export const layer = Layer.effect(
       let failure: WorkflowForgeError | undefined;
       if (result.entries.length === 0 && problem !== undefined) {
         const provider =
-          result.providers.find((each) => each.configured === false) ?? result.providers[0];
+          result.providers.find((each) => each.host === problem.host) ??
+          result.providers.find((each) => each.configured === false) ??
+          result.providers[0];
         failure = new WorkflowForgeError({
           reason: `Could not list pull requests: ${problem.message}`,
           cause: problem,
@@ -722,6 +728,7 @@ export const layer = Layer.effect(
             key,
             name: repository,
             state: error === undefined ? "read" : unreadState(error.reason),
+            ...asksToWait(error?.reason),
             entries: result.entries.filter(
               (entry) => sourceKey(entry.host, entry.repository) === key,
             ),
@@ -806,6 +813,7 @@ export const layer = Layer.effect(
               key,
               name: tracker,
               state: error === undefined ? "read" : unreadState(error.reason),
+              ...asksToWait(error?.reason),
               entries: result.entries.filter((entry) => sourceKey(entry.host, entry.scope) === key),
               ...(cursors.length === 0 ? {} : { cursors: Object.fromEntries(cursors) }),
               ...(clockAhead === undefined ? {} : { clockAhead }),

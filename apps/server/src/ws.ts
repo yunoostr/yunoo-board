@@ -161,6 +161,7 @@ import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as Automations from "./automations/Automations.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
+import * as AutomationFix from "./automations/AutomationFix.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
@@ -1970,6 +1971,7 @@ export const layerWsRpc = (
       const automationRuns = yield* AutomationRuns.AutomationRuns;
       const automationHooks = yield* AutomationHooks.AutomationHooks;
       const automationHistory = yield* AutomationHistory.AutomationHistory;
+      const automationFix = yield* AutomationFix.AutomationFix;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
@@ -3212,6 +3214,9 @@ export const layerWsRpc = (
         [WS_METHODS.automationsEvents]: (input) => automationRuns.events(input),
         [WS_METHODS.automationsHistory]: (input) => automationHistory.page(input),
         [WS_METHODS.automationsRun]: (input) => automationHistory.run(input),
+        [WS_METHODS.automationsStepToFix]: (input) => automationFix.stepToFix(input),
+        [WS_METHODS.automationsFixItem]: (input) => automationFix.item(input),
+        [WS_METHODS.automationsFixStep]: (input) => automationFix.fixStep(input),
         [WS_METHODS.automationsHook]: (input) => automationHooks.address(input),
         [WS_METHODS.automationsRotateHook]: (input) => automationHooks.rotate(input),
         [WS_METHODS.automationsSetHookKey]: (input) => automationHooks.setKey(input),

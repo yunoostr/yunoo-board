@@ -424,6 +424,23 @@ describe("workflowPauseNote", () => {
     });
     expect(workflowPauseNote(refused)?.said).toBeNull();
   });
+
+  it("says where a step can be corrected, except where it is", () => {
+    const elsewhere = /open this run from its automation, on a computer\.$/;
+    const refused = { code: "refused", service: "linear", fixable: true };
+    const gone = { code: "missingItem", service: "linear", fixable: true };
+    expect(workflowPauseNote(refused)?.text).toMatch(elsewhere);
+    // Its error says why it stopped: the note only adds what to do.
+    expect(workflowPauseNote(gone)).toMatchObject({
+      outcome: null,
+      text: expect.stringMatching(elsewhere),
+    });
+    const here = { correctsHere: true };
+    expect(workflowPauseNote(refused, undefined, here)?.text).toBe(
+      "Linear refused this step, and nothing was written.",
+    );
+    expect(workflowPauseNote(gone, undefined, here)).toBeNull();
+  });
 });
 
 describe("workflowBeatProblem", () => {

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 import {
+  type AutomationReference,
   type AutomationGraph,
   AutomationProblem,
   type AutomationValue,
@@ -321,7 +322,11 @@ describe("values a newer version added", () => {
   });
 
   it("refuses a rule that compares to an answer its bot can no longer give", () => {
-    const comparing = (kind: "choice" | "yesNo", to: string, operator = "equals") =>
+    const comparing = (
+      kind: "choice" | "yesNo",
+      to: string | AutomationReference,
+      operator = "equals",
+    ) =>
       automationProblems(
         decode({
           trigger: { type: "manual" },
@@ -342,7 +347,7 @@ describe("values a newer version added", () => {
                 {
                   left: [{ ref: { step: "study", path: ["answers", "pick"] } }],
                   operator,
-                  right: [{ text: to }],
+                  right: [typeof to === "string" ? { text: to } : { ref: to }],
                 },
               ],
             },
@@ -359,6 +364,10 @@ describe("values a newer version added", () => {
     assert.deepStrictEqual(comparing("choice", "Soon"), gone);
     assert.deepStrictEqual(comparing("choice", ""), gone);
     assert.deepStrictEqual(comparing("choice", "Soon", "isEmpty"), []);
+    assert.deepStrictEqual(comparing("choice", "late", "contains"), []);
+    assert.deepStrictEqual(comparing("choice", "Soon", "contains"), gone);
+    const info = { step: "trigger", path: ["startedBy"] };
+    assert.deepStrictEqual(comparing("choice", info), []);
     assert.deepStrictEqual(comparing("yesNo", "true"), []);
     assert.deepStrictEqual(comparing("yesNo", "Now"), gone);
   });

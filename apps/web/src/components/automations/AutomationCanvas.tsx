@@ -36,7 +36,6 @@ import {
 } from "./AutomationBotStep";
 import type { CanvasNode, CanvasPath, Place } from "./automationCanvas.logic";
 import type { RanState } from "./automationRun.logic";
-import { PHRASE } from "./automationRunText";
 import type { StepText } from "./automationStepText";
 
 /** A kind of step the "+" adds, made with an id the editor gives it. */
@@ -180,7 +179,7 @@ function AddStep(props: {
             aria-label={props.label}
             className={cn(
               "relative z-10 flex h-7 items-center justify-center gap-1.5 rounded-md border bg-background text-muted-foreground hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              props.onLink ? "w-7" : "px-2 text-xs",
+              props.onLink ? "w-7" : "shrink-0 px-2 text-xs whitespace-nowrap",
               props.onLink && !open && "opacity-0 group-hover/link:opacity-100",
             )}
           />
@@ -398,7 +397,6 @@ function BotStepCard(
             className={cn(
               "block truncate text-xs text-muted-foreground",
               ran?.state === "failed" && "text-destructive-foreground",
-              ran !== undefined && PHRASE,
             )}
           >
             {ran?.line ??
@@ -465,7 +463,6 @@ function StepCard(props: CardProps) {
           className={cn(
             "block truncate text-xs text-muted-foreground",
             ran?.state === "failed" && "text-destructive-foreground",
-            (ran?.line ?? null) !== null && PHRASE,
           )}
         >
           {ran?.line ?? tried?.line ?? text.line}

@@ -11,6 +11,7 @@ import {
   type AutomationTryResult,
   AutomationId,
   type AutomationPublishInput,
+  type AutomationRunSource,
   type AutomationRunNowInput,
   type AutomationSetEnabledInput,
   type AutomationUpdateDraftInput,
@@ -78,6 +79,8 @@ const server = vi.hoisted(() => ({
   tryFails: null as AutomationRunError | null,
   /** The automation's newest run, as the live list and the run's own read give it. */
   runDetail: null as WorkflowRunDetail | null,
+  /** The steps of `runDetail` as it ran them. */
+  runSource: null as AutomationRunSource | null,
   /** Whether the thread of the bot at work has a question open; null before it is known. */
   threadAsks: null as boolean | null,
   /** The bots of its machine. */
@@ -169,6 +172,9 @@ vi.mock(import("~/state/query"), async (original) => {
     }
     if (label.includes("workflows:run") && server.runDetail !== null) {
       return { ...view, data: server.runDetail as typeof view.data };
+    }
+    if (label.includes("automations:run") && server.runSource !== null) {
+      return { ...view, data: server.runSource as typeof view.data };
     }
     return view;
   };
@@ -344,6 +350,7 @@ const freshServer = () => {
   server.runHeld = null;
   server.runFails = null;
   server.runDetail = null;
+  server.runSource = null;
   server.tryFails = null;
   server.threadAsks = null;
   server.bots = [];
@@ -947,6 +954,7 @@ it("inserts an info of an earlier step as a chip, chosen in a list, with nothing
   await userEvent.keyboard("{End}");
   await userEvent.click(screen.getByRole("button", { name: "Insert an info" }));
   await expect.element(page.getByRole("group", { name: "A new issue" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Description/ })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: /^Title/ }));
   await vi.waitFor(() =>
     expect(server.graph.steps[0]).toMatchObject({
@@ -1274,6 +1282,48 @@ it("says at the top where its last run ran and what each step did, with links", 
   await expect.element(screen.getByRole("link", { name: "Open the inbox" })).toBeVisible();
 });
 
+it("says what a step corrected in its last run did, and on which issue", async () => {
+  freshServer();
+  const move: AutomationGraph["steps"][number] = {
+    id: "say",
+    title: "",
+    type: "issue",
+    action: "setState",
+    project: "p",
+    issue: [{ ref: { step: "trigger", path: ["url"] } }],
+    state: "Gone",
+  };
+  server.graph = onIssue([move]);
+  Object.assign(server, { published: server.graph, version: 1, enabled: true });
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  const [first] = ran.references;
+  const other = {
+    ...first!,
+    key: '["linear","linear.app","vel","VEL-58"]',
+    url: "https://linear.app/t/issue/VEL-58",
+  };
+  server.runDetail = {
+    ...ran,
+    steps: [{ ...ran.steps[1]!, name: "say" }],
+    references: [
+      { ...first!, steps: ["say"] },
+      { ...other, steps: ["say"] },
+    ],
+  };
+  server.runSource = {
+    version: 1,
+    publishedVersion: 1,
+    graph: onIssue([{ ...move, issue: [{ text: other.url }], state: "Todo" }]),
+    trigger: null,
+    fixed: ["say"],
+  };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/VEL-58.*Todo|Todo.*VEL-58/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open", exact: true }))
+    .toHaveAttribute("href", other.url);
+});
+
 it("opens the comment a step posted, when its tracker says where it is", async () => {
   freshServer();
   published(toldAndSaid());
@@ -1416,12 +1466,85 @@ it("confirms what a yes and a no each write, apart", async () => {
     "Do it for real?",
     "It will really write:",
     "• Question in your inbox: Go?",
+    "",
     "If you say yes to “Ask me”:",
     "• Comments on VEL-52: Approved",
+    "",
     "If you say no to “Ask me”:",
     "• Comments on VEL-52: Refused",
   ]);
   expect(host.buttons).toEqual(["Write for real"]);
+});
+
+it("names what was refused before, for an approval that leads to two things", async () => {
+  freshServer();
+  const again: AutomationGraph["steps"][number] = { ...approves, id: "again", title: "Ask again" };
+  published({
+    trigger: { type: "manual" },
+    steps: [approves, again, comments("no", "Refused")],
+    links: [
+      { from: "trigger", to: "ok" },
+      { from: "ok", to: "again", branch: "yes" },
+      { from: "ok", to: "again", branch: "no" },
+      { from: "again", to: "no", branch: "no" },
+    ],
+  });
+  const asked = { step: "again", outcome: "held", branch: "yes", text: "Go?" } as const;
+  const said = (text: string) => ({ step: "no", outcome: "held", text, on: VEL_52 }) as const;
+  server.trial = {
+    tryId: "try-1",
+    on: null,
+    steps: [{ step: "trigger", outcome: "read" }, { ...asked, step: "ok" }, asked],
+    refusals: [
+      { step: "ok", after: [], steps: [asked] },
+      { step: "again", after: ["ok"], steps: [said("Twice no")] },
+      { step: "again", after: [], steps: [said("Once no")] },
+    ],
+  };
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").slice(4)).toEqual([
+    "If you say yes to “Ask me”:",
+    "• Question in your inbox: Go?",
+    "",
+    "If you say no to “Ask me”:",
+    "• Question in your inbox: Go?",
+    "",
+    "If you say no to “Ask again”, after a no to “Ask me”:",
+    "• Comments on VEL-52: Twice no",
+    "",
+    "If you say no to “Ask again”:",
+    "• Comments on VEL-52: Once no",
+  ]);
+});
+
+it("says a run for real waits its turn while the one before it goes on", async () => {
+  freshServer();
+  published(onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]));
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  server.list = {
+    automations: [
+      {
+        ...summary,
+        lastRun: {
+          status: "running",
+          startedAt: "2026-12-23T09:00:00.000Z",
+          endedAt: null,
+          detail: null,
+        },
+      },
+    ],
+  };
+  server.trial = twoIssues;
+  using host = confirmHost(true);
+  await using screen = await render(editor());
+  await onTryOfVel52(screen);
+  await vi.waitFor(() => expect(server.ran).toHaveLength(1));
+  expect(host.asked[0]?.split("\n").at(-1)).toBe(
+    "The run before it is not over: this one starts once it is.",
+  );
 });
 
 it("says a refusal leads somewhere when the try did not tell where", async () => {
@@ -1464,6 +1587,52 @@ it.each(["yes", "no"] as const)(
     await expect.element(screen.getByRole("button", { name: "Do it for real" })).toBeVisible();
   },
 );
+
+it("keeps a service's words under a stop nothing else explains", async () => {
+  freshServer();
+  const { steps, ...rest } = eitherWay();
+  server.trial = {
+    ...rest,
+    steps: [
+      ...steps.slice(0, 2),
+      {
+        step: "yes",
+        outcome: "failed",
+        text: "Linear says no [withheld]",
+        failure: { code: "failed", service: "linear" },
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await expect.element(screen.getByText("Linear says no [hidden]").first()).toBeVisible();
+  await expect.element(screen.getByText("The step could not finish.").first()).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Make a new try" })).toBeVisible();
+});
+
+it("asks for no new try of a step this version cannot do", async () => {
+  freshServer();
+  const { steps, ...rest } = eitherWay();
+  server.trial = {
+    ...rest,
+    steps: [
+      ...steps.slice(0, 2),
+      {
+        step: "yes",
+        outcome: "failed",
+        text: "This step needs a newer version of Yunoo.",
+        failure: { code: "unsupported" },
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await expect.element(screen.getByText(/Update Yunoo to try it whole\.$/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Make a new try" }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByText(/make a new try/i)).not.toBeInTheDocument();
+});
 
 it("confirms the whole text a step writes, and a text of that moment as such", async () => {
   freshServer();
@@ -1652,6 +1821,7 @@ it("says that no answer goes on as a yes, and after how long", async () => {
     "It will really write:",
     "• Question in your inbox: Go?",
     "– No answer within 2 hours counts as a yes",
+    "",
     "If you say yes to “Ask me”:",
     "• Comments on VEL-52: Approved",
   ]);
@@ -1775,13 +1945,107 @@ it("names the service that did not answer a try, and never says there is nothing
   await expect
     .element(
       screen.getByText(
-        "GitHub did not answer: its issues are not in this try. Try again in a moment.",
+        "GitHub did not answer: what it holds is not in this try. Try again in a moment.",
       ),
     )
     .toBeVisible();
   await expect
     .element(screen.getByText("No issue or pull request suits what starts it yet"))
     .not.toBeInTheDocument();
+});
+
+it("tells a service that asks to wait from one that did not answer", async () => {
+  freshServer();
+  server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
+  server.trial = {
+    on: null,
+    items: [],
+    unanswered: ["github", "linear"],
+    waiting: ["linear"],
+    steps: [],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect
+    .element(
+      screen.getByText(
+        "GitHub did not answer: what it holds is not in this try. Linear asks to wait: what it holds is not in this try. Try again in a moment.",
+      ),
+    )
+    .toBeVisible();
+});
+
+const stoppedOn = (failure: NonNullable<AutomationTryResult["steps"][number]["failure"]>) => {
+  server.graph = onIssue([
+    {
+      id: "rule",
+      title: "Big?",
+      type: "condition",
+      rules: [
+        {
+          left: [{ ref: { step: "trigger", path: ["title"] } }],
+          operator: "greaterThan",
+          right: [{ text: "3" }],
+        },
+      ],
+    },
+  ]);
+  const { tryId: _none, ...rest } = twoIssues;
+  server.trial = {
+    ...rest,
+    steps: [{ step: "rule", outcome: "failed", text: "In the server's words.", failure }],
+  };
+};
+
+it("sends to the step a try can only stop on again, and says why in the app's words", async () => {
+  freshServer();
+  stoppedOn({ code: "notANumber", name: "Paid twice" });
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect.element(screen.getByText(/Correct this step, then make a new try\.$/)).toBeVisible();
+  await expect
+    .element(screen.getByText("The step compares numbers, and “Paid twice” is not one.").first())
+    .toBeVisible();
+  await expect.element(screen.getByText("In the server's words.")).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Make a new try" }))
+    .not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Correct the step" }));
+  await expect
+    .element(screen.getByRole("complementary", { name: "Settings of the step" }))
+    .toBeVisible();
+});
+
+it("keeps its buttons whole in a narrow window", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(420, 800);
+  await using _window = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  freshServer();
+  published(onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]));
+  server.trial = twoIssues;
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  for (const name of ["Try on another one", "Do it for real", "Close the try", "More"]) {
+    const shown = screen.getByRole("button", { name });
+    await expect.element(shown).toBeVisible();
+    const { left, right } = shown.element().getBoundingClientRect();
+    expect([name, left >= 0, right <= 420]).toEqual([name, true, true]);
+  }
+});
+
+it.each([
+  { code: "disconnected" as const, does: "Connect" },
+  { code: "missingTool" as const, does: "See how to install it" },
+])("offers the way out of a try stopped by $code, then another try", async ({ code, does }) => {
+  freshServer();
+  stoppedOn({ code, service: "linear" });
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
+  await expect.element(screen.getByRole("button", { name: "Make a new try" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: does }));
+  await vi.waitFor(() => expect(pathOf(screen)).toMatch(/^\/settings\/source-control/));
 });
 
 const onTryOfVel52 = async (screen: Screen) => {
@@ -1797,7 +2061,7 @@ it.each([
   },
   {
     code: "tryForgotten",
-    said: "Yunoo restarted since this try: nothing was written. Make a new try first.",
+    said: "Yunoo no longer keeps this try: nothing was written. Make a new try first.",
     on: twoIssues.url,
   },
   {

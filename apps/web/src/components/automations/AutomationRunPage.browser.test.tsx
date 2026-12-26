@@ -7,6 +7,7 @@ import {
   AutomationNotFoundError,
   AutomationRunError,
   type AutomationRunSource,
+  type AutomationStepToFix,
   type Bot,
   type EnvironmentId,
   type IssueTrackerConnectionList,
@@ -46,6 +47,12 @@ const server = vi.hoisted(() => ({
   onAsk: null as ((what: string) => void) | null,
   /** Refuses what is asked of it, or finds the run gone from the pause it is asked about. */
   refuse: false as boolean | "movedOn",
+  /** What the step the run is paused on was to write, and what is said of what is asked about it. */
+  toFix: null as AutomationStepToFix | null,
+  mayFix: true,
+  answers: {} as Record<string, object>,
+  /** Holds every answer until it is over. */
+  slow: null as Promise<void> | null,
 }));
 
 const setConnected = (connected: boolean) => {
@@ -84,6 +91,19 @@ vi.mock(import("~/state/server"), async (original) => {
   };
 });
 
+vi.mock(import("~/state/automations"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const { fixStep } = actual.automationEnvironment;
+  return {
+    ...actual,
+    automationEnvironment: {
+      ...actual.automationEnvironment,
+      fixStep: { ...fixStep, permissionAtom: () => Atom.make(() => server.mayFix) },
+    },
+  };
+});
+
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand:
     (command: { readonly label: string }) => async (call: { readonly input: object }) => {
@@ -95,7 +115,8 @@ vi.mock("~/state/use-atom-command", () => ({
         return AsyncResult.failure(Cause.fail(new WorkflowMovedOnError({})));
       }
       if (refuse) return AsyncResult.failure(Cause.fail(new Error("refused")));
-      return AsyncResult.success(undefined);
+      await server.slow;
+      return AsyncResult.success(server.answers[what]);
     },
 }));
 
@@ -151,6 +172,18 @@ vi.mock(import("~/state/query"), async (original) => {
         nowRan(ran("completed", approved));
       },
     });
+    if (label.includes("automations:step-to-fix")) return answer(server.toFix);
+    if (label.includes("automations:names")) {
+      return answer({ states: ["Triage", "Todo"], labels: null });
+    }
+    if (label.includes("issues:list")) {
+      return answer({
+        entries: [
+          { displayKey: "VEL-58", title: "Export CSV sans lignes", url: OTHER.url },
+          { displayKey: "VEL-59", title: "Panier", url: "https://linear.app/v/issue/VEL-59" },
+        ],
+      });
+    }
     if (label.includes("automations:run")) {
       if (server.deleted) return deleted();
       if (server.unread.has("source")) return unread("source");
@@ -208,6 +241,13 @@ vi.mock(import("~/state/query"), async (original) => {
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { AutomationRunPage } from "./AutomationRunPage";
 
+/** An issue of the project a corrected step can be about. */
+const OTHER = {
+  name: "VEL-58",
+  title: "Export CSV sans lignes",
+  url: "https://linear.app/v/issue/VEL-58",
+  service: "linear",
+};
 const NOW = new Date(2026, 11, 24, 16, 0);
 /** A time of a day of December, on this computer's clock. */
 const at = (day: number, hours: number, minutes = 0) =>
@@ -327,6 +367,10 @@ const seed = async () => {
   server.pages = { "": { entries: [], next: null } };
   server.connected = false;
   server.asked = [];
+  server.toFix = null;
+  server.mayFix = true;
+  server.slow = null;
+  server.answers = {};
   server.onAsk = null;
   server.refuse = false;
   vi.setSystemTime(NOW);
@@ -364,8 +408,8 @@ it("draws the path a run took with what came of each step, and leaves the other 
   server.detail = ran("completed", [...approved, step("say", { result: { commented: true } })]);
   await using screen = await render(<RoutedRun />);
   await expect.element(card(screen, /VEL-50: Export CSV vide.*Done/)).toBeVisible();
-  await expect.element(card(screen, /Il manque des infos.*approved.*Done/)).toBeVisible();
-  const said = card(screen, /Poser les questions.*comment posted.*Done/);
+  await expect.element(card(screen, /Il manque des infos.*Approved.*Done/)).toBeVisible();
+  const said = card(screen, /Poser les questions.*Comment posted.*Done/);
   await expect.element(said).toBeVisible();
   const other = card(screen, /Ranger l'issue/);
   await expect.element(other).not.toHaveAccessibleName(/Done/);
@@ -448,7 +492,7 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
     )
     .toBeVisible();
   await expect.element(panel().getByText("Bonjour")).toBeVisible();
-  await expect.element(failedCard).toHaveAccessibleName(/ready to resume.*Waiting/);
+  await expect.element(failedCard).toHaveAccessibleName(/Ready to resume.*Waiting/);
   await expect.element(failedCard).not.toHaveAccessibleName(/reconnect|stopped/);
   // It waits for the click.
   expect(server.asked).toEqual([]);
@@ -468,7 +512,7 @@ it("offers to reconnect the account, then to resume, and closes once the run goe
     { what: "resume", input: { runId: "run-1", pausedAt: at(23, 17, 18), isDoubtShown: false } },
   ]);
   // On the step again, before the step says so.
-  await expect.element(card(screen, /Poser les questions.*running/)).toBeVisible();
+  await expect.element(card(screen, /Poser les questions.*Running/)).toBeVisible();
 
   nowRan(
     ran("paused", [...approved, step("say", { status: "failed", failure: { code: "readOnly" } })], {
@@ -545,7 +589,7 @@ it("takes a step as done on a person's word, and says so from then on", async ()
       input: { runId: "run-1", pausedAt: at(23, 17, 18), isDoubtShown: true, isStepDone: true },
     },
   ]);
-  await expect.element(page.getByText("comment marked as already posted")).toBeVisible();
+  await expect.element(page.getByText("Comment marked as already posted")).toBeVisible();
 });
 
 it("says the same change is made again, without promising a check", async () => {
@@ -789,10 +833,10 @@ it("moves on as the run does, without being opened again", async () => {
     },
   );
   await using screen = await render(<RoutedRun />);
-  await expect.element(card(screen, /Il manque des infos.*waiting for your answer/)).toBeVisible();
+  await expect.element(card(screen, /Il manque des infos.*Waiting for your answer/)).toBeVisible();
   nowRan(ran("running", [...approved, step("say", { status: "running", endedAt: null })]));
-  await expect.element(card(screen, /Il manque des infos.*approved/)).toBeVisible();
-  await expect.element(card(screen, /Poser les questions.*running.*Going on now/)).toBeVisible();
+  await expect.element(card(screen, /Il manque des infos.*Approved/)).toBeVisible();
+  await expect.element(card(screen, /Poser les questions.*Running.*Going on now/)).toBeVisible();
 });
 
 it("says a run went by an older version, or that it is no longer kept", async () => {
@@ -850,7 +894,7 @@ it("says a run has stopped when none of its steps failed, and where to resume it
   await expect
     .element(screen.getByRole("link", { name: "Resume or stop it in Workflows" }))
     .toHaveAttribute("href", "/workflows?env=mac&run=run-1");
-  await expect.element(card(screen, /Poser les questions.*stopped here/)).toBeVisible();
+  await expect.element(card(screen, /Poser les questions.*Stopped here/)).toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Going on now" })).not.toBeInTheDocument();
 
   nowRan({ ...server.detail, run: { ...server.detail.run, resumesAt: at(24, 16, 5) } });
@@ -870,7 +914,7 @@ it.each([
     await using screen = await render(<RoutedRun />);
     await expect.element(screen.getByText("This run could not be read.")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await expect.element(card(screen, /Il manque des infos.*approved.*Done/)).toBeVisible();
+    await expect.element(card(screen, /Il manque des infos.*Approved.*Done/)).toBeVisible();
   },
 );
 
@@ -903,13 +947,41 @@ it("says a bot worked, and nothing good of a run it does not understand", async 
     ]);
   expect(said).toEqual([
     ["Finished", "Hugo worked"],
-    ["Finished", "a bot worked"],
-    ["Finished", "bots worked"],
-    ["Finished", "finished, nothing to write"],
-    ["", "in a state this version of Yunoo does not know"],
-    ["Failed", "stopped before the end"],
-    ["Failed", expect.stringMatching(/^stopped before the end, tries again today at 4:05/)],
+    ["Finished", "A bot worked"],
+    ["Finished", "Bots worked"],
+    ["Finished", "Finished, nothing to write"],
+    ["", "In a state this version of Yunoo does not know"],
+    ["Failed", "Stopped before the end"],
+    ["Failed", expect.stringMatching(/^Stopped before the end, tries again today at 4:05/)],
   ]);
+});
+
+it("writes a name that opens a line as it is, and says a secret taken out in its words", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  server.bots = [{ id: "hugo", name: "hugo" }];
+  const bot = { step: "study", type: "bot", count: 1, bot: "hugo" };
+  const failure = { code: "missingState" as const, service: "linear", name: "[withheld]" };
+  server.pages[""] = {
+    next: null,
+    entries: [
+      line("run-3", at(24, 14), { did: [bot] }),
+      line("run-2", at(24, 13), { item: { ...item, name: "acme/api#12" }, did: [bot] }),
+      line("run-1", at(24, 12), {
+        status: "paused",
+        failed: { step: "say", tries: 1, failure },
+      }),
+    ],
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByText("hugo worked", { exact: true })).toBeVisible();
+  await expect
+    .element(history.getByText("acme/api#12: hugo worked", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(history.getByText("The state “[hidden]” no longer exists", { exact: true }))
+    .toBeVisible();
 });
 
 it("says that nothing has started yet", async () => {
@@ -1044,7 +1116,7 @@ it("lists by day what came of each run, and why others did not start", async () 
   await expect
     .element(today.getByRole("link", { name: /VEL-52: 2 comments posted, moved to Todo/ }))
     .toHaveAttribute("href", "/automations/mac/a1/runs/run-3");
-  await expect.element(today.getByText("waiting before it goes on")).toBeVisible();
+  await expect.element(today.getByText("Waiting before it goes on")).toBeVisible();
   const yesterday = history.getByRole("region", { name: "yesterday" });
   await expect
     .element(yesterday.getByRole("link", { name: /Failed.*VEL-50: Linear to reconnect/ }))
@@ -1056,7 +1128,7 @@ it("lists by day what came of each run, and why others did not start", async () 
     .toBeVisible();
   await expect.element(monday.getByText(/a waiting run could not be stopped/i)).toBeVisible();
   await expect
-    .element(monday.getByText("paused by itself: 120 more starts came while it caught up"))
+    .element(monday.getByText("Paused by itself: 120 more starts came while it caught up"))
     .toBeVisible();
   await expect
     .element(monday.getByText(/60 times in an hour\. The most active: Sort \(30\), Remind \(18\)$/))
@@ -1213,4 +1285,340 @@ it.each([
   await expect.element(screen.getByText(/stopped before the end/)).not.toBeInTheDocument();
   const history = await openHistory(screen);
   await expect.element(history.getByRole("link").getByText(each.said)).toBeVisible();
+});
+
+const refusedOn = (updatedAt: string, pauses = 1) =>
+  ran(
+    "paused",
+    [
+      ...approved,
+      step("say", {
+        status: "failed",
+        failure: {
+          code: "refused",
+          service: "linear",
+          said: "Too long.",
+          writes: "Bonjour",
+          fixable: true,
+        },
+      }),
+    ],
+    { updatedAt, pauses },
+  );
+const TO_FIX: AutomationStepToFix = {
+  step: "say",
+  project: "p",
+  values: { item: item.url, body: "Bonjour" },
+  item: { ...item, service: "linear" },
+};
+
+it("corrects a refused step for this run, and sends only what was changed", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = { ...TO_FIX, isApproved: true };
+  server.answers = {
+    "fix-item": { item: OTHER },
+    "fix-step": { problems: [{ field: "body", code: "tooLong" }] },
+  };
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByRole("heading", { name: "Correct the step" })).toBeVisible();
+  await expect
+    .element(panel().getByText(/Resuming asks for the same thing/))
+    .not.toBeInTheDocument();
+  await expect.element(panel().getByText(/not what was approved/)).not.toBeInTheDocument();
+
+  await panel()
+    .getByRole("button", { name: /VEL-50: Export CSV vide/ })
+    .click();
+  await page.getByRole("button", { name: /VEL-58/ }).click();
+  // Its title is there before anything is sent, with what the person goes on typing.
+  await expect
+    .element(panel().getByRole("button", { name: /VEL-58: Export CSV sans lignes/ }))
+    .toBeVisible();
+  await panel().getByRole("textbox", { name: "Comment" }).fill("Bonjour encore");
+  await expect.element(panel().getByText(/not what was approved/)).toBeVisible();
+
+  await panel().getByRole("button", { name: "Resume at this step" }).click();
+  await expect.element(panel().getByText("It is too long.")).toBeVisible();
+  const sent = {
+    id: "a1",
+    runId: "run-1",
+    pausedAt: at(23, 17, 18),
+    step: "say",
+    values: { item: OTHER.url, body: "Bonjour encore" },
+  };
+  expect(server.asked.at(-1)).toEqual({ what: "fix-step", input: sent });
+
+  // Tried again by itself meanwhile: what was typed is still there, for the pause shown now.
+  nowRan(ran("running", approved, { updatedAt: at(23, 17, 19), pauses: 1 }));
+  nowRan(refusedOn(at(23, 17, 20), 2));
+  await expect
+    .element(panel().getByRole("textbox", { name: "Comment" }))
+    .toHaveValue("Bonjour encore");
+  server.answers = { "fix-step": { problems: [] } };
+  await panel().getByRole("button", { name: "Resume at this step" }).click();
+  await expect.element(page.getByText(/^Resumed at “Poser les questions”/)).toBeVisible();
+  expect(server.asked.at(-1)?.input).toEqual({ ...sent, pausedAt: at(23, 17, 20) });
+});
+
+it("says at once that an issue is closed or cannot be used, and keeps the one before", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = TO_FIX;
+  server.answers = { "fix-item": { item: null, problem: "otherProject" } };
+  await using _screen = await render(<RoutedRun />);
+  const choose = async (address: string) => {
+    await panel()
+      .getByRole("button", { name: /VEL-50: / })
+      .click();
+    await page.getByRole("textbox", { name: "Search, or paste an address" }).fill(address);
+    await userEvent.keyboard("{Enter}");
+  };
+  await choose("https://linear.app/v/issue/OTH-1");
+  await expect.element(panel().getByText(/This issue is in another project/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: /VEL-50: / })).toBeVisible();
+  server.answers = { "fix-item": { item: { ...OTHER, isClosed: true } } };
+  await choose(OTHER.url);
+  await expect.element(panel().getByText(/This issue is closed/)).toBeVisible();
+  await expect.element(panel().getByRole("button", { name: /VEL-58: / })).toBeVisible();
+});
+
+it("does not resume on the issue before while another is looked up", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = TO_FIX;
+  server.answers = { "fix-item": { item: OTHER }, "fix-step": { problems: [] } };
+  await using _screen = await render(<RoutedRun />);
+  const resume = panel().getByRole("button", { name: "Resume at this step" });
+  const list = page.getByRole("textbox", { name: "Search, or paste an address" });
+  await panel()
+    .getByRole("button", { name: /VEL-50: / })
+    .click();
+  await expect.element(list).toBeVisible();
+  // Aligned with its field: past it, the list would push the page aside.
+  const edgeOf = (element: Element) => Math.round(element.getBoundingClientRect().right);
+  const field = panel().getByRole("button", { name: /VEL-50: / });
+  await expect
+    .poll(() => edgeOf(list.element().closest('[data-slot="popover-popup"]')!))
+    .toBe(edgeOf(field.element()));
+  // Escape leaves the list alone, and not the panel under it.
+  await userEvent.keyboard("{Escape}");
+  await expect.element(list).not.toBeInTheDocument();
+  await expect.element(resume).toBeEnabled();
+
+  const found = Promise.withResolvers<void>();
+  server.slow = found.promise;
+  await panel()
+    .getByRole("button", { name: /VEL-50: / })
+    .click();
+  await page.getByRole("button", { name: /VEL-58/ }).click();
+  await expect.element(resume).toBeDisabled();
+  // The keyboard stays where the choice was made.
+  await expect.element(panel().getByRole("button", { name: /VEL-50: / })).toHaveFocus();
+  found.resolve();
+  await expect.element(panel().getByRole("button", { name: /VEL-58: / })).toHaveFocus();
+  await resume.click();
+  await expect.element(page.getByText(/^Resumed at “Poser les questions”/)).toBeVisible();
+  expect(server.asked.at(-1)?.input).toMatchObject({ values: { item: OTHER.url } });
+});
+
+it("offers no correction to who may only read, nor while the write may have gone through", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = TO_FIX;
+  server.mayFix = false;
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByText("Too long.", { exact: false }).first()).toBeVisible();
+  await expect
+    .element(panel().getByRole("heading", { name: "Correct the step" }))
+    .not.toBeInTheDocument();
+  await expect.element(panel().getByText("Bonjour", { exact: true })).toBeVisible();
+});
+
+it("says a step was corrected once it is done, and what it was done on", async () => {
+  await using _window = await seed();
+  const { graph, ...rest } = source();
+  const steps = graph.steps.map((each) =>
+    each.id === "say" && each.type === "issue" ? { ...each, issue: [{ text: OTHER.url }] } : each,
+  );
+  server.source = { ...rest, graph: { ...graph, steps }, fixed: ["say"] };
+  const touched = [item, OTHER].map(({ name, title, url }) => ({
+    kind: "issue",
+    key: JSON.stringify(["linear", "linear.app", "vel", name]),
+    address: {},
+    title,
+    url,
+    state: null,
+    steps: ["say"],
+    origin: "step" as const,
+  }));
+  server.detail = {
+    ...ran("completed", [...approved, step("say", { result: { commented: true } })]),
+    references: touched,
+  };
+  await using screen = await render(<RoutedRun />);
+  await userEvent.click(card(screen, /Poser les questions/));
+  await expect.element(page.getByText(/^Done .*, after a correction$/)).toBeVisible();
+  await expect
+    .element(
+      panel()
+        .getByText(/VEL-58/)
+        .first(),
+    )
+    .toBeVisible();
+  await expect.element(panel().getByText(/VEL-50/)).not.toBeInTheDocument();
+});
+
+it("says a hidden word in the app's language, and sends the mark the server knows", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = {
+    ...TO_FIX,
+    values: { ...TO_FIX.values, body: "Clé [withheld]" },
+    item: { ...item, title: "Fuite de [withheld]", service: "linear" },
+  };
+  server.answers = { "fix-step": { problems: [] } };
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByRole("button", { name: /VEL-50: Fuite de \[hidden\]/ }))
+    .toBeVisible();
+  const comment = panel().getByRole("textbox", { name: "Comment" });
+  await expect.element(comment).toHaveValue("Clé [hidden]");
+  await comment.fill("Clé [hidden] changée");
+  await expect.element(comment).toHaveValue("Clé [hidden] changée");
+  await panel().getByRole("button", { name: "Resume at this step" }).click();
+  await expect.element(page.getByText(/^Resumed at “Poser les questions”/)).toBeVisible();
+  expect(server.asked.at(-1)?.input).toMatchObject({ values: { body: "Clé [withheld] changée" } });
+});
+
+/** A run that could not read the description of what started it. */
+const unreadStart = (
+  failure: WorkflowStepFailure,
+  run: Partial<WorkflowRunDetail["run"]> = {},
+  more: Partial<WorkflowStep> = {},
+) => ran("paused", [step("trigger/body", { status: "failed", failure, ...more })], run);
+
+it.each([
+  [
+    { code: "disconnected", service: "linear", project: "p" },
+    {},
+    /Linear to reconnect/,
+    /Linear turned the step down: its account is no longer connected/,
+    "Reconnect Linear",
+  ],
+  [
+    { code: "unavailable", service: "linear" },
+    { resumesAt: at(23, 17, 23) },
+    /Linear is not answering/,
+    /Linear did not answer\. It tries again by itself/,
+    "Resume at this step",
+  ],
+  [
+    { code: "waiting", service: "linear" },
+    { resumesAt: at(23, 17, 23) },
+    /Linear asks to wait/,
+    /Linear received too many requests and asks to wait\. It tries again by itself/,
+    "Resume at this step",
+  ],
+  [
+    { code: "missingItem", service: "linear" },
+    {},
+    /The issue or the pull request no longer exists/,
+    /was not found: it was deleted, or the account can no longer see it/,
+    "Resume at this step",
+  ],
+] as const)(
+  "says why a run stopped on what started it, and what to do: %o",
+  async (failure, run, short, long, action) => {
+    await using _window = await seed();
+    server.detail = unreadStart(failure, run);
+    await using screen = await render(<RoutedRun />);
+    const started = card(screen, /A new issue/);
+    await expect.element(started).toHaveAccessibleName(short);
+    await expect.element(started).toHaveAccessibleName(/stopped here/);
+    await expect.element(started).not.toHaveAccessibleName(/Done/);
+    await expect
+      .element(panel().getByText(/^The description of VEL-50 could not be read\./))
+      .toBeVisible();
+    await expect.element(panel().getByText(long)).toBeVisible();
+    await expect
+      .element(
+        panel().getByRole(action === "Reconnect Linear" ? "link" : "button", { name: action }),
+      )
+      .toBeVisible();
+    await expect.element(panel().getByRole("button", { name: "Stop here" })).toBeVisible();
+    await expect.element(panel().getByRole("link", { name: "Open VEL-50" })).toBeVisible();
+    await expect.element(screen.getByText(/in Workflows/)).not.toBeInTheDocument();
+  },
+);
+
+it("offers no correction when what stopped the run is what started it", async () => {
+  await using _window = await seed();
+  server.detail = unreadStart({ code: "missingItem", service: "linear", fixable: true });
+  server.toFix = TO_FIX;
+  await using _screen = await render(<RoutedRun />);
+  await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeVisible();
+  await expect
+    .element(panel().getByRole("heading", { name: "Correct the step" }))
+    .not.toBeInTheDocument();
+  await expect.element(panel().getByRole("textbox")).not.toBeInTheDocument();
+});
+
+it("resumes a run on what started it once its account works again", async () => {
+  await using _window = await seed();
+  server.detail = unreadStart({ code: "disconnected", service: "linear", project: "p" });
+  await using screen = await render(<RoutedRun />);
+  await expect.element(panel().getByRole("link", { name: "Reconnect Linear" })).toBeVisible();
+  setConnected(true);
+  await expect.element(card(screen, /A new issue.*Ready to resume/)).toBeVisible();
+  server.onAsk = () =>
+    nowRan(ran("running", [step("trigger/body", { status: "running", endedAt: null })]));
+  await userEvent.click(panel().getByRole("button", { name: "Resume at this step" }));
+  await expect.element(screen.getByText("Resumed at “A new issue”.")).toBeVisible();
+  await expect.element(card(screen, /A new issue.*Running…/)).toBeVisible();
+  nowRan(ran("running", [step("trigger/body"), step("ok/open", { status: "running" })]));
+  await expect.element(card(screen, /A new issue.*VEL-50: Export CSV vide.*Done/)).toBeVisible();
+  expect(server.asked.map(({ what }) => what)).toEqual(["resume"]);
+});
+
+it("keeps the service's words for a description it could not read, unexplained", async () => {
+  await using _window = await seed();
+  server.detail = unreadStart(
+    { code: "failed", service: "linear" },
+    {},
+    { detail: "Linear says no [withheld]" },
+  );
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByText("The description of VEL-50 could not be read."))
+    .toBeVisible();
+  await userEvent.click(panel().getByRole("button", { name: "Technical details" }));
+  await expect.element(panel().getByText("Linear says no [hidden]")).toBeVisible();
+});
+
+it("says in the history that the description of what started a run could not be read", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const stopped = (runId: string, failure: WorkflowStepFailure) =>
+    line(runId, at(23, 17), {
+      status: "paused",
+      endedAt: null,
+      item,
+      failed: { step: "trigger", tries: 1, failure },
+    });
+  server.pages = {
+    "": {
+      entries: [
+        stopped("one", { code: "disconnected", service: "linear" }),
+        stopped("two", { code: "failed" }),
+      ],
+      next: null,
+    },
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByText("VEL-50: Linear to reconnect")).toBeVisible();
+  await expect
+    .element(history.getByText("VEL-50: its description could not be read"))
+    .toBeVisible();
 });

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   type AutomationGraph,
+  AutomationId,
   type AutomationStep,
   EnvironmentId,
   ThreadId,
@@ -14,11 +15,19 @@ import { CheckIcon, LoaderCircleIcon, TriangleAlertIcon, UserCheckIcon, XIcon } 
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useThreadShell } from "~/state/entities";
+import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
+import { addressOf } from "./automationInfos";
 import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
-import { commentUrl, waitsForPerson } from "./automationRun.logic";
-import { isSaidDone } from "./automationRunText";
+import {
+  commentUrl,
+  ranResults,
+  ranTrigger,
+  touchedBy,
+  waitsForPerson,
+} from "./automationRun.logic";
+import { isSaidDone, useFailureText } from "./automationRunText";
 import { useStepAction, useStepDone } from "./automationStepText";
 
 const issueKey = Schema.decodeUnknownOption(
@@ -112,28 +121,39 @@ export function AutomationLastRun(props: {
   readonly bots: StepBots;
   readonly detail: WorkflowRunDetail | null | undefined;
 }) {
+  const source = useEnvironmentQuery(
+    props.detail === undefined || props.detail === null
+      ? null
+      : automationEnvironment.run({
+          environmentId: props.environmentId,
+          input: { id: AutomationId.make(props.automationId), runId: props.detail.run.runId },
+        }),
+  ).data;
+  // A step corrected in the run did not do what the graph says.
+  const graph = source?.fixed === undefined ? props.graph : source.graph;
   const gt = useGT();
   const locale = useLocale();
   const stepAction = useStepAction(props.bots);
   const stepDone = useStepDone();
+  const failureText = useFailureText();
   // "2026-12-24T11:57", in UTC: the minute it is now, which draws it again each minute.
   const now = Date.parse(`${useNowMinute()}Z`);
   const { detail } = props;
   if (detail === undefined || detail === null || detail.run.status === "stopped") return null;
   const { run } = detail;
-  const asking = props.graph.steps.find((step) => run.detail === `asks ${step.id}`);
+  const asking = graph.steps.find((step) => run.detail === `asks ${step.id}`);
   const asker = asking?.type === "bot" ? botOf(props.bots, asking) : undefined;
   const going = run.endedAt === null;
   // What started it: the subject a run declares, else the item its trigger brought.
   const started = run.subject ?? detail.references.find((each) => each.origin === "trigger");
   const on = started === undefined ? null : itemName(started);
-  const current = props.graph.steps.find((step) =>
+  const current = graph.steps.find((step) =>
     detail.steps.some((each) => each.status === "running" && ranAs(step, each.name)),
   );
   const waiting = going && waitsForPerson(run.status, run.detail, current?.type);
   // A step that failed holds the run until someone resumes or stops it.
   const stuck = run.status === "paused";
-  const failed = props.graph.steps.find((step) =>
+  const failed = graph.steps.find((step) =>
     detail.steps.some((each) => each.name === step.id && each.status === "failed"),
   );
   const unable = failed?.type === "bot" ? (botOf(props.bots, failed)?.name ?? gt`A bot`) : null;
@@ -148,12 +168,11 @@ export function AutomationLastRun(props: {
     if (minutes < 24 * 60) return say.format(-Math.round(minutes / 60), "hour");
     return say.format(-Math.round(minutes / (24 * 60)), "day");
   })();
-  const lines = props.graph.steps.flatMap((step) => {
+  const results = ranResults(graph, detail, source?.trigger ?? null);
+  const lines = graph.steps.flatMap((step) => {
     const ran = detail.steps.filter((each) => ranAs(step, each.name));
     if (ran.length === 0) return [];
-    const touched = detail.references.find(
-      (reference) => reference.kind !== "url" && reference.steps.some((name) => ranAs(step, name)),
-    );
+    const touched = touchedBy(step, detail, addressOf(step, results));
     const item = touched === undefined ? on : itemName(touched);
     const status = ran.some((each) => each.status === "failed")
       ? ("failed" as const)
@@ -198,9 +217,11 @@ export function AutomationLastRun(props: {
         )}
         <span className="min-w-0 flex-1 font-medium">
           {stuck
-            ? unable === null
-              ? gt`A step could not finish`
-              : gt`${{ name: unable }} could not finish`
+            ? ranTrigger(detail).state === "failed"
+              ? failureText.unreadTrigger(on)
+              : unable === null
+                ? gt`A step could not finish`
+                : gt`${{ name: unable }} could not finish`
             : waiting
               ? asker !== undefined
                 ? on === null

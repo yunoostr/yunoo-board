@@ -142,12 +142,14 @@ export class Workflows extends Context.Service<
      * Run a paused run's failed step again: false when it was not paused, or no longer `at`. With
      * `isStepDone`, take that step as done instead: false too when its failure is not `skippable`.
      * Fails when `isDoubtShown` is false and that step may be done already, which nothing can check.
+     * `along` is written with the resume, or neither is.
      */
     readonly resume: (
       runId: string,
       at?: AtPause & {
         readonly isStepDone?: boolean | undefined;
         readonly isDoubtShown?: boolean | undefined;
+        readonly along?: Effect.Effect<void> | undefined;
       },
     ) => Effect.Effect<boolean, WorkflowError | WorkflowDoubtError>;
     /** Stop a run for good: false when it had ended, or went on from the pause `at`. */

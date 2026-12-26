@@ -16,7 +16,6 @@ import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "~/env";
-import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
@@ -36,12 +35,21 @@ import { CanvasView, NodeView, type RanCard } from "./AutomationCanvas";
 import { type CanvasNode, canvasTree, type Place } from "./automationCanvas.logic";
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
-import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
+import {
+  doneSteps,
+  ranPath,
+  ranResults,
+  ranStep,
+  ranTrigger,
+  stoppedOn,
+} from "./automationRun.logic";
 import { StopAgain } from "./AutomationRunActions";
+import type { StepDraft } from "./AutomationStepFix";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
-import { PHRASE, useMoments, useNotBegunText } from "./automationRunText";
+import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import { useStepText } from "./automationStepText";
 import { useServiceConnection } from "./serviceConnection";
+import { useWithheldText } from "./withheldText";
 
 interface RunPageProps {
   readonly environmentId: EnvironmentId;
@@ -77,20 +85,20 @@ function RunCanvas(
   );
   const text = useStepText(services === undefined ? {} : { services }, graph, bots);
   const ranLine = useRanLine();
+  const opening = useOpening();
+  const withheld = useWithheldText();
   const { moment } = useMoments();
   const answerText = useAnswerText();
   /** The step chosen; undefined before a choice, when the one that failed opens by itself. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  const failed = failedStep(graph, detail);
+  const failed = stoppedOn(graph, detail);
   const selected = chosen === undefined ? (failed?.id ?? null) : chosen;
-  const connection = useServiceConnection(
-    environmentId,
-    failed === null ? undefined : ranStep(detail, failed).failed?.failure,
-    detail.run.pauses,
-  );
+  const connection = useServiceConnection(environmentId, failed?.failure, detail.run.pauses);
   const ready = failed !== null && awaitsResume(detail, connection);
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
+  /** What was changed of a step and not sent, by step: a run tried again by itself keeps it. */
+  const [drafts, setDrafts] = useState<Readonly<Record<string, StepDraft>>>({});
   const wasStopped = detail.run.status === "cancelled" || detail.run.status === "stopped";
   const notBegun = useNotBegunText()({ ...source, status: detail.run.status });
   const hasFailedAgain = detail.run.status === "paused" && detail.run.pauses !== resumed?.pauses;
@@ -110,15 +118,17 @@ function RunCanvas(
       })
       .slice(0, ANSWERS_SHOWN);
   };
-  const card = ({ step }: CanvasNode): RanCard =>
-    step === null
-      ? {
-          state: "done",
-          line: item === undefined ? null : gt`${{ item: item.name }}: ${{ title: item.title }}`,
-          answers: [],
-        }
-      : ready && step.id === failed.id
-        ? { state: "waiting", line: gt`ready to resume`, answers: [] }
+  const started =
+    item === undefined ? null : withheld(gt`${{ item: item.name }}: ${{ title: item.title }}`);
+  const card = ({ id, step }: CanvasNode): RanCard =>
+    ready && id === failed.id
+      ? { state: "waiting", line: opening(gt`ready to resume`), answers: [] }
+      : step === null
+        ? {
+            state: ranTrigger(detail).state,
+            line: ranLine(null, detail) ?? started,
+            answers: [],
+          }
         : {
             state: ranStep(detail, step).state,
             line: ranLine(step, detail),
@@ -146,6 +156,8 @@ function RunCanvas(
 
   const open =
     selected === AUTOMATION_TRIGGER_ID ? null : graph.steps.find((step) => step.id === selected);
+  const openText =
+    open === null || open === undefined ? text.trigger(graph.trigger) : text.step(open);
   const shown = selected !== null && open !== undefined && !showHistory;
   return (
     <>
@@ -155,8 +167,10 @@ function RunCanvas(
         </p>
       )}
       {notBegun !== null ? (
-        <p role="status" className={cn("border-b px-6 py-2 text-sm", PHRASE)}>
-          {item === undefined ? notBegun : gt`${{ item: item.name }}: ${{ result: notBegun }}`}
+        <p role="status" className="border-b px-6 py-2 text-sm">
+          {item === undefined
+            ? opening(notBegun)
+            : gt`${{ item: item.name }}: ${{ result: notBegun }}`}
         </p>
       ) : wasStopped ? (
         <p role="status" className="border-b px-6 py-2 text-sm">
@@ -199,7 +213,7 @@ function RunCanvas(
               key={movedOn.from}
               environmentId={environmentId}
               run={detail.run}
-              failure={failed === null ? undefined : ranStep(detail, failed).failed?.failure}
+              failure={failed?.failure}
               onOver={(outcome) => {
                 props.onRefresh();
                 const from = detail.run.updatedAt;
@@ -230,19 +244,26 @@ function RunCanvas(
           <AutomationRunStep
             key={`${selected}@${detail.run.pauses}`}
             environmentId={environmentId}
+            automationId={AutomationId.make(props.automationId)}
             graph={graph}
             detail={detail}
             item={item}
             results={ranResults(graph, detail, source.trigger)}
             bots={bots}
             step={open}
-            text={open === null ? text.trigger(graph.trigger) : text.step(open)}
+            fixed={open !== null && (source.fixed ?? []).includes(open.id)}
+            text={openText}
             connection={connection}
-            onResumed={() => {
+            draft={open === null ? undefined : drafts[open.id]}
+            onDraft={(change) => {
               if (open === null) return;
+              setDrafts((before) => ({ ...before, [open.id]: change(before[open.id]) }));
+            }}
+            onResumed={() => {
+              setDrafts({});
               setResumed({
                 at: Date.now(),
-                step: text.step(open).name,
+                step: openText.name,
                 before: doneSteps(graph, detail).length,
                 pauses: detail.run.pauses,
               });

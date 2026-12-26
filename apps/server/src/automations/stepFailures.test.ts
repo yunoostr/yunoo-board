@@ -114,6 +114,7 @@ it.effect("a write its service turned down says why, and waits for a person", ()
       said: "The comment is too long.",
       project: "project-1",
       writes: "Bonjour",
+      fixable: true,
     });
     assert.isTrue(told.held);
     assert.isTrue(wasRefused(turnedDown, { whole: false }));
@@ -154,6 +155,7 @@ it.effect("a step that knows its cause keeps it, and one that writes nothing say
       project: "project-1",
       code: "missingState",
       name: "Triage",
+      fixable: true,
     });
   }),
 );

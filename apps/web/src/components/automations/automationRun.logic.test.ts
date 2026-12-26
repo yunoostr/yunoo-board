@@ -5,9 +5,10 @@ import {
   branchTaken,
   daysAgo,
   doneSteps,
-  failedStep,
   ranPath,
   ranStep,
+  ranTrigger,
+  stoppedOn,
   waitsForPerson,
 } from "./automationRun.logic";
 
@@ -120,7 +121,7 @@ it("says which step a run stopped on, and how many it had finished", () => {
     step("ok/close"),
     step("other", "failed", { attempts: 3, detail: "no answer" }),
   ]);
-  expect(failedStep(graph, stopped)?.id).toBe("other");
+  expect(stoppedOn(graph, stopped)?.id).toBe("other");
   expect(doneSteps(graph, stopped)).toHaveLength(1);
   expect(ranPath(graph, stopped, { from: "ok", branch: "no" })).toBe("failed");
   expect(ranStep(stopped, other).failed?.attempts).toBe(3);
@@ -133,7 +134,17 @@ it("tells a step cut short by a stop from one that failed", () => {
   expect(ranStep(failed, ok).state).toBe("failed");
   const paused = ran("paused", [step("other", "running")]);
   expect(ranStep(paused, other).state).toBe("cut");
-  expect(failedStep(graph, paused)).toBeNull();
+  expect(stoppedOn(graph, paused)).toBeNull();
+});
+
+it("stops on what started it when its description could not be read", () => {
+  const failure = { code: "disconnected", service: "linear" };
+  const unread = ran("paused", [step("trigger/body", "failed", { failure })]);
+  expect(ranTrigger(unread).state).toBe("failed");
+  expect(stoppedOn(graph, unread)).toEqual({ id: "trigger", failure });
+  expect(ranTrigger(ran("running", [step("trigger/body")])).state).toBe("done");
+  // No step uses its description: nothing was read.
+  expect(ranTrigger(ran("running", [step("ok/open")])).state).toBe("done");
 });
 
 it("waits for a person only when it is one", () => {

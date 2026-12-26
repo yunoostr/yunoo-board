@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_TRIGGER_ID,
   AutomationId,
   type AutomationInboxItem,
   AutomationInboxAbout,
@@ -8,6 +9,7 @@ import {
   AutomationMergePin,
   AutomationQuestionPart,
   type AutomationInboxList,
+  AutomationStepValues,
   AutomationStorageError,
   AutomationTryItem,
   WorkflowStepFailure,
@@ -143,7 +145,7 @@ export interface Sending {
    * `asked` while the owner is to look whether it went through. Then their last answer: `allowed`
    * once they resumed the run, and the step may write again, or `done` once they said it is there.
    */
-  readonly look: "asked" | DoubtAnswer | null;
+  readonly look: "asked" | DoubtAnswer["said"] | null;
 }
 
 /** Kept in a row of its own beside the intent's, under a name no step has. */
@@ -156,6 +158,30 @@ const SendingNote = Schema.fromJsonString(
   }),
 );
 const encodeSending = Schema.encodeSync(SendingNote);
+
+/** What a person corrected of a step in one run: all of it so far, and how many times. */
+export interface StepFix {
+  readonly count: number;
+  readonly values: AutomationStepValues;
+}
+
+/** Beside the intent's too: what a failed step was to write, and what a person made of it. */
+const valuesStep = (step: string) => `${step}/values`;
+const fixStep = (step: string) => `${step}/fix`;
+const VALUES = "values";
+export const FIX = "fix";
+const ValuesNote = Schema.fromJsonString(AutomationStepValues);
+const encodeValues = Schema.encodeSync(ValuesNote);
+const decodeValues = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ body: ValuesNote })));
+export const FixNote = Schema.fromJsonString(
+  Schema.Struct({ count: Schema.Number, values: AutomationStepValues }),
+);
+const encodeFix = Schema.encodeSync(FixNote);
+const decodeFixes = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ step: Schema.String, body: FixNote })),
+);
+/** The step a fix is of, by the name its row has. */
+export const fixedStepOf = (name: string) => name.slice(0, -fixStep("").length);
 
 const Ids = Schema.fromJsonString(Schema.Array(Schema.String));
 const encodeIds = Schema.encodeSync(Ids);
@@ -426,6 +452,11 @@ export class AutomationInbox extends Context.Service<
       /** The account it is about to write as; none when the service does not say. */
       readonly writer?: string | null;
     }) => Effect.Effect<void, AutomationStorageError>;
+    /** Whether `intend` noted what the step is about to write. */
+    readonly isIntended: (
+      runId: string,
+      step: string,
+    ) => Effect.Effect<boolean, AutomationStorageError>;
     /** A try of the step: its intent, how many tries came before, what it claimed and sent. */
     readonly attempt: (
       runId: string,
@@ -461,6 +492,31 @@ export class AutomationInbox extends Context.Service<
       item: string,
       server: string | null,
     ) => Effect.Effect<boolean, AutomationStorageError>;
+    /** Keeps what a step that failed was to write, as it is, for a person to correct. */
+    readonly noteValues: (
+      automationId: AutomationId,
+      runId: string,
+      step: string,
+      values: AutomationStepValues,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** What `noteValues` kept; null for a step that failed on something else. */
+    readonly notedValues: (
+      runId: string,
+      step: string,
+    ) => Effect.Effect<AutomationStepValues | null, AutomationStorageError>;
+    /** Corrects a step for this run, over what was corrected of it before. */
+    readonly fix: (
+      automationId: AutomationId,
+      runId: string,
+      step: string,
+      values: AutomationStepValues,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    readonly fixOf: (
+      runId: string,
+      step: string,
+    ) => Effect.Effect<StepFix | null, AutomationStorageError>;
+    /** Whether a person approved a question of this run. */
+    readonly isApproved: (runId: string) => Effect.Effect<boolean, AutomationStorageError>;
     /** Which of these issues of `project`, newest first, a run created or is creating now. */
     readonly createdAmong: (
       project: string,
@@ -662,7 +718,14 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           ...(row.body.gone === undefined ? {} : { gone: row.body.gone }),
         }
       : row.body.kind === "runFailed"
-        ? { ...base, ...row.body, tries: Math.max(1, row.body.tries) }
+        ? {
+            ...base,
+            ...(row.step === AUTOMATION_TRIGGER_ID
+              ? { step: "trigger-body", onTrigger: true as const }
+              : {}),
+            ...row.body,
+            tries: Math.max(1, row.body.tries),
+          }
         : {
             ...base,
             kind: "approval",
@@ -943,6 +1006,42 @@ const make = Effect.gen(function* () {
     Effect.mapError(failed("write")),
   );
 
+  const fixesOf = (runId: string) =>
+    Effect.flatMap(
+      sql`SELECT step, body FROM automation_intents WHERE run_id = ${runId} AND kind = ${FIX}`,
+      decodeFixes,
+    );
+
+  const fixOf: AutomationInbox["Service"]["fixOf"] = Effect.fn("AutomationInbox.fixOf")(
+    function* (runId, step) {
+      const row = (yield* fixesOf(runId)).find((each) => each.step === fixStep(step));
+      return row === undefined ? null : row.body;
+    },
+    Effect.mapError(failed("read")),
+  );
+
+  /** A note of a step in a row of its own, in place of the one it had. */
+  const setNote = Effect.fnUntraced(
+    function* (note: {
+      readonly automationId: AutomationId;
+      readonly runId: string;
+      readonly step: string;
+      readonly kind: string;
+      readonly body: string;
+    }) {
+      yield* sql`
+        INSERT INTO automation_intents (run_id, step, automation_id, kind, target, body, created_at)
+        VALUES (
+          ${note.runId}, ${note.step}, ${note.automationId}, ${note.kind}, '', ${note.body},
+          ${yield* nowIso}
+        )
+        ON CONFLICT (run_id, step) DO UPDATE SET body = excluded.body
+      `;
+    },
+    stored,
+    Effect.mapError(failed("write")),
+  );
+
   return AutomationInbox.of({
     put: Effect.fn("AutomationInbox.put")(function* (item) {
       const body = yield* encodeEntry(maskedEntry(yield* secrets, item.entry)).pipe(
@@ -992,9 +1091,11 @@ const make = Effect.gen(function* () {
         yield* putAwayFailed(runId);
         if (answer !== null) {
           // The last answer counts: a server that stopped at the one before may not have used it.
+          const own = `${answer.step}/`;
           yield* sql`
-          UPDATE automation_intents SET body = json_set(body, '$.look', ${answer})
+          UPDATE automation_intents SET body = json_set(body, '$.look', ${answer.said})
           WHERE run_id = ${runId} AND kind = ${SENDING}
+            AND substr(step, 1, length(${own})) = ${own}
             AND json_extract(body, '$.look') IS NOT NULL
         `;
         }
@@ -1013,11 +1114,21 @@ const make = Effect.gen(function* () {
       function* (runId) {
         yield* requestsClosed(runId);
         yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`;
-        // What it was about to write hides nothing more; what it created is kept for good.
+        // What it was about to write hides nothing more; what it created is kept for good, and what
+        // a person corrected as long as the run is, to be read and no longer written.
         yield* sql`
         DELETE FROM automation_intents
-        WHERE run_id = ${runId} AND NOT (kind = 'issueCreate' AND claimed IS NOT NULL)
+        WHERE run_id = ${runId} AND kind != ${FIX}
+          AND NOT (kind = 'issueCreate' AND claimed IS NOT NULL)
       `;
+        const mask = yield* secrets;
+        for (const { step, body } of yield* fixesOf(runId)) {
+          const values = KnownSecrets.maskedValues(mask, body.values);
+          yield* sql`
+          UPDATE automation_intents SET body = ${encodeFix({ ...body, values })}
+          WHERE run_id = ${runId} AND step = ${step}
+        `;
+        }
         return Effect.asVoid(tell);
       },
       (effect) => stored(sql.withTransaction(effect)),
@@ -1475,6 +1586,12 @@ const make = Effect.gen(function* () {
         ON CONFLICT (run_id, step) DO NOTHING
       `.pipe(stored, Effect.mapError(failed("write")));
     }),
+    isIntended: Effect.fn("AutomationInbox.isIntended")(function* (runId, step) {
+      const rows = yield* sql`
+        SELECT 1 FROM automation_intents WHERE run_id = ${runId} AND step = ${step}
+      `.pipe(Effect.mapError(failed("read")));
+      return rows.length > 0;
+    }),
     attempt: Effect.fn("AutomationInbox.attempt")(function* (runId, step) {
       const rows = yield* sql`
         UPDATE automation_intents SET tries = tries + 1
@@ -1504,6 +1621,40 @@ const make = Effect.gen(function* () {
       return sending;
     }),
     setSending,
+    noteValues: Effect.fn("AutomationInbox.noteValues")(
+      function* (automationId, runId, step, values) {
+        const body = encodeValues(values);
+        yield* setNote({ automationId, runId, step: valuesStep(step), kind: VALUES, body });
+      },
+    ),
+    notedValues: Effect.fn("AutomationInbox.notedValues")(
+      function* (runId, step) {
+        const rows = yield* decodeValues(
+          yield* sql`
+          SELECT body FROM automation_intents
+          WHERE run_id = ${runId} AND step = ${valuesStep(step)}
+        `,
+        );
+        return rows[0]?.body ?? null;
+      },
+      Effect.mapError(failed("read")),
+    ),
+    fix: Effect.fn("AutomationInbox.fix")(function* (automationId, runId, step, values) {
+      const before = yield* fixOf(runId, step);
+      const body = encodeFix({
+        count: (before?.count ?? 0) + 1,
+        values: { ...before?.values, ...values },
+      });
+      yield* setNote({ automationId, runId, step: fixStep(step), kind: FIX, body });
+    }),
+    fixOf,
+    isApproved: Effect.fn("AutomationInbox.isApproved")(function* (runId) {
+      const rows = yield* sql`
+        SELECT 1 FROM automation_inbox
+        WHERE run_id = ${runId} AND kind = 'approval' AND outcome = 'approved' LIMIT 1
+      `.pipe(Effect.mapError(failed("read")));
+      return rows.length > 0;
+    }),
     claim: Effect.fn("AutomationInbox.claim")(function* (runId, step, item, server) {
       const claimed = server === null ? item : `${server} ${item}`;
       // An earlier version noted the number alone.
@@ -1586,6 +1737,13 @@ const make = Effect.gen(function* () {
         DELETE FROM automation_intents
         WHERE kind = 'issueCreate' AND claimed IS NOT NULL AND created_at < ${before}
       `;
+        yield* sql`
+          DELETE FROM automation_intents
+          WHERE kind = ${FIX} AND created_at < ${before}
+            AND NOT EXISTS (
+              SELECT 1 FROM workflow_runs WHERE workflow_runs.run_id = automation_intents.run_id
+            )
+        `;
       },
       (effect) => sql.withTransaction(effect),
       Effect.mapError(failed("write")),

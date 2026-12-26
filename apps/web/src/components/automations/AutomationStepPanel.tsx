@@ -71,7 +71,8 @@ import {
   infoPaths,
   useInfoNames,
 } from "./automationInfos";
-import { useStepText, useTryText } from "./automationStepText";
+import { usePriorityName, useStepText } from "./automationStepText";
+import { useTrySaid, useTryText } from "./automationTryText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
 const FROM_TRIGGER: AutomationValue = [{ ref: { step: "trigger", path: ["url"] } }];
@@ -168,7 +169,7 @@ function TargetField(props: {
 }
 
 /** The states and labels of a project's tracker, or null while they are not known. */
-function useNames(environmentId: EnvironmentId, project: string | undefined) {
+export function useNames(environmentId: EnvironmentId, project: string | undefined) {
   return useEnvironmentQuery(
     project === undefined || project === ""
       ? null
@@ -177,7 +178,7 @@ function useNames(environmentId: EnvironmentId, project: string | undefined) {
 }
 
 /** A state the tracker has, chosen in its list; typed when the list did not come. */
-function StateField(props: {
+export function StateField(props: {
   readonly label: string;
   readonly name: string;
   readonly value: string | undefined;
@@ -209,7 +210,7 @@ function StateField(props: {
 }
 
 /** Labels the tracker has, chosen in its list with a search; typed when the list did not come. */
-function LabelsField(props: {
+export function LabelsField(props: {
   readonly label: string;
   readonly name?: string;
   readonly placeholder?: string;
@@ -591,6 +592,7 @@ function StepFields(props: {
   readonly onChange: (step: AutomationStep) => void;
 }) {
   const gt = useGT();
+  const priorityName = usePriorityName();
   const { step } = props;
   const stepNames = useNames(
     props.environmentId,
@@ -902,13 +904,9 @@ function StepFields(props: {
               label={gt`The priority`}
               name="priority"
               value={step.priority}
-              options={[
-                ["urgent", gt`Urgent`],
-                ["high", gt`High`],
-                ["medium", gt`Medium`],
-                ["low", gt`Low`],
-                ["none", gt`None`],
-              ]}
+              options={(["urgent", "high", "medium", "low", "none"] as const).map(
+                (priority) => [priority, priorityName(priority)] as const,
+              )}
               onChange={(priority) => props.onChange({ ...step, priority })}
             />
           ) : null}
@@ -1189,6 +1187,7 @@ export function AutomationStepPanel(props: {
     return found === undefined ? null : { of: found, text: text.step(found) };
   };
   const tryText = useTryText((id) => lookOfStep(id)?.text.name ?? "");
+  const trySaid = useTrySaid();
   // What each earlier step gives, with what it was on the last run: never logged, only shown.
   const groups = before.flatMap((id): ReadonlyArray<InfoGroup> => {
     const found = lookOfStep(id);
@@ -1372,6 +1371,9 @@ export function AutomationStepPanel(props: {
               ) : (
                 <>
                   <span className="font-medium">{tryText(step, tried, props.trial.on) ?? ""}</span>
+                  {trySaid(tried) === null ? null : (
+                    <span className="text-muted-foreground wrap-anywhere">{trySaid(tried)}</span>
+                  )}
                   {tried.lastAnswers === true ? (
                     <span className="text-muted-foreground">
                       {gt`The steps after it go by the answers of the last run.`}
