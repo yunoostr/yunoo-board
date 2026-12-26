@@ -12,6 +12,8 @@ import {
   type AutomationSetHookKeyInput,
   AutomationStorageError,
 } from "@yunoo/contracts";
+import { isCredentialName } from "@yunoo/shared/heldSecrets";
+import { secretMask } from "@yunoo/shared/secretMask";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
@@ -34,7 +36,6 @@ import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { type RateWindow, takeRateSlot } from "../scheduledTasks/webhookRateLimit.ts";
 import {
-  isCredentialName,
   parseWebhookBody,
   webhookQuery,
   type WebhookRequest,
@@ -46,7 +47,6 @@ import {
 } from "../scheduledTasks/webhookVerification.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
-import { secretMask } from "./secretMask.ts";
 import { resentParts } from "./resentCall.ts";
 
 /** Addresses of automations name a hook that starts with this; no other hook's id does. */

@@ -32,6 +32,7 @@ import * as DesktopLifecycle from "./DesktopLifecycle.ts";
 import * as DesktopLinuxUrlHandler from "./DesktopLinuxUrlHandler.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
 import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
+import * as DesktopSecretMask from "./DesktopSecretMask.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
@@ -130,6 +131,7 @@ const handleFatalStartupError = Effect.fn("desktop.startup.handleFatalStartupErr
 ): Effect.fn.Return<
   void,
   never,
+  | DesktopSecretMask.DesktopSecretMask
   | DesktopShutdown.DesktopShutdown
   | DesktopState.DesktopState
   | ElectronApp.ElectronApp
@@ -139,6 +141,7 @@ const handleFatalStartupError = Effect.fn("desktop.startup.handleFatalStartupErr
   const state = yield* DesktopState.DesktopState;
   const electronApp = yield* ElectronApp.ElectronApp;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const mask = yield* DesktopSecretMask.DesktopSecretMask;
   const message = error instanceof Error ? error.message : String(error);
   const detail =
     error instanceof Error && typeof error.stack === "string" ? `\n${error.stack}` : "";
@@ -151,7 +154,7 @@ const handleFatalStartupError = Effect.fn("desktop.startup.handleFatalStartupErr
   if (!wasQuitting) {
     yield* electronDialog.showErrorBox(
       m(msg("Yunoo failed to start")),
-      `Stage: ${stage}\n${message}${detail}`,
+      `Stage: ${stage}\n${mask.text(`${message}${detail}`)}`,
     );
   }
   yield* shutdown.request;

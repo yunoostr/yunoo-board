@@ -54,6 +54,7 @@ import * as DesktopLifecycle from "./app/DesktopLifecycle.ts";
 import * as DesktopLinuxUrlHandler from "./app/DesktopLinuxUrlHandler.ts";
 import * as DesktopShutdown from "./app/DesktopShutdown.ts";
 import * as DesktopObservability from "./app/DesktopObservability.ts";
+import * as DesktopSecretMask from "./app/DesktopSecretMask.ts";
 import * as DesktopServerExposure from "./backend/DesktopServerExposure.ts";
 import * as DesktopClientSettings from "./settings/DesktopClientSettings.ts";
 import * as DesktopSavedEnvironments from "./settings/DesktopSavedEnvironments.ts";
@@ -155,7 +156,7 @@ const layerDesktopFoundation = Layer.mergeAll(
   DesktopObservability.layer,
   DesktopRendererHistory.layer,
   AppleSpeech.layer,
-).pipe(Layer.provideMerge(layerDesktopEnvironment));
+).pipe(Layer.provideMerge(DesktopSecretMask.layer), Layer.provideMerge(layerDesktopEnvironment));
 
 const layerDesktopSsh = layerDesktopSshEnvironment.pipe(
   Layer.provideMerge(DesktopSshPasswordPrompts.layer()),
@@ -247,4 +248,20 @@ const layerDesktopRuntime = layerDesktopLaunchLinks.pipe(
   Layer.provideMerge(DesktopPreReadyPlatform.layer),
 );
 
-DesktopApp.program.pipe(Effect.provide(layerDesktopRuntime), NodeRuntime.runMain);
+DesktopApp.program.pipe(
+  Effect.provide(layerDesktopRuntime),
+  Effect.catchCause((cause) =>
+    DesktopSecretMask.withheldFrom(cause).pipe(
+      Effect.provide(
+        DesktopSecretMask.layer.pipe(
+          Layer.provide(layerDesktopEnvironment),
+          Layer.provide(Layer.merge(NodeServices.layer, ElectronApp.layer)),
+        ),
+      ),
+      // Without a mask the app still says why it stopped.
+      Effect.catchCause(() => Effect.succeed(cause)),
+      Effect.flatMap(Effect.failCause),
+    ),
+  ),
+  NodeRuntime.runMain,
+);

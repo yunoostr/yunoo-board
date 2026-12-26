@@ -2,8 +2,8 @@
 import * as NodeVM from "node:vm";
 
 import { assert, it } from "@effect/vitest";
+import { WITHHELD } from "@yunoo/contracts";
 
-import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
 import { secretMask } from "./secretMask.ts";
 
 const SECRET = 'planted "9f27/c1d4+e8b0';
@@ -62,4 +62,31 @@ it("masking takes a time proportional to the size of the text", () => {
       NodeVM.runInNewContext("work()", { work }, { timeout: 4_000 });
     }
   }
+});
+
+it("the parts of a text are masked as the whole they make", () => {
+  const mask = secretMask([SECRET]);
+  for (const written of Object.values(escaped)) {
+    for (let at = 1; at < written.length; at++) {
+      const parts = [`a ${written.slice(0, at)}`, `${written.slice(at)} b\n`, "c"];
+      const shown = mask.parts(parts, false);
+      assert.strictEqual(shown.length, parts.length);
+      assert.strictEqual(shown.join(""), `a ${WITHHELD} b\nc`, `cut at ${at}`);
+    }
+  }
+  assert.deepStrictEqual(mask.parts(["a", "", "b\n"], false), ["a", "", "b\n"]);
+  assert.deepStrictEqual(mask.parts([], true), []);
+});
+
+it("the parts of a text that began before them, or stopped short, hold no part of a secret", () => {
+  const mask = secretMask([SECRET]);
+  assert.strictEqual(mask.parts([SECRET.slice(6), "\nkept"], true).join(""), "\nkept");
+  // With no end of line, what is left out has a limit.
+  const endless = mask.parts([SECRET.slice(6), "x".repeat(20_000)], true).join("");
+  assert.match(endless, /^x{10000,}$/);
+  for (const written of Object.values(escaped)) {
+    const [shown] = mask.parts([`kept ${written.slice(0, 9)}`], false);
+    assert.strictEqual(shown, `kept ${WITHHELD}`);
+  }
+  assert.deepStrictEqual(mask.parts(["a pla"], false), ["a pla"]);
 });

@@ -19,7 +19,9 @@ yunoo trace summary --since 30m --limit 40
 
 Logs emitted inside an active span (`Effect.log*`) attach as span events unless `YUNOO_OTLP_LOGS_URL` is configured (which exports all log records directly to avoid duplicates).
 
-The secrets the server holds read `[withheld]` in its logs and traces, exported or not; the rest of the line or the span stays. The agents' own transcripts are not masked.
+The secrets the server holds read `[withheld]` in its logs and traces, exported or not; the rest of the line or the span stays. This holds from the first line of the boot: the secrets are read before the migrations run, within a second, and a warning says so when they could not all be read. The agents' own transcripts are not masked.
+
+The desktop app withholds the same secrets in its own logs, in the server output it saves and on its startup failure page. It reads them from this computer only: the output of a server in WSL or on another machine goes through that server's own mask. A dev server's terminal and logs written by an earlier version are left as they are.
 
 Event-loop stalls (>2 s) write `server.eventLoop.stall` spans and append to `event-loop-stalls.ndjson` beside the trace file. SQLite spans carry `db.connection` (`writer`/`reader`) and `db.lock_wait_ms` (queue wait off the event loop—subtract it before blaming query speed). Metrics live only in-process unless OTLP export is enabled.
 
