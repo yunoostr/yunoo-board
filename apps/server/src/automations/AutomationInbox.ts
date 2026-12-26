@@ -261,6 +261,13 @@ export class AutomationInbox extends Context.Service<
       runId: string,
       options: { readonly answer: DoubtAnswer | null },
     ) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
+    /**
+     * Closes what a run being stopped asked or told. A step may still be writing for it, so what it
+     * noted stays until `closeRun`.
+     */
+    readonly closeRequests: (
+      runId: string,
+    ) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
     /** Closes what a run that ended still had open, and forgets when it was to wake. */
     readonly closeRun: (
       runId: string,
@@ -902,6 +909,19 @@ const make = Effect.gen(function* () {
       WHERE item_id = ${failedId(runId)} AND done_at IS NULL
     `;
   });
+  const requestsClosed = Effect.fnUntraced(function* (runId: string) {
+    yield* putAwayFailed(runId);
+    yield* sql`
+      UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
+      WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
+    `;
+    // Stopped while it waited for a machine: there is nothing left to say about it.
+    yield* sql`
+      UPDATE automation_inbox SET done_at = ${yield* nowIso}
+      WHERE run_id = ${runId} AND done_at IS NULL
+        AND json_extract(body_json, '$.waitsFor') IS NOT NULL
+    `;
+  });
 
   const setSending: AutomationInbox["Service"]["setSending"] = Effect.fn(
     "AutomationInbox.setSending",
@@ -982,19 +1002,16 @@ const make = Effect.gen(function* () {
       },
       Effect.mapError(failed("write")),
     ),
+    closeRequests: Effect.fn("AutomationInbox.closeRequests")(
+      function* (runId) {
+        yield* requestsClosed(runId);
+        return Effect.asVoid(tell);
+      },
+      Effect.mapError(failed("write")),
+    ),
     closeRun: Effect.fn("AutomationInbox.closeRun")(
       function* (runId) {
-        yield* putAwayFailed(runId);
-        yield* sql`
-        UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
-        WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
-      `;
-        // Stopped while it waited for a machine: there is nothing left to say about it.
-        yield* sql`
-        UPDATE automation_inbox SET done_at = ${yield* nowIso}
-        WHERE run_id = ${runId} AND done_at IS NULL
-          AND json_extract(body_json, '$.waitsFor') IS NOT NULL
-      `;
+        yield* requestsClosed(runId);
         yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`;
         // What it was about to write hides nothing more; what it created is kept for good.
         yield* sql`
@@ -1507,7 +1524,8 @@ const make = Effect.gen(function* () {
         const made = yield* sql<{ readonly url: string }>`
         SELECT url FROM automation_made WHERE url IN ${sql.in(urls)}
       `;
-        // Pending: a step of a run still open tried to create it, and was cut before claiming it.
+        // Pending: a step tried to create it and has not claimed it, in a run still open or one
+        // stopped meanwhile, whose notes go once that step is over.
         const rows = yield* sql<{
           readonly claimed: string | null;
           readonly body: string;
@@ -1521,7 +1539,8 @@ const make = Effect.gen(function* () {
           OR (
             i.claimed IS NULL AND i.target = ${project} AND i.tries > 0
             AND EXISTS (
-              SELECT 1 FROM workflow_runs r WHERE r.run_id = i.run_id AND r.ended_at IS NULL
+              SELECT 1 FROM workflow_runs r
+              WHERE r.run_id = i.run_id AND (r.ended_at IS NULL OR r.status = 'cancelled')
             )
           )
         )

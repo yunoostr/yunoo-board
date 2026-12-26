@@ -1222,6 +1222,6 @@ export const automationDefinition = (input: {
         .pipe(Effect.orDie);
     },
     onResume: (runId, options) => Effect.orDie(inbox.runGoesOn(runId, options)),
-    onCancel: (runId) => Effect.orDie(inbox.closeRun(runId)),
+    onCancel: (runId) => Effect.orDie(inbox.closeRequests(runId)),
   };
 };

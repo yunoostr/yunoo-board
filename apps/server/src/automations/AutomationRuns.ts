@@ -66,7 +66,7 @@ import {
   WorkflowForgeError,
 } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { isOutageCause, StorageHealth } from "../workflows/storageWait.ts";
+import { isOutageCause, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import { engineTag } from "../workflows/workflow.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -3549,10 +3549,14 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       yield* workflows
         .answer(item.runId, item.step, { choice: input.approve ? "approve" : "refuse" }, by)
         .pipe(
-          Effect.catch(() =>
+          Effect.catch(({ problem }) =>
             Effect.flatMap(asked, (still) =>
               Effect.fail(
-                still === null ? new AutomationAnswerClosedError({ id: input.id }) : notAnswered,
+                still === null
+                  ? new AutomationAnswerClosedError({ id: input.id })
+                  : problem === UNSAVED
+                    ? new AutomationRunError({ problem })
+                    : notAnswered,
               ),
             ),
           ),

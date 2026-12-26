@@ -106,11 +106,21 @@ const harness = Effect.fnUntraced(function* (
   });
   /** Run once, as the result of the step "work" is stored, before the engine's journal has it. */
   const stored: { done: Effect.Effect<void> } = { done: Effect.void };
+  /** Run once, as a signal to a wait is stored, before the engine hears of it. */
+  const signalled: { done: Effect.Effect<void> } = { done: Effect.void };
   const store = Layer.effect(
     WorkflowStore.WorkflowStore,
     Effect.map(WorkflowStore.WorkflowStore, (kept) =>
       WorkflowStore.WorkflowStore.of({
         ...kept,
+        waitSignalled: (...input) =>
+          Effect.tap(kept.waitSignalled(...input), () =>
+            Effect.suspend(() => {
+              const done = signalled.done;
+              signalled.done = Effect.void;
+              return done;
+            }),
+          ),
         stepResult: (runId, name, result) =>
           Effect.andThen(
             kept.stepResult(runId, name, result),
@@ -197,9 +207,9 @@ const harness = Effect.fnUntraced(function* (
                     ...inbox,
                     runFailed: (...input) => stoppable("runFailed", inbox.runFailed(...input)),
                     runGoesOn: (...input) => stoppable("runGoesOn", inbox.runGoesOn(...input)),
-                    closeRun: (...input) =>
+                    closeRequests: (...input) =>
                       Effect.suspend(() =>
-                        full.closing ? Effect.fail(diskFull) : inbox.closeRun(...input),
+                        full.closing ? Effect.fail(diskFull) : inbox.closeRequests(...input),
                       ),
                   },
                   workflowOf: (name) => children.find((each) => each.name === name),
@@ -248,6 +258,7 @@ const harness = Effect.fnUntraced(function* (
     sent,
     once,
     stored,
+    signalled,
     issue,
     pullRequest,
     stops,
@@ -823,4 +834,169 @@ it.effect(
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const TODO = "Todo";
+const watched: ReadonlyArray<{
+  readonly name: string;
+  readonly trigger: NonNullable<AutomationGraph["trigger"]>;
+  readonly step: (issue: string) => Step;
+}> = [
+  {
+    name: "create",
+    trigger: { type: "issueOpened", project: "project-1" },
+    step: () => cases[0]!.step({ issue: "", pullRequest: "" }),
+  },
+  { name: "comment", trigger: { type: "issueOpened", project: "project-1" }, step: comment },
+  {
+    name: "setState",
+    trigger: { type: "issueChanged", project: "project-1", change: "state", to: TODO },
+    step: (issue) => onIssue("setState", { state: TODO })({ issue, pullRequest: "" }),
+  },
+];
+it.effect.each(
+  watched.flatMap((each) =>
+    (["at once", "minutes later", "after an outage"] as const).map((answer) => ({
+      ...each,
+      answer,
+    })),
+  ),
+)(
+  "a run stopped while its $name is being written, answered $answer, starts no other",
+  ({ name, trigger, step: work, answer }) =>
+    Effect.gen(function* () {
+      const { boot, storage, tracker, sent, once, issue } = yield* harness();
+      const about = issueOf({ key: "60", createdAt: "2026-12-20T09:30:00Z" });
+      if (trigger.type === "issueChanged") tracker.issues.push(about);
+      yield* published({ ...inARow(work(issue.url), after), trigger }).pipe(
+        Effect.provide(storage),
+      );
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const sql = yield* SqlClient.SqlClient;
+          const context = yield* Effect.context<SqlClient.SqlClient | Scope.Scope>();
+          const open = sql<{ readonly id: string }>`
+            SELECT run_id AS "id" FROM workflow_runs WHERE ended_at IS NULL
+          `.pipe(Effect.orDie);
+          const stop = Effect.gen(function* () {
+            const [run] = yield* open;
+            return yield* workflows.cancel(run!.id, "Enough.");
+          });
+          once.done =
+            answer === "after an outage"
+              ? Effect.provideContext(breaks, context)
+              : Effect.andThen(
+                  Effect.forkScoped(stop),
+                  Effect.sleep(answer === "at once" ? "2 seconds" : "3 minutes"),
+                ).pipe(Effect.provideContext(context));
+          yield* Effect.sleep("2 minutes");
+          const at = DateTime.formatIso(DateTime.subtract(yield* DateTime.now, { seconds: 5 }));
+          if (trigger.type === "issueChanged") {
+            tracker.issues[tracker.issues.indexOf(about)] = {
+              ...about,
+              state: { name: TODO, category: "open" },
+              updatedAt: at,
+            };
+          } else tracker.issues.push(issueOf({ key: "60", createdAt: at, title: "Report" }));
+          if (answer === "after an outage") {
+            yield* Effect.sleep("4 minutes");
+            assert.strictEqual((yield* Effect.flip(stop))._tag, "WorkflowInputError");
+            yield* repaired;
+            assert.isTrue(yield* stop);
+          }
+          yield* Effect.sleep("15 minutes");
+          assert.deepStrictEqual(sent, [name]);
+          const runs = yield* sql<{ readonly status: string }>`SELECT status FROM workflow_runs`;
+          assert.deepStrictEqual(
+            runs.map(({ status }) => status),
+            ["cancelled"],
+          );
+          const notes = yield* sql<{ readonly kind: string }>`SELECT kind FROM automation_intents`;
+          assert.deepStrictEqual(
+            notes.map(({ kind }) => kind),
+            name === "create" ? ["issueCreate"] : [],
+          );
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const NOT_SAVED = "Yunoo could not save this, so nothing changed. Try again in a moment.";
+it.effect.each(["automations.answer", "workflows.answer"] as const)(
+  "%s during an outage says nothing changed, and counts once the database is back",
+  (way) =>
+    Effect.gen(function* () {
+      const { boot, storage, sent, issue, logged } = yield* harness();
+      const id = yield* published(inARow(approval(), comment(issue.url))).pipe(
+        Effect.provide(storage),
+      );
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const sql = yield* SqlClient.SqlClient;
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+          yield* Effect.sleep("1 minute");
+          const [question] = (yield* workflows.get(runId)).questions;
+          const answer =
+            way === "automations.answer"
+              ? Effect.mapError(answers(true), (error) =>
+                  "problem" in error ? error.problem : error._tag,
+                )
+              : Effect.mapError(
+                  workflows.answer(runId, question!.name, { choice: "approve" }),
+                  ({ problem }) => problem,
+                );
+          yield* breaks;
+          for (let times = 0; times < 2; times++) {
+            assert.strictEqual(yield* Effect.flip(answer), NOT_SAVED);
+          }
+          const kept = yield* sql`
+            SELECT 1 FROM workflow_waits WHERE name = ${question!.name} AND signalled_at IS NOT NULL
+            UNION ALL SELECT 1 FROM workflow_signals WHERE signal_id LIKE 'answer:%'
+            UNION ALL SELECT 1 FROM workflow_mail
+          `;
+          assert.lengthOf(kept, 0);
+          assert.lengthOf(
+            (yield* itemsNow).filter((item) => item.kind === "approval" && item.outcome === null),
+            1,
+          );
+          yield* repaired;
+          yield* answer;
+          assert.strictEqual(yield* ends(runId), "completed");
+          assert.deepStrictEqual(sent, ["comment"]);
+        }),
+      );
+      assert.deepStrictEqual(
+        logged.filter((line) => line !== DOWN && line !== BACK),
+        [],
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an answer stored just before an outage counts, and its run goes on after it", () =>
+  Effect.gen(function* () {
+    const { boot, storage, sent, signalled, issue } = yield* harness();
+    const id = yield* published(inARow(approval(), comment(issue.url))).pipe(
+      Effect.provide(storage),
+    );
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const context = yield* Effect.context<SqlClient.SqlClient>();
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+        yield* Effect.sleep("1 minute");
+        signalled.done = Effect.provideContext(breaks, context);
+        const answering = yield* Effect.forkScoped(answers(true));
+        yield* Effect.sleep("2 minutes");
+        assert.deepStrictEqual(sent, []);
+        yield* repaired;
+        yield* Fiber.join(answering);
+        assert.strictEqual(yield* ends(runId), "completed");
+        assert.deepStrictEqual(sent, ["comment"]);
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

@@ -36,6 +36,8 @@ export const isOutage = (error: unknown): boolean => {
   }
   return false;
 };
+/** What whoever asked for a change reads when it could not be stored. */
+export const UNSAVED = "Yunoo could not save this, so nothing changed. Try again in a moment.";
 export const isOutageCause = <E>(cause: Cause.Cause<E>) =>
   !Cause.hasInterruptsOnly(cause) && isOutage(Cause.squash(cause));
 

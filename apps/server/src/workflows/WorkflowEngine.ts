@@ -83,6 +83,7 @@ import {
   StorageWait,
   StorageWaits,
   stored,
+  UNSAVED,
 } from "./storageWait.ts";
 import { WorkflowAgents } from "./WorkflowAgents.ts";
 import { answerProblem, settleTurn, TurnEnd, TurnWatch } from "./workflowAgent.ts";
@@ -866,21 +867,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   );
 
   /** For who asked for a change of a run: made with all that goes with it, or not at all. */
-  const orUnsaved = <A>(save: Effect.Effect<A>) =>
-    Effect.catchCauseIf(
-      save,
-      (cause) => !Cause.hasInterruptsOnly(cause),
-      (cause) =>
-        Effect.andThen(
-          isOutageCause(cause)
-            ? health.refused
-            : Effect.logWarning("A change of a run could not be stored", cause),
-          Effect.fail(
-            new WorkflowInputError({
-              problem: "Yunoo could not save this, so nothing changed. Try again in a moment.",
-            }),
-          ),
-        ),
+  const orUnsaved = <A, E>(save: Effect.Effect<A, E>) =>
+    Effect.catchCauseIf(save, Cause.hasDies, (cause) =>
+      Effect.andThen(
+        isOutageCause(cause)
+          ? health.refused
+          : Effect.logWarning("A change of a run could not be stored", cause),
+        Effect.fail(new WorkflowInputError({ problem: UNSAVED })),
+      ),
     );
   /** With `pause`, the sweep's own resume, which only resumes that pause and not a later one. */
   const resumeRun = Effect.fn("WorkflowEngine.resumeRun")(function* (
@@ -1515,12 +1509,14 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // Answered already, or never asked: kept, it would answer whatever asks there next.
       if (wait === undefined || wait.request_json === null) return;
       // Named by this asking of the question, so every answer to it is one signal.
-      yield* signal({ runId, wait: name }, value, {
-        id: `answer:${wait.token}`,
-        ...(answeredBy === undefined
-          ? {}
-          : { answeredBy: answeredBy.label, answeredBySession: answeredBy.sessionId }),
-      });
+      yield* orUnsaved(
+        signal({ runId, wait: name }, value, {
+          id: `answer:${wait.token}`,
+          ...(answeredBy === undefined
+            ? {}
+            : { answeredBy: answeredBy.label, answeredBySession: answeredBy.sessionId }),
+        }),
+      );
     },
   );
   const withdraw: Workflows["Service"]["withdraw"] = Effect.fn("Workflows.withdraw")(
@@ -1939,7 +1935,9 @@ const layerJournal = Layer.effect(
 
 /**
  * The locks are kept in memory: there is one runner, and an outage would make it lose them with the
- * runs they hold. The database numbers each start, which keeps the ids of messages apart.
+ * runs they hold. The database numbers each start, so that one right after a stop gives its messages
+ * ids of their own. A start after a crash takes the same number again, but at a later time, which
+ * the ids carry too.
  */
 const layerRunnerStorage = Layer.effect(
   RunnerStorage.RunnerStorage,
