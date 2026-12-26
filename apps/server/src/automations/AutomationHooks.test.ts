@@ -1190,6 +1190,97 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect("a key replaced is withheld from the example, and a try made on it still runs", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live();
+        const receive = Effect.fnUntraced(function* () {
+          const screen = yield* listen(id);
+          yield* send(id, { body: JSON.stringify({ title: "Bug", note: `with ${KEY} in it` }) });
+          const last = (yield* Fiber.join(screen)).at(-1);
+          return last?.kind === "received" ? (last.callId ?? "") : "";
+        });
+        const stored = Effect.gen(function* () {
+          const [row] = yield* sql<{ readonly example: string }>`
+            SELECT example_json AS example FROM automation_hooks WHERE automation_id = ${id}
+          `;
+          return row?.example ?? "";
+        });
+        // Both came before the server knew the key: one is kept, the other is still on a screen.
+        yield* hooks.keepExample({ id, callId: yield* receive() });
+        yield* TestClock.adjust("3 minutes");
+        const onScreen = yield* receive();
+        yield* hooks.setKey({ id, key: KEY });
+        const tried = yield* triedRun({ id });
+        const before = started.length;
+        yield* hooks.setKey({ id, key: "another signing key" });
+        const withheld = { title: "Bug", note: "with [withheld] in it" };
+        assert.notInclude(yield* stored, KEY);
+        const { trigger } = (yield* runs.examples({ id })).results;
+        assert.deepInclude(trigger, { body: withheld });
+        yield* runs.runNow(tried, "test");
+        assert.deepStrictEqual(
+          started.slice(before).map(({ call }) => call.body),
+          [withheld],
+        );
+        yield* hooks.keepExample({ id, callId: onScreen });
+        assert.include(yield* stored, "Bug");
+        assert.notInclude(yield* stored, KEY);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("an example kept with a key replaced since shows no field that carries one", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const signature = { header: "X-Acme-Check", encoding: "hex" as const };
+        const id = yield* live();
+        yield* (yield* AutomationHooks.AutomationHooks).address({ id });
+        const kept = {
+          receivedAt: "2026-12-24T09:00:00.000Z",
+          method: "POST",
+          query: { key: "replaced-1", page: "2" },
+          headers: { "x-acme-check": "replaced-2", "x-event": "opened" },
+          body: {
+            issue: { key: "YB-12", author: "Ada" },
+            hook: [{ signingKey: "replaced-3", api_key: "replaced-4", signature_256: "" }],
+            "verification-token": "replaced-5",
+          },
+        };
+        yield* redraft(id, { signature });
+        yield* runs.publish({ id, baseVersion: 1, revision: 1 }, true);
+        const shows = {
+          ...kept,
+          query: { key: WITHHELD, page: "2" },
+          headers: { "x-event": "opened" },
+          body: {
+            issue: { key: "YB-12", author: "Ada" },
+            hook: [{ signingKey: WITHHELD, api_key: WITHHELD, signature_256: "" }],
+            "verification-token": WITHHELD,
+          },
+        };
+        yield* sql`
+          UPDATE automation_hooks SET example_json = ${JSON.stringify(kept)}
+          WHERE automation_id = ${id}
+        `;
+        assert.deepStrictEqual((yield* runs.examples({ id })).results, { trigger: shows });
+        yield* launch({ id });
+        // The run just made is on the example: without one, it is what an example shows.
+        yield* sql`UPDATE automation_hooks SET example_json = NULL`;
+        assert.deepStrictEqual((yield* runs.examples({ id })).results, { trigger: shows });
+        assert.deepStrictEqual(
+          started.map(({ call }) => call),
+          [shows],
+        );
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   it.effect("runs for real on the call its try was on, never on another", () =>
     Effect.gen(function* () {
       const { server, sql, started } = yield* setup();
