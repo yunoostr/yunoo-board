@@ -75,12 +75,39 @@ describe("askedOf", () => {
   });
 
   it("takes no bullet or number for the owner's words", () => {
-    for (const marker of ["- ", "1. ", "• ", "a) ", "- 12) ", "2026: "]) {
+    for (const marker of [
+      "- ",
+      "1. ",
+      "• ",
+      "a) ",
+      "- 12) ",
+      "2026: ",
+      "- [x] ",
+      "(ii) ",
+      "一、",
+      "> a) ",
+      ": a) ",
+    ]) {
       expect(askedOf([own(marker), issue("Yunoo merges nothing")], "Review").titleFrom).toBe(
         "issue",
       );
     }
+    // A Chinese character says something by itself, unless it is a number.
+    expect(askedOf([own("关) "), issue("VEL-55")], "Review").titleFrom).toBeUndefined();
+    const after = [issue("VEL-55"), own(" a) "), issue("Yunoo merges nothing")];
+    expect(askedOf(after, "Review").titleFrom).toBe("issue");
     expect(askedOf([own("I. Close "), issue("VEL-55")], "Review").titleFrom).toBeUndefined();
+  });
+
+  it("takes a line of the owner's that has no letter, but not a list's number", () => {
+    expect(askedOf([bot("Merge it"), own("\n42?")], "Review")).toEqual({
+      title: "42?",
+      body: [bot("Merge it")],
+    });
+    expect(askedOf([own("1.\n"), bot("Merge it")], "Review")).toMatchObject({
+      title: "Merge it",
+      titleFrom: "bot",
+    });
   });
 
   it("says a title of several origins comes from the least sure", () => {
@@ -93,6 +120,12 @@ describe("askedOf", () => {
     expect(askedOf([own("Close "), issue("a\u202Eb\u2066"), own(" now?")], "Review").title).toBe(
       "Close ab now?",
     );
+  });
+
+  it("keeps one space where a value has many blanks, those that do not look like one included", () => {
+    const blanks = ["\u3164", "\u2800", "\u200b", "\u00a0", "\u2060"].map((each) => each.repeat(9));
+    const parts = [own("Close "), issue(`VEL${blanks.join("")}55`), own("?")];
+    expect(askedOf(parts, "Review")).toEqual({ title: "Close VEL 55…?", body: parts });
   });
 
   it("reads long text in one pass", () => {

@@ -1991,7 +1991,7 @@ it.effect(
               name: "VEL-1",
               title: `Ma clé ${WITHHELD}`,
               url: "https://linear.app/atelier/issue/VEL-1",
-              changes: [{ action: "setState", value: WITHHELD }],
+              changes: [{ step: "move", action: "setState", value: WITHHELD }],
             },
           ],
           botsAfter: [{ id: `hugo-${WITHHELD}` }],

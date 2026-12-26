@@ -100,6 +100,9 @@ const isReady = (value: AutomationValue | undefined, results: Results) =>
 const itemKey = (each: ItemStep, results: Results) =>
   JSON.stringify([each.type, addressOf(each, results)]);
 
+/** An item by the address its service gives: two addresses may name the same one. */
+const seenKey = ({ kind, url }: Seen["target"]) => JSON.stringify([kind, url]);
+
 /** How long an issue or a pull request may take to read before the owner is asked. */
 const READ_WITHIN = "5 seconds";
 
@@ -227,6 +230,7 @@ const changeOf = (
   results: Results,
 ): AutomationInboxChange | null => {
   const action = each.action ?? "";
+  const made = { step: each.id, action };
   const written =
     action === "comment"
       ? each.body
@@ -240,11 +244,11 @@ const changeOf = (
     const isSure = (written ?? []).some(
       (part) => isAutomationTextPart(part) && part.text.trim() !== "",
     );
-    return isSure && action !== "replaceAssignees" ? { action } : { action, unsure: true };
+    return isSure && action !== "replaceAssignees" ? made : { ...made, unsure: true };
   }
   const value = (told.outcome === "held" ? (told.text ?? "") : heldText(each, results)).trim();
   if (value === "" && action !== "replaceLabels") return null;
-  return action === "comment" ? { action } : { action, value };
+  return action === "comment" ? made : { ...made, value };
 };
 
 /** An issue or a pull request as it was read before the owner is asked, or why it was not. */
@@ -356,6 +360,8 @@ interface Known {
   /** The approval steps of the graph: only their results say which commit may merge. */
   readonly approvals: ReadonlySet<string>;
   readonly items: ReadonlyMap<string, Seen>;
+  /** The key of an item, by the key of each address the steps give for it. */
+  readonly keys: ReadonlyMap<string, string>;
   /** The issue tracker of each project a step files an issue in. */
   readonly trackers: ReadonlyMap<string, string>;
   /** What this answer lets merge, with the approvals given before it. */
@@ -392,6 +398,7 @@ const mergeOf = (each: PullRequestStep, known: Known, seen: Seen | undefined) =>
   return {
     target,
     change: {
+      step: each.id,
       action: "merge",
       ...(head === undefined ? {} : { value: head }),
       ...(blocked === undefined ? {} : { blocked }),
@@ -422,7 +429,11 @@ const toldAhead = ({ met, later, end }: Path, known: Known): AutomationInboxAhea
     if (each.type === "bot" || each.type === "workflow" || each.type === "wait") fresh = false;
     if (!writes(each)) continue;
     const hasTarget = isReady(targetValueOf(each), results);
-    const key = hasTarget && each.action !== "create" ? itemKey(each, results) : each.id;
+    const address = hasTarget && each.action !== "create" ? itemKey(each, results) : each.id;
+    const pinned = known.pins.find((pin) => pin.step === each.id);
+    const key =
+      known.keys.get(address) ??
+      (pinned === undefined ? address : seenKey({ kind: each.type, url: pinned.url }));
     const seen = items.get(key);
     if (isMerge(each)) {
       const merge = mergeOf(each, known, seen);
@@ -535,7 +546,7 @@ const olderApproval = ({ targets, bots, workflows, more, stops }: AutomationInbo
 export const aheadOf = Effect.fnUntraced(function* (
   graph: AutomationGraph,
   approval: string,
-  run: Omit<Known, "items" | "trackers">,
+  run: Omit<Known, "items" | "keys" | "trackers">,
 ) {
   const { results } = run;
   const yes = yield* pathFrom(graph, approval, true, results);
@@ -575,7 +586,18 @@ export const aheadOf = Effect.fnUntraced(function* (
     ],
     { concurrency: "unbounded" },
   );
-  const known = { ...run, items: new Map(items), trackers: new Map(trackers.flat()) };
+  const keys = new Map(
+    items.map(([address, seen]) => {
+      const isRead = seen.target.unread === undefined && seen.blocked === undefined;
+      return [address, isRead ? seenKey(seen.target) : address] as const;
+    }),
+  );
+  const known = {
+    ...run,
+    items: new Map(items.map(([address, seen]) => [keys.get(address) ?? address, seen] as const)),
+    keys,
+    trackers: new Map(trackers.flat()),
+  };
   const ifApproved = toldAhead(yes, known);
   return {
     ...olderApproval(ifApproved),

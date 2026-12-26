@@ -337,8 +337,8 @@ it("offers the approval's own two choices, or plain ones when it names none", as
   await expect.element(named.getByRole("button", { name: "Garder les deux" })).toBeVisible();
 });
 
-it("never says an older request merges for sure, before or after its answer", async () => {
-  using _run = runOf({ run: { status: "completed" }, steps: [] });
+it("never says an older request merges for sure, nor that it still may once its run is over", async () => {
+  using _run = runOf(ranTo("running", []));
   const item = approval({
     merges: [
       {
@@ -360,6 +360,13 @@ it("never says an older request merges for sure, before or after its answer", as
   await expect.element(screen.getByText(/The automation went on/)).toBeVisible();
   await expect.element(may).toBeVisible();
   await expect.element(screen.getByRole("list")).not.toBeInTheDocument();
+  store.run = ranTo("completed", []);
+  await screen.rerender(
+    <Detail
+      item={{ ...item, outcome: "approved", doneAt: "2026-12-23T11:00:01.000Z" } as typeof item}
+    />,
+  );
+  await expect.element(may).not.toBeInTheDocument();
 });
 
 const planned = "https://linear.app/a/issue/VEL-55";
@@ -480,6 +487,44 @@ it("does not say nothing changes when what it sets is already so, or it may ask 
   await expect.element(screen.getByText(/Nothing changes/)).not.toBeInTheDocument();
 });
 
+it("says once what is already so, and once a change made twice in a row", async () => {
+  const set = (value: string, extra: object = {}) => ({ action: "setState", value, ...extra });
+  const already = true as const;
+  await using screen = await render(
+    <Detail
+      item={approval({
+        ifApproved: {
+          targets: [
+            {
+              ...onIssue,
+              changes: [
+                set("Triage", { already }),
+                { action: "label", value: "Bug", already },
+                { action: "comment" },
+                set("Triage", { already }),
+              ],
+            },
+          ],
+          bots: [{ id: "kiki" }],
+        },
+        ifRefused: {
+          targets: [{ ...onIssue, changes: [set("Triage"), set("Todo"), set("Triage")] }],
+        },
+      })}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("listitem").nth(0))
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSmoves to Triage and gets these labels: Bug (all of this was already so when you were asked)gets a comment",
+    );
+  await expect
+    .element(screen.getByRole("listitem").nth(1))
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSmoves to Triage, moves to Todo, and moves to Triage",
+    );
+});
+
 it("says what cannot be done, and what it could not check", async () => {
   await using screen = await render(
     <Detail
@@ -540,6 +585,321 @@ it("tells what a refusal changed once its run ended well", async () => {
   await expect
     .element(screen.getByRole("list", { name: "What this changes" }))
     .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoved to Triage");
+});
+
+const settled = (extra: Partial<AutomationInboxItem>) =>
+  approval({ outcome: "approved", doneAt: "2026-12-23T11:00:00.000Z", ...extra });
+const wrote = (name: string, extra: object = {}) => ({
+  name,
+  status: "completed",
+  detail: null,
+  result: null,
+  ...extra,
+});
+const ranTo = (status: string, steps: ReadonlyArray<object>, references: object[] = []) => ({
+  run: { status },
+  steps,
+  references,
+});
+
+it("tells each change by the step that makes it, and leaves out what came to nothing", async () => {
+  using _run = runOf(
+    ranTo("running", [
+      wrote("tell", { result: { commented: true } }),
+      wrote("quiet", { result: { empty: true } }),
+      wrote("give", { result: { assignee: "ada" } }),
+    ]),
+  );
+  const item = settled({
+    ifApproved: {
+      targets: [
+        {
+          ...onIssue,
+          changes: [
+            { step: "tell", action: "comment", unsure: true },
+            { step: "quiet", action: "comment", unsure: true },
+            { step: "give", action: "replaceAssignees", unsure: true },
+            { step: "close", action: "setState", value: "Done" },
+          ],
+        },
+        { ...onIssue, name: "VEL-41", changes: [{ step: "quiet", action: "comment" }] },
+      ],
+      more: true,
+    },
+  });
+  await using screen = await render(<Detail item={item} />);
+  const table = screen.getByRole("list", { name: "What this changes" });
+  await expect
+    .element(table)
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSgot a comment, was assigned to ada, and moves to Done",
+    );
+  const more = screen.getByText("More may change, depending on what comes next.");
+  await expect.element(more).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "See the run" })).toBeVisible();
+
+  store.run = ranTo("completed", [
+    wrote("tell", { result: { commented: true } }),
+    wrote("quiet", { result: { empty: true } }),
+    wrote("give", { result: { empty: true } }),
+    wrote("close", { result: { state: "Done" } }),
+  ]);
+  await screen.rerender(<Detail item={{ ...item }} />);
+  await expect
+    .element(table)
+    .toHaveTextContent("VEL-55Calendrier décalé sur iOSgot a comment and moved to Done");
+  await expect.element(more).not.toBeInTheDocument();
+});
+
+it.each([
+  {
+    name: "the answer of its service was lost",
+    run: ranTo("paused", [wrote("tell", { status: "failed", failure: { unsure: true } })]),
+    said: "gets a commentLinear may have done this step already.",
+  },
+  {
+    name: "the run was stopped during it",
+    run: ranTo("cancelled", [wrote("tell", { status: "failed", detail: "cancelled" })]),
+    said: "gets a commentLinear may have done this step already.",
+  },
+  {
+    name: "its service turned it down",
+    run: ranTo("paused", [
+      wrote("tell", { status: "failed", failure: { code: "waiting", service: "linear" } }),
+    ]),
+    said: "gets a commentLinear received too many requests and asks to wait.",
+  },
+  {
+    name: "the run ended before it",
+    run: ranTo("cancelled", []),
+    said: "gets a commentThe run ended before this was done.",
+  },
+])("never says a comment is made when $name", async ({ run, said }) => {
+  using _run = runOf(run);
+  await using screen = await render(
+    <Detail
+      item={settled({
+        ifApproved: {
+          targets: [{ ...onIssue, changes: [{ step: "tell", action: "comment" }] }],
+        },
+      })}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(`VEL-55Calendrier décalé sur iOS${said}`);
+});
+
+it("tells a change still to come from one that is made, whatever it is", async () => {
+  const changes = [
+    { step: "tell", action: "comment" },
+    { step: "give", action: "replaceAssignees", value: "ada" },
+    { step: "rank", action: "setPriority", value: "high" },
+    { step: "tag", action: "replaceLabels", value: "iOS" },
+  ];
+  const [tell, ...others] = changes.map(({ step }) => wrote(step, { result: { ok: true } }));
+  using _run = runOf(ranTo("running", [tell!]));
+  const item = settled({ ifApproved: { targets: [{ ...onIssue, changes }] } });
+  await using screen = await render(<Detail item={item} />);
+  const table = screen.getByRole("list", { name: "What this changes" });
+  await expect
+    .element(table)
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSgot a comment, will be assigned to ada, priority will be set to High, and labels will be replaced with: iOS",
+    );
+  store.run = ranTo("completed", [tell!, ...others]);
+  await screen.rerender(<Detail item={{ ...item }} />);
+  await expect
+    .element(table)
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSgot a comment, was assigned to ada, priority was set to High, and labels were replaced with: iOS",
+    );
+});
+
+it("names the change that may be made and those that were not, on an item with several", async () => {
+  using _run = runOf(
+    ranTo("cancelled", [
+      wrote("tell", { result: { commented: true } }),
+      wrote("close", { status: "failed", detail: "cancelled" }),
+    ]),
+  );
+  const changes = [
+    { step: "tell", action: "comment" },
+    { step: "close", action: "setState", value: "Done" },
+    { step: "rank", action: "setPriority", value: "high" },
+    { step: "again", action: "comment" },
+  ];
+  await using screen = await render(
+    <Detail item={settled({ ifApproved: { targets: [{ ...onIssue, changes }] } })} />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSgot a comment, moves to Done, priority will be set to High, and gets a commentLinear may have done this already: the move to Done.Not done before the run ended: the priority and a comment.",
+    );
+});
+
+const saidDone = { commented: true, isSaidDone: true };
+const commented = { result: { commented: true } };
+it.each([
+  {
+    name: "alone",
+    changes: [{ step: "tell", action: "comment" }],
+    said: "comment marked as already posted",
+  },
+  {
+    name: "beside comments Yunoo posted",
+    changes: [
+      { step: "before", action: "comment" },
+      { step: "tell", action: "comment" },
+      { step: "after", action: "comment" },
+    ],
+    said: "got 2 comments and comment marked as already posted",
+  },
+  {
+    name: "a state",
+    changes: [{ step: "tell", action: "setState", value: "Done" }],
+    said: "marked as already done: the move to Done",
+  },
+  {
+    name: "a priority",
+    changes: [{ step: "tell", action: "setPriority", value: "high" }],
+    said: "marked as already done: the priority",
+  },
+  {
+    name: "labels",
+    changes: [{ step: "tell", action: "replaceLabels", value: "iOS" }],
+    said: "marked as already done: the labels",
+  },
+  {
+    name: "a person",
+    changes: [{ step: "tell", action: "replaceAssignees", value: "ada" }],
+    said: "marked as already done: the assignment",
+  },
+])("never says Yunoo made what a person said was done: $name", async ({ changes, said }) => {
+  using _run = runOf(
+    ranTo("completed", [
+      wrote("before", commented),
+      wrote("tell", { result: saidDone }),
+      wrote("after", commented),
+    ]),
+  );
+  await using screen = await render(
+    <Detail item={settled({ ifApproved: { targets: [{ ...onIssue, changes }] } })} />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(`VEL-55Calendrier décalé sur iOS${said}`);
+});
+
+it.each([
+  { action: "comment", said: "comment marked as already posted" },
+  { action: "label", said: "marked as already done: the labels" },
+  { action: "merge", said: "marked as already done: the merge" },
+])("names the pull request whose only step a person said was done: $action", async (each) => {
+  using _run = runOf(
+    ranTo(
+      "completed",
+      [wrote("tell", { result: saidDone })],
+      [
+        {
+          kind: "pullRequest",
+          key: JSON.stringify(["github.com", "acme/web", 7]),
+          title: "Corriger le calendrier",
+          url: onPull.url,
+          steps: ["tell"],
+        },
+      ],
+    ),
+  );
+  const changes = [{ step: "tell", action: each.action }];
+  await using screen = await render(
+    <Detail item={settled({ ifApproved: { targets: [{ kind: "pullRequest", changes }] } })} />,
+  );
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent(`acme/web#7Corriger le calendrier${each.said}`);
+});
+
+it("names what a step worked on once the run knows it", async () => {
+  using _run = runOf(
+    ranTo(
+      "completed",
+      [
+        wrote("tell", { result: { commented: true } }),
+        wrote("file", { result: { url: "https://linear.app/a/issue/VEL-60" } }),
+      ],
+      [
+        {
+          kind: "issue",
+          key: JSON.stringify(["linear", "a", "VEL", "VEL-12"]),
+          title: "Le menu clignote",
+          url: "https://linear.app/a/issue/VEL-12",
+          steps: ["tell"],
+        },
+      ],
+    ),
+  );
+  await using screen = await render(
+    <Detail
+      item={settled({
+        ifApproved: {
+          targets: [
+            { kind: "issue", changes: [{ step: "tell", action: "comment" }] },
+            {
+              kind: "issue",
+              service: "linear",
+              changes: [{ step: "file", action: "create", value: "Suite" }],
+            },
+          ],
+        },
+      })}
+    />,
+  );
+  const rows = screen.getByRole("list", { name: "What this changes" }).getByRole("listitem");
+  await expect.element(rows.nth(0)).toHaveTextContent("VEL-12Le menu clignotegot a comment");
+  await expect
+    .element(rows.nth(1).getByRole("link", { name: "New issue: Suite" }))
+    .toHaveAttribute("href", "https://linear.app/a/issue/VEL-60");
+});
+
+it("keeps the changes of a request that got no answer, and says what was chosen", async () => {
+  using _run = runOf(ranTo("completed", [wrote("back", { result: { state: "Triage" } })]));
+  const item = settled({
+    outcome: "expired",
+    onTimeout: "refuse",
+    ifApproved: { targets: [{ ...onIssue, changes: [{ step: "tell", action: "comment" }] }] },
+    ifRefused: {
+      targets: [{ ...onIssue, changes: [{ step: "back", action: "setState", value: "Triage" }] }],
+    },
+  });
+  await using screen = await render(<Detail item={item} />);
+  await expect
+    .element(
+      screen.getByText("No answer came in time. The automation chose “Garder les deux” by itself."),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("list", { name: "What this changes" }))
+    .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoved to Triage");
+});
+
+it("says in the list who wrote a title that is not the owner's", async () => {
+  const row = (item: AutomationInboxItem) => (
+    <AutomationInboxRow
+      entry={{ environmentId, item }}
+      done={false}
+      showEnvironment={false}
+      selected={false}
+      onOpen={() => {}}
+    />
+  );
+  const asked = { title: "Tout est vérifié", body: [] };
+  await using screen = await render(row(approval({ asked: { ...asked, titleFrom: "bot" } })));
+  const said = screen.getByText("A bot wrote this title");
+  await expect.element(said).toBeVisible();
+  await screen.rerender(row(approval({ asked })));
+  await expect.element(said).not.toBeInTheDocument();
 });
 
 it("says how an approval ended, without its choices", async () => {
