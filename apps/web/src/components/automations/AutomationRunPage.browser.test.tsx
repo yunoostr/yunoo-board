@@ -1084,7 +1084,7 @@ it("lists by day what came of each run, and why others did not start", async () 
     .toBeVisible();
   await expect.element(monday.getByText(/a waiting run could not be stopped/i)).toBeVisible();
   await expect
-    .element(monday.getByText("paused by itself: 120 more starts came while it caught up"))
+    .element(monday.getByText("Paused by itself: 120 more starts came while it caught up"))
     .toBeVisible();
   await expect
     .element(monday.getByText(/60 times in an hour\. The most active: Sort \(30\), Remind \(18\)$/))
@@ -1241,4 +1241,124 @@ it.each([
   await expect.element(screen.getByText(/stopped before the end/)).not.toBeInTheDocument();
   const history = await openHistory(screen);
   await expect.element(history.getByRole("link").getByText(each.said)).toBeVisible();
+});
+
+/** A run that could not read the description of what started it. */
+const unreadStart = (
+  failure: WorkflowStepFailure,
+  run: Partial<WorkflowRunDetail["run"]> = {},
+  more: Partial<WorkflowStep> = {},
+) => ran("paused", [step("trigger/body", { status: "failed", failure, ...more })], run);
+
+it.each([
+  [
+    { code: "disconnected", service: "linear", project: "p" },
+    {},
+    /Linear to reconnect/,
+    /Linear turned the step down: its account is no longer connected/,
+    "Reconnect Linear",
+  ],
+  [
+    { code: "unavailable", service: "linear" },
+    { resumesAt: at(23, 17, 23) },
+    /Linear is not answering/,
+    /Linear did not answer\. It tries again by itself/,
+    "Resume at this step",
+  ],
+  [
+    { code: "waiting", service: "linear" },
+    { resumesAt: at(23, 17, 23) },
+    /Linear asks to wait/,
+    /Linear received too many requests and asks to wait\. It tries again by itself/,
+    "Resume at this step",
+  ],
+  [
+    { code: "missingItem", service: "linear" },
+    {},
+    /The issue or the pull request no longer exists/,
+    /was not found: it was deleted, or the account can no longer see it/,
+    "Resume at this step",
+  ],
+] as const)(
+  "says why a run stopped on what started it, and what to do: %o",
+  async (failure, run, short, long, action) => {
+    await using _window = await seed();
+    server.detail = unreadStart(failure, run);
+    await using screen = await render(<RoutedRun />);
+    const started = card(screen, /A new issue/);
+    await expect.element(started).toHaveAccessibleName(short);
+    await expect.element(started).toHaveAccessibleName(/stopped here/);
+    await expect.element(started).not.toHaveAccessibleName(/Done/);
+    await expect
+      .element(panel().getByText(/^The description of VEL-50 could not be read\./))
+      .toBeVisible();
+    await expect.element(panel().getByText(long)).toBeVisible();
+    await expect
+      .element(
+        panel().getByRole(action === "Reconnect Linear" ? "link" : "button", { name: action }),
+      )
+      .toBeVisible();
+    await expect.element(panel().getByRole("button", { name: "Stop here" })).toBeVisible();
+    await expect.element(panel().getByRole("link", { name: "Open VEL-50" })).toBeVisible();
+    await expect.element(screen.getByText(/in Workflows/)).not.toBeInTheDocument();
+  },
+);
+
+it("resumes a run on what started it once its account works again", async () => {
+  await using _window = await seed();
+  server.detail = unreadStart({ code: "disconnected", service: "linear", project: "p" });
+  await using screen = await render(<RoutedRun />);
+  await expect.element(panel().getByRole("link", { name: "Reconnect Linear" })).toBeVisible();
+  setConnected(true);
+  await expect.element(card(screen, /A new issue.*Ready to resume/)).toBeVisible();
+  server.onAsk = () =>
+    nowRan(ran("running", [step("trigger/body", { status: "running", endedAt: null })]));
+  await userEvent.click(panel().getByRole("button", { name: "Resume at this step" }));
+  await expect.element(screen.getByText("Resumed at “A new issue”.")).toBeVisible();
+  await expect.element(card(screen, /A new issue.*Running…/)).toBeVisible();
+  nowRan(ran("running", [step("trigger/body"), step("ok/open", { status: "running" })]));
+  await expect.element(card(screen, /A new issue.*VEL-50: Export CSV vide.*Done/)).toBeVisible();
+  expect(server.asked.map(({ what }) => what)).toEqual(["resume"]);
+});
+
+it("keeps the service's words for a description it could not read, unexplained", async () => {
+  await using _window = await seed();
+  server.detail = unreadStart(
+    { code: "failed", service: "linear" },
+    {},
+    { detail: "Linear says no [withheld]" },
+  );
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByText("The description of VEL-50 could not be read."))
+    .toBeVisible();
+  await userEvent.click(panel().getByRole("button", { name: "Technical details" }));
+  await expect.element(panel().getByText("Linear says no [hidden]")).toBeVisible();
+});
+
+it("says in the history that the description of what started a run could not be read", async () => {
+  await using _window = await seed();
+  server.detail = ran("completed", approved);
+  const stopped = (runId: string, failure: WorkflowStepFailure) =>
+    line(runId, at(23, 17), {
+      status: "paused",
+      endedAt: null,
+      item,
+      failed: { step: "trigger", tries: 1, failure },
+    });
+  server.pages = {
+    "": {
+      entries: [
+        stopped("one", { code: "disconnected", service: "linear" }),
+        stopped("two", { code: "failed" }),
+      ],
+      next: null,
+    },
+  };
+  await using screen = await render(<RoutedRun />);
+  const history = await openHistory(screen);
+  await expect.element(history.getByText("VEL-50: Linear to reconnect")).toBeVisible();
+  await expect
+    .element(history.getByText("VEL-50: its description could not be read"))
+    .toBeVisible();
 });

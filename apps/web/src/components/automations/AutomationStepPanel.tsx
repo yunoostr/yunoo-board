@@ -72,7 +72,7 @@ import {
   useInfoNames,
 } from "./automationInfos";
 import { usePriorityName, useStepText } from "./automationStepText";
-import { useTryText } from "./automationTryText";
+import { useTrySaid, useTryText } from "./automationTryText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
 const FROM_TRIGGER: AutomationValue = [{ ref: { step: "trigger", path: ["url"] } }];
@@ -1187,6 +1187,7 @@ export function AutomationStepPanel(props: {
     return found === undefined ? null : { of: found, text: text.step(found) };
   };
   const tryText = useTryText((id) => lookOfStep(id)?.text.name ?? "");
+  const trySaid = useTrySaid();
   // What each earlier step gives, with what it was on the last run: never logged, only shown.
   const groups = before.flatMap((id): ReadonlyArray<InfoGroup> => {
     const found = lookOfStep(id);
@@ -1370,6 +1371,9 @@ export function AutomationStepPanel(props: {
               ) : (
                 <>
                   <span className="font-medium">{tryText(step, tried, props.trial.on) ?? ""}</span>
+                  {trySaid(tried) === null ? null : (
+                    <span className="text-muted-foreground wrap-anywhere">{trySaid(tried)}</span>
+                  )}
                   {tried.lastAnswers === true ? (
                     <span className="text-muted-foreground">
                       {gt`The steps after it go by the answers of the last run.`}

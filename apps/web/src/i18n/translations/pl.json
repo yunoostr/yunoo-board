@@ -10431,6 +10431,7 @@
   "2323511ba43cafcb": "Uruchomiło automatyzację.",
   "e5b504242275bd00": "Nic nie uruchomiło: automatyzacja nie jest włączona.",
   "ba0f2bd88f74992e": "Automatyzacja jest wstrzymana: to wywołanie czeka z pozostałymi.",
+  "60a93c53e1cc200a": "To wywołanie czeka za pozostałymi i uruchomi automatyzację, gdy przyjdzie jego kolej.",
   "72bbbb2641fe926d": "Nic nie uruchomiło: poprzednie uruchomienie jeszcze trwało.",
   "a13f7aa726ce1088": "To samo wywołanie co wcześniej: nic więcej nie uruchomiło.",
   "47d7f193b950c669": "Nic nie uruchomiło: zbyt wiele już czeka.",
@@ -10466,6 +10467,7 @@
   "bc135855c1b081f2": "Przestań czekać",
   "6f35ce6463235127": "Wypróbuj",
   "865db050db82d63b": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja jest włączona, więc wywołanie też ją uruchomi.",
+  "1f576e7db9754a13": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja ma jeszcze oczekujące starty, więc wywołanie poczeka za nimi.",
   "a68a54406d7d4ee6": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja jest wstrzymana, więc wywołanie poczeka z pozostałymi.",
   "1d9ef16d355b9ebc": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj i niczego nie uruchomi.",
   "69499123eb9a57a7": "Czekaj na wywołanie",
@@ -10632,6 +10634,11 @@
   "bf4630b0adb59ac6": ["Próba na ", ["item"]],
   "3310304df7775e18": "Zobacz, jak zainstalować",
   "54696ff0d5fe1b8e": "Połącz",
+  "34a70cd17e0d86d6": [
+    "Próba zatrzymała się na „",
+    ["name"],
+    "”: nie wiadomo, co jest dalej. Zaktualizuj Yunoo, aby wypróbować całość."
+  ],
   "f929baf2a975aba2": [
     "Próba zatrzymała się na „",
     ["name"],
@@ -10669,6 +10676,7 @@
   "3e857ea92e98e44e": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki, a potem ją opublikuj, aby znów działała.",
   "10d111f3bca5e174": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, zanim ją włączysz.",
   "a1ed4b487744fd78": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki i opublikuj ją, zanim ją włączysz.",
+  "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
   "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
   "c6bf9a1c54204423": "Jej konto nie jest połączone: nie widzi tego, co obserwuje.",
   "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
@@ -10680,6 +10688,7 @@
   ],
   "9bc89d1a217c6cc5": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie.",
   "f6570b3057a490f7": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada.",
+  "7ae05af8e6978cb6": "Automatyzacja jest wstrzymana.",
   "b9f033b9ebe47354": [
     "Zbyt wiele uruchomień w ciągu godziny: automatyzacja została wstrzymana. Oczekujące uruchomienia: ",
     ["count"],
@@ -11110,6 +11119,39 @@
   "7de9b7fddf1d188a": "Żadna automatyzacja nie pasuje.",
   "969e6adce536dcf0": "Twoje automatyzacje",
   "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
+  "b72618e405ee806e": ["około ", ["time"]],
+  "fd563acb52d107e0": ["jutro około ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czekają ", ["count"], " uruchomienia."],
+        "many": ["Czeka ", ["count"], " uruchomień."],
+        "one": ["Czeka ", ["count"], " uruchomienie."],
+        "other": ["Czeka ", ["count"], " uruchomienia."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Czekają ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]],
+        "many": ["Czeka ", ["count"], " uruchomień, przewidywany koniec: ", ["when"]],
+        "one": ["Czeka ", ["count"], " uruchomienie, przewidywany koniec: ", ["when"]],
+        "other": ["Czeka ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["Ruszają stopniowo, najwyżej ", ["count"], " na godzinę."],
+  "18d96754a7ddf1f6": [
+    "Liczba startów Twoich automatyzacji z botem w ciągu ostatniej godziny: ",
+    ["count"],
+    ". To najwięcej, ile wolno: ta czeka na wolne miejsce."
+  ],
+  "c08e8bd8e6c0e58a": ["Przewidywany koniec: ", ["when"], "."],
   "b8280dcc9dac7ca8": "Tytuł",
   "a3d330ab723946ff": "Identyfikator",
   "83e7fe6401f0176f": "Link",
@@ -11142,7 +11184,6 @@
   "af5d13ca738809c4": [["service"], " nie przyjął kroku"],
   "202b350fb6d6f55c": ["do sprawdzenia w ", ["service"], " przed wznowieniem"],
   "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
-  "b162f6aadb93cc58": "krok nie mógł się zakończyć",
   "b3e4e57da36818d9": [["service"], " odrzucił krok: konto nie jest już połączone."],
   "089b55530c9397e7": [
     "Narzędzie, którego Yunoo potrzebuje dla ",
@@ -11172,7 +11213,11 @@
   "c6e6f211b77e274d": "Po zatwierdzeniu pojawiły się nowe commity: niczego nie scalono.",
   "917faaa780c0f56d": "Krok został ponowiony i nic więcej nie zapisano.",
   "3dec8ff0a7b1181a": "Ten krok pochodzi z nowszej wersji Yunoo.",
+  "b162f6aadb93cc58": "krok nie mógł się zakończyć",
+  "209a7a145ff494ea": "nie udało się odczytać opisu",
   "c1ca49535570474c": "Krok nie mógł się zakończyć.",
+  "fa161198d5d91652": "Nie udało się odczytać opisu tego, co rozpoczęło uruchomienie.",
+  "cec540657daaef97": ["Nie udało się odczytać opisu ", ["item"], "."],
   "a9e6a8e1617d8ff6": [
     [
       "count",
@@ -11287,6 +11332,34 @@
   "26bdf82b119a691c": ["zignorowano, osobą przypisaną nie jest już ", ["person"]],
   "4189ee4e1669e5b6": "nie udało się zatrzymać oczekującego uruchomienia, może się jeszcze rozpocząć",
   "d1662f802f09036b": ["wstrzymała się sama – liczba startów w ciągu godziny: ", ["count"]],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszły ",
+          ["count"],
+          " uruchomienia"
+        ],
+        "many": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomień"
+        ],
+        "one": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomienie"
+        ],
+        "other": [
+          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
+          ["count"],
+          " uruchomienia"
+        ]
+      }
+    ]
+  ],
   "f979daeed7c999f2": [
     "wstrzymała się sama – liczba startów Twoich automatyzacji z botem w ciągu godziny: ",
     ["count"]
@@ -14942,6 +15015,11 @@
     "”."
   ],
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "00ec8baf60515e88": [
+    "Jest włączona, ale ostatnie uruchomienie zatrzymało się: nie udało się odczytać opisu ",
+    ["item"],
+    "."
+  ],
   "d51b02cd94876e40": "Ten tytuł napisał bot",
   "502fd68ed19de45f": "Napisane przez bota",
   "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",
@@ -25790,70 +25868,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "60a93c53e1cc200a": "To wywołanie czeka za pozostałymi i uruchomi automatyzację, gdy przyjdzie jego kolej.",
-  "1f576e7db9754a13": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja ma jeszcze oczekujące starty, więc wywołanie poczeka za nimi.",
-  "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
-  "7ae05af8e6978cb6": "Automatyzacja jest wstrzymana.",
-  "b72618e405ee806e": ["około ", ["time"]],
-  "fd563acb52d107e0": ["jutro około ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Czekają ", ["count"], " uruchomienia."],
-        "many": ["Czeka ", ["count"], " uruchomień."],
-        "one": ["Czeka ", ["count"], " uruchomienie."],
-        "other": ["Czeka ", ["count"], " uruchomienia."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Czekają ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]],
-        "many": ["Czeka ", ["count"], " uruchomień, przewidywany koniec: ", ["when"]],
-        "one": ["Czeka ", ["count"], " uruchomienie, przewidywany koniec: ", ["when"]],
-        "other": ["Czeka ", ["count"], " uruchomienia, przewidywany koniec: ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["Ruszają stopniowo, najwyżej ", ["count"], " na godzinę."],
-  "18d96754a7ddf1f6": [
-    "Liczba startów Twoich automatyzacji z botem w ciągu ostatniej godziny: ",
-    ["count"],
-    ". To najwięcej, ile wolno: ta czeka na wolne miejsce."
-  ],
-  "c08e8bd8e6c0e58a": ["Przewidywany koniec: ", ["when"], "."],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [
-          "wstrzymała się sama – podczas nadrabiania zaległości doszły ",
-          ["count"],
-          " uruchomienia"
-        ],
-        "many": [
-          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
-          ["count"],
-          " uruchomień"
-        ],
-        "one": [
-          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
-          ["count"],
-          " uruchomienie"
-        ],
-        "other": [
-          "wstrzymała się sama – podczas nadrabiania zaległości doszło ",
-          ["count"],
-          " uruchomienia"
-        ]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

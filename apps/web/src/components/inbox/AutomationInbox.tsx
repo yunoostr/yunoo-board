@@ -26,6 +26,7 @@ import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
+import { useFailureText as useStepFailureText } from "../automations/automationRunText";
 import { useWithheldText } from "../automations/withheldText";
 import { AnswersAhead, givenAnswer, useNamedBot } from "./AnswersAhead";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
@@ -105,6 +106,9 @@ function useItemTitle(item: AutomationInboxItem) {
     case "failure":
       return failure(item).title;
     case "runFailed":
+      if (item.onTrigger === true && item.about !== undefined) {
+        return gt`It is on, but its last run stopped: the description of ${{ item: item.about.name }} could not be read.`;
+      }
       return item.stepTitle === ""
         ? gt`It is on, but its last run stopped: a step failed.`
         : gt`It is on, but its last run stopped: the step “${{ step: item.stepTitle }}” failed.`;
@@ -379,6 +383,7 @@ export function AutomationInboxDetail(props: {
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
   const run = useRequestRun(props.entry, item.kind === "approval" && givenAnswer(item) !== null);
+  const stepFailure = useStepFailureText();
   const title = useItemTitle(item);
   const originText = useOriginText();
   const asked = item.kind === "approval" ? askedIn(item) : null;
@@ -441,6 +446,9 @@ export function AutomationInboxDetail(props: {
             </a>
           )}
           {item.kind === "failure" ? <FailureBody item={item} /> : null}
+          {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (
+            <p className="text-sm wrap-anywhere">{stepFailure.long(item.failure)}</p>
+          ) : null}
           {item.kind === "approval" && item.outcome === null && item.deadline !== null ? (
             <p className="text-sm text-muted-foreground">
               {gt`Without an answer by ${{ deadline: formatDateTimeTimestamp(item.deadline, timestampFormat) }}, the automation decides by itself.`}

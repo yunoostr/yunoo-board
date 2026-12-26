@@ -1539,6 +1539,52 @@ it.each(["yes", "no"] as const)(
   },
 );
 
+it("keeps a service's words under a stop nothing else explains", async () => {
+  freshServer();
+  const { steps, ...rest } = eitherWay();
+  server.trial = {
+    ...rest,
+    steps: [
+      ...steps.slice(0, 2),
+      {
+        step: "yes",
+        outcome: "failed",
+        text: "Linear says no [withheld]",
+        failure: { code: "failed", service: "linear" },
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await expect.element(screen.getByText("Linear says no [hidden]").first()).toBeVisible();
+  await expect.element(screen.getByText("The step could not finish.").first()).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Make a new try" })).toBeVisible();
+});
+
+it("asks for no new try of a step this version cannot do", async () => {
+  freshServer();
+  const { steps, ...rest } = eitherWay();
+  server.trial = {
+    ...rest,
+    steps: [
+      ...steps.slice(0, 2),
+      {
+        step: "yes",
+        outcome: "failed",
+        text: "This step needs a newer version of Yunoo.",
+        failure: { code: "unsupported" },
+      },
+    ],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Run it" }));
+  await expect.element(screen.getByText(/Update Yunoo to try it whole\.$/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Make a new try" }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByText(/make a new try/i)).not.toBeInTheDocument();
+});
+
 it("confirms the whole text a step writes, and a text of that moment as such", async () => {
   freshServer();
   const long = `${"Hello ".repeat(60)}and the end that counts`;

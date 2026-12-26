@@ -1,9 +1,10 @@
-import type {
-  AutomationEvent,
-  AutomationHistoryRun,
-  AutomationRunDid,
-  EnvironmentId,
-  WorkflowStepFailure,
+import {
+  AUTOMATION_TRIGGER_ID,
+  type AutomationEvent,
+  type AutomationHistoryRun,
+  type AutomationRunDid,
+  type EnvironmentId,
+  type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
 import { workflowPauseNote } from "@yunoo/client-runtime/workflows";
@@ -71,87 +72,101 @@ export function useFailureText() {
   const m = useMessages();
   const serviceOf = (failure: WorkflowStepFailure | undefined) =>
     servicePresentation(failure?.service ?? "").providerName || gt`the service`;
+  const shortly = (failure: WorkflowStepFailure | undefined): string | null => {
+    const service = serviceOf(failure);
+    const name = withheld(failure?.name ?? "…");
+    switch (failure?.code) {
+      case "disconnected":
+        return gt`${{ service }} to reconnect`;
+      case "missingTool":
+        return gt`the tool for ${{ service }} is not installed`;
+      case "unavailable":
+        return gt`${{ service }} is not answering`;
+      case "waiting":
+        return gt`${{ service }} asks to wait`;
+      case "notConnected":
+        return gt`no app connected to the project`;
+      case "missingProject":
+        return gt`the project no longer exists`;
+      case "missingItem":
+        return gt`the issue or the pull request no longer exists`;
+      case "missingState":
+        return gt`the state “${{ state: name }}” no longer exists`;
+      case "missingWorkflow":
+        return gt`the workflow “${{ workflow: name }}” was not found`;
+      case "readOnly":
+        return gt`${{ service }} lets this account read only`;
+      case "notANumber":
+        return gt`“${{ text: name }}” is not a number`;
+      case "notApproved":
+        return gt`merge not approved`;
+      case "newCommits":
+        return gt`new commits since the approval`;
+      case "refused":
+        return gt`${{ service }} refused the step`;
+      case "unverified":
+        return gt`to check in ${{ service }} before resuming`;
+      case "unsupported":
+        return gt`needs a newer version of Yunoo`;
+      default:
+        return null;
+    }
+  };
+  const sentence = (failure: WorkflowStepFailure | undefined): string | null => {
+    const service = serviceOf(failure);
+    const name = withheld(failure?.name ?? "…");
+    switch (failure?.code) {
+      case "disconnected":
+        return gt`${{ service }} turned the step down: its account is no longer connected.`;
+      case "missingTool":
+        return gt`The tool Yunoo reads ${{ service }} with is not installed on this computer.`;
+      case "unavailable":
+        return gt`${{ service }} did not answer.`;
+      case "waiting":
+        return gt`${{ service }} received too many requests and asks to wait.`;
+      case "notConnected":
+        return gt`The project of this step has no app connected for its issues or its pull requests.`;
+      case "missingProject":
+        return gt`The project of this step is no longer in Yunoo.`;
+      case "missingItem":
+        return gt`The issue or the pull request was not found: it was deleted, or the account can no longer see it.`;
+      case "missingState":
+        return gt`The step moves the issue to “${{ state: name }}”, and ${{ service }} no longer has this state.`;
+      case "missingWorkflow":
+        return gt`The step starts the workflow “${{ workflow: name }}”, and it is not on this computer.`;
+      case "readOnly":
+        return gt`The ${{ service }} account can read there, not write.`;
+      case "notANumber":
+        return gt`The step compares numbers, and “${{ text: name }}” is not one.`;
+      case "notApproved":
+        return gt`No approval before this step showed which commit to merge: nothing was merged.`;
+      case "newCommits":
+        return gt`New commits came after the approval: nothing was merged.`;
+      case "refused":
+        return workflowPauseNote(failure, m)?.text ?? "";
+      case "unverified":
+        return gt`The step was tried again, and nothing more was written.`;
+      case "unsupported":
+        return gt`This step comes from a newer version of Yunoo.`;
+      default:
+        return null;
+    }
+  };
   return {
-    short: (failure: WorkflowStepFailure | undefined): string => {
-      const service = serviceOf(failure);
-      const name = withheld(failure?.name ?? "…");
-      switch (failure?.code) {
-        case "disconnected":
-          return gt`${{ service }} to reconnect`;
-        case "missingTool":
-          return gt`the tool for ${{ service }} is not installed`;
-        case "unavailable":
-          return gt`${{ service }} is not answering`;
-        case "waiting":
-          return gt`${{ service }} asks to wait`;
-        case "notConnected":
-          return gt`no app connected to the project`;
-        case "missingProject":
-          return gt`the project no longer exists`;
-        case "missingItem":
-          return gt`the issue or the pull request no longer exists`;
-        case "missingState":
-          return gt`the state “${{ state: name }}” no longer exists`;
-        case "missingWorkflow":
-          return gt`the workflow “${{ workflow: name }}” was not found`;
-        case "readOnly":
-          return gt`${{ service }} lets this account read only`;
-        case "notANumber":
-          return gt`“${{ text: name }}” is not a number`;
-        case "notApproved":
-          return gt`merge not approved`;
-        case "newCommits":
-          return gt`new commits since the approval`;
-        case "refused":
-          return gt`${{ service }} refused the step`;
-        case "unverified":
-          return gt`to check in ${{ service }} before resuming`;
-        case "unsupported":
-          return gt`needs a newer version of Yunoo`;
-        default:
-          return gt`a step could not finish`;
-      }
-    },
-    long: (failure: WorkflowStepFailure | undefined): string => {
-      const service = serviceOf(failure);
-      const name = withheld(failure?.name ?? "…");
-      switch (failure?.code) {
-        case "disconnected":
-          return gt`${{ service }} turned the step down: its account is no longer connected.`;
-        case "missingTool":
-          return gt`The tool Yunoo reads ${{ service }} with is not installed on this computer.`;
-        case "unavailable":
-          return gt`${{ service }} did not answer.`;
-        case "waiting":
-          return gt`${{ service }} received too many requests and asks to wait.`;
-        case "notConnected":
-          return gt`The project of this step has no app connected for its issues or its pull requests.`;
-        case "missingProject":
-          return gt`The project of this step is no longer in Yunoo.`;
-        case "missingItem":
-          return gt`The issue or the pull request was not found: it was deleted, or the account can no longer see it.`;
-        case "missingState":
-          return gt`The step moves the issue to “${{ state: name }}”, and ${{ service }} no longer has this state.`;
-        case "missingWorkflow":
-          return gt`The step starts the workflow “${{ workflow: name }}”, and it is not on this computer.`;
-        case "readOnly":
-          return gt`The ${{ service }} account can read there, not write.`;
-        case "notANumber":
-          return gt`The step compares numbers, and “${{ text: name }}” is not one.`;
-        case "notApproved":
-          return gt`No approval before this step showed which commit to merge: nothing was merged.`;
-        case "newCommits":
-          return gt`New commits came after the approval: nothing was merged.`;
-        case "refused":
-          return workflowPauseNote(failure, m)?.text ?? "";
-        case "unverified":
-          return gt`The step was tried again, and nothing more was written.`;
-        case "unsupported":
-          return gt`This step comes from a newer version of Yunoo.`;
-        default:
-          return gt`The step could not finish.`;
-      }
-    },
+    short: (failure: WorkflowStepFailure | undefined) =>
+      shortly(failure) ?? gt`a step could not finish`,
+    /** Of what started the run, when its description could not be read. */
+    shortOfTrigger: (failure: WorkflowStepFailure | undefined) =>
+      shortly(failure) ?? gt`its description could not be read`,
+    long: (failure: WorkflowStepFailure | undefined) =>
+      sentence(failure) ?? gt`The step could not finish.`,
+    /** What started the run, by its name when it has one, could not be read whole. */
+    unreadTrigger: (name: string | null) =>
+      name === null
+        ? gt`The description of what started the run could not be read.`
+        : gt`The description of ${{ item: name }} could not be read.`,
+    /** Whether `long` says why; if not, only the service's own words do. */
+    isExplained: (failure: WorkflowStepFailure | undefined) => sentence(failure) !== null,
   };
 }
 
@@ -289,7 +304,9 @@ export function useRunLine(environmentId: EnvironmentId) {
           const why =
             run.failed === undefined
               ? gt`stopped before the end`
-              : failure.short(run.failed.failure);
+              : run.failed.step === AUTOMATION_TRIGGER_ID
+                ? failure.shortOfTrigger(run.failed.failure)
+                : failure.short(run.failed.failure);
           return {
             tone: "failed",
             text:

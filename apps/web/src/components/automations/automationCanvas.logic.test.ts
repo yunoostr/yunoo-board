@@ -1,4 +1,10 @@
-import type { AutomationGraph, AutomationStep, AutomationTryResult } from "@yunoo/contracts";
+import {
+  type AutomationGraph,
+  type AutomationStep,
+  type AutomationTryResult,
+  type AutomationTryStep,
+  isAutomationReferencePart,
+} from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
 import {
@@ -6,6 +12,7 @@ import {
   forRealPaths,
   freshStepId,
   insertStep,
+  refusalsTold,
   removeStep,
   sameGraph,
 } from "./automationCanvas.logic";
@@ -276,4 +283,191 @@ it("tells each refusal apart, from what led to its approval", () => {
     ["first", [["no", "read"]]],
     ["second", [["never", undefined]]],
   ]);
+});
+
+const made = (id: string, extra: object) => ({ id, title: "", ...extra }) as AutomationStep;
+const makes = {
+  ask: (id: string) => made(id, { type: "approval", question: [] }),
+  bot: (id: string) => made(id, { type: "bot", bot: "hugo" }),
+  look: (id: string) => made(id, { type: "issue", action: "read" }),
+  say: (id: string) => made(id, { type: "issue", action: "comment", body: [] }),
+  /** Goes by what a bot answers. */
+  rule: (id: string, bot: string) =>
+    made(id, {
+      type: "condition",
+      rules: [{ left: [{ ref: { step: bot, path: ["answers", "ok"] } }] }],
+    }),
+};
+const linksOf = (...written: ReadonlyArray<string>): AutomationGraph["links"] =>
+  written.map((each) => {
+    const [from = "", to = ""] = each.split(">");
+    const [id = "", branch] = from.split(".");
+    return { from: id, to, ...(branch === "yes" || branch === "no" ? { branch } : {}) };
+  });
+const graphOf = (
+  steps: ReadonlyArray<AutomationStep>,
+  links: AutomationGraph["links"],
+): AutomationGraph => ({ trigger: { type: "issueOpened", project: "p" }, steps, links });
+/** The bot whose answer a condition goes by. */
+const botOf = (step: AutomationStep) => {
+  const part = step.type === "condition" ? step.rules[0]?.left[0] : undefined;
+  return isAutomationReferencePart(part) ? part.ref.step : "";
+};
+const nextOf = ({ links }: AutomationGraph, from: string, branch?: "yes" | "no") =>
+  links.find((link) => link.from === from && link.branch === branch)?.to;
+
+/** A try of `graph` as its server gives it: a refusal that leads to the same is shown once. */
+const tryOf = (graph: AutomationGraph): AutomationTryResult => {
+  const refusals: Array<NonNullable<AutomationTryResult["refusals"]>[number]> = [];
+  const shown = new Set<string>();
+  const walk = (from: string | undefined, bots: ReadonlySet<string>, after: Array<string>) => {
+    const steps: Array<AutomationTryStep> = [];
+    const met = new Set(bots);
+    for (let at = from; at !== undefined;) {
+      const step = graph.steps.find((each) => each.id === at)!;
+      if (step.type === "condition") {
+        const bot = botOf(step);
+        if (met.has(bot)) return [...steps, { step: at, outcome: "skipped" as const, needs: bot }];
+        steps.push({ step: at, outcome: "decided", branch: "no" });
+        at = nextOf(graph, at, "no");
+        continue;
+      }
+      if (step.type === "bot") met.add(at);
+      const isRead = "action" in step && step.action === "read";
+      steps.push({ step: at, outcome: step.type === "bot" ? "skipped" : isRead ? "read" : "held" });
+      const refused = step.type === "approval" ? nextOf(graph, at, "no") : undefined;
+      if (refused !== undefined && !shown.has(at)) {
+        shown.add(at);
+        const place = refusals.push({ step: at, after, steps: [] }) - 1;
+        refusals[place] = { step: at, after, steps: walk(refused, met, [...after, at]) };
+      }
+      at = nextOf(graph, at, step.type === "approval" ? "yes" : undefined);
+    }
+    return steps;
+  };
+  const steps = walk(nextOf(graph, "trigger"), new Set(), []);
+  return { on: null, steps, refusals };
+};
+
+/** What is told of a run for real, as its window puts it. */
+const toldOf = (graph: AutomationGraph) => {
+  const [approved, ...refusals] = forRealPaths(graph, tryOf(graph)).map((path) => ({
+    ...path,
+    lines: [...path.sure.map(({ step }) => step.id), ...path.maybe.map(({ id }) => `maybe ${id}`)],
+  }));
+  return [approved!, ...refusalsTold(refusals)];
+};
+const windowOf = (graph: AutomationGraph) =>
+  toldOf(graph).map(({ refused, after, lines }) => [refused, after, lines]);
+
+it("tells what a refusal writes on a way the try did not show it on", () => {
+  const graph = graphOf(
+    [makes.ask("A"), makes.bot("bot"), makes.look("look"), makes.ask("B"), makes.say("say")],
+    linksOf("trigger>A", "A.yes>B", "A.no>bot", "bot>look", "look>B", "B.no>say"),
+  );
+  expect(windowOf(graph)).toEqual([
+    [null, [], ["A", "B"]],
+    ["A", [], ["bot", "maybe B", "maybe say"]],
+    ["B", [], ["say"]],
+  ]);
+});
+
+it("does not say a refusal writes nothing when a bot met on one way decides", () => {
+  const graph = graphOf(
+    [makes.ask("A"), makes.bot("bot"), makes.ask("B"), makes.rule("rule", "bot"), makes.say("say")],
+    linksOf("trigger>A", "A.yes>bot", "bot>B", "A.no>B", "B.no>rule", "rule.yes>say"),
+  );
+  expect(windowOf(graph)).toEqual([
+    [null, [], ["A", "bot", "B"]],
+    ["A", [], ["B"]],
+    ["B", ["A"], ["rule"]],
+    ["B", [], ["maybe say"]],
+  ]);
+});
+
+/** The same draws each time. */
+const drawsFrom = (seed: number) => {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return state / 2 ** 32;
+  };
+};
+
+it("leaves no write of a run untold, and none told for sure that it does not do", () => {
+  const draw = drawsFrom(7);
+  const drawn = (most: number) => Math.floor(draw() * most);
+  for (let count = 0; count < 400; count++) {
+    const steps: Array<AutomationStep> = [makes.ask("s0")];
+    const size = 4 + drawn(5);
+    while (steps.length < size) {
+      const id = `s${steps.length}`;
+      const bots = steps.filter((step) => step.type === "bot");
+      const bot = bots[drawn(bots.length)];
+      const kinds = [makes.ask, makes.ask, makes.say, makes.look, makes.bot] as const;
+      steps.push(bot !== undefined && draw() < 0.2 ? makes.rule(id, bot.id) : kinds[drawn(5)]!(id));
+    }
+    const links = steps.flatMap((step, at) =>
+      (step.type === "approval" || step.type === "condition" ? [".yes", ".no"] : [""]).flatMap(
+        (branch) =>
+          at + 1 < size && draw() < 0.92
+            ? linksOf(`${step.id}${branch}>s${at + 1 + drawn(Math.min(3, size - at - 1))}`)
+            : [],
+      ),
+    );
+    const graph = graphOf(steps, [...linksOf("trigger>s0"), ...links]);
+    const told = toldOf(graph);
+    for (let run = 0; run < 12; run++) {
+      const refused: Array<string> = [];
+      let did: Array<string> = [];
+      const answers = new Map<string, boolean>();
+      const check = (isLast: boolean) => {
+        const pathAfter = (refusals: ReadonlyArray<string>) => {
+          const own = told.filter((each) => each.refused === (refusals.at(-1) ?? null));
+          const before = refusals.slice(0, -1).join(" ");
+          return (
+            own.find(({ after }) => after.join(" ") === before) ??
+            own.find(({ after }) => after.length === 0)
+          );
+        };
+        const path = pathAfter(refused);
+        // A refusal the try could not come to has no lines of its own: an earlier "maybe" tells it.
+        const lines =
+          path?.lines ??
+          refused
+            .flatMap((_, at) => pathAfter(refused.slice(0, at))?.lines ?? [])
+            .filter((line) => line.startsWith("maybe "));
+        const where = JSON.stringify({ links, steps: steps.map(({ type }) => type), refused, did });
+        for (const id of did) {
+          expect(
+            lines.includes(id) || lines.includes(`maybe ${id}`),
+            `${id} untold: ${where}`,
+          ).toBe(true);
+        }
+        if (!isLast) return;
+        for (const { step } of path?.sure ?? []) {
+          if (step.type === "condition" || ("action" in step && step.action === "read")) continue;
+          expect(did, `${step.id} not done: ${where}`).toContain(step.id);
+        }
+      };
+      for (let at: string | undefined = "s0"; at !== undefined;) {
+        const step = steps.find((each) => each.id === at)!;
+        let branch: "yes" | "no" | undefined;
+        if (step.type === "condition") {
+          branch = answers.get(botOf(step)) ? "yes" : "no";
+        } else if (!("action" in step && step.action === "read")) did.push(at);
+        if (step.type === "bot") answers.set(at, draw() < 0.5);
+        if (step.type === "approval") {
+          branch = draw() < 0.5 ? "yes" : "no";
+          if (branch === "no") {
+            check(false);
+            refused.push(at);
+            did = [];
+          }
+        }
+        at = nextOf(graph, at, branch);
+      }
+      check(true);
+    }
+  }
 });

@@ -9388,6 +9388,7 @@
   "2323511ba43cafcb": "It started the automation.",
   "e5b504242275bd00": "It started nothing: the automation is not on.",
   "ba0f2bd88f74992e": "The automation is paused: this call waits with the others.",
+  "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
   "72bbbb2641fe926d": "It started nothing: a run was still going on.",
   "a13f7aa726ce1088": "It is the same call as before: it started nothing more.",
   "47d7f193b950c669": "It started nothing: too many are already waiting.",
@@ -9421,6 +9422,7 @@
   "bc135855c1b081f2": "Stop waiting",
   "6f35ce6463235127": "Try it",
   "865db050db82d63b": "Make your service call: what it sends shows here. The automation is on, so the call starts it too.",
+  "1f576e7db9754a13": "Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.",
   "a68a54406d7d4ee6": "Make your service call: what it sends shows here. The automation is paused, so the call waits with the others.",
   "1d9ef16d355b9ebc": "Make your service call: what it sends shows here, and starts nothing.",
   "69499123eb9a57a7": "Wait for a call",
@@ -9579,6 +9581,11 @@
   "bf4630b0adb59ac6": ["Try on ", ["item"]],
   "3310304df7775e18": "See how to install it",
   "54696ff0d5fe1b8e": "Connect",
+  "34a70cd17e0d86d6": [
+    "The try stopped at “",
+    ["name"],
+    "”: what comes after it is not known. Update Yunoo to try it whole."
+  ],
   "f929baf2a975aba2": [
     "The try stopped at “",
     ["name"],
@@ -9616,6 +9623,7 @@
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
   "10d111f3bca5e174": "This automation cannot start. Publish it again before you turn it on.",
   "a1ed4b487744fd78": "This automation cannot start. Change its steps, then publish it before you turn it on.",
+  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
   "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
@@ -9627,6 +9635,7 @@
   ],
   "9bc89d1a217c6cc5": "It cannot see what it watches for now: the service asks to wait.",
   "f6570b3057a490f7": "It cannot see what it watches for now: the service is not answering.",
+  "7ae05af8e6978cb6": "It is paused.",
   "b9f033b9ebe47354": [
     "Too many starts in an hour: it was paused. ",
     ["count"],
@@ -10021,6 +10030,35 @@
   "7de9b7fddf1d188a": "No automation matches.",
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
+  "b72618e405ee806e": ["around ", ["time"]],
+  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
+  "6156ceb670aa1f07": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting."],
+        "other": [["count"], " starts are waiting."]
+      }
+    ]
+  ],
+  "9bbcc0833c1ace5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " start is waiting, done ", ["when"]],
+        "other": [["count"], " starts are waiting, all done ", ["when"]]
+      }
+    ]
+  ],
+  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
+  "18d96754a7ddf1f6": [
+    "Your automations with a bot started ",
+    ["count"],
+    " times in the last hour, the most allowed: this one waits for room."
+  ],
+  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
   "b8280dcc9dac7ca8": "Title",
   "a3d330ab723946ff": "Identifier",
   "83e7fe6401f0176f": "Link",
@@ -10053,7 +10091,6 @@
   "af5d13ca738809c4": [["service"], " refused the step"],
   "202b350fb6d6f55c": ["to check in ", ["service"], " before resuming"],
   "7ff6a654dbb50430": "needs a newer version of Yunoo",
-  "b162f6aadb93cc58": "a step could not finish",
   "b3e4e57da36818d9": [["service"], " turned the step down: its account is no longer connected."],
   "089b55530c9397e7": [
     "The tool Yunoo reads ",
@@ -10083,7 +10120,11 @@
   "c6e6f211b77e274d": "New commits came after the approval: nothing was merged.",
   "917faaa780c0f56d": "The step was tried again, and nothing more was written.",
   "3dec8ff0a7b1181a": "This step comes from a newer version of Yunoo.",
+  "b162f6aadb93cc58": "a step could not finish",
+  "209a7a145ff494ea": "its description could not be read",
   "c1ca49535570474c": "The step could not finish.",
+  "fa161198d5d91652": "The description of what started the run could not be read.",
+  "cec540657daaef97": ["The description of ", ["item"], " could not be read."],
   "a9e6a8e1617d8ff6": [
     [
       "count",
@@ -10184,6 +10225,16 @@
   "26bdf82b119a691c": ["ignored, no longer assigned to ", ["person"]],
   "4189ee4e1669e5b6": "a waiting run could not be stopped, it may still start",
   "d1662f802f09036b": ["paused by itself: it started ", ["count"], " times in an hour"],
+  "3d12fc39d6c08088": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
+        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
+      }
+    ]
+  ],
   "f979daeed7c999f2": [
     "paused by itself: your automations with a bot started ",
     ["count"],
@@ -13646,6 +13697,11 @@
     "” by itself."
   ],
   "7c7598069241141c": "The run ended before anyone answered.",
+  "00ec8baf60515e88": [
+    "It is on, but its last run stopped: the description of ",
+    ["item"],
+    " could not be read."
+  ],
   "d51b02cd94876e40": "A bot wrote this title",
   "502fd68ed19de45f": "Written by a bot",
   "21c538ce28683a88": "This title comes from the issue",
@@ -23856,48 +23912,5 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide",
-  "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
-  "1f576e7db9754a13": "Make your service call: what it sends shows here. The automation still has starts waiting, so the call waits behind them.",
-  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
-  "7ae05af8e6978cb6": "It is paused.",
-  "b72618e405ee806e": ["around ", ["time"]],
-  "fd563acb52d107e0": ["tomorrow around ", ["time"]],
-  "6156ceb670aa1f07": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start is waiting."],
-        "other": [["count"], " starts are waiting."]
-      }
-    ]
-  ],
-  "9bbcc0833c1ace5c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " start is waiting, done ", ["when"]],
-        "other": [["count"], " starts are waiting, all done ", ["when"]]
-      }
-    ]
-  ],
-  "2ab9e8be51f99bef": ["They go a few at a time, ", ["count"], " an hour at most."],
-  "18d96754a7ddf1f6": [
-    "Your automations with a bot started ",
-    ["count"],
-    " times in the last hour, the most allowed: this one waits for room."
-  ],
-  "c08e8bd8e6c0e58a": ["Expected to finish ", ["when"], "."],
-  "3d12fc39d6c08088": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["paused by itself: ", ["count"], " more start came while it caught up"],
-        "other": ["paused by itself: ", ["count"], " more starts came while it caught up"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Could not start a review guide"
 }

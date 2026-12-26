@@ -35,7 +35,14 @@ import { CanvasView, NodeView, type RanCard } from "./AutomationCanvas";
 import { type CanvasNode, canvasTree, type Place } from "./automationCanvas.logic";
 import { AutomationHistory } from "./AutomationHistory";
 import { useRunDetail } from "./AutomationLastRun";
-import { doneSteps, failedStep, ranPath, ranResults, ranStep } from "./automationRun.logic";
+import {
+  doneSteps,
+  ranPath,
+  ranResults,
+  ranStep,
+  ranTrigger,
+  stoppedOn,
+} from "./automationRun.logic";
 import { StopAgain } from "./AutomationRunActions";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
@@ -83,13 +90,9 @@ function RunCanvas(
   const answerText = useAnswerText();
   /** The step chosen; undefined before a choice, when the one that failed opens by itself. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  const failed = failedStep(graph, detail);
+  const failed = stoppedOn(graph, detail);
   const selected = chosen === undefined ? (failed?.id ?? null) : chosen;
-  const connection = useServiceConnection(
-    environmentId,
-    failed === null ? undefined : ranStep(detail, failed).failed?.failure,
-    detail.run.pauses,
-  );
+  const connection = useServiceConnection(environmentId, failed?.failure, detail.run.pauses);
   const ready = failed !== null && awaitsResume(detail, connection);
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
@@ -112,18 +115,17 @@ function RunCanvas(
       })
       .slice(0, ANSWERS_SHOWN);
   };
-  const card = ({ step }: CanvasNode): RanCard =>
-    step === null
-      ? {
-          state: "done",
-          line:
-            item === undefined
-              ? null
-              : withheld(gt`${{ item: item.name }}: ${{ title: item.title }}`),
-          answers: [],
-        }
-      : ready && step.id === failed.id
-        ? { state: "waiting", line: opening(gt`ready to resume`), answers: [] }
+  const started =
+    item === undefined ? null : withheld(gt`${{ item: item.name }}: ${{ title: item.title }}`);
+  const card = ({ id, step }: CanvasNode): RanCard =>
+    ready && id === failed.id
+      ? { state: "waiting", line: opening(gt`ready to resume`), answers: [] }
+      : step === null
+        ? {
+            state: ranTrigger(detail).state,
+            line: ranLine(null, detail) ?? started,
+            answers: [],
+          }
         : {
             state: ranStep(detail, step).state,
             line: ranLine(step, detail),
@@ -151,6 +153,8 @@ function RunCanvas(
 
   const open =
     selected === AUTOMATION_TRIGGER_ID ? null : graph.steps.find((step) => step.id === selected);
+  const openText =
+    open === null || open === undefined ? text.trigger(graph.trigger) : text.step(open);
   const shown = selected !== null && open !== undefined && !showHistory;
   return (
     <>
@@ -206,7 +210,7 @@ function RunCanvas(
               key={movedOn.from}
               environmentId={environmentId}
               run={detail.run}
-              failure={failed === null ? undefined : ranStep(detail, failed).failed?.failure}
+              failure={failed?.failure}
               onOver={(outcome) => {
                 props.onRefresh();
                 const from = detail.run.updatedAt;
@@ -243,13 +247,12 @@ function RunCanvas(
             results={ranResults(graph, detail, source.trigger)}
             bots={bots}
             step={open}
-            text={open === null ? text.trigger(graph.trigger) : text.step(open)}
+            text={openText}
             connection={connection}
             onResumed={() => {
-              if (open === null) return;
               setResumed({
                 at: Date.now(),
-                step: text.step(open).name,
+                step: openText.name,
                 before: doneSteps(graph, detail).length,
                 pauses: detail.run.pauses,
               });

@@ -2,6 +2,17 @@ import type { AutomationStep, AutomationTryStep } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 
 import { useFailureText } from "./automationRunText";
+import { useWithheldText } from "./withheldText";
+
+/** What the service said of a step a try stopped on, when nothing else says why; else null. */
+export function useTrySaid() {
+  const failureText = useFailureText();
+  const withheld = useWithheldText();
+  return ({ failure, text = "" }: AutomationTryStep) =>
+    failure === undefined || text.trim() === "" || failureText.isExplained(failure)
+      ? null
+      : withheld(text);
+}
 
 /**
  * What a step did in a try, in one line; null where its usual line says it. `nameOf` names a step

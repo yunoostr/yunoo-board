@@ -1302,7 +1302,10 @@ export const AutomationTryResult = Schema.Struct({
   /** Those of `unanswered` that asked to wait. */
   waiting: Schema.optionalKey(Schema.Array(Schema.String)),
   steps: Schema.Array(AutomationTryStep),
-  /** What each approval met would lead to, refused; absent when a "no" leads to nothing. */
+  /**
+   * What each approval met would lead to, refused; absent when a "no" leads to nothing. One that
+   * leads to the same as on another way is given once.
+   */
   refusals: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -1830,6 +1833,11 @@ export const AutomationInboxFailure = Schema.Struct({
 export const AutomationInboxRunFailed = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("runFailed"),
+  /**
+   * It stopped on the description of what started the run, not on a step. `step` then names none:
+   * an app from before this field takes no list where it is the trigger.
+   */
+  onTrigger: Schema.optionalKey(Schema.Literal(true)),
   /** The step's title; empty when it has none. */
   stepTitle: Schema.String,
   /** How many times the step was tried. */

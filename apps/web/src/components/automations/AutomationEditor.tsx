@@ -70,6 +70,7 @@ import {
   type Doubt,
   type ForRealPath,
   forRealPaths,
+  refusalsTold,
   freshStepId,
   insertStep,
   type Place,
@@ -91,7 +92,7 @@ import {
   useToWrite,
   writesElsewhere,
 } from "./automationStepText";
-import { useTryText } from "./automationTryText";
+import { useTrySaid, useTryText } from "./automationTryText";
 
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
@@ -394,6 +395,7 @@ function Editor(props: {
     return step === undefined ? text.trigger(graph.trigger).name : text.step(step).name;
   };
   const tryText = useTryText(stepName);
+  const trySaid = useTrySaid();
   const toWrite = useToWrite(text, graph, bots, stepName);
   const botChoices = useBotChoices(bots);
   const flowChoices = useFlowChoices();
@@ -702,19 +704,11 @@ function Editor(props: {
     const paths = forRealPaths(graph, trial).map((path) => ({ ...path, ...writesOf(path) }));
     const [approved, ...refusals] = paths;
     const inOneLine = new Intl.ListFormat(locale, { type: "conjunction" });
-    // An approval met on several ways is told once per way that leads to something else.
-    const told = refusals.filter(
-      ({ refused, lines }, at) =>
-        refusals.findIndex(
-          (each) => each.refused === refused && each.lines.join("\n") === lines.join("\n"),
-        ) === at,
-    );
-    const refusedLines = told.flatMap(({ refused, after, lines }) => {
+    const refusedLines = refusalsTold(refusals).flatMap(({ refused, after, lines }) => {
       const name = stepName(refused ?? "");
-      const isAlone = told.filter((each) => each.refused === refused).length === 1;
       return [
         "",
-        isAlone || after.length === 0
+        after.length === 0
           ? gt`If you say no to “${{ name }}”:`
           : gt`If you say no to “${{ name }}”, after a no to ${{ names: inOneLine.format(after.map((each) => gt`“${{ name: stepName(each) }}”`)) }}:`,
         ...(lines.length === 0 ? [`• ${gt`nothing more is written`}`] : lines),
@@ -1044,6 +1038,8 @@ function Editor(props: {
   };
   const listOf = (names: ReadonlyArray<string>) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+  const isTooNew = stopped?.failure?.code === "unsupported";
+  const stoppedSaid = stopped === undefined ? null : trySaid(stopped);
   const isToCorrect = stopped?.failure !== undefined && TO_CORRECT.has(stopped.failure.code);
   const connectBy =
     stopped?.failure?.code === "disconnected"
@@ -1336,12 +1332,17 @@ function Editor(props: {
             {stopped !== undefined ? (
               <>
                 <span className="block text-warning-foreground">
-                  {isToCorrect
-                    ? gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Correct this step, then make a new try.`
-                    : gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Make a new try before doing it for real.`}
+                  {isTooNew
+                    ? gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Update Yunoo to try it whole.`
+                    : isToCorrect
+                      ? gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Correct this step, then make a new try.`
+                      : gt`The try stopped at “${{ name: stepName(stopped.step) }}”: what comes after it is not known. Make a new try before doing it for real.`}
                 </span>
                 {stopped.failure === undefined && stopped.text === undefined ? null : (
                   <span className="block">{tryText(stoppedStep ?? null, stopped, trial.on)}</span>
+                )}
+                {stoppedSaid === null ? null : (
+                  <span className="block wrap-anywhere">{stoppedSaid}</span>
                 )}
               </>
             ) : trial.items !== undefined && trial.on === null && silent.length === 0 ? (
@@ -1355,7 +1356,7 @@ function Editor(props: {
               {connectBy === "install" ? gt`See how to install it` : gt`Connect`}
             </Button>
           )}
-          {stopped === undefined ? null : isToCorrect ? (
+          {stopped === undefined || isTooNew ? null : isToCorrect ? (
             open === stopped.step && !showHistory ? null : (
               <Button
                 size="xs"

@@ -1116,6 +1116,38 @@ it("leads from a failed run to the run, and says when it no longer waits", async
   await expect.element(screen.getByRole("link", { name: "See the run" })).not.toBeInTheDocument();
 });
 
+it("says that the description of what started a run could not be read, and why", async () => {
+  const failed = {
+    ...approval(),
+    kind: "runFailed",
+    step: "trigger-body",
+    onTrigger: true,
+    stepTitle: "",
+    tries: 1,
+    failure: { code: "disconnected", service: "linear" },
+    about: { name: "VEL-50", title: "Export", url: "https://linear.app/v/issue/VEL-50" },
+  } as AutomationInboxItem;
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: failed }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(
+      screen.getByRole("heading", {
+        name: "It is on, but its last run stopped: the description of VEL-50 could not be read.",
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("Linear turned the step down: its account is no longer connected."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "See the run" })).toBeVisible();
+});
+
 it("offers to edit an automation whose state is gone", async () => {
   await using screen = await render(
     <AutomationInboxDetail
