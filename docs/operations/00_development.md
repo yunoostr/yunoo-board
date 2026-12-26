@@ -63,7 +63,7 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 
 Every push and run notifies the account that triggered it, so keep CI quiet.
 
-- Open the PR as a draft. CI does not run on a draft. Mark it ready when `vp run check:changed` passes locally and the batch of changes is complete.
+- Open the PR as a draft. CI does not run on a draft. Mark it ready when `vp run check:changed` passes locally and the batch of changes is complete. Run it again only after a large change or a merge with conflicts; for a small fix, test and typecheck what it touches.
 - Push once per batch of fixes, not once per attempt. Update the branch only when GitHub reports a conflict or you are asked to (the person merging updates it first).
 - Prove things locally first: tests, `actionlint`, `scripts/vps-sim/vps.sh up --base ubuntu|debian`, a fake `gh` on `PATH`.
 - Prove a failure with a green test that expects it (like `scripts/rehearse-desktop-update.ts --expect-refusal`), not an `exit 1` step.
