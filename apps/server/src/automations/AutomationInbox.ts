@@ -29,7 +29,7 @@ import * as Stream from "effect/Stream";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import { deadlinePast, type Outage, stored } from "../workflows/storageWait.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
-import { AUTOMATION_PREFIX, triggerIn, watchedOf } from "./Automations.ts";
+import { AUTOMATION_PREFIX, awaitedOf, triggerIn } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
 import { awayMark } from "../workflows/WorkflowStore.ts";
 import type { DoubtAnswer } from "../workflows/workflow.ts";
@@ -337,6 +337,7 @@ export class AutomationInbox extends Context.Service<
     ) => Effect.Effect<ReadonlySet<string>, AutomationStorageError>;
     readonly matches: (
       automationId: AutomationId,
+      version: number,
       source: string,
       url: string,
       now: boolean,
@@ -557,6 +558,10 @@ export class AutomationInbox extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<AutomationId>, AutomationStorageError>;
     /** The state or label an automation waits for exists again. */
     readonly targetFound: (
+      automationId: AutomationId,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Forgets where an automation stands: it starts over from its next read. */
+    readonly forgetPlace: (
       automationId: AutomationId,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Forgets since when one automation, or every one, looks: it starts over from then. */
@@ -933,8 +938,19 @@ const make = Effect.gen(function* () {
     Effect.mapError(failed("write")),
   );
 
+  const forgetPlace = Effect.fn("AutomationInbox.forgetPlace")(
+    function* (automationId: AutomationId | null) {
+      for (const table of ["automation_watch_sources", "automation_watches"]) {
+        yield* automationId === null
+          ? sql`DELETE FROM ${sql(table)}`
+          : sql`DELETE FROM ${sql(table)} WHERE automation_id = ${automationId}`;
+      }
+    },
+    Effect.mapError(failed("write")),
+  );
+
   /**
-   * On, or paused by itself, and its published version watches what `version` does. The graphs are
+   * On, or paused by itself, and its published version waits for what `version` does. The graphs are
    * read here, and the condition holds only while that same version is the published one.
    */
   const stillWatches = Effect.fnUntraced(function* (automationId: AutomationId, version: number) {
@@ -953,8 +969,8 @@ const make = Effect.gen(function* () {
     `;
     if (versions === undefined) return sql`FALSE`;
     if (versions.version !== version) {
-      const now = Option.map(triggerIn(versions.now), watchedOf);
-      const seen = Option.map(triggerIn(versions.seen), watchedOf);
+      const now = Option.map(triggerIn(versions.now), awaitedOf);
+      const seen = Option.map(triggerIn(versions.seen), awaitedOf);
       if (Option.getOrNull(now) !== Option.getOrUndefined(seen)) return sql`FALSE`;
     }
     return sql`
@@ -1251,14 +1267,18 @@ const make = Effect.gen(function* () {
       Effect.mapError(failed("read")),
     ),
     matches: Effect.fn("AutomationInbox.matches")(
-      function* (automationId, source, url, now) {
+      function* (automationId, version, source, url, now) {
+        const watches = yield* stillWatches(automationId, version);
         yield* now
           ? sql`
             INSERT INTO automation_matching (automation_id, source, url)
-            VALUES (${automationId}, ${source}, ${url})
+            SELECT ${automationId}, ${source}, ${url} WHERE ${watches}
             ON CONFLICT DO NOTHING
           `
-          : sql`DELETE FROM automation_matching WHERE automation_id = ${automationId} AND url = ${url}`;
+          : sql`
+            DELETE FROM automation_matching
+            WHERE automation_id = ${automationId} AND url = ${url} AND ${watches}
+          `;
       },
       Effect.mapError(failed("write")),
     ),
@@ -1838,14 +1858,9 @@ const make = Effect.gen(function* () {
     targetFound: Effect.fn("AutomationInbox.targetFound")(function* (automationId) {
       yield* clearFailures(sql`account = ${targetAccount(automationId)}`);
     }),
+    forgetPlace,
     forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
-      for (const table of ["automation_watch_sources", "automation_watches"]) {
-        yield* (
-          automationId === null
-            ? sql`DELETE FROM ${sql(table)}`
-            : sql`DELETE FROM ${sql(table)} WHERE automation_id = ${automationId}`
-        ).pipe(Effect.mapError(failed("write")));
-      }
+      yield* forgetPlace(automationId);
       // Nor does a start it was trying again: on again, it starts from then.
       yield* (
         automationId === null
