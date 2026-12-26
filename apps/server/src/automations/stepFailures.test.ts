@@ -63,6 +63,19 @@ it.effect.each([
     "github",
   ],
   ["missingItem", issue("not-found"), undefined],
+  [
+    "missingItem",
+    forge({
+      cause: new PullRequestOperationError({
+        operation: "detail",
+        detail: "no",
+        reason: "not-found",
+      }),
+    }),
+    undefined,
+  ],
+  ["missingState", stepFailure("Gone.", { code: "missingState", name: "Todo" }), undefined],
+  ["unavailable", forge({ trouble: "unavailable", service: "linear" }), "linear"],
   ["readOnly", issue("read-only"), undefined],
   ["waiting", issue("rate-limited"), undefined],
   ["failed", issue(), undefined],
@@ -85,8 +98,9 @@ it.effect.each([
     assert.strictEqual(told.failure.service, service);
     assert.strictEqual(told.failure.project, "project-1");
     assert.strictEqual(told.failure.writes, "Bonjour");
-    // Only a person can connect an account or install a tool: nothing else holds the run's tries.
-    const held = code === "disconnected" || code === "missingTool";
+    // Only a person can connect an account, install a tool or name another item or state. A
+    // service that is down, asks to wait or refuses the account keeps the run's own tries.
+    const held = ["disconnected", "missingTool", "missingItem", "missingState"].includes(code);
     assert.strictEqual(told.held, held ? true : undefined);
   }),
 );

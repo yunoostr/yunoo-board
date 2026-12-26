@@ -522,6 +522,43 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
+  const entityNotFound = {
+    message: "Entity not found: Issue",
+    path: ["issue"],
+    extensions: {
+      type: "invalid input",
+      code: "INPUT_ERROR",
+      statusCode: 400,
+      userPresentableMessage: "Could not find referenced Issue.",
+    },
+  };
+  it.effect.each([
+    { name: "Linear's own words", status: 200, errors: [entityNotFound], reason: "not-found" },
+    { name: "the same from a failing server", status: 500, errors: [entityNotFound] },
+    {
+      name: "another error that something was not found",
+      status: 200,
+      errors: [{ message: "Upstream host not found" }],
+    },
+    {
+      name: "another error beside it",
+      status: 200,
+      errors: [entityNotFound, { message: "Internal server error" }],
+    },
+  ])(
+    "an issue is missing only when Linear says so: $name",
+    ({ status, errors, reason = "failed" }) =>
+      Effect.gen(function* () {
+        const { tracker } = fakeLinear({
+          YunooIssue: () => Response.json({ data: null, errors }, { status }),
+        });
+        const error = yield* (yield* tracker)
+          .getIssue({ ...target, key: "ENG-1" })
+          .pipe(Effect.flip);
+        expect(error.reason).toBe(reason);
+      }),
+  );
+
   const failure = (type: string, said?: string) => ({
     message: "Argument Validation Error",
     path: ["commentCreate"],

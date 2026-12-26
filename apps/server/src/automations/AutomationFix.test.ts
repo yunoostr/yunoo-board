@@ -22,6 +22,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -369,6 +370,35 @@ it.effect("a step whose issue is gone is done on another one of its project", ()
       const history = yield* AutomationHistory.AutomationHistory;
       const [line] = (yield* history.page({ id })).entries;
       assert.strictEqual(line?.kind === "run" ? line.did[0]?.item?.name : null, "VEL-7");
+    }),
+  );
+});
+
+it.effect.each([
+  { gone: "issue", step: ask("Une question"), code: "missingItem" },
+  { gone: "state", step: move("Fini"), code: "missingState" },
+])("a missing $gone is told once, and is not tried again", ({ gone, step, code }) => {
+  const tracker = tracked();
+  if (gone === "issue") tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
+  return withAutomation(
+    graphOf(step),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const workflows = yield* Workflows.Workflows;
+      const { runId } = yield* pausedRun(tracker, id);
+      const told = Effect.flatMap(AutomationInbox.AutomationInbox, (inbox) =>
+        inbox.list.pipe(Stream.take(1), Stream.runCollect),
+      ).pipe(Effect.map(([list]) => list!.items));
+      const items = yield* told;
+      assert.lengthOf(items, 1);
+      assert.deepInclude(items[0], { kind: "runFailed", runId, step: step.id, doneAt: null });
+      assert.deepInclude(yield* failureOf(runId), { code, fixable: true });
+
+      yield* at("2026-12-23T12:00:00Z");
+      yield* workflows.sweep;
+      const { run } = yield* workflows.get(runId);
+      assert.deepInclude(run, { status: "paused", pauses: 1, resumesAt: null });
+      assert.deepStrictEqual(yield* told, items);
     }),
   );
 });
