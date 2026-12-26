@@ -27,6 +27,7 @@ import type * as Statement from "effect/sql/Statement";
 import * as Stream from "effect/Stream";
 
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import { deadlinePast, type Outage, stored } from "../workflows/storageWait.ts";
 import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 import { AUTOMATION_PREFIX, triggerIn, watchedOf } from "./Automations.ts";
 import { askedOf, maskedParts } from "./askedQuestion.ts";
@@ -265,7 +266,10 @@ export class AutomationInbox extends Context.Service<
       step: string,
       outcome: ApprovalOutcome,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** Tells the owner of a run that stopped and waits for them: one item a run, open again. */
+    /**
+     * Tells the owner of a run that stopped and waits for them: one item a run, open again. Stored
+     * with the pause, it gives what tells the readers once both are.
+     */
     readonly runFailed: (failed: {
       readonly automationId: AutomationId;
       readonly runId: string;
@@ -274,14 +278,26 @@ export class AutomationInbox extends Context.Service<
       readonly tries: number;
       readonly failure: WorkflowStepFailure;
       readonly about?: AutomationTryItem;
-    }) => Effect.Effect<void, AutomationStorageError>;
-    /** Puts away what `runFailed` told of a run: it goes on, on what its owner answered, if asked. */
+    }) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
+    /**
+     * Puts away what `runFailed` told of a run: it goes on, on what its owner answered, if asked.
+     * Stored with the resume, it gives what tells the readers once both are.
+     */
     readonly runGoesOn: (
       runId: string,
       options: { readonly answer: DoubtAnswer | null },
-    ) => Effect.Effect<void, AutomationStorageError>;
+    ) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
+    /**
+     * Closes what a run being stopped asked or told. A step may still be writing for it, so what it
+     * noted stays until `closeRun`.
+     */
+    readonly closeRequests: (
+      runId: string,
+    ) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
     /** Closes what a run that ended still had open, and forgets when it was to wake. */
-    readonly closeRun: (runId: string) => Effect.Effect<void, AutomationStorageError>;
+    readonly closeRun: (
+      runId: string,
+    ) => Effect.Effect<Effect.Effect<void>, AutomationStorageError>;
     readonly item: (
       id: string,
     ) => Effect.Effect<AutomationInboxItem | undefined, AutomationStorageError>;
@@ -307,6 +323,8 @@ export class AutomationInbox extends Context.Service<
       },
       AutomationStorageError
     >;
+    /** Gives open approvals back the time of `outage`, in which no answer could be stored. */
+    readonly deadlinesMoved: (outage: Outage) => Effect.Effect<void, AutomationStorageError>;
     readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
     /**
      * Says, once per run and step, which runs have waited an hour for a machine that is off, and
@@ -510,7 +528,10 @@ export class AutomationInbox extends Context.Service<
     ) => Effect.Effect<ReadonlySet<string>, AutomationStorageError>;
     /** Notes an issue or a pull request a workflow made: it starts no automation either. */
     readonly made: (url: string) => Effect.Effect<void, AutomationStorageError>;
-    /** Lets go of what was made before `before`: long past every read, it matters no more. */
+    /**
+     * Lets go of what was made before `before`: long past every read, it matters no more. Always
+     * writes, so it also tells whether the database takes writes.
+     */
     readonly forgetMade: (before: string) => Effect.Effect<void, AutomationStorageError>;
     /**
      * Notes that these automations cannot see what they watch through `account`: each is marked,
@@ -951,6 +972,19 @@ const make = Effect.gen(function* () {
       WHERE item_id = ${failedId(runId)} AND done_at IS NULL
     `;
   });
+  const requestsClosed = Effect.fnUntraced(function* (runId: string) {
+    yield* putAwayFailed(runId);
+    yield* sql`
+      UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
+      WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
+    `;
+    // Stopped while it waited for a machine: there is nothing left to say about it.
+    yield* sql`
+      UPDATE automation_inbox SET done_at = ${yield* nowIso}
+      WHERE run_id = ${runId} AND done_at IS NULL
+        AND json_extract(body_json, '$.waitsFor') IS NOT NULL
+    `;
+  });
 
   const setSending: AutomationInbox["Service"]["setSending"] = Effect.fn(
     "AutomationInbox.setSending",
@@ -968,26 +1002,22 @@ const make = Effect.gen(function* () {
         ON CONFLICT (run_id, step) DO UPDATE SET body = excluded.body
       `;
     },
-    (effect) => sql.withTransaction(effect),
+    (effect) => stored(sql.withTransaction(effect)),
     Effect.mapError(failed("write")),
   );
 
-  const fixesOf = Effect.fnUntraced(
-    function* (runId: string) {
-      return yield* decodeFixes(
-        yield* sql`
-        SELECT step, body FROM automation_intents WHERE run_id = ${runId} AND kind = ${FIX}
-      `,
-      );
-    },
-    Effect.mapError(failed("read")),
-  );
+  const fixesOf = (runId: string) =>
+    Effect.flatMap(
+      sql`SELECT step, body FROM automation_intents WHERE run_id = ${runId} AND kind = ${FIX}`,
+      decodeFixes,
+    );
 
   const fixOf: AutomationInbox["Service"]["fixOf"] = Effect.fn("AutomationInbox.fixOf")(
     function* (runId, step) {
       const row = (yield* fixesOf(runId)).find((each) => each.step === fixStep(step));
       return row === undefined ? null : row.body;
     },
+    Effect.mapError(failed("read")),
   );
 
   /** A note of a step in a row of its own, in place of the one it had. */
@@ -1008,6 +1038,7 @@ const make = Effect.gen(function* () {
         ON CONFLICT (run_id, step) DO UPDATE SET body = excluded.body
       `;
     },
+    stored,
     Effect.mapError(failed("write")),
   );
 
@@ -1025,14 +1056,14 @@ const make = Effect.gen(function* () {
           ${item.entry.kind}, ${body}, ${yield* nowIso}
         )
         ON CONFLICT (item_id) DO NOTHING
-      `.pipe(Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.mapError(failed("write")));
       yield* tell;
     }),
     close: Effect.fn("AutomationInbox.close")(function* (runId, step, outcome) {
       yield* sql`
         UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = ${outcome}
         WHERE item_id = ${itemId(runId, step)} AND outcome IS NULL
-      `.pipe(Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.mapError(failed("write")));
       yield* tell;
     }),
     runFailed: Effect.fn("AutomationInbox.runFailed")(
@@ -1051,62 +1082,64 @@ const make = Effect.gen(function* () {
             step = excluded.step, body_json = excluded.body_json,
             created_at = excluded.created_at, done_at = NULL
         `;
-        yield* tell;
+        return Effect.asVoid(tell);
       },
       Effect.mapError(failed("write")),
     ),
-    runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(function* (runId, { answer }) {
-      yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
-      if (answer !== null) {
-        // The last answer counts: a server that stopped at the one before may not have used it.
-        const own = `${answer.step}/`;
-        yield* sql`
+    runGoesOn: Effect.fn("AutomationInbox.runGoesOn")(
+      function* (runId, { answer }) {
+        yield* putAwayFailed(runId);
+        if (answer !== null) {
+          // The last answer counts: a server that stopped at the one before may not have used it.
+          const own = `${answer.step}/`;
+          yield* sql`
           UPDATE automation_intents SET body = json_set(body, '$.look', ${answer.said})
           WHERE run_id = ${runId} AND kind = ${SENDING}
             AND substr(step, 1, length(${own})) = ${own}
             AND json_extract(body, '$.look') IS NOT NULL
-        `.pipe(Effect.mapError(failed("write")));
-      }
-      yield* tell;
-    }),
-    closeRun: Effect.fn("AutomationInbox.closeRun")(function* (runId) {
-      yield* putAwayFailed(runId).pipe(Effect.mapError(failed("write")));
-      yield* sql`
-        UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
-        WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
-      `.pipe(Effect.mapError(failed("write")));
-      // Stopped while it waited for a machine: there is nothing left to say about it.
-      yield* sql`
-        UPDATE automation_inbox SET done_at = ${yield* nowIso}
-        WHERE run_id = ${runId} AND done_at IS NULL
-          AND json_extract(body_json, '$.waitsFor') IS NOT NULL
-      `.pipe(Effect.mapError(failed("write")));
-      yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`.pipe(
-        Effect.mapError(failed("write")),
-      );
-      // What it was about to write hides nothing more; what it created is kept for good, and what
-      // a person corrected as long as the run is, to be read and no longer written.
-      yield* sql`
+        `;
+        }
+        return Effect.asVoid(tell);
+      },
+      Effect.mapError(failed("write")),
+    ),
+    closeRequests: Effect.fn("AutomationInbox.closeRequests")(
+      function* (runId) {
+        yield* requestsClosed(runId);
+        return Effect.asVoid(tell);
+      },
+      Effect.mapError(failed("write")),
+    ),
+    closeRun: Effect.fn("AutomationInbox.closeRun")(
+      function* (runId) {
+        yield* requestsClosed(runId);
+        yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`;
+        // What it was about to write hides nothing more; what it created is kept for good, and what
+        // a person corrected as long as the run is, to be read and no longer written.
+        yield* sql`
         DELETE FROM automation_intents
         WHERE run_id = ${runId} AND kind != ${FIX}
           AND NOT (kind = 'issueCreate' AND claimed IS NOT NULL)
-      `.pipe(Effect.mapError(failed("write")));
-      const mask = yield* secrets;
-      for (const { step, body } of yield* fixesOf(runId)) {
-        yield* sql`
-          UPDATE automation_intents
-          SET body = ${encodeFix({ ...body, values: KnownSecrets.maskedValues(mask, body.values) })}
+      `;
+        const mask = yield* secrets;
+        for (const { step, body } of yield* fixesOf(runId)) {
+          const values = KnownSecrets.maskedValues(mask, body.values);
+          yield* sql`
+          UPDATE automation_intents SET body = ${encodeFix({ ...body, values })}
           WHERE run_id = ${runId} AND step = ${step}
-        `.pipe(Effect.mapError(failed("write")));
-      }
-      yield* tell;
-    }),
+        `;
+        }
+        return Effect.asVoid(tell);
+      },
+      (effect) => stored(sql.withTransaction(effect)),
+      Effect.mapError(failed("write")),
+    ),
     wakeAt: Effect.fn("AutomationInbox.wakeAt")(function* (runId, step, at) {
       const rows = yield* sql<{ readonly wakeAt: string }>`
         INSERT INTO automation_wakes (run_id, step, wake_at) VALUES (${runId}, ${step}, ${at})
         ON CONFLICT (run_id, step) DO UPDATE SET wake_at = automation_wakes.wake_at
         RETURNING wake_at AS "wakeAt"
-      `.pipe(Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.mapError(failed("write")));
       return rows[0]?.wakeAt ?? at;
     }),
     due: Effect.fn("AutomationInbox.due")(
@@ -1123,6 +1156,32 @@ const make = Effect.gen(function* () {
         return { wakes, overdue };
       },
       Effect.mapError(failed("read")),
+    ),
+    deadlinesMoved: Effect.fn("AutomationInbox.deadlinesMoved")(
+      function* (outage) {
+        const open = yield* sql<{
+          readonly id: string;
+          readonly deadline: string;
+          readonly createdAt: string;
+        }>`
+          SELECT item_id AS "id", json_extract(body_json, '$.deadline') AS "deadline",
+            created_at AS "createdAt"
+          FROM automation_inbox
+          WHERE kind = 'approval' AND outcome IS NULL
+            AND json_extract(body_json, '$.deadline') IS NOT NULL
+        `;
+        for (const { id, deadline, createdAt } of open) {
+          const moved = deadlinePast(outage, deadline, createdAt);
+          if (moved === deadline) continue;
+          yield* sql`
+            UPDATE automation_inbox SET body_json = json_set(body_json, '$.deadline', ${moved})
+            WHERE item_id = ${id}
+          `;
+        }
+        yield* tell;
+      },
+      (effect) => sql.withTransaction(effect),
+      Effect.mapError(failed("write")),
     ),
     woke: Effect.fn("AutomationInbox.woke")(function* (runId, step) {
       yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId} AND step = ${step}`.pipe(
@@ -1211,6 +1270,7 @@ const make = Effect.gen(function* () {
         ON CONFLICT DO UPDATE SET noted_at = excluded.noted_at
       `;
       },
+      stored,
       Effect.mapError(failed("write")),
     ),
     settleChange: Effect.fn("AutomationInbox.settleChange")(
@@ -1221,6 +1281,7 @@ const make = Effect.gen(function* () {
           ? sql`UPDATE automation_changes SET confirmed = ${CHANGE.made}, noted_at = ${yield* nowIso} WHERE ${these}`
           : sql`DELETE FROM automation_changes WHERE ${these} AND confirmed = ${CHANGE.sent}`;
       },
+      stored,
       Effect.mapError(failed("write")),
     ),
     foundChange: Effect.fn("AutomationInbox.foundChange")(
@@ -1234,6 +1295,7 @@ const make = Effect.gen(function* () {
         `;
         }
       },
+      (effect) => stored(sql.withTransaction(effect)),
       Effect.mapError(failed("write")),
     ),
     changesAmong: Effect.fn("AutomationInbox.changesAmong")(
@@ -1514,7 +1576,7 @@ const make = Effect.gen(function* () {
           ${input.intent.afterAt}, ${yield* nowIso}
         )
         ON CONFLICT (run_id, step) DO NOTHING
-      `.pipe(Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.mapError(failed("write")));
       yield* sql`
         INSERT INTO automation_intents (run_id, step, automation_id, kind, target, body, created_at)
         VALUES (
@@ -1522,7 +1584,7 @@ const make = Effect.gen(function* () {
           ${encodeSending({ writer: input.writer ?? null, look: null })}, ${yield* nowIso}
         )
         ON CONFLICT (run_id, step) DO NOTHING
-      `.pipe(Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.mapError(failed("write")));
     }),
     isIntended: Effect.fn("AutomationInbox.isIntended")(function* (runId, step) {
       const rows = yield* sql`
@@ -1540,7 +1602,7 @@ const make = Effect.gen(function* () {
             SELECT note.body FROM automation_intents note
             WHERE note.run_id = ${runId} AND note.step = ${sendingStep(step)}
           ) AS "sending"
-      `.pipe(Effect.flatMap(decodeAttempts), Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.flatMap(decodeAttempts), Effect.mapError(failed("write")));
       const row = rows[0];
       if (row === undefined) {
         return yield* new AutomationStorageError({ operation: "read", cause: "no intent" });
@@ -1603,7 +1665,7 @@ const make = Effect.gen(function* () {
             SELECT 1 FROM automation_intents WHERE claimed IN ${sql.in([claimed, item])}
           )
         RETURNING 1
-      `.pipe(Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.mapError(failed("write")));
       return rows.length > 0;
     }),
     createdAmong: Effect.fn("AutomationInbox.createdAmong")(
@@ -1613,7 +1675,8 @@ const make = Effect.gen(function* () {
         const made = yield* sql<{ readonly url: string }>`
         SELECT url FROM automation_made WHERE url IN ${sql.in(urls)}
       `;
-        // Pending: a step of a run still open tried to create it, and was cut before claiming it.
+        // Pending: a step tried to create it and has not claimed it, in a run still open or one
+        // stopped meanwhile, whose notes go once that step is over.
         const rows = yield* sql<{
           readonly claimed: string | null;
           readonly body: string;
@@ -1627,7 +1690,8 @@ const make = Effect.gen(function* () {
           OR (
             i.claimed IS NULL AND i.target = ${project} AND i.tries > 0
             AND EXISTS (
-              SELECT 1 FROM workflow_runs r WHERE r.run_id = i.run_id AND r.ended_at IS NULL
+              SELECT 1 FROM workflow_runs r
+              WHERE r.run_id = i.run_id AND (r.ended_at IS NULL OR r.status = 'cancelled')
             )
           )
         )
@@ -1660,10 +1724,14 @@ const make = Effect.gen(function* () {
       yield* sql`
         INSERT INTO automation_made (url, made_at) VALUES (${url}, ${yield* nowIso})
         ON CONFLICT (url) DO NOTHING
-      `.pipe(Effect.mapError(failed("write")));
+      `.pipe(stored, Effect.mapError(failed("write")));
     }),
     forgetMade: Effect.fn("AutomationInbox.forgetMade")(
       function* (before) {
+        // Written to be deleted: a full disk takes a statement that changes nothing.
+        yield* sql`
+          INSERT INTO automation_made (url, made_at) VALUES ('', '') ON CONFLICT (url) DO NOTHING
+        `;
         yield* sql`DELETE FROM automation_made WHERE made_at < ${before}`;
         yield* sql`
         DELETE FROM automation_intents
@@ -1677,6 +1745,7 @@ const make = Effect.gen(function* () {
             )
         `;
       },
+      (effect) => sql.withTransaction(effect),
       Effect.mapError(failed("write")),
     ),
     watchFailed: Effect.fn("AutomationInbox.watchFailed")(

@@ -1166,7 +1166,7 @@ it.effect("an answer is noted for the step it was given to, and no other", () =>
           FROM automation_intents WHERE run_id = ${runId} AND step = 'ask/sending'
         `;
       }
-      yield* inbox.runGoesOn(runId, { answer: { step: "ask", said: "allowed" } });
+      yield* Effect.flatten(inbox.runGoesOn(runId, { answer: { step: "ask", said: "allowed" } }));
       const noted = yield* sql<{ step: string; look: string | null }>`
         SELECT step, json_extract(body, '$.look') AS "look" FROM automation_intents
         WHERE kind = 'sending' ORDER BY step
