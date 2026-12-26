@@ -52,6 +52,9 @@ import WorkflowRunTagIndexMigration from "../persistence/Migrations/123_Workflow
 import WorkflowRunResultPreviewsMigration from "../persistence/Migrations/131_WorkflowRunResultPreviews.ts";
 import AutomationRunsMigration from "../persistence/Migrations/148_AutomationRuns.ts";
 import AutomationHistoryMigration from "../persistence/Migrations/156_AutomationHistory.ts";
+import { secretMask } from "@yunoo/shared/secretMask";
+import { WITHHELD } from "../scheduledTasks/webhookUrlToken.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as WorkflowEngine from "./WorkflowEngine.ts";
 import {
   Issue,
@@ -1083,6 +1086,7 @@ const harness = Effect.fnUntraced(function* (
   store?: typeof WorkflowStore.layer,
   agentService: (agents: ReturnType<typeof fakeAgents>) => WorkflowAgents["Service"] = (agents) =>
     agents.service,
+  secrets: ReadonlyArray<string> = [],
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -1132,6 +1136,11 @@ const harness = Effect.fnUntraced(function* (
       Layer.provide(Layer.succeed(WorkflowForge, forge.service)),
       Layer.provide(database),
       Layer.provide(NodeCrypto.layer),
+      Layer.provide(
+        Layer.succeed(KnownSecrets.KnownSecrets, {
+          mask: Effect.succeed(KnownSecrets.maskOf(secretMask(secrets))),
+        }),
+      ),
     );
   // The engine polls its message store, backs off between retries and bounds its shutdown, all
   // on the clock, so time runs for as long as a server is up, shutdown included. A test closes
@@ -1255,6 +1264,48 @@ it.effect(
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a run found paused after a restart keeps its reason without the secrets in it", () =>
+  Effect.gen(function* () {
+    const { failures, boot, database } = yield* harness(undefined, undefined, [
+      "the dependency is down",
+    ]);
+    yield* Ref.set(failures, 1);
+    // What a server that stopped before it kept the pause leaves: only the engine knows of it.
+    const forget = (runId: string) =>
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`
+          UPDATE workflow_runs SET status = 'running', detail = NULL WHERE run_id = ${runId}
+        `,
+      ).pipe(Effect.provide(database));
+    const atRest = status("paused", "completed");
+    const runId = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* workflows.start("flaky", { id: "a" }, { idempotencyKey: "a" });
+        yield* workflows.waitFor(runId, atRest);
+        // Found paused again, so the engine has kept its own word of it.
+        yield* forget(runId);
+        yield* workflows.waitFor(runId, atRest);
+        return runId;
+      }),
+    );
+    yield* forget(runId);
+    const found = yield* boot(
+      Effect.flatMap(Workflows.Workflows, (workflows) => workflows.waitFor(runId, atRest)),
+    );
+    assert.deepStrictEqual([found.status, found.pauses], ["paused", 3]);
+    const [kept] = yield* Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql<{ readonly detail: string | null }>`
+        SELECT detail FROM workflow_runs WHERE run_id = ${runId}
+      `,
+    ).pipe(Effect.provide(database));
+    assert.include(kept?.detail ?? "", WITHHELD);
+    assert.notInclude(kept?.detail ?? "", "dependency");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 it.effect("a signal to a paused run is kept for the resume and does not run the failed step", () =>

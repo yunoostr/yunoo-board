@@ -7,6 +7,7 @@ import {
   type SignalExport,
 } from "@yunoo/shared/observability";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { withholding } from "@yunoo/shared/maskedLogger";
 import * as SharedObservability from "@yunoo/shared/observability";
 import * as OtelEnvironment from "@yunoo/shared/otelEnvironment";
 import { releaseChannelOf, releaseResourceAttributes } from "@yunoo/shared/releaseResource";
@@ -35,6 +36,7 @@ import { OtlpExporter, OtlpLogger, OtlpTracer } from "effect/observability";
 import desktopPackageJson from "../../package.json" with { type: "json" };
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import * as DesktopSecretMask from "./DesktopSecretMask.ts";
 
 const DESKTOP_LOG_FILE_MAX_BYTES = 10 * 1024 * 1024;
 const DESKTOP_LOG_FILE_MAX_FILES = 10;
@@ -57,6 +59,8 @@ export interface DesktopBackendOutputLogShape {
   readonly persistFailureSnapshot: (input: { readonly details: string }) => Effect.Effect<void>;
   readonly persistFailure: (input: { readonly details: string }) => Effect.Effect<void>;
   readonly discardSession: Effect.Effect<void>;
+  /** What the server wrote, for a person: see `DesktopSecretMask.output`. */
+  readonly withheld: DesktopSecretMask.DesktopSecretMask["Service"]["output"];
 }
 
 export class DesktopBackendOutputLogFactory extends Context.Service<
@@ -133,13 +137,13 @@ const encodeDesktopBackendChildLogRecord = Schema.encodeEffect(
   Schema.fromJsonString(DesktopBackendChildLogRecord),
 );
 
-const DesktopBackendOutputLogNoop: DesktopBackendOutputLogShape = {
+const DesktopBackendOutputLogNoop = {
   beginSession: () => Effect.void,
   writeOutputChunk: () => Effect.void,
   persistFailureSnapshot: () => Effect.void,
   persistFailure: () => Effect.void,
   discardSession: Effect.void,
-};
+} satisfies Partial<DesktopBackendOutputLogShape>;
 
 interface BufferedBackendOutputChunk {
   readonly streamName: "stdout" | "stderr";
@@ -152,8 +156,8 @@ interface BackendOutputSession {
   readonly startDetails: string;
   readonly chunks: ReadonlyArray<BufferedBackendOutputChunk>;
   readonly byteLength: number;
-  // Continuation bytes still to drop at a trimmed stream's start, up to a whole character's tail.
-  readonly orphanBytes: Readonly<Record<"stdout" | "stderr", number>>;
+  /** Streams whose first bytes were let go: what is left can start inside a character or a secret. */
+  readonly trimmed: ReadonlySet<"stdout" | "stderr">;
 }
 
 function appendBoundedOutputChunk(
@@ -208,30 +212,11 @@ function appendBoundedOutputChunk(
   }
   firstRetainedIndex += excessChunks;
 
-  const orphanBytes = { ...session.orphanBytes };
-  for (const trimmedStream of trimmedStreams) orphanBytes[trimmedStream] = 3;
-  const retained = chunks.slice(firstRetainedIndex);
-  for (const [index, output] of retained.entries()) {
-    if (orphanBytes.stdout === 0 && orphanBytes.stderr === 0) break;
-    let offset = output.offset;
-    while (orphanBytes[output.streamName] > 0 && offset < output.chunk.byteLength) {
-      if (((output.chunk[offset] ?? 0) & 0xc0) !== 0x80) {
-        orphanBytes[output.streamName] = 0;
-        break;
-      }
-      offset += 1;
-      orphanBytes[output.streamName] -= 1;
-    }
-    if (offset === output.offset) continue;
-    byteLength -= offset - output.offset;
-    retained[index] = { ...output, offset };
-  }
-
   return {
     ...session,
-    chunks: retained,
+    chunks: chunks.slice(firstRetainedIndex),
     byteLength,
-    orphanBytes,
+    trimmed: new Set([...session.trimmed, ...trimmedStreams]),
   };
 }
 
@@ -492,9 +477,10 @@ const makeBackendOutputLogShape = (
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
   id: string,
   sink: Option.Option<RotatingLogFileWriter>,
+  { output: withheld }: DesktopSecretMask.DesktopSecretMask["Service"],
 ): Effect.Effect<DesktopBackendOutputLogShape> =>
   Option.match(sink, {
-    onNone: () => Effect.succeed(DesktopBackendOutputLogNoop),
+    onNone: () => Effect.succeed({ ...DesktopBackendOutputLogNoop, withheld }),
     // The enclosing operation owns the span for this inline handler.
     onSome: Effect.fnUntraced(function* (logFile) {
       const sessionRef = yield* Ref.make(Option.none<BackendOutputSession>());
@@ -521,6 +507,13 @@ const makeBackendOutputLogShape = (
           stdout: session.chunks.findLastIndex((output) => output.streamName === "stdout"),
           stderr: session.chunks.findLastIndex((output) => output.streamName === "stderr"),
         };
+        const texts = session.chunks.map(({ streamName, chunk, offset }, index) => ({
+          streamName,
+          text: decoders[streamName].decode(chunk.subarray(offset), {
+            stream: !terminal || index !== lastIndex[streamName],
+          }),
+        }));
+        const shown = yield* withheld(texts, session.trimmed);
         for (const [index, output] of session.chunks.entries()) {
           yield* writeBackendChildLogRecord(logFile, {
             message: "backend child process output",
@@ -530,9 +523,7 @@ const makeBackendOutputLogShape = (
               runId: session.runId,
               instanceId: id,
               stream: output.streamName,
-              text: decoders[output.streamName].decode(output.chunk.subarray(output.offset), {
-                stream: !terminal || index !== lastIndex[output.streamName],
-              }),
+              text: shown[index] ?? "",
             },
           });
         }
@@ -560,7 +551,7 @@ const makeBackendOutputLogShape = (
               startDetails: sanitizeLogValue(details),
               chunks: [],
               byteLength: 0,
-              orphanBytes: { stdout: 0, stderr: 0 },
+              trimmed: new Set(),
             }),
           );
         }),
@@ -589,6 +580,7 @@ const makeBackendOutputLogShape = (
           yield* writeFailure(session.value, details, true);
         }),
         discardSession: Ref.set(sessionRef, Option.none()),
+        withheld,
       } satisfies DesktopBackendOutputLogShape;
     }),
   });
@@ -599,6 +591,7 @@ const layerBackendOutputLogFactory = Layer.effect(
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const secretMask = yield* DesktopSecretMask.DesktopSecretMask;
     const factoryScope = yield* Scope.Scope;
     const cacheRef = yield* SynchronizedRef.make<
       ReadonlyMap<string, Option.Option<RotatingLogFileWriter>>
@@ -609,7 +602,7 @@ const layerBackendOutputLogFactory = Layer.effect(
         const cacheKey = backendLogFilePathForInstance(environment, id);
         const cached = cache.get(cacheKey);
         if (cached !== undefined) {
-          return makeBackendOutputLogShape(environment, id, cached).pipe(
+          return makeBackendOutputLogShape(environment, id, cached, secretMask).pipe(
             Effect.map((outputLog) => [outputLog, cache] as const),
           );
         }
@@ -623,7 +616,7 @@ const layerBackendOutputLogFactory = Layer.effect(
             return { sink, next };
           }),
           Effect.flatMap(({ sink, next }) =>
-            makeBackendOutputLogShape(environment, id, sink).pipe(
+            makeBackendOutputLogShape(environment, id, sink, secretMask).pipe(
               Effect.map(
                 (outputLog) =>
                   [
@@ -648,6 +641,8 @@ const layerTelemetry = Layer.unwrap(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const endpoints = yield* resolveOtlpEndpoints;
+    const { text: redact } = yield* DesktopSecretMask.DesktopSecretMask;
+    const withhold = withholding(redact);
     // Unpackaged runs launch a script, so Electron reports its own version.
     const serviceVersion = environment.isPackaged
       ? environment.appVersion
@@ -672,15 +667,15 @@ const layerTelemetry = Layer.unwrap(
     // Logger.layer replaces the logger set. tracerLogger would duplicate OTLP in-span messages.
     const layerLogger = Logger.layer(
       endpoints.logs === undefined
-        ? [Logger.consolePretty(), Logger.tracerLogger]
+        ? [withhold(Logger.consolePretty()), Logger.tracerLogger]
         : [
-            Logger.consolePretty(),
+            withhold(Logger.consolePretty()),
             OtlpLogger.make({
               url: endpoints.logs.url,
               exportInterval: `${endpoints.logs.export.exportIntervalMs} millis`,
               headers: endpoints.logs.export.headers,
               resource,
-            }),
+            }).pipe(Effect.map(withhold)),
           ],
       { mergeWithExisting: false },
     ).pipe(
@@ -722,6 +717,7 @@ const layerTelemetry = Layer.unwrap(
           maxFiles: DESKTOP_LOG_FILE_MAX_FILES,
           batchWindowMs: DESKTOP_TRACE_BATCH_WINDOW_MS,
           sink,
+          redact,
           ...(delegate ? { delegate } : {}),
         });
 
@@ -740,6 +736,7 @@ const layerTelemetry = Layer.unwrap(
   }),
 );
 
+/** Logs, traces and what the server wrote, with the secrets `DesktopSecretMask` knows withheld. */
 export const layer = Layer.mergeAll(
   layerBackendOutputLogFactory,
   layerTelemetry,

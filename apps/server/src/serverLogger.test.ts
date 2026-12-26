@@ -131,8 +131,10 @@ const logInSpanThrough = (
                 LogMask.LogMask,
                 Effect.tap(LogMask.LogMask, (mask) =>
                   Effect.sync(() =>
-                    mask.set((text) =>
-                      secret === undefined ? text : text.replaceAll(secret, "[withheld]"),
+                    mask.set(
+                      (text) =>
+                        secret === undefined ? text : text.replaceAll(secret, "[withheld]"),
+                      true,
                     ),
                   ),
                 ),
@@ -178,6 +180,8 @@ describe("ServerLoggerLive", () => {
         new Map([["entry", `mapped ${secret}`]]),
         Cause.fail(new Error(`cause ${secret}`)),
         { untouched: "a sentence that stays" },
+        // Says what no field of it holds, only once it is sent.
+        Object.defineProperty({}, "toJSON", { value: () => ({ sent: `made ${secret}` }) }),
       ).pipe(Effect.annotateLogs({ "a note": `annotation ${secret}` }));
       const { requests } = yield* logInSpanThrough(
         { otlpLogsUrl: "https://collector.example.com/v1/logs" },
@@ -196,6 +200,7 @@ describe("ServerLoggerLive", () => {
           "mapped [withheld]",
           "cause [withheld]",
           "annotation [withheld]",
+          "made [withheld]",
           "a sentence that stays",
         ]) {
           assert.include(text, kept);
@@ -215,6 +220,24 @@ describe("ServerLoggerLive", () => {
       const { requests } = yield* logInSpanThrough(
         { otlpLogsUrl: "https://collector.example.com/v1/logs" },
         Effect.logInfo("a line that stays", broken).pipe(Effect.annotateLogs({ broken })),
+      );
+      const exported = requests.map((request) => request.body).join("\n");
+      const printed = NodeUtil.inspect(yield* TestConsole.logLines, { depth: null });
+      for (const text of [exported, printed]) {
+        assert.include(text, "a line that stays");
+        assert.include(text, "a field that stays");
+        assert.include(text, "[unreadable]");
+      }
+    }).pipe(Effect.provide(TestConsole.layer)),
+  );
+
+  it.effect("writes a line with an object that refuses to be read at all", () =>
+    Effect.gen(function* () {
+      const { proxy, revoke } = Proxy.revocable({}, {});
+      revoke();
+      const { requests } = yield* logInSpanThrough(
+        { otlpLogsUrl: "https://collector.example.com/v1/logs" },
+        Effect.logInfo("a line that stays", { kept: "a field that stays", lost: proxy }),
       );
       const exported = requests.map((request) => request.body).join("\n");
       const printed = NodeUtil.inspect(yield* TestConsole.logLines, { depth: null });

@@ -37,6 +37,8 @@ export interface SqliteClientConfig {
   readonly readerWorker?: boolean | undefined;
   /** Runs the writer and WAL checkpoints off the event loop. Ignored for in-memory databases. */
   readonly writerWorker?: boolean | undefined;
+  /** Is told of each failure of SQLite itself, in its own words, before anything else is. */
+  readonly onFailure?: ((said: string) => void) | undefined;
 }
 
 // SqlClient masks transaction acquisition, so readOnly carries the caller's interruption policy.
@@ -335,18 +337,22 @@ const workerFailureMessages = {
   execute: "Failed to execute statement",
 } as const;
 
-const failed = (cause: unknown, message: string, operation: string) =>
-  new SqlError({ reason: classifyError(cause, message, operation) });
-
-const failedWith = (
-  { message, code, errcode, errstr }: WorkerFailure,
-  operation: keyof typeof workerFailureMessages,
-) =>
-  failed(
-    Object.assign(new Error(message), { code, errcode, errstr }),
-    workerFailureMessages[operation],
-    operation,
-  );
+const failures = (onFailure: SqliteClientConfig["onFailure"]) => {
+  const failed = (cause: unknown, message: string, operation: string) => {
+    if (onFailure !== undefined && cause instanceof Error) onFailure(cause.message);
+    return new SqlError({ reason: classifyError(cause, message, operation) });
+  };
+  const failedWith = (
+    { message, code, errcode, errstr }: WorkerFailure,
+    operation: keyof typeof workerFailureMessages,
+  ) =>
+    failed(
+      Object.assign(new Error(message), { code, errcode, errstr }),
+      workerFailureMessages[operation],
+      operation,
+    );
+  return { failed, failedWith };
+};
 
 // Read-transaction cleanup succeeds after worker exit because it can no longer change anything.
 const endsReadTransaction = (sql: string) => /^\s*ROLLBACK\b|^\s*COMMIT\b/i.test(sql);
@@ -363,7 +369,9 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
   readonly role: "reader" | "writer";
   readonly readOnly: boolean;
   readonly onReply?: () => void;
+  readonly onFailure?: SqliteClientConfig["onFailure"];
 }) {
+  const { failed, failedWith } = failures(options.onFailure);
   const label = options.role === "reader" ? "Database reader" : "Database writer";
   const readOnly = options.readOnly;
   let current:
@@ -614,8 +622,16 @@ const startFailure = (error: SqlError) => {
 
 // A reader that cannot start turns off the whole pool, so routing never picks a dead slot, until
 // one background retry starts it again.
-const makeReader = Effect.fnUntraced(function* (filename: string, pool: { unavailable: boolean }) {
-  const acquire = yield* makeWorkerConnection({ filename, role: "reader", readOnly: true });
+const makeReader = Effect.fnUntraced(function* (
+  { filename, onFailure }: SqliteClientConfig,
+  pool: { unavailable: boolean },
+) {
+  const acquire = yield* makeWorkerConnection({
+    filename,
+    role: "reader",
+    readOnly: true,
+    onFailure,
+  });
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<never>();
 
@@ -786,6 +802,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
 ): Effect.fn.Return<Client.SqlClient, SqlError, Scope.Scope | Reactivity.Reactivity> {
   yield* checkNodeSqliteCompat();
 
+  const { failed } = failures(options.onFailure);
   const compiler = Statement.makeCompilerSqlite();
   const isFileDatabase = options.filename !== ":memory:" && options.filename !== "";
 
@@ -797,19 +814,13 @@ const make = Effect.fn("makeWithDatabase")(function* (
           readOnly: options.readonly ?? false,
           allowExtension: false,
         }),
-      catch: (cause) =>
-        new SqlError({
-          reason: classifyError(cause, "Failed to open database", "open"),
-        }),
+      catch: (cause) => failed(cause, "Failed to open database", "open"),
     });
     yield* Scope.addFinalizer(
       scope,
       Effect.try({
         try: () => db.close(),
-        catch: (cause) =>
-          new SqlError({
-            reason: classifyError(cause, "Failed to close database", "close"),
-          }),
+        catch: (cause) => failed(cause, "Failed to close database", "close"),
       }).pipe(Effect.orDie),
     );
     const statementReaderCache = new WeakMap<NodeSqlite.StatementSync, boolean>();
@@ -826,10 +837,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
     const prepare = (sql: string) =>
       Effect.try({
         try: () => db.prepare(sql),
-        catch: (cause) =>
-          new SqlError({
-            reason: classifyError(cause, "Failed to prepare statement", "prepare"),
-          }),
+        catch: (cause) => failed(cause, "Failed to prepare statement", "prepare"),
       });
 
     const prepareCache = yield* Cache.makeWith(prepare, {
@@ -866,24 +874,14 @@ const make = Effect.fn("makeWithDatabase")(function* (
             );
           }
         } catch (cause) {
-          result = Exit.fail(
-            new SqlError({
-              reason: classifyError(cause, "Failed to execute statement", "execute"),
-            }),
-          );
+          result = Exit.fail(failed(cause, "Failed to execute statement", "execute"));
         }
         if (arrays) {
           try {
             statement.setReturnArrays(false);
           } catch (cause) {
             return Exit.die(
-              new SqlError({
-                reason: classifyError(
-                  cause,
-                  "Failed to reset statement result mode",
-                  "resetResultMode",
-                ),
-              }),
+              failed(cause, "Failed to reset statement result mode", "resetResultMode"),
             );
           }
         }
@@ -935,6 +933,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
         role: "writer",
         readOnly: options.readonly ?? false,
         onReply: () => checkpointAfterWrite?.(),
+        onFailure: options.onFailure,
       })
     : Effect.succeed(yield* makeConnection);
   // Opening now fails the layer for a file that is not a database, not its first query.
@@ -955,7 +954,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
     options.readerWorker && isFileDatabase
       ? yield* Effect.forEach(Array.from({ length: READER_POOL_SIZE }), () =>
           Effect.map(
-            Effect.all([makeReader(options.filename, readerPool), Semaphore.make(1)]),
+            Effect.all([makeReader(options, readerPool), Semaphore.make(1)]),
             ([acquire, lock]) => ({
               acquire,
               lock,

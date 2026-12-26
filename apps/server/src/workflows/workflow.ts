@@ -1197,7 +1197,7 @@ export const engineWorkflow = (definition: WorkflowDefinition) =>
   }).annotate(Workflow.SuspendOnFailure, true);
 export type EngineWorkflow = ReturnType<typeof engineWorkflow>;
 
-/** Why no engine can run `definition`; null when one can. One that breaks stops every other. */
+/** Why no engine can run `definition`, in full; null when one can. One that breaks stops every other. */
 export const unsound = (definition: WorkflowDefinition): string | null => {
   try {
     for (const trigger of definition.triggers) {
@@ -1210,7 +1210,7 @@ export const unsound = (definition: WorkflowDefinition): string | null => {
     layerDefinition(definition, engineWorkflow(definition));
     return null;
   } catch (error) {
-    return text(error);
+    return wholeText(error);
   }
 };
 

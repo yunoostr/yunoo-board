@@ -19,6 +19,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EnvironmentHttpApi, type RepositoryIdentity } from "@yunoo/contracts";
 import * as FeatureFlags from "@yunoo/shared/FeatureFlags";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { maskedCause } from "@yunoo/shared/maskedCause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
@@ -1134,8 +1135,6 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(layerHttpServer),
       Layer.provide(DatabaseMigrationProgress.layer),
       Layer.provide(layerApplicationObservability),
-      // Below the logs and the traces, which it masks, and filled from the secrets above.
-      Layer.provideMerge(LogMask.layer),
       Layer.provideMerge(FetchHttpClient.layer),
       Layer.provide(VcsProcess.layer),
       Layer.provideMerge(AgentScopeLive.layer),
@@ -1147,9 +1146,15 @@ const layerMakeServer = Layer.unwrap(
   }),
 ).pipe(Layer.provide(ProcessRunner.layer));
 
-export const runServer = Layer.launch(
-  // For the layers above whose spawner requirement is not met by one of them.
-  layerMakeServer.pipe(
-    Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
-  ),
-);
+export const runServer = Effect.gen(function* () {
+  // Below the logs and the traces, which it masks, and filled from the secrets above. Outside them
+  // too, as why the server did not start is logged once they are gone.
+  const mask = yield* LogMask.makeServer;
+  return yield* Layer.launch(
+    layerMakeServer.pipe(
+      // For the layers above whose spawner requirement is not met by one of them.
+      Layer.provide(ProcessLauncher.layerServer.pipe(Layer.provide(layerSpawner))),
+      Layer.provide(Layer.succeed(LogMask.LogMask, mask)),
+    ),
+  ).pipe(Effect.catchCause((cause) => Effect.failCause(maskedCause(mask.text, cause))));
+});

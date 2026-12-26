@@ -5,6 +5,16 @@ const DEEPEST = 12;
 
 type Text = (text: string) => string;
 
+const fieldsOf = (value: object): PropertyDescriptorMap => {
+  const fields: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(value);
+  // V8 reads an error's stack through an accessor that only answers for that very error.
+  if (value instanceof Error && fields["stack"]?.get !== undefined) {
+    const { stack } = value;
+    fields["stack"] = { value: stack, writable: true, enumerable: false, configurable: true };
+  }
+  return fields;
+};
+
 /** Masks the texts of a value, and gives back the value itself when it holds nothing to withhold. */
 const masking = (text: Text) => {
   const seen = new Map<object, unknown>();
@@ -23,22 +33,40 @@ const masking = (text: Text) => {
     // What holds itself is met again before it is done: the copy is what it finds.
     const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
     seen.set(value, copy);
-    const masked = maskedObject(value, copy, depth);
+    const masked = withJson(value, maskedObject(value, copy, depth), copy, depth);
     seen.set(value, masked);
     return masked;
+  };
+  /** `masked`, saying once sent what `value` would without its secrets, wherever it takes it from. */
+  const withJson = <Value extends object>(
+    value: Value,
+    masked: Value,
+    copy: Value,
+    depth: number,
+  ) => {
+    if (!("toJSON" in value) || typeof value.toJSON !== "function") return masked;
+    let sent: unknown;
+    try {
+      sent = value.toJSON();
+    } catch {
+      return masked;
+    }
+    const clean = maskedValue(sent, depth + 1);
+    if (Object.is(clean, sent)) return masked;
+    const own = masked === value ? Object.defineProperties(copy, fieldsOf(value)) : masked;
+    return Object.defineProperty(own, "toJSON", {
+      value: () => clean,
+      configurable: true,
+      writable: true,
+    });
   };
   const maskedObject = <Value extends object>(value: Value, copy: Value, depth: number): Value => {
     if (Array.isArray(value) && Array.isArray(copy)) {
       for (const each of value) copy.push(maskedValue(each, depth + 1));
       return copy.some((each, at) => !Object.is(each, value[at])) ? copy : value;
     }
-    const fields: PropertyDescriptorMap = Object.getOwnPropertyDescriptors(value);
+    const fields = fieldsOf(value);
     let changed = false;
-    // V8 reads an error's stack through an accessor that only answers for that very error.
-    if (value instanceof Error && fields["stack"]?.get !== undefined) {
-      const { stack } = value;
-      fields["stack"] = { value: stack, writable: true, enumerable: false, configurable: true };
-    }
     // By symbol too: an error of Effect keeps all it was made with under one, and prints it.
     for (const key of Reflect.ownKeys(fields)) {
       const field = fields[key];

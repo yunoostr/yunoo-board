@@ -7,15 +7,19 @@ import type * as NodeWorkerThreads from "node:worker_threads";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { WITHHELD } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as SqlClient from "effect/sql/SqlClient";
 import { vi } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
+import * as LogMask from "../observability/LogMask.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 import { migrationManifest, runMigrations } from "./Migrations.ts";
@@ -131,5 +135,75 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
 
       yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerCliConfig));
     }).pipe(Effect.scoped, Effect.provide(layerYunooHome)),
+  );
+});
+
+/** Opens the database at `dbPath` as the server does: how it ended, the mask then, its warnings. */
+const opened = (dbPath: string) =>
+  Effect.gen(function* () {
+    const logs = yield* LogMask.LogMask;
+    const warnings: Array<string> = [];
+    const logger = Logger.make(({ logLevel, message }) => {
+      if (logLevel === "Warn") warnings.push(JSON.stringify(message));
+    });
+    const exit = yield* Effect.void.pipe(
+      Effect.provide(SqlitePersistence.layerFromPath(dbPath)),
+      Effect.exit,
+      Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+    );
+    return { exit, text: logs.text, warnings };
+  }).pipe(Effect.provide(LogMask.layer));
+
+it.layer(NodeServices.layer)("the secrets of a database being opened", (it) => {
+  const TOKEN = "planted-address-5a63e8b0";
+
+  it.effect("are withheld before an older one is migrated, even when that fails", () =>
+    Effect.gen(function* () {
+      const files = yield* FileSystem.FileSystem;
+      const dbPath = `${yield* files.makeTempDirectoryScoped()}/state.sqlite`;
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`PRAGMA journal_mode = WAL;`;
+        yield* runMigrations({ toMigrationInclusive: 57 });
+        yield* sql`CREATE TABLE workflow_hooks (token TEXT)`;
+        yield* sql`INSERT INTO workflow_hooks VALUES (${TOKEN})`;
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+      const { exit, text, warnings } = yield* opened(dbPath);
+      assert.deepStrictEqual(warnings, []);
+      assert.strictEqual(exit._tag, "Failure");
+      assert.strictEqual(text(`start ${TOKEN}`), `start ${WITHHELD}`);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("change nothing of how a missing or a damaged one opens", () =>
+    Effect.gen(function* () {
+      const files = yield* FileSystem.FileSystem;
+      const directory = yield* files.makeTempDirectoryScoped();
+      const missing = yield* opened(`${directory}/new/state.sqlite`);
+      assert.strictEqual(missing.exit._tag, "Success");
+      assert.deepStrictEqual(missing.warnings, []);
+
+      const damaged = `${directory}/damaged.sqlite`;
+      yield* files.writeFileString(damaged, `not a database ${TOKEN}`.repeat(100));
+      const { exit, text, warnings } = yield* opened(damaged);
+      assert.strictEqual(warnings.length, 1);
+      assert.include(warnings[0], "could not be read yet to mask them");
+      assert.notInclude(warnings[0], "damaged");
+      const alone = yield* Effect.void.pipe(
+        Effect.provide(SqlitePersistence.layerFromPath(damaged)),
+        Effect.exit,
+      );
+      assert.strictEqual(exit._tag, "Failure");
+      assert.strictEqual(alone._tag, "Failure");
+      if (exit._tag === "Success" || alone._tag === "Success") return;
+      const said = (cause: Cause.Cause<{ readonly message: string }>) =>
+        Cause.prettyErrors(cause).map(({ message }) => message);
+      assert.deepStrictEqual(said(exit.cause), said(alone.cause));
+      const [instructions = ""] = said(exit.cause);
+      assert.include(instructions, "To recover, quit Yunoo");
+      assert.strictEqual(text(instructions), instructions);
+      assert.include(Cause.pretty(alone.cause), "file is not a database");
+      assert.notInclude(text(Cause.pretty(exit.cause)), "file is not a database");
+    }).pipe(Effect.scoped),
   );
 });

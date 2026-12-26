@@ -1,7 +1,13 @@
+import { WITHHELD } from "@yunoo/contracts";
+import { maskOfSecrets } from "@yunoo/shared/heldSecrets";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as SqlClient from "effect/sql/SqlClient";
+
+import * as ServerConfig from "../config.ts";
+import { databaseSecrets, storedSecrets } from "../secrets/heldAtStart.ts";
 
 /**
  * Withholds the secrets of the server in what it logs and traces. Those are written at once and
@@ -11,28 +17,118 @@ export class LogMask extends Context.Service<
   LogMask,
   {
     readonly text: (text: string) => string;
-    readonly set: (text: (text: string) => string) => void;
+    /** `isWhole` once every secret held is in it. */
+    readonly set: (text: (text: string) => string, isWhole: boolean) => void;
     /** What reads the secrets again and gives them to `set`. Runs now too. */
     readonly follow: (read: Effect.Effect<void>) => Effect.Effect<void>;
     /** After a secret is stored: nothing logs it before the next read. */
     readonly refresh: Effect.Effect<void>;
+    /** What SQLite said of a failure. It can quote anything, so it waits for a whole mask. */
+    readonly databaseSaid: (said: string) => void;
+    /** Adds the secrets of a database just opened, before anything else is asked of it. */
+    readonly readDatabase: (sql: SqlClient.SqlClient) => Effect.Effect<void>;
+    /** Says that a database which does not open could not be asked for its secrets. */
+    readonly databaseUnopened: Effect.Effect<void>;
+    /** Says in the logs what of the secrets could not be read before they began. */
+    readonly warn: Effect.Effect<void>;
   }
 >()("yunoo/observability/LogMask") {}
 
-export const layer = Layer.sync(LogMask, () => {
+/** A start waits no longer for secrets that are slow to read. */
+const READ_WITHIN = "1 second";
+/** Sentences of SQLite kept to be withheld: a failure met again and again says the same. */
+const SENTENCES_KEPT = 100;
+
+const make = Effect.fn("LogMask.make")(function* (
+  stored: Effect.Effect<{ readonly secrets: ReadonlyArray<string>; readonly isWhole: boolean }>,
+) {
   let current = (text: string) => text;
-  let read: Effect.Effect<void> = Effect.void;
+  let isWhole = false;
+  let inFolder: ReadonlyArray<string> = [];
+  let isFolderRead = false;
+  let inDatabase: ReadonlyArray<string> = [];
+  let atStart = maskOfSecrets([]);
+  let isDatabaseAsked = false;
+  const said = new Set<string>();
+  const known = () => {
+    atStart = maskOfSecrets([...inFolder, ...inDatabase]);
+  };
+  const readFolder = Effect.map(stored, (read) => {
+    inFolder = read.secrets;
+    isFolderRead = read.isWhole;
+    known();
+  });
+  const databaseUnread = (reason: string) =>
+    Effect.logWarning(
+      "The addresses that start runs could not be read yet to mask them. Until they are, what the database says of a failure is withheld.",
+      { reason },
+    );
+  yield* readFolder;
+  let read: Effect.Effect<void> = readFolder;
   return LogMask.of({
-    text: (text) => current(text),
-    set: (text) => {
+    text: (text) => {
+      const masked = current(text);
+      if (isWhole) return masked;
+      return [...said].reduce(
+        (rest, sentence) => rest.replaceAll(sentence, () => WITHHELD),
+        atStart.text(masked),
+      );
+    },
+    set: (text, isAll) => {
       current = text;
+      isWhole ||= isAll;
+      if (isWhole) said.clear();
     },
     follow: Effect.fn("LogMask.follow")(function* (next) {
       read = next;
       yield* next;
     }),
     refresh: Effect.suspend(() => read),
+    databaseSaid: (sentence) => {
+      if (!isWhole && sentence !== "" && said.size < SENTENCES_KEPT) said.add(sentence);
+    },
+    databaseUnopened: Effect.suspend(() =>
+      isDatabaseAsked ? Effect.void : databaseUnread("NotOpened"),
+    ),
+    readDatabase: Effect.fn("LogMask.readDatabase")((sql) => {
+      isDatabaseAsked = true;
+      return databaseSecrets(sql).pipe(
+        Effect.timeout(READ_WITHIN),
+        Effect.matchEffect({
+          onFailure: (error) =>
+            databaseUnread(error._tag === "SqlError" ? error.reason._tag : error._tag),
+          onSuccess: (secrets) =>
+            Effect.sync(() => {
+              inDatabase = secrets;
+              known();
+            }),
+        }),
+      );
+    }),
+    warn: Effect.suspend(() =>
+      isFolderRead
+        ? Effect.void
+        : Effect.logWarning(
+            "Some of the stored secrets could not be read to mask them. One of them can show in the logs until they are.",
+          ),
+    ),
   });
+});
+
+/** Knows no secret until it is given some. */
+export const layer = Layer.effect(LogMask, make(Effect.succeed({ secrets: [], isWhole: true })));
+
+/** Knows the stored secrets from the start. */
+export const makeServer = Effect.gen(function* () {
+  const { secretsDir } = yield* ServerConfig.ServerConfig;
+  const context = yield* Effect.context<Effect.Services<ReturnType<typeof storedSecrets>>>();
+  return yield* make(
+    storedSecrets(secretsDir).pipe(
+      Effect.timeout(READ_WITHIN),
+      Effect.orElseSucceed(() => ({ secrets: [], isWhole: false })),
+      Effect.provideContext(context),
+    ),
+  );
 });
 
 /** `refresh` of the server, or nothing where no log is masked. */

@@ -7,7 +7,7 @@ import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
-import { maskedCause } from "../secrets/maskedCause.ts";
+import { maskedCause } from "@yunoo/shared/maskedCause";
 import { rpcRequestDuration, rpcRequestsTotal, withMetrics } from "./Metrics.ts";
 
 type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];

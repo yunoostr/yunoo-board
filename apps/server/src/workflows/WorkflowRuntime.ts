@@ -37,12 +37,13 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { watchDirectoryPath } from "../watchDirectoryReplacements.ts";
 import {
   engineTag,
   parked,
-  text,
+  wholeText,
   type UnmadeVersion,
   unsound,
   type WorkflowDefinition,
@@ -51,6 +52,7 @@ import type * as WorkflowEngine from "./WorkflowEngine.ts";
 import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
+import * as WorkflowStore from "./WorkflowStore.ts";
 import * as AutomationInbox from "../automations/AutomationInbox.ts";
 import * as Automations from "../automations/Automations.ts";
 import { automationDefinition, closesRequests } from "../automations/automationWorkflow.ts";
@@ -314,7 +316,7 @@ const loadProblem = (
   // Node names the place as `file:///…/name.ts:12` or `…/name.ts:12:5`, with a `?n` when reloaded.
   const match = new RegExp(`(?:^|[\\\\/])${escaped}(?:\\?\\d+)?:(\\d+)`).exec(stack);
   const line = match === null ? undefined : Number(match[1]);
-  return { message: text(cause), file, ...(line === undefined ? {} : { line }) };
+  return { message: wholeText(cause), file, ...(line === undefined ? {} : { line }) };
 };
 
 /**
@@ -524,6 +526,15 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
   });
   const told = (problem: WorkflowDefinitionProblem) =>
     problem.file === undefined ? problem.message : `${problem.file}: ${problem.message}`;
+  const secrets = yield* KnownSecrets.mask;
+  /** For whoever reads them: kept whole until here, as a reason cut first can end inside a secret. */
+  const shown = (problems: ReadonlyArray<WorkflowDefinitionProblem>) =>
+    Effect.map(secrets, (mask) =>
+      problems.map((problem) => ({
+        ...problem,
+        message: WorkflowStore.detailCut(mask.text(problem.message)),
+      })),
+    );
   const report = Effect.suspend(() => {
     const problems = [
       ...broken.values(),
@@ -532,10 +543,12 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       ...between,
       ...(notStarted === null ? [] : [{ message: notStarted }]),
     ];
-    return SubscriptionRef.update(state, (current) => ({
-      revision: current.revision + 1,
-      problem: problems.length === 0 ? null : problems.map(told).join("\n"),
-    }));
+    return Effect.flatMap(shown(problems), (each) =>
+      SubscriptionRef.update(state, (current) => ({
+        revision: current.revision + 1,
+        problem: each.length === 0 ? null : each.map(told).join("\n"),
+      })),
+    );
   });
 
   const directoryMissing = yield* Ref.make(false);
@@ -644,7 +657,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
         down,
       };
       failedWith = asked(definitions);
-      return `The workflow engine did not start: ${text(Cause.squash(built.cause))}`;
+      return `The workflow engine did not start: ${wholeText(Cause.squash(built.cause))}`;
     },
     // Once `ready` is replaced it must be settled, or every caller waits on it for good.
     Effect.uninterruptible,
@@ -1170,7 +1183,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
       Effect.catchTags({
         PlatformError: (error) =>
           Effect.succeed({
-            problem: { message: `Could not write in ${directory}: ${text(error)}` },
+            problem: { message: `Could not write in ${directory}: ${wholeText(error)}` },
           } as const),
       }),
     );
@@ -1180,7 +1193,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     if (problems.length > 0) return refusal(problems);
     const written = yield* fileSystem.writeFileString(file, source).pipe(Effect.result);
     if (written._tag === "Failure") {
-      return refusal([{ message: `Could not write ${file}: ${text(written.failure)}` }]);
+      return refusal([{ message: `Could not write ${file}: ${wholeText(written.failure)}` }]);
     }
     return yield* taken(name);
   });
@@ -1194,7 +1207,7 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
     const source = yield* fileSystem.readFileString(file).pipe(Effect.option);
     const removed = yield* fileSystem.remove(file).pipe(Effect.result);
     if (removed._tag === "Failure") {
-      return refusal([{ message: `Could not delete ${name}: ${text(removed.failure)}` }]);
+      return refusal([{ message: `Could not delete ${name}: ${wholeText(removed.failure)}` }]);
     }
     const result = yield* taken(name);
     const needed = held.get(name);
@@ -1240,13 +1253,23 @@ export const make = Effect.fn("WorkflowRuntime.make")(function* <E, R>(
           const gone = [...held]
             .filter(([name]) => !files.some((file) => file.name === name))
             .flatMap(([, problems]) => problems);
-          return { directory, single, files, problems: [...misnamed, ...between, ...gone], ...at };
+          return {
+            directory,
+            single,
+            files: yield* Effect.forEach(files, (file) =>
+              Effect.map(shown(file.problems), (problems) => ({ ...file, problems })),
+            ),
+            problems: yield* shown([...misnamed, ...between, ...gone]),
+            ...at,
+          };
         }),
         save: Effect.fn("WorkflowDefinitions.save")(function* (name, source) {
-          return yield* lock.withPermits(1)(save(name, source));
+          const answer = yield* lock.withPermits(1)(save(name, source));
+          return { ...answer, problems: yield* shown(answer.problems) };
         }),
         remove: Effect.fn("WorkflowDefinitions.remove")(function* (name) {
-          return yield* lock.withPermits(1)(remove(name));
+          const answer = yield* lock.withPermits(1)(remove(name));
+          return { ...answer, problems: yield* shown(answer.problems) };
         }),
         health: Effect.sync(() => ({ stopped: down, aside })),
       }),
@@ -1482,7 +1505,7 @@ export const layer = Layer.effectContext(
                   catch: (cause) => ({
                     name: Automations.workflowName(version.id),
                     version: version.version,
-                    problem: text(cause),
+                    problem: wholeText(cause),
                     unreadable: !("graph" in version),
                     onEnd: closesRequests(inbox),
                   }),
