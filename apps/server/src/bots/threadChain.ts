@@ -75,8 +75,8 @@ interface Moment {
 
 /**
  * What set a thread to work as of `until`, since a person's last message there, taken at `led`. A
- * message counts once a turn takes it. What it hands on dates from when it was sent; a report also
- * from when it was taken, as it may gain another task's until then.
+ * message counts once a turn takes it. What it hands on dates from when it was first sent, a
+ * delegated task from its end; any other report also from when it was taken, as it may change.
  */
 const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
   const sql = yield* SqlClient.SqlClient;
@@ -90,7 +90,8 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
     readonly at: string | null;
   }>`
     WITH taken AS (
-      SELECT message.message_id, message.payload_json AS payload, message.created_at AS sent,
+      SELECT message.message_id, message.payload_json AS payload,
+        COALESCE(json_extract(message.payload_json, '$.firstSentAt'), message.created_at) AS sent,
         MAX(message.created_at,
           COALESCE(json_extract(run.payload_json, '$.startedAt'), message.created_at)) AS at,
         json_extract(message.payload_json, '$.scheduledTaskId') IS NOT NULL
@@ -117,7 +118,10 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
       FROM since
       WHERE json_extract(payload, '$.notification.source.childThreadId') IS NOT NULL
       UNION
-      SELECT task.child_thread_id, since.sent, since.at
+      SELECT task.child_thread_id,
+        -- A later end is not the one this report tells.
+        CASE WHEN task.completed_at <= since.at THEN task.completed_at ELSE since.sent END,
+        CASE WHEN task.completed_at <= since.at THEN task.completed_at ELSE since.at END
       FROM since, json_each(since.payload, '$.delegatedCompletion.taskIds') AS ended
       LEFT JOIN orchestration_v2_projection_subagents AS task
         ON task.thread_id = ${id} AND task.subagent_id = ended.value

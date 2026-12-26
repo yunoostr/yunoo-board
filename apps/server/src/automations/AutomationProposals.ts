@@ -224,7 +224,7 @@ const UNATTENDED: { readonly [why in Unattended["why"]]: string } = {
   lost: "What started this work can no longer be traced",
   workflow: "An automation or a workflow started this work, not the owner",
   automatic:
-    "A scheduled task, a workflow or a watched pull request asked for this work, not the owner",
+    "A scheduled task, a workflow or something being watched asked for this work, not the owner",
 };
 
 /**

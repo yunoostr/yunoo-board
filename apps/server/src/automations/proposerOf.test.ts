@@ -66,6 +66,12 @@ const SAID = {
     creationSource: "server",
     delegatedCompletion: { parentRunId: "run", generation: 1, taskIds: ["delegated"] },
   },
+  /** The same report, once the task delegated to the thread "second" joined it. */
+  joined: {
+    createdBy: "agent",
+    creationSource: "server",
+    delegatedCompletion: { parentRunId: "run", generation: 1, taskIds: ["delegated", "second"] },
+  },
   /** A watched pull request changed. */
   watch: {
     createdBy: "agent",
@@ -96,6 +102,8 @@ const mayPropose = (
   asks: ReadonlyArray<{ readonly from: string; readonly to: string; readonly at?: number }> = [],
   person?: string,
   said: ReadonlyArray<Said> = [],
+  /** The minute each delegated task ended. */
+  ended: { readonly child?: number; readonly second?: number } = {},
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -120,9 +128,12 @@ const mayPropose = (
     }
     yield* sql`
       INSERT INTO orchestration_v2_projection_subagents (subagent_id, thread_id, parent_node_id,
-        provider, origin, status, child_thread_id, updated_at, payload_json)
-      VALUES ('delegated', 'own', 'node', 'claude', 'app_owned', 'completed', 'child',
-        ${minute(0)}, '{}')
+        provider, origin, status, child_thread_id, completed_at, updated_at, payload_json)
+      VALUES
+        ('delegated', 'own', 'node', 'claude', 'app_owned', 'completed', 'child',
+          ${ended.child === undefined ? null : minute(ended.child)}, ${minute(0)}, '{}'),
+        ('second', 'own', 'node', 'claude', 'app_owned', 'completed', 'second',
+          ${ended.second === undefined ? null : minute(ended.second)}, ${minute(0)}, '{}')
     `;
     for (const [index, { from, to, at: written = 0 }] of asks.entries()) {
       const mail = `mail-${index}`;
@@ -333,6 +344,39 @@ it.effect.each(CHILDREN)(
       assert.strictEqual(yield* asked(threads, heard), "denied");
       assert.strictEqual(yield* asked(threads, [...heard, { ...PERSON, at: 9 }]), "allowed");
     }),
+);
+
+it.effect("each task of a report counts as its thread was when the task ended", () =>
+  Effect.gen(function* () {
+    const delegated = { ...childOf("own", "subagent"), ...createdAt(3) };
+    const threads = [threadOf("own"), threadOf("child", delegated), threadOf("second", delegated)];
+    const may = (
+      woken: Said & { readonly in: string },
+      ended: { readonly child: number; readonly second: number },
+    ) =>
+      mayPropose(
+        threads,
+        [],
+        undefined,
+        [
+          { ...PERSON, at: 1, taken: 1 },
+          { by: "joined", at: 4, taken: 8 },
+          woken,
+          { ...PERSON, at: 7, in: woken.in },
+        ],
+        ended,
+      );
+    const ended = { child: 4, second: 6 };
+    // Woken before it ended, whoever writes there before the report is taken.
+    assert.strictEqual(yield* may({ ...SCHEDULE, at: 5, in: "second" }, ended), "denied");
+    // Woken once it had ended: the report owes nothing to that.
+    assert.strictEqual(yield* may({ ...SCHEDULE, at: 5, in: "child" }, ended), "allowed");
+    // Ended again since the report was taken: that date says nothing of the first end.
+    assert.strictEqual(
+      yield* may({ ...SCHEDULE, at: 4, in: "child" }, { ...ended, child: 9 }),
+      "denied",
+    );
+  }),
 );
 
 it.effect("a report from a thread that is gone is refused", () =>

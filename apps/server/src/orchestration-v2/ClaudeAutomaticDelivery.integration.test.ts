@@ -28,6 +28,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -939,6 +940,11 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
               event.payload.id !== parent.id &&
               event.payload.status === "starting",
           );
+          const steer = Effect.map(orchestrator.getThreadProjection(threadId), ({ messages }) =>
+            messages.find((message) => message.id === steerId)!,
+          );
+          const { createdAt: firstSentAt } = yield* steer;
+          yield* TestClock.adjust("1 second");
           yield* answer(offers[0]!);
           yield* cancel(offers[1]!);
           yield* Fiber.join(ended);
@@ -954,6 +960,11 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
           );
           assert.deepEqual(behind[0]?.modelSelection, modelSelection);
           assert.include(offeredText(offers[2]), "Message before");
+          // Sent again it is dated anew, and still says when it was first sent.
+          const requeued = yield* steer;
+          assert.isTrue(DateTime.isGreaterThan(requeued.createdAt, firstSentAt));
+          assert.deepEqual(requeued.firstSentAt, firstSentAt);
+          yield* TestClock.adjust("1 second");
           // Promoted into that run, Claude drops it again; it is queued again, then reaches Claude.
           const before = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
             (run) => run.userMessageId === MessageId.make("before"),
@@ -967,6 +978,8 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
           });
           yield* worker.drain();
           assert.equal(offers[3]?.priority, "next");
+          assert.deepEqual((yield* steer).firstSentAt, firstSentAt);
+          yield* TestClock.adjust("1 second");
           const beforeEnded = yield* settled(before.id, "completed");
           const steerStarting = yield* watch(
             (event) =>
@@ -984,6 +997,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
           assert.equal(offers.length, 5);
           assert.equal(offers[4]?.priority, undefined);
           assert.include(offeredText(offers[4]), "Message steer");
+          assert.deepEqual((yield* steer).firstSentAt, firstSentAt);
           return;
         }
 
