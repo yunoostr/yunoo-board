@@ -2633,17 +2633,21 @@ describe("a queue that is full", () => {
         yield* runMigrations();
         const runs = yield* AutomationRuns.AutomationRuns;
         const sql = yield* SqlClient.SqlClient;
-        const fills = Effect.map(runs.list, ({ automations }) =>
-          automations.map((each) => each.queueFull?.by),
-        );
+        // Both are created at the same time, so the list gives them in any order.
+        const fills = (id: AutomationId) =>
+          Effect.map(
+            runs.list,
+            ({ automations }) => automations.find((each) => each.id === id)?.queueFull,
+          );
         const parallel = yield* automationWith(opened("project-1"), "parallel");
         yield* running(parallel, AutomationRuns.QUEUED_AT_MOST + 1);
         yield* sql`UPDATE workflow_runs SET run_id = 'other-' || run_id`;
         const queued = yield* automationWith(opened("project-1"), "queue");
         yield* running(queued, AutomationRuns.QUEUED_AT_MOST + 1);
-        assert.deepStrictEqual(yield* fills, [undefined, "turn"]);
+        assert.isUndefined(yield* fills(parallel));
+        assert.deepStrictEqual(yield* fills(queued), { count: 20, by: "turn" });
         yield* runs.setEnabled({ id: queued, enabled: false });
-        assert.deepStrictEqual(yield* fills, [undefined, undefined]);
+        assert.isUndefined(yield* fills(queued));
       }).pipe(Effect.provide(layer));
     }),
   );
