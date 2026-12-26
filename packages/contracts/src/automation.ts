@@ -1051,6 +1051,13 @@ export const AutomationSummary = Schema.Struct({
    * read as text. Absent while all is well.
    */
   problem: Schema.optionalKey(Schema.String),
+  /**
+   * What gives the published version back its starts, while it cannot start: `publish` it again as
+   * it is, or `change` it first. `unreadable` when its draft cannot be read either. Read as text.
+   */
+  cannotStart: Schema.optionalKey(Schema.String),
+  /** Publishing it now gives up what came while it could not start. */
+  publishGivesUp: Schema.optionalKey(Schema.Boolean),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -1095,7 +1102,7 @@ export type AutomationProjectServices = typeof AutomationProjectServices.Type;
 export const Automation = Schema.Struct({
   ...AutomationSummary.fields,
   draft: AutomationDraft,
-  /** The graph of `publishedVersion`, which is what runs. */
+  /** The graph of `publishedVersion`, which is what runs; null too when it cannot be read. */
   published: Schema.NullOr(AutomationGraph),
   /**
    * The services of the server's projects, and of those its draft names, by kind (`linear`,
@@ -1121,6 +1128,8 @@ export const AutomationListResult = Schema.Struct({
   automations: Schema.Array(AutomationSummary),
   /** Every project's services: what a template can use before any automation does. */
   services: Schema.optionalKey(AutomationProjectServices),
+  /** No automation runs for now: the engine did not start, and is tried again by itself. */
+  stopped: Schema.optionalKey(Schema.Boolean),
 });
 export type AutomationListResult = typeof AutomationListResult.Type;
 
@@ -1551,14 +1560,24 @@ export const AutomationMergePin = Schema.Struct({
 });
 export type AutomationMergePin = typeof AutomationMergePin.Type;
 
-/** One thing an approval does to an issue once it is given. */
+/** One thing an answer to an approval does to an issue or a pull request. */
 export const AutomationInboxChange = Schema.Struct({
-  /** An issue step's action, such as `setState`. Read as text: a newer server may add one. */
+  /** A step's action, such as `setState`. Read as text: a newer server may add one. */
   action: Schema.String,
-  /** The state, priority, labels or account it sets; absent for a comment, or while unknown. */
+  /**
+   * The state, priority, labels or account it sets, the title of the issue it files, the commit it
+   * merges; absent for a comment, or while unknown.
+   */
   value: Schema.optionalKey(Schema.String),
   /** It goes by what a later step gives, and may come to nothing. */
   unsure: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * Why it cannot be made as things are, so that the run stops there: `missingState`,
+   * `missingItem`, `notApproved`, `newCommits`, `closed`. Read as text: a newer server may add one.
+   */
+  blocked: Schema.optionalKey(Schema.String),
+  /** The item was so already when the owner was asked. It is made all the same. */
+  already: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AutomationInboxChange = typeof AutomationInboxChange.Type;
 
@@ -1581,10 +1600,111 @@ export const AutomationInboxBot = Schema.Struct({
 });
 export type AutomationInboxBot = typeof AutomationInboxBot.Type;
 
+/** An issue or a pull request an answer changes, or an issue it files. */
+export const AutomationInboxTarget = Schema.Struct({
+  /** `issue` or `pullRequest`. Read as text: a newer server may add one. */
+  kind: Schema.String,
+  /** By kind: `linear`, `github`. */
+  service: Schema.optionalKey(Schema.String),
+  /** Such as "VEL-55"; its address when it could not be read, absent when no step gave it yet. */
+  name: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+  url: Schema.optionalKey(Schema.String),
+  /** Why it could not be read, by a failure's `trouble`, such as `unavailable`. */
+  unread: Schema.optionalKey(Schema.String),
+  changes: Schema.Array(AutomationInboxChange),
+});
+export type AutomationInboxTarget = typeof AutomationInboxTarget.Type;
+
+/**
+ * What comes after an answer, by the steps that will run and what the run knows when it asks. With
+ * no target and nothing else said, it changes nothing.
+ */
+export const AutomationInboxAhead = Schema.Struct({
+  /** What it changes, in the order of the steps, up to what is not known yet. */
+  targets: Schema.Array(AutomationInboxTarget),
+  /** The bots and the workflows that may run: what they change is not known. */
+  bots: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
+  workflows: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** It may change more, by a condition or an answer not known yet. */
+  more: Schema.optionalKey(Schema.Literal(true)),
+  /** It asks the owner again before what comes next. */
+  asksAgain: Schema.optionalKey(Schema.Literal(true)),
+  /** It may ask the owner again, by a condition not known yet. */
+  mayAskAgain: Schema.optionalKey(Schema.Literal(true)),
+  /** It may write in the owner's inbox. */
+  tells: Schema.optionalKey(Schema.Literal(true)),
+  /** As things are, a step fails and the run stops there. */
+  stops: Schema.optionalKey(Schema.Literal(true)),
+});
+export type AutomationInboxAhead = typeof AutomationInboxAhead.Type;
+
+/** A piece of an approval's question. */
+export const AutomationQuestionPart = Schema.Struct({
+  text: Schema.String,
+  /**
+   * Who wrote it when the owner did not: `bot`, `issue`, `pullRequest` or `other`. Read as text: a
+   * newer server may add one.
+   */
+  from: Schema.optionalKey(Schema.String),
+});
+export type AutomationQuestionPart = typeof AutomationQuestionPart.Type;
+
+/** What ends a line of a question, in the owner's words as in a value. */
+export const QUESTION_LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
+
+const LIST_MARKER = /^(?:[-*+•]\s+)?(?:\p{L}|\p{N}+)[.)](?=\s|$)/u;
+
+/** Whether the owner wrote words among the parts of a line: a bullet or a number says nothing. */
+export const hasOwnerWords = (line: ReadonlyArray<AutomationQuestionPart>) => {
+  const value = line.findIndex((part) => part.from !== undefined);
+  const start = value === -1 ? line.length : value;
+  const opening = line
+    .slice(0, start)
+    .map((part) => part.text)
+    .join("")
+    .trim()
+    .replace(LIST_MARKER, "");
+  const others = line.slice(start).flatMap((part) => (part.from === undefined ? part.text : []));
+  return [opening, ...others].some((text) => /\p{L}/u.test(text));
+};
+
+/**
+ * Whether a value holds in a line of the owner's: longer, or with lines of its own, it would hide
+ * their words or pass for them. `after` is the rest of the line.
+ */
+export const fitsInLine = (value: string, after: ReadonlyArray<AutomationQuestionPart>) => {
+  const text = value.trim();
+  return !QUESTION_LINE_BREAK.test(text) && [...text].length <= valueMost(after);
+};
+
+/** How much of a value a line shows: little before the owner's words, so they are seen too. */
+export const valueMost = (after: ReadonlyArray<AutomationQuestionPart>) =>
+  hasOwnerWords(after) ? 60 : 200;
+
+/** Who wrote what several parts say together: a bot when one did, being the least sure. */
+export const questionOrigin = (parts: ReadonlyArray<AutomationQuestionPart>) => {
+  const origins = new Set(parts.flatMap((part) => part.from ?? []));
+  const [only = "other"] = origins;
+  return origins.size < 2 ? only : origins.has("bot") ? "bot" : "other";
+};
+
+/** An approval's question with its title set apart, so no client guesses who wrote a line. */
+export const AutomationAsked = Schema.Struct({
+  title: Schema.String,
+  /** Who wrote the title, when no line has words of the owner's. */
+  titleFrom: Schema.optionalKey(Schema.String),
+  /** The rest of it; the whole question when the title shows only a part of its line. */
+  body: Schema.Array(AutomationQuestionPart),
+});
+export type AutomationAsked = typeof AutomationAsked.Type;
+
 export const AutomationInboxApproval = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("approval"),
   question: Schema.String,
+  /** `question` in parts; absent on one asked before the server kept them. */
+  asked: Schema.optionalKey(AutomationAsked),
   approveLabel: Schema.String,
   refuseLabel: Schema.String,
   /** When no answer counts as `onTimeout`; null for no limit. */
@@ -1602,6 +1722,9 @@ export const AutomationInboxApproval = Schema.Struct({
   /** The bots and the workflows that may run once it is given: what they change is not known. */
   botsAfter: Schema.optionalKey(Schema.Array(AutomationInboxBot)),
   workflowsAfter: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** What each answer leads to; absent on one asked before the server said it. */
+  ifApproved: Schema.optionalKey(AutomationInboxAhead),
+  ifRefused: Schema.optionalKey(AutomationInboxAhead),
 });
 
 /**

@@ -97,7 +97,14 @@ export const daily = (
   options?: { readonly weekdays?: ReadonlyArray<number> },
 ): Trigger<Tick> => {
   checkOptions(`daily("${timeOfDay}")`, options, ["weekdays"]);
-  const weekdays = options?.weekdays;
+  // A file is not type-checked: null is none given, and a Set is as good as a list.
+  const listed = options?.weekdays ?? undefined;
+  if (listed !== undefined && (typeof listed !== "object" || !(Symbol.iterator in listed))) {
+    throw new Error(
+      `daily's weekdays are a list of days from 0 (Sunday) to 6 (Saturday), not ${JSON.stringify(listed)}.`,
+    );
+  }
+  const weekdays = listed === undefined ? undefined : [...listed];
   // Read once here: a time the schedule cannot read would otherwise never fire, without a word.
   const time = parseTimeOfDay(timeOfDay);
   if (time === null) {
@@ -159,10 +166,10 @@ const isReadable = {
   ),
 };
 const MADE_BY = {
-  schedule: "Make it with yunoo.every(…) or yunoo.daily(…).",
-  webhook: "Make it with yunoo.webhook(…).",
-  issues: "Make it with yunoo.issues.opened(…).",
-  pullRequests: "Make it with yunoo.pullRequests.opened(…).",
+  schedule: "Make it with yunoo.every(…) or yunoo.daily(…), and check what they are given.",
+  webhook: "Make it with yunoo.webhook(…), and check what it is given.",
+  issues: "Make it with yunoo.issues.opened(…), and check what it is given.",
+  pullRequests: "Make it with yunoo.pullRequests.opened(…), and check what it is given.",
 };
 
 /** Why the engine could not go by `trigger`: one written by hand can lack what it reads. */
@@ -214,6 +221,17 @@ const openedId = (
   // A tuple, so no label or query can be read as part of another.
   JSON.stringify([kind, options.project, options.labels?.toSorted() ?? [], options.query ?? ""]);
 
+/** `options` without what a file, which is not type-checked, left null. */
+const given = ({
+  project,
+  labels,
+  query,
+}: Pick<OpenedTrigger, "project" | "labels" | "query">) => ({
+  project,
+  ...(labels ? { labels } : {}),
+  ...(query ? { query } : {}),
+});
+
 /**
  * A run for each issue opened in the project's tracker from now on, with the issue as its
  * payload (`Issue`). Issues that were already there when the workflow was first loaded start
@@ -226,7 +244,7 @@ export const issuesOpened = (options: {
   readonly query?: string;
 }): Trigger<Issue> => {
   checkOptions("issues.opened", options, ["project", "labels", "query"]);
-  return { kind: "issues", id: openedId("issues", options), ...options };
+  return { kind: "issues", id: openedId("issues", options), ...given(options) };
 };
 
 /**
@@ -238,5 +256,5 @@ export const pullRequestsOpened = (options: {
   readonly query?: string;
 }): Trigger<PullRequest> => {
   checkOptions("pullRequests.opened", options, ["project", "query"]);
-  return { kind: "pullRequests", id: openedId("pullRequests", options), ...options };
+  return { kind: "pullRequests", id: openedId("pullRequests", options), ...given(options) };
 };

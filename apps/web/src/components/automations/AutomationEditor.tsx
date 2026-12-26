@@ -1187,7 +1187,11 @@ function Editor(props: {
                   aria-hidden
                   className={cn(
                     "size-1.5 rounded-full",
-                    published.enabled ? "bg-success" : "border border-muted-foreground",
+                    !published.enabled
+                      ? "border border-muted-foreground"
+                      : summary?.cannotStart !== undefined || listed.data?.stopped === true
+                        ? "bg-warning"
+                        : "bg-success",
                   )}
                 />
                 {published.enabled ? <T>Active</T> : <T>Paused</T>}
@@ -1304,6 +1308,36 @@ function Editor(props: {
           )}`}
         </div>
       )}
+      {/* No engine could start: nothing here is wrong, nor to be done. */}
+      {listed.data?.stopped === true && published.version !== null && error === null ? (
+        <div role="status" className="border-b px-6 py-2 text-sm text-warning-foreground">
+          <T>Automations are stopped for now. Yunoo tries again by itself.</T>
+        </div>
+      ) : null}
+      {summary?.cannotStart !== undefined && error === null ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-2 text-sm"
+        >
+          <span className="min-w-0 flex-1 basis-64 text-warning-foreground">
+            {published.enabled
+              ? summary.cannotStart === "publish"
+                ? gt`This automation cannot start. Publish it again to put it back to work.`
+                : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
+              : summary.cannotStart === "publish"
+                ? gt`This automation cannot start. Publish it again before you turn it on.`
+                : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
+            {summary.publishGivesUp === true
+              ? ` ${gt`What came in meanwhile will start nothing.`}`
+              : null}
+          </span>
+          {summary.cannotStart === "publish" && !readOnly && trial === null ? (
+            <Button size="xs" disabled={busy || conflict} onClick={() => void apply(false)}>
+              <T>Publish</T>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {/* On, but blind to what it watches: said here as in the list, with the way to fix it. */}
       {published.enabled &&
       error === null &&
