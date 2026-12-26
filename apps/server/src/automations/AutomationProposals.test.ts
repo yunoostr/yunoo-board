@@ -41,8 +41,13 @@ import { fakeTracker, issueOf } from "./testing/fakeTracker.ts";
 
 const SECRET = "planted-9f27c1d4e8b05a63";
 const text = (value: string) => [{ text: value }];
-const HUGO = { botId: BotId.make("hugo"), threadId: ThreadId.make("thread-hugo") };
-const MEGUMI = { botId: BotId.make("megumi"), threadId: ThreadId.make("thread-megumi") };
+const proposer = (botId: string) =>
+  ({
+    botId: BotId.make(botId),
+    threadId: ThreadId.make(`thread-${botId}`),
+  }) as AutomationProposals.Proposer;
+const HUGO = proposer("hugo");
+const MEGUMI = proposer("megumi");
 const NAMES: Readonly<Record<string, string>> = { hugo: "Hugo", megumi: "Megumi" };
 
 const GRAPH: AutomationGraph = {

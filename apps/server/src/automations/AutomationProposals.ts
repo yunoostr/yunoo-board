@@ -26,6 +26,7 @@ import {
   ThreadId,
   WITHHELD,
 } from "@yunoo/contracts";
+import * as Brand from "effect/Brand";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -39,6 +40,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
 import * as Bots from "../bots/Bots.ts";
+import { threadChain } from "../bots/threadChain.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -46,11 +48,12 @@ import * as AutomationHistory from "./AutomationHistory.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 
-/** The bot that asks, and the thread it works in. */
-export interface Proposer {
-  readonly botId: BotId;
-  readonly threadId: ThreadId;
-}
+/** The bot that asks, and the thread it works in. Only `proposerOf` makes one. */
+export type Proposer = Brand.Branded<
+  { readonly botId: BotId; readonly threadId: ThreadId },
+  "yunoo/automations/Proposer"
+>;
+const Proposer = Brand.nominal<Proposer>();
 
 type Fields = { readonly [name: string]: Schema.Json };
 
@@ -72,7 +75,15 @@ export type ProposalChange =
 export class AutomationProposalError extends Schema.TaggedError<AutomationProposalError>()(
   "AutomationProposalError",
   {
-    code: Schema.Literals(["taken", "stale", "withheld", "invalid", "tooMany", "tooLong"]),
+    code: Schema.Literals([
+      "denied",
+      "taken",
+      "stale",
+      "withheld",
+      "invalid",
+      "tooMany",
+      "tooLong",
+    ]),
     problem: Schema.String,
   },
 ) {
@@ -206,6 +217,34 @@ const writeFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
 const refused = (code: AutomationProposalError["code"], problem: string) =>
   new AutomationProposalError({ code, problem });
 const invalid = (error: Schema.SchemaError) => refused("invalid", error.message);
+
+/**
+ * The bot of `threadId`, unless a workflow's run started its work, or that of a thread it came from
+ * or was asked by: such a bot reads what others wrote, and could change what starts it.
+ */
+export const proposerOf = Effect.fn("AutomationProposals.proposerOf")(function* (
+  threadId: ThreadId,
+) {
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const own = yield* threads.getThreadShell(threadId);
+  if (own?.botId === undefined) {
+    return yield* refused("denied", "Only a bot's own task works on automations.");
+  }
+  const chain = yield* threadChain(own, { copies: true });
+  if (chain.lost || chain.isSenderGone) {
+    return yield* refused(
+      "denied",
+      "What started this task can no longer be found, so it does not work on automations.",
+    );
+  }
+  if (chain.threads.some((thread) => thread.workflowRun !== undefined)) {
+    return yield* refused(
+      "denied",
+      "An automation or a workflow started this work, so it does not work on automations. Tell the owner what you would change.",
+    );
+  }
+  return Proposer({ botId: own.botId, threadId });
+});
 
 /** `before` with `given` on top: null takes a field away. */
 const merged = (before: Fields, given: Fields): Fields =>
