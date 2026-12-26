@@ -5368,3 +5368,215 @@ describe("a version that cannot be read", () => {
       }),
   );
 });
+
+/** The same as `republish`, as a person does it: what it now waits for is read at once. */
+const publishAgain = (id: AutomationId, trigger: AutomationGraph["trigger"]) =>
+  Effect.gen(function* () {
+    const automations = yield* Automations.Automations;
+    const runs = yield* AutomationRuns.AutomationRuns;
+    const current = yield* automations.find({ id });
+    const saved = yield* automations.updateDraft({
+      id,
+      graph: { ...current.draft.graph, trigger },
+      revision: current.draft.revision,
+    });
+    yield* runs.publish(
+      { id, baseVersion: current.publishedVersion, revision: saved.draft.revision },
+      true,
+    );
+  });
+
+describe("a trigger on a change, published to wait for something else", () => {
+  const old = "2026-12-20T00:00:00.000Z";
+  const change = (change: "state" | "label" | "assignee", to: string, team?: string) =>
+    ({
+      type: "issueChanged",
+      project: "project-1",
+      change,
+      to,
+      ...(team === undefined ? {} : { team }),
+    }) satisfies AutomationGraph["trigger"];
+  const ada = { login: "ada", name: null, avatarUrl: null };
+
+  it.effect.each([
+    { what: "state", from: change("state", "Triage"), to: change("state", "Todo") },
+    { what: "label", from: change("label", "bug"), to: change("label", "urgent") },
+    { what: "person", from: change("assignee", "bob"), to: change("assignee", "ada") },
+    { what: "field", from: change("label", "bug"), to: change("state", "Todo") },
+    {
+      what: "team",
+      from: change("state", "Todo", "OPS"),
+      to: change("state", "Todo", "VEL"),
+    },
+  ])("another $what: starts none already there, and those that come to it", ({ from, to }) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        const there = (key: string, updatedAt: string) => ({
+          ...issueOf({ key, createdAt: old, updatedAt, state: "Todo", labels: ["urgent"] }),
+          assignees: [ada],
+        });
+        tracker.issues.push(there("0", old), moved("1", old, old, "Backlog"));
+        const id = yield* automationWith(from);
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        yield* at("2026-12-23T09:02:00.000Z");
+        yield* publishAgain(id, to);
+        tracker.issues[0] = there("0", "2026-12-23T09:02:30.000Z");
+        yield* sweepFor("2026-12-23T09:03:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(started), []);
+        tracker.issues[1] = there("1", "2026-12-23T09:04:30.000Z");
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(started), [1]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("the same, reads on: what came just before it was published still starts it", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(moved("0", old, old, "Backlog"));
+        const id = yield* automationWith(changedTo("Todo"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues[0] = moved("0", old, "2026-12-23T09:01:30.000Z", "Todo");
+        yield* at("2026-12-23T09:01:40.000Z");
+        yield* publishAgain(id, changedTo("Todo"));
+        yield* sweepFor("2026-12-23T09:03:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(started), [0]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("says that a start waiting to be tried again no longer matches", () =>
+    Effect.gen(function* () {
+      const { started, failing, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(moved("0", old, old, "Backlog"));
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.issues[0] = moved("0", old, "2026-12-23T09:01:10.000Z");
+        failing.starts = 1;
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 0);
+        yield* publishAgain(id, changedTo("Todo"));
+        yield* sweepFor("2026-12-23T09:03:00.000Z", 1);
+        assert.lengthOf(started, 0);
+        const { events: said } = yield* runs.events({ id });
+        assert.deepStrictEqual(
+          said.map((event) => event.about?.code),
+          ["noLongerMatches"],
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect.each([
+    { during: "its first read", project: "project-1", first: true },
+    { during: "a later read", project: "project-1", first: false },
+    { during: "its first read, on another project", project: "project-2", first: true },
+  ])("during $during, keeps the new list", ({ project, first }) =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const issue = (updatedAt: string, state: string) =>
+          issueOf({ key: "0", createdAt: old, updatedAt, state, project });
+        tracker.issues.push(issue(old, first ? "Todo" : "Backlog"));
+        const id = yield* automationWith(changedTo("Triage"));
+        if (!first) {
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          tracker.issues[0] = issue("2026-12-23T09:01:30.000Z", "Todo");
+        }
+        tracker.once.listed = publishAgain(id, changedTo("Todo", project)).pipe(
+          Effect.provideService(Automations.Automations, automations),
+          Effect.provideService(AutomationRuns.AutomationRuns, runs),
+          Effect.orDie,
+        );
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 0);
+        assert.strictEqual((yield* automations.find({ id })).publishedVersion, 2);
+        tracker.issues[0] = issue("2026-12-23T09:03:30.000Z", "Todo");
+        yield* sweepFor("2026-12-23T09:04:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(started), []);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("while the same sweep reads another project, starts none for what it waited for", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const automations = yield* Automations.Automations;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        // Read first, so the other one is published between its listing and its read.
+        yield* automationWith(opened("project-2"));
+        tracker.issues.push(moved("0", old, old, "Triage"));
+        const id = yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        tracker.once.listed = publishAgain(id, changedTo("Todo")).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              tracker.issues[0] = moved("0", old, "2026-12-23T09:02:00.500Z", "Triage");
+            }),
+          ),
+          Effect.provideService(Automations.Automations, automations),
+          Effect.provideService(AutomationRuns.AutomationRuns, runs),
+          Effect.orDie,
+        );
+        yield* sweepFor("2026-12-23T09:02:00.000Z", 1);
+        assert.strictEqual((yield* automations.find({ id })).publishedVersion, 2);
+        assert.deepStrictEqual(startedOn(started), []);
+        tracker.issues[0] = moved("0", old, "2026-12-23T09:04:30.000Z", "Todo");
+        yield* sweepFor("2026-12-23T09:05:00.000Z", 1);
+        assert.deepStrictEqual(startedOn(started), [0]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+});
+
+describe("a read that goes far back for one automation", () => {
+  it.effect.each([opened("project-1"), changedTo("Triage")])(
+    "says that older ones start nothing to that one alone (%o)",
+    (trigger) =>
+      Effect.gen(function* () {
+        const { tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const runs = yield* AutomationRuns.AutomationRuns;
+          yield* at("2026-12-23T09:00:00.000Z");
+          const late = yield* automationWith(trigger);
+          const upToDate = yield* automationWith(trigger);
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 0);
+          yield* running(late, AutomationRuns.QUEUED_AT_MOST + 1);
+          for (const [index, minute] of ["02", "04", "06"].entries()) {
+            for (let each = 0; each < 400; each++) {
+              tracker.issues.push(
+                issueOf({
+                  key: String(index * 400 + each),
+                  createdAt: `2026-12-23T09:${minute}:00.${String(each).padStart(3, "0")}Z`,
+                }),
+              );
+            }
+            yield* sweepFor(`2026-12-23T09:${minute}:30.000Z`, 0);
+          }
+          yield* endRuns;
+          yield* sweepFor("2026-12-23T09:08:00.000Z", 1);
+          const codes = Effect.fnUntraced(function* (id: AutomationId) {
+            return (yield* runs.events({ id })).events.map((event) => event.about?.code);
+          });
+          assert.include(yield* codes(late), "readIncomplete");
+          assert.deepStrictEqual(yield* codes(upToDate), []);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+});
