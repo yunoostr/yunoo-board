@@ -108,6 +108,24 @@ export const ranResults = (
   ]);
 };
 
+/**
+ * The issue or the pull request a step touched: the one its address names, as a step corrected in
+ * the run may have read another first.
+ */
+export const touchedBy = (
+  step: AutomationStep,
+  detail: WorkflowRunDetail,
+  address: string | undefined,
+) => {
+  const seen = detail.references.filter(
+    ({ kind, steps }) =>
+      kind !== "url" &&
+      kind !== "thread" &&
+      steps.some((name) => name === step.id || name.startsWith(`${step.id}/`)),
+  );
+  return seen.find(({ url }) => url === address) ?? seen[0];
+};
+
 /** Where to read the comment a step posted, when its tracker said. */
 export const commentUrl = (detail: WorkflowRunDetail, step: AutomationStep): string | undefined => {
   const result = detail.steps.find((each) => each.name === step.id)?.result ?? null;

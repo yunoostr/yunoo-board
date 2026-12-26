@@ -11,6 +11,7 @@ import {
   type AutomationTryResult,
   AutomationId,
   type AutomationPublishInput,
+  type AutomationRunSource,
   type AutomationRunNowInput,
   type AutomationSetEnabledInput,
   type AutomationUpdateDraftInput,
@@ -78,6 +79,8 @@ const server = vi.hoisted(() => ({
   tryFails: null as AutomationRunError | null,
   /** The automation's newest run, as the live list and the run's own read give it. */
   runDetail: null as WorkflowRunDetail | null,
+  /** The steps of `runDetail` as it ran them. */
+  runSource: null as AutomationRunSource | null,
   /** Whether the thread of the bot at work has a question open; null before it is known. */
   threadAsks: null as boolean | null,
   /** The bots of its machine. */
@@ -169,6 +172,9 @@ vi.mock(import("~/state/query"), async (original) => {
     }
     if (label.includes("workflows:run") && server.runDetail !== null) {
       return { ...view, data: server.runDetail as typeof view.data };
+    }
+    if (label.includes("automations:run") && server.runSource !== null) {
+      return { ...view, data: server.runSource as typeof view.data };
     }
     return view;
   };
@@ -344,6 +350,7 @@ const freshServer = () => {
   server.runHeld = null;
   server.runFails = null;
   server.runDetail = null;
+  server.runSource = null;
   server.tryFails = null;
   server.threadAsks = null;
   server.bots = [];
@@ -1273,6 +1280,48 @@ it("says at the top where its last run ran and what each step did, with links", 
     .element(screen.getByRole("link", { name: "Open", exact: true }))
     .toHaveAttribute("href", "https://linear.app/t/issue/VEL-52");
   await expect.element(screen.getByRole("link", { name: "Open the inbox" })).toBeVisible();
+});
+
+it("says what a step corrected in its last run did, and on which issue", async () => {
+  freshServer();
+  const move: AutomationGraph["steps"][number] = {
+    id: "say",
+    title: "",
+    type: "issue",
+    action: "setState",
+    project: "p",
+    issue: [{ ref: { step: "trigger", path: ["url"] } }],
+    state: "Gone",
+  };
+  server.graph = onIssue([move]);
+  Object.assign(server, { published: server.graph, version: 1, enabled: true });
+  const ran = ranOn("2026-12-24T11:57:01.000Z");
+  const [first] = ran.references;
+  const other = {
+    ...first!,
+    key: '["linear","linear.app","vel","VEL-58"]',
+    url: "https://linear.app/t/issue/VEL-58",
+  };
+  server.runDetail = {
+    ...ran,
+    steps: [{ ...ran.steps[1]!, name: "say" }],
+    references: [
+      { ...first!, steps: ["say"] },
+      { ...other, steps: ["say"] },
+    ],
+  };
+  server.runSource = {
+    version: 1,
+    publishedVersion: 1,
+    graph: onIssue([{ ...move, issue: [{ text: other.url }], state: "Todo" }]),
+    trigger: null,
+    fixed: ["say"],
+  };
+  await using screen = await render(editor());
+  await expect.element(screen.getByText(/VEL-58.*Todo|Todo.*VEL-58/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open", exact: true }))
+    .toHaveAttribute("href", other.url);
 });
 
 it("opens the comment a step posted, when its tracker says where it is", async () => {

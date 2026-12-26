@@ -475,6 +475,12 @@ import {
   AutomationHistoryInput,
   AutomationHistoryResult,
   AutomationRunGetInput,
+  AutomationStepToFix,
+  AutomationStepToFixInput,
+  AutomationFixItemInput,
+  AutomationFixItemResult,
+  AutomationFixStepInput,
+  AutomationFixStepResult,
   AutomationRunSource,
   AutomationKeepExampleInput,
   AutomationEventsResult,
@@ -817,6 +823,9 @@ export const WS_METHODS = {
   automationsEvents: "automations.events",
   automationsHistory: "automations.history",
   automationsRun: "automations.run",
+  automationsStepToFix: "automations.stepToFix",
+  automationsFixItem: "automations.fixItem",
+  automationsFixStep: "automations.fixStep",
   automationsWaitForCall: "automations.waitForCall",
   automationsKeepExample: "automations.keepExample",
 
@@ -2937,6 +2946,23 @@ const WsAutomationsRunRpc = Rpc.make(WS_METHODS.automationsRun, {
   success: AutomationRunSource,
   error: AutomationRpcError,
 });
+/** The run may have gone on from the pause the person sees. */
+const AutomationFixRpcError = Schema.Union([AutomationRpcError, WorkflowMovedOnError]);
+const WsAutomationsStepToFixRpc = Rpc.make(WS_METHODS.automationsStepToFix, {
+  payload: AutomationStepToFixInput,
+  success: AutomationStepToFix,
+  error: AutomationFixRpcError,
+});
+const WsAutomationsFixItemRpc = Rpc.make(WS_METHODS.automationsFixItem, {
+  payload: AutomationFixItemInput,
+  success: AutomationFixItemResult,
+  error: AutomationFixRpcError,
+});
+const WsAutomationsFixStepRpc = Rpc.make(WS_METHODS.automationsFixStep, {
+  payload: AutomationFixStepInput,
+  success: AutomationFixStepResult,
+  error: AutomationFixRpcError,
+});
 const WsAutomationsEventsRpc = Rpc.make(WS_METHODS.automationsEvents, {
   payload: AutomationEventsInput,
   success: AutomationEventsResult,
@@ -3528,6 +3554,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsEventsRpc,
   WsAutomationsHistoryRpc,
   WsAutomationsRunRpc,
+  WsAutomationsStepToFixRpc,
+  WsAutomationsFixItemRpc,
+  WsAutomationsFixStepRpc,
   WsAutomationsWaitForCallRpc,
   WsAutomationsKeepExampleRpc,
   WsScheduledTasksSubscribeRpc,

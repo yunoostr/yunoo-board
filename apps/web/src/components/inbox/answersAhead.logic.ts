@@ -35,6 +35,26 @@ const textIn = (detail: WorkflowRunDetail, step: string, field: string) => {
   return typeof found === "string" ? found : undefined;
 };
 
+/** What a person corrected a step to for this run, once it is done: not what was told to come. */
+const correctedOn = (detail: WorkflowRunDetail, step: string) => {
+  const result = resultOf(detail, step);
+  const corrected = "corrected" in result ? result["corrected"] : null;
+  if (typeof corrected !== "object" || corrected === null) return null;
+  const labels = "labels" in result ? result["labels"] : undefined;
+  const value = [
+    "issueTitle" in corrected ? corrected["issueTitle"] : undefined,
+    textIn(detail, step, "state"),
+    textIn(detail, step, "priority"),
+    textIn(detail, step, "assignee"),
+    Array.isArray(labels) ? labels.join(", ") : undefined,
+  ].find((each) => typeof each === "string");
+  const item = "item" in corrected ? corrected["item"] : undefined;
+  return {
+    item: typeof item === "string" ? item : undefined,
+    value: typeof value === "string" ? value : undefined,
+  };
+};
+
 /** What came of a change, by the step that makes it; none when that step had nothing to write. */
 const stoodChange = (
   change: AutomationInboxChange,
@@ -54,8 +74,10 @@ const stoodChange = (
     case "done": {
       const result = resultOf(detail, step);
       if ("empty" in result) return [];
-      const value = change.value ?? textIn(detail, step, "assignee");
-      const { unsure: __, ...sure } = told;
+      const corrected = correctedOn(detail, step);
+      const value = corrected?.value ?? change.value ?? textIn(detail, step, "assignee");
+      const { unsure: __, already, ...planned } = told;
+      const sure = { ...planned, ...(already && corrected === null ? { already } : {}) };
       const standing = "isSaidDone" in result ? "saidDone" : "made";
       return [{ ...sure, ...(value === undefined ? {} : { value }), standing }];
     }
@@ -103,6 +125,39 @@ const touchedBy = (
     : {};
 };
 
+/** Takes the changes corrected to be made on another item out of `target`, one target an item. */
+const byItem = (target: StoodTarget, detail: WorkflowRunDetail): ReadonlyArray<StoodTarget> => {
+  const elsewhere = new Map<string, Array<StoodChange>>();
+  const kept: Array<StoodChange> = [];
+  const itemAt = (url: string) => {
+    const found = detail.references.find((each) => each.url === url);
+    return found === undefined
+      ? { name: url }
+      : { name: itemName(found), ...(found.title === "" ? {} : { title: found.title }) };
+  };
+  for (const change of target.changes) {
+    const isDone = change.standing === "made" || change.standing === "saidDone";
+    const url =
+      isDone && change.step !== undefined ? correctedOn(detail, change.step)?.item : undefined;
+    if (url === undefined || url === target.url || itemAt(url).name === target.name) {
+      kept.push(change);
+    } else {
+      elsewhere.set(url, [...(elsewhere.get(url) ?? []), change]);
+    }
+  }
+  const { kind, service } = target;
+  return [
+    ...(kept.length === 0 ? [] : [{ ...target, changes: kept }]),
+    ...[...elsewhere].map(([url, changes]) => ({
+      kind,
+      ...(service === undefined ? {} : { service }),
+      ...itemAt(url),
+      url,
+      changes,
+    })),
+  ];
+};
+
 /** What an answer was to change, as the run left it; `detail` is null while it is not known. */
 export const stoodTargets = (
   { targets }: Pick<AutomationInboxAhead, "targets">,
@@ -116,8 +171,8 @@ export const stoodTargets = (
     }
     const type = target.kind === "pullRequest" ? "pullRequest" : "issue";
     const changes = target.changes.flatMap((change) => stoodChange(change, type, detail));
-    if (changes.length === 0) return [];
-    return [
-      { ...target, ...(target.url === undefined ? touchedBy(detail, changes) : {}), changes },
-    ];
+    return byItem({ ...target, changes }, detail).map((each) => ({
+      ...each,
+      ...(each.url === undefined ? touchedBy(detail, each.changes) : {}),
+    }));
   });

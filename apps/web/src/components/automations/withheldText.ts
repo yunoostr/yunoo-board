@@ -6,3 +6,17 @@ export function useWithheldText() {
   const gt = useGT();
   return (text: string) => text.replaceAll(WITHHELD, () => gt`[hidden]`);
 }
+
+/**
+ * The same for a text a person edits. `typed` puts the server's own mark back, which it knows from
+ * a word of the text, where `known`, the text it gave, has one.
+ */
+export function useWithheldField() {
+  const gt = useGT();
+  const shown = useWithheldText();
+  return {
+    shown,
+    typed: (text: string, known: string | undefined) =>
+      known?.includes(WITHHELD) === true ? text.replaceAll(gt`[hidden]`, () => WITHHELD) : text,
+  };
+}

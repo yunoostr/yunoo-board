@@ -4762,6 +4762,7 @@
   "3f4c4394275ba960": ["En attente de ", ["step"]],
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
+  "51df8f73d691521f": "Pour changer ce que fait cette étape cette fois, ouvrez cette exécution depuis son automatisation, sur un ordinateur.",
   "a454b3d98932b588": "Le service",
   "b6a0137747022a0b": [["service"], " a refusé cette étape, et rien n'a été écrit."],
   "ba2dc3c6bcd49164": [

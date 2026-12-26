@@ -30,7 +30,9 @@ import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as Automations from "./Automations.ts";
 import { CALL_EVENTS, EVENTS_KEPT, PAUSED_BEFORE_START } from "./AutomationRuns.ts";
+import { FIX, fixedStepOf, FixNote } from "./AutomationInbox.ts";
 import { itemOf } from "./automationValues.ts";
+import { withFix } from "./automationWorkflow.ts";
 
 type HistoryError = Automations.AutomationError;
 
@@ -95,6 +97,8 @@ const TouchedRow = Schema.Struct({
   steps: Schema.fromJsonString(Schema.Array(Schema.String)),
 });
 const decodeTouched = Schema.decodeUnknownEffect(Schema.Array(TouchedRow));
+const FixRow = Schema.Struct({ runId: Schema.String, name: Schema.String, note: FixNote });
+const decodeFixes = Schema.decodeUnknownEffect(Schema.Array(FixRow));
 const RunSourceRow = Schema.Struct({
   version: Schema.Number,
   graph: Schema.fromJsonString(AutomationGraph),
@@ -151,6 +155,19 @@ const make = Effect.gen(function* () {
   const workflows = yield* Workflows.Workflows;
   const secrets = yield* KnownSecrets.mask;
 
+  /** What a person corrected in these runs, by step. */
+  const fixesOf = Effect.fnUntraced(function* (runs: ReadonlyArray<string>) {
+    const rows = yield* sql`
+      SELECT run_id AS "runId", step AS "name", body AS "note" FROM automation_intents
+      WHERE run_id IN ${sql.in(runs)} AND kind = ${FIX}
+    `.pipe(Effect.flatMap(decodeFixes), Effect.mapError(readFailed));
+    return rows.map(({ runId, name, note }) => ({
+      runId,
+      step: fixedStepOf(name),
+      values: note.values,
+    }));
+  });
+
   /** The steps `runs` finished, grouped by kind, and the one each is on or stopped on. */
   const toldRuns = Effect.fn("AutomationHistory.toldRuns")(function* (
     id: AutomationHistoryInput["id"],
@@ -177,6 +194,7 @@ const make = Effect.gen(function* () {
       const graph = yield* automations.version(id, version);
       if (Option.isSome(graph)) graphs.set(version, graph.value);
     }
+    const fixes = yield* fixesOf(ids);
 
     return yield* Effect.forEach(runs, (run) =>
       Effect.gen(function* () {
@@ -190,25 +208,29 @@ const make = Effect.gen(function* () {
           const action =
             step.type === "issue" || step.type === "pullRequest" ? step.action : undefined;
           if (action !== undefined && empty === 1) continue;
+          const fix = fixes.find((each) => each.runId === run.runId && each.step === name)?.values;
           const set =
             step.type !== "issue"
               ? undefined
               : action === "setState"
-                ? step.state
+                ? (fix?.state ?? step.state)
                 : action === "setPriority"
-                  ? step.priority
+                  ? (fix?.priority ?? step.priority)
                   : undefined;
           const to = set === undefined ? undefined : mask.text(set);
           const bot =
             step.type === "bot" && step.bot !== undefined ? mask.text(step.bot) : undefined;
-          const on = touched.find((row) => row.runId === run.runId && row.steps.includes(name));
+          const seen = touched.filter((row) => row.runId === run.runId && row.steps.includes(name));
+          // Corrected, a step may have read the item it was about first.
+          const on = seen.find((row) => row.url === fix?.item) ?? seen[0];
           const touchedOne = on === undefined ? null : touchedItem(on);
           const item = touchedOne === null ? null : KnownSecrets.maskedItem(mask, touchedOne);
           const at = did.findIndex(
             (each) =>
               each.type === type &&
               each.action === action &&
-              (each.isSaidDone === true) === (saidDone === 1),
+              (each.isSaidDone === true) === (saidDone === 1) &&
+              (each.isFixed === true) === (fix !== undefined),
           );
           const before = did[at];
           if (before === undefined) {
@@ -221,6 +243,7 @@ const make = Effect.gen(function* () {
               ...(to === undefined ? {} : { to }),
               ...(bot === undefined ? {} : { bot }),
               ...(saidDone === 1 ? { isSaidDone: true } : {}),
+              ...(fix === undefined ? {} : { isFixed: true }),
             });
             continue;
           }
@@ -375,15 +398,23 @@ const make = Effect.gen(function* () {
       return yield* new AutomationRunError({ problem: "This run is no longer kept." });
     }
     const mask = yield* secrets;
+    const fixes = yield* fixesOf([input.runId]);
     const fired = firedOf(row.input);
     const item = fired === null ? null : itemOf(fired);
+    const steps = row.graph.steps.map((step) => {
+      const fix = fixes.find((each) => each.step === step.id);
+      return fix !== undefined && (step.type === "issue" || step.type === "pullRequest")
+        ? withFix(step, fix.values)
+        : step;
+    });
     return {
       version: row.version,
       publishedVersion,
-      graph: KnownSecrets.maskedGraph(mask, row.graph),
+      graph: KnownSecrets.maskedGraph(mask, { ...row.graph, steps }),
       trigger: fired === null ? null : mask.json(fired),
       ...(item === null ? {} : { item: KnownSecrets.maskedItem(mask, item) }),
       ...pausedFirst(mask, row),
+      ...(fixes.length === 0 ? {} : { fixed: fixes.map(({ step }) => step) }),
     } satisfies AutomationRunSource;
   });
 

@@ -28,6 +28,10 @@ const automationRunsKey = (snapshot: WorkflowRunsSnapshot | undefined, id: strin
     .map((run) => `${run.runId}@${run.updatedAt}`)
     .join(" ");
 
+/** Whether a run is over, or stopped on a step, as text. */
+const runMoment = (run: WorkflowRunsSnapshot["runs"][number] | undefined) =>
+  run === undefined ? undefined : `${run.endedAt ?? ""} ${run.status === "paused"}`;
+
 /**
  * The automations of each environment, read again every half minute for how their runs went.
  * `workflowsLive` is the live list of runs, which says when a history changed.
@@ -110,6 +114,19 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
       label: "environment-command:automations:keep-example",
       tag: WS_METHODS.automationsKeepExample,
     }),
+    stepToFix: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:automations:step-to-fix",
+      tag: WS_METHODS.automationsStepToFix,
+      staleTimeMs: 0,
+    }),
+    fixItem: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:fix-item",
+      tag: WS_METHODS.automationsFixItem,
+    }),
+    fixStep: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:automations:fix-step",
+      tag: WS_METHODS.automationsFixStep,
+    }),
     events: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:events",
       tag: WS_METHODS.automationsEvents,
@@ -130,14 +147,15 @@ export function createAutomationEnvironmentAtoms<R, E, EL>(
     run: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:automations:run",
       tag: WS_METHODS.automationsRun,
-      // How a run ended says whether it had begun.
+      // How a run ended says whether it had begun; one that goes on may have been corrected.
       refreshTrigger: ({ environmentId, input }) => {
         const live = workflowsLive({ environmentId, input: {} });
-        return Atom.make(
-          (get) =>
+        return Atom.make((get) =>
+          runMoment(
             Option.getOrUndefined(AsyncResult.value(get(live)))?.runs.find(
               (run) => run.runId === input.runId,
-            )?.endedAt,
+            ),
+          ),
         );
       },
     }),

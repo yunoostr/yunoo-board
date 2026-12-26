@@ -184,6 +184,14 @@ it("says what a service refused, in its words", () => {
   expect(screen.page.textContent).toContain("Linear says: “Body is too long”");
 });
 
+it("says why a step stopped and where it can be corrected", () => {
+  server.steps = [failedStep({ code: "missingItem", service: "linear", fixable: true })];
+  using screen = shown();
+  expect(screen.page.textContent).toContain("Could not comment on the issue");
+  expect(screen.page.textContent).toContain("open this run from its automation, on a computer.");
+  expect(screen.button("Resume now").disabled).toBe(false);
+});
+
 it("says the error of a step nothing more is known of", () => {
   server.steps = [failedStep({ code: "failed" })];
   using screen = shown();

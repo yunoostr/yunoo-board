@@ -1,17 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import {
   AUTOMATION_TRIGGER_ID,
+  type AutomationId,
   type AutomationGraph,
   type AutomationStep,
   type AutomationTryItem,
-  type AutomationValue,
   type EnvironmentId,
-  isAutomationTextPart,
   ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import { workflowPauseNote } from "@yunoo/client-runtime/workflows";
-import type * as Schema from "effect/Schema";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -30,7 +28,14 @@ import {
 import { SIDE_PANEL } from "./AutomationHistory";
 import { itemName } from "./AutomationLastRun";
 import { RunActions, useServiceName } from "./AutomationRunActions";
-import { branchTaken, commentUrl, doneSteps, ranStep, ranTrigger } from "./automationRun.logic";
+import {
+  branchTaken,
+  commentUrl,
+  doneSteps,
+  ranStep,
+  ranTrigger,
+  touchedBy,
+} from "./automationRun.logic";
 import {
   isSaidDone,
   useDidText,
@@ -38,12 +43,18 @@ import {
   useMoments,
   useOpening,
 } from "./automationRunText";
-import { exampleOf, infoPaths, useInfoNames } from "./automationInfos";
+import {
+  addressOf,
+  exampleOf,
+  infoPaths,
+  type Results,
+  useInfoNames,
+  written,
+} from "./automationInfos";
+import { type ChangeDraft, type StepDraft, useStepFix } from "./AutomationStepFix";
 import type { StepText } from "./automationStepText";
 import type { ServiceConnection } from "./serviceConnection";
 import { useWithheldText } from "./withheldText";
-
-type Results = Readonly<Record<string, Schema.Json>>;
 
 /** Whether what stopped the run is fixed: it goes on once its owner says so. */
 export const awaitsResume = (detail: WorkflowRunDetail, connection: ServiceConnection) =>
@@ -118,7 +129,7 @@ export function useRanLine() {
   /** Null, the step is what started the run. */
   return (step: AutomationStep | null, detail: WorkflowRunDetail): string | null => {
     const line = lineOf(step, detail);
-    if (line !== null) return opening(line);
+    if (line !== null) return opening(withheld(line));
     if (step === null) return null;
     const { main, state } = ranStep(detail, step);
     // What it read is told by its own title, as it is written.
@@ -141,21 +152,8 @@ const SAID_IN_FULL: ReadonlySet<string> = new Set([
   "unsupported",
 ]);
 
+const HERE = { correctsHere: true };
 const titleOf = (step: string) => ({ step, path: ["title"] });
-
-/** A setting as the run wrote it, with what the steps before it gave. */
-const written = (value: AutomationValue | undefined, results: Results) =>
-  (value ?? [])
-    .map((each) => (isAutomationTextPart(each) ? each.text : (exampleOf(results, each.ref) ?? "")))
-    .join("");
-
-/** The address of what a step acts on, as the run read it. */
-const addressOf = (step: AutomationStep, results: Results): string | undefined =>
-  step.type === "issue"
-    ? written(step.issue, results).trim()
-    : step.type === "pullRequest"
-      ? written(step.pullRequest, results).trim()
-      : undefined;
 
 const webAddress = (text: string | undefined) => (/^https?:\/\//i.test(text ?? "") ? text : "");
 
@@ -205,6 +203,7 @@ const LINK =
 /** What a run did with one step: its result, or why it stopped there. Nothing is changed here. */
 export function AutomationRunStep(props: {
   readonly environmentId: EnvironmentId;
+  readonly automationId: AutomationId;
   readonly graph: AutomationGraph;
   readonly detail: WorkflowRunDetail;
   /** The issue or the pull request that started the run. */
@@ -214,8 +213,13 @@ export function AutomationRunStep(props: {
   /** The step, or null for what started the run. */
   readonly step: AutomationStep | null;
   readonly text: StepText;
+  /** A person corrected the step in this run. */
+  readonly fixed: boolean;
   /** Of the account the failed step was turned down for. */
   readonly connection: ServiceConnection;
+  /** What the person changed of the step so far: kept while the panel is closed. */
+  readonly draft: StepDraft | undefined;
+  readonly onDraft: ChangeDraft;
   /** The run went on from its failure. */
   readonly onResumed: () => void;
   readonly onMovedOn: (asked: "resume" | "stop") => void;
@@ -236,15 +240,7 @@ export function AutomationRunStep(props: {
   const bot = step?.type === "bot" ? botOf(props.bots, step) : undefined;
   const run = step?.type === "bot" ? botStepRun(detail, step.id, props.environmentId) : null;
 
-  const touched =
-    step === null
-      ? undefined
-      : detail.references.find(
-          (each) =>
-            each.kind !== "url" &&
-            each.kind !== "thread" &&
-            each.steps.some((name) => name === step.id || name.startsWith(`${step.id}/`)),
-        );
+  const touched = step === null ? undefined : touchedBy(step, detail, addressOf(step, results));
   const name = touched === undefined ? (props.item?.name ?? null) : itemName(touched);
   // A failed step noted nothing: it was on what started the run only if its address says so.
   const isOn =
@@ -306,7 +302,9 @@ export function AutomationRunStep(props: {
           ? gt`Started the run ${{ when }}`
           : saidDone
             ? gt`Marked as already done ${{ when }}`
-            : gt`Done ${{ when }}`;
+            : props.fixed
+              ? gt`Done ${{ when }}, after a correction`
+              : gt`Done ${{ when }}`;
     }
   })();
 
@@ -314,7 +312,7 @@ export function AutomationRunStep(props: {
   const before = done.length;
   const failure = failed?.failure;
   const service = useServiceName(failure);
-  const note = detail.run.status === "paused" ? workflowPauseNote(failure, m) : null;
+  const note = detail.run.status === "paused" ? workflowPauseNote(failure, m, HERE) : null;
   /** Its account works again: what is left is to resume it. */
   const ready = state === "failed" && awaitsResume(detail, connection);
   const restingBots = done.flatMap((each) =>
@@ -334,6 +332,14 @@ export function AutomationRunStep(props: {
           ? wrote(step, results).trim()
           : "";
   const resumable = state === "failed" && detail.run.status === "paused";
+  const fix = useStepFix({
+    environmentId: props.environmentId,
+    automationId: props.automationId,
+    run: detail.run,
+    step: resumable && failure?.fixable === true ? step : null,
+    draft: props.draft,
+    onDraft: props.onDraft,
+  });
   const thread = run?.thread ?? null;
   const facts =
     step === null
@@ -480,7 +486,13 @@ export function AutomationRunStep(props: {
               : gt`The run went on with the “No” path.`}
           </p>
         ) : null}
-        {said === "" ? null : (
+        {fix === null ? null : (
+          <section aria-label={gt`Correct the step`} className="flex flex-col gap-4 text-sm">
+            <h3 className="font-medium">{gt`Correct the step`}</h3>
+            {fix.fields}
+          </section>
+        )}
+        {said === "" || fix !== null ? null : (
           <Part
             title={
               state === "failed" || saidDone
@@ -519,6 +531,8 @@ export function AutomationRunStep(props: {
               failure={failure}
               note={note}
               connection={connection}
+              fix={fix?.send ?? null}
+              isChoosing={fix?.isChoosing === true}
               lost={
                 failure?.unsure === true
                   ? gt`${{ service }} may have done this step already, and Yunoo will not check.`

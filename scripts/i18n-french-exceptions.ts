@@ -46,6 +46,7 @@ const jargon = [
   "diff",
   "dev",
   "emoji",
+  "issue",
   "lint",
   "mock",
   "prompt",

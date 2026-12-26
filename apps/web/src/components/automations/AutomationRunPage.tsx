@@ -44,6 +44,7 @@ import {
   stoppedOn,
 } from "./automationRun.logic";
 import { StopAgain } from "./AutomationRunActions";
+import type { StepDraft } from "./AutomationStepFix";
 import { AutomationRunStep, awaitsResume, useRanLine, WorkflowsLink } from "./AutomationRunStep";
 import { PHRASE, useMoments, useNotBegunText, useOpening } from "./automationRunText";
 import { useStepText } from "./automationStepText";
@@ -96,6 +97,8 @@ function RunCanvas(
   const ready = failed !== null && awaitsResume(detail, connection);
   const [resumed, setResumed] = useState<Resumed | null>(null);
   const [movedOn, setMovedOn] = useState<MovedOn | null>(null);
+  /** What was changed of a step and not sent, by step: a run tried again by itself keeps it. */
+  const [drafts, setDrafts] = useState<Readonly<Record<string, StepDraft>>>({});
   const wasStopped = detail.run.status === "cancelled" || detail.run.status === "stopped";
   const notBegun = useNotBegunText()({ ...source, status: detail.run.status });
   const hasFailedAgain = detail.run.status === "paused" && detail.run.pauses !== resumed?.pauses;
@@ -241,15 +244,23 @@ function RunCanvas(
           <AutomationRunStep
             key={`${selected}@${detail.run.pauses}`}
             environmentId={environmentId}
+            automationId={AutomationId.make(props.automationId)}
             graph={graph}
             detail={detail}
             item={item}
             results={ranResults(graph, detail, source.trigger)}
             bots={bots}
             step={open}
+            fixed={open !== null && (source.fixed ?? []).includes(open.id)}
             text={openText}
             connection={connection}
+            draft={open === null ? undefined : drafts[open.id]}
+            onDraft={(change) => {
+              if (open === null) return;
+              setDrafts((before) => ({ ...before, [open.id]: change(before[open.id]) }));
+            }}
             onResumed={() => {
+              setDrafts({});
               setResumed({
                 at: Date.now(),
                 step: openText.name,

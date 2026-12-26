@@ -25,6 +25,9 @@ export const AUTOMATION_LIMITS = {
   name: 120,
   title: 200,
   text: 10_000,
+  /** A state, a label, a login: what a setting names. */
+  setting: 200,
+  labels: 50,
   parts: 50,
   rules: 20,
   answers: 20,
@@ -104,8 +107,8 @@ export type AutomationWhileRunning = (typeof AUTOMATION_WHILE_RUNNING.known)[num
 
 const AUTOMATION_IF_MISSED = openLiterals(["run", "skip"]);
 
-const Name = Schema.String.check(Schema.isMaxLength(200));
-const Names = Schema.Array(Name).check(Schema.isMaxLength(50));
+const Name = Schema.String.check(Schema.isMaxLength(AUTOMATION_LIMITS.setting));
+const Names = Schema.Array(Name).check(Schema.isMaxLength(AUTOMATION_LIMITS.labels));
 
 const AUTOMATION_ISSUE_ACTION = openLiterals([
   "read",
@@ -1212,6 +1215,96 @@ export const AutomationDeleteResult = Schema.Struct({
 });
 export type AutomationDeleteResult = typeof AutomationDeleteResult.Type;
 
+/**
+ * What a step writes, with the infos it uses filled in. Lengths are not checked here: whoever
+ * corrects one is told what is wrong with each value.
+ */
+export const AutomationStepValues = Schema.Struct({
+  /** The address of the issue or pull request it is about. */
+  item: Schema.optionalKey(Schema.String),
+  /** The comment, or the description of a new issue. */
+  body: Schema.optionalKey(Schema.String),
+  issueTitle: Schema.optionalKey(Schema.String),
+  state: Schema.optionalKey(Schema.String),
+  priority: Schema.optionalKey(Schema.String),
+  labels: Schema.optionalKey(Schema.Array(Schema.String)),
+  assignee: Schema.optionalKey(Schema.String),
+});
+export type AutomationStepValues = typeof AutomationStepValues.Type;
+export type AutomationStepField = keyof AutomationStepValues;
+
+/** The pause a person sees: once the run went on from it, nothing of theirs is taken. */
+const AutomationPause = {
+  id: AutomationId,
+  runId: Schema.String,
+  /** The run's `updatedAt` at that pause. */
+  pausedAt: Schema.String,
+};
+
+export const AutomationStepToFixInput = Schema.Struct(AutomationPause);
+export type AutomationStepToFixInput = typeof AutomationStepToFixInput.Type;
+
+/** An issue or a pull request a corrected step may be about. */
+export const AutomationFixItem = Schema.Struct({
+  /** As its service names it, such as "VEL-52". */
+  name: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  service: Schema.String,
+  isClosed: Schema.optionalKey(Schema.Literal(true)),
+});
+export type AutomationFixItem = typeof AutomationFixItem.Type;
+
+/** What a failed step was to write, for a person to correct. Secrets are withheld in it. */
+export const AutomationStepToFix = Schema.Struct({
+  step: AutomationStepId,
+  project: Schema.String,
+  values: AutomationStepValues,
+  /** What `values.item` is now; absent when it could not be read. */
+  item: Schema.optionalKey(AutomationFixItem),
+  /** A person approved what comes after an earlier step of this run, this one included. */
+  isApproved: Schema.optionalKey(Schema.Literal(true)),
+});
+export type AutomationStepToFix = typeof AutomationStepToFix.Type;
+
+/** An issue or a pull request, by its address, for the step a run is paused on. */
+export const AutomationFixItemInput = Schema.Struct({ ...AutomationPause, url: Schema.String });
+export type AutomationFixItemInput = typeof AutomationFixItemInput.Type;
+
+/**
+ * Why a corrected value is not taken. `hidden`: it still holds what stands for a secret.
+ * `notFound`: there is none, or this account does not see it. `otherProject`: it is not in the
+ * step's own project. `gone`: the service no longer has it. `unread`: the service did not answer.
+ * Read as text: a newer server may add one.
+ */
+export const AutomationFixProblem = Schema.Struct({
+  field: Schema.String,
+  code: Schema.String,
+});
+export type AutomationFixProblem = typeof AutomationFixProblem.Type;
+
+export const AutomationFixItemResult = Schema.Struct({
+  item: Schema.NullOr(AutomationFixItem),
+  /** With no `item`: the `code` of the problem. */
+  problem: Schema.optionalKey(Schema.String),
+});
+export type AutomationFixItemResult = typeof AutomationFixItemResult.Type;
+
+/** Corrects the step a run is paused on, for this run only, and resumes it there. */
+export const AutomationFixStepInput = Schema.Struct({
+  ...AutomationPause,
+  step: AutomationStepId,
+  /** Only what the person changed. */
+  values: AutomationStepValues,
+});
+export type AutomationFixStepInput = typeof AutomationFixStepInput.Type;
+
+export const AutomationFixStepResult = Schema.Struct({
+  /** When there is one, nothing was kept and the run is still paused. */
+  problems: Schema.Array(AutomationFixProblem),
+});
+export type AutomationFixStepResult = typeof AutomationFixStepResult.Type;
+
 /** A project's workflow states and labels, for the editor to offer them in a list. */
 export const AutomationNamesInput = Schema.Struct({ project: Schema.String });
 export type AutomationNamesInput = typeof AutomationNamesInput.Type;
@@ -1466,6 +1559,8 @@ export const AutomationRunDid = Schema.Struct({
   bot: Schema.optionalKey(Schema.String),
   /** A person said they were done already, where the service could not tell: Yunoo did nothing. */
   isSaidDone: Schema.optionalKey(Schema.Literal(true)),
+  /** A person corrected them in this run, after they had failed. */
+  isFixed: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AutomationRunDid = typeof AutomationRunDid.Type;
 
@@ -1566,6 +1661,8 @@ export const AutomationRunSource = Schema.Struct({
   item: Schema.optionalKey(AutomationTryItem),
   /** Its turn never came: the automation was paused while it waited. */
   pausedBeforeStart: Schema.optionalKey(Schema.Literal(true)),
+  /** The steps a person corrected in this run: `graph` has them as corrected. */
+  fixed: Schema.optionalKey(Schema.Array(AutomationStepId)),
 });
 export type AutomationRunSource = typeof AutomationRunSource.Type;
 

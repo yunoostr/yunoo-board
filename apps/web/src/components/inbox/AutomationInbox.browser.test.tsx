@@ -931,6 +931,78 @@ it("names what a step worked on once the run knows it", async () => {
     .toHaveAttribute("href", "https://linear.app/a/issue/VEL-60");
 });
 
+it("tells what a step corrected for this run wrote, and where, not what was planned", async () => {
+  const chosen = {
+    kind: "issue",
+    key: JSON.stringify(["linear", "a", "VEL", "VEL-58"]),
+    title: "Export CSV sans lignes",
+    url: "https://linear.app/a/issue/VEL-58",
+    steps: ["tell", "move"],
+  };
+  const corrected = { item: chosen.url };
+  const own = { item: onIssue.url };
+  using _run = runOf(
+    ranTo(
+      "completed",
+      [
+        wrote("tell", { result: { commented: true, corrected } }),
+        wrote("move", { result: { state: "Backlog", corrected } }),
+        wrote("rank", { result: { priority: "low", corrected: own } }),
+        wrote("sort", { result: { labels: ["web", "export"], corrected: own } }),
+        wrote("give", { result: { assignee: "ada" } }),
+        wrote("file", {
+          result: {
+            url: "https://linear.app/a/issue/VEL-60",
+            corrected: { issueTitle: "Suite courte" },
+          },
+        }),
+      ],
+      [chosen],
+    ),
+  );
+  await using screen = await render(
+    <Detail
+      item={settled({
+        ifApproved: {
+          targets: [
+            {
+              ...onIssue,
+              changes: [
+                { step: "tell", action: "comment" },
+                { step: "move", action: "setState", value: "Todo", already: true },
+                { step: "rank", action: "setPriority", value: "urgent", already: true },
+                { step: "sort", action: "replaceLabels", value: "ios" },
+                { step: "give", action: "replaceAssignees", value: "ada" },
+              ],
+            },
+            {
+              kind: "issue",
+              service: "linear",
+              changes: [{ step: "file", action: "create", value: "Une suite trop longue" }],
+            },
+          ],
+        },
+      })}
+    />,
+  );
+  const rows = screen.getByRole("list", { name: "What this changes" }).getByRole("listitem");
+  await expect
+    .element(rows.nth(0))
+    .toHaveTextContent(
+      "VEL-55Calendrier décalé sur iOSpriority was set to Low, labels were replaced with: web, export, and was assigned to ada",
+    );
+  await expect
+    .element(rows.nth(1))
+    .toHaveTextContent("VEL-58Export CSV sans lignesgot a comment and moved to Backlog");
+  await expect
+    .element(rows.nth(1).getByRole("link"))
+    .toHaveAttribute("href", "https://linear.app/a/issue/VEL-58");
+  await expect
+    .element(rows.nth(2).getByRole("link", { name: "New issue: Suite courte" }))
+    .toBeVisible();
+  expect(rows.elements()).toHaveLength(3);
+});
+
 it("keeps the changes of a request that got no answer, and says what was chosen", async () => {
   using _run = runOf(ranTo("completed", [wrote("back", { result: { state: "Triage" } })]));
   const item = settled({

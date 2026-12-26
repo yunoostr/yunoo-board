@@ -104,9 +104,11 @@ const lookup = (
   return lookup(Object.entries(value).find(([name]) => name === key)?.[1], rest);
 };
 
+export type Results = Readonly<Record<string, Schema.Json>>;
+
 /** What an info was on the last run, as the run would have written it; null when unknown. */
 export const exampleOf = (
-  results: Readonly<Record<string, Schema.Json>> | undefined,
+  results: Results | undefined,
   reference: AutomationReference,
 ): string | null => {
   const found = lookup(results?.[reference.step], reference.path);
@@ -117,6 +119,20 @@ export const exampleOf = (
   }
   return typeof found === "object" ? JSON.stringify(found) : String(found);
 };
+
+/** A setting as the run wrote it, with what the steps before it gave. */
+export const written = (value: AutomationValue | undefined, results: Results) =>
+  (value ?? [])
+    .map((each) => (isAutomationTextPart(each) ? each.text : (exampleOf(results, each.ref) ?? "")))
+    .join("");
+
+/** The address of what a step acts on, as the run read it. */
+export const addressOf = (step: AutomationStep, results: Results): string | undefined =>
+  step.type === "issue"
+    ? written(step.issue, results).trim()
+    : step.type === "pullRequest"
+      ? written(step.pullRequest, results).trim()
+      : undefined;
 
 /** How an inserted info shows: its step's logo or icon and its name, flagged once it is lost. */
 export interface InfoChipLook {

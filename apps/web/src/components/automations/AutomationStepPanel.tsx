@@ -169,7 +169,7 @@ function TargetField(props: {
 }
 
 /** The states and labels of a project's tracker, or null while they are not known. */
-function useNames(environmentId: EnvironmentId, project: string | undefined) {
+export function useNames(environmentId: EnvironmentId, project: string | undefined) {
   return useEnvironmentQuery(
     project === undefined || project === ""
       ? null
@@ -178,7 +178,7 @@ function useNames(environmentId: EnvironmentId, project: string | undefined) {
 }
 
 /** A state the tracker has, chosen in its list; typed when the list did not come. */
-function StateField(props: {
+export function StateField(props: {
   readonly label: string;
   readonly name: string;
   readonly value: string | undefined;
@@ -210,7 +210,7 @@ function StateField(props: {
 }
 
 /** Labels the tracker has, chosen in its list with a search; typed when the list did not come. */
-function LabelsField(props: {
+export function LabelsField(props: {
   readonly label: string;
   readonly name?: string;
   readonly placeholder?: string;
