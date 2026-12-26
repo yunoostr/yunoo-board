@@ -84,19 +84,16 @@ const harness = Effect.fnUntraced(function* (
       once.done = Effect.void;
       return done;
     });
-  /** The issue is not found the next time this is asked of it, and `done` is run then. */
-  const unfound: { next: "read" | "comment" | null; done: Effect.Effect<void> } = {
-    next: null,
-    done: Effect.void,
-  };
+  /** The issue is not found the next `times` this is asked of it, and `done` is run then. */
+  const unfound = { what: "read" as "read" | "comment", times: 0, done: Effect.void };
   const looked: Array<"missing" | "found"> = [];
   const look = (what: "read" | "comment") =>
     Effect.suspend(() => {
-      if (unfound.next !== what) {
+      if (unfound.what !== what || unfound.times === 0) {
         looked.push("found");
         return Effect.void;
       }
-      unfound.next = null;
+      unfound.times -= 1;
       looked.push("missing");
       const cause = new IssueOperationError({
         operation: "detail",
@@ -507,6 +504,7 @@ it.effect.each(
     Effect.gen(function* () {
       const { boot, storage, sent, once, unfound, looked, issue } = yield* harness();
       const id = yield* published(inARow(comment(issue.url), after)).pipe(Effect.provide(storage));
+      let during: ReadonlyArray<string> = [];
       const { runId, ended } = yield* boot(
         Effect.gen(function* () {
           const workflows = yield* Workflows.Workflows;
@@ -524,12 +522,13 @@ it.effect.each(
               Effect.asVoid,
             );
           }
-          unfound.next = missing;
+          Object.assign(unfound, { what: missing, times: 1 });
           looked.length = 0;
           const { runId } = yield* runs.runNow(run, "test");
           yield* Effect.sleep("2 minutes");
           const hasWritten = moment === "as the second look wrote";
           assert.strictEqual(looked.at(-1), hasWritten ? "found" : "missing");
+          during = [...looked];
           assert.deepStrictEqual(sent, hasWritten ? ["comment"] : []);
           assert.strictEqual((yield* workflows.get(runId)).run.endedAt, null);
           yield* repaired;
@@ -544,6 +543,10 @@ it.effect.each(
         looked.filter((each) => each === "missing"),
         1,
       );
+      // What it had found or written is saved as it was, and not looked for again.
+      if (moment === "as the second look wrote" && !restarts) {
+        assert.deepStrictEqual(looked, during);
+      }
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
@@ -840,6 +843,56 @@ it.effect.each(["during runFailed", "after runFailed"] as const)(
           yield* workflows.resume(runId);
           yield* workflows.waitFor(runId, (run) => run.status === "waiting");
           assert.deepStrictEqual(said(yield* itemsNow), ["failed work closed"]);
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each([
+  // What the stop left unsaved is done again: here, one read.
+  { stop: "while its pause is stored", at: "during runFailed", looks: 3 },
+  { stop: "once its pause is stored", at: "after runFailed", looks: 2 },
+  { stop: "with its failure stored and no pause", at: null, looks: 2 },
+] as const)(
+  "a run on a missing issue whose server stops $stop waits for its owner, told once",
+  ({ at, looks }) =>
+    Effect.gen(function* () {
+      const { boot, storage, issue, stops, reached, unfound, looked } = yield* harness();
+      const id = yield* published(commentThenWait(issue.url)).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const run = yield* triedRun({ id });
+          Object.assign(unfound, { what: "read", times: 99 });
+          looked.length = 0;
+          stops.at = at;
+          const { runId } = yield* runs.runNow(run, "test");
+          if (at === null) {
+            yield* waitsForOwner(runId);
+            // Its journal has the failure too.
+            yield* Effect.sleep("5 seconds");
+          } else yield* stopReached(reached);
+          return runId;
+        }),
+      );
+      assert.deepStrictEqual(looked, ["missing", "missing"]);
+      stops.at = null;
+      if (at === null) {
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`UPDATE workflow_runs SET status = 'running', detail = NULL, held = 0, pauses = 0`;
+          yield* sql`DELETE FROM automation_inbox`;
+        }).pipe(Effect.provide(storage));
+      }
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          yield* Effect.sleep("3 hours");
+          const { run, steps } = yield* workflows.get(runId);
+          assert.deepInclude(run, { status: "paused", pauses: 1, resumesAt: null });
+          assert.deepInclude(steps.at(-1)?.failure, { code: "missingItem" });
+          assert.deepStrictEqual(said(yield* itemsNow), ["failed work open"]);
+          assert.lengthOf(looked, looks);
         }),
       );
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
