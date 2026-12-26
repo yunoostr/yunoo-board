@@ -226,6 +226,31 @@ it.effect("reading the server's database leaves its folder as it was", () =>
   }),
 );
 
+it.effect("last writes that cannot be read are said, and what was written before is withheld", () =>
+  Effect.gen(function* () {
+    const later = "planted-later-c1d4e8b0";
+    const logs = yield* withApp(
+      (stateDir) => {
+        const live = NodePath.join(NodePath.dirname(stateDir), "live.sqlite");
+        writeAddress(live, ADDRESS).close();
+        const database = writeAddress(live, later);
+        for (const part of ["", "-wal"]) {
+          NodeFS.copyFileSync(`${live}${part}`, `${databaseOf(stateDir)}${part}`);
+        }
+        database.close();
+      },
+      (stateDir) =>
+        Effect.gen(function* () {
+          const mask = yield* DesktopSecretMask.DesktopSecretMask;
+          const [shown] = yield* mask.output([{ streamName: "stdout", text: ADDRESS }], new Set());
+          assert.strictEqual(shown, WITHHELD);
+          assert.isFalse(NodeFS.existsSync(`${databaseOf(stateDir)}-shm`));
+        }).pipe(Effect.withSpan("desktop-mask-wal-test")),
+    );
+    assert.include(logs, "could not be read to mask them");
+  }),
+);
+
 it.effect("a database that cannot be read is said, and what was known stays withheld", () =>
   Effect.gen(function* () {
     const logs = yield* withApp(

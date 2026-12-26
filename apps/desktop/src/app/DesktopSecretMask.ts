@@ -54,13 +54,16 @@ const isMissing = (cause: unknown) =>
 
 const sizeOf = (file: string) => NodeFS.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
 
+/** With no index beside it, a WAL cannot be read without making one. */
+const isWalAlone = (file: string) => sizeOf(`${file}-wal`) > 0 && sizeOf(`${file}-shm`) === 0;
+
 /**
  * Opened to read, a database in WAL mode gets the two files that go with it when it lacks them. As
  * one that does not change it gets none, and has all there is when no WAL is beside it.
  */
 const openToRead = (file: string) => {
   const address = NodeURL.pathToFileURL(file);
-  if (sizeOf(`${file}-wal`) === 0 || sizeOf(`${file}-shm`) === 0) {
+  if (sizeOf(`${file}-wal`) === 0 || isWalAlone(file)) {
     address.searchParams.set("immutable", "1");
   }
   return new NodeSqlite.DatabaseSync(address, { readOnly: true, timeout: DATABASE_BUSY_MS });
@@ -140,7 +143,7 @@ const make = Effect.gen(function* () {
     const addresses = databaseSecrets(database);
     inDatabase = addresses ?? inDatabase;
     mask = maskOfSecrets([...inFolder, ...inDatabase]);
-    return isFolderRead && addresses !== null;
+    return isFolderRead && addresses !== null && !isWalAlone(database);
   }).pipe(
     Effect.tap((isWhole) =>
       isWhole

@@ -1,7 +1,12 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeUtil from "node:util";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { WITHHELD } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
+import { redactCauseCredentials } from "@yunoo/shared/observability";
+import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -17,6 +22,7 @@ import * as LogMask from "./LogMask.ts";
 
 const STORED = "planted-stored-9f27c1d4";
 const ADDRESS = "planted-address-5a63e8b0";
+const UNKNOWN = "planted-unknown-c1d4e8b0";
 
 /** The lines logged by `program`. */
 const linesOf = <E, R>(program: Effect.Effect<void, E, R>) => {
@@ -97,6 +103,51 @@ it.layer(NodeServices.layer)("the mask of a server that starts", (it) => {
       mask.set((text) => text.replaceAll(ADDRESS, WITHHELD), true);
       assert.strictEqual(mask.text(said), `near "${WITHHELD}": syntax error`);
     }).pipe(Effect.provide(LogMask.layer)),
+  );
+
+  it.effect(
+    "withholds a whole sentence of the database, with a known secret in it or another",
+    () =>
+      Effect.gen(function* () {
+        yield* store("held", STORED);
+        const mask = yield* LogMask.makeServer;
+        const longer = `bad row: ${STORED} / ${UNKNOWN}`;
+        mask.databaseSaid("bad row");
+        mask.databaseSaid(longer);
+        assert.strictEqual(mask.text(`failed: ${longer}`), `failed: ${WITHHELD}`);
+        // An error masked once already, for whoever asked, then logged.
+        const answered = longer.replace(STORED, WITHHELD);
+        assert.notInclude(mask.text(answered), UNKNOWN);
+        mask.set((text) => text.replaceAll(ADDRESS, WITHHELD), false);
+        const other = `no row: ${ADDRESS} / ${UNKNOWN}`;
+        mask.databaseSaid(other);
+        assert.strictEqual(mask.text(other), WITHHELD);
+        assert.notInclude(mask.text(other.replace(ADDRESS, WITHHELD)), UNKNOWN);
+      }).pipe(Effect.provide(layerHome)),
+  );
+
+  it.effect("withholds a sentence of the database however a log or a trace writes it", () =>
+    Effect.gen(function* () {
+      yield* store("held", STORED);
+      const mask = yield* LogMask.makeServer;
+      const said = `near "${STORED}" it's\n\tthe 'value' ?wsTicket=1 "${UNKNOWN}"\nin a row`;
+      mask.databaseSaid(said);
+      const error = new Error("The start failed", { cause: new Error(said) });
+      const written = {
+        json: JSON.stringify({ said }),
+        twice: JSON.stringify(JSON.stringify({ said })),
+        inspected: NodeUtil.inspect({ said }),
+        nested: NodeUtil.inspect(error),
+        cause: Cause.pretty(Cause.fail(error)),
+      };
+      for (const [name, text] of Object.entries(written)) {
+        assert.include(text, UNKNOWN, name);
+        assert.notInclude(mask.text(text), UNKNOWN, name);
+        assert.include(mask.text(text), WITHHELD, name);
+      }
+      const logged = redactCauseCredentials(Cause.fail(error), mask.text);
+      assert.notInclude(Cause.pretty(logged), UNKNOWN);
+    }).pipe(Effect.provide(layerHome)),
   );
 
   it.effect("says that a database could not be read, without its words", () =>

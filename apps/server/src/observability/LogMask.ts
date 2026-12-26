@@ -49,9 +49,22 @@ const make = Effect.fn("LogMask.make")(function* (
   let inDatabase: ReadonlyArray<string> = [];
   let atStart = maskOfSecrets([]);
   let isDatabaseAsked = false;
-  const said = new Set<string>();
+  /** The longest first: one can hold another. */
+  let said: ReadonlyArray<string> = [];
+  let saidInPieces: ReturnType<typeof maskOfSecrets> | undefined;
   const known = () => {
     atStart = maskOfSecrets([...inFolder, ...inDatabase]);
+    saidInPieces = undefined;
+  };
+  /** Also what is left of a sentence once its known secrets were withheld, or its lines escaped. */
+  const withoutSaid = (text: string) => {
+    if (said.length === 0) return text;
+    saidInPieces ??= maskOfSecrets(
+      said.flatMap((sentence) => [sentence, ...atStart.text(current(sentence)).split(WITHHELD)]),
+    );
+    return saidInPieces.text(
+      said.reduce((rest, sentence) => rest.replaceAll(sentence, () => WITHHELD), text),
+    );
   };
   const readFolder = Effect.map(stored, (read) => {
     inFolder = read.secrets;
@@ -67,17 +80,15 @@ const make = Effect.fn("LogMask.make")(function* (
   let read: Effect.Effect<void> = readFolder;
   return LogMask.of({
     text: (text) => {
-      const masked = current(text);
-      if (isWhole) return masked;
-      return [...said].reduce(
-        (rest, sentence) => rest.replaceAll(sentence, () => WITHHELD),
-        atStart.text(masked),
-      );
+      if (isWhole) return current(text);
+      // The sentences first: with a secret in it withheld, one would no longer be found.
+      return atStart.text(current(withoutSaid(text)));
     },
     set: (text, isAll) => {
       current = text;
       isWhole ||= isAll;
-      if (isWhole) said.clear();
+      saidInPieces = undefined;
+      if (isWhole) said = [];
     },
     follow: Effect.fn("LogMask.follow")(function* (next) {
       read = next;
@@ -85,7 +96,10 @@ const make = Effect.fn("LogMask.make")(function* (
     }),
     refresh: Effect.suspend(() => read),
     databaseSaid: (sentence) => {
-      if (!isWhole && sentence !== "" && said.size < SENTENCES_KEPT) said.add(sentence);
+      if (isWhole || sentence === "" || said.length >= SENTENCES_KEPT) return;
+      if (said.includes(sentence)) return;
+      said = [...said, sentence].toSorted((a, b) => b.length - a.length);
+      saidInPieces = undefined;
     },
     databaseUnopened: Effect.suspend(() =>
       isDatabaseAsked ? Effect.void : databaseUnread("NotOpened"),
