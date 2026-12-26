@@ -10272,6 +10272,11 @@
   "7de9b7fddf1d188a": "Nenhuma automação corresponde.",
   "969e6adce536dcf0": "Suas automações",
   "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
+  "4379c75c7454a452": [["count"], " execuções esperam a vez, é o máximo."],
+  "fcd46f3ceeff4934": [["count"], " execuções estão bloqueadas por um erro, é o máximo."],
+  "aed2b9bef990155b": [["count"], " execuções estão em espera, é o máximo."],
+  "7263b5b7e63a0ed4": "O restante será lido quando uma delas terminar ou quando você parar uma.",
+  "c46799492288f943": "O restante será lido quando houver espaço.",
   "b72618e405ee806e": ["por volta das ", ["time"]],
   "fd563acb52d107e0": ["amanhã por volta das ", ["time"]],
   "6156ceb670aa1f07": [
@@ -10294,6 +10299,7 @@
       }
     ]
   ],
+  "eb8b82134827531e": [["count"], " inícios estão em espera, é o máximo."],
   "2ab9e8be51f99bef": ["Eles saem aos poucos, no máximo ", ["count"], " por hora."],
   "18d96754a7ddf1f6": [
     "Suas automações com um bot foram iniciadas ",

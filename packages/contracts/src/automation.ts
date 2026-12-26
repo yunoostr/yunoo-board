@@ -1107,6 +1107,12 @@ export const AutomationSummary = Schema.Struct({
   heldStarts: Schema.optionalKey(NonNegativeInt),
   /** It keeps as many as it can: what comes next is read once there is room. */
   heldFull: Schema.optionalKey(Schema.Boolean),
+  /**
+   * On, but with no room for one more run: `count` wait. `turn` when they wait for the one going
+   * on, `blocked` when an error blocks each, so one has to be tried again and finish, or be
+   * stopped, `mixed` when some do each. Read as text: any other reads as `mixed`.
+   */
+  queueFull: Schema.optionalKey(Schema.Struct({ count: NonNegativeInt, by: Schema.String })),
   /** On again, it makes the starts it kept a few at a time: how many an hour at most. */
   releasing: Schema.optionalKey(
     Schema.Struct({

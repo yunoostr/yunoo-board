@@ -10328,6 +10328,17 @@
   "7de9b7fddf1d188a": "Keine Automatisierung passt.",
   "969e6adce536dcf0": "Ihre Automatisierungen",
   "38d4ef9e9f09163c": "Was von selbst startet, mit oder ohne Ihre Bots.",
+  "4379c75c7454a452": [
+    ["count"],
+    " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."
+  ],
+  "fcd46f3ceeff4934": [
+    ["count"],
+    " Durchläufe sind durch einen Fehler blockiert, das ist das Maximum."
+  ],
+  "aed2b9bef990155b": [["count"], " Durchläufe warten, das ist das Maximum."],
+  "7263b5b7e63a0ed4": "Der Rest wird gelesen, sobald einer davon fertig ist oder Sie einen stoppen.",
+  "c46799492288f943": "Der Rest wird gelesen, sobald Platz ist.",
   "b72618e405ee806e": ["gegen ", ["time"]],
   "fd563acb52d107e0": ["morgen gegen ", ["time"]],
   "6156ceb670aa1f07": [
@@ -10350,6 +10361,7 @@
       }
     ]
   ],
+  "eb8b82134827531e": [["count"], " Starts warten, das ist das Maximum."],
   "2ab9e8be51f99bef": ["Sie starten nach und nach, höchstens ", ["count"], " pro Stunde."],
   "18d96754a7ddf1f6": [
     "Ihre Automatisierungen mit einem Bot starteten in der letzten Stunde ",

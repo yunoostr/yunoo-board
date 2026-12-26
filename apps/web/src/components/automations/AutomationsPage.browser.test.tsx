@@ -288,6 +288,50 @@ it("says what one that is on still has to start, unless its last run failed", as
   await expect.element(screen.getByText(/^7 starts/)).not.toBeInTheDocument();
 });
 
+it("says what fills one that takes no more run, before what it still has to start", async () => {
+  store.environments = [mac];
+  store.entries = [
+    automation("a1", "Tri", { queueFull: { count: 20, by: "turn" }, heldStarts: 5 }),
+    automation("a2", "Relecture", { queueFull: { count: 21, by: "blocked" } }),
+    automation("a3", "Relance", { queueFull: { count: 20, by: "mixed" }, problem: "unavailable" }),
+    // Why a newer server says it is full.
+    automation("a4", "Envoi", { queueFull: { count: 30, by: "later" } }),
+    automation("a5", "Suivi", { queueFull: { count: 20, by: "turn" }, problem: "disconnected" }),
+  ].map((each) => ({ environmentId: mac, automation: each }));
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  for (const said of [
+    "20 runs are waiting their turn, which is the most it keeps.",
+    "21 runs are blocked by an error, which is the most it keeps.",
+    "20 runs are waiting, which is the most it keeps.",
+    "30 runs are waiting, which is the most it keeps.",
+    "Cannot see what it watches: its account is not connected",
+  ])
+    await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/^5 starts/)).not.toBeInTheDocument();
+});
+
+it("says what it did before of one whose server predates what fills it", async () => {
+  store.environments = [mac];
+  const lastRun = {
+    status: "waiting" as const,
+    startedAt: "2026-12-20T09:00:00.000Z",
+    endedAt: null,
+    detail: null,
+  };
+  store.entries = [
+    automation("a1", "Tri", { lastRun }),
+    automation("a2", "Relance", { heldStarts: 200, releasing: { perHour: 20 }, lastRun }),
+  ].map((each) => ({ environmentId: mac, automation: each }));
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText(/^Running since/)).toBeVisible();
+  await expect.element(screen.getByText("200 starts are waiting.", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/the most it keeps/)).not.toBeInTheDocument();
+});
+
 it("says a bot wrote the question it waits on", async () => {
   seed();
   store.waiting = new Map([

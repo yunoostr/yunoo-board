@@ -22,6 +22,40 @@ export function useTimeOf() {
       .join("");
 }
 
+/** Whether what comes while it has no room is read again later: a call or a time is not. */
+export const readsLater = (trigger: string | null | undefined) =>
+  ["issueOpened", "issueChanged", "pullRequestOpened"].includes(trigger ?? "");
+
+/** What fills an automation that is on, whose queue takes no more run. */
+export function useQueueFullText() {
+  const gt = useGT();
+  type Full = NonNullable<AutomationSummary["queueFull"]>;
+  /** In a few words, under its name in the list. */
+  const line = ({ count, by }: Full) => {
+    switch (by) {
+      case "turn":
+        return gt`${{ count }} runs are waiting their turn, which is the most it keeps.`;
+      case "blocked":
+        return gt`${{ count }} runs are blocked by an error, which is the most it keeps.`;
+      default:
+        return gt`${{ count }} runs are waiting, which is the most it keeps.`;
+    }
+  };
+  return {
+    line,
+    /** At the top of its editor, with what makes room. */
+    full: (automation: AutomationSummary, full: Full) =>
+      [
+        line(full),
+        ...(!readsLater(automation.trigger)
+          ? []
+          : full.by === "blocked"
+            ? [gt`The rest will be read once one of them finishes, or once you stop one.`]
+            : [gt`The rest will be read once there is room.`]),
+      ].join(" "),
+  };
+}
+
 /** The starts an automation that is on still has to make, and when they are done. */
 export function useReleasingText() {
   const gt = useGT();
@@ -65,8 +99,10 @@ export function useReleasingText() {
       const count = automation.heldStarts ?? 0;
       const perHour = automation.releasing?.perHour;
       const machineFull = automation.releasing?.machineFull;
+      const isFull = automation.heldFull === true;
+      const more = isFull && readsLater(automation.trigger);
       return [
-        waiting(count),
+        isFull ? gt`${{ count }} starts are waiting, which is the most it keeps.` : waiting(count),
         ...(perHour === undefined || count === 1
           ? []
           : [gt`They go a few at a time, ${{ count: perHour }} an hour at most.`]),
@@ -75,7 +111,12 @@ export function useReleasingText() {
           : [
               gt`Your automations with a bot started ${{ count: machineFull }} times in the last hour, the most allowed: this one waits for room.`,
             ]),
-        ...(when === null ? [] : [gt`Expected to finish ${{ when }}.`]),
+        // What is read next goes after them: that time is not the end.
+        ...(more
+          ? [gt`The rest will be read once there is room.`]
+          : when === null
+            ? []
+            : [gt`Expected to finish ${{ when }}.`]),
       ].join(" ");
     },
   };
