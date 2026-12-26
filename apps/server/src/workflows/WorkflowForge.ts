@@ -1090,6 +1090,7 @@ export const layer = Layer.effect(
           const detail = yield* pullRequests
             .detail({ ...ref, allowStale: false })
             .pipe(Effect.mapError(failed));
+          yield* pullRequestTouched(ref, detail);
           const activity = yield* pullRequests.activity(ref).pipe(Effect.mapError(failed));
           return {
             comments: activity.comments,

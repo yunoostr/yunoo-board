@@ -41,11 +41,17 @@ const ENDED: ReadonlySet<WorkflowRunStatus> = new Set<WorkflowRunStatus>([
   "cancelled",
 ]);
 
+/** Whether a run is over: nothing more comes of it. */
+export const hasEnded = (status: WorkflowRunStatus) => ENDED.has(status);
+
 /** The parts the engine runs after a step's own result, without which it is not over. */
 const LAST_PART: Readonly<Record<string, string>> = { bot: "uses", approval: "close" };
 
 /** What the run did with a step. */
-export function ranStep(detail: WorkflowRunDetail, step: AutomationStep): RanStep {
+export function ranStep(
+  detail: WorkflowRunDetail,
+  step: Pick<AutomationStep, "id" | "type">,
+): RanStep {
   const own = detail.steps.filter(
     (each) => each.name === step.id || each.name.startsWith(`${step.id}/`),
   );
@@ -68,7 +74,7 @@ export function ranStep(detail: WorkflowRunDetail, step: AutomationStep): RanSte
     if (failed !== undefined) return "failed";
     const over = closing?.status === "completed" || detail.run.status === "completed";
     if (main?.status === "completed" && over) return "done";
-    if (detail.run.status === "paused" || ENDED.has(detail.run.status)) return "cut";
+    if (detail.run.status === "paused" || hasEnded(detail.run.status)) return "cut";
     return step.type === "wait" ||
       (step.type === "approval" && main?.status === "running") ||
       detail.run.detail === `asks ${step.id}`

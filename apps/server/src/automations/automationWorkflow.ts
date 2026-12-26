@@ -1082,6 +1082,9 @@ export const automationDefinition = (input: {
                   approveLabel: each.approveLabel ?? "",
                   refuseLabel: each.refuseLabel ?? "",
                   deadline,
+                  ...(each.timeout === undefined
+                    ? {}
+                    : { onTimeout: each.onTimeout === "approve" ? "approve" : "refuse" }),
                   ...(merges.length === 0 ? {} : { merges }),
                   ...aboutOf(results),
                   ...lastBot(results),

@@ -10195,6 +10195,16 @@
   "94462360aca2f916": "gestern",
   "4a748b93515e6632": ["heute um ", ["time"]],
   "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
+  "12dc7827a7b3600c": ["Wartet auf Ihre Zustimmung, in den Worten eines Bots: ", ["question"]],
+  "6660e82278823e63": ["Wartet auf Ihre Zustimmung, in den Worten des Tickets: ", ["question"]],
+  "18679bf8b1cbc690": [
+    "Wartet auf Ihre Zustimmung, in den Worten des Pull Requests: ",
+    ["question"]
+  ],
+  "433f3c61d0092b8e": [
+    "Wartet auf Ihre Zustimmung, in Worten, die die Automatisierung gelesen hat: ",
+    ["question"]
+  ],
   "b5259d81113f81e0": "Veröffentlichen Sie sie erneut, damit sie wieder läuft",
   "60157f05686757d0": "Sie kann nicht mehr gelesen werden",
   "0cee1ccd8a4e4953": "Ändern Sie ihre Schritte und veröffentlichen Sie sie, damit sie wieder läuft",
@@ -13856,6 +13866,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
+  "c5be04da0678b9d7": ["als bereits erledigt markiert: ", ["change"]],
   "babb2176ac8074b8": ["kann nicht zu ", ["state"], " wechseln: Diesen Status gibt es nicht mehr"],
   "d17e005d21ae1d58": "wurde nicht gefunden",
   "323f68f83011e573": "kann nicht zusammengeführt werden: Der Commit ist nicht bekannt",
@@ -13894,12 +13905,14 @@
   ],
   "94128d51e27389a8": "wird vielleicht zugewiesen",
   "9d818c7dccf7e29b": [["name"], " zugewiesen"],
-  "f3371f4fb640d105": ["wird ", ["name"], " zugewiesen"],
+  "adeab5de1625a272": ["wird ", ["name"], " zugewiesen"],
   "a2e6d8bfb02b98b1": ["wechselt zu ", ["state"]],
-  "ecda106ca55dda7b": ["Priorität: ", ["priority"]],
-  "73328dd2612ccf16": ["Labels: ", ["labels"]],
+  "c94b4ae51eb3acec": ["Priorität wurde auf ", ["priority"], " gesetzt"],
+  "d4f0fc691ec58a8e": ["Priorität wird auf ", ["priority"], " gesetzt"],
   "d5467d62619c287e": "Labels entfernt",
   "96465f8e57b8473a": "verliert seine Labels",
+  "e759733a5094738a": ["Labels wurden ersetzt durch: ", ["labels"]],
+  "b20061fb8f919359": ["Labels werden ersetzt durch: ", ["labels"]],
   "44b769eace8cdee5": ["hat diese Labels bekommen: ", ["labels"]],
   "6e31d6ec2eb141db": ["bekommt diese Labels: ", ["labels"]],
   "27d44f16a712d3a9": "wird vielleicht erstellt",
@@ -13909,12 +13922,42 @@
   "f0b65813aec60dc8": ["wird beim Commit ", ["commit"], " zusammengeführt, und keinem späteren"],
   "5e903ad8b646ff26": "geändert",
   "8c64acb67c8d85ce": "wird geändert",
-  "7ff4bc4ef6b53354": [["change"], " (war bei der Anfrage schon so)"],
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (war bei der Anfrage schon so)"],
+        "other": [["changes"], " (das alles war bei der Anfrage schon so)"]
+      }
+    ]
+  ],
   "1c9f4dc6d6554720": "Yunoo konnte es nicht prüfen.",
   "5935e555d36c954e": ["Yunoo konnte es nicht prüfen: ", ["service"], " ist nicht verbunden."],
   "976469de09655fd5": ["Yunoo konnte es nicht prüfen: ", ["service"], " bittet zu warten."],
   "329d67fc77d64054": ["Yunoo konnte es nicht prüfen: ", ["service"], " antwortet nicht."],
   "1f4a649a55a78b9a": ["Yunoo konnte es auf ", ["service"], " nicht prüfen."],
+  "3571ef23c7cc70b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "ein Kommentar",
+        "other": [["count"], " Kommentare"]
+      }
+    ]
+  ],
+  "c7360fa750473a0c": "die Zuweisung",
+  "f6b0055d2d259123": ["der Wechsel zu ", ["state"]],
+  "9b1ec420f39cec37": "die Priorität",
+  "405f26314cc3c45f": "die Labels",
+  "e63c12f3418b7888": "die Erstellung",
+  "afe6742ba5c90276": "das Zusammenführen",
+  "279b98eadd527fd3": "eine Änderung",
+  "938c5d0f294ea504": [["service"], " hat diesen Schritt vielleicht schon ausgeführt."],
+  "a25f5b557a19bf97": [["service"], " hat das vielleicht schon ausgeführt: ", ["changes"], "."],
+  "54607f18086925d3": "Die Ausführung endete, bevor das erledigt war.",
+  "630934960ba028bf": ["Vor dem Ende der Ausführung nicht erledigt: ", ["changes"], "."],
   "4c2cd9cc5b2f23ed": "Neues Issue",
   "12bea37f6f90c141": ["Neues Issue: ", ["title"]],
   "535943ddadd9ae9b": "Ein noch nicht bekannter Pull Request",
@@ -13928,15 +13971,16 @@
     ["commit"],
     " zusammengeführt werden, und keinem späteren."
   ],
-  "475e91f8b7e45661": ["Wenn du „", ["choice"], "“ wählst"],
-  "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
-  "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
   "d7511c4634917897": ["Danach kann der Workflow ", ["name"], " laufen und anderes ändern."],
   "dc5e28e99854e201": "Eine Nachricht kann in deinem Posteingang ankommen.",
   "7eca2b4333932ba6": "Die Automatisierung fragt dich noch einmal, bevor sie weitermacht.",
   "63a41326a3a23950": "Die Automatisierung fragt dich später vielleicht noch einmal.",
   "06bebf565e02fedd": "Je nachdem, was danach kommt, kann sich noch mehr ändern.",
   "64c0e6c7e4f560e1": "Anderes kann sich ändern, und Yunoo kann nicht sagen, was.",
+  "475e91f8b7e45661": ["Wenn du „", ["choice"], "“ wählst"],
+  "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
+  "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
+  "b49fd118a0456f5d": "Ausführung ansehen",
   "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
   "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
   "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
@@ -13948,6 +13992,11 @@
     "“ gewählt. Die Automatisierung nahm den anderen Weg."
   ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
+  "204c0962da978f2b": [
+    "Keine Antwort kam rechtzeitig. Die Automatisierung hat selbst „",
+    ["choice"],
+    "“ gewählt."
+  ],
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
   "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
   "502fd68ed19de45f": "Von einem Bot geschrieben",
@@ -13969,7 +14018,6 @@
   "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
   "72e7c6715f434c10": "Automatisierung ansehen",
   "7265cc88f80607f7": "Automatisierung bearbeiten",
-  "b49fd118a0456f5d": "Ausführung ansehen",
   "d27377e3d05dde53": "Ablegen",
   "3947010c65ccb2c6": ["„", ["name"], "“"],
   "2ec581c9a0c56c00": [["service"], " ist getrennt"],

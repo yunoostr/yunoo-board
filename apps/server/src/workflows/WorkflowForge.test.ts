@@ -35,6 +35,7 @@ const forge = WorkflowForge.layer.pipe(
             url: "https://github.com/Me/App/pull/7",
             state: "merged",
           } as never),
+        activity: () => Effect.succeed({ comments: [] } as never),
       }),
       Layer.mock(ProjectService.ProjectService)({
         getByWorkspaceRoot: () => Effect.succeedSome({ id: projectId } as never),
@@ -90,6 +91,24 @@ it.effect("what a step does through the forge is kept against it, one key per th
       repository: "me/app",
       number: 7,
     });
+  }).pipe(Effect.provide(forge)),
+);
+
+it.effect("keeps a pull request a step only read the comments of, with its title", () =>
+  Effect.gen(function* () {
+    const { pullRequests } = yield* WorkflowForge.WorkflowForge;
+    const noted: Array<ReferenceInput> = [];
+    yield* pullRequests
+      .comments({ project: "/home/me/app", url: "https://github.com/Me/App/pull/7" })
+      .pipe(
+        Effect.provideService(StepReferences, {
+          note: (reference) => Effect.sync(() => void noted.push(reference)),
+        }),
+      );
+    assert.deepStrictEqual(
+      noted.map(({ key, title }) => ({ key, title })),
+      [{ key: '["github.com","me/app",7]', title: "Minutes wrap at the hour" }],
+    );
   }).pipe(Effect.provide(forge)),
 );
 

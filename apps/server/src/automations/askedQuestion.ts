@@ -7,6 +7,7 @@ import {
   hasOwnerWords,
   isAutomationReferencePart,
   isAutomationTextPart,
+  isOwnerLine,
   QUESTION_LINE_BREAK,
   questionOrigin,
   valueMost,
@@ -18,6 +19,10 @@ type Line = ReadonlyArray<Part>;
 const WORD = /[\p{L}\p{N}]/u;
 /** They turn round what follows them, the owner's words included. */
 const DIRECTION_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/g;
+/** Drawn as nothing: many of them would push the words that follow out of sight, unseen. */
+const INVISIBLE = /[\u00AD\u180E\u200B\u2060-\u2064\uFEFF]/g;
+/** Drawn as a space, though no pattern takes them for one. */
+const BLANK = /[\s\u115F\u1160\u2800\u3164\uFFA0]+/g;
 
 /** Where what a step gave comes from, as the owner knows it. */
 const originOf = (graph: AutomationGraph, step: string) => {
@@ -108,7 +113,8 @@ const titleOf = (line: Line) => {
     })
     .join("")
     .replaceAll(DIRECTION_CONTROLS, "")
-    .replaceAll(/\s+/g, " ")
+    .replaceAll(INVISIBLE, "")
+    .replaceAll(BLANK, " ")
     .trim();
   return { text, whole };
 };
@@ -132,8 +138,9 @@ const joined = (lines: ReadonlyArray<Line>): ReadonlyArray<Part> => {
 };
 
 /**
- * A question as the inbox shows it. Its title is the first line the owner wrote words in; with
- * none, the first answer of a bot, or else the first value, that holds on a line; else `name`.
+ * A question as the inbox shows it. Its title is the first line the owner wrote words in, or else
+ * the first that is all theirs, such as "42?"; with none, the first answer of a bot, or else the
+ * first value, that holds on a line; else `name`.
  */
 export const askedOf = (parts: ReadonlyArray<Part>, name: string): AutomationAsked => {
   const lines = linesOf(parts);
@@ -141,7 +148,8 @@ export const askedOf = (parts: ReadonlyArray<Part>, name: string): AutomationAsk
     const title = titleOf(line);
     return title.whole && WORD.test(title.text);
   };
-  const own = lines.findIndex(hasOwnerWords);
+  const worded = lines.findIndex(hasOwnerWords);
+  const own = worded !== -1 ? worded : lines.findIndex(isOwnerLine);
   const byBot = lines.findIndex((line) => line.some((part) => part.from === "bot") && short(line));
   const at = own !== -1 ? own : byBot !== -1 ? byBot : lines.findIndex(short);
   const line = lines[at];
