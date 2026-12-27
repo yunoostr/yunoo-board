@@ -39,7 +39,15 @@ const READS = {
     "read",
     "owns",
   ],
-  pullRequests: ["list", "listPage", "sourcePage", "notListingByCreation", "read", "comments"],
+  pullRequests: [
+    "list",
+    "listPage",
+    "sourcePage",
+    "notListingByCreation",
+    "read",
+    "owns",
+    "comments",
+  ],
 };
 const WRITES = {
   issues: ["comment", "setState", "update", "create"],

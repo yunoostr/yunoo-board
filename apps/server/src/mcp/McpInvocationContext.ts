@@ -251,6 +251,13 @@ export const hiddenUnlessBotThread = (): boolean => {
   return scope?.thread !== undefined && scope.capabilities.has("bot-memory");
 };
 
+/**
+ * `McpSchema.EnabledWhen` for `yunoo_automations`: nobody is offered it, and a call is refused as
+ * one to a tool that is not there, until the owner has a screen to see and apply what a bot
+ * proposes. The tool then takes `hiddenUnlessBotThread`; a test fails if it is forgotten.
+ */
+export const hiddenUntilOwnerCanApply = (): boolean => false;
+
 /** Whether this server reaches the user's apps (Composio works here); false until wired. */
 export const AppsAvailable = Context.Reference<() => boolean>("yunoo/mcp/AppsAvailable", {
   defaultValue: () => () => false,

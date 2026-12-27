@@ -11,6 +11,7 @@ import {
   AutomationId,
   AutomationLink,
   AutomationName,
+  type AutomationNames,
   AutomationNotFoundError,
   type AutomationProblem,
   automationGraphText,
@@ -22,6 +23,7 @@ import {
   type AutomationSummary,
   AutomationTrigger,
   AutomationTryResult,
+  type Bot,
   BotId,
   EMPTY_AUTOMATION_GRAPH,
   ThreadId,
@@ -49,6 +51,15 @@ import { wholeText } from "../workflows/workflow.ts";
 import * as AutomationHistory from "./AutomationHistory.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
+import {
+  type AutomationFormat,
+  fieldsText,
+  FORMAT_RULES,
+  START_FORMATS,
+  startFormat,
+  STEP_FORMATS,
+  stepFormat,
+} from "./automationFormats.ts";
 
 /** The bot that asks, and the thread it works in. Only `proposerOf` makes one. */
 export type Proposer = Brand.Branded<
@@ -69,6 +80,8 @@ export type ProposalChange =
   | { readonly type: "removeStep"; readonly step: string }
   | { readonly type: "link"; readonly link: AutomationLink }
   | { readonly type: "unlink"; readonly link: AutomationLink }
+  /** What a start does while a run is not over; null goes back to what the start itself does. */
+  | { readonly type: "setWhileRunning"; readonly to: string | null }
   | { readonly type: "rename"; readonly name: string }
   /** What the bot tells the owner about it. */
   | { readonly type: "say"; readonly message: string };
@@ -124,14 +137,14 @@ export interface ReadAutomation {
   readonly takenBy: string | null;
 }
 
-export interface ListedAutomation extends Pick<AutomationSummary, "id" | "name" | "enabled"> {
+export type ListedAutomation = Pick<AutomationSummary, "id" | "name" | "enabled"> & {
   /** The types of what starts it and of its steps, as it runs. */
   readonly trigger: string | null;
   readonly steps: ReadonlyArray<string>;
   readonly isNew: boolean;
   readonly lastRun: { readonly status: string; readonly startedAt: string } | null;
   readonly proposedBy: BotId | null;
-}
+};
 
 type ProposalError =
   | Automations.AutomationError
@@ -144,13 +157,20 @@ export class AutomationProposals extends Context.Service<
     /** The owner's automations, and the new ones this bot proposes. */
     readonly list: (by: Proposer) => Effect.Effect<ReadonlyArray<ListedAutomation>, ProposalError>;
     readonly read: (by: Proposer, id: AutomationId) => Effect.Effect<ReadAutomation, ProposalError>;
-    /** A proposal for a new automation, empty. */
-    readonly create: (by: Proposer, name: string) => Effect.Effect<ReadAutomation, ProposalError>;
-    /** Changes the bot's proposal; its first change starts one from the owner's draft. */
+    /** A proposal for a new automation, empty but for `changes`: with one refused, there is none. */
+    readonly create: (
+      by: Proposer,
+      name: string,
+      changes?: ReadonlyArray<ProposalChange>,
+    ) => Effect.Effect<ReadAutomation, ProposalError>;
+    /**
+     * Changes the bot's proposal, in order and all or none; the first change starts one from the
+     * owner's draft.
+     */
     readonly change: (
       by: Proposer,
       id: AutomationId,
-      change: ProposalChange,
+      changes: ReadonlyArray<ProposalChange>,
     ) => Effect.Effect<ReadAutomation, ProposalError>;
     /** Drops what the bot had prepared for an automation, to start from its draft as it is now. */
     readonly startOver: (
@@ -164,9 +184,18 @@ export class AutomationProposals extends Context.Service<
       item?: string,
     ) => Effect.Effect<AutomationTryResult, ProposalError>;
     readonly history: (
+      by: Proposer,
       id: AutomationId,
       before?: string,
     ) => Effect.Effect<AutomationHistoryResult, ProposalError>;
+    /** What a step can name: the bots, and a project's states and labels, null when unknown. */
+    readonly names: (
+      by: Proposer,
+      project?: string,
+    ) => Effect.Effect<
+      AutomationNames & { readonly bots: ReadonlyArray<Pick<Bot, "id" | "name">> },
+      ProposalError
+    >;
     /** Pauses it as its owner would. False when it was paused already. */
     readonly pause: (by: Proposer, id: AutomationId) => Effect.Effect<boolean, ProposalError>;
   }
@@ -174,8 +203,12 @@ export class AutomationProposals extends Context.Service<
 
 /** Changes a bot may ask for in an hour, a pause included: a large automation takes about fifty. */
 export const CHANGES_PER_HOUR = 200;
+/** Changes one call may hold. */
+export const CHANGES_AT_ONCE = 50;
 /** Tries a bot may make in an hour: each reads the owner's services. */
 export const TRIES_PER_HOUR = 20;
+/** Times a bot may read a project's states and labels in an hour. */
+export const LOOKUPS_PER_HOUR = 60;
 /** New automations one bot may have waiting for the owner. */
 export const NEW_AT_MOST = 20;
 /** A proposal nobody touched for this long is dropped. */
@@ -218,7 +251,7 @@ const writeFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
 
 const refused = (code: AutomationProposalError["code"], problem: string) =>
   new AutomationProposalError({ code, problem });
-const invalid = (error: Schema.SchemaError) => refused("invalid", error.message);
+const invalid = (problem: string) => refused("invalid", problem);
 
 const UNATTENDED: { readonly [why in Unattended["why"]]: string } = {
   lost: "What started this work can no longer be traced",
@@ -266,12 +299,59 @@ const sameLink = (left: AutomationLink) => (right: AutomationLink) =>
 const keptFor = (before: Fields, given: Fields, always: Fields = {}): Fields =>
   given["type"] === undefined || given["type"] === before["type"] ? before : always;
 
+/**
+ * Whether `given` is written as `type` asks. A graph keeps a type, a field or a value it does not
+ * know, for a newer version's: from a bot, each is a mistake, told with what was expected.
+ */
+const checkedFields = (
+  what: "start" | "step",
+  type: Schema.Json | undefined,
+  given: Fields,
+): Effect.Effect<AutomationFormat | undefined, AutomationProposalError> => {
+  const formats = what === "start" ? START_FORMATS : STEP_FORMATS;
+  const types = Object.keys(formats).join(", ");
+  if (type === undefined) return Effect.fail(invalid(`A new ${what} needs a type: ${types}.`));
+  const format =
+    typeof type !== "string" ? undefined : what === "start" ? startFormat(type) : stepFormat(type);
+  if (format === undefined) {
+    return given["type"] === undefined
+      ? Effect.undefined
+      : Effect.fail(invalid(`No ${what} has the type ${JSON.stringify(type)}. Types: ${types}.`));
+  }
+  const known = [
+    ...(what === "step" ? ["id", "title"] : []),
+    "type",
+    ...Object.keys(format.fields),
+  ];
+  const unknown = Object.entries(given).find(
+    ([name, value]) => value !== null && !known.includes(name),
+  );
+  return unknown === undefined
+    ? Effect.succeed(format)
+    : Effect.fail(
+        invalid(`There is no field "${unknown[0]}". ${fieldsText(String(type), format)}`),
+      );
+};
+
+/** Why fields do not decode, with what they take. */
+const misfit =
+  (type: Schema.Json | undefined, format: AutomationFormat | undefined) =>
+  (error: Schema.SchemaError) =>
+    invalid(
+      format === undefined
+        ? error.message
+        : `${error.message}\n${fieldsText(String(type), format)} ${FORMAT_RULES[0]}`,
+    );
+
 /** `graph` with one change made to it. */
 const changed = Effect.fnUntraced(function* (graph: AutomationGraph, change: ProposalChange) {
   switch (change.type) {
     case "setStart": {
       const before = Option.getOrElse(asFields(yield* encodeStart(graph.trigger)), () => ({}));
-      const trigger = yield* decodeStart(merged(keptFor(before, change.start), change.start));
+      const kept = keptFor(before, change.start);
+      const start = merged(kept, change.start);
+      const format = yield* checkedFields("start", start["type"], change.start);
+      const trigger = yield* Effect.mapError(decodeStart(start), misfit(start["type"], format));
       return { ...graph, trigger };
     }
     case "setStep": {
@@ -282,7 +362,9 @@ const changed = Effect.fnUntraced(function* (graph: AutomationGraph, change: Pro
         known === undefined
           ? title
           : Option.getOrElse(asFields(yield* encodeStep(known)), () => title);
-      const step = yield* decodeStep(merged(keptFor(before, change.step, title), change.step));
+      const fields = merged(keptFor(before, change.step, title), change.step);
+      const format = yield* checkedFields("step", fields["type"], change.step);
+      const step = yield* Effect.mapError(decodeStep(fields), misfit(fields["type"], format));
       return {
         ...graph,
         steps:
@@ -293,7 +375,7 @@ const changed = Effect.fnUntraced(function* (graph: AutomationGraph, change: Pro
     }
     case "removeStep": {
       if (!graph.steps.some((each) => each.id === change.step)) {
-        return yield* refused("invalid", `There is no step "${change.step}".`);
+        return yield* invalid(`There is no step "${change.step}".`);
       }
       return {
         ...graph,
@@ -306,30 +388,116 @@ const changed = Effect.fnUntraced(function* (graph: AutomationGraph, change: Pro
     case "unlink": {
       const isIt = sameLink(change.link);
       if (!graph.links.some(isIt)) {
-        return yield* refused(
-          "invalid",
+        return yield* invalid(
           `No link goes from "${change.link.from}" to "${change.link.to}"${change.link.branch === undefined ? "" : ` on "${change.link.branch}"`}.`,
         );
       }
       return { ...graph, links: graph.links.filter((each) => !isIt(each)) };
     }
+    case "setWhileRunning": {
+      const { whileRunning: _before, ...rest } = graph;
+      return change.to === null ? rest : { ...rest, whileRunning: change.to };
+    }
     case "rename":
+      return isName(change.name.trim())
+        ? graph
+        : yield* invalid(`A name has 1 to ${AUTOMATION_LIMITS.name} characters.`);
     case "say":
-      return graph;
+      return change.message.length <= MESSAGE_AT_MOST
+        ? graph
+        : yield* refused(
+            "tooLong",
+            `A message to the owner has ${MESSAGE_AT_MOST} characters at most.`,
+          );
   }
 });
 
-/** What a change writes, for a mark that stands for a secret never to be saved over it. */
-const writtenBy = (change: ProposalChange) =>
-  change.type === "setStep"
-    ? JSON.stringify(change.step)
-    : change.type === "setStart"
-      ? JSON.stringify(change.start)
-      : change.type === "rename"
-        ? change.name
-        : change.type === "say"
-          ? change.message
-          : "";
+/** The settings whose value this version does not know. */
+const unknownValues = (graph: AutomationGraph) =>
+  automationProblems(graph, { publishing: true }).flatMap(({ code, step, detail }) =>
+    code === "unsupported" && detail !== undefined ? [{ step, detail }] : [],
+  );
+
+/** Whether a mark that stands for a secret is in it: saved, it would take that secret's place. */
+const holdsMark = (change: ProposalChange) => JSON.stringify(change).includes(WITHHELD);
+
+/** `graph` with `change` made to it, or why it cannot be. */
+const oneChange = Effect.fnUntraced(function* (graph: AutomationGraph, change: ProposalChange) {
+  if (holdsMark(change)) {
+    return yield* refused(
+      "withheld",
+      `"${WITHHELD}" stands for a secret you cannot read. Leave that field out to keep it as it is, or write it without the secret.`,
+    );
+  }
+  const next = yield* changed(graph, change).pipe(
+    Effect.catchTags({ SchemaError: (error) => Effect.fail(invalid(error.message)) }),
+  );
+  if (next === graph) return next;
+  const problems = automationProblems(next, { publishing: false });
+  if (problems.length > 0) return yield* new AutomationGraphError({ problems });
+  // One the owner's draft has already, from a newer version, is not the bot's to correct.
+  const before = unknownValues(graph);
+  const wrong = unknownValues(next).find(
+    ({ step, detail }) => !before.some((each) => each.step === step && each.detail === detail),
+  );
+  if (wrong === undefined) return next;
+  const type = next.steps.find(({ id }) => id === wrong.step)?.type;
+  const format =
+    type !== undefined ? stepFormat(type) : next.trigger && startFormat(next.trigger.type);
+  return yield* invalid(
+    wrong.detail === "whileRunning" || wrong.detail === "branch" || !format
+      ? `"${wrong.detail}" cannot have this value. ${FORMAT_RULES.join(" ")}`
+      : `"${wrong.detail}" of "${wrong.step}" cannot have this value. ${fieldsText(type ?? "It", format)}`,
+  );
+});
+
+/** What a refusal calls a change, for the bot to find it in its list. */
+const placeOf = (change: ProposalChange) => {
+  switch (change.type) {
+    case "setStep":
+      return `step "${change.step.id}"`;
+    case "removeStep":
+      return `removeStep "${change.step}"`;
+    case "link":
+    case "unlink":
+      return `${change.type} "${change.link.from}" to "${change.link.to}"`;
+    case "setStart":
+      return "start";
+    case "setWhileRunning":
+      return "whileRunning";
+    case "rename":
+      return "rename";
+    case "say":
+      return "message";
+  }
+};
+
+/** The name `changes` give, and what they tell the owner; undefined where they say nothing of it. */
+const renamed = (changes: ReadonlyArray<ProposalChange>) =>
+  changes.flatMap((change) => (change.type === "rename" ? [change.name.trim()] : [])).at(-1);
+const told = (changes: ReadonlyArray<ProposalChange>) =>
+  changes.flatMap((change) => (change.type === "say" ? [change.message] : [])).at(-1);
+
+/** `graph` with every change made to it in order; the first that cannot be is named. */
+const allChanges = Effect.fnUntraced(function* (
+  graph: AutomationGraph,
+  changes: ReadonlyArray<ProposalChange>,
+) {
+  let next = graph;
+  for (const [index, change] of changes.entries()) {
+    const placed = (code: AutomationProposalError["code"], message: string) =>
+      refused(
+        code,
+        `Change ${index + 1} of ${changes.length}, ${placeOf(change)}: ${message}${changes.length === 1 ? "" : " None of the changes was made."}`,
+      );
+    next = yield* oneChange(next, change).pipe(
+      Effect.mapError((error) =>
+        placed(error._tag === "AutomationGraphError" ? "invalid" : error.code, error.message),
+      ),
+    );
+  }
+  return next;
+});
 
 /** A refusal as a bot reads it: one can name a step by its title, or quote what was stored. */
 const withheldIn = (mask: KnownSecrets.Mask, error: ProposalError): ProposalError => {
@@ -385,28 +553,30 @@ const make = Effect.gen(function* () {
 
   // In memory: a restart lets a bot start its hour again.
   const asked = new Map<string, ReadonlyArray<number>>();
-  /** Counts one more of `what` for this bot, or refuses it past `most` in the last hour. */
+  /** Counts `more` of `what` for this bot, or refuses them past `most` in the last hour. */
   const counted = Effect.fnUntraced(function* (
     { botId }: Proposer,
-    what: "changes" | "tries",
+    what: "changes" | "tries" | "lookups",
     most: number,
+    more = 1,
   ) {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const key = `${what} ${botId}`;
     const recent = (asked.get(key) ?? []).filter(
       (at) => at > now - Duration.toMillis(Duration.hours(1)),
     );
-    const [first] = recent;
-    if (recent.length >= most && first !== undefined) {
+    // Once this one is an hour old, there is room for them all.
+    const last = recent[recent.length + more - most - 1];
+    if (last !== undefined) {
       const minutes = Math.ceil(
-        Duration.toMinutes(Duration.millis(first + Duration.toMillis(Duration.hours(1)) - now)),
+        Duration.toMinutes(Duration.millis(last + Duration.toMillis(Duration.hours(1)) - now)),
       );
       return yield* refused(
         "tooMany",
-        `You made ${most} ${what} in the last hour, the most a bot may. Go on in ${minutes} minutes.`,
+        `A bot may make ${most} ${what} an hour, and you made ${recent.length}. Go on in ${minutes} minutes.`,
       );
     }
-    asked.set(key, [...recent, now]);
+    asked.set(key, [...recent, ...Array.from({ length: more }, () => now)]);
   });
 
   const nameOf = (botId: BotId) =>
@@ -460,7 +630,7 @@ const make = Effect.gen(function* () {
             .pipe(Effect.orElseSucceed(() => ({ deletedAt: null })));
     return {
       id,
-      name: mask.text(own?.name ?? automation?.name ?? ""),
+      name: mask.text(own?.name || (automation?.name ?? "")),
       isNew: automation === null,
       enabled: automation?.enabled ?? false,
       graph: KnownSecrets.maskedGraph(mask, graph),
@@ -503,6 +673,11 @@ const make = Effect.gen(function* () {
       `${yield* nameOf(row.botId)} already prepares a change to this automation. Tell the owner, who applies or refuses it first.`,
     );
   });
+
+  const fitting = (changes: ReadonlyArray<ProposalChange>) =>
+    changes.length > CHANGES_AT_ONCE
+      ? Effect.fail(refused("tooMany", `One call takes ${CHANGES_AT_ONCE} changes at most.`))
+      : Effect.void;
 
   const saved = Effect.fnUntraced(function* (graph: AutomationGraph) {
     const json = yield* encodeGraph(graph).pipe(Effect.mapError(writeFailed));
@@ -567,16 +742,16 @@ const make = Effect.gen(function* () {
 
     read: Effect.fn("AutomationProposals.read")(readIt),
 
-    create: Effect.fn("AutomationProposals.create")(function* (by, given) {
+    create: Effect.fn("AutomationProposals.create")(function* (by, given, changes = []) {
       yield* requireOn;
-      const name = given.trim();
-      if (!isName(name)) {
-        return yield* refused("invalid", `A name has 1 to ${AUTOMATION_LIMITS.name} characters.`);
-      }
+      yield* fitting(changes);
       yield* counted(by, "changes", CHANGES_PER_HOUR);
+      const named = yield* changed(EMPTY_AUTOMATION_GRAPH, { type: "rename", name: given }).pipe(
+        Effect.catchTags({ SchemaError: (error) => Effect.fail(invalid(error.message)) }),
+      );
+      const graph = yield* saved(yield* allChanges(named, changes));
       const id = AutomationId.make(yield* random.uuidV4());
       const now = yield* nowIso;
-      const graph = yield* saved(EMPTY_AUTOMATION_GRAPH);
       yield* transaction(
         Effect.gen(function* () {
           const waiting = yield* sql`
@@ -591,31 +766,23 @@ const make = Effect.gen(function* () {
           }
           yield* sql`
             INSERT INTO automation_proposals (
-              proposal_id, bot_id, thread_id, name, graph_json, created_at, updated_at
-            ) VALUES (${id}, ${by.botId}, ${by.threadId}, ${name}, ${graph}, ${now}, ${now})
+              proposal_id, bot_id, thread_id, name, graph_json, message, created_at, updated_at
+            ) VALUES (
+              ${id}, ${by.botId}, ${by.threadId}, ${renamed(changes) ?? given.trim()}, ${graph},
+              ${told(changes) ?? null}, ${now}, ${now}
+            )
           `;
+          yield* counted(by, "changes", CHANGES_PER_HOUR, changes.length);
         }),
       );
       return yield* readIt(by, id);
     }),
 
-    change: Effect.fn("AutomationProposals.change")(function* (by, id, change) {
+    change: Effect.fn("AutomationProposals.change")(function* (by, id, changes) {
       yield* requireOn;
-      if (writtenBy(change).includes(WITHHELD)) {
-        return yield* refused(
-          "withheld",
-          `"${WITHHELD}" stands for a secret you cannot read. Leave that field out to keep it as it is, or write it without the secret.`,
-        );
-      }
-      if (change.type === "rename" && !isName(change.name.trim())) {
-        return yield* refused("invalid", `A name has 1 to ${AUTOMATION_LIMITS.name} characters.`);
-      }
-      if (change.type === "say" && change.message.length > MESSAGE_AT_MOST) {
-        return yield* refused(
-          "tooLong",
-          `A message to the owner has ${MESSAGE_AT_MOST} characters at most.`,
-        );
-      }
+      if (changes.length === 0) return yield* invalid("Give at least one change.");
+      yield* fitting(changes);
+      // A list refused counts for one: the bot corrects it and gives it again.
       yield* counted(by, "changes", CHANGES_PER_HOUR);
       yield* transaction(
         Effect.gen(function* () {
@@ -629,15 +796,12 @@ const make = Effect.gen(function* () {
             );
           }
           const before = row?.graph ?? automation?.draft.graph ?? EMPTY_AUTOMATION_GRAPH;
-          const graph = yield* changed(before, change).pipe(
-            Effect.catchTags({ SchemaError: (error) => Effect.fail(invalid(error)) }),
-          );
-          const problems = automationProblems(graph, { publishing: false });
-          if (problems.length > 0) return yield* new AutomationGraphError({ problems });
-          const json = yield* saved(graph);
-          const name =
-            change.type === "rename" ? change.name.trim() : (row?.name ?? automation?.name ?? "");
-          const message = change.type === "say" ? change.message : (row?.message ?? null);
+          const json = yield* saved(yield* allChanges(before, changes));
+          yield* counted(by, "changes", CHANGES_PER_HOUR, changes.length - 1);
+          // Empty until the bot renames it: the owner's own name, whatever it becomes, is not the
+          // bot's to put back.
+          const name = renamed(changes) ?? row?.name ?? "";
+          const message = told(changes) ?? row?.message ?? null;
           const now = yield* nowIso;
           yield* sql`
             INSERT INTO automation_proposals (
@@ -704,7 +868,7 @@ const make = Effect.gen(function* () {
       return tried;
     }),
 
-    history: Effect.fn("AutomationProposals.history")(function* (id, before) {
+    history: Effect.fn("AutomationProposals.history")(function* (_by, id, before) {
       const page = yield* pages.page({ id, ...(before === undefined ? {} : { before }) });
       // What a step was going to write comes from the item and the run: a bot is told why it
       // failed, not that.
@@ -718,6 +882,20 @@ const make = Effect.gen(function* () {
       };
     }),
 
+    names: Effect.fn("AutomationProposals.names")(function* (by, project) {
+      yield* requireOn;
+      const { bots: all } = yield* bots.list.pipe(Effect.orElseSucceed(() => ({ bots: [] })));
+      if (project !== undefined) yield* counted(by, "lookups", LOOKUPS_PER_HOUR);
+      const known =
+        project === undefined
+          ? { states: null, labels: null }
+          : yield* automations.names({ project });
+      return {
+        ...(yield* secrets).json(known),
+        bots: all.map(({ id, name }) => ({ id, name })),
+      };
+    }),
+
     pause: Effect.fn("AutomationProposals.pause")(function* (by, id) {
       yield* automations.find({ id });
       yield* counted(by, "changes", CHANGES_PER_HOUR);
@@ -725,7 +903,7 @@ const make = Effect.gen(function* () {
     }),
   };
   /** Every method goes through this: what a bot reads of a refusal is masked as the rest is. */
-  const told =
+  const masked =
     <Input extends ReadonlyArray<string | object | undefined>, A>(
       ask: (...input: Input) => Effect.Effect<A, ProposalError>,
     ) =>
@@ -734,14 +912,15 @@ const make = Effect.gen(function* () {
         Effect.flatMap(secrets, (mask) => Effect.fail(withheldIn(mask, error))),
       );
   return AutomationProposals.of({
-    list: told(service.list),
-    read: told(service.read),
-    create: told(service.create),
-    change: told(service.change),
-    startOver: told(service.startOver),
-    tryIt: told(service.tryIt),
-    history: told(service.history),
-    pause: told(service.pause),
+    list: masked(service.list),
+    read: masked(service.read),
+    create: masked(service.create),
+    change: masked(service.change),
+    startOver: masked(service.startOver),
+    tryIt: masked(service.tryIt),
+    history: masked(service.history),
+    names: masked(service.names),
+    pause: masked(service.pause),
   });
 });
 

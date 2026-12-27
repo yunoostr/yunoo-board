@@ -71,12 +71,21 @@ const RESPONSES: Record<string, unknown> = {
   "/user": { username: "alice" },
 };
 
+const request = (input: TanStackSourceApi.TanStackSourceApiRequest) =>
+  input.path in RESPONSES
+    ? Effect.succeed(JSON.stringify(RESPONSES[input.path]))
+    : Effect.die(`unexpected ${input.path}`);
 const api = TanStackSourceApi.TanStackSourceApi.of({
-  request: (input) =>
-    input.path in RESPONSES
-      ? Effect.succeed(JSON.stringify(RESPONSES[input.path]))
-      : Effect.die(`unexpected ${input.path}`),
-  response: () => Effect.die("unexpected response read"),
+  request,
+  response: (input) =>
+    request(input).pipe(
+      Effect.map((text) => ({
+        status: 200,
+        headers: {},
+        text,
+        url: `https://${input.host}/api/v1${input.path}`,
+      })),
+    ),
 });
 
 const provider = TanStackSourcePullRequestProvider.make.pipe(

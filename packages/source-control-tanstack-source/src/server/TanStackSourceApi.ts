@@ -57,6 +57,8 @@ export interface TanStackSourceApiResponse {
   readonly status: number;
   readonly headers: Readonly<Record<string, string>>;
   readonly text: string;
+  /** Where the answer came from, which a redirect can make another place than the one asked. */
+  readonly url: string;
 }
 
 export class TanStackSourceApi extends Context.Service<
@@ -65,7 +67,7 @@ export class TanStackSourceApi extends Context.Service<
     readonly request: (
       input: TanStackSourceApiRequest,
     ) => Effect.Effect<string, TanStackSourceApiError>;
-    /** `request` with the response headers, for routes that answer in them (job logs). */
+    /** `request` with the response headers (job logs answer in them) and where it came from. */
     readonly response: (
       input: TanStackSourceApiRequest,
     ) => Effect.Effect<TanStackSourceApiResponse, TanStackSourceApiError>;
@@ -228,7 +230,7 @@ export const make = Effect.gen(function* () {
       reply = yield* send(url);
     }
     yield* Effect.annotateCurrentSpan({ "http.response.status_code": reply.status });
-    if (reply.status >= 200 && reply.status < 300) return reply;
+    if (reply.status >= 200 && reply.status < 300) return { ...reply, url };
     // The source may hold a newer token than the one that was refused.
     if (reply.status === 401) yield* credentials.invalidate(host);
     const problem = Option.getOrUndefined(decodeProblem(reply.text));

@@ -125,6 +125,22 @@ it.effect("acts on a pull request named by its address only in a repository of t
   }).pipe(Effect.provide(forge)),
 );
 
+it.effect(
+  "a reading held to the project knows its own pull requests however they are written",
+  () =>
+    Effect.gen(function* () {
+      const service = yield* WorkflowForge.WorkflowForge;
+      const { pullRequests } = WorkflowForge.readingOwn(service);
+      const read = (url: string) => pullRequests.read({ project: "/home/me/app", url });
+      // The host writes the same address in its own case: it is still the project's.
+      assert.strictEqual((yield* read("https://github.com/me/app/pull/7/files")).number, 7);
+      const owns = (url: string) => service.pullRequests.owns({ project: "/home/me/app", url });
+      assert.isTrue(yield* owns("https://github.com/Me/App/pull/7"));
+      assert.isFalse(yield* owns("https://github.com/someone/else/pull/7"));
+      assert.isFalse(yield* owns("https://github.com/me/app"));
+    }).pipe(Effect.provide(forge)),
+);
+
 it.effect("says what a workflow made, where something keeps it", () =>
   Effect.gen(function* () {
     const made: Array<string> = [];

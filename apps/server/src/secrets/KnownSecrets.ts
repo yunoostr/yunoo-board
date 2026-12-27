@@ -5,6 +5,7 @@ import {
   AutomationGraph,
   type AutomationStepValues,
   type AutomationTryItem,
+  WITHHELD,
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import { secretPieces } from "@yunoo/shared/heldSecrets";
@@ -98,6 +99,27 @@ const graphWith = (text: (value: string) => string, graph: AutomationGraph): Aut
 const isGraph = Schema.is(AutomationGraph);
 
 /**
+ * `text` in `room` characters. Each mark stays whole: cut, one no longer says that a secret is
+ * there, and what is left of it would be saved in the secret's place.
+ */
+const endedEarly = (text: string, room: number) => {
+  if (text.length <= room) return text;
+  const marks = Math.min(
+    text.split(WITHHELD).length - 1,
+    Math.max(1, Math.floor(room / WITHHELD.length)),
+  );
+  let spare = Math.max(0, room - marks * WITHHELD.length);
+  return text
+    .split(WITHHELD, marks + 1)
+    .map((part) => {
+      const kept = part.slice(0, spare);
+      spare -= kept.length;
+      return kept;
+    })
+    .join(WITHHELD);
+};
+
+/**
  * `graph` to be read, its links and names as they are. Where a secret shorter than what stands for
  * it makes a text more than its field may hold, that text ends early.
  */
@@ -105,7 +127,7 @@ export const maskedGraph = (mask: Mask, graph: AutomationGraph): AutomationGraph
   const whole = graphWith(mask.text, graph);
   return isGraph(whole)
     ? whole
-    : graphWith((value) => mask.text(value).slice(0, value.length), graph);
+    : graphWith((value) => endedEarly(mask.text(value), value.length), graph);
 };
 
 export class KnownSecrets extends Context.Service<

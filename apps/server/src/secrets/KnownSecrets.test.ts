@@ -239,6 +239,13 @@ it.effect("a graph shown loses none of its text to a secret shorter than its mar
       const full = `hunter22${"a".repeat(AUTOMATION_LIMITS.title - 8)}`;
       const cut = KnownSecrets.maskedGraph(on, graph(full));
       assert.strictEqual(cut.steps[0]?.title, `${WITHHELD}${full.slice(8, -2)}`);
+
+      // The mark is never cut, wherever it stands: a part of it would say nothing of a secret.
+      const last = `${"a".repeat(AUTOMATION_LIMITS.title - 8)}hunter22`;
+      const kept = KnownSecrets.maskedGraph(on, graph(last));
+      assert.strictEqual(kept.steps[0]?.title, `${last.slice(0, -10)}${WITHHELD}`);
+      const many = KnownSecrets.maskedGraph(on, graph("hunter22".repeat(25)));
+      assert.strictEqual(many.steps[0]?.title, WITHHELD.repeat(20));
     }),
   ),
 );

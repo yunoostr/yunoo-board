@@ -12,6 +12,7 @@ import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import { McpSchema, McpServer } from "effect/ai";
 
 import { AssetSigner } from "../assets/AssetSigner.ts";
+import { AutomationProposals } from "../automations/AutomationProposals.ts";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { ServerConfig } from "../config.ts";
 import { DeviceService } from "../device/DeviceService.ts";
@@ -76,6 +77,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(BotMail)({}),
   Layer.mock(YunooIssues)({}),
   Layer.mock(AssetSigner)({}),
+  Layer.mock(AutomationProposals)({}),
   Layer.mock(DeviceService)({}),
   Layer.mock(DocumentText)({}),
   Layer.mock(EnvironmentThemeService)({}),
@@ -212,6 +214,23 @@ const propertyNames = (schema: unknown): ReadonlyArray<string> => {
   );
 };
 
+const offered = ({ name, description, inputSchema }: McpSchema.Tool) => ({
+  name,
+  description,
+  inputSchema,
+});
+
+// Out of the budget below while nobody is offered it: what it will add once it is on.
+it.effect("yunoo_automations stays short", () =>
+  Effect.gen(function* () {
+    const mcp = yield* McpServer.McpServer;
+    const tool = mcp.tools.find(({ tool }) => tool.name === "yunoo_automations")?.tool;
+    expect(tool).toBeDefined();
+    if (tool === undefined) return;
+    expect(utf8Bytes(JSON.stringify(offered(tool)))).toBeLessThanOrEqual(1_800);
+  }).pipe(Effect.provide(layerAdvertisedTools)),
+);
+
 // CI rejects a PR that raises any value above main's agentContextBudget.json, so growth
 // needs the agent-context-increase label. Lower the values when the text shrinks.
 it.effect("agent context matches the committed budget", () =>
@@ -229,14 +248,11 @@ it.effect("agent context matches the committed budget", () =>
               const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
               return (
                 enabledWhen !== McpInvocationContext.hiddenFromThreads &&
+                enabledWhen !== McpInvocationContext.hiddenUntilOwnerCanApply &&
                 enabledWhen !== McpInvocationContext.linkedCallersOnly
               );
             })
-            .map(({ tool }) => ({
-              name: tool.name,
-              description: tool.description,
-              inputSchema: tool.inputSchema,
-            })),
+            .map(({ tool }) => offered(tool)),
         ),
       ),
     };
