@@ -9,6 +9,7 @@ import {
   RunAttemptId,
   ThreadId,
   withMessageSenderNote,
+  messageOrigin,
 } from "@yunoo/contracts";
 import type * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
@@ -472,14 +473,7 @@ export const layer: Layer.Layer<
                   }),
                 ),
                 attachments: message.attachments,
-                createdBy: message.createdBy,
-                creationSource: message.creationSource,
-                ...(message.scheduledTaskId === undefined
-                  ? {}
-                  : { scheduledTaskId: message.scheduledTaskId }),
-                ...(message.senderThreadId === undefined
-                  ? {}
-                  : { senderThreadId: message.senderThreadId }),
+                ...messageOrigin("prompt", message),
               },
             })
             .pipe(

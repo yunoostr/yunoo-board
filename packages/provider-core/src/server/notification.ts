@@ -137,7 +137,12 @@ function reportsSource(
   reports: readonly [BackgroundWorkReport, ...ReadonlyArray<BackgroundWorkReport>],
 ): OrchestrationV2NotificationSource {
   const [first, ...rest] = reports;
-  if (rest.some((report) => report.kind !== first.kind)) return { kind: "background_task" };
+  if (rest.some((report) => report.kind !== first.kind)) {
+    return {
+      kind: "background_task",
+      ...(reports.some((report) => report.kind === "monitor") ? { monitored: true as const } : {}),
+    };
+  }
   switch (first.kind) {
     case "subagent":
       return rest.length === 0 && first.childThreadId !== undefined

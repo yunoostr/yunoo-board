@@ -37,6 +37,7 @@ import {
   isRuntimeModeAbove,
   parseGoalCommand,
   type TurnTokenUsage,
+  messageOrigin,
 } from "@yunoo/contracts";
 import { imageMimeTypeFromBytes } from "@yunoo/shared/image";
 import { AgentScope, AgentScopeThreadId } from "@yunoo/shared/AgentScope";
@@ -11921,14 +11922,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               providerThread: activeProviderThread,
             });
             yield* rememberSnapshotMessage({
-              createdBy: turnInput.message.createdBy,
-              creationSource: turnInput.message.creationSource,
-              ...(turnInput.message.scheduledTaskId === undefined
-                ? {}
-                : { scheduledTaskId: turnInput.message.scheduledTaskId }),
-              ...(turnInput.message.senderThreadId === undefined
-                ? {}
-                : { senderThreadId: turnInput.message.senderThreadId }),
+              ...messageOrigin("prompt", turnInput.message),
               id: turnInput.message.messageId,
               threadId: turnInput.threadId,
               runId: turnInput.runId,
