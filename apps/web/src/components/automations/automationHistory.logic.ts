@@ -47,9 +47,13 @@ export const withRead = (
       isRead: true,
       ...(result.eventsKept === undefined ? {} : { eventsKept: result.eventsKept }),
     };
-    if (next === null || until === undefined) return [read];
+    if (next === null) return [read];
     const rest = page.entries?.filter((entry) => automationHistoryPlace(entry) < next) ?? null;
-    return [read, { before: next, until, entries: rest, isRead: false }];
+    if (until !== undefined) return [read, { before: next, until, entries: rest, isRead: false }];
+    // It went to the end: its oldest lines stay on screen, on a page that goes there in its place.
+    return rest === null || rest.length === 0
+      ? [read]
+      : [read, { before: next, entries: rest, isRead: false }];
   });
 
 /** Whether older entries are left to ask for. */

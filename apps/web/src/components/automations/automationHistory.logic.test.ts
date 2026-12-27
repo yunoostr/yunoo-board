@@ -134,6 +134,22 @@ describe("the pages of a history", () => {
     expect(isSettled(pages[1]!)).toBe(false);
   });
 
+  it.each([1, 7, PAGE + 5])("keep every line of a whole history that %i more join", (count) => {
+    const held = server(runs(0, PAGE));
+    let pages = held.refresh(LATEST);
+    const had = placesOf(shownOf(pages));
+    expect(hasOlder(pages)).toBe(false);
+    held.add(runs(PAGE, count));
+    // Before the rest is read, and after.
+    pages = withRead(pages, pages[0]!, held.read(pages[0]!));
+    const now = new Set(placesOf(shownOf(pages)));
+    expect(had.filter((place) => !now.has(place))).toEqual([]);
+    expect(hasOlder(pages)).toBe(false);
+    pages = held.refresh(pages);
+    expect(shownOf(pages).map(automationHistoryPlace)).toEqual(placesOf(held.all.values()));
+    expect(hasOlder(pages)).toBe(false);
+  });
+
   it("show once a start that did not happen again, where it last did not", () => {
     const held = server([...runs(0, 120), start("7", 0)]);
     let pages = held.refresh(LATEST);

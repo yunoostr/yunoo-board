@@ -3010,6 +3010,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     string,
     { readonly at: number; readonly failures: number; readonly isLost?: boolean }
   >();
+  /**
+   * Until when each watched project may have been read: its last read that worked, or when it was
+   * first watched, as nothing tells of before.
+   */
+  const workedAt = new Map<string, DateTime.Utc>();
   const retryAfter = (last: { readonly failures: number; readonly isLost?: boolean }) =>
     Math.min(
       Duration.toMillis(LOOK_EVERY) * 2 ** last.failures,
@@ -3022,6 +3027,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
    */
   const watch = Effect.fn("AutomationRuns.watch")(function* (now: DateTime.Utc) {
     const watched = yield* watchedGroups();
+    for (const key of workedAt.keys()) if (!watched.has(key)) workedAt.delete(key);
+    for (const key of watched.keys()) if (!workedAt.has(key)) workedAt.set(key, now);
     const at = DateTime.toEpochMillis(now);
     const lastTry = (key: string) => tried.get(key)?.at ?? 0;
     const due = [...watched.keys()]
@@ -3043,6 +3050,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         ),
         Effect.andThen(() => {
           tried.set(key, { at, failures: 0 });
+          workedAt.set(key, now);
           return inbox.watchRecovered(ids);
         }),
         Effect.andThen((recovered) =>
@@ -3091,6 +3099,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
                   name: version.name,
                 })),
                 at: DateTime.formatIso(now),
+                workedAt: DateTime.formatIso(workedAt.get(key) ?? now),
               }),
             );
           },
@@ -3148,6 +3157,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       Effect.flatMap((paused) => inbox.pausedWorkflows(paused, DateTime.formatIso(now))),
       Effect.catchCause((cause) =>
         Effect.logWarning("What waits for a paused workflow was not said", cause),
+      ),
+    );
+    // A message an earlier version left behind, or one a deletion could not put away.
+    yield* inbox.settleAll.pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("The messages of outages that are over were not put away", cause),
       ),
     );
     yield* watch(now);
@@ -3548,6 +3563,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .pipe(Effect.mapError((error) => new AutomationRunError({ problem: error.message })));
     }
     yield* automations.delete(input);
+    // Deleted all the same if this fails: the next sweep does it.
+    yield* inbox.settleAll.pipe(Effect.ignore);
     heldFailing.forgetAll(input.id);
     retryFailing.forgetAll(input.id);
     return { stoppedRuns: running.length };
