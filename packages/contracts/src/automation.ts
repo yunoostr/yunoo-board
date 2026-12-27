@@ -1606,11 +1606,45 @@ export const AutomationHook = Schema.Struct({
   path: Schema.String,
   /** Whether a signing key is kept. The key itself is never given back. */
   hasKey: Schema.Boolean,
+  /** Whether it is open to the Internet. Absent from a server that cannot open one. */
+  internet: Schema.optionalKey(
+    Schema.Struct({
+      isOpen: Schema.Boolean,
+      /** The owner agreed that calls start it without a signature. */
+      allowsUnsigned: Schema.Boolean,
+    }),
+  ),
 });
 export type AutomationHook = typeof AutomationHook.Type;
 
 export const AutomationHookInput = Schema.Struct({ id: AutomationId });
 export type AutomationHookInput = typeof AutomationHookInput.Type;
+
+/** Opens an automation's address to the Internet, or closes it. */
+export const AutomationSetHookInternetInput = Schema.Struct({
+  id: AutomationId,
+  isOpen: Schema.Boolean,
+  /** The owner's agreement that calls need no signature. Asked for when none is checked. */
+  allowsUnsigned: Schema.optionalKey(Schema.Boolean),
+});
+export type AutomationSetHookInternetInput = typeof AutomationSetHookInternetInput.Type;
+
+/**
+ * What the addresses open to the Internet are reached by. One serves them all, and only while an
+ * open one can take a call.
+ */
+export const AutomationInternetDoor = Schema.Struct({
+  /** `blocked`: it should be open and is not, for `problem`. It is tried again by itself. */
+  state: Schema.Literals(["closed", "opening", "open", "blocked"]),
+  /**
+   * `tailscaleMissing`, `tailscaleStopped`, `tailscaleTooOld`, `httpsOff`, `funnelNotAllowed`,
+   * `notPermitted`, `portsTaken`, `portLost` or `failed`. Read as text: a newer server may add one.
+   */
+  problem: Schema.optionalKey(Schema.String),
+  /** What goes before an open address's path: `https://name:port`. Kept while it is blocked. */
+  origin: Schema.optionalKey(Schema.String),
+});
+export type AutomationInternetDoor = typeof AutomationInternetDoor.Type;
 
 /** What waiting for one call says: that it waits, then the call, or that none came. */
 export const AutomationCallWait = Schema.Union([
@@ -2353,6 +2387,24 @@ export class AutomationStorageError extends Schema.TaggedError<AutomationStorage
 ) {
   override get message(): string {
     return `Could not ${this.operation} the automations.`;
+  }
+}
+
+export class AutomationInternetError extends Schema.TaggedError<AutomationInternetError>()(
+  "AutomationInternetError",
+  {
+    /**
+     * A problem of `AutomationInternetDoor`, or `needsSignature`, `startsOnNoCall` (nothing for the
+     * address to start), `alreadyPublic` (Tailscale opens the whole of this server) and
+     * `blockedByPolicy`. Read as text: a newer server may add one.
+     */
+    problem: Schema.String,
+    /** Whose policy forbids it. */
+    organization: Schema.optionalKey(Schema.String),
+  },
+) {
+  override get message(): string {
+    return `The address stays closed to the Internet (${this.problem}).`;
   }
 }
 

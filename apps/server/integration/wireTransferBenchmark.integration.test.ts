@@ -124,6 +124,7 @@ import * as Automations from "../src/automations/Automations.ts";
 import * as AutomationFix from "../src/automations/AutomationFix.ts";
 import * as AutomationHistory from "../src/automations/AutomationHistory.ts";
 import * as AutomationHooks from "../src/automations/AutomationHooks.ts";
+import * as PublicDoor from "../src/publicDoor/PublicDoor.ts";
 import * as AutomationAskBot from "../src/automations/AutomationAskBot.ts";
 import * as AutomationReview from "../src/automations/AutomationReview.ts";
 import * as AutomationRuns from "../src/automations/AutomationRuns.ts";
@@ -1091,6 +1092,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AutomationFix.AutomationFix)({}),
         Layer.mock(AutomationHistory.AutomationHistory)({}),
         Layer.mock(AutomationHooks.AutomationHooks)({}),
+        Layer.mock(PublicDoor.PublicDoor)({ turnsAway: () => false }),
         Layer.mock(BotMail.BotMail)({}),
         Layer.mock(YunooIssues.YunooIssues)({}),
         Layer.mock(IssueWork.IssueWork)({}),

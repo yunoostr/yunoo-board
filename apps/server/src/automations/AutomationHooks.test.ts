@@ -33,6 +33,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { layerKnownAddresses } from "../scheduledTasks/testing/knownAddresses.ts";
+import * as WebhookIntake from "../scheduledTasks/WebhookIntake.ts";
 import * as WebhookRoute from "../scheduledTasks/webhookRoute.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -47,6 +48,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker } from "./testing/fakeTracker.ts";
 import { launch, refusedCode, triedRun } from "./testing/launch.ts";
+import { madeOfTask, taskGraph } from "./testing/scheduledTask.ts";
 
 const FORBIDS_WEBHOOKS: ManagedPolicyDocument = {
   schemaVersion: 1,
@@ -189,6 +191,7 @@ interface Sent {
   readonly headers?: Record<string, string>;
   readonly query?: string;
   readonly body?: string;
+  readonly isFromInternet?: boolean;
 }
 
 const send = Effect.fnUntraced(function* (id: AutomationId, sent: Sent = {}) {
@@ -205,6 +208,7 @@ const send = Effect.fnUntraced(function* (id: AutomationId, sent: Sent = {}) {
     headers: { "content-type": "application/json", ...sent.headers },
     body: new TextEncoder().encode(bodyText),
     bodyText,
+    ...(sent.isFromInternet === true ? { isFromInternet: true } : {}),
   });
 });
 
@@ -1890,5 +1894,276 @@ describe("AutomationHooks", () => {
       assert.lengthOf(received, calls);
       yield* Effect.promise(() => Promise.all([open.dispose(), managed.dispose()]));
     }),
+  );
+});
+
+describe("an address open to the Internet", () => {
+  const body = '{"n":1}';
+  const fromInternet = (sent: Sent = {}): Sent => ({ ...sent, isFromInternet: true });
+  const internet = Effect.fnUntraced(function* (id: AutomationId) {
+    const hooks = yield* AutomationHooks.AutomationHooks;
+    return (yield* hooks.address({ id })).internet;
+  });
+  const CLOSED = { isOpen: false, allowsUnsigned: false };
+  const OPEN = { isOpen: true, allowsUnsigned: false };
+  /** Publishes a draft whose trigger is `trigger`, as a person or a bot's proposal does. */
+  const republish = Effect.fnUntraced(function* (
+    id: AutomationId,
+    trigger: Trigger,
+    graph?: Partial<AutomationGraph>,
+  ) {
+    const automations = yield* Automations.Automations;
+    const runs = yield* AutomationRuns.AutomationRuns;
+    yield* redraft(id, trigger, graph);
+    const { draft, publishedVersion } = yield* automations.find({ id });
+    yield* runs.publish({ id, baseVersion: publishedVersion, revision: draft.revision }, true);
+  });
+
+  it.effect("is one its owner opened, and says of any other what it says of none", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        const call = fromInternet({ body, headers: signed(body) });
+        assert.deepStrictEqual(yield* internet(id), CLOSED);
+        assert.strictEqual(yield* send(id, call), "not_found");
+        assert.deepStrictEqual((yield* hooks.setInternet({ id, isOpen: true })).internet, OPEN);
+        assert.strictEqual(yield* send(id, call), "accepted");
+        assert.strictEqual(yield* send(id, fromInternet({ body: "{}" })), "rejected_signature");
+        const { path } = yield* hooks.rotate({ id });
+        assert.strictEqual(yield* send(id, fromInternet({ path: `${path}x` })), "not_found");
+        assert.deepStrictEqual((yield* hooks.setInternet({ id, isOpen: false })).internet, CLOSED);
+        const other = '{"n":2}';
+        const again = { body: other, headers: signed(other) };
+        assert.strictEqual(yield* send(id, fromInternet(again)), "not_found");
+        assert.strictEqual(yield* send(id, again), "accepted");
+        assert.lengthOf(started, 2);
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("needs signed calls, or its owner's word, which ends once they are signed", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live();
+        const refused = yield* Effect.flip(hooks.setInternet({ id, isOpen: true }));
+        assert.strictEqual(
+          refused._tag === "AutomationInternetError" ? refused.problem : refused._tag,
+          "needsSignature",
+        );
+        assert.deepStrictEqual(yield* internet(id), CLOSED);
+        yield* hooks.setInternet({ id, isOpen: true, allowsUnsigned: true });
+        assert.deepStrictEqual(yield* internet(id), { isOpen: true, allowsUnsigned: true });
+        assert.strictEqual(yield* send(id, fromInternet()), "accepted");
+        // Another version its owner agreed to in advance.
+        yield* republish(id, {}, { steps: graphOn({}).steps });
+        assert.deepStrictEqual(yield* internet(id), { isOpen: true, allowsUnsigned: true });
+        yield* hooks.setKey({ id, key: KEY });
+        yield* republish(id, { verifySignature: true });
+        assert.deepStrictEqual(yield* internet(id), OPEN);
+        assert.deepStrictEqual(yield* causes(id), []);
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("closes with the version that no longer checks calls, or takes none", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const unsigned = yield* live({ verifySignature: true });
+        const timed = yield* live({ verifySignature: true });
+        for (const id of [unsigned, timed]) yield* hooks.setInternet({ id, isOpen: true });
+        yield* redraft(unsigned, {});
+        // A draft changes nothing of what runs.
+        assert.deepStrictEqual(yield* internet(unsigned), OPEN);
+        yield* republish(unsigned, {});
+        yield* republish(timed, {}, { trigger: { type: "interval", everyMinutes: 60 } });
+        for (const id of [unsigned, timed]) assert.deepStrictEqual(yield* internet(id), CLOSED);
+        assert.deepStrictEqual(yield* causes(unsigned), [{ code: "closedUnsigned" }]);
+        assert.deepStrictEqual(yield* causes(timed), [{ code: "closedNoCall" }]);
+        assert.strictEqual(yield* send(unsigned, fromInternet()), "not_found");
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("closes when its automation starts as the scheduled task it holds", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        yield* madeOfTask(id);
+        yield* hooks.setInternet({ id, isOpen: true });
+        const { path } = yield* hooks.address({ id });
+        // On a call as well: the address of a task is another one.
+        yield* republish(id, {}, taskGraph({}, { type: "webhook", signature: null }));
+        assert.deepStrictEqual(yield* internet(id), CLOSED);
+        assert.deepStrictEqual(yield* causes(id), [{ code: "closedNoCall" }]);
+        assert.strictEqual(yield* send(id, fromInternet({ path })), "not_found");
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("is never one a scheduled task had, whatever its owner agrees to", () =>
+    Effect.gen(function* () {
+      const { server, sql } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const automations = yield* Automations.Automations;
+        const webhook = taskGraph({}, { type: "webhook", signature: null });
+        const { id } = yield* automations.create({ name: "Rapport", graph: webhook });
+        yield* madeOfTask(id);
+        const address = { hookId: `task-of-${id}`, token: "token-of-the-task" };
+        yield* sql`UPDATE automation_tasks SET webhook_token = ${address.token}`;
+        yield* automations.publish({ id, baseVersion: null, revision: 0 });
+        const refused = yield* Effect.flip(
+          hooks.setInternet({ id, isOpen: true, allowsUnsigned: true }),
+        );
+        assert.deepInclude(refused, { problem: "startsOnNoCall" });
+        assert.deepStrictEqual(yield* internet(id), CLOSED);
+        yield* (yield* WebhookIntake.make("devices")).knows(address);
+        const outside = yield* WebhookIntake.make("internet");
+        assert.strictEqual(yield* Effect.flip(outside.knows(address)), "not_found");
+      }).pipe(Effect.provide(server()));
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.merge(NodeServices.layer, PlatformNodeCrypto.layerDigest)),
+    ),
+  );
+
+  it.effect(
+    "stays closed while its automation starts on no call, whatever its owner agrees to",
+    () =>
+      Effect.gen(function* () {
+        const { server } = yield* setup();
+        yield* Effect.gen(function* () {
+          const hooks = yield* AutomationHooks.AutomationHooks;
+          const id = yield* live();
+          yield* republish(id, {}, { trigger: { type: "interval", everyMinutes: 60 } });
+          const refused = yield* Effect.flip(
+            hooks.setInternet({ id, isOpen: true, allowsUnsigned: true }),
+          );
+          assert.deepInclude(refused, { problem: "startsOnNoCall" });
+          assert.deepStrictEqual(yield* internet(id), CLOSED);
+          assert.deepStrictEqual(
+            (yield* hooks.setInternet({ id, isOpen: false })).internet,
+            CLOSED,
+          );
+        }).pipe(Effect.provide(server()));
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("closes with its owner's word where it was not opened, and says so", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const copied = yield* live();
+        const kept = yield* live({ verifySignature: true });
+        yield* hooks.setInternet({ id: copied, isOpen: true, allowsUnsigned: true });
+        yield* hooks.setInternet({ id: kept, isOpen: true });
+        yield* hooks.closeCopied([copied]);
+        assert.deepStrictEqual(yield* internet(copied), CLOSED);
+        assert.deepStrictEqual(yield* causes(copied), [{ code: "closedCopied" }]);
+        assert.strictEqual(yield* send(copied, fromInternet()), "not_found");
+        assert.deepStrictEqual(yield* internet(kept), OPEN);
+        assert.deepStrictEqual(yield* causes(kept), []);
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("does not take a call its address closed on while it came", () =>
+    Effect.gen(function* () {
+      const { server, onceRead, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        yield* hooks.setInternet({ id, isOpen: true });
+        // The call was found good; the address closes before it starts.
+        onceRead.draft = sql`UPDATE automation_hooks SET is_public = 0`.pipe(Effect.orDie);
+        const call = fromInternet({ body, headers: signed(body) });
+        assert.strictEqual(yield* send(id, call), "not_found");
+        assert.lengthOf(started, 0);
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps the way open while it can take a call, and only then", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      const first = yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const takes = Effect.map(hooks.internet, ({ takesCalls }) => takesCalls);
+        const id = yield* live({ verifySignature: true });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
+        yield* hooks.setInternet({ id, isOpen: true });
+        assert.isTrue(yield* takes);
+        assert.isTrue(yield* hooks.takesFromInternet(`auto-${id}`));
+        // It paused by itself: what comes meanwhile is kept. A person's pause turns it away.
+        yield* automations.setEnabled({ id, enabled: false }, "starts");
+        assert.isTrue(yield* takes);
+        yield* automations.setEnabled({ id, enabled: true });
+        yield* runs.setEnabled({ id, enabled: false });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [id], takesCalls: false });
+        assert.isFalse(yield* hooks.takesFromInternet(`auto-${id}`));
+        const screen = yield* listen(id);
+        assert.isTrue(yield* takes);
+        const call = fromInternet({ body, headers: signed(body) });
+        assert.strictEqual(yield* send(id, call), "accepted");
+        assert.strictEqual((yield* Fiber.join(screen)).at(-1)?.kind, "received");
+        assert.isFalse(yield* takes);
+        return id;
+      }).pipe(Effect.provide(server()));
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        assert.deepStrictEqual(yield* hooks.internet, { open: [first], takesCalls: false });
+        yield* runs.setEnabled({ id: first, enabled: true });
+        assert.isTrue((yield* hooks.internet).takesCalls);
+        yield* runs.delete({ id: first });
+        assert.deepStrictEqual(yield* hooks.internet, { open: [], takesCalls: false });
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("shows no unsigned call to a screen its owner did not agree to open", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const id = yield* live({ verifySignature: true });
+        yield* hooks.setInternet({ id, isOpen: true });
+        yield* runs.setEnabled({ id, enabled: false });
+        yield* redraft(id, {});
+        const screen = yield* listen(id);
+        assert.strictEqual(yield* send(id, fromInternet()), "disabled");
+        // Still there for a call from the owner's own devices.
+        assert.strictEqual(yield* send(id), "accepted");
+        assert.strictEqual((yield* heard(screen)) !== "ended", true);
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("flooded from the Internet, it still takes the calls of its owner's devices", () =>
+    Effect.gen(function* () {
+      const { server } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ ignoreDuplicates: false });
+        yield* hooks.setInternet({ id, isOpen: true, allowsUnsigned: true });
+        for (let count = 0; count < 60; count++) yield* send(id, fromInternet(numbered(count)));
+        assert.strictEqual(yield* send(id, fromInternet(numbered(60))), "rate_limited");
+        assert.strictEqual(yield* send(id, numbered(61)), "accepted");
+      }).pipe(Effect.provide(server()));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

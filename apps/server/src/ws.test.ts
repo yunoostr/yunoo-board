@@ -227,6 +227,7 @@ import * as Automations from "./automations/Automations.ts";
 import * as AutomationFix from "./automations/AutomationFix.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
+import * as PublicDoor from "./publicDoor/PublicDoor.ts";
 import * as AutomationAskBot from "./automations/AutomationAskBot.ts";
 import * as AutomationReview from "./automations/AutomationReview.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
@@ -1714,6 +1715,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AutomationFix.AutomationFix)({}),
   Layer.mock(AutomationHistory.AutomationHistory)({}),
   Layer.mock(AutomationHooks.AutomationHooks)({}),
+  Layer.mock(PublicDoor.PublicDoor)({ turnsAway: () => false }),
   Layer.mock(BotMail.BotMail)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),

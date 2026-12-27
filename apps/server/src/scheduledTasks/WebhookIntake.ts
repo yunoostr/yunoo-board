@@ -17,6 +17,11 @@ export const WEBHOOK_BYTES_PER_CALL = 4 * 1024;
 /** A body comes at once. One sent a byte at a time would hold its connection for minutes. */
 const READ_WITHIN = "30 seconds";
 
+export interface HookAddress {
+  readonly hookId: string;
+  readonly token: string;
+}
+
 /** Why a call is turned away before anything takes it. */
 export type IntakeRefusal = "not_found" | "rate_limited" | "body_too_large" | "timed_out" | "error";
 
@@ -27,8 +32,10 @@ export type IntakeRefusal = "not_found" | "rate_limited" | "body_too_large" | "t
 export class WebhookIntake extends Context.Service<
   WebhookIntake,
   {
+    /** Fails for an address nobody has, or one this intake is not for. */
+    readonly knows: (address: HookAddress) => Effect.Effect<void, "not_found" | "error">;
     readonly read: (
-      address: { readonly hookId: string; readonly token: string },
+      address: HookAddress,
       request: Pick<HttpServerRequest.HttpServerRequest, "stream">,
     ) => Effect.Effect<Uint8Array, IntakeRefusal>;
   }
@@ -41,7 +48,8 @@ interface Budget {
   readonly toldAt: number;
 }
 
-const make = Effect.gen(function* () {
+/** `internet` knows the addresses open to it only, and counts what they are sent apart. */
+export const make = Effect.fn("WebhookIntake.make")(function* (from: "devices" | "internet") {
   const sql = yield* SqlClient.SqlClient;
   const digest = yield* Digest.Digest;
 
@@ -70,11 +78,15 @@ const make = Effect.gen(function* () {
 
   const isKnown = Effect.fnUntraced(
     function* (hookId: string, token: string) {
-      const rows = yield* sql<{ readonly token: string | null }>`
-      SELECT token FROM automation_hooks WHERE hook_id = ${hookId}
-      UNION ALL SELECT token FROM workflow_hooks WHERE hook_id = ${hookId}
-      UNION ALL SELECT webhook_token FROM automation_tasks WHERE task_id = ${hookId}
-    `;
+      const rows = yield* from === "internet"
+        ? sql<{ readonly token: string | null }>`
+            SELECT token FROM automation_hooks WHERE hook_id = ${hookId} AND is_public = 1
+          `
+        : sql<{ readonly token: string | null }>`
+            SELECT token FROM automation_hooks WHERE hook_id = ${hookId}
+            UNION ALL SELECT token FROM workflow_hooks WHERE hook_id = ${hookId}
+            UNION ALL SELECT webhook_token FROM automation_tasks WHERE task_id = ${hookId}
+          `;
       // Compared all the same when there is none, so the time taken says nothing either.
       const tokens = rows.length === 0 ? [""] : rows.map((row) => row.token ?? "");
       const same = yield* Effect.forEach(tokens, (each) => constantTimeEquals(token, each));
@@ -83,16 +95,22 @@ const make = Effect.gen(function* () {
     Effect.provideService(Digest.Digest, digest),
   );
 
-  return WebhookIntake.of({
-    read: Effect.fn("WebhookIntake.read")(function* ({ hookId, token }, request) {
-      const known = yield* isKnown(hookId, token).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("A webhook address could not be looked up", { cause }).pipe(
-            Effect.andThen(Effect.fail("error" as const)),
-          ),
+  const knows = Effect.fn("WebhookIntake.knows")(function* ({ hookId, token }: HookAddress) {
+    const known = yield* isKnown(hookId, token).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("A webhook address could not be looked up", { cause }).pipe(
+          Effect.andThen(Effect.fail("error" as const)),
         ),
-      );
-      if (!known) return yield* Effect.fail("not_found" as const);
+      ),
+    );
+    if (!known) return yield* Effect.fail("not_found" as const);
+  });
+
+  return WebhookIntake.of({
+    knows,
+    read: Effect.fn("WebhookIntake.read")(function* (address, request) {
+      yield* knows(address);
+      const { hookId } = address;
       yield* spend(hookId, WEBHOOK_BYTES_PER_CALL);
       const chunks: Array<Uint8Array> = [];
       let size = 0;
@@ -122,4 +140,4 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(WebhookIntake, make);
+export const layer = Layer.effect(WebhookIntake, make("devices"));
