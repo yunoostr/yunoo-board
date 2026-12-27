@@ -1,14 +1,18 @@
 import { type AutomationGraph, type AutomationId, AUTOMATION_LIMITS } from "@yunoo/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Automations from "./Automations.ts";
+import { scheduledThreadIds } from "../storageCleanup.ts";
+import * as WebhookIntake from "../scheduledTasks/WebhookIntake.ts";
 import { OLD_TASK, oldChange, oldRows, oldTask } from "./testing/oldTasks.ts";
 
 /** What `use` finds once this Yunoo started on the database as it is. */
@@ -409,6 +413,48 @@ describe("scheduled tasks held by automations", () => {
             next_run_at: later,
           });
           assert.lengthOf((yield* automations.list).automations, 5);
+        }),
+      );
+    }).pipe(onDatabase),
+  );
+
+  it.effect("reads the calls to the address a task had, and none once the task is deleted", () =>
+    Effect.gen(function* () {
+      const [, , , webhook] = KINDS;
+      yield* oldTask(webhook!);
+      yield* started((automations) =>
+        Effect.gen(function* () {
+          const intake = yield* WebhookIntake.WebhookIntake;
+          const call = { stream: Stream.make(new Uint8Array([1, 2])) };
+          const address = { hookId: "scheduled-task:webhook", token: "address-of-the-task" };
+          assert.deepStrictEqual(yield* intake.read(address, call), new Uint8Array([1, 2]));
+          const other = { ...address, token: "address-of-another" };
+          assert.strictEqual(yield* Effect.flip(intake.read(other, call)), "not_found");
+          yield* automations.tasks.remove(({ row }) => row.task_id === address.hookId);
+          assert.strictEqual(yield* Effect.flip(intake.read(address, call)), "not_found");
+        }),
+      ).pipe(Effect.provide(WebhookIntake.layer.pipe(Layer.provide(NodeCrypto.layerDigest))));
+    }).pipe(onDatabase),
+  );
+
+  it.effect("names the threads its tasks go on in, whose folders are kept", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* oldTask({ task_id: "on", thread_id: "thread:on" });
+      yield* oldTask({ task_id: "waits", thread_id: "thread:waits" });
+      yield* oldTask({ task_id: "off", thread_id: "thread:off", enabled: 0 });
+      yield* oldTask({ task_id: "none" });
+      yield* oldTask({ task_id: "unread", thread_id: "thread:unread", schedule_json: "?" });
+      yield* started((automations) =>
+        Effect.gen(function* () {
+          const waits = (yield* automations.tasks.get("waits"))!;
+          // Its copy is paused, for an earlier Yunoo; the task is not.
+          yield* published(automations, waits.automationId, withCondition);
+          assert.sameMembers(yield* scheduledThreadIds(sql), [
+            "thread:on",
+            "thread:waits",
+            "thread:unread",
+          ]);
         }),
       );
     }).pipe(onDatabase),

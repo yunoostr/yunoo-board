@@ -59,6 +59,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ScheduledTasks from "../scheduledTasks/ScheduledTaskService.ts";
+import { scheduledTaskLayer } from "../scheduledTasks/testing/scheduledTaskLayer.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -422,7 +423,7 @@ it.effect.each(
   "attributes $createdBy-configured automations in $target threads without changing their prompt",
   ({ target, createdBy }) => {
     const harness = makeHarness();
-    const layerScheduledTasks = ScheduledTasks.layer.pipe(
+    const layerScheduledTasks = scheduledTaskLayer.pipe(
       Layer.provide(
         Layer.mergeAll(
           harness.layer,
@@ -530,7 +531,7 @@ it.effect("leaves delegated tasks and workflow agent steps out of the top-level 
 
 it.effect("runs a thread-bound automation on the provider the thread uses now", () => {
   const harness = makeHarness({ adapters: [adapter, claudeAdapter] });
-  const layerScheduledTasks = ScheduledTasks.layer.pipe(
+  const layerScheduledTasks = scheduledTaskLayer.pipe(
     Layer.provide(
       Layer.mergeAll(
         harness.layer,
@@ -1068,7 +1069,7 @@ function scratchHarness({ scratch = true }: { readonly scratch?: boolean } = {})
             },
           } as never),
   });
-  const layerScheduledTasks = ScheduledTasks.layer.pipe(
+  const layerScheduledTasks = scheduledTaskLayer.pipe(
     Layer.provide(
       Layer.mergeAll(
         harness.layer,

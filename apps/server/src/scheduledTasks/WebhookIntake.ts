@@ -73,7 +73,7 @@ const make = Effect.gen(function* () {
       const rows = yield* sql<{ readonly token: string | null }>`
       SELECT token FROM automation_hooks WHERE hook_id = ${hookId}
       UNION ALL SELECT token FROM workflow_hooks WHERE hook_id = ${hookId}
-      UNION ALL SELECT webhook_token FROM scheduled_tasks WHERE task_id = ${hookId}
+      UNION ALL SELECT webhook_token FROM automation_tasks WHERE task_id = ${hookId}
     `;
       // Compared all the same when there is none, so the time taken says nothing either.
       const tokens = rows.length === 0 ? [""] : rows.map((row) => row.token ?? "");

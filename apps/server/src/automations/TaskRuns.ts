@@ -1,0 +1,181 @@
+// The runs of the automations that hold a scheduled task: the task's own scheduler starts them,
+// each under the key its send always had, and follows them until the prompt is sent.
+import { type AutomationId, AutomationPromptResult, type ThreadId } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+
+import * as Workflows from "../workflows/Workflows.ts";
+import * as Automations from "./Automations.ts";
+import { promptIn } from "./taskStore.ts";
+
+/** A task's prompt was not sent, and why. */
+export class TaskNotSentError extends Schema.TaggedError<TaskNotSentError>()("TaskNotSentError", {
+  message: Schema.String,
+}) {}
+
+/** Nothing could start the run for now. It was not started, so its time is still to come. */
+export class TaskCannotStartError extends Schema.TaggedError<TaskCannotStartError>()(
+  "TaskCannotStartError",
+  { message: Schema.String },
+) {}
+
+export interface TaskStart {
+  readonly automationId: AutomationId;
+  /** One key is one run and one message, however often it is started. */
+  readonly key: string;
+  /** What started it, for the run's steps and its history. */
+  readonly trigger: Readonly<Record<string, Schema.Json>>;
+}
+
+export class TaskRuns extends Context.Service<
+  TaskRuns,
+  {
+    /** Starts the run of `key`, or finds the one it has, and gives its id. */
+    readonly start: (input: TaskStart) => Effect.Effect<string, TaskCannotStartError>;
+    /** The thread the run sent the prompt to, once it did; null when it ends without sending. */
+    readonly sent: (
+      automationId: AutomationId,
+      runId: string,
+    ) => Effect.Effect<ThreadId | null, TaskNotSentError>;
+    /** The run started under one of these keys. */
+    readonly find: (
+      automationId: AutomationId,
+      keys: ReadonlyArray<string>,
+    ) => Effect.Effect<{ readonly runId: string; readonly key: string } | undefined>;
+    /**
+     * Whether a run of it is still at work, such as in a bot's step. One paused on a failure waits
+     * for a person, and lets the next ones go.
+     */
+    readonly isGoing: (automationId: AutomationId) => Effect.Effect<boolean>;
+    /** Stops what has not ended, for a task that is deleted. */
+    readonly stop: (automationId: AutomationId) => Effect.Effect<void>;
+  }
+>()("yunoo/automations/TaskRuns") {}
+
+/** Published or started a moment ago, the engine may still be taking the version in. */
+const START_RETRIED_FOR = Duration.seconds(20);
+/** The prompt can be sent long before the run ends, and only an end is told. */
+const LOOK_EVERY = Schedule.min([
+  Schedule.exponential("250 millis", 1.5),
+  Schedule.spaced("5 seconds"),
+]);
+
+const StepRow = Schema.Struct({
+  status: Schema.String,
+  detail: Schema.NullOr(Schema.String),
+  result: Schema.NullOr(Schema.fromJsonString(AutomationPromptResult)),
+});
+const decodeStep = Schema.decodeUnknownEffect(Schema.Array(StepRow));
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const workflows = yield* Workflows.Workflows;
+  const automations = yield* Automations.Automations;
+
+  const unfinished = (id: AutomationId, where = sql``) =>
+    sql<{ readonly runId: string }>`
+      SELECT run_id AS "runId" FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(id)} AND ended_at IS NULL ${where}
+    `.pipe(Effect.orElseSucceed(() => []));
+
+  const runOf = (id: AutomationId, keys: ReadonlyArray<string>) =>
+    sql<{ readonly runId: string; readonly key: string }>`
+      SELECT run_id AS "runId", idempotency_key AS "key" FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(id)} AND idempotency_key IN ${sql.in(keys)}
+      LIMIT 1
+    `.pipe(Effect.map(([run]) => run));
+
+  /** What the step that sends the prompt did so far; undefined while it did not end. */
+  const promptOf = Effect.fnUntraced(function* (id: AutomationId, runId: string) {
+    const [run] = yield* sql<{ readonly version: number }>`
+      SELECT version FROM workflow_runs WHERE run_id = ${runId}
+    `;
+    const graph = run === undefined ? Option.none() : yield* automations.version(id, run.version);
+    const step = Option.isNone(graph) ? undefined : promptIn(graph.value);
+    if (step === undefined) return undefined;
+    const [row] = yield* sql`
+      SELECT status, detail, CASE WHEN status = 'completed' THEN result_json END AS "result"
+      FROM workflow_steps WHERE run_id = ${runId} AND name = ${step.id}
+    `.pipe(Effect.flatMap(decodeStep));
+    return row;
+  });
+
+  return TaskRuns.of({
+    start: Effect.fn("TaskRuns.start")(function* ({ automationId, key, trigger }) {
+      const { runId } = yield* workflows
+        .start(Automations.workflowName(automationId), { trigger }, { idempotencyKey: key })
+        .pipe(
+          // Starting again, the engine can also be stopped halfway: the key keeps it one run.
+          Effect.sandbox,
+          Effect.retry({
+            schedule: Schedule.spaced("250 millis").pipe(
+              Schedule.upTo({ duration: START_RETRIED_FOR }),
+            ),
+            while: (cause) =>
+              Option.getOrUndefined(Cause.findErrorOption(cause))?._tag !== "WorkflowInputError",
+          }),
+          Effect.catch((cause) =>
+            Effect.gen(function* () {
+              // Written down before it was refused, it goes on once it can: that is the run.
+              const run = yield* runOf(automationId, [key]).pipe(Effect.orDie);
+              if (run !== undefined) return run;
+              yield* Effect.logWarning("A scheduled task's run did not start", {
+                automationId,
+                cause,
+              });
+              return yield* new TaskCannotStartError({
+                message: "It could not start for now. Yunoo tries again by itself.",
+              });
+            }),
+          ),
+        );
+      return runId;
+    }),
+
+    sent: Effect.fn("TaskRuns.sent")(function* (automationId, runId) {
+      const look = promptOf(automationId, runId).pipe(Effect.orElseSucceed(() => undefined));
+      const isDone = (step: Effect.Success<typeof look>) =>
+        step?.status === "completed" || step?.status === "failed";
+      const ended = workflows.waitFor(runId, (run) => run.endedAt !== null);
+      const run = yield* Effect.raceFirst(
+        Effect.as(look.pipe(Effect.repeat({ schedule: LOOK_EVERY, until: isDone })), null),
+        ended,
+      );
+      const step = yield* look;
+      if (step?.status === "completed") return step.result?.threadId ?? null;
+      if (step?.status === "failed") {
+        return yield* new TaskNotSentError({ message: step.detail ?? "The run failed." });
+      }
+      // It came to its end by a way that does not send, as a condition can decide.
+      if (run === null || run.status === "completed") return null;
+      return yield* new TaskNotSentError({
+        message: run.detail ?? "The run stopped before it sent the prompt.",
+      });
+    }),
+
+    find: Effect.fn("TaskRuns.find")((automationId, keys) =>
+      Effect.orElseSucceed(runOf(automationId, keys), () => undefined),
+    ),
+
+    isGoing: Effect.fn("TaskRuns.isGoing")((automationId) =>
+      Effect.map(unfinished(automationId, sql`AND status != 'paused'`), (runs) => runs.length > 0),
+    ),
+
+    stop: Effect.fn("TaskRuns.stop")(function* (automationId) {
+      for (const { runId } of yield* unfinished(automationId)) {
+        yield* workflows
+          .cancel(runId, "The scheduled task was deleted.")
+          .pipe(Effect.ignore({ log: true }));
+      }
+    }),
+  });
+});
+
+export const layer = Layer.effect(TaskRuns, make);

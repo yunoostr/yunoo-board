@@ -31,6 +31,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import { scheduledTaskLayer } from "./testing/scheduledTaskLayer.ts";
 import { WITHHELD } from "./webhookUrlToken.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
@@ -207,11 +208,7 @@ const withService = <A, E>(
       const service = yield* ScheduledTaskService.ScheduledTaskService;
       const sql = yield* SqlClient.SqlClient;
       return yield* body({ service, launches, sql, secretsByRef });
-    }).pipe(
-      Effect.provide(
-        Layer.fresh(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))),
-      ),
-    );
+    }).pipe(Effect.provide(Layer.fresh(scheduledTaskLayer.pipe(Layer.provide(layerDependencies)))));
   }).pipe(
     Effect.provide(
       options.sql === undefined
@@ -567,7 +564,7 @@ it.effect("refuses a signing secret too short to save, and keeps one saved befor
       assert.lengthOf((yield* service.list()).tasks, 0);
 
       yield* save({ secret: "long-enough-for-a-test" });
-      yield* sql`UPDATE scheduled_tasks SET webhook_secret = 'short'`;
+      yield* sql`UPDATE automation_tasks SET webhook_secret = 'short'`;
       for (const given of [{}, { secret: "short" }]) {
         const { task } = yield* save(given);
         const headers = { "x-hub-signature-256": githubSignature("short") };
@@ -1048,7 +1045,7 @@ it.effect(
           })).deliveries;
           assert.strictEqual(kept?.error, `Before ${WITHHELD}`);
           assert.deepStrictEqual(kept?.missingFields, [WITHHELD]);
-          yield* sql`UPDATE scheduled_tasks SET last_run_error = ${`Before ${secret}`}`;
+          yield* sql`UPDATE automation_tasks SET last_run_error = ${`Before ${secret}`}`;
           assert.strictEqual((yield* service.list()).tasks[0]!.lastRunError, `Before ${WITHHELD}`);
         }),
       { secrets: [secret], failLaunches: { remaining: 1, saying: `Refused with ${secret}.` } },
@@ -1165,7 +1162,7 @@ it.effect("an error kept before its secret was known is withheld in every answer
       Effect.gen(function* () {
         const input = yield* webhookTaskInput();
         const { task } = yield* service.upsert(input);
-        yield* sql`UPDATE scheduled_tasks SET last_run_error = ${`Before ${secret}`}`;
+        yield* sql`UPDATE automation_tasks SET last_run_error = ${`Before ${secret}`}`;
         const answers = {
           "turned off": yield* service.setEnabled({ id: task.id, enabled: false }),
           "already off": yield* service.setEnabled({ id: task.id, enabled: false }),
@@ -1194,7 +1191,7 @@ it.effect("a run started by hand answers with no secret of the error stored mean
           );
           const run = yield* Effect.forkChild(service.runNow({ id: task.id }));
           yield* Queue.take(launches);
-          yield* sql`UPDATE scheduled_tasks
+          yield* sql`UPDATE automation_tasks
             SET last_run_at = NULL, last_run_error = ${`Before ${secret}`}`;
           yield* Deferred.succeed(gate, undefined);
           assert.strictEqual((yield* Fiber.join(run)).task.lastRunError, `Before ${WITHHELD}`);

@@ -30,6 +30,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import { scheduledTaskLayer } from "../scheduledTasks/testing/scheduledTaskLayer.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -331,7 +332,7 @@ it.effect.each(deliveries)(
             assert.equal(ran.task.lastRunStatus, "succeeded");
           }).pipe(
             Effect.provide(
-              ScheduledTaskService.layer.pipe(
+              scheduledTaskLayer.pipe(
                 Layer.provide(ThreadManagementService.layer),
                 Layer.provide(ServerSettings.layerTest()),
                 Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),

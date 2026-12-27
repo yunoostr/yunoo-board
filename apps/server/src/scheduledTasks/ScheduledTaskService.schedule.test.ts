@@ -23,6 +23,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import { scheduledTaskLayer } from "./testing/scheduledTaskLayer.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
@@ -102,7 +103,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
               (yield* Ref.get(outcomeDuringLookup))
             ) {
               yield* Ref.set(outcomeDuringLookup, false);
-              yield* sql`UPDATE scheduled_tasks SET last_run_status = 'failed',
+              yield* sql`UPDATE automation_tasks SET last_run_status = 'failed',
                 last_run_error = 'Provider failed' WHERE task_id = 'scheduled-task:busy-thread'`;
             }
             return (yield* Ref.get(thread)) as never;
@@ -173,7 +174,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
       expect(yield* queuedOccurrences).toBe(1);
 
       // The prior run can finish while the poll is looking up its held occurrence.
-      yield* sql`UPDATE scheduled_tasks SET last_run_status = 'succeeded', last_run_error = NULL
+      yield* sql`UPDATE automation_tasks SET last_run_status = 'succeeded', last_run_error = NULL
         WHERE task_id = ${task.id}`;
       yield* Ref.set(outcomeDuringLookup, true);
       yield* TestClock.adjust("61 seconds");
@@ -223,7 +224,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
       yield* TestClock.adjust("61 seconds");
       yield* Effect.flatten(Ref.get(runDueWork));
       expect(yield* queuedOccurrencesOf(once.id)).toBe(2);
-    }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
+    }).pipe(Effect.provide(scheduledTaskLayer.pipe(Layer.provide(layerDependencies))));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
@@ -285,7 +286,7 @@ it.effect(
         yield* TestClock.adjust("6 seconds");
         yield* TestClock.adjust("60 seconds");
         expect(yield* Deferred.await(launched)).toBe(created.task.title);
-      }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
+      }).pipe(Effect.provide(scheduledTaskLayer.pipe(Layer.provide(layerDependencies))));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
@@ -316,9 +317,7 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
       Layer.mock(SecretRequests.SecretRequests)({}),
     );
     const withServer = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-      effect.pipe(
-        Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))),
-      );
+      effect.pipe(Effect.provide(scheduledTaskLayer.pipe(Layer.provide(layerDependencies))));
 
     const taskId = yield* withServer(
       Effect.gen(function* () {
@@ -376,7 +375,7 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
     // It stops during that run and stays off across the next slot. Five minutes into the one
     // after, that one runs too.
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE scheduled_tasks SET last_run_status = 'running'`;
+    yield* sql`UPDATE automation_tasks SET last_run_status = 'running'`;
     yield* TestClock.setTime(DateTime.toEpochMillis(at(9, 5, 5)));
     const [recovered] = yield* withServer(
       Effect.gen(function* () {
@@ -488,6 +487,6 @@ it.effect(
         yield* Effect.flatten(Ref.get(runDueWork));
 
         expect(yield* Ref.get(sends)).toBe(0);
-      }).pipe(Effect.provide(ScheduledTaskService.layer.pipe(Layer.provide(layerDependencies))));
+      }).pipe(Effect.provide(scheduledTaskLayer.pipe(Layer.provide(layerDependencies))));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

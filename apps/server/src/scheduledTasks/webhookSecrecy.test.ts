@@ -83,7 +83,10 @@ const layerHeld = Layer.effectDiscard(
       VALUES (${automation!.hookId}, ${automation!.token}, ${`whsec_${KEY}`})
     `;
     yield* sql`INSERT INTO workflow_hooks VALUES (${workflow!.hookId}, ${workflow!.token})`;
-    yield* sql`INSERT INTO scheduled_tasks VALUES (${task!.hookId}, ${task!.token}, NULL)`;
+    yield* sql`
+      CREATE TABLE automation_tasks (task_id TEXT, webhook_token TEXT, webhook_secret TEXT)
+    `;
+    yield* sql`INSERT INTO automation_tasks VALUES (${task!.hookId}, ${task!.token}, NULL)`;
     yield* (yield* KnownSecrets.KnownSecrets).mask;
   }),
 ).pipe(

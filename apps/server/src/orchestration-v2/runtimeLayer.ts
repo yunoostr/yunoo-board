@@ -4,6 +4,7 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Layer from "effect/Layer";
 import * as AutomationInbox from "../automations/AutomationInbox.ts";
 import * as AutomationTasks from "../automations/AutomationTasks.ts";
+import * as TaskRuns from "../automations/TaskRuns.ts";
 import * as Automations from "../automations/Automations.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
@@ -336,6 +337,9 @@ const layerSecretRequestsProvided = SecretRequests.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
 );
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
+  // The engine runs them, as steps of the automations that hold them.
+  Layer.provide(TaskRuns.layer.pipe(Layer.provide(layerWorkflowsProvided))),
+  Layer.provide(Automations.layer),
   Layer.provide(
     Layer.mergeAll(
       layerThreadLaunchProvided,

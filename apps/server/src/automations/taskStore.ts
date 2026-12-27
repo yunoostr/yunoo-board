@@ -8,7 +8,6 @@ import {
   AutomationId,
   automationProblems,
   type AutomationStep,
-  type ScheduledTaskId,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -547,6 +546,7 @@ export const makeTaskStore = (input: {
         ? { next_run_at: nextRunAt(readable.value, now) }
         : {}),
     });
+    if (changed.last_run_at === undefined && changed.last_run_status === undefined) return;
     yield* sql`
       UPDATE automation_tasks SET taken_at = ${DateTime.formatIso(DateTime.toUtc(now))}
       WHERE automation_id = ${held.id}
@@ -590,8 +590,23 @@ export const makeTaskStore = (input: {
       read(sql`
         a.enabled = 1 AND t.next_run_at IS NOT NULL AND t.next_run_at <= ${now}
           AND t.last_run_status <> 'running'
-      `),
-    get: (taskId: ScheduledTaskId | string) => get(taskId),
+      `).pipe(
+        Effect.map((tasks) =>
+          tasks.toSorted((left, right) =>
+            (left.row.next_run_at ?? "") < (right.row.next_run_at ?? "") ? -1 : 1,
+          ),
+        ),
+      ),
+    /** The first time one of them is due, as text; null while none is planned. */
+    nextDue: Effect.map(
+      sql<{ readonly next: string | null }>`
+        SELECT MIN(t.next_run_at) AS "next"
+        FROM automation_tasks t JOIN automations a ON a.automation_id = t.automation_id
+        WHERE a.enabled = 1 AND t.next_run_at IS NOT NULL AND t.last_run_status <> 'running'
+      `,
+      ([row]) => row?.next ?? null,
+    ),
+    get: (taskId: string) => get(taskId),
     change,
     remove,
     reconcile,

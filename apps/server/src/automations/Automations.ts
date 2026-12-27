@@ -139,12 +139,14 @@ export class Automations extends Context.Service<
     /** Tells `touches` of it, once stored. */
     readonly touched: Effect.Effect<void>;
     /** The scheduled tasks automations hold, whether the setting is on or not. */
-    readonly tasks: Pick<TaskStore, "all" | "due" | "get" | "change" | "remove"> & {
+    readonly tasks: Pick<TaskStore, "all" | "due" | "nextDue" | "get" | "change" | "remove"> & {
       /** Brings over what a start could not, and does nothing once all of it is. */
       readonly reconcile: Effect.Effect<void>;
     };
-    /** One each time an automation that holds a task was changed as an automation. */
+    /** One each time a task was changed by another than what plans it. */
     readonly taskChanges: Stream.Stream<void>;
+    /** Tells `taskChanges` of it, once stored. */
+    readonly taskTouched: Effect.Effect<void>;
   }
 >()("yunoo/automations/Automations") {}
 
@@ -538,7 +540,11 @@ const make = Effect.gen(function* () {
         false,
       ),
     ),
-    Effect.tap((isDone) => Effect.sync(() => (isBroughtOver = isDone))),
+    Effect.tap((isDone) => {
+      const isNew = isDone && !isBroughtOver;
+      isBroughtOver = isDone;
+      return isNew ? taskTouched : Effect.void;
+    }),
     Effect.asVoid,
   );
   yield* reconcile;
@@ -1029,6 +1035,7 @@ const make = Effect.gen(function* () {
     touched,
     tasks: { ...tasks, reconcile },
     taskChanges: Stream.fromPubSub(taskTouches),
+    taskTouched,
   });
 });
 
