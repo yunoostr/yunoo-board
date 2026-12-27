@@ -416,6 +416,12 @@ describe("JiraIssueTracker", () => {
       answer: () => new Response("<html>", { status: 404 }),
       reason: "failed",
     },
+    {
+      by: "a gateway with words of its own",
+      answer: () =>
+        Response.json({ message: "no Route matched with those values" }, { status: 404 }),
+      reason: "failed",
+    },
   ])("an issue is missing only when Jira says so: 404 from $by", ({ answer, reason }) =>
     Effect.gen(function* () {
       const { tracker } = fakeJira({ "GET /rest/api/3/issue/ENG-7": answer });

@@ -10982,7 +10982,7 @@
   "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
   "40fc7281be218f43": "aucune app connectée au projet",
   "4e5d11053839eb30": "le projet n'existe plus",
-  "a0587e617106b132": "le ticket ou la pull request n'existe plus",
+  "eab6f4cffa02b820": "le ticket ou la pull request est introuvable",
   "0fb02f578def3218": ["l'état « ", ["state"], " » n'existe plus"],
   "1644b974a74f0209": ["le workflow « ", ["workflow"], " » est introuvable"],
   "524a3cd508fb343b": [["service"], " ne laisse ce compte que lire"],

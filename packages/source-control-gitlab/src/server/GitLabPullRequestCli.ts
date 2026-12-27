@@ -1090,6 +1090,7 @@ export const make = Effect.gen(function* () {
     readonly cwd: string;
     readonly host?: string | undefined;
     readonly path: string;
+    readonly item?: "merge request";
     readonly method?: string;
     readonly stdin?: string;
     readonly headers?: ReadonlyArray<string>;
@@ -1099,6 +1100,7 @@ export const make = Effect.gen(function* () {
     gitlab.execute({
       cwd: input.cwd,
       host: input.host,
+      item: input.item,
       args: [
         "api",
         input.path,
@@ -1489,6 +1491,7 @@ export const make = Effect.gen(function* () {
         cwd: input.cwd,
         host: input.host,
         path: `${project}/merge_requests/${input.number}`,
+        item: "merge request",
       });
       const decoded = decodeRevertTargetJson(raw.stdout.trim());
       if (!Result.isSuccess(decoded)) {
@@ -1553,6 +1556,7 @@ export const make = Effect.gen(function* () {
       cwd: input.cwd,
       host: input.host,
       path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}`,
+      item: "merge request",
     }).pipe(
       Effect.flatMap((result): Effect.Effect<GitLabDiffRefs, GitLabPullRequestCliError> => {
         const decoded = decodeDiffRefsJson(result.stdout.trim());
@@ -1632,6 +1636,7 @@ export const make = Effect.gen(function* () {
       path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}?${query([
         ["include_diverged_commits_count", "true"],
       ])}`,
+      item: "merge request",
     }).pipe(
       Effect.flatMap((result) => {
         const decoded = decodeMergeRequestDetailJson(result.stdout.trim());
@@ -2811,6 +2816,7 @@ export const make = Effect.gen(function* () {
         cwd: input.cwd,
         host: input.host,
         path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}`,
+        item: "merge request",
         method: "PUT",
         // GitLab label names cannot contain a comma.
         // @effect-diagnostics-next-line globalJsonInEffect:off
@@ -2915,6 +2921,7 @@ export const make = Effect.gen(function* () {
             cwd: input.cwd,
             host: input.host,
             path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}`,
+            item: "merge request",
             method: "PUT",
             stdin: JSON.stringify({ reviewer_ids: [...ids] }),
           });
@@ -2934,6 +2941,7 @@ export const make = Effect.gen(function* () {
             cwd: input.cwd,
             host: input.host,
             path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}/cancel_merge_when_pipeline_succeeds`,
+            item: "merge request",
             method: "POST",
           });
           // The other actions run `glab mr`, which prints prose rather than the merge request.
@@ -2950,11 +2958,35 @@ export const make = Effect.gen(function* () {
         }
         if (input.action === "revert") return yield* revertMergeRequest(input);
         const executeMr = (subcommand: string, ...flags: ReadonlyArray<string>) =>
-          gitlab.execute({
-            cwd: input.cwd,
-            host: input.host,
-            args: ["mr", subcommand, String(input.number), "--repo", input.repository, ...flags],
-          });
+          gitlab
+            .execute({
+              cwd: input.cwd,
+              host: input.host,
+              args: ["mr", subcommand, String(input.number), "--repo", input.repository, ...flags],
+            })
+            .pipe(
+              Effect.catchTags({
+                // `glab mr` says "404 Not Found" whoever answered, so GitLab is asked for the
+                // merge request itself.
+                GitLabCliCommandError: (error) =>
+                  isVcsProcessExitError(error.cause) && error.cause.failureKind === "not-found"
+                    ? Effect.andThen(
+                        api({
+                          cwd: input.cwd,
+                          host: input.host,
+                          path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}`,
+                          item: "merge request",
+                        }).pipe(
+                          Effect.catchIf(
+                            (read) => read._tag !== "GitLabItemNotFoundError",
+                            () => Effect.void,
+                          ),
+                        ),
+                        Effect.fail(error),
+                      )
+                    : Effect.fail(error),
+              }),
+            );
         const [subcommand, ...flags] = actionArgs(input.action, input.mergeMethod);
         if (input.action === "merge" || input.action === "enable-auto-merge") {
           if (input.mergeMethod === "rebase") {
@@ -3015,6 +3047,7 @@ export const make = Effect.gen(function* () {
         cwd: input.cwd,
         host: input.host,
         path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}`,
+        item: "merge request",
         method: "PUT",
         // Omitted fields remain unchanged; empty values clear them.
         stdin: JSON.stringify({
@@ -3033,6 +3066,7 @@ export const make = Effect.gen(function* () {
           cwd: input.cwd,
           host: input.host,
           path: `projects/${projectPath(input.repository)}/merge_requests/${input.number}/notes`,
+          item: "merge request",
           method: "POST",
           // JSON avoids glab's coercion of numeric/boolean comment bodies.
           stdin: JSON.stringify({ body: input.body }),

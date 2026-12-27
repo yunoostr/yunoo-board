@@ -10968,7 +10968,7 @@
   "2d749c6c8e11cbad": [["service"], " pide esperar"],
   "40fc7281be218f43": "ninguna app conectada al proyecto",
   "4e5d11053839eb30": "el proyecto ya no existe",
-  "a0587e617106b132": "la incidencia o la pull request ya no existe",
+  "eab6f4cffa02b820": "no se encontró la incidencia o la pull request",
   "0fb02f578def3218": ["el estado “", ["state"], "” ya no existe"],
   "1644b974a74f0209": ["no se encontró el flujo de trabajo “", ["workflow"], "”"],
   "524a3cd508fb343b": [["service"], " solo deja leer a esta cuenta"],

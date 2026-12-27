@@ -58,20 +58,21 @@ const missing = new WorkflowForgeError({
   reason: "Could not read the issue",
   cause: new IssueOperationError({ operation: "read", reason: "not-found", detail: "no" }),
 });
-const refusal = new WorkflowForgeError({
-  reason: "Could not comment on the issue",
-  cause: new IssueOperationError({
-    operation: "comment",
-    detail: "no",
-    cause: new IssueTrackerError({
-      tracker: IssueTrackerKind.make("linear"),
-      operation: "createComment",
-      reason: "failed",
-      detail: "no",
-      refusal: "The text is not valid.",
+const failed = (said: { readonly detail: string; readonly refusal?: string }) =>
+  new WorkflowForgeError({
+    reason: "The tracker failed",
+    cause: new IssueOperationError({
+      operation: "comment",
+      detail: said.detail,
+      cause: new IssueTrackerError({
+        tracker: IssueTrackerKind.make("linear"),
+        operation: "comment",
+        reason: "failed",
+        ...said,
+      }),
     }),
-  }),
-});
+  });
+const refusal = failed({ detail: "no", refusal: "The text is not valid." });
 
 /** A tracker that turns some texts down and has lost some issues, as the services do. */
 const tracked = () => {
@@ -79,6 +80,8 @@ const tracked = () => {
   const gone = new Set<string>();
   /** Where the issues that changed project are now, by the address they had. */
   const moved = new Map<string, string>();
+  /** What every read fails with. */
+  const down = { with: null as WorkflowForgeError | null };
   /** Refuses the comments that hold this. */
   const refuses = { text: null as string | null, tried: 0 };
   /** Done as a comment is sent, once it is there, and as one that was refused is to be kept. */
@@ -99,6 +102,7 @@ const tracked = () => {
           Effect.tap((detail) => noteReference(issueReference(detail, detail))),
           Effect.map((detail) => ({ ...detail, url: moved.get(detail.url) ?? detail.url })),
           Effect.mapError(() => missing),
+          Effect.andThen((detail) => (down.with === null ? Effect.succeed(detail) : down.with)),
         ),
       comment: (address, body) =>
         Effect.gen(function* () {
@@ -113,7 +117,7 @@ const tracked = () => {
   });
   const comments = () =>
     [...tracker.issueComments].flatMap(([url, all]) => all.map(({ body }) => ({ url, body })));
-  return { ...tracker, gone, moved, refuses, around, comments, service };
+  return { ...tracker, gone, moved, down, refuses, around, comments, service };
 };
 type Tracked = ReturnType<typeof tracked>;
 
@@ -372,6 +376,26 @@ it.effect("a step whose issue is gone is done on another one of its project", ()
       const history = yield* AutomationHistory.AutomationHistory;
       const [line] = (yield* history.page({ id })).entries;
       assert.strictEqual(line?.kind === "run" ? line.did[0]?.item?.name : null, "VEL-7");
+    }),
+  );
+});
+
+it.effect("a service that fails as an issue is chosen is not taken for a missing issue", () => {
+  const tracker = tracked();
+  tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
+  const { url } = other("7");
+  tracker.issues.push(other("7"));
+  return withAutomation(
+    graphOf(ask("Une question")),
+    tracker,
+    Effect.fnUntraced(function* (id) {
+      const fixes = yield* AutomationFix.AutomationFix;
+      const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+      tracker.down.with = failed({ detail: "HTTP 503" });
+      assert.deepStrictEqual(yield* fixes.item({ ...pause, url }), {
+        item: null,
+        problem: "unread",
+      });
     }),
   );
 });

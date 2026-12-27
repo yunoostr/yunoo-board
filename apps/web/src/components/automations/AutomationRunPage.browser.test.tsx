@@ -1793,7 +1793,7 @@ it.each([
   [
     { code: "missingItem", service: "linear" },
     {},
-    /The issue or the pull request no longer exists/,
+    /The issue or the pull request was not found/,
     /was not found: it was deleted, or the account can no longer see it/,
     "Resume at this step",
   ],

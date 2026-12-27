@@ -164,6 +164,8 @@ function reasonFor(error: GitLabCli.GitLabCliError): IssueTrackerError["reason"]
       return "unauthenticated";
     case "GitLabCliRateLimitError":
       return "rate-limited";
+    case "GitLabItemNotFoundError":
+      return "not-found";
     default:
       return "failed";
   }
@@ -207,6 +209,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
       readonly host: string;
       readonly operation: string;
       readonly path: string;
+      readonly item?: "issue";
       readonly method?: string;
       readonly body?: unknown;
       readonly includeHeaders?: boolean;
@@ -215,6 +218,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
         .execute({
           cwd: input.cwd,
           host: input.host,
+          item: input.item,
           args: [
             "api",
             input.path,
@@ -257,6 +261,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
       readonly host: string;
       readonly operation: string;
       readonly path: string;
+      readonly item?: "issue";
       readonly method: string;
       readonly body?: unknown;
     }) => api(input).pipe(Effect.asVoid);
@@ -510,46 +515,58 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
                     () => notFound("getIssue"),
                   ),
                 ),
-                viewer({ cwd: input.cwd, host: input.host, operation: "getIssue" }),
-                notesPage({
-                  cwd: input.cwd,
-                  host: input.host,
-                  path,
-                  page: 1,
-                  operation: "getIssue",
-                }),
-                activity({ cwd: input.cwd, host: input.host, path }),
-                read({
-                  cwd: input.cwd,
-                  host: input.host,
-                  operation: "getIssue",
-                  path: paged(`${path}/resource_label_events`, 1),
-                  decode: decodeLabelEventsJson,
-                }),
-                linked({ cwd: input.cwd, host: input.host, path, endpoint: "closed_by" }),
-                linked({
-                  cwd: input.cwd,
-                  host: input.host,
-                  path,
-                  endpoint: "related_merge_requests",
-                }),
-                awards({
-                  cwd: input.cwd,
-                  host: input.host,
-                  scope: input.scope,
-                  number,
-                  operation: "getIssue",
-                }),
-                read({
-                  cwd: input.cwd,
-                  host: input.host,
-                  operation: "getIssue",
-                  path: paged(`${path}/award_emoji`, 1),
-                  decode: decodeAwardListJson,
-                }),
+                // Held until the issue itself is read: these fail too when it is gone, and which
+                // read is told first would decide whether it is missing.
+                Effect.result(
+                  Effect.all(
+                    [
+                      viewer({ cwd: input.cwd, host: input.host, operation: "getIssue" }),
+                      notesPage({
+                        cwd: input.cwd,
+                        host: input.host,
+                        path,
+                        page: 1,
+                        operation: "getIssue",
+                      }),
+                      activity({ cwd: input.cwd, host: input.host, path }),
+                      read({
+                        cwd: input.cwd,
+                        host: input.host,
+                        operation: "getIssue",
+                        path: paged(`${path}/resource_label_events`, 1),
+                        decode: decodeLabelEventsJson,
+                      }),
+                      linked({ cwd: input.cwd, host: input.host, path, endpoint: "closed_by" }),
+                      linked({
+                        cwd: input.cwd,
+                        host: input.host,
+                        path,
+                        endpoint: "related_merge_requests",
+                      }),
+                      awards({
+                        cwd: input.cwd,
+                        host: input.host,
+                        scope: input.scope,
+                        number,
+                        operation: "getIssue",
+                      }),
+                      read({
+                        cwd: input.cwd,
+                        host: input.host,
+                        operation: "getIssue",
+                        path: paged(`${path}/award_emoji`, 1),
+                        decode: decodeAwardListJson,
+                      }),
+                    ],
+                    { concurrency: 3 },
+                  ),
+                ),
               ],
-              { concurrency: 4 },
+              { concurrency: 2 },
             ),
+          ),
+          Effect.flatMap(([issue, rest]) =>
+            Effect.map(Effect.fromResult(rest), (read) => [issue, ...read] as const),
           ),
           Effect.map(
             ([
@@ -668,6 +685,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
               host: input.host,
               operation: "comment",
               path: `${path}/notes`,
+              item: "issue",
               method: "POST",
               body: { body: input.body },
             }),
@@ -687,6 +705,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
               host: input.host,
               operation: "update",
               path,
+              item: "issue",
               method: "PUT",
               body: {
                 ...(input.title === undefined ? {} : { title: input.title }),
@@ -710,6 +729,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
               host: input.host,
               operation: "setState",
               path,
+              item: "issue",
               method: "PUT",
               body: { state_event: wanted.category === "closed" ? "close" : "reopen" },
             }),
