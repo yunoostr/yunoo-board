@@ -197,6 +197,22 @@ describe("draftKeeper", () => {
     expect(keeper.isKept()).toBe(true);
   });
 
+  it("asks over the version the owner chose theirs over, each time after", async () => {
+    const asked: Array<string | undefined> = [];
+    const keeper = draftKeeper(
+      (over) => {
+        asked.push(over);
+        return Promise.resolve(asked.length < 3 ? "failed" : "kept");
+      },
+      { isKept: false },
+    );
+    await keeper.keep();
+    keeper.over("s2");
+    await keeper.keep();
+    expect(await keeper.keep()).toBe("kept");
+    expect(asked).toEqual([undefined, "s2", "s2"]);
+  });
+
   it("asks nothing for a draft that is its owner's already", async () => {
     const keep = () => Promise.reject(new Error("asked"));
     expect(await draftKeeper(keep, { isKept: true }).keep()).toBe("kept");

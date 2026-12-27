@@ -4,7 +4,9 @@ import {
   type AutomationGraph,
   type AutomationProposal,
   type AutomationStep,
+  type AutomationStepType,
   type AutomationTrigger,
+  type AutomationTriggerType,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
 
@@ -49,24 +51,47 @@ export type GraphChange =
 type Settings = { readonly [name: string]: Schema.Json | undefined };
 
 /**
- * Settings a bot can write that the panel of a step or of a start has no field for. They are said
- * in words: an approval that passes by itself must not be found out later.
+ * The settings the panel of each step and start has a field for, in plain sight. Any other one is
+ * said in words, one a newer format adds included: an approval that passes by itself, or a bot that
+ * no longer asks before it acts, must not be found out later.
  */
-const UNSEEN: ReadonlySet<string> = new Set([
-  "approval.timeout",
-  "approval.onTimeout",
-  "bot.environment",
-  "time.ifMissed",
-  "issueOpened.team",
-  "issueOpened.state",
-  "issueOpened.author",
-  "issueChanged.team",
-  "pullRequestOpened.author",
+const SHOWN: Readonly<Record<AutomationStepType | AutomationTriggerType, ReadonlyArray<string>>> = {
+  manual: [],
+  interval: ["everyMinutes"],
+  time: ["time", "weekdays", "timeZone"],
+  issueOpened: ["project", "labels"],
+  issueChanged: ["project", "change", "to"],
+  pullRequestOpened: ["project", "labels"],
   // Its fields show once it is an automation, whose address and key they are.
-  "webhook.verifySignature",
-  "webhook.ignoreDuplicates",
-  "webhook.signature",
-]);
+  webhook: [],
+  condition: ["match", "rules"],
+  wait: ["duration"],
+  notify: ["message"],
+  approval: ["question", "approveLabel", "refuseLabel"],
+  workflow: ["workflow"],
+  // Its action chooses its fields: the ones it does not show do nothing.
+  issue: [
+    "action",
+    "project",
+    "issue",
+    "body",
+    "issueTitle",
+    "state",
+    "priority",
+    "labels",
+    "assignee",
+  ],
+  // Its project, its permissions and its time are folded away under "Advanced options".
+  bot: ["bot", "brief", "answers"],
+  pullRequest: ["action", "project", "pullRequest", "body", "labels"],
+};
+
+const isShown = (part: AutomationStep | AutomationTrigger, name: string) =>
+  name === "title" ||
+  (part.type !== "unsupported" &&
+    SHOWN[part.type].includes(name) &&
+    // The panel knows the bots of this machine only.
+    !(part.type === "bot" && name === "bot" && part.environment !== undefined));
 
 const asText = (value: Schema.Json | undefined) =>
   JSON.stringify(value ?? null, (_key, field: Schema.Json) =>
@@ -91,10 +116,7 @@ const settingsOf = (part: AutomationStep | AutomationTrigger | null): Settings =
 const unseenOf = (part: AutomationStep | AutomationTrigger | null) =>
   part === null
     ? []
-    : settingsBetween({}, settingsOf(part)).filter(
-        ({ name }) =>
-          UNSEEN.has(`${part.type}.${name}`) || (part.type === "unsupported" && name !== "title"),
-      );
+    : settingsBetween({}, settingsOf(part)).filter(({ name }) => !isShown(part, name));
 
 /** The first steps among `known` that `place` leads to, whatever is in between. */
 function leadsTo(graph: AutomationGraph, place: Place, known: ReadonlySet<string>) {

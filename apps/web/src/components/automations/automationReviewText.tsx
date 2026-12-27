@@ -4,13 +4,16 @@ import {
   type AutomationGraph,
   AutomationRule,
   AutomationValue,
+  type Bot,
+  isRuntimeModeAbove,
   RuntimeMode,
 } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useGT, useLocale, useMessages } from "gt-react";
+import { useGT, useLocale } from "gt-react";
 
-import { runtimeModeConfig } from "../chat/runtimeModeConfig";
+import { useEnvironments } from "~/state/environments";
+
 import { type StepBots, useAnswerText } from "./AutomationBotStep";
 import { type SettingChange, textChange, type TextChange } from "./automationReview.logic";
 import { useOperators } from "./AutomationStepPanel";
@@ -43,14 +46,19 @@ export interface SettingText {
   /** Null when the words are the same: only where they come from, or their layout, changed. */
   readonly change:
     | ({ readonly kind: "text" } & TextChange)
-    | { readonly kind: "value"; readonly before: string | null; readonly after: string | null }
+    | {
+        readonly kind: "value";
+        readonly before: string | null;
+        readonly after: string | null;
+        /** It lets a bot act without asking: not to be read past. */
+        readonly warns: boolean;
+      }
     | null;
 }
 
 /** A setting that changed between two graphs, in words. */
 export function useSettingText(before: AutomationGraph, after: AutomationGraph, bots: StepBots) {
   const gt = useGT();
-  const m = useMessages();
   const locale = useLocale();
   const named = (name: string) => `[${name}]`;
   const textBefore = useValueText(before, named);
@@ -60,6 +68,14 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
   const operators = useOperators();
   const answerText = useAnswerText();
   const withheld = useWithheldText();
+  const { environments } = useEnvironments();
+  // Started by what a stranger may write, a bot asks first unless its step says more.
+  const start = after.trigger?.type;
+  const asksFirst =
+    start === "issueOpened" ||
+    start === "issueChanged" ||
+    start === "pullRequestOpened" ||
+    start === "webhook";
 
   const labelOf = (type: string, name: string): string => {
     switch (name) {
@@ -209,6 +225,19 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
     }
   };
 
+  const modeText = (mode: RuntimeMode): string => {
+    switch (mode) {
+      case "approval-required":
+        return gt`it asks you before it acts`;
+      case "auto-accept-edits":
+        return gt`it changes files without asking you, and asks for the rest`;
+      case "auto":
+        return gt`it does routine things without asking you`;
+      case "full-access":
+        return gt`it does everything without asking you first`;
+    }
+  };
+
   /** A value in words; null for none. What this version cannot say shows as it is written. */
   const valueOf = (
     name: string,
@@ -227,7 +256,9 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
       case "bot":
         return bots.list.find((bot) => bot.id === raw)?.name ?? raw;
       case "runtimeMode":
-        return isRuntimeMode(raw) ? m(runtimeModeConfig[raw].label) : raw;
+        return isRuntimeMode(raw) ? modeText(raw) : raw;
+      case "environment":
+        return environments.find((each) => each.environmentId === raw)?.label ?? raw;
       case "priority":
         return priorityName(raw);
       case "duration":
@@ -268,16 +299,40 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
     }
   };
 
-  return (type: string, { name, before: was, after: is }: SettingChange): SettingText => {
+  /** `bot`: the one of the step, when this machine has it. */
+  return (type: string, setting: SettingChange, bot?: Bot): SettingText => {
+    const { name, before: was } = setting;
     const label = labelOf(type, name);
+    // A step gives its bot no more than the bot's own permissions.
+    const is =
+      name === "runtimeMode" &&
+      bot !== undefined &&
+      isRuntimeMode(setting.after) &&
+      isRuntimeModeAbove(setting.after, bot.permissions)
+        ? bot.permissions
+        : setting.after;
     const said = (json: Schema.Json | null, valueText: typeof textAfter) => {
       const text = valueOf(name, json, valueText);
       return text === null || text.trim() === "" ? null : withheld(text);
     };
-    const [then, now] = [said(was, textBefore), said(is, textAfter)];
+    const then = said(was, textBefore);
+    const now =
+      name === "runtimeMode" && is === null
+        ? asksFirst
+          ? modeText("approval-required")
+          : gt`those of the bot`
+        : said(is, textAfter);
     if (then === now) return { label, change: null };
     return WRITTEN.has(name) && then !== null && now !== null
       ? { label, change: { kind: "text", ...textChange(then, now) } }
-      : { label, change: { kind: "value", before: then, after: now } };
+      : {
+          label,
+          change: {
+            kind: "value",
+            before: then,
+            after: now,
+            warns: name === "runtimeMode" && is === "full-access",
+          },
+        };
   };
 }

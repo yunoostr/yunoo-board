@@ -30,6 +30,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
+import { openCard, openedPanel, typesNothing } from "../../../test/automationPanel";
 import { fakeTimers, render, type Screen } from "../../../test/render";
 import {
   completeConfirmDialogClose,
@@ -768,6 +769,32 @@ it("read only, takes nothing out with Delete and announces nothing", async () =>
   await userEvent.keyboard("{Delete}");
   await expect.element(screen.getByRole("button", { name: /^Tell me/ })).toBeVisible();
   await expect.element(page.getByText("“Tell me” taken out")).not.toBeInTheDocument();
+});
+
+it("read only, takes nothing typed in the settings of a step", async () => {
+  freshServer();
+  server.mayWrite = false;
+  server.graph = step({
+    steps: [
+      { id: "tell", title: "Tell me", type: "notify", message: [{ text: "Hi" }] },
+      { id: "study", title: "Study", type: "bot", bot: "hugo", brief: [{ text: "Read it." }] },
+    ],
+    links: [
+      { from: "trigger", to: "tell" },
+      { from: "tell", to: "study" },
+    ],
+  });
+  await using screen = await render(editor());
+  for (const [id, name] of [
+    ["tell", "Tell me"],
+    ["study", "Study"],
+  ] as const) {
+    await expect
+      .element(screen.getByRole("button", { name: new RegExp(`^${name}`) }))
+      .toBeVisible();
+    await openCard(id);
+    await typesNothing(await openedPanel());
+  }
 });
 
 it("says that no day chosen means every day", async () => {

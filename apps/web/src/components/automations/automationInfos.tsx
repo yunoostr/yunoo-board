@@ -417,6 +417,8 @@ export function ValueEditor(props: {
   readonly multiline?: boolean;
   /** An example of what to write, shown while it is empty. */
   readonly placeholder?: string;
+  /** Shown and not typed in: a disabled fieldset does not reach an editor. Read when it opens. */
+  readonly readOnly?: boolean;
   readonly groups: ReadonlyArray<InfoGroup>;
   readonly onChange: (value: AutomationValue) => void;
 }) {
@@ -425,6 +427,7 @@ export function ValueEditor(props: {
   const editor = useEditor({
     extensions: props.multiline ? MULTILINE : SINGLE_LINE,
     content: toDocument(value),
+    editable: props.readOnly !== true,
     enablePasteRules: false,
     enableInputRules: false,
     editorProps: {
@@ -432,10 +435,12 @@ export function ValueEditor(props: {
         role: "textbox",
         "aria-label": props.label,
         ...(props.multiline ? { "aria-multiline": "true" } : {}),
+        ...(props.readOnly ? { "aria-disabled": "true" } : {}),
         ...(props.placeholder === undefined ? {} : { "aria-placeholder": props.placeholder }),
         class: cn(
           "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_p]:m-0",
           props.multiline && "min-h-24",
+          props.readOnly && "opacity-64",
         ),
       },
     },

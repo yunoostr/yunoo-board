@@ -17,7 +17,15 @@ import {
   UserCheckIcon,
   XIcon,
 } from "lucide-react";
-import { type ElementType, type ReactNode, type RefObject, useRef, useState } from "react";
+import {
+  type ElementType,
+  type ReactNode,
+  type RefObject,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
@@ -706,12 +714,16 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
 }
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
+/** The smallest zoom a canvas opens at: its cards are still read. */
+const READABLE = 0.75;
 
 /** The dotted surface the steps are drawn on, with its zoom. */
 export function CanvasView(props: {
   readonly canvas?: RefObject<HTMLDivElement | null>;
   /** Before the zoom, such as undo and redo; null for none. */
   readonly tools: ReactNode;
+  /** Opens zoomed out enough to show every step, while they can still be read. */
+  readonly opensWhole?: boolean;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -719,7 +731,7 @@ export function CanvasView(props: {
   const canvas = props.canvas ?? own;
   const content = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
-  const fit = () => {
+  const fit = (smallest: number) => {
     const box = canvas.current;
     const inner = content.current;
     if (box === null || inner === null) return;
@@ -728,8 +740,13 @@ export function CanvasView(props: {
       box.clientWidth / (inner.scrollWidth / zoom),
       box.clientHeight / (inner.scrollHeight / zoom),
     );
-    setZoom(Math.max(ZOOMS[0], Math.round(scale * 100) / 100));
+    setZoom(Math.max(smallest, Math.floor(scale * 100) / 100));
   };
+  const openWhole = useEffectEvent(() => {
+    if (props.opensWhole) fit(READABLE);
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the size of the steps is known once they are drawn
+  useLayoutEffect(() => openWhole(), []);
   const zoomBy = (by: 1 | -1) => {
     const at = ZOOMS.findIndex((each) => each >= zoom - 0.001);
     const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (at === -1 ? 4 : at) + by))];
@@ -770,7 +787,12 @@ export function CanvasView(props: {
           <PlusIcon />
         </Button>
         <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-        <Button variant="ghost" size="icon-sm" aria-label={gt`Fit it all`} onClick={fit}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={gt`Fit it all`}
+          onClick={() => fit(ZOOMS[0])}
+        >
           <MaximizeIcon />
         </Button>
       </div>

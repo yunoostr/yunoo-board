@@ -576,6 +576,24 @@ it("lists what bots prepared above the automations, and opens it to review", asy
   );
 });
 
+it("says who prepared it and when in full on a phone", async () => {
+  seed();
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(390, 800);
+  await using _size = {
+    [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight),
+  };
+  store.proposals = [
+    { environmentId: vps, proposal: proposal("a3", "Doublons d'issues", { isNew: false }) },
+  ];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  const line = screen.getByText(/^A change proposed by A bot/);
+  await expect.element(line).toBeVisible();
+  for (let at: Element | null = line.element(); at !== null; at = at.parentElement) {
+    expect(at.scrollWidth, at.className).toBeLessThanOrEqual(at.clientWidth || at.scrollWidth);
+  }
+});
+
 it("says a proposal is out of date, and leaves proposals out of the active ones", async () => {
   seed();
   store.proposals = [

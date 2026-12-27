@@ -4,6 +4,7 @@ import {
   type AutomationGraph,
   type AutomationProposal,
   type AutomationTryStep,
+  type Bot,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
@@ -79,16 +80,17 @@ function SettingLine({ label, change }: SettingText) {
   const added = "text-success-foreground whitespace-pre-wrap";
   const removed = "text-destructive-foreground whitespace-pre-wrap";
   if (change.kind === "value") {
+    const now = cn(added, change.warns && "font-medium text-warning-foreground");
     return change.before === null ? (
       <>
-        {gt`${{ label }}:`} <span className={added}>{change.after ?? gt`none`}</span>
+        {gt`${{ label }}:`} <span className={now}>{change.after ?? gt`none`}</span>
       </>
     ) : (
       <>
         {gt`${{ label }}:`} <span className={removed}>{change.before}</span>
         <span aria-hidden> → </span>
         <span className="sr-only">{gt`becomes`} </span>
-        <span className={added}>{change.after ?? gt`none`}</span>
+        <span className={now}>{change.after ?? gt`none`}</span>
       </>
     );
   }
@@ -187,10 +189,10 @@ function Changes(props: {
   const is = useStepText(known, after, bots);
   const settingText = useSettingText(before, after, bots);
   const plain = (Icon: StepText["Icon"], name: string) => ({ Icon, logo: false, name });
-  const lines = (type: string, settings: ReadonlyArray<SettingChange>) =>
+  const lines = (type: string, settings: ReadonlyArray<SettingChange>, bot?: Bot) =>
     settings.map((setting) => (
       <span key={setting.name} className="block text-muted-foreground">
-        <SettingLine {...settingText(type, setting)} />
+        <SettingLine {...settingText(type, setting, bot)} />
       </span>
     ));
   const nameOf = (id: string) => {
@@ -206,7 +208,8 @@ function Changes(props: {
           case "removed": {
             const { step } = change;
             const text = (change.kind === "removed" ? was : is).step(step);
-            const bot = step.type === "bot" ? botOf(bots, step) : undefined;
+            const bot =
+              step.type === "bot" && step.environment === undefined ? botOf(bots, step) : undefined;
             return (
               <ChangeRow
                 key={`${change.kind}:${step.id}`}
@@ -226,11 +229,11 @@ function Changes(props: {
                 }
               >
                 {change.kind === "changed" ? (
-                  lines(step.type, change.settings)
+                  lines(step.type, change.settings, bot)
                 ) : (
                   <span className="block text-muted-foreground">{text.line}</span>
                 )}
-                {change.kind === "added" ? lines(step.type, change.unseen) : null}
+                {change.kind === "added" ? lines(step.type, change.unseen, bot) : null}
               </ChangeRow>
             );
           }

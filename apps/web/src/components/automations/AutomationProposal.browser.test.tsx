@@ -9,7 +9,8 @@ import {
   type AutomationProblem,
   type AutomationProposal,
   type AutomationProposalEnd,
-  type AutomationStep,
+  AutomationStep,
+  AutomationTrigger,
   type AutomationUpdateDraftInput,
   type Bot,
   BotId,
@@ -17,7 +18,10 @@ import {
   ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
-import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@yunoo/client-runtime/state/models";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
@@ -32,6 +36,7 @@ import {
   respondToConfirmDialog,
   subscribeConfirmDialogHost,
 } from "../../confirmDialog";
+import { openCard, openedPanel, seenIn, typesNothing } from "../../../test/automationPanel";
 
 interface Call {
   readonly command: string;
@@ -53,6 +58,8 @@ const server = vi.hoisted(() => ({
   /** Set, the next call of this command fails with it. */
   fails: new Map<string, Error>(),
   mayWrite: true,
+  /** Hugo itself has to ask before it acts. */
+  isSupervised: false,
   /** The bot's thread as the app knows it; null when it does not. */
   shell: null as EnvironmentThreadShell | null,
   turns: [] as Array<string>,
@@ -81,6 +88,21 @@ const hugo: Bot = {
   createdAt: at,
   updatedAt: at,
 };
+
+const supervised: Bot = { ...hugo, permissions: "approval-required" };
+const projects = [
+  ["p", "Atelier"],
+  ["q", "Boutique"],
+].map(([project = "", title = ""]): EnvironmentProject => ({
+  id: ProjectId.make(project),
+  environmentId: mac,
+  title,
+  workspaceRoot: `/work/${project}`,
+  defaultModelSelection: null,
+  scripts: [],
+  createdAt: at,
+  updatedAt: at,
+}));
 
 const tell = () => {
   const { ended, proposal } = server;
@@ -115,12 +137,17 @@ vi.mock(import("~/state/environments"), async (original) => ({
 }));
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
-  useBotsOf: (environmentId) => ({ environmentId, bots: [hugo], loaded: true }),
+  useBotsOf: (environmentId) => ({
+    environmentId,
+    bots: [server.isSupervised ? supervised : hugo],
+    loaded: true,
+  }),
   useBotLayouts: () => [],
 }));
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useThreadShell: () => server.shell,
+  useProjects: () => projects,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -307,6 +334,7 @@ const freshStart = async () => {
   server.calls = [];
   server.fails = new Map();
   server.mayWrite = true;
+  server.isSupervised = false;
   server.shell = null;
   server.turns = [];
   return { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
@@ -459,10 +487,77 @@ it("a draft its bot changed meanwhile cannot be turned on before it is seen", as
   });
   await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeDisabled();
   await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  // Nothing was typed here: there is no version of theirs to keep, nor anything to ask.
+  await expect
+    .element(screen.getByRole("button", { name: "Keep my version" }))
+    .not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "See the new one" }));
   await expect.element(screen.getByText("I changed it.")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeEnabled();
 });
+
+const typeName = async (screen: Screen, words: string) => {
+  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.type(screen.getByRole("textbox", { name: "Name of the step" }), words);
+};
+const botChangesIt = () =>
+  happens(() => {
+    server.proposal = proposed({ stamp: "s2", message: "I changed it." });
+  });
+const draftTitles = () => server.automation?.draft.graph.steps.map((step) => step.title);
+
+it.each([
+  { when: "once the connection is back", isCut: true },
+  { when: "before it could be saved", isCut: false },
+])("what the owner typed is kept over what the bot changed $when", async ({ isCut }) => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  if (isCut) server.fails.set("keep-proposal", new Error("The connection was lost."));
+  await typeName(screen, "Tell me");
+  if (isCut) await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+  await botChangesIt();
+  // Held until the owner chooses, which is not a device that may only look.
+  await expect.element(screen.getByText(/This device can look at/)).not.toBeInTheDocument();
+  // The first answer to this choice is lost too: nothing typed goes, and it can be made again.
+  server.fails.set("keep-proposal", new Error("The connection was lost."));
+  await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
+  await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+  expect(server.automation).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
+  await expect
+    .element(screen.getByText("This is your draft now: Hugo no longer changes it."))
+    .toBeVisible();
+  await vi.waitFor(() => expect(draftTitles()).toEqual([study.title, "Tell me"]));
+});
+
+it.each([true, false])(
+  "asks before what the owner typed goes for the new one, cut off or not: %s",
+  async (isCut) => {
+    await using _start = await freshStart();
+    await using screen = await open(proposed());
+    if (isCut) server.fails.set("keep-proposal", new Error("The connection was lost."));
+    await typeName(screen, "Tell me");
+    if (isCut) await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+    await botChangesIt();
+    const seeIt = screen.getByRole("button", { name: "See the new one" });
+    {
+      using asks = confirmHost(false);
+      await userEvent.click(seeIt);
+      await vi.waitFor(() => expect(asks.questions).toHaveLength(1));
+      expect(asks.questions[0]).toContain("will be lost");
+    }
+    await expect
+      .element(screen.getByRole("textbox", { name: "Name of the step" }))
+      .toHaveValue("Tell me");
+    using _yes = confirmHost(true);
+    await userEvent.click(seeIt);
+    await expect.element(screen.getByText("I changed it.")).toBeVisible();
+    // Given up, it is not sent as its canvas closes: the draft is still the bot's.
+    await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeEnabled();
+    expect(server.automation).toBeNull();
+    expect(server.proposal?.stamp).toBe("s2");
+  },
+);
 
 it("a service that starts it has its address and key once it is the owner's draft", async () => {
   await using _start = await freshStart();
@@ -612,4 +707,375 @@ it("only looked at by a device that may not change automations", async () => {
   await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Turn on" })).not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Throw away" })).not.toBeInTheDocument();
+});
+
+const says = (words: string) => [{ text: words }];
+const isStep = (part: AutomationStep | AutomationTrigger): part is AutomationStep =>
+  "id" in part && "title" in part;
+/** An automation with that step, or that start, and the card it has. */
+const graphWith = (part: AutomationStep | AutomationTrigger) =>
+  isStep(part)
+    ? { graph: chain(part), card: part.id }
+    : { graph: { ...chain(notify), trigger: part }, card: "trigger" };
+/** Steps and starts with every setting a bot can write, and how each of them reads. */
+const written: ReadonlyArray<{
+  readonly part: AutomationStep | AutomationTrigger;
+  readonly reads: { readonly [setting: string]: RegExp };
+}> = [
+  { part: { type: "manual" }, reads: {} },
+  { part: { type: "interval", everyMinutes: 47 }, reads: { everyMinutes: /47/ } },
+  {
+    part: {
+      type: "time",
+      time: "07:41",
+      weekdays: [2],
+      timeZone: "Asia/Tokyo",
+      ifMissed: "skip",
+    },
+    reads: {
+      time: /07:41/,
+      weekdays: /pressed Tue/,
+      timeZone: /Tokyo/,
+      ifMissed: /missed while this computer was off: it does not start/,
+    },
+  },
+  {
+    part: {
+      type: "issueOpened",
+      project: "p",
+      team: "VEL",
+      state: "Triage",
+      labels: ["urgent"],
+      author: "dana",
+    },
+    reads: {
+      project: /Atelier/,
+      team: /Only in the team: VEL/,
+      state: /The state: Triage/,
+      labels: /urgent/,
+      author: /Only when opened by: dana/,
+    },
+  },
+  {
+    part: { type: "issueChanged", project: "p", change: "label", to: "regression", team: "VEL" },
+    reads: {
+      project: /Atelier/,
+      change: /A label added/,
+      to: /regression/,
+      team: /Only in the team: VEL/,
+    },
+  },
+  {
+    part: { type: "pullRequestOpened", project: "p", labels: ["urgent"], author: "dana" },
+    reads: { project: /Atelier/, labels: /urgent/, author: /Only when opened by: dana/ },
+  },
+  {
+    part: {
+      type: "webhook",
+      verifySignature: false,
+      signature: { header: "x-signed", encoding: "hex" },
+      ignoreDuplicates: false,
+    },
+    reads: {
+      verifySignature: /It checks the signature of calls: No/,
+      signature: /x-signed/,
+      ignoreDuplicates: /It ignores a call that came already: No/,
+    },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "condition",
+      match: "any",
+      rules: [
+        { left: says("zebra"), operator: "equals", right: says("giraffe") },
+        { left: says("okapi"), operator: "equals", right: says("gnu") },
+      ],
+    },
+    reads: { match: /At least one holds/, rules: /giraffe[^]*gnu/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "wait", duration: { amount: 43, unit: "days" } },
+    reads: { duration: /43/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "notify", message: says("zebra") },
+    reads: { message: /zebra/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "approval",
+      question: says("zebra"),
+      approveLabel: "Send them",
+      refuseLabel: "Leave them",
+      timeout: { amount: 29, unit: "days" },
+      onTimeout: "approve",
+    },
+    reads: {
+      question: /zebra/,
+      approveLabel: /Send them/,
+      refuseLabel: /Leave them/,
+      timeout: /How long it waits for your answer: 29 days/,
+      onTimeout: /it goes on as if you had approved/,
+    },
+  },
+  {
+    part: { id: "it", title: "It", type: "workflow", workflow: "nightly", payload: says("zebra") },
+    reads: { workflow: /nightly/, payload: /What it gives the workflow: zebra/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "issue",
+      action: "comment",
+      project: "p",
+      issue: says("VEL-9"),
+      body: says("zebra"),
+    },
+    reads: { action: /Comment on the issue/, project: /Atelier/, issue: /VEL-9/, body: /zebra/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "issue", action: "create", issueTitle: says("okapi") },
+    reads: { issueTitle: /okapi/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "issue", action: "setState", state: "Todo" },
+    reads: { state: /Todo/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "issue", action: "setPriority", priority: "urgent" },
+    reads: { priority: /Urgent/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "issue", action: "replaceLabels", labels: ["regression"] },
+    reads: { labels: /regression/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "issue",
+      action: "replaceAssignees",
+      assignee: says("dana"),
+    },
+    reads: { assignee: /dana/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "bot",
+      bot: hugo.id,
+      brief: says("zebra"),
+      answers: [{ key: "double", label: "Is it a double" }],
+      project: "q",
+      runtimeMode: "full-access",
+      timeout: { amount: 29, unit: "days" },
+    },
+    reads: {
+      bot: /Hugo/,
+      brief: /zebra/,
+      answers: /Is it a double/,
+      project: /Its project: Boutique/,
+      runtimeMode: /Its permissions: it does everything without asking you first/,
+      timeout: /The time it has: 29 days/,
+    },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "bot",
+      bot: "lea",
+      environment: "vps",
+      project: "far-away",
+      runtimeMode: "auto",
+      timeout: { amount: 29, unit: "days" },
+    },
+    reads: {
+      bot: /Its bot: lea/,
+      environment: /Its machine: vps/,
+      project: /Its project: .+/,
+      runtimeMode: /Its permissions: it does routine things without asking you/,
+      timeout: /The time it has: 29 days/,
+    },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "pullRequest",
+      action: "comment",
+      project: "p",
+      pullRequest: says("pull/9"),
+      body: says("zebra"),
+    },
+    reads: {
+      action: /Comment on the pull request/,
+      project: /Atelier/,
+      pullRequest: /pull\/9/,
+      body: /zebra/,
+    },
+  },
+  {
+    part: { id: "it", title: "It", type: "pullRequest", action: "label", labels: ["regression"] },
+    reads: { labels: /regression/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "pullRequest", action: "merge", mergeMethod: "squash" },
+    reads: { mergeMethod: /How it merges: squash/ },
+  },
+];
+
+// The formats a bot is given hold these same settings: `automationFormats.test.ts` checks it.
+it("a setting added to a step or a start has to be shown or said to the owner", () => {
+  const settingsOf = (union: typeof AutomationStep | typeof AutomationTrigger) =>
+    union.members.flatMap((member) =>
+      "schema" in member && "type" in member.schema.fields
+        ? [
+            [
+              String(member.schema.fields.type.ast.literal),
+              Object.keys(member.schema.fields)
+                .filter((name) => !["id", "title", "type"].includes(name))
+                .toSorted(),
+            ] as const,
+          ]
+        : [],
+    );
+  const read = new Map<string, Set<string>>();
+  for (const { part, reads } of written) {
+    read.set(part.type, new Set([...(read.get(part.type) ?? []), ...Object.keys(reads)]));
+  }
+  expect(
+    Object.fromEntries([...read].map(([type, names]) => [type, [...names].toSorted()])),
+  ).toEqual(Object.fromEntries([...settingsOf(AutomationTrigger), ...settingsOf(AutomationStep)]));
+});
+
+it.each(written.map((each) => [each.part.type, Object.keys(each.reads).join(", "), each] as const))(
+  "each setting of a new %s is in plain sight or said: %s",
+  async (_type, _settings, { part, reads }) => {
+    await using _start = await freshStart();
+    const { graph, card } = graphWith(part);
+    await using screen = await open(proposed({ graph }));
+    await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+    const said = seenIn(
+      document.querySelector('section[aria-label="What the canvas does not show"]'),
+    );
+    await openCard(card);
+    const panel = seenIn(await openedPanel());
+    for (const [setting, looks] of Object.entries(reads)) {
+      expect(`${said}\n${panel}`, setting).toMatch(looks);
+    }
+  },
+);
+
+it.each(
+  written
+    .filter(({ part }) => part.type !== "manual")
+    .map((each) => [each.part.type, Object.keys(each.reads).join(", "), each] as const),
+)(
+  "typing in a proposed %s changes nothing of what it shows: %s",
+  async (_type, _names, { part }) => {
+    await using _start = await freshStart();
+    const { graph, card } = graphWith(part);
+    await using screen = await open(change({ graph }));
+    await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+    await openCard(card);
+    await typesNothing(await openedPanel());
+    expect(asked()).toEqual([]);
+  },
+);
+
+it("opens a change with every step in sight, in a window too small for them", async () => {
+  await using _start = await freshStart();
+  await page.viewport(1100, 640);
+  const tell = (name: string): AutomationStep => ({ ...notify, id: name, title: name });
+  const names = ["one", "two", "three", "four"];
+  const graph: AutomationGraph = {
+    trigger: { type: "issueOpened", project: "p" },
+    steps: [
+      { ...study, id: "first" },
+      { id: "ask", title: "Ask", type: "approval", question: says("Send them?") },
+      ...names.map(tell),
+    ],
+    links: [
+      { from: "trigger", to: "first" },
+      { from: "first", to: "ask" },
+      { from: "ask", branch: "yes", to: "one" },
+      { from: "ask", branch: "no", to: "two" },
+      { from: "one", to: "three" },
+      { from: "two", to: "four" },
+    ],
+  };
+  await using screen = await open(change({ graph }));
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  const box = screen
+    .getByRole("region", { name: "The automation's steps" })
+    .element()
+    .getBoundingClientRect();
+  const cards = [...document.querySelectorAll("[data-step]")].map((card) =>
+    card.getBoundingClientRect(),
+  );
+  expect(cards).toHaveLength(7);
+  for (const card of cards) {
+    expect(card.top).toBeGreaterThanOrEqual(box.top);
+    expect(card.left).toBeGreaterThanOrEqual(box.left);
+    expect(card.right).toBeLessThanOrEqual(box.right);
+    expect(card.bottom).toBeLessThanOrEqual(box.bottom);
+  }
+});
+
+it("never opens a long change smaller than what can be read", async () => {
+  await using _start = await freshStart();
+  const steps = Array.from({ length: 14 }, (_, index): AutomationStep => ({
+    ...notify,
+    id: `tell${index}`,
+  }));
+  await using screen = await open(change({ graph: chain(...steps) }));
+  await expect.element(screen.getByText(/^75.%$/)).toBeVisible();
+});
+
+/** The lines of what a proposal changes, once they show. */
+const changesSaid = async (screen: Screen) => {
+  await expect.element(screen.getByRole("region", { name: "What changes" })).toBeVisible();
+  return [...document.querySelectorAll('section[aria-label="What changes"] li span.block')]
+    .map((line) => (line.textContent ?? "").replace(/\s+/g, " "))
+    .filter((line) => line.startsWith("Its permissions"));
+};
+
+it("says how freely a step lets its bot act, never more than the bot itself may", async () => {
+  await using _start = await freshStart();
+  const freely: AutomationStep = { ...study, runtimeMode: "full-access" };
+  const proposal = change({
+    automation: owned(chain({ ...study, runtimeMode: "auto" })),
+    graph: chain(freely, { ...freely, id: "more", title: "More" }),
+  });
+  {
+    await using screen = await open(proposal);
+    expect(await changesSaid(screen)).toEqual([
+      expect.stringMatching(/routine things without asking you → .*everything without asking you/),
+      "Its permissions: it does everything without asking you first",
+    ]);
+  }
+  server.isSupervised = true;
+  await using screen = await open(proposal);
+  expect(await changesSaid(screen)).toEqual([
+    expect.stringMatching(/→ .*it asks you before it acts$/),
+    "Its permissions: it asks you before it acts",
+  ]);
+});
+
+it("says what a step's bot may do once its own setting is taken away", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(
+    change({ automation: owned(chain({ ...study, runtimeMode: "auto" })), graph: chain(study) }),
+  );
+  // Anyone may open the issue that starts it: its bot asks first.
+  expect(await changesSaid(screen)).toEqual([
+    expect.stringMatching(/routine things without asking you → .*it asks you before it acts$/),
+  ]);
 });

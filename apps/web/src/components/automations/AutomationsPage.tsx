@@ -180,24 +180,23 @@ function ProposalRow(props: {
       }
       name={proposal.name}
       note={props.machine}
+      wraps
       description={
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span aria-hidden className="flex shrink-0">
+        <>
+          <span aria-hidden className="me-1.5 inline-flex align-text-bottom">
             <ProposalBot bots={bots} botId={proposal.botId} size={16} />
           </span>
-          <span className="truncate">
-            {proposal.isStale
-              ? gt`${{ name: bot }} has to make this change again: you changed the automation since`
-              : proposal.isNew
-                ? gt`New, prepared by ${{ name: bot }} ${{ when: at }}`
-                : gt`A change proposed by ${{ name: bot }} ${{ when: at }}`}
-          </span>
-        </span>
+          {proposal.isStale
+            ? gt`${{ name: bot }} has to make this change again: you changed the automation since`
+            : proposal.isNew
+              ? gt`New, prepared by ${{ name: bot }} ${{ when: at }}`
+              : gt`A change proposed by ${{ name: bot }} ${{ when: at }}`}
+        </>
       }
       trailing={
         <span className="flex items-center gap-8">
           <StepApps steps={proposal.steps} services={[]} />
-          <span className="flex min-w-24 shrink-0 justify-end">
+          <span className="flex shrink-0 sm:min-w-24 justify-end">
             <Button variant="outline" size="sm" onClick={open}>
               {gt({ context: "verb, reads what a bot proposes" })`Review`}
             </Button>

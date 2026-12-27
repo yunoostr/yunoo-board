@@ -58,6 +58,7 @@ import {
   Field,
   InfoGroups,
   Missing,
+  ReadOnly,
   NumberField,
   StillToFill,
   ValueField,
@@ -1319,61 +1320,63 @@ export function AutomationStepPanel(props: {
                 ) : null}
                 <Missing value={missing}>
                   {/* Read only, every setting is shown and none takes a change. */}
-                  <fieldset
-                    disabled={props.readOnly}
-                    className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
-                  >
-                    {step === null ? (
-                      <TriggerFields
-                        called={props.called}
-                        onMakeMine={props.onMakeMine ?? null}
-                        environmentId={props.environmentId}
-                        services={props.services}
-                        trigger={props.graph.trigger}
-                        onChange={props.onChangeTrigger}
-                      />
-                    ) : (
-                      <>
-                        <Field label={gt`Name of the step`}>
-                          <Input
-                            value={step.title}
-                            placeholder={props.title}
-                            onChange={(event) =>
-                              props.onChangeStep({ ...step, title: event.target.value })
-                            }
-                          />
-                        </Field>
-                        <StepFields
+                  <ReadOnly value={props.readOnly === true}>
+                    <fieldset
+                      disabled={props.readOnly}
+                      className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+                    >
+                      {step === null ? (
+                        <TriggerFields
+                          called={props.called}
+                          onMakeMine={props.onMakeMine ?? null}
                           environmentId={props.environmentId}
-                          bots={props.bots}
                           services={props.services}
-                          brings={
-                            props.graph.trigger?.type === "pullRequestOpened"
-                              ? "pullRequest"
-                              : props.graph.trigger?.type === "issueOpened" ||
-                                  props.graph.trigger?.type === "issueChanged"
-                                ? "issue"
-                                : null
-                          }
-                          graph={graph}
-                          nameOf={(each) => text.step(each).name}
-                          step={step}
-                          onChange={props.onChangeStep}
+                          trigger={props.graph.trigger}
+                          onChange={props.onChangeTrigger}
                         />
-                        {props.readOnly ? null : (
-                          <Button
-                            variant="ghost-destructive"
-                            size="sm"
-                            className="mt-2 self-start"
-                            onClick={() => props.onRemove(step.id)}
-                          >
-                            <Trash2Icon />
-                            {gt`Take this step out`}
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </fieldset>
+                      ) : (
+                        <>
+                          <Field label={gt`Name of the step`}>
+                            <Input
+                              value={step.title}
+                              placeholder={props.title}
+                              onChange={(event) =>
+                                props.onChangeStep({ ...step, title: event.target.value })
+                              }
+                            />
+                          </Field>
+                          <StepFields
+                            environmentId={props.environmentId}
+                            bots={props.bots}
+                            services={props.services}
+                            brings={
+                              props.graph.trigger?.type === "pullRequestOpened"
+                                ? "pullRequest"
+                                : props.graph.trigger?.type === "issueOpened" ||
+                                    props.graph.trigger?.type === "issueChanged"
+                                  ? "issue"
+                                  : null
+                            }
+                            graph={graph}
+                            nameOf={(each) => text.step(each).name}
+                            step={step}
+                            onChange={props.onChangeStep}
+                          />
+                          {props.readOnly ? null : (
+                            <Button
+                              variant="ghost-destructive"
+                              size="sm"
+                              className="mt-2 self-start"
+                              onClick={() => props.onRemove(step.id)}
+                            >
+                              <Trash2Icon />
+                              {gt`Take this step out`}
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </fieldset>
+                  </ReadOnly>
                 </Missing>
               </>
             )}

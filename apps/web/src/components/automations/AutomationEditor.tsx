@@ -327,6 +327,7 @@ export function Editor(props: {
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
+  const readProposal = useAtomCommand(automationEnvironment.readProposal, { reportFailure: false });
   const keepProposal = useAtomCommand(automationEnvironment.keepProposal, { reportFailure: false });
   const applyProposal = useAtomCommand(automationEnvironment.applyProposal, {
     reportFailure: false,
@@ -450,10 +451,10 @@ export function Editor(props: {
   /** Makes a bot's draft the owner's own, before their first change is saved. */
   const [keeper] = useState(() =>
     draftKeeper(
-      async () => {
+      async (over) => {
         if (proposed === undefined) return "kept";
         proposed.onDeciding(true);
-        const { stamp } = proposed.proposal;
+        const stamp = over ?? proposed.proposal.stamp;
         const result = await keepProposal({ environmentId, input: { id, stamp } });
         if (result._tag === "Success") {
           setTheirs(false);
@@ -510,6 +511,8 @@ export function Editor(props: {
     graph.trigger?.type === "unsupported" ||
     graph.steps.some((step) => step.type === "unsupported");
   const moved = theirs && proposed?.moved === true;
+  /** Something was changed here that the server does not have. */
+  const isTyped = !sameGraph(graph, saved);
   const readOnly = newer || !mayWrite || moved;
 
   /** What a try showed, or is about to show, is of the canvas as it was. */
@@ -955,6 +958,36 @@ export function Editor(props: {
     setPublished(fresh.value);
     setConflict(false);
     void saver.save(graph);
+  };
+
+  /** Makes the bot's draft the owner's with what they typed, in place of what the bot has now. */
+  const keepMineOverTheirs = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const now = await readProposal({ environmentId, input: { id } });
+    if (now._tag === "Success") {
+      keeper.over(now.value.stamp);
+      saver.keepMine(automation.draft.revision);
+      setConflict(false);
+      // Changed once more meanwhile, or not reached: what was typed stays, to be tried again.
+      await saver.save(graph);
+    } else setError(gt`The change was not saved.`);
+    setBusy(false);
+  };
+  /** Another version takes the place of this one: what was typed and never saved goes with it. */
+  const seeTheNewOne = async () => {
+    if (isTyped) {
+      const goes = await (requestConfirmDialog(
+        gt`See the new one? What you changed here is not saved, and will be lost.`,
+        { variant: "destructive", confirmLabel: gt`See the new one` },
+      ) ?? Promise.resolve(false));
+      if (!goes) return;
+      // Given up: closing this one must not send it.
+      saver.block();
+      setConflict(true);
+    }
+    props.onReload();
   };
 
   const add = (place: Place, choice: StepChoice) => {
@@ -1469,8 +1502,21 @@ export function Editor(props: {
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
             {gt`${{ name: botName }} changed this draft since you opened it.`}
+            {error === null ? null : (
+              <span className="block text-destructive-foreground">{error}</span>
+            )}
           </span>
-          <Button size="xs" variant="outline" onClick={props.onReload}>
+          {isTyped && mayWrite ? (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void keepMineOverTheirs()}
+            >
+              <T>Keep my version</T>
+            </Button>
+          ) : null}
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => void seeTheNewOne()}>
             <T>See the new one</T>
           </Button>
         </div>
@@ -1764,7 +1810,7 @@ export function Editor(props: {
           detail={newestRun}
         />
       )}
-      {readOnly ? (
+      {newer || !mayWrite ? (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
           {newer
             ? gt`A step of this automation comes from a newer version of Yunoo. Update Yunoo to change it.`

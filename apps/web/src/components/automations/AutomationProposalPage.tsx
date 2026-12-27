@@ -330,7 +330,7 @@ function ChangeReview(
         </Button>
       </Trail>
       <div className="relative flex min-h-0 flex-1">
-        <CanvasView tools={null}>
+        <CanvasView tools={null} opensWhole>
           <NodeView {...canvasProps} node={root} />
           {loose.length === 0 ? null : (
             <div className="flex flex-col items-center gap-6">

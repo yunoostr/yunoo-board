@@ -104,6 +104,9 @@ export function Choice<V extends string>(props: {
 /** What the steps before the open one give, for its fields to insert. */
 export const InfoGroups = createContext<ReadonlyArray<InfoGroup>>([]);
 
+/** Whether the open step is only shown, by a device that may not change it or in a proposal. */
+export const ReadOnly = createContext(false);
+
 /** Text written by hand, with infos of earlier steps put in as chips: nothing to type but text. */
 export function ValueField(props: {
   readonly label: string;
@@ -117,9 +120,12 @@ export function ValueField(props: {
     const infos = group.infos.filter((info) => info.yesNo !== true);
     return infos.length === 0 && group.infos.length > 0 ? [] : [{ ...group, infos }];
   });
+  const readOnly = use(ReadOnly);
   return (
     <div className="flex flex-col gap-1.5">
       <ValueEditor
+        key={readOnly ? "shown" : "typed"}
+        readOnly={readOnly}
         label={props.label}
         value={props.value}
         {...(props.multiline === undefined ? {} : { multiline: props.multiline })}

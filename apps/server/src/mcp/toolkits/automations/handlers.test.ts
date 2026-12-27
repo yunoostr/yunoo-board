@@ -352,7 +352,7 @@ it("is offered to a bot's thread, with the owner's own methods to decide on what
       AutomationsToolkit.tools.yunoo_automations.annotations,
       McpSchema.EnabledWhen,
     ),
-    McpInvocationContext.hiddenUnlessBotThread,
+    McpInvocationContext.hiddenUnlessBotThreadWithAutomations,
   );
   assert.includeMembers(Object.values(WS_METHODS), [
     WS_METHODS.automationsSubscribeProposals,
@@ -363,9 +363,15 @@ it("is offered to a bot's thread, with the owner's own methods to decide on what
 });
 
 it.effect.each([
-  { who: "a bot's thread finds and calls it", isBot: true },
-  { who: "any other thread neither finds nor calls it", isBot: false },
-])("$who, up front or by search", ({ isBot }) =>
+  { who: "a bot's thread finds and calls it", isBot: true, isOn: true, finds: true },
+  { who: "any other thread neither finds nor calls it", isBot: false, isOn: true, finds: false },
+  {
+    who: "with automations off, a bot's thread neither finds nor calls it",
+    isBot: true,
+    isOn: false,
+    finds: false,
+  },
+])("$who, up front or by search", ({ finds, isBot, isOn }) =>
   Effect.gen(function* () {
     const { layer } = yield* server;
     const transport = McpHttpServer.layerMcpTransport(
@@ -375,7 +381,7 @@ it.effect.each([
       ),
     ).pipe(
       Layer.provide(layer),
-      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(ServerSettings.layerTest({ automationsEnabled: isOn })),
       Layer.provide(
         Layer.mock(McpSessionRegistry.McpSessionRegistry)({
           resolve: () =>
@@ -428,11 +434,11 @@ it.effect.each([
       yield* rpc({}, "tools/list", {}),
       yield* rpc(deferred, "tools/call", search),
     ].map((answer) => answer.includes("Prepare the owner's automations"));
-    assert.deepStrictEqual(offered, [isBot, isBot]);
+    assert.deepStrictEqual(offered, [finds, finds]);
     const called = [
       yield* rpc({}, "tools/call", call),
       yield* rpc(deferred, "tools/call", { name: "tool_call", arguments: call }),
     ].map((answer) => !answer.includes("not found"));
-    assert.deepStrictEqual(called, [isBot, isBot]);
+    assert.deepStrictEqual(called, [finds, finds]);
   }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
 );
