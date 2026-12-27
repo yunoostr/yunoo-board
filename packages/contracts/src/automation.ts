@@ -1923,6 +1923,15 @@ export const AutomationPausedWorkflow = Schema.Struct({
   stepTitle: Schema.String,
 });
 
+/** A bot's step of a stopped run, on a linked machine that did not confirm that it stopped. */
+export const AutomationMayStillWork = Schema.Struct({
+  machine: Schema.String,
+  /** Empty for a step without a name of its own. */
+  stepTitle: Schema.String,
+  /** The machine is not asked to stop it: the turn at work there may be someone else's. */
+  notAsked: Schema.optionalKey(Schema.Boolean),
+});
+
 /** A step that tells the owner something. */
 export const AutomationInboxMessage = Schema.Struct({
   ...AutomationInboxBase,
@@ -1933,6 +1942,8 @@ export const AutomationInboxMessage = Schema.Struct({
   waitsFor: Schema.optionalKey(Schema.Struct({ machine: Schema.String })),
   /** The step waits for this workflow, paused until a person resumes it. */
   pausedWorkflow: Schema.optionalKey(AutomationPausedWorkflow),
+  /** Put away by its owner, it says that the bot has stopped. */
+  mayStillWork: Schema.optionalKey(AutomationMayStillWork),
 });
 
 /** A step that waits for the owner's approval. */

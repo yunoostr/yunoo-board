@@ -4777,6 +4777,19 @@
     " a refusé cette étape, et rien n'a été écrit. Reprendre refait la même demande."
   ],
   "fa179709162326ca": [["service"], " répond : « ", ["reason"], " »"],
+  "857948805979d810": "l’autre machine",
+  "5ebad257cb3321f7": ["Cette étape tourne peut-être déjà sur ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Regardez sur ",
+    ["machine"],
+    " avant de reprendre, et arrêtez-y le travail s’il est en cours : reprendre peut le lancer une seconde fois."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " n’a pas confirmé l’arrêt de cette étape : elle y tourne peut-être encore. Yunoo redemande tout seul. Un lien en lecture seule vers ",
+    ["machine"],
+    " ne peut pas l’arrêter : refaites le lien avec plus d’accès, ou arrêtez le travail là-bas."
+  ],
   "911942606f91a955": "le service",
   "c1d271399b06019d": [["service"], " n'a pas dit si cette étape a abouti."],
   "7595b3c16551e06c": [
@@ -10981,6 +10994,8 @@
   "af5d13ca738809c4": [["service"], " a refusé l'étape"],
   "202b350fb6d6f55c": ["à vérifier dans ", ["service"], " avant de reprendre"],
   "7ff6a654dbb50430": "demande une version plus récente de Yunoo",
+  "55fdee55f7d2bcac": ["le bot travaille peut-être déjà sur ", ["machine"]],
+  "87f29839b965cde7": ["le bot travaille peut-être encore sur ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " a refusé l'étape : son compte n'est plus connecté."],
   "089b55530c9397e7": [
     "L'outil dont Yunoo a besoin pour ",
@@ -11010,6 +11025,18 @@
   "c6e6f211b77e274d": "De nouveaux commits sont arrivés après l'accord : rien n'a été fusionné.",
   "917faaa780c0f56d": "L'étape a été retentée, et rien de plus n'a été écrit.",
   "3dec8ff0a7b1181a": "Cette étape vient d'une version plus récente de Yunoo.",
+  "b582aee5e4a31520": [
+    "Le lien vers ",
+    ["machine"],
+    " a été refait avant de savoir si le bot avait démarré, et Yunoo ne peut pas le vérifier : le bot y travaille peut-être déjà."
+  ],
+  "48c10e738b2089e9": [
+    "L’exécution a été arrêtée, mais ",
+    ["machine"],
+    " n’a pas confirmé l’arrêt du bot : il y travaille peut-être encore. Yunoo redemande tout seul. Un lien en lecture seule vers ",
+    ["machine"],
+    " ne peut pas l’arrêter : refaites le lien avec plus d’accès, ou arrêtez le bot là-bas."
+  ],
   "b162f6aadb93cc58": "une étape n'a pas pu finir",
   "209a7a145ff494ea": "sa description n'a pas pu être lue",
   "c1ca49535570474c": "L'étape n'a pas pu finir.",
@@ -14679,5 +14706,28 @@
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "dfaeab20c8c7069c": "Le bot s’est arrêté, ou vous avez dit qu’il l’était.",
+  "a0860bb5ceacad51": ["Un bot travaille peut-être encore sur ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Le bot de l’étape « ",
+    ["step"],
+    " » travaille peut-être encore sur ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "Le bot s’est arrêté",
+  "a172cee35d9c69a7": [
+    "Cette étape tourne peut-être encore sur ",
+    ["machine"],
+    ", qui n’a jamais dit si le dernier message de l’étape était arrivé. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ["machine"],
+    ", et arrêtez-y le travail si besoin."
+  ],
+  "22bcc71c34dd3ae7": [
+    "L’exécution a été arrêtée, mais ",
+    ["machine"],
+    " n’a jamais dit si le bot avait reçu son dernier message : il y travaille peut-être encore. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ["machine"],
+    ", et arrêtez-y le bot si besoin."
+  ]
 }

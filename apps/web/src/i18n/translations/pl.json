@@ -501,6 +501,19 @@
     " nie przyjął tego kroku i nic nie zostało zapisane. Wznowienie ponowi tę samą prośbę."
   ],
   "fa179709162326ca": [["service"], " odpowiada: „", ["reason"], "”"],
+  "857948805979d810": "druga maszyna",
+  "5ebad257cb3321f7": ["Ten krok może już działać na ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Zanim wznowisz, sprawdź na ",
+    ["machine"],
+    " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " nie potwierdza zatrzymania tego kroku, więc może on tam nadal działać. Yunoo samo ponawia prośbę. Połączenie tylko do odczytu z ",
+    ["machine"],
+    " nie może go zatrzymać: połącz ponownie z większym dostępem albo zatrzymaj pracę tam."
+  ],
   "911942606f91a955": "usługa",
   "c1d271399b06019d": [["service"], " nie podaje, czy ten krok się powiódł."],
   "7595b3c16551e06c": [
@@ -11620,6 +11633,8 @@
   "af5d13ca738809c4": [["service"], " nie przyjął kroku"],
   "202b350fb6d6f55c": ["do sprawdzenia w ", ["service"], " przed wznowieniem"],
   "7ff6a654dbb50430": "wymaga nowszej wersji Yunoo",
+  "55fdee55f7d2bcac": ["bot może już pracować na ", ["machine"]],
+  "87f29839b965cde7": ["bot może nadal pracować na ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " odrzucił krok: konto nie jest już połączone."],
   "089b55530c9397e7": [
     "Narzędzie, którego Yunoo potrzebuje dla ",
@@ -11649,6 +11664,18 @@
   "c6e6f211b77e274d": "Po zatwierdzeniu pojawiły się nowe commity: niczego nie scalono.",
   "917faaa780c0f56d": "Krok został ponowiony i nic więcej nie zapisano.",
   "3dec8ff0a7b1181a": "Ten krok pochodzi z nowszej wersji Yunoo.",
+  "b582aee5e4a31520": [
+    "Połączenie z ",
+    ["machine"],
+    " utworzono ponownie, zanim było wiadomo, czy bot wystartował, a Yunoo nie może tego sprawdzić: bot może już tam pracować."
+  ],
+  "48c10e738b2089e9": [
+    "Przebieg zatrzymano, ale ",
+    ["machine"],
+    " nie potwierdza zatrzymania bota, więc może on nadal tam pracować. Yunoo samo zapyta ponownie. Połączenie tylko do odczytu z ",
+    ["machine"],
+    " nie może go zatrzymać: utwórz połączenie ponownie z większym dostępem albo zatrzymaj bota tam."
+  ],
   "b162f6aadb93cc58": "krok nie mógł się zakończyć",
   "209a7a145ff494ea": "nie udało się odczytać opisu",
   "c1ca49535570474c": "Krok nie mógł się zakończyć.",
@@ -15713,6 +15740,7 @@
   "72ebe8d19a29eb03": "W obecnym stanie automatyzacja zatrzyma się w tym miejscu: jednego kroku nie da się wykonać.",
   "b49fd118a0456f5d": "Zobacz uruchomienie",
   "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
+  "dfaeab20c8c7069c": "Bot się zatrzymał lub tak zaznaczono.",
   "5a82e9a79fe278f7": "Ta wiadomość jest odłożona.",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
@@ -15726,6 +15754,8 @@
     "”."
   ],
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "a0860bb5ceacad51": ["Bot może nadal pracować na ", ["machine"]],
+  "07f42b7869e3f59d": ["Bot z kroku „", ["step"], "” może nadal pracować na ", ["machine"]],
   "5590d52563aeea73": [
     "Workflow „",
     ["workflow"],
@@ -15786,6 +15816,7 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "72e7c6715f434c10": "Zobacz automatyzację",
   "7265cc88f80607f7": "Edytuj automatyzację",
+  "a45ce028110cf674": "Bot się zatrzymał",
   "d27377e3d05dde53": "Odłóż",
   "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
   "f7673f0a0b3c0848": [
@@ -26604,5 +26635,19 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "a172cee35d9c69a7": [
+    "Ten krok może nadal działać na ",
+    ["machine"],
+    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam pracę."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Przebieg zatrzymano, ale ",
+    ["machine"],
+    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam bota."
+  ]
 }

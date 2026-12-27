@@ -8,6 +8,8 @@ import {
   type ServerLifecycleWelcomePayload,
   type UsageSummary,
   type UsageSummaryInput,
+  type WorkflowRunDetail,
+  type WorkflowRunsUpdate,
   WS_METHODS,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -1644,3 +1646,120 @@ describe("derived server query triggers", () => {
     ),
   );
 });
+
+it.effect("reads an ended run again when one of its steps changes after the end", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const at = (minute: number) => `2026-12-27T08:0${minute}:00.000Z`;
+      /** The run as its server has it: its steps can change once it has ended, which moves it. */
+      const ran = (minute: number, endedAt: string | null, step: object) =>
+        ({
+          run: { runId: "run-1", workflow: "w", status: "x", updatedAt: at(minute), endedAt },
+          steps: [{ name: "study", kind: "agent", ...step }],
+        }) as unknown as WorkflowRunDetail;
+      const doubt = { code: "mayStillWork", name: "Mac", unsure: true };
+      let detail = ran(1, null, { status: "running" });
+      let reads = 0;
+      const lists = yield* Queue.unbounded<WorkflowRunsUpdate>();
+      const list = (...others: ReadonlyArray<object>) =>
+        Queue.offer(lists, {
+          workflows: [],
+          runs: [detail.run, ...others],
+          questions: [],
+        } as unknown as WorkflowRunsUpdate);
+      const client = {
+        [WS_METHODS.workflowsSubscribe]: () => Stream.fromQueue(lists),
+        [WS_METHODS.workflowsGet]: () =>
+          Effect.sync(() => {
+            reads += 1;
+            return detail;
+          }),
+      } as unknown as WsRpcProtocolClient;
+      const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
+        target: TARGET,
+        state: yield* SubscriptionRef.make<SupervisorConnectionState>({
+          ...AVAILABLE_CONNECTION_STATE,
+          desired: true,
+          network: "online",
+          phase: "connected",
+          attempt: 1,
+          generation: 1,
+        }),
+        session: yield* SubscriptionRef.make(Option.some(session(client))),
+        prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
+        connect: Effect.void,
+        disconnect: Effect.void,
+        retryNow: Effect.void,
+      } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
+      type Environments = EnvironmentRegistry.EnvironmentRegistry["Service"];
+      const run: Environments["run"] = (_environmentId, effect) =>
+        Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
+      const runStream: Environments["runStream"] = (_environmentId, stream) =>
+        Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
+      const environments = EnvironmentRegistry.EnvironmentRegistry.of({
+        run,
+        runStream,
+        followStream: runStream,
+        stateChanges: () => Stream.never,
+        retryNow: () => Effect.void,
+      } as unknown as Environments);
+      const atoms = createServerEnvironmentAtoms(
+        Atom.runtime(
+          Layer.mergeAll(
+            Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
+            Layer.succeed(Persistence.EnvironmentCacheStore, {
+              loadServerConfig: () => Effect.succeedNone,
+            } as unknown as Persistence.EnvironmentCacheStore["Service"]),
+          ),
+        ),
+        { initialConfigValueAtom: () => Atom.make<ServerConfig | null>(CONFIG) },
+      );
+      const registry = yield* Effect.acquireRelease(
+        Effect.sync(() => AtomRegistry.make()),
+        (value) => Effect.sync(() => value.dispose()),
+      );
+      // The screen opens the run once, and is left there.
+      const query = atoms.workflowRun({
+        environmentId: TARGET.environmentId,
+        input: { runId: "run-1" },
+      });
+      yield* list();
+      const unmount = registry.mount(query);
+      yield* Effect.addFinalizer(() => Effect.sync(unmount));
+      const live = atoms.workflowsLive({ environmentId: TARGET.environmentId, input: {} });
+      /** Waits for the screen to show the run's step so, without opening it again. */
+      const shows = (status: string, code?: string) =>
+        AtomRegistry.toStream(registry, query).pipe(
+          Stream.filter((result) => {
+            const [step] = Option.getOrUndefined(AsyncResult.value(result))?.steps ?? [];
+            return !result.waiting && step?.status === status && step.failure?.code === code;
+          }),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+      yield* shows("running");
+
+      // Stopped: it ends first, and its machine confirms nothing yet, then does.
+      detail = ran(2, at(2), { status: "failed" });
+      yield* list();
+      yield* shows("failed");
+      detail = ran(3, at(2), { status: "failed", failure: doubt });
+      yield* list();
+      yield* shows("failed", "mayStillWork");
+      detail = ran(4, at(2), { status: "failed", detail: "cancelled" });
+      yield* list();
+      yield* shows("failed");
+      const settled = reads;
+      yield* list({ runId: "run-2", updatedAt: at(5), endedAt: null });
+      yield* AtomRegistry.toStream(registry, live).pipe(
+        Stream.filter(
+          (result) => Option.getOrUndefined(AsyncResult.value(result))?.runs.length === 2,
+        ),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      yield* shows("failed");
+      expect(reads).toBe(settled);
+    }),
+  ),
+);

@@ -364,6 +364,20 @@ describe("a step the service may have done already", () => {
     expect(server.sent).toEqual([{ what: "stop", input: { runId: "run-1", pausedAt: PAUSED_AT } }]);
   });
 
+  it("names the machine where a bot may already be at work, also before the run is stopped", async () => {
+    const failure = { code: "maybeStarted", name: "Mac", unsure: true };
+    server.detail = {
+      ...unsure,
+      steps: [step("say", { status: "failed", detail: "Made up detail", failure })],
+    };
+    using screen = mount();
+    expect(screen.page.textContent).toContain("the bot may already be at work there.");
+    expect(screen.page.textContent).toContain("Look on Mac before you resume");
+    expect(screen.page.textContent).not.toContain("Technical details");
+    await screen.tap("Stop here");
+    expect(server.alert.mock.calls[0]?.[1]).toContain("This step may already be running on Mac.");
+  });
+
   it("sends nothing to a machine that is away", () => {
     server.machine = { ...server.machine!, isAway: true } as EnvironmentAutomations;
     using screen = mount();

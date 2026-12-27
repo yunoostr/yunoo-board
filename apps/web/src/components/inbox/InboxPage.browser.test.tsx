@@ -550,6 +550,12 @@ describe("an automation's request", () => {
       title: /The workflow “build”, started by the step “Ship”, is paused/,
     },
     { what: "a machine that is off", waits: { waitsFor: { machine: "Mac" } }, title: "Message w1" },
+    {
+      what: "a bot that may still be at work",
+      waits: { mayStillWork: { machine: "Mac", stepTitle: "Ship" } },
+      title: "The bot of the step “Ship” may still be at work on Mac",
+      button: "The bot has stopped",
+    },
   ])("keeps the message on $what once it is left, until it is put away", async (told) => {
     seed();
     store.connected = true;
@@ -567,7 +573,7 @@ describe("an automation's request", () => {
     await userEvent.keyboard("k");
     await expect.element(heading).toBeVisible();
     await expect.poll(() => store.putAway).toEqual(["m1"]);
-    await userEvent.click(screen.getByRole("button", { name: "Put away" }));
+    await userEvent.click(screen.getByRole("button", { name: told.button ?? "Put away" }));
     await expect.poll(() => store.putAway).toEqual(["m1", "w1"]);
   });
 

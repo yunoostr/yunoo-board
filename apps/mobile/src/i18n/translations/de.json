@@ -4739,6 +4739,19 @@
     " hat diesen Schritt abgelehnt, und es wurde nichts geschrieben. Beim Fortsetzen wird dasselbe noch einmal angefragt."
   ],
   "fa179709162326ca": [["service"], " meldet: „", ["reason"], "“"],
+  "857948805979d810": "der andere Rechner",
+  "5ebad257cb3321f7": ["Dieser Schritt läuft vielleicht schon auf ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " hat nicht bestätigt, dass dieser Schritt gestoppt wurde, daher läuft er dort vielleicht noch. Yunoo fragt von selbst erneut. Eine schreibgeschützte Verknüpfung mit ",
+    ["machine"],
+    " kann ihn nicht stoppen: Verknüpfe erneut mit mehr Zugriff oder stoppe die Arbeit dort."
+  ],
   "911942606f91a955": "der Dienst",
   "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
   "7595b3c16551e06c": [
@@ -10968,6 +10981,8 @@
   "af5d13ca738809c4": [["service"], " hat den Schritt abgelehnt"],
   "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
+  "55fdee55f7d2bcac": ["der Bot arbeitet vielleicht schon auf ", ["machine"]],
+  "87f29839b965cde7": ["der Bot arbeitet vielleicht noch auf ", ["machine"]],
   "b3e4e57da36818d9": [
     ["service"],
     " hat den Schritt abgelehnt: Das Konto ist nicht mehr verbunden."
@@ -11000,6 +11015,18 @@
   "c6e6f211b77e274d": "Nach der Genehmigung kamen neue Commits: Es wurde nichts gemergt.",
   "917faaa780c0f56d": "Der Schritt wurde erneut versucht, und es wurde nichts weiter geschrieben.",
   "3dec8ff0a7b1181a": "Dieser Schritt stammt aus einer neueren Version von Yunoo.",
+  "b582aee5e4a31520": [
+    "Die Verknüpfung mit ",
+    ["machine"],
+    " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
+  ],
+  "48c10e738b2089e9": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nicht bestätigt, dass der Bot gestoppt ist. Er arbeitet dort vielleicht noch. Yunoo fragt von selbst erneut nach. Eine schreibgeschützte Verknüpfung mit ",
+    ["machine"],
+    " kann ihn nicht stoppen: Verknüpfe neu mit mehr Zugriff oder stoppe den Bot dort."
+  ],
   "b162f6aadb93cc58": "ein Schritt konnte nicht abgeschlossen werden",
   "209a7a145ff494ea": "die Beschreibung konnte nicht gelesen werden",
   "c1ca49535570474c": "Der Schritt konnte nicht abgeschlossen werden.",
@@ -14699,5 +14726,28 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
+  "a0860bb5ceacad51": ["Ein Bot arbeitet vielleicht noch auf ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Der Bot des Schritts „",
+    ["step"],
+    "“ arbeitet vielleicht noch auf ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "Der Bot ist gestoppt",
+  "a172cee35d9c69a7": [
+    "Dieser Schritt läuft vielleicht noch auf ",
+    ["machine"],
+    ". Von dort kam nie eine Antwort, ob die letzte Nachricht des Schritts angekommen ist. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe die Arbeit dort bei Bedarf."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nie gemeldet, ob der Bot seine letzte Nachricht erhalten hat. Er arbeitet dort vielleicht noch. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe den Bot dort bei Bedarf."
+  ]
 }

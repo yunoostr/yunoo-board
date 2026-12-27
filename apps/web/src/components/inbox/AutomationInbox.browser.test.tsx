@@ -1263,6 +1263,39 @@ it("leads from a paused workflow to its run, even once it is put away", async ()
     .toBeVisible();
 });
 
+it("says where a bot may still be at work, how to stop it, and that a person said it has", async () => {
+  const working = {
+    ...approval(),
+    kind: "message",
+    text: "What the server says in English",
+    mayStillWork: { machine: "Mac", stepTitle: "" },
+  } as AutomationInboxItem;
+  const detail = (item: AutomationInboxItem) => (
+    <AutomationInboxDetail
+      entry={{ environmentId, item }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />
+  );
+  await using screen = await render(detail(working));
+  await expect
+    .element(screen.getByRole("heading", { name: "A bot may still be at work on Mac" }))
+    .toBeVisible();
+  await expect.element(screen.getByText(/A read-only link to Mac cannot stop it/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "See the run" }))
+    .toHaveAttribute("href", "/automations/env/auto-1/runs/run-1");
+  await expect.element(screen.getByRole("button", { name: "The bot has stopped" })).toBeVisible();
+  const toLookAt = { machine: "Mac", stepTitle: "", notAsked: true };
+  await screen.rerender(detail({ ...working, mayStillWork: toLookAt } as AutomationInboxItem));
+  await expect.element(screen.getByText(/Open that thread on Mac/)).toBeVisible();
+  await expect.element(screen.getByText(/asks again by itself/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "The bot has stopped" })).toBeVisible();
+  await screen.rerender(detail({ ...working, doneAt: "2026-12-23T11:00:00.000Z" }));
+  await expect.element(screen.getByText("The bot has stopped, or you said it has.")).toBeVisible();
+});
+
 it("says that the description of what started a run could not be read, and why", async () => {
   const failed = {
     ...approval(),
