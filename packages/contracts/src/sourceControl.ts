@@ -24,6 +24,11 @@ export const ChangeRequest = Schema.Struct({
   number: PositiveInt,
   title: TrimmedNonEmptyString,
   url: Schema.String,
+  /**
+   * Its address by the repository name it was asked with, when the host has renamed that repository
+   * since: a checkout's remote may still carry the old name.
+   */
+  askedUrl: Schema.optional(Schema.String),
   baseRefName: GitRefName,
   headRefName: GitRefName,
   headSha: Schema.optional(TrimmedNonEmptyString),

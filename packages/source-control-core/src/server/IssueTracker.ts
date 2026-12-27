@@ -149,6 +149,14 @@ export interface IssueTrackerApi {
   /** The issue with its first page of conversation, in one read where the tracker allows. */
   readonly getIssue: (input: IssueTarget) => Effect.Effect<TrackerIssueDetail, IssueTrackerError>;
 
+  /**
+   * The scope's name now, for a host that redirects a renamed repository and gives its issues the
+   * new address. Null when it finds none there or will not say.
+   */
+  readonly currentScope?: (
+    input: IssueScopeTarget,
+  ) => Effect.Effect<string | null, IssueTrackerError>;
+
   /** Confirms an issue exists and names it for a thread link. */
   readonly getIssueLink?: (
     input: IssueTarget,

@@ -825,6 +825,14 @@ export const make = Effect.gen(function* () {
         { path: "/auth/principal" },
         Principal,
       ).pipe(Effect.map((principal) => principal.handle)),
+    currentRepository: Effect.fn("GitCafePullRequestProvider.currentRepository")(function* (input) {
+      yield* repositoryPath("currentRepository", input);
+      return yield* GitCafeApi.currentRepository(api, {
+        host: input.host,
+        operation: "currentRepository",
+        repository: input.repository,
+      }).pipe(Effect.mapError(toProviderError("currentRepository")));
+    }),
     listChangeRequests: Effect.fn("GitCafePullRequestProvider.listChangeRequests")(
       function* (input) {
         const base = yield* repositoryPath("listChangeRequests", input);
@@ -879,6 +887,7 @@ export const make = Effect.gen(function* () {
           "gitcafe.list.actor_narrowed": actorId !== undefined,
           "gitcafe.list.author_discovery": unresolvedAuthor !== null,
         });
+        let repository = input.repository;
         const readPage = Effect.fn("readPage")(function (rows: number, after: string | null) {
           const query = new URLSearchParams({ limit: String(rows), sort: "newest" });
           if (input.state !== "all") query.set("state", input.state);
@@ -890,20 +899,29 @@ export const make = Effect.gen(function* () {
               encodeIds([actorId]),
             );
           if (after !== null) query.set("after", after);
-          return read(
-            "listChangeRequests",
-            input,
-            { path: `${base}/pulls?${query}` },
-            Json.GitCafePulls,
-          ).pipe(
-            Effect.tap((page) => Effect.sync(() => learnAuthors(input.host, page.items))),
-            Effect.tap((page) =>
-              Effect.annotateCurrentSpan({
-                "gitcafe.page.rows_requested": rows,
-                "gitcafe.page.rows_returned": page.items.length,
-              }),
-            ),
-          );
+          return api
+            .response({
+              path: `${base}/pulls?${query}`,
+              host: input.host,
+              operation: "listChangeRequests",
+            })
+            .pipe(
+              Effect.mapError(toProviderError("listChangeRequests")),
+              Effect.tap(({ url }) =>
+                Effect.sync(() => {
+                  // A renamed repository answers from its new name, as its pull requests do when read.
+                  repository = GitCafeHosts.repositoryAt(url) ?? repository;
+                }),
+              ),
+              Effect.flatMap(({ text }) => decode("listChangeRequests", Json.GitCafePulls)(text)),
+              Effect.tap((page) => Effect.sync(() => learnAuthors(input.host, page.items))),
+              Effect.tap((page) =>
+                Effect.annotateCurrentSpan({
+                  "gitcafe.page.rows_requested": rows,
+                  "gitcafe.page.rows_returned": page.items.length,
+                }),
+              ),
+            );
         });
         if (unresolvedAuthor !== null) {
           // Rows are only ever handed out narrowed by actor, so a continuation always carries on
@@ -956,7 +974,7 @@ export const make = Effect.gen(function* () {
         return {
           ...(last === undefined ? {} : { resumeAfter: `${last.createdAt}~${last.number}` }),
           items: delivered.map((pull) => {
-            const item = Json.toChangeRequest(pull, input);
+            const item = Json.toChangeRequest(pull, { ...input, repository });
             return input.involvement === "reviewing" && actorId !== undefined
               ? {
                   ...item,
@@ -1279,7 +1297,7 @@ export const make = Effect.gen(function* () {
         case "draft":
         case "close":
         case "reopen": {
-          const pull = yield* readPull(input.action, input);
+          const { pull, found } = yield* readFoundPull(input.action, input);
           const path = yield* pullPath(input.action, input);
           const reply = yield* send(input.action, input, {
             method: "POST",
@@ -1294,7 +1312,7 @@ export const make = Effect.gen(function* () {
             deletions: _deletions,
             mergeability: _mergeability,
             ...summary
-          } = Json.toChangeRequest(left.value, input);
+          } = Json.toChangeRequest(left.value, found);
           return {
             ...summary,
             ...(left.value.headOid === null ? {} : { headSha: left.value.headOid }),

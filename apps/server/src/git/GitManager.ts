@@ -379,6 +379,7 @@ interface OpenPrInfo {
 }
 
 interface PullRequestInfo extends OpenPrInfo, PullRequestHeadRemoteInfo {
+  askedUrl?: string | undefined;
   state: "open" | "closed" | "merged";
   isDraft?: boolean;
   closedAt?: string | null;
@@ -609,6 +610,7 @@ function toPullRequestInfo(summary: ChangeRequest): PullRequestInfo {
     number: summary.number,
     title: summary.title,
     url: summary.url,
+    ...(summary.askedUrl !== undefined ? { askedUrl: summary.askedUrl } : {}),
     baseRefName: summary.baseRefName,
     headRefName: summary.headRefName,
     ...(summary.headSha !== undefined ? { headSha: summary.headSha } : {}),
@@ -3924,8 +3926,9 @@ export const make = Effect.gen(function* () {
       closedAt: latest.closedAt ?? null,
       mergedAt: latest.mergedAt ?? null,
       headSha: latest.headSha ?? null,
-      // Hosting CLIs may target upstream; the PR URL identifies its actual repository.
-      repositoryKey: pullRequestRepositoryKey(latest.url),
+      // Hosting CLIs may target upstream; the PR URL identifies its actual repository, by the name
+      // the checkout knows it by.
+      repositoryKey: pullRequestRepositoryKey(latest.askedUrl ?? latest.url),
     };
   }, withBranchPullRequestGitReads);
 
@@ -3964,7 +3967,7 @@ export const make = Effect.gen(function* () {
       closedAt: pullRequest.closedAt ?? null,
       mergedAt: pullRequest.mergedAt ?? null,
       headSha: pullRequest.headSha ?? null,
-      repositoryKey: pullRequestRepositoryKey(pullRequest.url),
+      repositoryKey: pullRequestRepositoryKey(pullRequest.askedUrl ?? pullRequest.url),
     };
   });
 

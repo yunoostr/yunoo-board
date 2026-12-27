@@ -239,6 +239,8 @@ interface Target {
   readonly repository: string;
 }
 
+const sameRepository = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+
 const cloneUrls = (target: Target, cloneUrl?: string) => {
   const url = cloneUrl ?? `${Hosts.webRepositoryUrl(target.host, target.repository)}.git`;
   // Source serves git over HTTPS only.
@@ -258,21 +260,34 @@ export const make = Effect.gen(function* () {
       detail,
       ...(cause === undefined ? {} : { cause }),
     });
+  const respond = (
+    operation: string,
+    cwd: string,
+    request: Omit<TanStackSourceApi.TanStackSourceApiRequest, "operation">,
+  ) =>
+    api
+      .response({ ...request, operation })
+      .pipe(Effect.mapError((cause) => error(operation, cwd, cause.detail, cause)));
+  const decode =
+    <S extends Schema.Codec<unknown, unknown, never, never>>(
+      operation: string,
+      cwd: string,
+      schema: S,
+    ) =>
+    (raw: string) =>
+      Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
+        Effect.mapError((cause) =>
+          error(operation, cwd, "TanStack Source returned an unreadable response.", cause),
+        ),
+      );
   const read = <S extends Schema.Codec<unknown, unknown, never, never>>(
     operation: string,
     cwd: string,
     request: Omit<TanStackSourceApi.TanStackSourceApiRequest, "operation">,
     schema: S,
   ) =>
-    api.request({ ...request, operation }).pipe(
-      Effect.mapError((cause) => error(operation, cwd, cause.detail, cause)),
-      Effect.flatMap((raw) =>
-        Schema.decodeEffect(Schema.fromJsonString(schema))(raw).pipe(
-          Effect.mapError((cause) =>
-            error(operation, cwd, "TanStack Source returned an unreadable response.", cause),
-          ),
-        ),
-      ),
+    respond(operation, cwd, request).pipe(
+      Effect.flatMap(({ text }) => decode(operation, cwd, schema)(text)),
     );
 
   const resolveTarget = Effect.fn("TanStackSourceSourceControlProvider.resolveTarget")(function* (
@@ -320,19 +335,32 @@ export const make = Effect.gen(function* () {
       })),
     );
 
-  const toChangeRequest = (target: Target, pull: Json.SourcePullDetail): ChangeRequest => {
-    const headRepository = pull.headRepo ?? target.repository;
+  /**
+   * `repository` is where the pull request was found, another name than `target`'s once renamed. A
+   * head of that repository keeps the name the checkout knows, which its branches are matched by.
+   */
+  const toChangeRequest = (
+    target: Target,
+    repository: string,
+    pull: Json.SourcePullDetail,
+  ): ChangeRequest => {
+    const headRepository =
+      pull.headRepo === null || sameRepository(pull.headRepo, repository)
+        ? target.repository
+        : pull.headRepo;
     const headBranch = Json.headBranchName(pull.head);
     // A pull request synced from a GitHub fork names its head only by its pull ref.
     const crossRepository =
-      headRepository.toLowerCase() !== target.repository.toLowerCase() ||
-      headBranch.startsWith("refs/");
+      !sameRepository(headRepository, target.repository) || headBranch.startsWith("refs/");
     const updatedAt = pull.mergedAt ?? pull.createdAt;
     return {
       provider: TanStackSource.definition.kind,
       number: pull.number,
       title: pull.title,
-      url: Json.pullUrl(target.host, target.repository, pull.number),
+      url: Json.pullUrl(target.host, repository, pull.number),
+      ...(sameRepository(repository, target.repository)
+        ? {}
+        : { askedUrl: Json.pullUrl(target.host, target.repository, pull.number) }),
       baseRefName: pull.base,
       headRefName: headBranch,
       ...(pull.headSha ? { headSha: pull.headSha } : {}),
@@ -346,13 +374,26 @@ export const make = Effect.gen(function* () {
     };
   };
 
-  const readPull = (operation: string, cwd: string, target: Target, number: number) =>
-    read(
-      operation,
-      cwd,
-      { host: target.host, path: `/repos/${target.repository}/pulls/${number}` },
-      Json.SourcePullDetail,
-    ).pipe(Effect.map((pull) => toChangeRequest(target, pull)));
+  const readPull = Effect.fn("TanStackSourceSourceControlProvider.readPull")(function* (
+    operation: string,
+    cwd: string,
+    target: Target,
+    number: number,
+  ) {
+    const { text, url } = yield* respond(operation, cwd, {
+      host: target.host,
+      path: `/repos/${target.repository}/pulls/${number}`,
+    });
+    const repository = Hosts.repositoryAnswering(url, "pulls");
+    if (repository === null)
+      return yield* error(
+        operation,
+        cwd,
+        "TanStack Source did not say where this pull request is now.",
+      );
+    const pull = yield* decode(operation, cwd, Json.SourcePullDetail)(text);
+    return toChangeRequest(target, repository, pull);
+  });
 
   const getPull = Effect.fn("TanStackSourceSourceControlProvider.getPull")(function* (input: {
     readonly cwd: string;
@@ -536,7 +577,11 @@ export const make = Effect.gen(function* () {
         const target = yield* resolveTarget("checkoutChangeRequest", input).pipe(
           Effect.orElseSucceed(() => null),
         );
+        // By the name it was asked with: the checkout's remote and records may predate a rename.
         const pullRepository = Hosts.tanStackSourceRepositoryPath(
+          new URL(pull.askedUrl ?? pull.url).pathname.split("/pull/")[0] ?? "",
+        );
+        const foundRepository = Hosts.tanStackSourceRepositoryPath(
           new URL(pull.url).pathname.split("/pull/")[0] ?? "",
         );
         const git = host.git;
@@ -554,12 +599,12 @@ export const make = Effect.gen(function* () {
                 });
           const operation = "TanStackSourceSourceControlProvider.checkoutChangeRequest";
           const branches = yield* git.listLocalBranchNames(input.cwd);
-          const companion =
-            pullRepository !== null &&
-            pull.headRepositoryNameWithOwner?.toLowerCase() ===
-              `${pullRepository}.private`.toLowerCase()
-              ? pull.headRepositoryNameWithOwner
-              : null;
+          const headRepository = pull.headRepositoryNameWithOwner ?? "";
+          const companion = [pullRepository, foundRepository].some(
+            (name) => name !== null && sameRepository(headRepository, `${name}.private`),
+          )
+            ? headRepository
+            : null;
           if (!pull.isCrossRepository || companion !== null) {
             const localBranch = pull.headRefName;
             const remoteBranch = {

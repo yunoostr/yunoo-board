@@ -36,6 +36,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { makeStorageHealth, StorageHealth, UNSAVED } from "../workflows/storageWait.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
+import { answers, clientOf, hostedForge, HOSTS } from "../workflows/testing/hostedForge.ts";
 import { type Issue, WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import { issueReference, noteReference } from "../workflows/runReferences.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
@@ -399,6 +400,53 @@ it.effect("a service that fails as an issue is chosen is not taken for a missing
     }),
   );
 });
+
+it.effect.each(HOSTS)(
+  "a step takes an issue of its repository, renamed since at its host: $kind",
+  (host) => {
+    const tracker = tracked();
+    tracker.gone.add(issueOf({ key: "1", createdAt: "" }).url);
+    const renamed = answers(host, (below) =>
+      below === "/issues/9" ? "/repos/private/vault/issues/3" : `/repos/me/renamed${below}`,
+    );
+    const addressOf = (key: number) => `https://${host.host}${host.address.issues}${key}`;
+    return Effect.gen(function* () {
+      const { forge } = yield* hostedForge(host, clientOf(renamed));
+      const [listed] = yield* forge.issues.list({ project: "project-1", state: "open" });
+      // Its comment goes to the fake tracker: GitCafe takes none.
+      tracker.issues.push({ ...other("8"), url: listed!.url });
+      const { owns } = forge.issues;
+      const { issues } = tracker.service;
+      const read: typeof issues.read = (address, options) =>
+        "url" in address && address.url.includes(host.host)
+          ? forge.issues.read(address, options)
+          : issues.read(address, options);
+      const service = WorkflowForge.of({ ...tracker.service, issues: { ...issues, owns, read } });
+      yield* automated(
+        graphOf(ask("Une question")),
+        { ...tracker, service },
+        Effect.fnUntraced(function* (id) {
+          const fixes = yield* AutomationFix.AutomationFix;
+          const { opened: _opened, ...pause } = yield* pausedRun(tracker, id);
+          // What the listing shows, and the address from before the rename, are the same issue.
+          for (const url of [listed!.url, addressOf(8)]) {
+            assert.deepInclude((yield* fixes.item({ ...pause, url })).item, { url: listed!.url });
+          }
+          assert.deepStrictEqual(yield* fixes.item({ ...pause, url: addressOf(9) }), {
+            item: null,
+            problem: "otherProject",
+          });
+          const values = { item: listed!.url };
+          assert.deepStrictEqual(yield* fixes.fixStep({ ...pause, step: "ask", values }), {
+            problems: [],
+          });
+          yield* over(pause.runId);
+          assert.deepStrictEqual(tracker.comments(), [{ url: listed!.url, body: "Une question" }]);
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+  },
+);
 
 it.effect.each([
   { gone: "issue", step: ask("Une question"), code: "missingItem" },

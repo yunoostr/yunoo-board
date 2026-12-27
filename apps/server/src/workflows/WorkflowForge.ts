@@ -726,12 +726,15 @@ export const layer = Layer.effect(
       const projectId = yield* projectIdOf(pullRequest.project);
       const parsed = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.link;
       if (parsed === undefined) return { key: undefined, projectId, isOwn: false };
-      const key = normalizeThreadPullRequestKey(parsed);
+      const named = normalizeThreadPullRequestKey(parsed);
       // An address comes from text: the project's credentials act only on its own repositories.
-      const isOwn = yield* pullRequests
-        .ownsRepository(projectId, key.host, key.repository)
+      const own = yield* pullRequests
+        .ownRepository(projectId, named.host, named.repository)
         .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
-      return { key, projectId, isOwn };
+      if (own === null) return { key: named, projectId, isOwn: false };
+      // One renamed since goes by the name the project knows it by.
+      const key = normalizeThreadPullRequestKey({ ...parsed, repository: own });
+      return { key, projectId, isOwn: true };
     });
 
     const pullRequestRef = Effect.fn("WorkflowForge.pullRequestRef")(function* (
