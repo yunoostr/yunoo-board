@@ -92,9 +92,10 @@ export interface ResolvedPeerLink {
   readonly capabilities: ExecutionEnvironmentCapabilities;
   /**
    * Has the peer know this environment by its key, once per link. A workflow's call waits for it:
-   * sent before, it would miss what the run started over an earlier link and start it again.
+   * sent before, it would miss what the run started over an earlier link and start it again. Gives
+   * the name the peer knows it by, or null when it knows no key of it.
    */
-  readonly identified: Effect.Effect<void, PeerLinkError>;
+  readonly identified: Effect.Effect<string | null, PeerLinkError>;
 }
 
 /** What a link's session is called in the peer's Connections, before this environment's label. */
@@ -541,11 +542,12 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
-    if (requesterId === null) return;
+    if (requesterId === null) return null;
     yield* sql`
       UPDATE peer_environment_links SET requester_id = ${requesterId}
       WHERE secret_name = ${secretName}
     `.pipe(Effect.catch(failStorage));
+    return requesterId;
   });
 
   /**
@@ -920,7 +922,7 @@ const make = Effect.gen(function* () {
         identified:
           peer.capabilities.linkRequester === true && row.value.requester_id === null
             ? identify(url, token, row.value.secret_name, environmentId)
-            : Effect.void,
+            : Effect.succeed(row.value.requester_id),
       };
     },
   );

@@ -488,6 +488,19 @@
     " recusou esta etapa, e nada foi gravado. Ao retomar, o mesmo pedido é feito de novo."
   ],
   "fa179709162326ca": [["service"], " responde: “", ["reason"], "”"],
+  "857948805979d810": "a outra máquina",
+  "5ebad257cb3321f7": ["Esta etapa talvez já esteja em execução em ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Verifique em ",
+    ["machine"],
+    " antes de retomar e pare o trabalho lá se ele estiver em andamento: retomar pode iniciá-lo uma segunda vez."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " não confirmou que esta etapa parou, então ela talvez ainda esteja em execução lá. O Yunoo pede de novo sozinho. Um vínculo somente leitura com ",
+    ["machine"],
+    " não pode pará-la: refaça o vínculo com mais acesso ou pare o trabalho lá."
+  ],
   "911942606f91a955": "o serviço",
   "c1d271399b06019d": [["service"], " não informou se esta etapa foi concluída."],
   "7595b3c16551e06c": [
@@ -10672,6 +10685,8 @@
   "af5d13ca738809c4": [["service"], " recusou a etapa"],
   "202b350fb6d6f55c": ["a verificar em ", ["service"], " antes de retomar"],
   "7ff6a654dbb50430": "precisa de uma versão mais nova do Yunoo",
+  "55fdee55f7d2bcac": ["o bot talvez já esteja trabalhando em ", ["machine"]],
+  "87f29839b965cde7": ["o bot talvez ainda esteja trabalhando em ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " recusou a etapa: a conta não está mais conectada."],
   "089b55530c9397e7": [
     "A ferramenta de que o Yunoo precisa para ",
@@ -10701,6 +10716,18 @@
   "c6e6f211b77e274d": "Novos commits chegaram após a aprovação: nada foi mesclado.",
   "917faaa780c0f56d": "A etapa foi tentada de novo, e nada mais foi escrito.",
   "3dec8ff0a7b1181a": "Esta etapa vem de uma versão mais nova do Yunoo.",
+  "b582aee5e4a31520": [
+    "O vínculo com ",
+    ["machine"],
+    " foi refeito antes de se saber se o bot começou, e o Yunoo não consegue descobrir: o bot talvez já esteja trabalhando lá."
+  ],
+  "48c10e738b2089e9": [
+    "A execução foi interrompida, mas ",
+    ["machine"],
+    " não confirmou que o bot parou, então ele talvez ainda esteja trabalhando lá. O Yunoo pergunta de novo sozinho. Um vínculo somente leitura com ",
+    ["machine"],
+    " não pode pará-lo: refaça o vínculo com mais acesso ou pare o bot lá."
+  ],
   "b162f6aadb93cc58": "uma etapa não pôde terminar",
   "209a7a145ff494ea": "não foi possível ler a descrição",
   "c1ca49535570474c": "A etapa não pôde terminar.",
@@ -14557,6 +14584,7 @@
   "72ebe8d19a29eb03": "Como está, a automação para aí: uma etapa não pode ser feita.",
   "b49fd118a0456f5d": "Ver a execução",
   "94fc391493f773bd": "Esta mensagem está arquivada: a execução continuou ou foi parada, ou você a arquivou.",
+  "dfaeab20c8c7069c": "O bot parou, ou você disse que parou.",
   "5a82e9a79fe278f7": "Esta mensagem está arquivada.",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
@@ -14570,6 +14598,13 @@
     "” por conta própria."
   ],
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
+  "a0860bb5ceacad51": ["Um bot talvez ainda esteja trabalhando em ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "O bot da etapa “",
+    ["step"],
+    "” talvez ainda esteja trabalhando em ",
+    ["machine"]
+  ],
   "5590d52563aeea73": [
     "O workflow “",
     ["workflow"],
@@ -14603,6 +14638,7 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "72e7c6715f434c10": "Ver a automação",
   "7265cc88f80607f7": "Editar a automação",
+  "a45ce028110cf674": "O bot parou",
   "d27377e3d05dde53": "Arquivar",
   "2ec581c9a0c56c00": [["service"], " está desconectado"],
   "f7673f0a0b3c0848": [
@@ -24874,5 +24910,19 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "a172cee35d9c69a7": [
+    "Esta etapa talvez ainda esteja em execução em ",
+    ["machine"],
+    ", que nunca informou se a última mensagem da etapa chegou. O Yunoo não a interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ["machine"],
+    " e pare o trabalho lá, se necessário."
+  ],
+  "22bcc71c34dd3ae7": [
+    "A execução foi interrompida, mas ",
+    ["machine"],
+    " nunca informou se o bot recebeu a última mensagem, então ele talvez ainda esteja trabalhando lá. O Yunoo não o interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ["machine"],
+    " e pare o bot lá, se necessário."
+  ]
 }

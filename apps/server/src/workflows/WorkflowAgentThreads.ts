@@ -748,7 +748,13 @@ const make = Effect.gen(function* () {
     interrupt: Effect.fn("WorkflowAgentThreads.interrupt")(function* (target, options) {
       const environment = elsewhere(target.environment);
       if (environment !== undefined)
-        return yield* linked.interrupt(target.threadId, environment, target.turnId, options);
+        return yield* linked.interrupt(
+          target.threadId,
+          environment,
+          target.turnId,
+          options,
+          target.sent,
+        );
       const thread = target.threadId;
       const threadId = ThreadId.make(thread);
       const shell = yield* threads

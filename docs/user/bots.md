@@ -154,7 +154,7 @@ Every task a bot starts is told it can schedule itself, so you can ask in plain 
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `schedule_task`         | Creates an automation from a `prompt` and a `schedule`, or changes one when given its `scheduledTaskId` (`enabled: false` pauses). |
 | `list_scheduled_tasks`  | Lists the bot's own automations, in every project, with their next run and last result.                                            |
-| `delete_scheduled_task` | Deletes one automation by its `scheduledTaskId`. It stops at once.                                                                 |
+| `delete_scheduled_task` | Deletes one automation by its `scheduledTaskId`. It stops at once. Not one you added steps to: only you can delete it.             |
 
 The `schedule` is one of `{ type: "once", runAt }`, `{ type: "fixed_time", timeOfDay, weekdays? }`, `{ type: "interval", everyMs }` or `{ type: "webhook" }`. The prompt is written to the bot's future self, so it has to hold everything the run needs. By default a run comes back to the thread that scheduled it; for routine work the bot sets `bindToCurrentThread: false` and each run is a task of its own. The bot tells you what it scheduled and when it next runs, and it only schedules when your message or its instructions call for it. A webhook automation's URL is in **Settings → Scheduled tasks**; the bot doesn't see it.
 
@@ -169,7 +169,7 @@ A bot only sees and changes its own automations. It can't create one for another
 
 ### Where you see and edit them
 
-The bot's page has an **Automations** tab with all of the bot's automations. From there you can edit, pause, resume, run now (not for webhooks), or delete each one, and **New automation** creates one for this bot, in its first project. An empty tab says the bot has no automations yet and suggests asking it to schedule something. The same automations also show in **Settings → Scheduled tasks**, with the bot's name next to the title ([the **Bot** field](./project-settings.md#scheduled-tasks-and-webhooks) there sets who an automation belongs to).
+The bot's page has an **Automations** tab with all of the bot's automations. From there you can edit, pause, resume, run now (not for webhooks), or delete each one, and **New automation** creates one for this bot, in its first project. An empty tab says the bot has no automations yet and suggests asking it to schedule something. The same automations also show in **Settings → Scheduled tasks**, with the bot's name next to the title ([the **Bot** field](./project-settings.md#scheduled-tasks-and-webhooks) there sets who an automation belongs to). With **Automations** on in **Settings → Labs**, they are in the **Automations** page too, where you can add steps around the prompt, such as a condition or a message to you.
 
 ### How a run goes
 

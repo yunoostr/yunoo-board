@@ -29,6 +29,16 @@ const PROTOCOL_VERSION = "2025-06-18";
 /** A title can be any length; the header carrying it stays well under HTTP header limits. */
 const SENDER_TITLE_MAX_LENGTH = 200;
 
+/** The link a call goes over. */
+export interface UsedLink {
+  /** The linked machine's name. */
+  readonly label: string;
+  /** When it was made, which no other link to that machine shares. */
+  readonly linkedAt: string;
+  /** For the workflow engine: who the machine knows this environment as, by its key. */
+  readonly requesterId: string | null;
+}
+
 /** The limits a call carries to the peer: the calling agent's modes here. */
 export interface PeerCallLimits {
   readonly runtimeMode: RuntimeMode;
@@ -55,6 +65,8 @@ export class PeerMcpClient extends Context.Service<
       readonly senderBotId?: BotId;
       /** The workflow engine makes the call itself, said as `yunoo-workflow-engine`. */
       readonly workflowEngine?: true;
+      /** Hears which link the call is about to go over. A failure keeps it from being sent. */
+      readonly onSending?: (link: UsedLink) => Effect.Effect<void, OrchestratorMcpFailure>;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -101,6 +113,11 @@ export const transportFailure = {
     code: "orchestration_error",
     message: `The linked environment answered a reachability check, then did not start a session. It may be waking up or restarting. ${NOTHING_SENT}`,
   }),
+  /** The peer answered the check, then not whether it knows this environment's key: it is on. */
+  keyNotChecked: new OrchestratorMcpFailure({
+    code: "orchestration_error",
+    message: `The linked environment is on, but it did not finish checking this environment's key. Tailscale may be slow or still starting there. ${NOTHING_SENT}`,
+  }),
   /** The tool request left and no reply came back. */
   replyLost: new OrchestratorMcpFailure({
     code: "orchestration_error",
@@ -119,6 +136,11 @@ class PeerSessionNotStarted extends Schema.TaggedError<PeerSessionNotStarted>()(
   "PeerSessionNotStarted",
   { cause: Schema.Defect() },
 ) {}
+
+/** The peer is there and did not say whether it takes this environment's key. */
+class PeerKeyNotChecked extends Schema.TaggedError<PeerKeyNotChecked>()("PeerKeyNotChecked", {
+  cause: Schema.Defect(),
+}) {}
 
 /** A 5xx from the peer's address, which says nothing lasting about the link. */
 class PeerGatewayError extends Schema.TaggedError<PeerGatewayError>()("PeerGatewayError", {
@@ -256,7 +278,14 @@ const make = Effect.gen(function* () {
   const call: PeerMcpClient["Service"]["call"] = Effect.fn("PeerMcpClient.call")(
     function* (input) {
       const resolved = yield* links.resolve(input.environmentId);
-      if (input.workflowEngine === true) yield* resolved.identified;
+      const requesterId =
+        input.workflowEngine === true
+          ? yield* resolved.identified.pipe(
+              Effect.mapError((error) =>
+                error.reason === "unreachable" ? new PeerKeyNotChecked({ cause: error }) : error,
+              ),
+            )
+          : null;
       const limitHeader = {
         [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
       };
@@ -319,6 +348,13 @@ const make = Effect.gen(function* () {
       if (existing === undefined) {
         yield* Ref.update(sessions, (current) => new Map(current).set(sessionKey, sessionId));
       }
+      const { label, linkedAt } = resolved.link;
+      const held = yield* Effect.result(
+        input.onSending?.({ label, linkedAt: DateTime.formatIso(linkedAt), requesterId }) ??
+          Effect.void,
+      );
+      // Held back here: the link itself works.
+      if (Result.isFailure(held)) return Result.fail(held.failure);
       let response = yield* callOnce(sessionId);
       if (response.status === 404) {
         const renewed = yield* openSession(resolved, limitHeader);
@@ -402,6 +438,7 @@ const make = Effect.gen(function* () {
           error._tag === "HttpClientError" ||
           error._tag === "PeerSessionNotStarted" ||
           error._tag === "PeerGatewayError" ||
+          error._tag === "PeerKeyNotChecked" ||
           (error._tag === "PeerLinkError" && error.reason === "unreachable")
             ? Effect.void
             : links.recordOutcome(input.environmentId, { error: error.message }),
@@ -410,6 +447,7 @@ const make = Effect.gen(function* () {
         Effect.tap(() => links.recordOutcome(input.environmentId, { error: null })),
         Effect.catchTags({
           PeerLinkError: (error) => Effect.fail(fromLinkError(error)),
+          PeerKeyNotChecked: () => Effect.fail(transportFailure.keyNotChecked),
           PeerSessionNotStarted: () => Effect.fail(transportFailure.sessionNotStarted),
           PeerGatewayError: (error) =>
             Effect.fail(transportFailure.gateway(error.status, error.toolRequestSent)),

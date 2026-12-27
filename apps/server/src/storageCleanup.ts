@@ -333,6 +333,19 @@ export class StorageCleanup extends Context.Service<
   }
 >()("yunoo/storageCleanup") {}
 
+/** The threads a scheduled task goes on in: each of its runs works on what the others left there. */
+export const scheduledThreadIds = (sql: SqlClient.SqlClient) =>
+  sql<{ readonly threadId: string }>`
+    SELECT t.thread_id AS "threadId"
+    FROM automation_tasks t JOIN automations a ON a.automation_id = t.automation_id
+    WHERE a.enabled = 1 AND t.thread_id IS NOT NULL
+    -- One no automation could take is still there alone.
+    UNION SELECT thread_id FROM scheduled_tasks WHERE enabled = 1 AND thread_id IS NOT NULL
+  `.pipe(
+    NodeSqliteClient.readOnly,
+    Effect.map((rows) => rows.map(({ threadId }) => threadId)),
+  );
+
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const settingsService = yield* Settings.ServerSettingsService;
@@ -1344,11 +1357,8 @@ const make = Effect.gen(function* () {
         if (file !== undefined) return `has local files (${file})`;
       }
       // Each run of a scheduled task works on what its earlier runs left in the folder.
-      const scheduled = yield* sql<{ threadId: string }>`
-        SELECT thread_id AS "threadId" FROM scheduled_tasks
-        WHERE enabled = 1 AND thread_id IS NOT NULL
-      `.pipe(NodeSqliteClient.readOnly);
-      if (scheduled.some((task) => threadIds.includes(task.threadId)))
+      const scheduled = yield* scheduledThreadIds(sql);
+      if (scheduled.some((threadId) => threadIds.includes(threadId)))
         return "thread has a scheduled task";
       return null;
     });

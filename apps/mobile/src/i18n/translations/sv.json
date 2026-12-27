@@ -4730,6 +4730,19 @@
     " avvisade steget, och ingenting skrevs. När körningen återupptas görs samma begäran igen."
   ],
   "fa179709162326ca": [["service"], " svarar: ”", ["reason"], "”"],
+  "857948805979d810": "den andra datorn",
+  "5ebad257cb3321f7": ["Det här steget kanske redan körs på ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Titta på ",
+    ["machine"],
+    " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " har inte bekräftat att det här steget stoppades, så det kanske fortfarande körs där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
+    ["machine"],
+    " kan inte stoppa det: länka igen med mer åtkomst eller stoppa arbetet där."
+  ],
   "911942606f91a955": "tjänsten",
   "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],
   "7595b3c16551e06c": [
@@ -10646,10 +10659,12 @@
   "e1d9bc9abe837fb0": "Den publicerades inte",
   "c8e9b81a8a11c9a7": "Utkastet har ändringar som inte körs än. Publicera den på en dator, där du kan se dem.",
   "ef1f8206321b1c8a": "Den här versionen kan inte visa en del av den här automatiseringen. Publicera den på en dator, där du kan se den.",
+  "e40493d791423d3e": ["Den publicerades inte: ", ["problem"]],
+  "73a678084fb841c7": "Den publicerades inte: vem som kan anropa dess adress har ändrats under tiden. Titta på vad publiceringen gör med den och publicera sedan.",
   "8085c92047ea56db": "Inget svar kom: den kan ha publicerats. Stäng det här och titta på dess läge innan du försöker igen.",
+  "db6dc83cb327adf2": "Den kan ha publicerats: datorn kunde inte spara allt. Stäng det här och titta på dess läge innan du försöker igen.",
   "546864fe9f9ce7ef": "Den publicerades inte: den ändrades eller publicerades under tiden. Stäng det här och titta på den igen först.",
   "b2a117404ccbf734": "Den publicerades inte: så här kan den inte köras än.",
-  "e40493d791423d3e": ["Den publicerades inte: ", ["problem"]],
   "b3a5fbbe45a4bf16": "Publicera",
   "7cb8fffa83af04d9": "Dess adress stängs mot internet, eftersom anropen inte längre är signerade: onlinetjänster kan inte längre anropa den. Du kan öppna den igen efteråt.",
   "328bb0fd1ea6360e": "Dess adress stängs mot internet, eftersom ett anrop inte längre startar den: onlinetjänster kan inte längre anropa den.",
@@ -10730,6 +10745,7 @@
   "132224492ff70a4b": ["”", ["text"], "”"],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "a787e50859c39b4f": "Öppna dess tråd",
+  "9a726dafca1759f6": "Svara",
   "c1664f6687ef9819": "Svara i dess tråd",
   "418c1721efc9c9e5": ["Körs sedan ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": klar"],
@@ -10795,6 +10811,8 @@
   "0f5b427987aa98b9": "Utkast",
   "bdd70951eef90656": "Aktiv",
   "38d62935b96ee5f0": "Pausad",
+  "6debdd7680d1bcce": ["Svara (", ["count"], ")"],
+  "e3de0ca3732ad819": ["Svara på ", ["automation"]],
   "5553b5f728353cef": ["Visa körningen av ", ["automation"]],
   "2012ced357d8c997": "Ingen automatisering matchar.",
   "d23d1416da4684c1": "Inget körs än. Skapa en automatisering på en dator så visas den här.",
@@ -10836,6 +10854,14 @@
   "a4e59a231ef415b5": "Har inte körts än",
   "b2626189c12d1495": ["Stoppad ", ["when"], ": ett steg misslyckades"],
   "de6c216bb395aaed": ["Stoppad ", ["when"], ": steget ”", ["step"], "” misslyckades"],
+  "8bd1c56b4e098eec": ["Väntar på ditt godkännande: ", ["question"]],
+  "12dc7827a7b3600c": ["Väntar på ditt godkännande, med en bots ord: ", ["question"]],
+  "6660e82278823e63": ["Väntar på ditt godkännande, med ärendets ord: ", ["question"]],
+  "18679bf8b1cbc690": ["Väntar på ditt godkännande, med pull requestens ord: ", ["question"]],
+  "433f3c61d0092b8e": [
+    "Väntar på ditt godkännande, med ord som automatiseringen läste: ",
+    ["question"]
+  ],
   "e5c53813e256fccc": "i dag",
   "94462360aca2f916": "i går",
   "4a748b93515e6632": ["i dag kl. ", ["time"]],
@@ -10857,6 +10883,8 @@
   "af5d13ca738809c4": [["service"], " avvisade steget"],
   "202b350fb6d6f55c": ["att kontrollera i ", ["service"], " innan du återupptar"],
   "7ff6a654dbb50430": "behöver en nyare version av Yunoo",
+  "55fdee55f7d2bcac": ["boten kanske redan arbetar på ", ["machine"]],
+  "87f29839b965cde7": ["boten kanske fortfarande arbetar på ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " avvisade steget: kontot är inte längre anslutet."],
   "089b55530c9397e7": [
     "Verktyget som Yunoo behöver för ",
@@ -10886,6 +10914,18 @@
   "c6e6f211b77e274d": "Nya commits kom efter godkännandet: inget sammanfogades.",
   "917faaa780c0f56d": "Steget försökte igen, och inget mer skrevs.",
   "3dec8ff0a7b1181a": "Det här steget kommer från en nyare version av Yunoo.",
+  "b582aee5e4a31520": [
+    "Länken till ",
+    ["machine"],
+    " gjordes om innan det var känt om boten hade startat, och Yunoo kan inte ta reda på det: boten kanske redan arbetar där."
+  ],
+  "48c10e738b2089e9": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " har inte bekräftat att boten stoppades, så den kanske fortfarande arbetar där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
+    ["machine"],
+    " kan inte stoppa den: gör om länken med mer åtkomst eller stoppa boten där."
+  ],
   "b162f6aadb93cc58": "ett steg kunde inte slutföras",
   "209a7a145ff494ea": "beskrivningen kunde inte läsas",
   "c1ca49535570474c": "Steget kunde inte slutföras.",
@@ -11844,6 +11884,88 @@
   "002002033d8524aa": ["”", ["title"], "” tas bort."],
   "1abf6226cbbaa6cb": "Kasta",
   "12a912f709be37d3": "Den väntande uppgiften kunde inte tas bort.",
+  "babb2176ac8074b8": ["kan inte flyttas till ", ["state"], ": den statusen finns inte längre"],
+  "d17e005d21ae1d58": "hittas inte",
+  "323f68f83011e573": "kan inte slås ihop: dess commit är inte känd",
+  "fc8c859d5ad918ae": "kan inte slås ihop: det finns nyare commits än den du godkände",
+  "34e56c261669a6f5": "kan inte slås ihop: den är stängd",
+  "c218affc8ee8db93": "kan inte ändras som det är nu",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "kan få en kommentar",
+        "other": ["kan få ", ["count"], " kommentarer"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "får en kommentar",
+        "other": ["får ", ["count"], " kommentarer"]
+      }
+    ]
+  ],
+  "94128d51e27389a8": "kan bli tilldelat",
+  "adeab5de1625a272": ["kommer att tilldelas ", ["name"]],
+  "a2e6d8bfb02b98b1": ["flyttas till ", ["state"]],
+  "d4f0fc691ec58a8e": ["prioriteten sätts till ", ["priority"]],
+  "96465f8e57b8473a": "förlorar sina etiketter",
+  "b20061fb8f919359": ["etiketterna ersätts med: ", ["labels"]],
+  "6e31d6ec2eb141db": ["får dessa etiketter: ", ["labels"]],
+  "27d44f16a712d3a9": "kan komma att skapas",
+  "84651609c1744eb2": "skapas",
+  "f0b65813aec60dc8": ["slås ihop vid commit ", ["commit"], ", och ingen senare"],
+  "8c64acb67c8d85ce": "ändras",
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (var redan så när du tillfrågades)"],
+        "other": [["changes"], " (allt detta var redan så när du tillfrågades)"]
+      }
+    ]
+  ],
+  "1c9f4dc6d6554720": "Yunoo kunde inte kontrollera det.",
+  "5935e555d36c954e": ["Yunoo kunde inte kontrollera det: ", ["service"], " är inte anslutet."],
+  "976469de09655fd5": ["Yunoo kunde inte kontrollera det: ", ["service"], " ber oss vänta."],
+  "329d67fc77d64054": ["Yunoo kunde inte kontrollera det: ", ["service"], " svarar inte."],
+  "1f4a649a55a78b9a": ["Yunoo kunde inte kontrollera det på ", ["service"], "."],
+  "4c2cd9cc5b2f23ed": "Nytt ärende",
+  "12bea37f6f90c141": ["Nytt ärende: ", ["title"]],
+  "535943ddadd9ae9b": "En pull request som inte är känd än",
+  "cc599fc3fb66e427": "Ett ärende som inte är känt än",
+  "669ccbbef8db71b5": "Därefter kan en bot börja arbeta och ändra annat.",
+  "7bfda3d6ce3a9e76": ["Därefter kan ", ["name"], " börja arbeta och ändra annat."],
+  "475e91f8b7e45661": ["Om du väljer ”", ["choice"], "”"],
+  "d59ce8b06c9fac47": "Inget ändras: automatiseringen slutar där.",
+  "72ebe8d19a29eb03": "Som det är nu stannar automatiseringen där: ett steg går inte att utföra.",
+  "d7511c4634917897": ["Därefter kan arbetsflödet ", ["name"], " köras och ändra annat."],
+  "b5f4f3771bc265fd": [["name"], " kan slås ihop vid commit ", ["commit"], ", och ingen senare."],
+  "dc5e28e99854e201": "Ett meddelande kan komma till din inkorg.",
+  "7eca2b4333932ba6": "Automatiseringen frågar dig igen innan den fortsätter.",
+  "63a41326a3a23950": "Automatiseringen kan fråga dig igen längre fram.",
+  "06bebf565e02fedd": "Mer kan ändras, beroende på vad som händer sedan.",
+  "64c0e6c7e4f560e1": "Annat kan ändras, och Yunoo kan inte säga vad.",
+  "24cb27df6ff1c9fc": "Godkänn",
+  "595bddf2b8ca27f2": "Avböj",
+  "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
+  "3541971c5ccfa397": "Den här begäran väntar inte längre på dig.",
+  "c728c3edc2017399": "Inget svar kom tillbaka: ditt val kan ha tagits emot. Du kan tryggt välja igen, bara det första mottagna valet räknas.",
+  "d21029ee04664d68": "Den lades inte undan. Försök igen.",
+  "d27377e3d05dde53": "Lägg undan",
+  "5294a6e0cc28ce36": "Det här görs på en dator.",
+  "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
+  "7063ce72c6b4e142": [["machine"], " is offline."],
+  "3bea54733b4283d6": "Öppna arbetsflödets körning",
+  "72e7c6715f434c10": "Visa automatiseringen",
+  "9b3a47f376d19968": "Automatiseringen väntar på ditt godkännande för att fortsätta.",
+  "f1542f9c3b9e65a7": [["name"], " väntar på ditt godkännande för att fortsätta."],
   "fad6916d0976b676": "and",
   "4c1cbf09df577d5b": [
     [
@@ -11867,10 +11989,7 @@
   "1b724aa461039271": "Neka",
   "1c222abac68ff49d": "Stoppa",
   "f9069de91ef70184": "The answer was not sent",
-  "7063ce72c6b4e142": [["machine"], " is offline."],
-  "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
   "3c1b66a2c683daa3": "Send",
-  "9a726dafca1759f6": "Reply",
   "8f28480564d6452e": "Open the chat",
   "106cd1f2326e57d5": ["Öppna chatten med ", ["bot"]],
   "ecfe4299ab3f4328": "This item no longer exists.",
@@ -11894,6 +12013,196 @@
   ],
   "c9c000c7afae13bd": "Du har svarat.",
   "9bd09744be886094": ["Du har svarat: ", ["answer"]],
+  "94fc391493f773bd": "Meddelandet är undanlagt: körningen fortsatte eller stoppades, eller så lade du undan det.",
+  "5a82e9a79fe278f7": "Meddelandet är undanlagt.",
+  "a831858152688f2d": "Du lade undan det här meddelandet.",
+  "dbd3bc67fdd781d0": "Du godkände. Automatiseringen fortsatte.",
+  "4ee96ab2ed21fbcf": ["Du valde ”", ["choice"], "”. Automatiseringen fortsatte."],
+  "5b31d5ea11bc9652": "Du avböjde. Automatiseringen tog den andra vägen.",
+  "60a8125f4f35579a": ["Du valde ”", ["choice"], "”. Automatiseringen tog den andra vägen."],
+  "36fd2ec6ad168a2c": "Inget svar kom i tid. Automatiseringen fortsatte utan det.",
+  "204c0962da978f2b": [
+    "Inget svar kom i tid. Automatiseringen valde ”",
+    ["choice"],
+    "” på egen hand."
+  ],
+  "7c7598069241141c": "Körningen tog slut innan någon svarade.",
+  "5590d52563aeea73": [
+    "Arbetsflödet ”",
+    ["workflow"],
+    "” är pausat. Automatiseringen fortsätter när det återupptas."
+  ],
+  "7482d3e468ef8766": [
+    "Arbetsflödet ”",
+    ["workflow"],
+    "”, som startades av steget ”",
+    ["step"],
+    "”, är pausat. Automatiseringen fortsätter när det återupptas."
+  ],
+  "00ec8baf60515e88": [
+    "Den är på, men den senaste körningen stannade: beskrivningen av ",
+    ["item"],
+    " kunde inte läsas."
+  ],
+  "d51b02cd94876e40": "Den här titeln har skrivits av en bot",
+  "502fd68ed19de45f": "Skrivet av en bot",
+  "21c538ce28683a88": "Den här titeln kommer från ärendet",
+  "b20da05fdf0522ff": "Från ärendet",
+  "581cfe30d122d904": "Den här titeln kommer från pull requesten",
+  "4859b4656cbf3213": "Från pull requesten",
+  "118b34e96220c259": "Den här titeln kommer från det automatiseringen läste",
+  "136072c9b5d5ee97": "Från det automatiseringen läste",
+  "2ec581c9a0c56c00": [["service"], " är frånkopplat"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". Den startar igen av sig själv när ",
+          ["service"],
+          " är anslutet igen."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". De startar igen av sig själva när ",
+          ["service"],
+          " är anslutet igen."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". Den startar igen av sig själv när ",
+          ["service"],
+          " är anslutet igen."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". De startar igen av sig själva när ",
+          ["service"],
+          " är anslutet igen."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". Den startar igen av sig själv när verktyget är installerat."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se pull requests i ",
+          ["projects"],
+          ". De startar igen av sig själva när verktyget är installerat."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". Den startar igen av sig själv när verktyget är installerat."
+        ],
+        "other": [
+          ["names"],
+          " kan inte längre se ärendena i ",
+          ["projects"],
+          ". De startar igen av sig själva när verktyget är installerat."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Statusen ”", ["state"], "” finns inte längre i ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startar ingenting förrän den anger en status som finns."],
+        "other": [["names"], " startar ingenting förrän de anger en status som finns."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Etiketten ”", ["label"], "” finns inte längre i ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startar ingenting förrän den anger en etikett som finns."],
+        "other": [["names"], " startar ingenting förrän de anger en etikett som finns."]
+      }
+    ]
+  ],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte se pull requests i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ],
+        "other": [
+          ["names"],
+          " kan inte se pull requests i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kan inte se ärendena i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ],
+        "other": [
+          ["names"],
+          " kan inte se ärendena i ",
+          ["projects"],
+          " just nu. Yunoo försöker igen av sig själv."
+        ]
+      }
+    ]
+  ],
   "6a66deb361123960": "Publicerar kommentar",
   "75a44bdd14d5f8f2": "Kommentera",
   "77a81425efc4d055": "Kommentarens synlighet",
@@ -14209,5 +14518,28 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "dfaeab20c8c7069c": "Boten har stoppats, eller så sa du att den har det.",
+  "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Boten i steget ”",
+    ["step"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "Boten har stoppats",
+  "a172cee35d9c69a7": [
+    "Det här steget kanske fortfarande körs på ",
+    ["machine"],
+    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa arbetet där vid behov."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa boten där vid behov."
+  ]
 }

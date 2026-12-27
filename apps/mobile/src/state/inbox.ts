@@ -13,6 +13,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
+import { automationInboxCountAtom } from "./automation-inbox";
 import { botEnvironment } from "./bots";
 import { inboxDecision as decisionStore, sentDecisionsAtom } from "./inbox-decision";
 import { environmentIdsAtom, environmentPresentations } from "./presentation";
@@ -67,7 +68,7 @@ const serverListsAtom = Atom.make((get) =>
   }),
 ).pipe(Atom.withLabel("mobile-inbox-server-lists"));
 
-/** Decisions waiting, updates and decisions taken, over every environment; the badge counts the decisions. */
+/** Decisions waiting, updates and decisions taken, over every environment. */
 export function useInbox() {
   const {
     items,
@@ -91,14 +92,20 @@ export function useInbox() {
   };
 }
 
-/** The decisions waiting over every environment: what the tab and the desktop badge show. */
+/** What waits for the owner over every environment, automations' requests included. */
 export function useInboxBadgeCount() {
-  return useAtomValue(inboxAtom, ({ badgeCount }) => badgeCount);
+  return (
+    useAtomValue(inboxAtom, ({ badgeCount }) => badgeCount) +
+    useAtomValue(automationInboxCountAtom, ({ count }) => count)
+  );
 }
 
 /** The badge count for the app icon: null until every environment has answered or been found away. */
 export function useInboxIconBadge() {
-  return useAtomValue(inboxAtom, ({ badgeCount, loaded }) => (loaded ? badgeCount : null));
+  const count = useInboxBadgeCount();
+  const isLoaded = useAtomValue(inboxAtom, ({ loaded }) => loaded);
+  const automationsLoaded = useAtomValue(automationInboxCountAtom, ({ loaded }) => loaded);
+  return isLoaded && automationsLoaded ? count : null;
 }
 
 /** True once the environment sent its list. */

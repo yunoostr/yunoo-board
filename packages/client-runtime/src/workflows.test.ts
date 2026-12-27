@@ -31,6 +31,7 @@ import {
   workflowResumeInput,
   workflowRunShown,
   workflowRunToAct,
+  isWorkflowRunFinal,
   workflowRunRefreshKey,
   workflowRunChildren,
   workflowRunState,
@@ -272,6 +273,22 @@ describe("workflowRunRefreshKey", () => {
     expect(workflowRunRefreshKey(before, "old")).toBe(workflowRunRefreshKey(after, "old"));
     expect(workflowRunRefreshKey(before, "busy")).not.toBe(workflowRunRefreshKey(after, "busy"));
   });
+
+  it("reads an ended run the list leaves out again while one of its steps can still change", () => {
+    const list = { workflows: [], runs: [], questions: [] };
+    const isFinal = (fields: Partial<WorkflowStep>, ended: Partial<WorkflowRun> = {}) =>
+      isWorkflowRunFinal(
+        {
+          run: run("old", { endedAt: at(5), updatedAt: at(5), ...ended }),
+          steps: [step("study", "agent", at(0), at(5), fields)],
+        },
+        workflowRunRefreshKey(list, "old"),
+      );
+    expect(isFinal({ status: "failed" })).toBe(true);
+    expect(isFinal({ status: "running" })).toBe(false);
+    expect(isFinal({ status: "failed", failure: { code: "mayStillWork" } })).toBe(false);
+    expect(isFinal({}, { endedAt: null })).toBe(false);
+  });
 });
 
 describe("workflowAgentSummary", () => {
@@ -399,6 +416,30 @@ describe("workflowPauseNote", () => {
       "the same change is made again",
     );
     expect(text({ code: "failed", unsure: true })).toContain("Look in the service before");
+  });
+
+  it("sends to the machine where the step may already be running, without saying agent or bot", () => {
+    expect(workflowPauseNote({ code: "maybeStarted", name: "Mac", unsure: true })).toMatchObject({
+      outcome: "This step may already be running on Mac.",
+      text: "Look on Mac before you resume, and stop the work there if it is under way: resuming can start it a second time.",
+      isDoubt: true,
+      choices: null,
+    });
+  });
+
+  it("names the machine in the line of a failed step, not a service that did not answer", () => {
+    const problem = (code: string, notAsked?: boolean) =>
+      workflowBeatProblem({
+        failure: { code, name: "Mac", unsure: true, notAsked },
+        detail: "what the server says",
+      } as WorkflowBeat);
+    expect(problem("maybeStarted")).toBe("This step may already be running on Mac.");
+    expect(problem("mayStillWork")).toMatch(
+      /^Mac has not confirmed that this step stopped, so it may still be running there\./,
+    );
+    const toLookAt = problem("mayStillWork", true);
+    expect(toLookAt).toMatch(/^This step may still be running on Mac, .* Open that thread on Mac/);
+    expect(toLookAt).not.toContain("asks again");
   });
 
   it("offers to take a step as done only when nothing can tell and nothing needs it", () => {

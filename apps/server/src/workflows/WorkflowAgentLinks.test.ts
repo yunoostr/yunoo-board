@@ -1,14 +1,17 @@
 import { EnvironmentId, OrchestratorMcpFailure } from "@yunoo/contracts";
 import { assert, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as WorkflowAgentLinks from "./WorkflowAgentLinks.ts";
+import type { AgentSent } from "./WorkflowAgents.ts";
 
 const isFailure = Schema.is(OrchestratorMcpFailure);
 
@@ -23,13 +26,16 @@ interface Call {
 /** The other environment, played by the test: each tool answers from a list, in order. */
 const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) => {
   const calls: Array<Call> = [];
+  /** The link there is now; a test that replaces it links again. */
+  const over = { linkedAt: "2026-12-27T08:00:00.000Z", requesterId: null as string | null };
   const left = new Map(Object.entries(answers).map(([tool, list]) => [tool, [...list]]));
   const layer = Layer.merge(
     Layer.succeed(
       PeerMcpClient.PeerMcpClient,
       PeerMcpClient.PeerMcpClient.of({
         call: (input) =>
-          Effect.suspend(() => {
+          Effect.gen(function* () {
+            yield* input.onSending?.({ label: "Box", ...over }) ?? Effect.void;
             calls.push({
               environmentId: input.environmentId,
               tool: input.tool,
@@ -38,13 +44,29 @@ const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) =
               workflowEngine: input.workflowEngine,
             });
             const answer = left.get(input.tool)?.shift();
-            return isFailure(answer) ? Effect.fail(answer) : Effect.succeed(answer as never);
+            return isFailure(answer) ? yield* answer : (answer as never);
           }),
       }),
     ),
-    Layer.mock(PeerLinks.PeerLinks)({ enabled: Effect.succeed(enabled) }),
+    Layer.mock(PeerLinks.PeerLinks)({
+      enabled: Effect.succeed(enabled),
+      get: (environmentId) =>
+        Effect.sync(() => {
+          const linkedAt = DateTime.makeUnsafe(over.linkedAt);
+          return Option.some({
+            environmentId,
+            label: "Box",
+            urls: ["https://box.example"],
+            access: "read-only" as const,
+            linkedAt,
+            expiresAt: DateTime.add(linkedAt, { days: 30 }),
+            lastReachedAt: null,
+            lastError: null,
+          });
+        }),
+    }),
   );
-  return { calls, layer };
+  return { calls, layer, over };
 };
 
 const input = {
@@ -367,6 +389,7 @@ it.effect("a cancellation stop asks once and distinguishes missing turns from li
       { code: "run_not_found", ended: true, final: true },
       { code: "capability_denied", ended: false, final: true },
       { code: "invalid_request", ended: false, final: true },
+      { code: "runtime_mode_escalation_denied", ended: false, final: true },
       { code: "orchestration_error", ended: false, final: false },
     ] as const;
     for (const { code, ended, final } of cases) {
@@ -383,5 +406,227 @@ it.effect("a cancellation stop asks once and distinguishes missing turns from li
       }
       assert.lengthOf(there.calls, 1);
     }
+  }),
+);
+
+/** What a step keeps of its last start, as the store does: one start, given back until answered. */
+const notes = () => {
+  const kept: { sent: AgentSent | undefined } = { sent: undefined };
+  return {
+    kept,
+    sent: {
+      note: (sent: AgentSent, instead?: boolean) =>
+        Effect.sync(() => {
+          if (kept.sent !== undefined && instead !== true) return kept.sent;
+          kept.sent = sent;
+          return undefined;
+        }),
+      forget: (request: string) =>
+        Effect.sync(() => {
+          if (kept.sent?.request === request) kept.sent = undefined;
+        }),
+    },
+  };
+};
+const lostReply = new OrchestratorMcpFailure({ code: "orchestration_error", message: "dropped" });
+const turnedDown = new OrchestratorMcpFailure({ code: "capability_denied", message: "read only" });
+const noThread = new OrchestratorMcpFailure({ code: "thread_not_found", message: "none" });
+/** A step that goes on with `thread-1`, so a start is one call. */
+const goOn = { ...input, thread: "thread-1" };
+const here = EnvironmentId.make("env-a");
+const requests = (there: ReturnType<typeof peer>) =>
+  there.calls.map((made) => made.arguments.clientRequestId);
+const answer = { threadId: "thread-1", runId: "turn-1" };
+const hurried = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))));
+
+it.effect.each<
+  readonly [
+    link: string,
+    over: { linkedAt?: string; first?: null; requesterId?: string | null },
+    isSentAgain: boolean,
+  ]
+>([
+  ["the same link", {}, true],
+  ["a new link that knows its key", { linkedAt: "2026-12-27T09:00:00.000Z" }, true],
+  [
+    "a new link that does not know it",
+    { linkedAt: "2026-12-27T09:00:00.000Z", requesterId: null },
+    false,
+  ],
+  [
+    "a new link, when neither knows a key",
+    { linkedAt: "2026-12-27T09:00:00.000Z", first: null, requesterId: null },
+    false,
+  ],
+  [
+    "a new link that takes it for another",
+    { linkedAt: "2026-12-27T09:00:00.000Z", requesterId: "client:2" },
+    false,
+  ],
+])("a start without an answer is sent again over %s: %s", ([, { first, ...over }, isSentAgain]) =>
+  Effect.gen(function* () {
+    // Every try of the first engine loses its reply; the next engine finds the start still open.
+    const there = peer({ yunoo_thread_send: [...Array(6).fill(lostReply), answer] });
+    there.over.requesterId = first === null ? null : "client:1";
+    const { kept, sent } = notes();
+    const start = Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+      links.start({ ...goOn, sent }, "env-b", "k", here),
+    ).pipe(Effect.provide(there.layer), hurried);
+    assert.isUndefined((yield* Effect.flip(start)).maybeStartedOn);
+    assert.equal(kept.sent?.request, "k");
+    Object.assign(there.over, over);
+    if (isSentAgain) {
+      assert.deepStrictEqual(yield* start, {
+        threadId: "thread-1",
+        turnId: "turn-1",
+        environment: "env-b",
+      });
+    } else {
+      assert.equal((yield* Effect.flip(start)).maybeStartedOn, "Box");
+    }
+    assert.deepStrictEqual(requests(there), Array(isSentAgain ? 7 : 6).fill("k"));
+  }),
+);
+
+it.effect("a start allowed by a person asks for the earlier one where it can be found", () =>
+  Effect.gen(function* () {
+    const earlier = {
+      request: "k",
+      thread: "thread-1",
+      environment: "env-b",
+      machine: "Box",
+      linkedAt: "2026-12-27T08:00:00.000Z",
+      requesterId: "client:1",
+    };
+    const cases = [
+      // The machine knows who asks again: the first start is found, and no second one is made.
+      { requesterId: "client:1", answers: [answer], asked: ["k"], kept: "k" },
+      // Its thread is gone there, so nothing of it is left to look for.
+      { requesterId: "client:1", answers: [noThread], asked: ["k"], kept: undefined },
+      // Nobody can say: the person hears of it first, and then may allow a new one.
+      { requesterId: null, answers: [answer], asked: [], kept: "k", toldBy: undefined },
+      { requesterId: null, answers: [answer], asked: ["next"], kept: "next", toldBy: "k" },
+    ];
+    for (const each of cases) {
+      const there = peer({ yunoo_thread_send: each.answers });
+      Object.assign(there.over, {
+        linkedAt: "2026-12-27T09:00:00.000Z",
+        requesterId: each.requesterId,
+      });
+      const { kept, sent } = notes();
+      kept.sent = { ...earlier, ...(each.toldBy === undefined ? {} : { toldBy: each.toldBy }) };
+      yield* Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.start({ ...goOn, sent }, "env-b", "next", here),
+      ).pipe(Effect.provide(there.layer), Effect.exit);
+      assert.deepStrictEqual(requests(there), each.asked);
+      assert.equal(kept.sent?.request, each.kept);
+      if (each.kept === "k" && each.asked.length === 0) assert.equal(kept.sent?.toldBy, "next");
+    }
+  }),
+);
+
+it.effect("forgets a start its machine turned down at once, but not one it may have taken", () =>
+  Effect.gen(function* () {
+    for (const { answers, isKept } of [
+      { answers: [turnedDown], isKept: false },
+      { answers: [lostReply, turnedDown], isKept: true },
+    ]) {
+      const there = peer({ yunoo_thread_send: answers });
+      const { kept, sent } = notes();
+      const failure = yield* Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.start({ ...goOn, sent }, "env-b", "k", here),
+      ).pipe(Effect.provide(there.layer), Effect.flip, hurried);
+      assert.include(failure.reason, "read only");
+      assert.equal(kept.sent !== undefined, isKept);
+    }
+  }),
+);
+
+it.effect("takes no thread for an ended one only from a machine that knows who asks", () =>
+  Effect.gen(function* () {
+    const sent = {
+      request: "k",
+      thread: null,
+      environment: "env-b",
+      machine: "Box",
+      linkedAt: "2026-12-27T08:00:00.000Z",
+      requesterId: null,
+    };
+    for (const { linkedAt, ended } of [
+      { linkedAt: "2026-12-27T08:00:00.000Z", ended: true },
+      { linkedAt: "2026-12-27T09:00:00.000Z", ended: false },
+    ]) {
+      const there = peer({ yunoo_thread_interrupt: [noThread] });
+      there.over.linkedAt = linkedAt;
+      const stop = Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.interrupt("", "env-b", "k", { once: true }, sent),
+      ).pipe(Effect.provide(there.layer));
+      if (ended) assert.equal(yield* stop, "ended");
+      else assert.equal((yield* Effect.flip(stop)).machine, "Box");
+      assert.deepStrictEqual(there.calls[0]?.arguments.launchRequestId, "k");
+    }
+  }),
+);
+
+it.effect("a stop that cannot name a turn of ours is not sent", () =>
+  Effect.gen(function* () {
+    const there = peer({ yunoo_thread_interrupt: [{ status: "interrupt_requested" }] });
+    const { interrupt } = yield* Effect.provide(WorkflowAgentLinks.make, there.layer);
+    for (const options of [{ once: true }, undefined]) {
+      const failure = yield* Effect.flip(interrupt("thread-1", "env-b", undefined, options));
+      assert.deepInclude(failure, { machine: "Box", notAsked: true });
+    }
+    assert.lengthOf(there.calls, 0);
+  }),
+);
+
+it.effect(
+  "a start refused before its run could pause is refused again, and the next one goes",
+  () =>
+    Effect.gen(function* () {
+      const there = peer({ yunoo_thread_send: [answer] });
+      there.over.linkedAt = "2026-12-27T09:00:00.000Z";
+      const { kept, sent } = notes();
+      kept.sent = {
+        request: "k",
+        thread: "thread-1",
+        environment: "env-b",
+        machine: "Box",
+        linkedAt: "2026-12-27T08:00:00.000Z",
+        requesterId: null,
+      };
+      // A new engine each time: the first one stopped once it had noted the refusal.
+      const start = (key: string) =>
+        Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+          links.start({ ...goOn, sent }, "env-b", key, here),
+        ).pipe(Effect.provide(there.layer));
+      assert.equal((yield* Effect.flip(start("next"))).maybeStartedOn, "Box");
+      assert.equal((yield* Effect.flip(start("next"))).maybeStartedOn, "Box");
+      assert.deepStrictEqual(requests(there), []);
+      yield* start("after the pause");
+      assert.deepStrictEqual(requests(there), ["after the pause"]);
+    }),
+);
+
+it.effect("asks again for a refused stop after an hour, or as soon as the link is made again", () =>
+  Effect.gen(function* () {
+    const there = peer({
+      yunoo_thread_interrupt: [turnedDown, turnedDown, { status: "interrupt_requested" }],
+    });
+    const { interrupt } = yield* Effect.provide(WorkflowAgentLinks.make, there.layer);
+    const stop = interrupt("thread-1", "env-b", "turn-1", { once: true });
+    const failure = yield* Effect.flip(stop);
+    assert.include(failure.reason, "read only");
+    assert.equal(failure.machine, "Box");
+    yield* TestClock.adjust("59 minutes");
+    assert.equal((yield* Effect.flip(stop)).machine, "Box");
+    assert.lengthOf(there.calls, 1);
+    yield* TestClock.adjust("2 minutes");
+    yield* Effect.flip(stop);
+    assert.lengthOf(there.calls, 2);
+    there.over.linkedAt = "2026-12-27T09:00:00.000Z";
+    assert.equal(yield* stop, "stopped");
+    assert.lengthOf(there.calls, 3);
   }),
 );

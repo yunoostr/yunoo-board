@@ -5,6 +5,8 @@ import {
   AutomationHistoryEntry,
   type AutomationHistoryResult,
   AutomationId,
+  AutomationNotFoundError,
+  AutomationStorageError,
   type AutomationSummary,
   EnvironmentId,
 } from "@yunoo/contracts";
@@ -25,6 +27,8 @@ const { Children, server } = vi.hoisted(() => ({
     history: null as AutomationHistoryResult | null,
     detail: null as Automation | null,
     mayWrite: true,
+    /** What each automation waits on, by its id, the oldest first. */
+    approvals: {} as Record<string, ReadonlyArray<object>>,
     sent: [] as Array<{ what: string; input: unknown }>,
     answers: {} as Record<string, () => Answer | Promise<Answer>>,
     navigate: vi.fn(),
@@ -145,6 +149,9 @@ vi.mock("../../state/workspace", () => ({ useConnectionsReady: () => true }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: { updateSettings: { name: "settings", permissionAtom: () => "may" } },
 }));
+vi.mock("../../state/automation-inbox", () => ({
+  useWaitingApprovals: (_: string, id: string) => server.approvals[id] ?? [],
+}));
 vi.mock("../../state/automations", () => ({
   readAutomationList: { name: "list" },
   automationEnvironment: {
@@ -263,7 +270,13 @@ const tap = async (element: HTMLElement, times = 1) =>
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-  Object.assign(server, { machines: [], history: null, detail: null, mayWrite: true });
+  Object.assign(server, {
+    machines: [],
+    history: null,
+    detail: null,
+    mayWrite: true,
+    approvals: {},
+  });
   server.sent.length = 0;
   server.answers = {};
   server.navigate.mockClear();
@@ -304,6 +317,25 @@ describe("the list", () => {
       environmentId: "mac",
       automationId: "a-2",
       runId: "run-2",
+    });
+  });
+
+  it("says what it waits for before how it went, and opens the oldest request", async () => {
+    const asks = (id: string, title: string) => ({
+      id,
+      kind: "approval",
+      asked: { title, titleFrom: "bot", body: [] },
+    });
+    server.approvals = { "a-1": [asks("old", "Close VEL-48?"), asks("new", "Close VEL-55?")] };
+    server.machines = [listed([automation({ cannotStart: "publish" })])];
+    using screen = list();
+    expect(screen.page.textContent).toContain(
+      "Waits for your approval, in a bot's words: Close VEL-48?",
+    );
+    await tap(screen.button("Reply (2)"));
+    expect(server.navigate).toHaveBeenCalledWith("InboxItem", {
+      environmentId: "mac",
+      itemId: "old",
     });
   });
 
@@ -524,6 +556,69 @@ describe("publishing again", () => {
     await tap(screen.button("Publish"));
     expect(sheet()).toBeNull();
     expect(sentTo("publish")).toHaveLength(1);
+  });
+
+  it("does not say it was not published when the server failed to save what comes after", async () => {
+    server.answers["publish"] = () =>
+      AsyncResult.failure(
+        Cause.fail(new AutomationStorageError({ operation: "write", cause: "disk" })),
+      );
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, text } = opened(screen);
+    await tap(button("Publish")!);
+    expect(text()).toContain("It may have been published");
+    expect(text()).not.toContain("It was not published");
+    expect(button("Publish")).toBeUndefined();
+    expect(server.refresh).toHaveBeenCalled();
+  });
+
+  it("publishes nothing when its address was opened meanwhile, and says it would close", async () => {
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, text } = opened(screen);
+    expect(text()).not.toContain("closes to the Internet");
+    server.answers["read"] = unreadable(DAILY, {
+      internet: { isOpen: true, allowsUnsigned: false },
+    });
+    await tap(button("Publish")!);
+    expect(sentTo("publish")).toEqual([]);
+    expect(text()).toContain("who can call its address changed meanwhile");
+    expect(text()).toContain("Its address closes to the Internet");
+    await tap(button("Publish")!);
+    expect(sentTo("publish")).toHaveLength(1);
+  });
+
+  it.each(["read", "publish"])(
+    "says it was deleted meanwhile, and offers no more to publish it: %s",
+    async (method) => {
+      using screen = one();
+      await tap(screen.button("Publish"));
+      const { button, sheet, text } = opened(screen);
+      server.answers[method] = () =>
+        AsyncResult.failure(
+          Cause.fail(new AutomationNotFoundError({ id: AutomationId.make("a-1") })),
+        );
+      await tap(button("Publish")!);
+      expect(text()).toContain("This automation was deleted.");
+      expect(button("Publish")).toBeUndefined();
+      // The list is read again once this was read: the automation leaves it, and its sheet with it.
+      expect(server.refresh).not.toHaveBeenCalled();
+      await tap(button("Close")!);
+      expect(sheet()).toBeNull();
+      expect(server.refresh).toHaveBeenCalled();
+    },
+  );
+
+  it("publishes nothing when its address could not be read again", async () => {
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, text } = opened(screen);
+    server.answers["read"] = () => AsyncResult.failure(Cause.fail(new Error("cut")));
+    await tap(button("Publish")!);
+    expect(sentTo("publish")).toEqual([]);
+    expect(text()).toContain("It was not published");
+    expect(button("Publish")?.disabled).toBe(false);
   });
 
   it("does not publish what was changed meanwhile", async () => {

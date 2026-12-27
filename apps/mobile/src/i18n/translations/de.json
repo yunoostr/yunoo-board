@@ -4739,6 +4739,19 @@
     " hat diesen Schritt abgelehnt, und es wurde nichts geschrieben. Beim Fortsetzen wird dasselbe noch einmal angefragt."
   ],
   "fa179709162326ca": [["service"], " meldet: „", ["reason"], "“"],
+  "857948805979d810": "der andere Rechner",
+  "5ebad257cb3321f7": ["Dieser Schritt läuft vielleicht schon auf ", ["machine"], "."],
+  "3e96ac7953629753": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
+  ],
+  "c63c01251e211822": [
+    ["machine"],
+    " hat nicht bestätigt, dass dieser Schritt gestoppt wurde, daher läuft er dort vielleicht noch. Yunoo fragt von selbst erneut. Eine schreibgeschützte Verknüpfung mit ",
+    ["machine"],
+    " kann ihn nicht stoppen: Verknüpfe erneut mit mehr Zugriff oder stoppe die Arbeit dort."
+  ],
   "911942606f91a955": "der Dienst",
   "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
   "7595b3c16551e06c": [
@@ -10724,10 +10737,12 @@
   "e1d9bc9abe837fb0": "Sie wurde nicht veröffentlicht",
   "c8e9b81a8a11c9a7": "Ihr Entwurf enthält Änderungen, die noch nicht laufen. Veröffentlichen Sie sie an einem Computer, wo Sie sie sehen können.",
   "ef1f8206321b1c8a": "Einen Teil dieser Automatisierung kann diese Version nicht anzeigen. Veröffentlichen Sie sie an einem Computer, wo Sie ihn sehen können.",
+  "e40493d791423d3e": ["Sie wurde nicht veröffentlicht: ", ["problem"]],
+  "73a678084fb841c7": "Sie wurde nicht veröffentlicht: Wer ihre Adresse aufrufen kann, hat sich inzwischen geändert. Sehen Sie nach, was das Veröffentlichen daran ändert, und veröffentlichen Sie dann.",
   "8085c92047ea56db": "Es kam keine Antwort: Sie wurde vielleicht veröffentlicht. Schließen Sie dies und sehen Sie sich ihren Stand an, bevor Sie es erneut versuchen.",
+  "db6dc83cb327adf2": "Sie wurde vielleicht veröffentlicht: Der Computer konnte nicht alles speichern. Schließen Sie dies und sehen Sie sich ihren Stand an, bevor Sie es erneut versuchen.",
   "546864fe9f9ce7ef": "Sie wurde nicht veröffentlicht: Sie wurde inzwischen geändert oder veröffentlicht. Schließen Sie dies und sehen Sie sie sich zuerst noch einmal an.",
   "b2a117404ccbf734": "Sie wurde nicht veröffentlicht: So kann sie noch nicht laufen.",
-  "e40493d791423d3e": ["Sie wurde nicht veröffentlicht: ", ["problem"]],
   "b3a5fbbe45a4bf16": "Veröffentlichen",
   "7cb8fffa83af04d9": "Ihre Adresse wird zum Internet geschlossen, weil Aufrufe nicht mehr signiert sind: Onlinedienste können sie nicht mehr aufrufen. Du kannst sie danach wieder öffnen.",
   "328bb0fd1ea6360e": "Ihre Adresse wird zum Internet geschlossen, weil ein Aufruf sie nicht mehr startet: Onlinedienste können sie nicht mehr aufrufen.",
@@ -10817,6 +10832,7 @@
   "132224492ff70a4b": ["„", ["text"], "“"],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "a787e50859c39b4f": "Seinen Thread öffnen",
+  "9a726dafca1759f6": "Antworten",
   "c1664f6687ef9819": "In seinem Thread antworten",
   "418c1721efc9c9e5": ["Läuft seit ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": beendet"],
@@ -10882,6 +10898,8 @@
   "0f5b427987aa98b9": "Entwurf",
   "bdd70951eef90656": "Aktiv",
   "38d62935b96ee5f0": "Pausiert",
+  "6debdd7680d1bcce": ["Antworten (", ["count"], ")"],
+  "e3de0ca3732ad819": ["Auf ", ["automation"], " antworten"],
   "5553b5f728353cef": ["Lauf von ", ["automation"], " ansehen"],
   "2012ced357d8c997": "Keine Automatisierung passt.",
   "d23d1416da4684c1": "Noch läuft nichts. Erstelle eine Automatisierung an einem Computer, dann erscheint sie hier.",
@@ -10929,6 +10947,17 @@
     ["step"],
     "“ ist fehlgeschlagen"
   ],
+  "8bd1c56b4e098eec": ["Wartet auf Ihre Zustimmung: ", ["question"]],
+  "12dc7827a7b3600c": ["Wartet auf Ihre Zustimmung, in den Worten eines Bots: ", ["question"]],
+  "6660e82278823e63": ["Wartet auf Ihre Zustimmung, in den Worten des Tickets: ", ["question"]],
+  "18679bf8b1cbc690": [
+    "Wartet auf Ihre Zustimmung, in den Worten des Pull Requests: ",
+    ["question"]
+  ],
+  "433f3c61d0092b8e": [
+    "Wartet auf Ihre Zustimmung, in Worten, die die Automatisierung gelesen hat: ",
+    ["question"]
+  ],
   "e5c53813e256fccc": "heute",
   "94462360aca2f916": "gestern",
   "4a748b93515e6632": ["heute um ", ["time"]],
@@ -10950,6 +10979,8 @@
   "af5d13ca738809c4": [["service"], " hat den Schritt abgelehnt"],
   "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
+  "55fdee55f7d2bcac": ["der Bot arbeitet vielleicht schon auf ", ["machine"]],
+  "87f29839b965cde7": ["der Bot arbeitet vielleicht noch auf ", ["machine"]],
   "b3e4e57da36818d9": [
     ["service"],
     " hat den Schritt abgelehnt: Das Konto ist nicht mehr verbunden."
@@ -10982,6 +11013,18 @@
   "c6e6f211b77e274d": "Nach der Genehmigung kamen neue Commits: Es wurde nichts gemergt.",
   "917faaa780c0f56d": "Der Schritt wurde erneut versucht, und es wurde nichts weiter geschrieben.",
   "3dec8ff0a7b1181a": "Dieser Schritt stammt aus einer neueren Version von Yunoo.",
+  "b582aee5e4a31520": [
+    "Die Verknüpfung mit ",
+    ["machine"],
+    " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
+  ],
+  "48c10e738b2089e9": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nicht bestätigt, dass der Bot gestoppt ist. Er arbeitet dort vielleicht noch. Yunoo fragt von selbst erneut nach. Eine schreibgeschützte Verknüpfung mit ",
+    ["machine"],
+    " kann ihn nicht stoppen: Verknüpfe neu mit mehr Zugriff oder stoppe den Bot dort."
+  ],
   "b162f6aadb93cc58": "ein Schritt konnte nicht abgeschlossen werden",
   "209a7a145ff494ea": "die Beschreibung konnte nicht gelesen werden",
   "c1ca49535570474c": "Der Schritt konnte nicht abgeschlossen werden.",
@@ -11973,6 +12016,97 @@
   "002002033d8524aa": ["„", ["title"], "“ wird entfernt."],
   "1abf6226cbbaa6cb": "Verwerfen",
   "12a912f709be37d3": "Die ausstehende Aufgabe konnte nicht entfernt werden.",
+  "babb2176ac8074b8": ["kann nicht zu ", ["state"], " wechseln: Diesen Status gibt es nicht mehr"],
+  "d17e005d21ae1d58": "wurde nicht gefunden",
+  "323f68f83011e573": "kann nicht zusammengeführt werden: Der Commit ist nicht bekannt",
+  "fc8c859d5ad918ae": "kann nicht zusammengeführt werden: Es gibt neuere Commits als den freigegebenen",
+  "34e56c261669a6f5": "kann nicht zusammengeführt werden: Er ist geschlossen",
+  "c218affc8ee8db93": "kann derzeit nicht geändert werden",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wird vielleicht kommentiert",
+        "other": ["bekommt vielleicht ", ["count"], " Kommentare"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "wird kommentiert",
+        "other": ["bekommt ", ["count"], " Kommentare"]
+      }
+    ]
+  ],
+  "94128d51e27389a8": "wird vielleicht zugewiesen",
+  "adeab5de1625a272": ["wird ", ["name"], " zugewiesen"],
+  "a2e6d8bfb02b98b1": ["wechselt zu ", ["state"]],
+  "d4f0fc691ec58a8e": ["Priorität wird auf ", ["priority"], " gesetzt"],
+  "96465f8e57b8473a": "verliert seine Labels",
+  "b20061fb8f919359": ["Labels werden ersetzt durch: ", ["labels"]],
+  "6e31d6ec2eb141db": ["bekommt diese Labels: ", ["labels"]],
+  "27d44f16a712d3a9": "wird vielleicht erstellt",
+  "84651609c1744eb2": "wird erstellt",
+  "f0b65813aec60dc8": ["wird beim Commit ", ["commit"], " zusammengeführt, und keinem späteren"],
+  "8c64acb67c8d85ce": "wird geändert",
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (war bei der Anfrage schon so)"],
+        "other": [["changes"], " (das alles war bei der Anfrage schon so)"]
+      }
+    ]
+  ],
+  "1c9f4dc6d6554720": "Yunoo konnte es nicht prüfen.",
+  "5935e555d36c954e": ["Yunoo konnte es nicht prüfen: ", ["service"], " ist nicht verbunden."],
+  "976469de09655fd5": ["Yunoo konnte es nicht prüfen: ", ["service"], " bittet zu warten."],
+  "329d67fc77d64054": ["Yunoo konnte es nicht prüfen: ", ["service"], " antwortet nicht."],
+  "1f4a649a55a78b9a": ["Yunoo konnte es auf ", ["service"], " nicht prüfen."],
+  "4c2cd9cc5b2f23ed": "Neues Issue",
+  "12bea37f6f90c141": ["Neues Issue: ", ["title"]],
+  "535943ddadd9ae9b": "Ein noch nicht bekannter Pull Request",
+  "cc599fc3fb66e427": "Ein noch nicht bekanntes Issue",
+  "669ccbbef8db71b5": "Danach kann ein Bot an die Arbeit gehen und anderes ändern.",
+  "7bfda3d6ce3a9e76": ["Danach kann ", ["name"], " an die Arbeit gehen und anderes ändern."],
+  "475e91f8b7e45661": ["Wenn du „", ["choice"], "“ wählst"],
+  "d59ce8b06c9fac47": "Nichts ändert sich: Die Automatisierung endet dort.",
+  "72ebe8d19a29eb03": "So wie es jetzt ist, stoppt die Automatisierung dort: Ein Schritt ist nicht möglich.",
+  "d7511c4634917897": ["Danach kann der Workflow ", ["name"], " laufen und anderes ändern."],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " kann beim Commit ",
+    ["commit"],
+    " zusammengeführt werden, und keinem späteren."
+  ],
+  "dc5e28e99854e201": "Eine Nachricht kann in deinem Posteingang ankommen.",
+  "7eca2b4333932ba6": "Die Automatisierung fragt dich noch einmal, bevor sie weitermacht.",
+  "63a41326a3a23950": "Die Automatisierung fragt dich später vielleicht noch einmal.",
+  "06bebf565e02fedd": "Je nachdem, was danach kommt, kann sich noch mehr ändern.",
+  "64c0e6c7e4f560e1": "Anderes kann sich ändern, und Yunoo kann nicht sagen, was.",
+  "24cb27df6ff1c9fc": "Zustimmen",
+  "595bddf2b8ca27f2": "Ablehnen",
+  "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
+  "3541971c5ccfa397": "Diese Anfrage wartet nicht mehr auf Sie.",
+  "c728c3edc2017399": "Es kam keine Antwort zurück: deine Wahl ist vielleicht angekommen. Du kannst gefahrlos noch einmal wählen, es zählt nur die erste empfangene Wahl.",
+  "d21029ee04664d68": "Sie wurde nicht abgelegt. Versuch es noch einmal.",
+  "d27377e3d05dde53": "Ablegen",
+  "5294a6e0cc28ce36": "Das geht an einem Computer.",
+  "0f0751de08d59c6a": [
+    "Ohne Antwort bis ",
+    ["deadline"],
+    " entscheidet die Automatisierung selbst."
+  ],
+  "7063ce72c6b4e142": [["machine"], " is offline."],
+  "3bea54733b4283d6": "Durchlauf des Workflows öffnen",
+  "72e7c6715f434c10": "Automatisierung ansehen",
+  "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
+  "f1542f9c3b9e65a7": [["name"], " wartet auf Ihre Zustimmung, um weiterzumachen."],
   "fad6916d0976b676": "and",
   "4c1cbf09df577d5b": [
     [
@@ -11996,10 +12130,7 @@
   "1b724aa461039271": "Ablehnen",
   "1c222abac68ff49d": "Beenden",
   "f9069de91ef70184": "The answer was not sent",
-  "7063ce72c6b4e142": [["machine"], " is offline."],
-  "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
   "3c1b66a2c683daa3": "Send",
-  "9a726dafca1759f6": "Reply",
   "8f28480564d6452e": "Open the chat",
   "106cd1f2326e57d5": ["Chat mit ", ["bot"], " öffnen"],
   "ecfe4299ab3f4328": "This item no longer exists.",
@@ -12023,6 +12154,200 @@
   ],
   "c9c000c7afae13bd": "Du hast geantwortet.",
   "9bd09744be886094": ["Du hast geantwortet: ", ["answer"]],
+  "94fc391493f773bd": "Diese Nachricht ist abgelegt: Ihre Ausführung ging weiter oder wurde gestoppt, oder du hast sie abgelegt.",
+  "5a82e9a79fe278f7": "Diese Nachricht ist abgelegt.",
+  "a831858152688f2d": "Sie haben diese Nachricht abgelegt.",
+  "dbd3bc67fdd781d0": "Sie haben zugestimmt. Die Automatisierung lief weiter.",
+  "4ee96ab2ed21fbcf": ["Sie haben „", ["choice"], "“ gewählt. Die Automatisierung lief weiter."],
+  "5b31d5ea11bc9652": "Sie haben abgelehnt. Die Automatisierung nahm den anderen Weg.",
+  "60a8125f4f35579a": [
+    "Sie haben „",
+    ["choice"],
+    "“ gewählt. Die Automatisierung nahm den anderen Weg."
+  ],
+  "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
+  "204c0962da978f2b": [
+    "Keine Antwort kam rechtzeitig. Die Automatisierung hat selbst „",
+    ["choice"],
+    "“ gewählt."
+  ],
+  "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
+  "5590d52563aeea73": [
+    "Der Workflow „",
+    ["workflow"],
+    "“ ist pausiert. Die Automatisierung geht weiter, sobald er fortgesetzt wird."
+  ],
+  "7482d3e468ef8766": [
+    "Der Workflow „",
+    ["workflow"],
+    "“, den der Schritt „",
+    ["step"],
+    "“ gestartet hat, ist pausiert. Die Automatisierung geht weiter, sobald er fortgesetzt wird."
+  ],
+  "00ec8baf60515e88": [
+    "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Die Beschreibung von ",
+    ["item"],
+    " konnte nicht gelesen werden."
+  ],
+  "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
+  "502fd68ed19de45f": "Von einem Bot geschrieben",
+  "21c538ce28683a88": "Dieser Titel stammt aus dem Ticket",
+  "b20da05fdf0522ff": "Aus dem Ticket",
+  "581cfe30d122d904": "Dieser Titel stammt aus dem Pull Request",
+  "4859b4656cbf3213": "Aus dem Pull Request",
+  "118b34e96220c259": "Dieser Titel stammt aus dem, was die Automatisierung gelesen hat",
+  "136072c9b5d5ee97": "Aus dem, was die Automatisierung gelesen hat",
+  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald das Werkzeug installiert ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald das Werkzeug installiert ist."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald das Werkzeug installiert ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald das Werkzeug installiert ist."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Der Status „", ["state"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie einen existierenden Status nennt."],
+        "other": [["names"], " starten nichts, bis sie einen existierenden Status nennen."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Das Label „", ["label"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie ein existierendes Label nennt."],
+        "other": [["names"], " starten nichts, bis sie ein existierendes Label nennen."]
+      }
+    ]
+  ],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
   "6a66deb361123960": "Kommentar wird gepostet",
   "75a44bdd14d5f8f2": "Kommentieren",
   "77a81425efc4d055": "Sichtbarkeit des Kommentars",
@@ -14360,5 +14685,28 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "dfaeab20c8c7069c": "Der Bot ist gestoppt, oder du hast das angegeben.",
+  "a0860bb5ceacad51": ["Ein Bot arbeitet vielleicht noch auf ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Der Bot des Schritts „",
+    ["step"],
+    "“ arbeitet vielleicht noch auf ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "Der Bot ist gestoppt",
+  "a172cee35d9c69a7": [
+    "Dieser Schritt läuft vielleicht noch auf ",
+    ["machine"],
+    ". Von dort kam nie eine Antwort, ob die letzte Nachricht des Schritts angekommen ist. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe die Arbeit dort bei Bedarf."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nie gemeldet, ob der Bot seine letzte Nachricht erhalten hat. Er arbeitet dort vielleicht noch. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe den Bot dort bei Bedarf."
+  ]
 }

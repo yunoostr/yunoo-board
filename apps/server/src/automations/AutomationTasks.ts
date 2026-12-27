@@ -1,5 +1,5 @@
-// What an automation made of a scheduled task has beside its graph, and how its step sends the
-// task's prompt: as the scheduler does, under the task's own id.
+// How the step of an automation that holds a scheduled task sends the task's prompt: to the thread
+// the task keeps or to a new one, under the task's own id.
 import {
   type AutomationId,
   type AutomationStep,
@@ -12,14 +12,22 @@ import {
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { OrchestratorThreadMovedError } from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as taskLaunch from "../scheduledTasks/taskLaunch.ts";
-import { StepFailure } from "../workflows/workflow.ts";
+import { iso } from "../scheduledTasks/taskRow.ts";
+import * as KnownSecrets from "../secrets/KnownSecrets.ts";
+import type { StepFailure } from "../workflows/workflow.ts";
+import { AutomationInbox } from "./AutomationInbox.ts";
+import { Automations } from "./Automations.ts";
 import { stepFailure } from "./stepFailures.ts";
+import type { StoredTask } from "./taskStore.ts";
 
 export type PromptStep = Extract<AutomationStep, { readonly type: "prompt" }>;
 
@@ -40,11 +48,17 @@ export class AutomationTasks extends Context.Service<
       readonly runId: string;
       readonly step: PromptStep;
       readonly threadId: ThreadId | null;
+      /** The prompt with what a call gave filled in; the step's own when absent. */
+      readonly filledIn?: string | undefined;
     }) => Effect.Effect<ThreadId, StepFailure>;
   }
 >()("yunoo/automations/AutomationTasks") {}
 
-const isStepFailure = Schema.is(StepFailure);
+const isBotGone = Schema.is(taskLaunch.ScheduledTaskBotGoneError);
+const isThreadMoved = Schema.is(OrchestratorThreadMovedError);
+/** The keys the task's own scheduler starts runs under; the send of each keeps it. */
+export const TASK_KEY = "scheduled-task:";
+
 const decodeRows = Schema.decodeUnknownEffect(
   Schema.Array(
     Schema.Struct({
@@ -52,30 +66,91 @@ const decodeRows = Schema.decodeUnknownEffect(
       threadId: ScheduledTask.fields.threadId,
       createdBy: ScheduledTask.fields.createdBy,
       creationSource: ScheduledTask.fields.creationSource,
+      takenAt: Schema.NullOr(Schema.String),
     }),
   ),
 );
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const automations = yield* Automations;
+  const inbox = yield* AutomationInbox;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const secrets = yield* KnownSecrets.mask;
   const launch = yield* taskLaunch.make;
 
-  const taskOf = Effect.fn("AutomationTasks.taskOf")(
-    function* (id: AutomationId) {
-      const [task] = yield* sql`
-        SELECT task_id AS "id", thread_id AS "threadId", created_by AS "createdBy",
-          creation_source AS "creationSource"
-        FROM automation_tasks WHERE automation_id = ${id}
-      `.pipe(Effect.flatMap(decodeRows));
-      if (task !== undefined) return task;
-      return yield* stepFailure("This automation is not a scheduled task.", { code: "failed" });
+  const readFailed = (cause: AutomationStorageError["cause"]) =>
+    stepFailure(new AutomationStorageError({ operation: "read", cause }).message, {
+      code: "failed",
+    });
+  const taskOf = Effect.fn("AutomationTasks.taskOf")(function* (id: AutomationId) {
+    const [task] = yield* sql`
+      SELECT task_id AS "id", thread_id AS "threadId", created_by AS "createdBy",
+        creation_source AS "creationSource", taken_at AS "takenAt"
+      FROM automation_tasks WHERE automation_id = ${id}
+    `.pipe(Effect.flatMap(decodeRows), Effect.catch(readFailed));
+    if (task !== undefined) return task;
+    return yield* stepFailure("This automation is not a scheduled task.", { code: "failed" });
+  });
+
+  /** A thread that was deleted before it was bound took no task with it: it does here. */
+  const bind = Effect.fn("AutomationTasks.bind")(
+    function* (taskId: string, project: string, threadId: ThreadId) {
+      yield* automations.tasks.change(taskId, (task) =>
+        Effect.succeed(
+          task === undefined ||
+            task.row.thread_id !== null ||
+            task.row.thread_mode === "new_thread" ||
+            task.row.project_id !== project
+            ? undefined
+            : { ...task.row, thread_id: threadId },
+        ),
+      );
+      const shell = yield* threads.getThreadShell(threadId);
+      if (shell === null || shell.deletedAt != null) {
+        yield* automations.tasks.remove(({ row }) => row.thread_id === threadId);
+      }
+      yield* automations.taskTouched;
     },
-    Effect.mapError((error) =>
-      error._tag === "StepFailure"
-        ? error
-        : stepFailure(new AutomationStorageError({ operation: "read", cause: error }).message, {
-            code: "failed",
-          }),
+    // Its run started the thread already, so a write that fails only costs the binding.
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Could not bind a scheduled task to its first thread.", cause),
+    ),
+  );
+
+  /**
+   * Every later run would fail the same way: the task is paused, and its owner told why. One that
+   * was given another bot or thread meanwhile goes on.
+   */
+  const pause = Effect.fn("AutomationTasks.pause")(
+    function* (
+      input: { readonly automationId: AutomationId; readonly runId: string; readonly step: string },
+      taskId: string,
+      reason: string,
+      isSame: (task: StoredTask) => boolean,
+    ) {
+      const now = yield* DateTime.now;
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const { isWritten, task } = yield* automations.tasks.change(taskId, (known) =>
+            Effect.succeed(
+              known !== undefined && known.row.enabled === 1 && isSame(known)
+                ? { ...known.row, enabled: 0, next_run_at: null, updated_at: iso(now) }
+                : undefined,
+            ),
+          );
+          if (!isWritten || task === undefined) return;
+          yield* inbox.put({
+            ...input,
+            entry: { kind: "message", text: (yield* secrets).text(reason) },
+          });
+        }),
+      );
+      yield* automations.touched;
+      yield* automations.taskTouched;
+    },
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Could not pause a scheduled task that cannot run any more", cause),
     ),
   );
 
@@ -86,49 +161,64 @@ const make = Effect.gen(function* () {
       ),
     ),
     send: Effect.fn("AutomationTasks.send")(
-      function* ({ automationId, runId, step, threadId }) {
-        const task = yield* taskOf(automationId);
+      function* ({ automationId, filledIn, runId, step, threadId }) {
+        const { takenAt, ...task } = yield* taskOf(automationId);
         const settings = scheduledTaskPromptOf(step);
         if (settings === null) {
           return yield* stepFailure("Some of its settings need a newer version of Yunoo.", {
             code: "unsupported",
           });
         }
+        const [run] = yield* sql<{ readonly key: string; readonly startedAt: string }>`
+          SELECT idempotency_key AS "key", started_at AS "startedAt"
+          FROM workflow_runs WHERE run_id = ${runId}
+        `.pipe(Effect.catch(readFailed));
+        if (run !== undefined && takenAt !== null && run.startedAt < takenAt) {
+          return yield* stepFailure(
+            "An earlier version of Yunoo ran this task since, so this run no longer sends.",
+            { code: "failed" },
+          );
+        }
         const { bot, project, threadTitle, ...rest } = settings;
-        const key = `automation:${runId}:${step.id}`;
-        return yield* launch.send(
-          {
-            ...task,
-            ...rest,
-            title: threadTitle,
-            projectId: project,
-            threadId,
-            ...(bot === undefined ? {} : { botId: bot }),
-          },
-          {
-            commandId: CommandId.make(`scheduled-task:${key}`),
-            messageId: MessageId.make(`scheduled-task-message:${key}`),
-          },
-          // Its run started the thread already, so a write that fails only costs the binding.
-          (opened) =>
-            sql`
-              UPDATE automation_tasks SET thread_id = ${opened}
-              WHERE automation_id = ${automationId} AND thread_id IS NULL
-            `.pipe(
-              Effect.catchCause((cause) =>
-                Effect.logWarning("Could not bind a task to its first thread", cause),
-              ),
-              Effect.asVoid,
-            ),
+        // The scheduler's own key is the one it had before automations held tasks: sent under it
+        // by an earlier Yunoo, a message is not sent again here, nor the other way round.
+        const key = run?.key.startsWith(TASK_KEY)
+          ? run.key.slice(TASK_KEY.length)
+          : `automation:${runId}:${step.id}`;
+        const sent = yield* Effect.exit(
+          launch.send(
+            {
+              ...task,
+              ...rest,
+              ...(filledIn === undefined ? {} : { prompt: filledIn }),
+              title: threadTitle,
+              projectId: project,
+              threadId,
+              ...(bot === undefined ? {} : { botId: bot }),
+            },
+            {
+              commandId: CommandId.make(`${TASK_KEY}${key}`),
+              messageId: MessageId.make(`scheduled-task-message:${key}`),
+            },
+            (opened) => bind(task.id, project, opened),
+          ),
         );
+        if (sent._tag === "Success") return sent.value;
+        if (Cause.hasInterruptsOnly(sent.cause)) return yield* Effect.interrupt;
+        const failure = Cause.squash(sent.cause);
+        const reason = taskLaunch.dispatchErrorMessage(sent.cause);
+        const at = { automationId, runId, step: step.id };
+        if (isBotGone(failure)) {
+          yield* pause(at, task.id, reason, ({ row }) => row.bot_id === (bot ?? null));
+        } else if (isThreadMoved(failure) && failure.state === "departed") {
+          yield* pause(at, task.id, reason, ({ row }) => row.thread_id === threadId);
+        }
+        return yield* stepFailure(reason, { code: "failed" });
       },
-      Effect.catchCause((cause) => {
-        if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause as Cause.Cause<never>);
-        const failure = Cause.squash(cause);
-        return isStepFailure(failure)
-          ? Effect.fail(failure)
-          : stepFailure(taskLaunch.dispatchErrorMessage(cause), { code: "failed" });
-      }),
+      // A defect is no reason to leave the run waiting: its next time comes round as it did.
+      Effect.catchDefect((defect) =>
+        stepFailure(taskLaunch.errorMessage(defect), { code: "failed" }),
+      ),
     ),
   });
 });
