@@ -226,6 +226,8 @@ export const fakeTracker = () => {
     trouble: "disconnected" as ForgeTrouble,
     /** Another service there waits for the owner. */
     isLost: undefined as boolean | undefined,
+    /** Projects that fail for a reason of their own, whatever the others do. */
+    projects: new Map<string, ForgeTrouble>(),
   };
   /** Done once, as the next listing is asked for and before it is answered. */
   const once: { listed: Effect.Effect<void> } = { listed: Effect.void };
@@ -352,18 +354,23 @@ export const fakeTracker = () => {
       listings.push(what);
       const meanwhile = once.listed;
       once.listed = Effect.void;
-      return failing.reads === null
-        ? meanwhile
-        : Effect.fail(
-            new WorkflowForgeError({
-              reason: failing.reads,
-              trouble: failing.trouble,
-              isLost: failing.isLost,
-              service: "linear",
-              account: "linear.app",
-              project: "atelier",
-            }),
-          );
+      const own = failing.projects.get(what.slice(what.indexOf(":") + 1));
+      const reads = failing.reads ?? (own === undefined ? null : "This project cannot be read");
+      return Effect.andThen(
+        meanwhile,
+        reads === null
+          ? Effect.void
+          : Effect.fail(
+              new WorkflowForgeError({
+                reason: reads,
+                trouble: own ?? failing.trouble,
+                isLost: failing.isLost,
+                service: "linear",
+                account: "linear.app",
+                project: "atelier",
+              }),
+            ),
+      );
     });
 
   const service = WorkflowForge.of({

@@ -562,6 +562,12 @@ export class AutomationInbox extends Context.Service<
       readonly gone?: string;
       readonly automations: ReadonlyArray<{ readonly id: AutomationId; readonly name: string }>;
       readonly at: string;
+      /**
+       * Until when the project may have been read. Down for the same reason as an outage the owner
+       * put away, and since before it was told, it is a part of that one, found late: it is not
+       * told again.
+       */
+      readonly workedAt?: string;
     }) => Effect.Effect<void, AutomationStorageError>;
     /**
      * They see again: the mark goes, and the item once no automation waits on its account. The ones
@@ -570,6 +576,8 @@ export class AutomationInbox extends Context.Service<
     readonly watchRecovered: (
       automationIds: ReadonlyArray<AutomationId>,
     ) => Effect.Effect<ReadonlyArray<AutomationId>, AutomationStorageError>;
+    /** Puts away the items of accounts no automation waits on anymore, such as a deleted one's. */
+    readonly settleAll: Effect.Effect<void, AutomationStorageError>;
     /** The state or label an automation waits for exists again. */
     readonly targetFound: (
       automationId: AutomationId,
@@ -589,6 +597,10 @@ const itemId = (runId: string, step: string) => `${runId}:${step}`;
 /** No step's id holds a colon, so none is taken for it. */
 const failedId = (runId: string) => itemId(runId, ":failed");
 
+const Down = Schema.Array(Schema.Struct({ watches: Schema.String, project: Schema.String }));
+type Down = typeof Down.Type;
+const encodeDown = Schema.encodeSync(Schema.fromJsonString(Down));
+
 const Entry = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("message"),
@@ -606,9 +618,9 @@ const Entry = Schema.Union([
     automations: Schema.Array(Schema.String),
     gone: Schema.optionalKey(Schema.String),
     /** What cannot be read, under the name of its project; absent in an earlier version's. */
-    down: Schema.optionalKey(
-      Schema.Array(Schema.Struct({ watches: Schema.String, project: Schema.String })),
-    ),
+    down: Schema.optionalKey(Down),
+    /** When `down` last grew; absent in an earlier version's. */
+    spreadAt: Schema.optionalKey(Schema.String),
     /** What the owner put away: it is not told again before it can be read. */
     putAway: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
@@ -645,6 +657,9 @@ const SHORT_OUTAGE_MS = 10 * 60_000;
 
 /** Troubles that end by themselves; for any other, the owner has something to do. */
 const PASSING: ReadonlySet<string> = new Set(["unavailable", "waiting"]);
+/** A service that does not answer may ask to wait next: that is still the one outage. */
+const isSameReason = (one: string, other: string) =>
+  one === other || (PASSING.has(one) && PASSING.has(other));
 
 interface Failing {
   readonly automationId: string;
@@ -653,7 +668,6 @@ interface Failing {
   readonly since: string;
   readonly watches: string;
 }
-type Down = ReadonlyArray<{ readonly watches: string; readonly project: string }>;
 
 const TARGET_ACCOUNT = "target:";
 /** Stands for an account when one automation waits for a state or a label that is gone. */
@@ -953,8 +967,31 @@ const make = Effect.gen(function* () {
       for (const { account } of accounts) yield* settle(account, now);
       yield* tell;
     },
+    // What is put away meanwhile would be written over.
+    (effect) => sql.withTransaction(effect),
     Effect.mapError(failed("write")),
   );
+
+  /** Notes what is down in the items of an earlier version, which did not: it can be put away. */
+  const nameDown = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
+    const older = yield* sql<{ readonly id: string; readonly runId: string }>`
+      SELECT item_id AS "id", run_id AS "runId" FROM automation_inbox
+      WHERE item_id IN ${sql.in(ids)} AND kind = 'failure' AND done_at IS NULL
+        AND json_extract(body_json, '$.down') IS NULL
+    `;
+    if (older.length === 0) return;
+    const now = yield* failing;
+    for (const { id, runId } of older) {
+      const down = now
+        .filter(({ account }) => watchOf(account) === runId)
+        .map(({ watches }) => ({ watches, project: "" }));
+      yield* sql`
+        UPDATE automation_inbox
+        SET body_json = json_set(body_json, '$.down', json(${encodeDown(down)}))
+        WHERE item_id = ${id}
+      `;
+    }
+  });
 
   const forgetPlace = Effect.fn("AutomationInbox.forgetPlace")(
     function* (automationId: AutomationId | null) {
@@ -1452,30 +1489,35 @@ const make = Effect.gen(function* () {
       const rows = yield* select(sql`i.item_id = ${id}`);
       return rows[0] === undefined ? undefined : toItem(rows[0]);
     }),
-    done: Effect.fn("AutomationInbox.done")(function* (ids, by = "person") {
-      if (ids.length === 0) return;
-      // An approval leaves the list by its answer, never by being put away.
-      yield* sql`
-        UPDATE automation_inbox SET done_at = ${yield* nowIso},
-          body_json = CASE WHEN kind = 'failure' AND ${by} = 'person'
-            THEN json_set(body_json, '$.putAway', json((
-              SELECT json_group_array(json_extract(value, '$.watches'))
-              FROM json_each(body_json, '$.down')
-            ))) ELSE body_json END
-        WHERE item_id IN ${sql.in(ids)} AND kind != 'approval' AND done_at IS NULL
-      `.pipe(Effect.mapError(failed("write")));
-      // The messages put away are kept a while, the newest first, and then go.
-      yield* sql`
-        DELETE FROM automation_inbox WHERE kind != 'approval' AND done_at IS NOT NULL
-          AND json_extract(body_json, '$.putAway') IS NULL
-          AND item_id NOT IN (
-            SELECT item_id FROM automation_inbox
-            WHERE kind != 'approval' AND done_at IS NOT NULL
-            ORDER BY done_at DESC LIMIT ${MESSAGES_KEPT}
-          )
-      `.pipe(Effect.mapError(failed("write")));
-      yield* tell;
-    }),
+    done: Effect.fn("AutomationInbox.done")(
+      function* (ids, by = "person") {
+        if (ids.length === 0) return;
+        if (by === "person") yield* nameDown(ids);
+        // An approval leaves the list by its answer, never by being put away.
+        yield* sql`
+          UPDATE automation_inbox SET done_at = ${yield* nowIso},
+            body_json = CASE WHEN kind = 'failure' AND ${by} = 'person'
+              THEN json_set(body_json, '$.putAway', json((
+                SELECT json_group_array(json_extract(value, '$.watches'))
+                FROM json_each(body_json, '$.down')
+              ))) ELSE body_json END
+          WHERE item_id IN ${sql.in(ids)} AND kind != 'approval' AND done_at IS NULL
+        `;
+        // The messages put away are kept a while, the newest first, and then go.
+        yield* sql`
+          DELETE FROM automation_inbox WHERE kind != 'approval' AND done_at IS NOT NULL
+            AND json_extract(body_json, '$.putAway') IS NULL
+            AND item_id NOT IN (
+              SELECT item_id FROM automation_inbox
+              WHERE kind != 'approval' AND done_at IS NOT NULL
+              ORDER BY done_at DESC LIMIT ${MESSAGES_KEPT}
+            )
+        `;
+        yield* tell;
+      },
+      (effect) => sql.withTransaction(effect),
+      Effect.mapError(failed("write")),
+    ),
     watch: Effect.fn("AutomationInbox.watch")(
       function* (automationId, version) {
         const watches =
@@ -1843,9 +1885,12 @@ const make = Effect.gen(function* () {
         // What was put away and is over since goes before this failure is counted.
         yield* settle(failure.account, before);
         for (const { id } of failure.automations) {
+          // Not one paused or deleted while it was read: nothing would clear its failure.
           yield* sql`
           INSERT INTO automation_failures (automation_id, failure, account, failing_since)
-          VALUES (${id}, ${failure.trouble}, ${failure.account}, ${failure.at})
+          SELECT automation_id, ${failure.trouble}, ${failure.account}, ${failure.at}
+          FROM automations
+          WHERE automation_id = ${id} AND (enabled = 1 OR paused_by = 'starts')
           ON CONFLICT (automation_id) DO UPDATE SET
             failure = excluded.failure, account = excluded.account
         `;
@@ -1857,27 +1902,65 @@ const make = Effect.gen(function* () {
         for (const account of new Set(left.map((row) => row.account))) yield* settle(account, now);
 
         const runId = watchOf(failure.account);
-        const putAway = yield* putAwayOf(failure.account);
-        const isPutAway = (watches: string) =>
-          putAway.some(
-            ({ entry }) =>
-              entry.putAway?.includes(watches) === true &&
-              (!PASSING.has(entry.trouble) || PASSING.has(failure.trouble)),
-          );
-        const told = now.filter((row) => theirs.has(row.automationId) && !isPutAway(row.watches));
-        if (told.length === 0) return;
         const open = yield* openOf(failure.account);
+        const isNamed = (entry: { readonly down?: Down }, watches: string) =>
+          entry.down?.some((each) => each.watches === watches) === true;
+        const waiting = now.filter((row) => theirs.has(row.automationId));
+        const silent = new Set<string>();
+        const putAway = [];
+        for (const { id, entry } of yield* putAwayOf(failure.account)) {
+          // One that joined late is named nowhere: down for another reason, it is told of that.
+          const leaves = waiting.filter(
+            ({ watches }) =>
+              entry.putAway?.includes(watches) === true &&
+              !isNamed(entry, watches) &&
+              !isSameReason(entry.trouble, failure.trouble),
+          );
+          const still = (entry.putAway ?? []).filter(
+            (watches) => !leaves.some((row) => row.watches === watches),
+          );
+          if (leaves.length > 0) {
+            const body = yield* encodeEntry({ ...entry, putAway: still });
+            yield* sql`UPDATE automation_inbox SET body_json = ${body} WHERE item_id = ${id}`;
+          }
+          putAway.push({ id, entry: { ...entry, putAway: still } });
+          if (PASSING.has(entry.trouble) && !PASSING.has(failure.trouble)) continue;
+          for (const watches of still) silent.add(watches);
+        }
+        const { workedAt } = failure;
+        const same =
+          workedAt === undefined
+            ? undefined
+            : putAway.find(
+                ({ entry }) =>
+                  isSameReason(entry.trouble, failure.trouble) &&
+                  entry.spreadAt !== undefined &&
+                  workedAt <= entry.spreadAt,
+              );
+        const isTold = (watches: string) => open !== undefined && isNamed(open.entry, watches);
+        const down = waiting.filter((row) => !silent.has(row.watches));
+        const joins = same === undefined ? [] : down.filter((row) => !isTold(row.watches));
+        if (same !== undefined && joins.length > 0) {
+          const body = yield* encodeEntry({
+            ...same.entry,
+            putAway: [...same.entry.putAway, ...new Set(joins.map(({ watches }) => watches))],
+          });
+          yield* sql`UPDATE automation_inbox SET body_json = ${body} WHERE item_id = ${same.id}`;
+        }
+        const told = down.filter((row) => !joins.includes(row));
+        const [first] = told;
+        if (first === undefined) return;
         if (open === undefined && PASSING.has(failure.trouble)) {
           const since = Math.min(...told.map((row) => Date.parse(row.since)));
           if (Date.parse(failure.at) - since < SHORT_OUTAGE_MS) return;
         }
         const known = open?.entry;
         const adds = [...new Set(told.map((row) => row.watches))]
-          .filter((watches) => known?.down?.some((each) => each.watches === watches) !== true)
+          .filter((watches) => !isTold(watches))
           .map((watches) => ({ watches, project: failure.project }));
         // An earlier version did not note which project each name stands for.
         const isOlder = known !== undefined && known.down === undefined;
-        const down = [...(known?.down ?? []), ...adds];
+        const allDown = [...(known?.down ?? []), ...adds];
         const body = yield* encodeEntry({
           kind: "failure",
           service: failure.service,
@@ -1889,9 +1972,10 @@ const make = Effect.gen(function* () {
                 automations: namesOf(now, failure.account),
               }
             : {
-                projects: projectsOf(down),
-                automations: namesOf(now, failure.account, down),
-                down,
+                projects: projectsOf(allDown),
+                automations: namesOf(now, failure.account, allDown),
+                down: allDown,
+                spreadAt: adds.length > 0 ? failure.at : (known?.spreadAt ?? failure.at),
               }),
           ...(failure.gone === undefined ? {} : { gone: failure.gone }),
         });
@@ -1900,7 +1984,7 @@ const make = Effect.gen(function* () {
           INSERT INTO automation_inbox (
             item_id, automation_id, run_id, step, kind, body_json, created_at
           ) VALUES (
-            ${itemId(runId, failure.at)}, ${failure.automations[0]!.id}, ${runId}, 'watch',
+            ${itemId(runId, failure.at)}, ${first.automationId}, ${runId}, 'watch',
             'failure', ${body}, ${failure.at}
           )
           ON CONFLICT (item_id) DO NOTHING
@@ -1910,7 +1994,24 @@ const make = Effect.gen(function* () {
         }
         yield* tell;
       },
+      // What is put away meanwhile would be written over, and told again.
+      (effect) => sql.withTransaction(effect),
       Effect.mapError(failed("write")),
+    ),
+    settleAll: Effect.gen(function* () {
+      const accounts = yield* sql<{ readonly account: string }>`
+        SELECT DISTINCT substr(run_id, ${watchOf("").length + 1}) AS "account"
+        FROM automation_inbox
+        WHERE kind = 'failure'
+          AND (done_at IS NULL OR json_extract(body_json, '$.putAway') IS NOT NULL)
+      `;
+      if (accounts.length === 0) return;
+      const now = yield* failing;
+      for (const { account } of accounts) yield* settle(account, now);
+    }).pipe(
+      (effect) => sql.withTransaction(effect),
+      Effect.mapError(failed("write")),
+      Effect.withSpan("AutomationInbox.settleAll"),
     ),
     watchRecovered: Effect.fn("AutomationInbox.watchRecovered")(function* (automationIds) {
       if (automationIds.length === 0) return [];

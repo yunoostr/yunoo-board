@@ -80,9 +80,14 @@ export const maskedAbout = <About extends AutomationEventAbout>(mask: Mask, abou
 /** What a graph is held together by: names the app looks up, never text a person reads. */
 const GRAPH_NAMES: ReadonlySet<string> = new Set(["id", "type", "ref", "key"]);
 
-const graphWith = (text: (value: string) => string, graph: AutomationGraph): AutomationGraph => {
+/** `graph` with each of its texts, the `index`-th of them, as `text` gives it. */
+const graphWith = (
+  text: (value: string, index: number) => string,
+  graph: AutomationGraph,
+): AutomationGraph => {
+  let index = 0;
   const masked = (value: Schema.Json): Schema.Json => {
-    if (typeof value === "string") return text(value);
+    if (typeof value === "string") return text(value, index++);
     if (typeof value !== "object" || value === null) return value;
     if (Array.isArray(value)) return value.map(masked);
     return Object.fromEntries(
@@ -124,10 +129,23 @@ const endedEarly = (text: string, room: number) => {
  * it makes a text more than its field may hold, that text ends early.
  */
 export const maskedGraph = (mask: Mask, graph: AutomationGraph): AutomationGraph => {
-  const whole = graphWith(mask.text, graph);
-  return isGraph(whole)
-    ? whole
-    : graphWith((value) => endedEarly(mask.text(value), value.length), graph);
+  const texts: Array<{ readonly written: string; readonly masked: string }> = [];
+  const whole = graphWith((written) => {
+    const masked = mask.text(written);
+    texts.push({ written, masked });
+    return masked;
+  }, graph);
+  if (isGraph(whole)) return whole;
+  // One text too long says nothing of the others: each is tried in turn, the ones after it as
+  // written, and only one that does not fit ends early.
+  const shown = texts.map(({ written }) => written);
+  for (const [at, { written, masked }] of texts.entries()) {
+    shown[at] = masked;
+    if (masked.length > written.length && !isGraph(graphWith((_, index) => shown[index]!, graph))) {
+      shown[at] = endedEarly(masked, written.length);
+    }
+  }
+  return graphWith((_, index) => shown[index]!, graph);
 };
 
 export class KnownSecrets extends Context.Service<
