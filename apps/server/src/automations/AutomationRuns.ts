@@ -1846,8 +1846,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         UPDATE automation_hook_calls SET started = 1
         WHERE automation_id = ${id} AND call_key = ${callKey}
       `;
-      // Not noted, a start that is stored stands all the same: sent again, its key finds the run.
-      yield* outcome === "started" ? Effect.ignore(note) : note;
+      // Not noted, a start stored or kept stands all the same: sent again, its key finds it.
+      yield* outcome === "skipped" ? note : Effect.ignore(note);
     }
     // Under this call's own key, the run found is the one a try before this one made.
     if (outcome === "already") return startKey === freshKey ? "started" : "duplicate";

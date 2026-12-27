@@ -203,8 +203,8 @@ export const layer = HttpApiBuilder.group(
           return json(500, { error: "internal_error" }, "error");
       }
     });
-    // A server that stops interrupts its requests: one whose run is stored still says so. Only
-    // reading what is sent, and starting a scheduled task, is cut short.
+    // A server that stops interrupts its requests: one whose run is stored still says so. What is
+    // cut short is reading a request, the wait for what takes it in, and starting a scheduled task.
     const whole = { uninterruptible: true };
     return handlers
       .handleRaw("webhookPost", handler, whole)

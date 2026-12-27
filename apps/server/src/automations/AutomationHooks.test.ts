@@ -799,9 +799,65 @@ describe("AutomationHooks", () => {
           CREATE TRIGGER refuse BEFORE UPDATE ON automation_hook_calls
           BEGIN SELECT RAISE(ABORT, 'refused'); END
         `;
-        assert.strictEqual(yield* send(id, call), "accepted");
+        // The clock runs, or a call that is tried again would never give up.
+        const sent = Effect.raceFirst(send(id, call), Effect.forever(TestClock.adjust("1 second")));
+        assert.strictEqual(yield* sent, "accepted");
+        assert.strictEqual(yield* sent, "duplicate");
         yield* sql`DROP TRIGGER refuse`;
         assert.strictEqual(yield* send(id, call), "duplicate");
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("a start that is kept is accepted, though what tells its call apart is not noted", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* pausedByStarts();
+        assert.deepStrictEqual(yield* heldStarts, [1]);
+        yield* sql`
+          CREATE TRIGGER refuse BEFORE UPDATE ON automation_hook_calls
+          BEGIN SELECT RAISE(ABORT, 'refused'); END
+        `;
+        // The clock runs, or a call that is tried again would never give up.
+        const call = Effect.raceFirst(
+          send(id, numbered(30)),
+          Effect.forever(TestClock.adjust("1 second")),
+        );
+        assert.strictEqual(yield* call, "accepted");
+        assert.strictEqual(yield* call, "accepted");
+        assert.deepStrictEqual(yield* heldStarts, [2]);
+        assert.lengthOf(started, 20);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("a caller that hangs up before its automation is found starts nothing", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ ignoreDuplicates: false });
+        const { path } = yield* hooks.address({ id });
+        const busy = yield* Deferred.make<void>();
+        const free = yield* Deferred.make<void>();
+        const holding = yield* Deferred.succeed(busy, undefined).pipe(
+          Effect.andThen(Deferred.await(free)),
+          sql.withTransaction,
+          Effect.forkChild,
+        );
+        yield* Deferred.await(busy);
+        // As a request asks: nothing else interrupts it.
+        const sent = Effect.uninterruptible(send(id, { path }));
+        const waiting = yield* Effect.forkChild(sent, { startImmediately: true });
+        const hangUp = yield* Effect.forkChild(Fiber.interrupt(waiting), {
+          startImmediately: true,
+        });
+        yield* Deferred.succeed(free, undefined);
+        yield* Effect.forEach([holding, hangUp], Fiber.await);
+        assert.lengthOf(started, 0);
+        assert.strictEqual(yield* sent, "accepted");
         assert.lengthOf(started, 1);
       }).pipe(Effect.provide(server()));
     }),

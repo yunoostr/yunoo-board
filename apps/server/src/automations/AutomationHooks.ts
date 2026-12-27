@@ -18,6 +18,7 @@ import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -521,6 +522,28 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const notDelivered = <E>(cause: Cause.Cause<E>) =>
+    Effect.as(Effect.logWarning("A call to an automation failed", cause), "error" as const);
+
+  /** The automation a call is for, or why it is for none. */
+  const knownBy = Effect.fnUntraced(function* (request: HookRequest) {
+    if (yield* stop.isShut) return "error" as const;
+    if (!(yield* isOn)) return "not_found" as const;
+    const [row] = yield* sql<{
+      readonly id: AutomationId;
+      readonly token: string;
+      readonly key: string | null;
+    }>`
+      SELECT automation_id AS "id", token, signing_key AS "key"
+      FROM automation_hooks WHERE hook_id = ${request.hookId}
+    `;
+    // Compared all the same when there is none, so the time taken says nothing either.
+    const right = yield* constantTimeEquals(request.token, row?.token ?? "").pipe(
+      Effect.provideService(Digest.Digest, digest),
+    );
+    return row === undefined || !right ? ("not_found" as const) : row;
+  });
+
   return AutomationHooks.of({
     address,
 
@@ -627,30 +650,19 @@ const make = Effect.gen(function* () {
       );
     }),
 
-    deliver: Effect.fn("AutomationHooks.deliver")(
-      function* (request) {
-        if (yield* stop.isShut) return "error";
-        if (!(yield* isOn)) return "not_found";
-        const [row] = yield* sql<{
-          readonly id: AutomationId;
-          readonly token: string;
-          readonly key: string | null;
-        }>`
-          SELECT automation_id AS "id", token, signing_key AS "key"
-          FROM automation_hooks WHERE hook_id = ${request.hookId}
-        `;
-        // Compared all the same when there is none, so the time taken says nothing either.
-        const right = yield* constantTimeEquals(request.token, row?.token ?? "").pipe(
-          Effect.provideService(Digest.Digest, digest),
-        );
-        if (row === undefined || !right) return "not_found";
-        // Once known, a call goes to its end though its caller hangs up.
-        return yield* Effect.uninterruptible(deliverKnown(row.id, row.key, row.token, request));
-      },
-      Effect.catchCause((cause) =>
-        Effect.as(Effect.logWarning("A call to an automation failed", cause), "error" as const),
-      ),
-    ),
+    // Once known, a call goes to its end though its caller hangs up. Until then it can be cut
+    // short, even in a request that is not interrupted: nothing of it is stored.
+    deliver: Effect.fn("AutomationHooks.deliver")(function* (request) {
+      const known = yield* knownBy(request).pipe(
+        Effect.catchCause(notDelivered),
+        Effect.interruptible,
+      );
+      if (typeof known === "string") return known;
+      return yield* deliverKnown(known.id, known.key, known.token, request).pipe(
+        Effect.catchCause(notDelivered),
+        Effect.uninterruptible,
+      );
+    }),
   });
 });
 

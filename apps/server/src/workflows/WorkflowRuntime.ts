@@ -462,12 +462,16 @@ const startingAgain = Effect.fail(
   }),
 );
 
-/** The engine a delivery goes to, unless the server stops and takes nothing more in. */
+/**
+ * The engine a delivery goes to, unless the server stops and takes nothing more in. Until it has
+ * one nothing is stored, so a sender that hangs up ends the wait, even in a request that is not
+ * interrupted: sent again, the delivery would start a second run.
+ */
 const takenIn = <A>(engine: Effect.Effect<A>, stop: Stop) => {
   const turnedAway = Effect.fail(new Workflows.WorkflowsStoppingError());
   return Effect.flatMap(stop.isShut, (shut) =>
     shut ? turnedAway : Effect.raceFirst(engine, Effect.andThen(stop.shut, turnedAway)),
-  );
+  ).pipe(Effect.interruptible);
 };
 
 /**

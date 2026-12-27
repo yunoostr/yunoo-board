@@ -1059,6 +1059,92 @@ it.effect("a server that stops turns away in time what waits for an engine that 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect.each(["replaced", "turned on"] as const)(
+  "a sender that hangs up while the engine is %s starts nothing, and starts one run again",
+  (how) =>
+    Effect.gen(function* () {
+      const building = yield* Deferred.make<void>();
+      const up = yield* Deferred.make<void>();
+      const storing = yield* Deferred.make<void>();
+      const store = yield* Deferred.make<void>();
+      const stored: Array<string> = [];
+      let builds = 0;
+      const engine = () =>
+        Layer.effect(
+          Workflows.Workflows,
+          Effect.gen(function* () {
+            if (++builds > 1 || how === "turned on") {
+              yield* Deferred.succeed(building, undefined);
+              yield* Deferred.await(up);
+            }
+            return Workflows.Workflows.of({
+              ...Workflows.disabled,
+              deliver: ({ request }) =>
+                Effect.gen(function* () {
+                  if (request.body === "slow") {
+                    yield* Deferred.succeed(storing, undefined);
+                    yield* Deferred.await(store);
+                  }
+                  stored.push(request.body);
+                  return Option.some({ runId: `run-${stored.length}` });
+                }),
+            });
+          }),
+        );
+      const hangsUp = Effect.fnUntraced(function* (
+        workflows: Workflows.Workflows["Service"],
+        replace: Effect.Effect<void, never, Scope.Scope>,
+      ) {
+        // As a request asks: nothing else interrupts it.
+        const sent = (body: string) =>
+          workflows
+            .deliver({
+              hookId: "wf-beside.in",
+              token: "token",
+              request: { method: "POST", headers: {}, query: "", body },
+            })
+            .pipe(Effect.uninterruptible);
+        const hangUp = (waiting: Fiber.Fiber<unknown, unknown>) =>
+          Effect.forkChild(Fiber.interrupt(waiting), { startImmediately: true });
+        yield* clockRuns.close;
+        yield* replace;
+        yield* Deferred.await(building);
+        const waiting = yield* Effect.forkChild(sent("again"));
+        yield* TestClock.adjust("10 seconds");
+        assert.isUndefined(waiting.pollUnsafe());
+        const gone = yield* hangUp(waiting);
+        yield* Deferred.succeed(up, undefined);
+        yield* clockRuns.open;
+        yield* Fiber.join(gone);
+        assert.deepStrictEqual(stored, []);
+        yield* sent("again");
+        assert.deepStrictEqual(stored, ["again"]);
+        // Once an engine has it, it goes to its end.
+        const slow = yield* Effect.forkChild(sent("slow"));
+        yield* Deferred.await(storing);
+        const late = yield* hangUp(slow);
+        yield* Deferred.succeed(store, undefined);
+        yield* Fiber.join(late);
+        assert.deepStrictEqual(stored, ["again", "slow"]);
+      });
+      if (how === "replaced") {
+        const { publish, runtime } = yield* published({ engine });
+        yield* Effect.flatMap(Workflows.Workflows, (workflows) =>
+          hangsUp(workflows, publish(2)),
+        ).pipe(Effect.provide(runtime), Effect.scoped, ticking);
+        return;
+      }
+      const { made, directory } = yield* setup(undefined, engine);
+      yield* Effect.gen(function* () {
+        const { turn, context } = yield* WorkflowRuntime.gate(made, directory);
+        yield* hangsUp(
+          Context.get(context, Workflows.Workflows),
+          Effect.asVoid(Effect.forkScoped(turn(true))),
+        );
+      }).pipe(Effect.scoped, ticking);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 // A rescan loads a file again only when it or a helper it imports changed, so a load that fails
 // on a missing helper must count that helper as imported for its creation to be seen.
 it.live("a load that cannot find a helper counts it among the files it imports", () =>
