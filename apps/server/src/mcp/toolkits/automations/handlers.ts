@@ -251,8 +251,9 @@ const handlers = {
         case "start_over":
           return { automation: readOf(yield* proposals.startOver(by, id)) };
         case "try": {
-          const tried = yield* proposals.tryIt(by, id, input.item);
+          // Read first: refused for having read too much, it has not spent a try.
           const { problems } = yield* proposals.read(by, id);
+          const tried = yield* proposals.tryIt(by, id, input.item);
           return {
             wroteNothing: true,
             tried: fromOutside(tried),

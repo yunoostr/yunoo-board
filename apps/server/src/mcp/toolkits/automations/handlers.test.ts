@@ -3,10 +3,14 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { WS_METHODS } from "@yunoo/contracts";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import { McpSchema } from "effect/ai";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import { TestClock } from "effect/testing";
 
 import * as AutomationProposals from "../../../automations/AutomationProposals.ts";
 import * as AutomationReview from "../../../automations/AutomationReview.ts";
@@ -15,6 +19,7 @@ import { pullRequestOf } from "../../../automations/testing/fakeTracker.ts";
 import { owned, SECRET } from "../../../automations/testing/proposalServer.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
 import { MODES, scopeOf, server, withTool } from "./automationsTool.testkit.ts";
 import * as AutomationsHandlers from "./handlers.ts";
@@ -180,6 +185,25 @@ it.effect("says which problems are the bot's to fix, and which only the owner se
   ),
 );
 
+it.effect("a try refused for too many reads is not spent", () =>
+  withTool(({ tracker, ask }) =>
+    Effect.gen(function* () {
+      const automation = yield* owned;
+      for (let left = AutomationProposals.READS_PER_HOUR; left > 0; left -= 1) {
+        yield* ask({ action: "read", automation });
+      }
+      const listed = tracker.listings.length;
+      for (const action of ["read", "try"]) {
+        const refused = yield* Effect.flip(ask({ action, automation }));
+        assert.include(refused.message, `${AutomationProposals.READS_PER_HOUR} reads an hour`);
+      }
+      assert.lengthOf(tracker.listings, listed);
+      yield* TestClock.adjust("61 minutes");
+      yield* ask({ action: "try", automation });
+    }),
+  ),
+);
+
 it.effect("a try of every step that writes leaves the services as they were", () =>
   withTool(({ tracker, ask }) =>
     Effect.gen(function* () {
@@ -321,7 +345,33 @@ it.effect.each([
   ),
 );
 
-it.effect("is off: no agent is offered it, and a call to it finds no tool", () =>
+// A tool nobody can act on is of no use: the owner sees, applies and refuses what it prepares.
+it("is offered to a bot's thread, with the owner's own methods to decide on what it prepares", () => {
+  assert.strictEqual(
+    Context.getOrUndefined(
+      AutomationsToolkit.tools.yunoo_automations.annotations,
+      McpSchema.EnabledWhen,
+    ),
+    McpInvocationContext.hiddenUnlessBotThreadWithAutomations,
+  );
+  assert.includeMembers(Object.values(WS_METHODS), [
+    WS_METHODS.automationsSubscribeProposals,
+    WS_METHODS.automationsGetProposal,
+    WS_METHODS.automationsApplyProposal,
+    WS_METHODS.automationsRefuseProposal,
+  ]);
+});
+
+it.effect.each([
+  { who: "a bot's thread finds and calls it", isBot: true, isOn: true, finds: true },
+  { who: "any other thread neither finds nor calls it", isBot: false, isOn: true, finds: false },
+  {
+    who: "with automations off, a bot's thread neither finds nor calls it",
+    isBot: true,
+    isOn: false,
+    finds: false,
+  },
+])("$who, up front or by search", ({ finds, isBot, isOn }) =>
   Effect.gen(function* () {
     const { layer } = yield* server;
     const transport = McpHttpServer.layerMcpTransport(
@@ -331,10 +381,16 @@ it.effect("is off: no agent is offered it, and a call to it finds no tool", () =
       ),
     ).pipe(
       Layer.provide(layer),
-      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(ServerSettings.layerTest({ automationsEnabled: isOn })),
       Layer.provide(
         Layer.mock(McpSessionRegistry.McpSessionRegistry)({
-          resolve: () => Effect.succeed(scopeOf("own")),
+          resolve: () =>
+            Effect.succeed({
+              ...scopeOf("own"),
+              capabilities: new Set<McpInvocationContext.McpCapability>(
+                isBot ? ["orchestration", "bot-memory"] : ["orchestration"],
+              ),
+            }),
         }),
       ),
     );
@@ -373,12 +429,16 @@ it.effect("is off: no agent is offered it, and a call to it finds no tool", () =
     });
     const call = { name: "yunoo_automations", arguments: { action: "list" } };
     const deferred = { "yunoo-tool-exposure": "deferred-proxy" };
-    assert.notInclude(yield* rpc({}, "tools/list", {}), "yunoo_automations");
-    assert.notInclude(yield* rpc(deferred, "tools/list", {}), "yunoo_automations");
-    assert.include(yield* rpc({}, "tools/call", call), "not found");
-    assert.include(
+    const search = { name: "tool_search", arguments: { query: "select:yunoo_automations" } };
+    const offered = [
+      yield* rpc({}, "tools/list", {}),
+      yield* rpc(deferred, "tools/call", search),
+    ].map((answer) => answer.includes("Prepare the owner's automations"));
+    assert.deepStrictEqual(offered, [finds, finds]);
+    const called = [
+      yield* rpc({}, "tools/call", call),
       yield* rpc(deferred, "tools/call", { name: "tool_call", arguments: call }),
-      "Tool 'yunoo_automations' not found",
-    );
+    ].map((answer) => !answer.includes("not found"));
+    assert.deepStrictEqual(called, [finds, finds]);
   }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
 );

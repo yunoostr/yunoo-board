@@ -1,7 +1,7 @@
 import { AutomationId, type AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { needsOwner } from "./automations";
+import { hasProposals, needsOwner } from "./automations";
 
 const entry = (extra: Partial<AutomationSummary>) => ({
   environmentId: EnvironmentId.make("mac"),
@@ -31,4 +31,16 @@ it("counts only what the inbox does not, and nothing paused", () => {
   expect(needsOwner(entry({ problem: "unavailable" }))).toBe(false);
   expect(needsOwner(entry({ watching: false }))).toBe(false);
   expect(needsOwner(entry({ enabled: false, lastRun: stopped }))).toBe(false);
+});
+
+it("asks no proposals of a server older than them, nor of one with automations off", () => {
+  const server = (automationsEnabled: boolean, automationProposals?: boolean) => ({
+    settings: { automationsEnabled },
+    environment: {
+      capabilities: automationProposals === undefined ? {} : { automationProposals },
+    },
+  });
+  expect(hasProposals(server(true, true))).toBe(true);
+  expect(hasProposals(server(true))).toBe(false);
+  expect(hasProposals(server(false, true))).toBe(false);
 });

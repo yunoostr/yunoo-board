@@ -185,6 +185,8 @@ export interface McpInvocationScope {
   readonly workflows?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  /** True while Labs → Automations is on here; `/mcp` reads it per request. Unset is off. */
+  readonly automations?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a Tailscale address. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -251,12 +253,13 @@ export const hiddenUnlessBotThread = (): boolean => {
   return scope?.thread !== undefined && scope.capabilities.has("bot-memory");
 };
 
-/**
- * `McpSchema.EnabledWhen` for `yunoo_automations`: nobody is offered it, and a call is refused as
- * one to a tool that is not there, until the owner has a screen to see and apply what a bot
- * proposes. The tool takes `hiddenUnlessBotThread` with that screen, which `AutomationReview` serves.
- */
-export const hiddenUntilOwnerCanApply = (): boolean => false;
+/** `McpSchema.EnabledWhen` for the automations tool: a bot's thread, while Automations is on. */
+export const hiddenUnlessBotThreadWithAutomations = (): boolean => {
+  if (!hiddenUnlessBotThread()) return false;
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.automations === true;
+};
 
 /** Whether this server reaches the user's apps (Composio works here); false until wired. */
 export const AppsAvailable = Context.Reference<() => boolean>("yunoo/mcp/AppsAvailable", {

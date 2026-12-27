@@ -9,8 +9,11 @@ import {
   type AutomationTryResult,
   type AutomationTryStep,
   type AutomationValue,
+  type EnvironmentId,
   isAutomationTextPart,
 } from "@yunoo/contracts";
+import { findProjectByPath } from "@yunoo/client-runtime/state/projects";
+import { isWindowsDrivePath } from "@yunoo/shared/path";
 import { useGT, useLocale } from "gt-react";
 import {
   ClockIcon,
@@ -64,16 +67,20 @@ export interface StepText {
  * A setting as one line: its text, with the name of each info an earlier step gives, as `named`
  * writes it among the owner's words.
  */
-function useValueText(graph: AutomationGraph | undefined, named?: (name: string) => string) {
+export function useValueText(
+  graph: AutomationGraph | undefined,
+  named?: (name: string, reference: AutomationReference) => string,
+) {
   const infoName = useInfoNames();
-  const nameOf = ({ step: from, path }: AutomationReference) => {
+  const nameOf = (reference: AutomationReference) => {
+    const { step: from, path } = reference;
     const name = infoName(
       path,
       from === AUTOMATION_TRIGGER_ID
         ? graph?.trigger
         : graph?.steps.find((step) => step.id === from),
     );
-    return named === undefined ? name : named(name);
+    return named === undefined ? name : named(name, reference);
   };
   return (value: AutomationValue | undefined) =>
     (value ?? [])
@@ -99,6 +106,22 @@ function useClockTime() {
   };
 }
 
+/** Whether a setting names a project by its folder rather than its id, as a run reads it. */
+export const isProjectFolder = (project: string) =>
+  project.startsWith("/") || isWindowsDrivePath(project);
+
+/** The project a setting names by its id, or by its folder on the automation's machine. */
+export function useProjectAt(environmentId: EnvironmentId | undefined) {
+  const projects = useProjects();
+  return (project: string | undefined) =>
+    project !== undefined && isProjectFolder(project)
+      ? findProjectByPath(
+          projects.filter((each) => each.environmentId === environmentId),
+          project,
+        )
+      : projects.find((each) => each.id === project);
+}
+
 /** The names, the lines and the logos of an automation's trigger and steps. */
 export function useStepText(
   automation: Pick<Automation, "services">,
@@ -108,12 +131,12 @@ export function useStepText(
   const gt = useGT();
   const locale = useLocale();
   const clock = useClockTime();
-  const projects = useProjects();
+  const projectAt = useProjectAt(bots?.environmentId);
   const valueText = useValueText(graph);
-  const projectName = (project: string | undefined) =>
-    projects.find((each) => each.id === project)?.title ?? project ?? "";
+  const projectName = (project: string | undefined) => projectAt(project)?.title ?? project ?? "";
   const service = (project: string | undefined, kind: "issues" | "pullRequests") => {
-    const found = project === undefined ? undefined : automation.services?.[project]?.[kind];
+    const id = projectAt(project)?.id ?? project;
+    const found = id === undefined ? undefined : automation.services?.[id]?.[kind];
     return found === undefined || found === null ? null : servicePresentation(found);
   };
   const where = (project: string | undefined, kind: "issues" | "pullRequests") => {
@@ -131,12 +154,16 @@ export function useStepText(
     new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
   const plain = (Icon: StepText["Icon"]) => ({ Icon, logo: false });
   // "1 heure", "2 heures": the locale's own words and plural for a length of time.
-  const duration = (amount: number, unit: string) =>
-    new Intl.NumberFormat(locale, {
-      style: "unit",
-      unit: unit === "minutes" ? "minute" : unit === "days" ? "day" : "hour",
-      unitDisplay: "long",
-    }).format(amount);
+  const duration = (amount: number, unit: string) => {
+    const known = { minutes: "minute", hours: "hour", days: "day" }[unit];
+    return known === undefined
+      ? `${amount} ${unit}`
+      : new Intl.NumberFormat(locale, {
+          style: "unit",
+          unit: known,
+          unitDisplay: "long",
+        }).format(amount);
+  };
   const logoOf = (
     project: string | undefined,
     kind: "issues" | "pullRequests",
@@ -190,7 +217,9 @@ export function useStepText(
               ? gt`An issue gets the label ${{ to }}`
               : value.change === "assignee"
                 ? gt`An issue is assigned to ${{ to }}`
-                : gt`An issue moves to ${{ to }}`,
+                : value.change === undefined || value.change === "state"
+                  ? gt`An issue moves to ${{ to }}`
+                  : gt`An issue changes`,
           line: where(value.project, "issues"),
           ...logoOf(value.project, "issues", IssueGlyph.issue),
         };

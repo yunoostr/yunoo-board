@@ -92,6 +92,40 @@ export function useServiceConnection(
       : "unknown";
 }
 
+/** Whether each service answers now, by its kind; asked again on coming back to the window. */
+export function useServiceConnections(
+  environmentId: EnvironmentId,
+  used: ReadonlyArray<{ readonly service: string; readonly project: string }>,
+): ReadonlyArray<ServiceConnection> {
+  const target = { environmentId, input: {} };
+  const trackers = useEnvironmentQuery(
+    used.some(({ service }) => !isHost(service))
+      ? issueTrackerEnvironment.connections(target)
+      : null,
+  );
+  const hosts = useEnvironmentQuery(
+    used.some(({ service }) => isHost(service)) ? sourceControlEnvironment.discovery(target) : null,
+  );
+  const isPending = trackers.isPending || hosts.isPending;
+  const refresh = () => {
+    trackers.refresh();
+    hosts.refresh();
+  };
+  useLiveRefresh(isPending ? null : refresh, {
+    enabled: used.length > 0,
+    key: `automation-services:${environmentId}`,
+    intervalMs: null,
+    refreshOnShow: true,
+  });
+  return used.map(({ service, project }) => {
+    const { data, error } = isHost(service) ? hosts : trackers;
+    if (data === null) return error === null ? "checking" : "unknown";
+    return "sourceControlProviders" in data
+      ? hostConnection(data, service)
+      : trackerConnection(data, service, project);
+  });
+}
+
 /** Where the settings connect this service. */
 export const connectionSettings = (environmentId: EnvironmentId, service: string | undefined) =>
   ({

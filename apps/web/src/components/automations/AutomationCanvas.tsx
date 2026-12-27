@@ -17,7 +17,15 @@ import {
   UserCheckIcon,
   XIcon,
 } from "lucide-react";
-import { type ElementType, type ReactNode, type RefObject, useRef, useState } from "react";
+import {
+  type ElementType,
+  type ReactNode,
+  type RefObject,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
@@ -252,6 +260,13 @@ export interface RanCard {
   readonly answers: ReadonlyArray<string>;
 }
 
+/** Who added or changed a card, on the page that reviews a change. */
+export interface CardMark {
+  readonly kind: "added" | "changed";
+  /** In words, above the card. */
+  readonly label: string;
+}
+
 interface CardProps {
   readonly text: StepText;
   readonly id: string;
@@ -261,6 +276,7 @@ interface CardProps {
   readonly tried?: { readonly step: AutomationTryStep | null; readonly line: string | null };
   /** On the page of a run, what it did there. */
   readonly ran?: RanCard;
+  readonly mark?: CardMark | undefined;
   readonly onSelect: () => void;
 }
 
@@ -286,6 +302,10 @@ const cardLook = (props: CardProps) =>
       "opacity-50",
     props.ran !== undefined && !props.selected && RAN_BORDER[props.ran.state],
     wentThrough(props) && !stoppedAt(props) && !props.selected && "border-success/60",
+    props.mark?.kind === "added" && "border-dashed",
+    props.mark !== undefined &&
+      !props.selected &&
+      (props.mark.kind === "added" ? "border-success/60" : "border-info/60"),
   );
 
 /** Where a run stands on a card. */
@@ -488,13 +508,19 @@ const ranLink = (state: RanState | undefined) =>
         ? "border-destructive"
         : "border-success";
 
-const Line = (props: { readonly className?: string; readonly ran?: RanState | undefined }) => (
+const Line = (props: {
+  readonly className?: string;
+  readonly ran?: RanState | undefined;
+  /** It leads to a step the reviewed change adds. */
+  readonly added?: boolean;
+}) => (
   <div
     aria-hidden
     className={cn(
       "w-0 border-l",
       props.ran !== undefined && props.ran !== "none" && "border-l-2",
       ranLink(props.ran),
+      props.added === true && "border-dashed border-success",
       props.className,
     )}
   />
@@ -517,6 +543,8 @@ export interface CanvasProps {
     readonly card: (node: CanvasNode) => RanCard;
     readonly link: (place: Place) => RanState;
   };
+  /** On the page that reviews a change, the steps it adds or changes, by step id. */
+  readonly marks?: ReadonlyMap<string, CardMark>;
   readonly choices: ReadonlyArray<StepChoice>;
   readonly bots: StepBots;
   /** What a bot's step did on the newest run, by step id. */
@@ -533,8 +561,8 @@ function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
   const { path } = props;
   const ran = props.ran?.link(path.place);
   if (path.kind === "end") {
-    // Under a run's last step nothing follows; a path with no step still shows it was taken.
-    if (ran !== undefined && path.place.branch === undefined) return null;
+    // Under a last step to look at nothing follows; a path with no step still shows.
+    if ((ran !== undefined || props.readOnly) && path.place.branch === undefined) return null;
     return (
       <div className="flex flex-col items-center">
         <Line className="h-6" ran={ran} />
@@ -568,7 +596,11 @@ function PathView(props: CanvasProps & { readonly path: CanvasPath }) {
     <div className="flex flex-col items-center">
       {/* One unbroken line, the "+" over its middle. */}
       <div className="group/link relative flex h-14 flex-col items-center justify-center">
-        <Line className="absolute inset-y-0" ran={ran} />
+        <Line
+          className="absolute inset-y-0"
+          ran={ran}
+          added={props.marks?.get(path.node.id)?.kind === "added"}
+        />
         {props.readOnly ? null : (
           <AddStep
             place={path.place}
@@ -641,8 +673,10 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
   } else if (first !== undefined) {
     below = <PathView {...props} path={first} />;
   }
+  const mark = props.marks?.get(node.id);
   const card: CardProps = {
     id: node.id,
+    mark,
     text: props.textOf(node),
     selected: props.selected === node.id,
     problem: props.problems.has(node.id),
@@ -652,28 +686,44 @@ export function NodeView(props: CanvasProps & { readonly node: CanvasNode }) {
   };
   return (
     <div className="flex flex-col items-center">
-      {node.step?.type === "bot" ? (
-        <BotStepCard
-          {...card}
-          bots={props.bots}
-          step={node.step}
-          run={props.tried === undefined ? props.runOf(node.id) : null}
-        />
-      ) : (
-        <StepCard {...card} />
-      )}
+      <div className="relative">
+        {mark === undefined ? null : (
+          <span
+            className={cn(
+              "absolute start-1 end-[calc(50%+8px)] bottom-full mb-1 truncate text-xs",
+              mark.kind === "added" ? "text-success-foreground" : "text-info-foreground",
+            )}
+          >
+            {mark.label}
+          </span>
+        )}
+        {node.step?.type === "bot" ? (
+          <BotStepCard
+            {...card}
+            bots={props.bots}
+            step={node.step}
+            run={props.tried === undefined ? props.runOf(node.id) : null}
+          />
+        ) : (
+          <StepCard {...card} />
+        )}
+      </div>
       {below}
     </div>
   );
 }
 
 const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25] as const;
+/** The smallest zoom a canvas opens at: its cards are still read. */
+const READABLE = 0.75;
 
 /** The dotted surface the steps are drawn on, with its zoom. */
 export function CanvasView(props: {
   readonly canvas?: RefObject<HTMLDivElement | null>;
   /** Before the zoom, such as undo and redo; null for none. */
   readonly tools: ReactNode;
+  /** Opens zoomed out enough to show every step, while they can still be read. */
+  readonly opensWhole?: boolean;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -681,7 +731,7 @@ export function CanvasView(props: {
   const canvas = props.canvas ?? own;
   const content = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
-  const fit = () => {
+  const fit = (smallest: number) => {
     const box = canvas.current;
     const inner = content.current;
     if (box === null || inner === null) return;
@@ -690,8 +740,13 @@ export function CanvasView(props: {
       box.clientWidth / (inner.scrollWidth / zoom),
       box.clientHeight / (inner.scrollHeight / zoom),
     );
-    setZoom(Math.max(ZOOMS[0], Math.round(scale * 100) / 100));
+    setZoom(Math.max(smallest, Math.floor(scale * 100) / 100));
   };
+  const openWhole = useEffectEvent(() => {
+    if (props.opensWhole) fit(READABLE);
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the size of the steps is known once they are drawn
+  useLayoutEffect(() => openWhole(), []);
   const zoomBy = (by: 1 | -1) => {
     const at = ZOOMS.findIndex((each) => each >= zoom - 0.001);
     const next = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (at === -1 ? 4 : at) + by))];
@@ -732,7 +787,12 @@ export function CanvasView(props: {
           <PlusIcon />
         </Button>
         <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-        <Button variant="ghost" size="icon-sm" aria-label={gt`Fit it all`} onClick={fit}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={gt`Fit it all`}
+          onClick={() => fit(ZOOMS[0])}
+        >
           <MaximizeIcon />
         </Button>
       </div>
