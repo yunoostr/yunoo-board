@@ -479,7 +479,11 @@ export function AutomationInboxDetail(props: {
           {item.kind === "failure" ? <FailureBody item={item} /> : null}
           {item.kind === "message" && item.mayStillWork !== undefined ? (
             <p className="text-sm wrap-anywhere">
-              {stepFailure.long({ code: "mayStillWork", name: item.mayStillWork.machine })}
+              {stepFailure.long({
+                code: "mayStillWork",
+                name: item.mayStillWork.machine,
+                notAsked: item.mayStillWork.notAsked,
+              })}
             </p>
           ) : null}
           {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (

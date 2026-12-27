@@ -505,8 +505,8 @@ it.effect("a start allowed by a person asks for the earlier one where it can be 
       // Its thread is gone there, so nothing of it is left to look for.
       { requesterId: "client:1", answers: [noThread], asked: ["k"], kept: undefined },
       // Nobody can say: the person hears of it first, and then may allow a new one.
-      { requesterId: null, answers: [answer], asked: [], kept: "k", isTold: undefined },
-      { requesterId: null, answers: [answer], asked: ["next"], kept: "next", isTold: true },
+      { requesterId: null, answers: [answer], asked: [], kept: "k", toldBy: undefined },
+      { requesterId: null, answers: [answer], asked: ["next"], kept: "next", toldBy: "k" },
     ];
     for (const each of cases) {
       const there = peer({ yunoo_thread_send: each.answers });
@@ -515,13 +515,13 @@ it.effect("a start allowed by a person asks for the earlier one where it can be 
         requesterId: each.requesterId,
       });
       const { kept, sent } = notes();
-      kept.sent = { ...earlier, ...(each.isTold === true ? { isTold: true } : {}) };
+      kept.sent = { ...earlier, ...(each.toldBy === undefined ? {} : { toldBy: each.toldBy }) };
       yield* Effect.flatMap(WorkflowAgentLinks.make, (links) =>
         links.start({ ...goOn, sent }, "env-b", "next", here),
       ).pipe(Effect.provide(there.layer), Effect.exit);
       assert.deepStrictEqual(requests(there), each.asked);
       assert.equal(kept.sent?.request, each.kept);
-      if (each.kept === "k" && each.asked.length === 0) assert.isTrue(kept.sent?.isTold);
+      if (each.kept === "k" && each.asked.length === 0) assert.equal(kept.sent?.toldBy, "next");
     }
   }),
 );
@@ -567,6 +567,46 @@ it.effect("takes no thread for an ended one only from a machine that knows who a
       assert.deepStrictEqual(there.calls[0]?.arguments.launchRequestId, "k");
     }
   }),
+);
+
+it.effect("a stop that cannot name a turn of ours is not sent", () =>
+  Effect.gen(function* () {
+    const there = peer({ yunoo_thread_interrupt: [{ status: "interrupt_requested" }] });
+    const { interrupt } = yield* Effect.provide(WorkflowAgentLinks.make, there.layer);
+    for (const options of [{ once: true }, undefined]) {
+      const failure = yield* Effect.flip(interrupt("thread-1", "env-b", undefined, options));
+      assert.deepInclude(failure, { machine: "Box", notAsked: true });
+    }
+    assert.lengthOf(there.calls, 0);
+  }),
+);
+
+it.effect(
+  "a start refused before its run could pause is refused again, and the next one goes",
+  () =>
+    Effect.gen(function* () {
+      const there = peer({ yunoo_thread_send: [answer] });
+      there.over.linkedAt = "2026-12-27T09:00:00.000Z";
+      const { kept, sent } = notes();
+      kept.sent = {
+        request: "k",
+        thread: "thread-1",
+        environment: "env-b",
+        machine: "Box",
+        linkedAt: "2026-12-27T08:00:00.000Z",
+        requesterId: null,
+      };
+      // A new engine each time: the first one stopped once it had noted the refusal.
+      const start = (key: string) =>
+        Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+          links.start({ ...goOn, sent }, "env-b", key, here),
+        ).pipe(Effect.provide(there.layer));
+      assert.equal((yield* Effect.flip(start("next"))).maybeStartedOn, "Box");
+      assert.equal((yield* Effect.flip(start("next"))).maybeStartedOn, "Box");
+      assert.deepStrictEqual(requests(there), []);
+      yield* start("after the pause");
+      assert.deepStrictEqual(requests(there), ["after the pause"]);
+    }),
 );
 
 it.effect("asks again for a refused stop after an hour, or as soon as the link is made again", () =>

@@ -26604,5 +26604,19 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "a172cee35d9c69a7": [
+    "Ten krok może nadal działać na ",
+    ["machine"],
+    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam pracę."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Przebieg zatrzymano, ale ",
+    ["machine"],
+    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam bota."
+  ]
 }

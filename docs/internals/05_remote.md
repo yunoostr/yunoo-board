@@ -99,7 +99,9 @@ side lists and revokes it in Sharing & access like any other session, and owns i
     confirmed the stop. The step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
     an automation. A target that does not answer is asked again every 30 seconds; one that refused,
     every hour or as soon as the link is made again. It ends once the target confirms, or the owner
-    says that the bot has stopped.
+    says that the bot has stopped. A stop only leaves if it names what this environment started: the
+    thread made for a launch, or the step's own turn. A message to a thread there was, without an
+    answer, has neither: the turn at work may be a person's, so the target is not asked (`notAsked`).
   - Known limit: a read-only link stops nothing, not even the engine's own steps. A new link with more
     access that proves the same key finds and stops them.
   - Known limit: a link refused at first keeps the name its first work was started under, also once

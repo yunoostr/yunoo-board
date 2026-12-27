@@ -20,6 +20,8 @@ export class WorkflowAgentError extends Schema.TaggedError<WorkflowAgentError>()
     final: Schema.optional(Schema.Boolean),
     /** The linked machine that did not confirm a stop. */
     machine: Schema.optional(Schema.String),
+    /** The stop was not sent: the turn to stop is not known, and another could be a person's. */
+    notAsked: Schema.optional(Schema.Boolean),
     /** The linked machine an earlier try of this start may have reached: it was not sent again. */
     maybeStartedOn: Schema.optional(Schema.String),
   },
@@ -61,8 +63,8 @@ export const AgentSent = Schema.Struct({
   answered: Schema.optional(Schema.Boolean),
   /** Made up for a start from before these were noted: `linkedAt` is when its run started. */
   isGuessed: Schema.optional(Schema.Boolean),
-  /** Its step paused to say that it may be at work: resumed, another may go instead. */
-  isTold: Schema.optional(Schema.Boolean),
+  /** The start refused because this one may be at work. A later one, once resumed, may go instead. */
+  toldBy: Schema.optional(Schema.String),
 });
 export type AgentSent = typeof AgentSent.Type;
 
@@ -196,8 +198,8 @@ export class WorkflowAgents extends Context.Service<
       options?: { readonly quiet?: Duration.Duration | undefined },
     ) => Effect.Effect<AgentResult, WorkflowAgentError>;
     /**
-     * Stop whatever the thread is doing, when its run is cancelled. `ended` when there was nothing
-     * to stop: the turn had already ended.
+     * Stop the turn, when its run is cancelled. `ended` when there was nothing to stop: the turn
+     * had already ended. On a linked machine, only a turn or a thread this run started is stopped.
      */
     readonly interrupt: (
       thread: {

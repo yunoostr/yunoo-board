@@ -24735,5 +24735,19 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "a172cee35d9c69a7": [
+    "Det här steget kanske fortfarande körs på ",
+    ["machine"],
+    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa arbetet där vid behov."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa boten där vid behov."
+  ]
 }

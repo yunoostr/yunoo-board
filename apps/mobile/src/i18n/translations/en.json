@@ -14427,5 +14427,19 @@
     "” may still be at work on ",
     ["machine"]
   ],
-  "a45ce028110cf674": "The bot has stopped"
+  "a45ce028110cf674": "The bot has stopped",
+  "a172cee35d9c69a7": [
+    "This step may still be running on ",
+    ["machine"],
+    ", which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the work there if needed."
+  ],
+  "22bcc71c34dd3ae7": [
+    "The run was stopped, but ",
+    ["machine"],
+    " never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ",
+    ["machine"],
+    ", and stop the bot there if needed."
+  ]
 }

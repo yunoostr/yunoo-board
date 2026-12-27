@@ -14694,5 +14694,19 @@
     "“ arbeitet vielleicht noch auf ",
     ["machine"]
   ],
-  "a45ce028110cf674": "Der Bot ist gestoppt"
+  "a45ce028110cf674": "Der Bot ist gestoppt",
+  "a172cee35d9c69a7": [
+    "Dieser Schritt läuft vielleicht noch auf ",
+    ["machine"],
+    ". Von dort kam nie eine Antwort, ob die letzte Nachricht des Schritts angekommen ist. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe die Arbeit dort bei Bedarf."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nie gemeldet, ob der Bot seine letzte Nachricht erhalten hat. Er arbeitet dort vielleicht noch. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe den Bot dort bei Bedarf."
+  ]
 }

@@ -533,7 +533,12 @@ export class WorkflowStore extends Context.Service<
     /** Says of steps whose machine did not confirm a stop that they may still be at work. */
     readonly stopsUnconfirmed: (
       runId: string,
-      steps: ReadonlyArray<{ readonly thread: RunningThread; readonly machine: string }>,
+      steps: ReadonlyArray<{
+        readonly thread: RunningThread;
+        readonly machine: string;
+        /** It was not asked: which turn to stop is not known. */
+        readonly notAsked: boolean;
+      }>,
     ) => Effect.Effect<ReadonlyArray<string>>;
     readonly waitAt: (address: SignalAddress) => Effect.Effect<WaitRow | undefined>;
     /** Every open wait on `key`, in one workflow or in all of them. */
@@ -1829,13 +1834,21 @@ export const make = Effect.gen(function* () {
       if (steps.length === 0) return [];
       const at = yield* now;
       const targets = jsonText(
-        steps.map(({ thread, machine }) => [
+        steps.map(({ thread, machine, notAsked }) => [
           thread.name,
           thread.row,
           detailCut(
-            `It may still be at work on ${machine}, which did not confirm that it stopped.`,
+            notAsked
+              ? `It may still be at work on ${machine}. Look at its thread there: Yunoo does not stop it, since the turn at work may be someone else's.`
+              : `It may still be at work on ${machine}, which did not confirm that it stopped.`,
           ),
-          encodeFailure({ code: MAY_STILL_WORK, name: machine, unsure: true }),
+          encodeFailure({
+            code: MAY_STILL_WORK,
+            name: machine,
+            unsure: true,
+            ...(notAsked ? { notAsked } : {}),
+          }),
+          Number(notAsked),
         ]),
       );
       const told = yield* sql<{ name: string }>`
@@ -1845,7 +1858,9 @@ export const make = Effect.gen(function* () {
         FROM json_each(${targets}) AS target
         WHERE run_id = ${runId} AND workflow_steps.name = json_extract(target.value, '$[0]')
           AND ${unstopped} AND ${turnRow} = json_extract(target.value, '$[1]')
-          AND json_extract(failure_json, '$.code') IS NOT ${MAY_STILL_WORK}
+          AND (json_extract(failure_json, '$.code') IS NOT ${MAY_STILL_WORK}
+            OR COALESCE(json_extract(failure_json, '$.notAsked'), 0)
+              != json_extract(target.value, '$[4]'))
         RETURNING workflow_steps.name AS name
       `.pipe(
         stored,
@@ -1879,7 +1894,8 @@ export const make = Effect.gen(function* () {
       return rows.map((row): RunningThread => {
         const sent = Option.getOrUndefined(decodeSent(row.sent_json));
         const known = { name: row.name, row: row.row, isSaidStopped: row.said !== null };
-        // A start whose answer never came: its thread, any turn of it, or the one it asked for.
+        // A start whose answer never came: the thread it asked for, or a message in one there was,
+        // of which no turn is known.
         if (sent !== undefined && sent.answered !== true) {
           const { environment, request, thread } = sent;
           return {

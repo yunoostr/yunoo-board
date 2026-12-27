@@ -299,7 +299,11 @@ export function AutomationRequest(props: {
       ) : null}
       {unstopped === undefined ? null : (
         <Text textRole="body">
-          {stepFailure.long({ code: "mayStillWork", name: unstopped.machine })}
+          {stepFailure.long({
+            code: "mayStillWork",
+            name: unstopped.machine,
+            notAsked: unstopped.notAsked,
+          })}
         </Text>
       )}
       {outcome === null && !hasLeft ? null : (

@@ -953,7 +953,9 @@ export function workflowPauseNote(
   if (failure?.code === "mayStillWork") {
     const machine = failure.name ?? resolve(msg("the other machine"));
     const outcome = resolve(
-      msg`${{ machine }} has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ${{ machine }} cannot stop it: make the link again with more access, or stop the work there.`,
+      failure.notAsked === true
+        ? msg`This step may still be running on ${{ machine }}, which never said whether the step's last message arrived. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ${{ machine }}, and stop the work there if needed.`
+        : msg`${{ machine }} has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ${{ machine }} cannot stop it: make the link again with more access, or stop the work there.`,
     );
     return { outcome, text: outcome, said: null, isDoubt: true, choices: null };
   }

@@ -150,6 +150,9 @@ export function useFailureText() {
       case "maybeStarted":
         return gt`The link to ${{ machine: name }} was made again before it said whether the bot started, and Yunoo cannot find out: the bot may already be at work there.`;
       case "mayStillWork":
+        if (failure.notAsked === true) {
+          return gt`The run was stopped, but ${{ machine: name }} never said whether the bot got its last message, so it may still be at work there. Yunoo does not stop it, because someone else may be at work in the same thread. Open that thread on ${{ machine: name }}, and stop the bot there if needed.`;
+        }
         return gt`The run was stopped, but ${{ machine: name }} has not confirmed that the bot stopped, so it may still be at work there. Yunoo asks again by itself. A read-only link to ${{ machine: name }} cannot stop it: make the link again with more access, or stop the bot there.`;
       default:
         return null;

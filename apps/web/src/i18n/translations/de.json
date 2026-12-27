@@ -25017,5 +25017,19 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "a172cee35d9c69a7": [
+    "Dieser Schritt läuft vielleicht noch auf ",
+    ["machine"],
+    ". Von dort kam nie eine Antwort, ob die letzte Nachricht des Schritts angekommen ist. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe die Arbeit dort bei Bedarf."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Der Lauf wurde gestoppt, aber ",
+    ["machine"],
+    " hat nie gemeldet, ob der Bot seine letzte Nachricht erhalten hat. Er arbeitet dort vielleicht noch. Yunoo stoppt ihn nicht, weil vielleicht jemand anderes im selben Thread arbeitet. Öffne diesen Thread auf ",
+    ["machine"],
+    " und stoppe den Bot dort bei Bedarf."
+  ]
 }

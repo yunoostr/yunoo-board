@@ -1253,6 +1253,11 @@ it("says where a bot may still be at work, how to stop it, and that a person sai
     .element(screen.getByRole("link", { name: "See the run" }))
     .toHaveAttribute("href", "/automations/env/auto-1/runs/run-1");
   await expect.element(screen.getByRole("button", { name: "The bot has stopped" })).toBeVisible();
+  const toLookAt = { machine: "Mac", stepTitle: "", notAsked: true };
+  await screen.rerender(detail({ ...working, mayStillWork: toLookAt } as AutomationInboxItem));
+  await expect.element(screen.getByText(/Open that thread on Mac/)).toBeVisible();
+  await expect.element(screen.getByText(/asks again by itself/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "The bot has stopped" })).toBeVisible();
   await screen.rerender(detail({ ...working, doneAt: "2026-12-23T11:00:00.000Z" }));
   await expect.element(screen.getByText("The bot has stopped, or you said it has.")).toBeVisible();
 });

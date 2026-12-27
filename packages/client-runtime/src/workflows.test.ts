@@ -411,15 +411,18 @@ describe("workflowPauseNote", () => {
   });
 
   it("names the machine in the line of a failed step, not a service that did not answer", () => {
-    const problem = (code: string) =>
+    const problem = (code: string, notAsked?: boolean) =>
       workflowBeatProblem({
-        failure: { code, name: "Mac", unsure: true },
+        failure: { code, name: "Mac", unsure: true, notAsked },
         detail: "what the server says",
       } as WorkflowBeat);
     expect(problem("maybeStarted")).toBe("This step may already be running on Mac.");
     expect(problem("mayStillWork")).toMatch(
       /^Mac has not confirmed that this step stopped, so it may still be running there\./,
     );
+    const toLookAt = problem("mayStillWork", true);
+    expect(toLookAt).toMatch(/^This step may still be running on Mac, .* Open that thread on Mac/);
+    expect(toLookAt).not.toContain("asks again");
   });
 
   it("offers to take a step as done only when nothing can tell and nothing needs it", () => {

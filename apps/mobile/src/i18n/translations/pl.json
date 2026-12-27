@@ -15850,5 +15850,19 @@
   "dfaeab20c8c7069c": "Bot się zatrzymał lub tak zaznaczono.",
   "a0860bb5ceacad51": ["Bot może nadal pracować na ", ["machine"]],
   "07f42b7869e3f59d": ["Bot z kroku „", ["step"], "” może nadal pracować na ", ["machine"]],
-  "a45ce028110cf674": "Bot się zatrzymał"
+  "a45ce028110cf674": "Bot się zatrzymał",
+  "a172cee35d9c69a7": [
+    "Ten krok może nadal działać na ",
+    ["machine"],
+    ": nie wiadomo, czy dotarła tam jego ostatnia wiadomość. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam pracę."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Przebieg zatrzymano, ale ",
+    ["machine"],
+    " nie daje odpowiedzi, czy bot dostał ostatnią wiadomość, więc może on nadal tam pracować. Yunoo go nie zatrzymuje, bo ktoś inny może pracować w tym samym wątku. Otwórz ten wątek na ",
+    ["machine"],
+    " i w razie potrzeby zatrzymaj tam bota."
+  ]
 }

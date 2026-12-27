@@ -24910,5 +24910,19 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "a172cee35d9c69a7": [
+    "Esta etapa talvez ainda esteja em execução em ",
+    ["machine"],
+    ", que nunca informou se a última mensagem da etapa chegou. O Yunoo não a interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ["machine"],
+    " e pare o trabalho lá, se necessário."
+  ],
+  "22bcc71c34dd3ae7": [
+    "A execução foi interrompida, mas ",
+    ["machine"],
+    " nunca informou se o bot recebeu a última mensagem, então ele talvez ainda esteja trabalhando lá. O Yunoo não o interrompe, porque outra pessoa pode estar trabalhando na mesma thread. Abra essa thread em ",
+    ["machine"],
+    " e pare o bot lá, se necessário."
+  ]
 }

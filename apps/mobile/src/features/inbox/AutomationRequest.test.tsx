@@ -469,6 +469,9 @@ describe("a message", () => {
     using screen = open(unstopped.id);
     expect(screen.text()).toContain("The bot of the step “Ship” may still be at work on Studio");
     expect(screen.text()).toContain("Studio has not confirmed that the bot stopped");
+    await lists({ ...unstopped, mayStillWork: { ...unstopped.mayStillWork, notAsked: true } });
+    expect(screen.text()).toContain("Open that thread on Studio");
+    expect(screen.text()).not.toContain("asks again by itself");
     // Putting it away says that the bot has stopped, so the button does too.
     expect(screen.button("Put away")).toBeUndefined();
     await screen.tap("See the run");

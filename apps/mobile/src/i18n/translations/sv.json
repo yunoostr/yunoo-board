@@ -14527,5 +14527,19 @@
     "” kanske fortfarande arbetar på ",
     ["machine"]
   ],
-  "a45ce028110cf674": "Boten har stoppats"
+  "a45ce028110cf674": "Boten har stoppats",
+  "a172cee35d9c69a7": [
+    "Det här steget kanske fortfarande körs på ",
+    ["machine"],
+    ", som aldrig svarade om stegets senaste meddelande kom fram. Yunoo stoppar det inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa arbetet där vid behov."
+  ],
+  "22bcc71c34dd3ae7": [
+    "Körningen stoppades, men ",
+    ["machine"],
+    " svarade aldrig om boten fick sitt senaste meddelande, så den kanske fortfarande arbetar där. Yunoo stoppar den inte, eftersom någon annan kanske arbetar i samma tråd. Öppna den tråden på ",
+    ["machine"],
+    " och stoppa boten där vid behov."
+  ]
 }

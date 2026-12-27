@@ -1920,6 +1920,8 @@ export const AutomationMayStillWork = Schema.Struct({
   machine: Schema.String,
   /** Empty for a step without a name of its own. */
   stepTitle: Schema.String,
+  /** The machine is not asked to stop it: the turn at work there may be someone else's. */
+  notAsked: Schema.optionalKey(Schema.Boolean),
 });
 
 /** A step that tells the owner something. */

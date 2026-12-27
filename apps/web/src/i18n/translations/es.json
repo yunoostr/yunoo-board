@@ -24901,5 +24901,19 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "a172cee35d9c69a7": [
+    "Puede que este paso siga ejecutándose en ",
+    ["machine"],
+    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el trabajo allí si hace falta."
+  ],
+  "22bcc71c34dd3ae7": [
+    "La ejecución se detuvo, pero ",
+    ["machine"],
+    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el bot allí si hace falta."
+  ]
 }

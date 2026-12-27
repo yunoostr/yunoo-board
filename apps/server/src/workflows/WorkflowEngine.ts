@@ -1626,7 +1626,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
           // It is asked for again: a linked machine that refused, or was off, may confirm later.
           const machine = Option.getOrUndefined(failure)?.machine || turn.sent?.machine;
           if (machine) {
-            unconfirmed.push({ thread, machine });
+            const notAsked = Option.getOrUndefined(failure)?.notAsked === true;
+            unconfirmed.push({ thread, machine, notAsked });
             return false;
           }
           if (Option.isNone(failure) || !failure.value.final) return false;

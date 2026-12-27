@@ -1298,11 +1298,13 @@ const make = Effect.gen(function* () {
           readonly step: string;
           readonly stepTitle: string;
           readonly machine: string;
+          readonly notAsked: number | null;
           readonly since: string;
         }>`
           SELECT s.run_id AS "runId", a.automation_id AS "automationId",
                  a.name AS "automationName", s.name AS "step",
                  json_extract(s.failure_json, '$.name') AS "machine", s.ended_at AS "since",
+                 json_extract(s.failure_json, '$.notAsked') AS "notAsked",
                  COALESCE((
                    SELECT json_extract(value, '$.title') FROM json_each(v.graph_json, '$.steps')
                    WHERE json_extract(value, '$.id') = s.name
@@ -1342,10 +1344,13 @@ const make = Effect.gen(function* () {
           const since = DateTime.toEpochMillis(DateTime.makeUnsafe(left.since));
           if (at - since < UNSTOPPED_SAID_AFTER_MS) continue;
           const { machine } = left;
+          const notAsked = left.notAsked === 1;
           const body = yield* encodeEntry({
             kind: "message",
-            text: `A run of ${automationName} was stopped, and a bot may still be at work on ${machine}, which did not confirm that it stopped.`,
-            mayStillWork: { machine, stepTitle },
+            text: notAsked
+              ? `A run of ${automationName} was stopped, and a bot may still be at work on ${machine}. Look at its thread there: Yunoo does not stop it, since the turn at work may be someone else's.`
+              : `A run of ${automationName} was stopped, and a bot may still be at work on ${machine}, which did not confirm that it stopped.`,
+            mayStillWork: { machine, stepTitle, ...(notAsked ? { notAsked } : {}) },
           });
           const said = yield* sql`
             INSERT INTO automation_inbox (

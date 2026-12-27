@@ -14646,5 +14646,19 @@
     "» siga trabajando en ",
     ["machine"]
   ],
-  "a45ce028110cf674": "El bot se ha detenido"
+  "a45ce028110cf674": "El bot se ha detenido",
+  "a172cee35d9c69a7": [
+    "Puede que este paso siga ejecutándose en ",
+    ["machine"],
+    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el trabajo allí si hace falta."
+  ],
+  "22bcc71c34dd3ae7": [
+    "La ejecución se detuvo, pero ",
+    ["machine"],
+    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el bot allí si hace falta."
+  ]
 }

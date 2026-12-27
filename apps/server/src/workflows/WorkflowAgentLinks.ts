@@ -192,12 +192,13 @@ export const make = Effect.gen(function* () {
           }
           asked = earlier.request;
           isFound = true;
-        } else if (!isSame && earlier.isTold === true) {
+        } else if (!isSame && earlier.toldBy !== undefined && earlier.toldBy !== requestId) {
           yield* sent.note(sending, true);
           isFirst = true;
           return;
         } else {
-          yield* sent.note({ ...earlier, isTold: true }, true);
+          // By which start: the same one, asked again before its run paused, is refused again.
+          yield* sent.note({ ...earlier, toldBy: requestId }, true);
           maybeStartedOn = earlier.machine;
         }
         return yield* new OrchestratorMcpFailure({
@@ -618,6 +619,15 @@ export const make = Effect.gen(function* () {
     const isByRequest = threadId === "" && runId !== undefined;
     const turn = `${environment} ${threadId} ${runId ?? ""}`;
     const link = yield* linkOf(environment);
+    const machine = sent?.machine || link?.label || environment;
+    // A message whose answer never came: the turn at work in its thread may be a person's.
+    if (threadId !== "" && runId === undefined) {
+      return yield* new WorkflowAgentError({
+        reason: `The agent may be at work on ${machine}, but its turn there is not known.`,
+        machine,
+        notAsked: true,
+      });
+    }
     const linkedAt = link === undefined ? undefined : DateTime.toEpochMillis(link.linkedAt);
     const now = yield* Clock.currentTimeMillis;
     const before = refusedStops.get(turn);
@@ -665,7 +675,7 @@ export const make = Effect.gen(function* () {
         ? `Environment ${environment} does not know this Yunoo as the one that started the agent.`
         : refused(environment, tool, failure),
       final: isFinal(failure),
-      machine: sent?.machine || link?.label || environment,
+      machine,
     });
     if (isFinal(failure)) refusedStops.set(turn, { linkedAt, at: now, error });
     return yield* error;
