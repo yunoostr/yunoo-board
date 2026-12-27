@@ -1707,7 +1707,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(Bots.Bots)({}),
   Layer.mock(Inbox.Inbox)({}),
   Layer.mock(PushDevices.PushDevices)({}),
-  Layer.mock(Automations.Automations)({}),
+  Layer.mock(Automations.Automations)({ tasks: {} as never }),
   Layer.mock(AutomationRuns.AutomationRuns)({}),
   Layer.mock(AutomationReview.AutomationReview)({ forgetBot: () => Effect.void }),
   Layer.mock(AutomationAskBot.AutomationAskBot)({}),

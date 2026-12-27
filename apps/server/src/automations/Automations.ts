@@ -9,6 +9,7 @@ import {
   AutomationGraphError,
   AutomationGraphTooLargeError,
   AutomationId,
+  type AutomationLastRun,
   type AutomationListResult,
   type AutomationNames,
   type AutomationNamesInput,
@@ -38,6 +39,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
+import { makeTaskStore, type TaskStore } from "./taskStore.ts";
 import { WorkflowForge, type WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -102,7 +104,7 @@ export class Automations extends Context.Service<
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
     /** The versions the engine needs: each newest one, and older ones a run has not finished. */
     readonly runnable: Effect.Effect<
-      ReadonlyArray<RunnableVersion | UnreadableVersion>,
+      ReadonlyArray<(RunnableVersion & { readonly isTask: boolean }) | UnreadableVersion>,
       AutomationStorageError
     >;
     /**
@@ -136,6 +138,13 @@ export class Automations extends Context.Service<
     readonly touches: Stream.Stream<void>;
     /** Tells `touches` of it, once stored. */
     readonly touched: Effect.Effect<void>;
+    /** The scheduled tasks automations hold, whether the setting is on or not. */
+    readonly tasks: Pick<TaskStore, "all" | "due" | "get" | "change" | "remove"> & {
+      /** Brings over what a start could not, and does nothing once all of it is. */
+      readonly reconcile: Effect.Effect<void>;
+    };
+    /** One each time an automation that holds a task was changed as an automation. */
+    readonly taskChanges: Stream.Stream<void>;
   }
 >()("yunoo/automations/Automations") {}
 
@@ -143,6 +152,8 @@ export class Automations extends Context.Service<
 export interface UnreadableVersion {
   readonly id: AutomationId;
   readonly version: number;
+  /** It holds a scheduled task, which runs whether automations are on or not. */
+  readonly isTask: boolean;
 }
 
 export interface RunnableVersion {
@@ -244,15 +255,17 @@ const decodeSummaries = Schema.decodeUnknownEffect(
       publishedVersion: fields.publishedVersion,
       createdAt: fields.createdAt,
       updatedAt: fields.updatedAt,
-      published: fields.published,
-      draft: fields.draft,
       watching: Schema.Number,
       problem: Schema.NullOr(Schema.String),
       pausedAt: Schema.NullOr(Schema.String),
       heldStarts: Schema.Number,
       heldFull: Schema.Number,
       pausedByPerson: Schema.Number,
-      nextRunAt: Schema.NullOr(Schema.String),
+      scheduleNextAt: Schema.NullOr(Schema.String),
+      taskNextAt: Schema.NullOr(Schema.String),
+      taskRunAt: Schema.NullOr(Schema.String),
+      taskRunStatus: Schema.NullOr(Schema.String),
+      taskRunError: Schema.NullOr(Schema.String),
       runStatus: Schema.NullOr(Schema.String),
       runStartedAt: Schema.NullOr(Schema.String),
       runEndedAt: Schema.NullOr(Schema.String),
@@ -271,6 +284,7 @@ const decodeRunnable = Schema.decodeUnknownEffect(
     graph: GraphJson,
     latest: Schema.Number,
     enabled: Schema.Number,
+    isTask: Schema.Number,
   }),
 );
 
@@ -279,11 +293,20 @@ const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
 const writeFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
 
-/** The graph as stored, refused when it is larger than an automation may be. */
-const storable = Effect.fn("Automations.storable")(function* (graph: AutomationGraph) {
+const isSameTrigger = Schema.toEquivalence(Schema.NullOr(AutomationTrigger));
+
+const bytesOf = (text: string) => new TextEncoder().encode(text).byteLength;
+/**
+ * The graph as stored, refused when it is larger than an automation may be. One that was already,
+ * as a long scheduled task can be, may be saved shorter.
+ */
+const storable = Effect.fn("Automations.storable")(function* (
+  graph: AutomationGraph,
+  before?: string,
+) {
   const json = yield* encodeGraph(graph).pipe(Effect.mapError(writeFailed));
-  const bytes = new TextEncoder().encode(json).byteLength;
-  if (bytes > AUTOMATION_LIMITS.graphBytes) {
+  const bytes = bytesOf(json);
+  if (bytes > AUTOMATION_LIMITS.graphBytes && (before === undefined || bytes >= bytesOf(before))) {
     return yield* new AutomationGraphTooLargeError({ bytes });
   }
   return json;
@@ -455,6 +478,20 @@ const make = Effect.gen(function* () {
     `.pipe(Effect.mapError(writeFailed));
   });
 
+  /** The graph a list shows: the one that runs, else the draft. */
+  const shownGraph = Effect.fnUntraced(function* (id: AutomationId, version: number | null) {
+    const runs =
+      version === null
+        ? Option.none()
+        : (decodedVersions.get(`${id}@${version}`) ??
+          graphOf(id, version, yield* versionText(id, version)));
+    if (Option.isSome(runs)) return runs;
+    const [row] = yield* sql<{ readonly draft: string }>`
+      SELECT draft_json AS "draft" FROM automations WHERE automation_id = ${id}
+    `.pipe(Effect.mapError(readFailed));
+    return row === undefined ? Option.none() : readGraph(row.draft);
+  });
+
   const versionText = Effect.fnUntraced(function* (id: AutomationId, version: number) {
     const [row] = yield* sql<{ readonly graph: string }>`
       SELECT graph_json AS "graph" FROM automation_versions
@@ -462,6 +499,49 @@ const make = Effect.gen(function* () {
     `;
     return row?.graph ?? null;
   }, Effect.mapError(readFailed));
+
+  const taskTouches = yield* PubSub.sliding<void>(1);
+  const tasks = makeTaskStore({
+    sql,
+    newId: Effect.map(Effect.orDie(random.uuidV4()), (id) => AutomationId.make(id)),
+    graphAt: Effect.fnUntraced(function* (id, version) {
+      const known = decodedVersions.get(`${id}@${version}`);
+      if (known !== undefined) return known;
+      const [row] = yield* sql<{ readonly graph: string }>`
+        SELECT graph_json AS "graph" FROM automation_versions
+        WHERE automation_id = ${id} AND version = ${version}
+      `;
+      return graphOf(id, version, row?.graph ?? null);
+    }),
+    told: ({ isPublished }) => (isPublished ? Effect.andThen(announce, touched) : touched),
+  });
+  /** After an automation changed: whoever plans the tasks hears of it when it holds one. */
+  const localNow = DateTime.withCurrentZoneLocal(DateTime.nowInCurrentZone);
+  /** Does `write` when it holds a task, and says whether it does. */
+  const taskOf = Effect.fnUntraced(
+    function* <E>(id: AutomationId, write: Effect.Effect<void, E>) {
+      const found = yield* sql`SELECT 1 FROM automation_tasks WHERE automation_id = ${id}`;
+      if (found.length > 0) yield* write;
+      return found.length > 0;
+    },
+    Effect.mapError((cause) => new AutomationStorageError({ operation: "write", cause })),
+  );
+  const taskTouched = Effect.asVoid(PubSub.publish(taskTouches, undefined));
+  // Before anything runs: the engine and what plans the tasks both start after this.
+  let isBroughtOver = false;
+  const reconcile = Effect.suspend(() =>
+    isBroughtOver ? Effect.succeed(true) : tasks.reconcile,
+  ).pipe(
+    Effect.catch((cause) =>
+      Effect.as(
+        Effect.logWarning("Scheduled tasks were not brought over to automations yet", { cause }),
+        false,
+      ),
+    ),
+    Effect.tap((isDone) => Effect.sync(() => (isBroughtOver = isDone))),
+    Effect.asVoid,
+  );
+  yield* reconcile;
 
   return Automations.of({
     list: Effect.gen(function* () {
@@ -486,9 +566,11 @@ const make = Effect.gen(function* () {
             FROM automation_held_starts h WHERE h.automation_id = g.automation_id
           ) AS "heldFull",
           g.enabled = 0 AND g.paused_by IS NOT 'starts' AS "pausedByPerson",
-          v.graph_json AS "published",
-          g.draft_json AS "draft",
-          COALESCE(t.next_run_at, s.next_at) AS "nextRunAt",
+          s.next_at AS "scheduleNextAt",
+          t.next_run_at AS "taskNextAt",
+          t.last_run_at AS "taskRunAt",
+          t.last_run_status AS "taskRunStatus",
+          t.last_run_error AS "taskRunError",
           r.status AS "runStatus",
           r.started_at AS "runStartedAt",
           r.ended_at AS "runEndedAt",
@@ -505,8 +587,6 @@ const make = Effect.gen(function* () {
           ) AS "watching",
           f.failure AS "problem"
         FROM automations g
-        LEFT JOIN automation_versions v
-          ON v.automation_id = g.automation_id AND v.version = g.published_version
         LEFT JOIN automation_schedules s ON s.automation_id = g.automation_id
         LEFT JOIN automation_tasks t ON t.automation_id = g.automation_id
         LEFT JOIN automation_failures f ON f.automation_id = g.automation_id
@@ -520,14 +600,13 @@ const make = Effect.gen(function* () {
         ORDER BY g.created_at, g.automation_id
       `.pipe(Effect.flatMap(decodeSummaries), Effect.mapError(readFailed));
       // A summary sends no graph, only what a list shows of the one that runs, else the draft.
-      const rows = found.map(({ published, draft, ...row }) => ({
-        ...row,
-        ...shownOf(
-          Option.getOrUndefined(
-            Option.orElse(graphOf(row.id, row.publishedVersion, published), () => readGraph(draft)),
-          ),
-        ),
-      }));
+      // Nor is one read here but once: a scheduled task's can be large.
+      const rows = yield* Effect.forEach(found, (row) =>
+        Effect.map(shownGraph(row.id, row.publishedVersion), (graph) => ({
+          ...row,
+          ...shownOf(Option.getOrUndefined(graph)),
+        })),
+      );
       // Read once per project from its settings, so a list shows each service's logo.
       const services = new Map<
         string,
@@ -576,6 +655,11 @@ const make = Effect.gen(function* () {
             problem,
             heldFull,
             pausedByPerson,
+            taskRunAt,
+            taskRunStatus,
+            taskRunError,
+            scheduleNextAt,
+            taskNextAt,
             ...row
           }) => {
             const triggerService =
@@ -586,10 +670,8 @@ const make = Effect.gen(function* () {
             const stepServices = [
               ...new Set(stepProjects.flatMap((step) => serviceOf(step.project, step.type) ?? [])),
             ];
-            return {
-              ...row,
-              enabled: row.enabled === 1,
-              lastRun:
+            const lastRunOf = (): AutomationLastRun | null => {
+              const run =
                 runStatus === null || runStartedAt === null
                   ? null
                   : {
@@ -599,7 +681,37 @@ const make = Effect.gen(function* () {
                       detail: runDetail === null ? null : mask.text(runDetail),
                       ...(runId === null ? {} : { runId }),
                       ...(failedStep === undefined ? {} : { failedStep }),
-                    },
+                    };
+              if (
+                taskRunAt === null ||
+                (taskRunStatus !== "succeeded" && taskRunStatus !== "failed")
+              )
+                return run;
+              const isItsOwn = run !== null && run.startedAt >= taskRunAt;
+              // Its run ends once the prompt is sent; the task knows how the bot's turn went, and
+              // what ran before an automation held it.
+              if (isItsOwn && (run.status !== "completed" || taskRunStatus === "succeeded")) {
+                return run;
+              }
+              return {
+                status: taskRunStatus === "succeeded" ? "completed" : "stopped",
+                startedAt: taskRunAt,
+                endedAt: isItsOwn ? run.endedAt : taskRunAt,
+                detail: taskRunError === null ? null : mask.text(taskRunError),
+                ...(isItsOwn && runId !== null ? { runId } : {}),
+              };
+            };
+            return {
+              ...row,
+              enabled: row.enabled === 1,
+              // Of the trigger it has now: another one's time stays stored until it is looked at.
+              nextRunAt:
+                row.trigger === "scheduledTask"
+                  ? taskNextAt
+                  : row.trigger === "time" || row.trigger === "interval"
+                    ? scheduleNextAt
+                    : null,
+              lastRun: lastRunOf(),
               ...(watches && row.enabled === 1 ? { watching: watching === 1 } : {}),
               ...(problem === null ? {} : { problem }),
               ...(heldFull === 1 ? { heldFull: true } : {}),
@@ -684,10 +796,11 @@ const make = Effect.gen(function* () {
     updateDraft: Effect.fn("Automations.updateDraft")(function* (input) {
       yield* enabled;
       if (input.graph !== undefined) yield* checked(input.graph, false);
-      const json = input.graph === undefined ? undefined : yield* storable(input.graph);
-      yield* transaction(
+      const isTask = yield* transaction(
         Effect.gen(function* () {
           const row = yield* rowOf(input.id);
+          const json =
+            input.graph === undefined ? undefined : yield* storable(input.graph, row.draft);
           // A name alone is not what runs: it neither waits for nor moves the draft's revision,
           // so renaming in one window never makes another one's next save a conflict.
           const graphChanged = json !== undefined;
@@ -704,15 +817,17 @@ const make = Effect.gen(function* () {
               updated_at = ${now}
             WHERE automation_id = ${input.id}
           `;
+          return yield* taskOf(input.id, tasks.mirror(input.id));
         }),
       );
       yield* touched;
+      if (isTask) yield* taskTouched;
       return yield* read(input.id);
     }),
 
     publish: Effect.fn("Automations.publish")(function* (input, alongside, first) {
       yield* enabled;
-      yield* transaction(
+      const isTask = yield* transaction(
         Effect.gen(function* () {
           if (first !== undefined) yield* first;
           const row = yield* rowOf(input.id);
@@ -735,10 +850,21 @@ const make = Effect.gen(function* () {
             WHERE automation_id = ${input.id}
           `;
           if (alongside !== undefined) yield* alongside(graph);
+          const before = row.published === null ? null : Option.getOrNull(readGraph(row.published));
+          // Its time was that of another trigger: the next look counts from now, as it does for one
+          // turned on again, and until then a list shows none.
+          if (before !== null && !isSameTrigger(before.trigger, graph.trigger)) {
+            yield* sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`;
+          }
+          return yield* taskOf(
+            input.id,
+            tasks.settled(input.id, yield* localNow, { published: graph, before }),
+          );
         }),
       );
       yield* announce;
       yield* touched;
+      if (isTask) yield* taskTouched;
       return yield* read(input.id);
     }),
 
@@ -750,9 +876,9 @@ const make = Effect.gen(function* () {
       }
       const now = yield* nowIso;
       // Turned on again, it starts from now: a time it was off for is not run late.
-      yield* transaction(
-        Effect.andThen(
-          sql`
+      const isTask = yield* transaction(
+        Effect.gen(function* () {
+          const wrote = yield* sql`
             UPDATE automations SET
               enabled = ${input.enabled ? 1 : 0},
               updated_at = ${now},
@@ -774,11 +900,15 @@ const make = Effect.gen(function* () {
               ${input.enabled ? sql`AND enabled = 0` : sql``}
               -- Paused just before: that pause stays as it was made.
               ${pausedBy === undefined ? sql`` : sql`AND enabled = 1`}
-          `,
-          sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
-        ),
+            RETURNING 1
+          `;
+          yield* sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`;
+          if (wrote.length === 0) return false;
+          return yield* taskOf(input.id, tasks.settled(input.id, yield* localNow));
+        }),
       );
       yield* touched;
+      if (isTask) yield* taskTouched;
       // What starts a run is decided before it starts: the engine runs the same versions.
       return yield* read(input.id);
     }),
@@ -799,24 +929,33 @@ const make = Effect.gen(function* () {
             WHERE automation_inbox.automation_id = ${input.id}
               AND automation_inbox.kind = 'failure' AND automation_inbox.run_id = heir.run_id
           `;
+          const isTask = yield* taskOf(input.id, tasks.forget(input.id));
           yield* sql`DELETE FROM automation_versions WHERE automation_id = ${input.id}`;
           yield* sql`DELETE FROM automations WHERE automation_id = ${input.id}`;
-          return found;
+          return { ...found, isTask };
         }),
       );
       yield* touched;
+      if (row.isTask) yield* taskTouched;
       // Only a published one is among what the engine runs.
       if (row.publishedVersion !== null) yield* announce;
     }),
 
-    runnable: sql<{ readonly id: AutomationId; readonly version: number }>`
+    runnable: sql<{
+      readonly id: AutomationId;
+      readonly version: number;
+      readonly isTask: number;
+    }>`
       SELECT
         a.automation_id AS "id",
         a.name,
         v.version,
         v.graph_json AS "graph",
         v.version = a.published_version AS "latest",
-        a.enabled
+        a.enabled,
+        EXISTS (
+          SELECT 1 FROM automation_tasks t WHERE t.automation_id = a.automation_id
+        ) AS "isTask"
       FROM automations a
       JOIN automation_versions v ON v.automation_id = a.automation_id
       WHERE v.version = a.published_version
@@ -836,11 +975,13 @@ const make = Effect.gen(function* () {
               ...read,
               latest: read.latest === 1,
               enabled: read.enabled === 1,
+              isTask: read.isTask === 1,
             })),
             // One that cannot be read must not take the others down, and its runs still need it.
             Effect.orElseSucceed(() => ({
               id: AutomationId.make(row.id),
               version: row.version,
+              isTask: row.isTask === 1,
             })),
           ),
         ),
@@ -886,6 +1027,8 @@ const make = Effect.gen(function* () {
       ),
     ),
     touched,
+    tasks: { ...tasks, reconcile },
+    taskChanges: Stream.fromPubSub(taskTouches),
   });
 });
 
