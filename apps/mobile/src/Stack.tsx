@@ -1,3 +1,4 @@
+import { AutomationRunScreen } from "./features/automations/AutomationRunScreen";
 import { AutomationScreen } from "./features/automations/AutomationScreen";
 import { AutomationsScreen } from "./features/automations/AutomationsScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
@@ -225,6 +226,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   Automations: msg("Automations"),
   Automation: msg("Automation"),
+  AutomationRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   Connections: msg("Environments"),
   EnvironmentScope: msg("Environments"),
@@ -794,6 +796,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
     Automation: createNativeStackScreen({
       screen: AutomationScreen,
       linking: { path: "automations/:environmentId/:automationId" },
+      options: pageRoute(),
+    }),
+    AutomationRun: createNativeStackScreen({
+      screen: AutomationRunScreen,
+      linking: { path: "automations/:environmentId/:automationId/runs/:runId" },
       options: pageRoute(),
     }),
     WorkflowRun: createNativeStackScreen({

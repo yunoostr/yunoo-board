@@ -23,6 +23,8 @@ import { AutomationHistory } from "./AutomationHistory";
 import { AutomationIcon } from "./AutomationIcon";
 import { type AutomationLine, useAutomationLine, useTroubleLine } from "./automationLine";
 import { AutomationsNotListed } from "./AutomationNotices";
+import { AutomationPublishAgain } from "./AutomationPublishAgain";
+import { AutomationRunNow } from "./AutomationRunNow";
 import { useAutomationState } from "./AutomationsScreen";
 import { useHeldText, useReleasingText, useWhen } from "./automationText";
 import { useTriggerText } from "./automationTriggerText";
@@ -45,6 +47,33 @@ function useNotice() {
   const held = useHeldText();
   const releasing = useReleasingText();
   return (automation: AutomationSummary): Notice | null => {
+    const { cannotStart, enabled, problem } = automation;
+    // Turned on, it still would not start: said while it is paused too.
+    if (cannotStart !== undefined && cannotStart !== "unreadable") {
+      const isAsItIs = cannotStart === "publish";
+      return {
+        tone: "warning",
+        text: enabled
+          ? isAsItIs
+            ? gt`This automation cannot start. Publish it again to put it back to work.`
+            : gt`This automation cannot start. Change its steps, then publish it to put it back to work.`
+          : isAsItIs
+            ? gt`This automation cannot start. Publish it again before you turn it on.`
+            : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`,
+      };
+    }
+    // As many kept as it can: it reads nothing meanwhile, which goes before how its last run went.
+    if (
+      enabled &&
+      cannotStart === undefined &&
+      automation.queueFull === undefined &&
+      automation.heldFull === true &&
+      (automation.heldStarts ?? 0) > 0 &&
+      problem !== "disconnected" &&
+      problem !== "missingTool"
+    ) {
+      return { tone: "plain", text: releasing.full(automation) };
+    }
     const wrong = trouble(automation, true);
     if (wrong !== null) return wrong;
     const run = automation.lastRun ?? null;
@@ -123,7 +152,8 @@ function AutomationBody(props: {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { environmentId, isAway, list } = props;
-  const { asked, current, mayWrite, toggle } = useAutomationSwitch(props);
+  const { asked, current, mayWrite, toggle, heard, published, refresh } =
+    useAutomationSwitch(props);
   const when = useWhen();
   const line = useAutomationLine()(current);
   const state = useAutomationState()(current);
@@ -178,15 +208,41 @@ function AutomationBody(props: {
               {notice.text}
             </Text>
           )}
+          {current.cannotStart === "publish" ? (
+            <AutomationPublishAgain
+              environmentId={environmentId}
+              automation={current}
+              isAway={isAway}
+              onHeard={heard}
+              onPublished={published}
+              onUnsure={refresh}
+            />
+          ) : null}
           {runId === undefined ? null : (
             <Button
               size="compact"
               label={gt`See the run`}
-              onPress={() => navigation.navigate("WorkflowRun", { environmentId, runId })}
+              onPress={() =>
+                navigation.navigate("AutomationRun", {
+                  environmentId,
+                  automationId: current.id,
+                  runId,
+                })
+              }
             />
           )}
         </View>
         <Trigger environmentId={environmentId} automation={current} />
+        <AutomationRunNow
+          environmentId={environmentId}
+          automation={current}
+          isOffered={
+            current.enabled &&
+            current.publishedVersion !== null &&
+            current.cannotStart === undefined
+          }
+          isAway={isAway || asked !== null || list.stopped === true}
+        />
       </View>
       <AutomationHistory
         environmentId={environmentId}
