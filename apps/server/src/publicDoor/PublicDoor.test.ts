@@ -12,8 +12,11 @@ import { AutomationId, AutomationStorageError, type ManagedPolicyDocument } from
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
@@ -22,6 +25,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as AutomationHooks from "../automations/AutomationHooks.ts";
 import * as Automations from "../automations/Automations.ts";
@@ -35,6 +39,7 @@ import { type FakeState, makeFakeTailscale, READY } from "./testing/fakeTailscal
 const PLATFORM = HostProcess.Platform.defaultValue();
 const BIN = NodePath.join(import.meta.dirname, "..", "bin.ts");
 const ID = AutomationId.make("one");
+const OTHER = AutomationId.make("two");
 const FUNNEL = (port: number) => [
   "funnel",
   `--https=${port}`,
@@ -47,6 +52,8 @@ interface Addresses {
   isOpen: boolean;
   takesCalls: boolean;
   allowsUnsigned?: boolean;
+  /** Another automation's address is open too. */
+  isOtherOpen?: boolean;
   /** The database does not answer. */
   isLost?: boolean;
 }
@@ -85,9 +92,12 @@ const machine = Effect.gen(function* () {
               return its.isLost === true
                 ? Effect.fail(new AutomationStorageError({ operation: "read", cause: "lost" }))
                 : Effect.succeed({
-                    open: its.isOpen
-                      ? [{ id: ID, allowsUnsigned: its.allowsUnsigned === true }]
-                      : [],
+                    open: [
+                      ...(its.isOpen
+                        ? [{ id: ID, allowsUnsigned: its.allowsUnsigned === true }]
+                        : []),
+                      ...(its.isOtherOpen === true ? [{ id: OTHER, allowsUnsigned: false }] : []),
+                    ],
                     takesCalls: its.takesCalls,
                   });
             }),
@@ -152,6 +162,8 @@ const machine = Effect.gen(function* () {
     rewriteLedger,
     openedOnce,
     start,
+    /** How many times its servers read the addresses. */
+    readCount: () => reads,
   };
 });
 
@@ -466,6 +478,57 @@ describe.skipIf(PLATFORM === "win32")("PublicDoor", () => {
       assert.lengthOf(tailscale.running(), 0);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
+
+  it.live("says which addresses are open, though another already keeps the door open", () =>
+    Effect.gen(function* () {
+      const { start } = yield* machine;
+      const { door, set, becomes } = yield* start();
+      const lists = (...addresses: ReadonlyArray<object>) =>
+        door.changes.pipe(
+          Stream.filter((each) => Equal.equals(each.addresses, addresses)),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+          Effect.timeout("20 seconds"),
+        );
+      const one = { id: ID, allowsUnsigned: false };
+      const other = { id: OTHER, allowsUnsigned: false };
+      yield* lists();
+      yield* door.setHook({ id: ID, isOpen: true });
+      const { addresses } = yield* becomes("open");
+      assert.deepStrictEqual(addresses, [one]);
+      yield* set({ isOtherOpen: true });
+      assert.strictEqual((yield* lists(one, other)).state, "open");
+      yield* set({ isOpen: false });
+      assert.strictEqual((yield* lists(other)).state, "open");
+      // Its automation is off: the address stays open, and nothing reaches it.
+      yield* set({ takesCalls: false });
+      assert.deepStrictEqual((yield* becomes("closed")).addresses, [other]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("tries less and less often to read them, and says once why it cannot", () => {
+    const said: Array<string> = [];
+    const logger = Logger.make(({ message }) => void said.push(String(message)));
+    return Effect.gen(function* () {
+      const { address, readCount, start } = yield* machine;
+      address.isLost = true;
+      yield* start();
+      // As it is made, then on each of the two touches a start brings.
+      yield* until(() => readCount() === 3);
+      const triesIn = Effect.fnUntraced(function* (seconds: number) {
+        const before = readCount();
+        yield* TestClock.adjust(Duration.seconds(seconds));
+        return readCount() - before;
+      });
+      const tries: Array<number> = [];
+      for (const seconds of [5, 10, 20, 40, 59, 1, 60]) tries.push(yield* triesIn(seconds));
+      assert.deepStrictEqual(tries, [1, 1, 1, 1, 0, 1, 1]);
+      assert.lengthOf(
+        said.filter((each) => each.includes("is not known")),
+        1,
+      );
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, Logger.layer([logger])]));
+  });
 
   it.live("does not open while all of this server is public", () =>
     Effect.gen(function* () {

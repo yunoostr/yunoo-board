@@ -23,6 +23,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -187,8 +188,14 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   const say = (next: AutomationInternetDoor) =>
     SubscriptionRef.update(door, (last) => ({
       ...(last.origin === undefined || next.state === "closed" ? {} : { origin: last.origin }),
+      ...(last.addresses === undefined ? {} : { addresses: last.addresses }),
       ...next,
     }));
+  /** Said apart from the state, which stays the same when another address is open already. */
+  const sayAddresses = (addresses: NonNullable<AutomationInternetDoor["addresses"]>) =>
+    SubscriptionRef.updateSome(door, (last) =>
+      Equal.equals(last.addresses, addresses) ? Option.none() : Option.some({ ...last, addresses }),
+    );
 
   /** Ends the command a server that died left behind, and forgets it. */
   const endLeftBehind = Effect.gen(function* () {
@@ -397,14 +404,20 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
 
   const retries = yield* PubSub.sliding<void>(1);
   let isRetrying = false;
+  let retryIn = RETRY_FIRST;
+  /** What went wrong the last time, until it goes well: said once, however long it lasts. */
+  let lastWrong: string | undefined;
   const settle = Effect.gen(function* () {
     const takesCalls = yield* Effect.gen(function* () {
       yield* claim;
       const internet = yield* readOpen;
       // First: once the door opens, what comes to the other server from the Internet is turned away.
       hasOpen = internet.open.length > 0;
+      yield* sayAddresses(internet.open);
       return internet.takesCalls;
     }).pipe(inTurn);
+    retryIn = RETRY_FIRST;
+    lastWrong = undefined;
     if (takesCalls && forbiddenBy === undefined) {
       if (holding === undefined) holding = yield* Effect.forkIn(hold, scope);
       return;
@@ -422,12 +435,21 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   }).pipe(
     Effect.catchCause(
       Effect.fnUntraced(function* (cause) {
-        yield* Effect.logWarning("Whether an address is open to the Internet is not known", cause);
+        const wrong = Cause.pretty(cause);
+        if (wrong !== lastWrong) {
+          yield* Effect.logWarning(
+            "Whether an address is open to the Internet is not known",
+            cause,
+          );
+        }
+        lastWrong = wrong;
         if (isRetrying) return;
         isRetrying = true;
+        const wait = retryIn;
+        retryIn = Duration.min(Duration.times(wait, 2), RETRY_AT_MOST);
         // Nothing else may touch it for long, and an address closed meanwhile would stay reachable.
         // Beside the rest: what does touch it meanwhile is acted on at once.
-        yield* Effect.sleep(RETRY_FIRST).pipe(
+        yield* Effect.sleep(wait).pipe(
           Effect.andThen(Effect.sync(() => (isRetrying = false))),
           Effect.andThen(PubSub.publish(retries, undefined)),
           Effect.forkIn(scope),

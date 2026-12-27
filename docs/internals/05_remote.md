@@ -115,6 +115,10 @@ for as long as an open address can take a call:
   bots propose. Publishing a version that no longer checks signatures without it, or no longer
   starts on a call, closes the address in the same transaction. The web app says so before, from
   `Automation.internet`, and recalls the agreement when the owner accepts a bot's proposal.
+- **Screens follow the server.** The door's subscription carries its state and every open address
+  (`AutomationInternetDoor.addresses`): the state alone does not move when another address already
+  keeps the door open. A screen shows the newer of that list and its own last answer, and reads the
+  address again on each new connection. When neither says, it shows that the address may be open.
 
 Yunoo asks for Tailscale 1.102 or later: before it, a request from the Internet could keep
 `tailscaled` busy for good.

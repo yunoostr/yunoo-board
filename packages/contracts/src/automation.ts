@@ -1650,6 +1650,10 @@ export const AutomationInternetDoor = Schema.Struct({
   organization: Schema.optionalKey(Schema.String),
   /** What goes before an open address's path: `https://name:port`. Kept while it is blocked. */
   origin: Schema.optionalKey(Schema.String),
+  /** The addresses their owner opened, reached or not. Absent until the server has read them. */
+  addresses: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: AutomationId, allowsUnsigned: Schema.Boolean })),
+  ),
 });
 export type AutomationInternetDoor = typeof AutomationInternetDoor.Type;
 
