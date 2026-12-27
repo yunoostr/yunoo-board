@@ -220,7 +220,7 @@ const offered = ({ name, description, inputSchema }: McpSchema.Tool) => ({
   inputSchema,
 });
 
-// Out of the budget below while nobody is offered it: what it will add once it is on.
+// The largest of a bot's own tools: it has a limit of its own inside the budget below.
 it.effect("yunoo_automations stays short", () =>
   Effect.gen(function* () {
     const mcp = yield* McpServer.McpServer;
@@ -248,7 +248,6 @@ it.effect("agent context matches the committed budget", () =>
               const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
               return (
                 enabledWhen !== McpInvocationContext.hiddenFromThreads &&
-                enabledWhen !== McpInvocationContext.hiddenUntilOwnerCanApply &&
                 enabledWhen !== McpInvocationContext.linkedCallersOnly
               );
             })

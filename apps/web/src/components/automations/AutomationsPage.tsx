@@ -1,7 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
-import type { AutomationGraph, AutomationSummary, EnvironmentId } from "@yunoo/contracts";
-import { T, useGT, useLocale } from "gt-react";
+import type {
+  AutomationGraph,
+  AutomationProjectServices,
+  AutomationSummary,
+  EnvironmentId,
+} from "@yunoo/contracts";
+import { T, useGT } from "gt-react";
 import {
   ChevronDownIcon,
   ClockIcon,
@@ -17,17 +22,24 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";
-import { automationEnvironment, useAutomations, type WaitingApproval } from "~/state/automations";
+import {
+  automationEnvironment,
+  type EnvironmentProposal,
+  useAutomationProposals,
+  useAutomations,
+  type WaitingApproval,
+} from "~/state/automations";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironments } from "~/state/environments";
-import { parseTimestampDate } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
-import { AnyBot } from "./AutomationBotStep";
-import { useQueueFullText, useReleasingText, useTimeOf } from "./automationHeld";
+import { AnyBot, useStepBots } from "./AutomationBotStep";
+import { useQueueFullText, useReleasingText } from "./automationHeld";
+import { ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { useOpening } from "./automationRunText";
 import { servicePresentation } from "./automationStepText";
 import { AutomationTemplates } from "./automationTemplates";
+import { useWhen } from "./automationWhen";
 import { useWithheldText } from "./withheldText";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
@@ -133,6 +145,68 @@ function StepApps(props: {
   );
 }
 
+/** What a bot prepared, waiting for its owner: a new automation, or a change to one. */
+function ProposalRow(props: {
+  readonly entry: EnvironmentProposal;
+  readonly services: AutomationProjectServices;
+  /** Its machine, when there are several. */
+  readonly machine: string | undefined;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const when = useWhen();
+  const { environmentId, proposal } = props.entry;
+  const bots = useStepBots(environmentId, false);
+  const bot = useProposalBotName(bots, proposal.botId);
+  const kind = proposal.trigger === "pullRequestOpened" ? "pullRequests" : "issues";
+  const at = when.past(proposal.updatedAt);
+  const open = () =>
+    void navigate({
+      to: "/automations/$environmentId/$automationId/proposal",
+      params: { environmentId, automationId: proposal.id },
+    });
+  return (
+    <CatalogRow
+      onOpen={open}
+      icon={
+        <TriggerIcon
+          trigger={proposal.trigger}
+          service={
+            proposal.triggerProject === null
+              ? undefined
+              : (props.services[proposal.triggerProject]?.[kind] ?? undefined)
+          }
+        />
+      }
+      name={proposal.name}
+      note={props.machine}
+      wraps
+      description={
+        <>
+          <span aria-hidden className="me-1.5 inline-flex align-text-bottom">
+            <ProposalBot bots={bots} botId={proposal.botId} size={16} />
+          </span>
+          {proposal.isStale
+            ? gt`${{ name: bot }} has to make this change again: you changed the automation since`
+            : proposal.isNew
+              ? gt`New, prepared by ${{ name: bot }} ${{ when: at }}`
+              : gt`A change proposed by ${{ name: bot }} ${{ when: at }}`}
+        </>
+      }
+      trailing={
+        <span className="flex items-center gap-8">
+          <StepApps steps={proposal.steps} services={[]} />
+          <span className="flex shrink-0 sm:min-w-24 justify-end">
+            <Button variant="outline" size="sm" onClick={open}>
+              {gt({ context: "verb, reads what a bot proposes" })`Review`}
+            </Button>
+          </span>
+        </span>
+      }
+    />
+  );
+}
+
 /** Its state in words, so it reads without its colour; a button instead when it waits on you. */
 function AutomationState(props: {
   readonly automation: AutomationSummary;
@@ -202,63 +276,6 @@ function AutomationState(props: {
       <T>Paused</T>
     </span>
   );
-}
-
-/** Days since the epoch, in this computer's zone, so two dates compare by calendar day. */
-const dayOf = (date: Date) =>
-  Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
-
-/**
- * When, in words: "this morning at 9:59", "yesterday at 22:59", "Monday at 9:00", "on
- * 20 December"; ahead, "tomorrow at 9 AM", "Monday 28 December at 9 AM". A time on the hour
- * reads as the locale says it ("9 h" in French).
- */
-function useWhen() {
-  const gt = useGT();
-  const locale = useLocale();
-  const time = useTimeOf();
-  const say = (date: Date, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, options).format(date);
-  const daysFromNow = (date: Date) => dayOf(date) - dayOf(new Date());
-  return {
-    /** A moment past, with its time. */
-    past: (iso: string) => {
-      const date = parseTimestampDate(iso);
-      if (date === null) return "";
-      const days = -daysFromNow(date);
-      if (days <= 0) {
-        const hour = date.getHours();
-        return hour < 12
-          ? gt`this morning at ${{ time: time(date) }}`
-          : hour < 18
-            ? gt`this afternoon at ${{ time: time(date) }}`
-            : gt`this evening at ${{ time: time(date) }}`;
-      }
-      if (days === 1) return gt`yesterday at ${{ time: time(date) }}`;
-      if (days < 7)
-        return gt`${{ day: say(date, { weekday: "long" }) }} at ${{ time: time(date) }}`;
-      return gt`on ${{ date: say(date, { day: "numeric", month: "long" }) }}`;
-    },
-    /** A day past, without its time. */
-    pastDay: (iso: string) => {
-      const date = parseTimestampDate(iso);
-      if (date === null) return "";
-      const days = -daysFromNow(date);
-      if (days <= 0) return gt`today`;
-      if (days === 1) return gt`yesterday`;
-      if (days < 7) return say(date, { weekday: "long" });
-      return gt`on ${{ date: say(date, { day: "numeric", month: "long" }) }}`;
-    },
-    /** A moment ahead. */
-    upcoming: (iso: string) => {
-      const date = parseTimestampDate(iso);
-      if (date === null) return "";
-      const days = daysFromNow(date);
-      if (days <= 0) return gt`today at ${{ time: time(date) }}`;
-      if (days === 1) return gt`tomorrow at ${{ time: time(date) }}`;
-      return gt`${{ day: say(date, { weekday: "long", day: "numeric", month: "long" }) }} at ${{ time: time(date) }}`;
-    },
-  };
 }
 
 /** The one line under its name: what it waits on, how its last run went, or when it runs next. */
@@ -500,6 +517,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   const gt = useGT();
   const navigate = useNavigate();
   const { entries, environments, services, stopped, loaded, waiting } = useAutomations();
+  const proposals = useAutomationProposals();
   const build = useCreate();
   // ponytail: templates and the empty card go to the first server; a choice when several matters.
   const home = environments[0];
@@ -519,6 +537,15 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
       (show === "all" || (show === "active" ? automation.enabled : isPaused(automation))) &&
       automation.name.toLocaleLowerCase().includes(words),
   );
+  // The inbox links to one automation: what waits beside it is not what it is about.
+  const toReview =
+    show !== "all" || props.search.id !== undefined
+      ? []
+      : proposals.filter(
+          ({ environmentId, proposal }) =>
+            (machines.length === 0 || machines.includes(environmentId)) &&
+            proposal.name.toLocaleLowerCase().includes(words),
+        );
   const keyOf = ({ environmentId, automation }: EnvironmentAutomation) =>
     `${environmentId}/${automation.id}`;
 
@@ -535,6 +562,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         <T>Reading the automations…</T>
       </p>
     );
+  } else if (entries.length === 0 && proposals.length > 0) {
+    body = null;
   } else if (entries.length === 0) {
     body = (
       <div className="flex items-center gap-4 rounded-xl border px-5 py-4">
@@ -559,6 +588,8 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
         )}
       </div>
     );
+  } else if (shown.length === 0 && toReview.length > 0) {
+    body = null;
   } else if (shown.length === 0) {
     body = (
       <p className="px-2 text-sm text-muted-foreground">
@@ -682,6 +713,20 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
             : gt`Automations are stopped for now. Yunoo tries again by itself.`}
         </p>
       ))}
+      {toReview.length === 0 ? null : (
+        <CatalogSection title={<T>To review</T>} count={toReview.length}>
+          <ul className="[&>li:last-child>div]:border-b-0">
+            {toReview.map((entry) => (
+              <ProposalRow
+                key={`${entry.environmentId}/${entry.proposal.id}`}
+                entry={entry}
+                services={services.get(entry.environmentId) ?? {}}
+                machine={environments.length > 1 ? labelOf(entry.environmentId) : undefined}
+              />
+            ))}
+          </ul>
+        </CatalogSection>
+      )}
       {body}
       {home === undefined || !loaded ? null : (
         <AutomationTemplates

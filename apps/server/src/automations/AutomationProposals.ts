@@ -221,6 +221,8 @@ export const CHANGES_PER_HOUR = 200;
 export const CHANGES_AT_ONCE = 50;
 /** Tries a bot may make in an hour: each reads the owner's services. */
 export const TRIES_PER_HOUR = 20;
+/** Automations a bot may read in an hour: each asks the owner's tracker what it can watch. */
+export const READS_PER_HOUR = 200;
 /** Times a bot may read a project's states and labels in an hour. */
 export const LOOKUPS_PER_HOUR = 60;
 /** New automations one bot may have waiting for the owner. */
@@ -546,7 +548,7 @@ const make = Effect.gen(function* () {
   /** Counts `more` of `what` for this bot, or refuses them past `most` in the last hour. */
   const counted = Effect.fnUntraced(function* (
     { botId }: Proposer,
-    what: "changes" | "tries" | "lookups",
+    what: "changes" | "tries" | "reads" | "lookups",
     most: number,
     more = 1,
   ) {
@@ -740,7 +742,11 @@ const make = Effect.gen(function* () {
       ];
     }),
 
-    read: Effect.fn("AutomationProposals.read")(readIt),
+    read: Effect.fn("AutomationProposals.read")(function* (by, id) {
+      yield* requireOn;
+      yield* counted(by, "reads", READS_PER_HOUR);
+      return yield* readIt(by, id);
+    }),
 
     create: Effect.fn("AutomationProposals.create")(function* (by, given, changes = []) {
       yield* requireOn;

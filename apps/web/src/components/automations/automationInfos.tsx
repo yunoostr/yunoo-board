@@ -43,13 +43,20 @@ export function useInfoNames() {
   ]);
   return (path: ReadonlyArray<string>, of?: AutomationTrigger | AutomationStep | null) => {
     if (path[0] === "answers") {
-      const asked = of?.type === "bot" ? of.answers : undefined;
-      return asked?.find((answer) => answer.key === path[1])?.label || gt`An answer`;
+      const [, key = "", ...deeper] = path;
+      const asked =
+        of?.type === "bot" ? of.answers?.find((answer) => answer.key === key) : undefined;
+      // Of an answer no longer asked for, the key the app made says nothing.
+      if (deeper.length === 0 && (asked !== undefined || /^answer_[0-9a-f]{12}$/.test(key))) {
+        return asked?.label || gt`An answer`;
+      }
+      return path.join(".");
     }
-    if (of?.type === "webhook") {
+    if (of?.type === "webhook" && (path[0] === "body" || path[0] === "query")) {
       return path.length > 1 ? callInfoName(path.slice(1)) : gt`What it sent`;
     }
-    return names.get(path.join(".")) ?? path.at(-1) ?? "";
+    // One it does not know is told whole: its last word alone would name another.
+    return names.get(path.join(".")) ?? path.join(".");
   };
 }
 
@@ -417,6 +424,8 @@ export function ValueEditor(props: {
   readonly multiline?: boolean;
   /** An example of what to write, shown while it is empty. */
   readonly placeholder?: string;
+  /** Shown and not typed in: a disabled fieldset does not reach an editor. Read when it opens. */
+  readonly readOnly?: boolean;
   readonly groups: ReadonlyArray<InfoGroup>;
   readonly onChange: (value: AutomationValue) => void;
 }) {
@@ -425,6 +434,7 @@ export function ValueEditor(props: {
   const editor = useEditor({
     extensions: props.multiline ? MULTILINE : SINGLE_LINE,
     content: toDocument(value),
+    editable: props.readOnly !== true,
     enablePasteRules: false,
     enableInputRules: false,
     editorProps: {
@@ -432,10 +442,12 @@ export function ValueEditor(props: {
         role: "textbox",
         "aria-label": props.label,
         ...(props.multiline ? { "aria-multiline": "true" } : {}),
+        ...(props.readOnly ? { "aria-disabled": "true" } : {}),
         ...(props.placeholder === undefined ? {} : { "aria-placeholder": props.placeholder }),
         class: cn(
           "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&_p]:m-0",
           props.multiline && "min-h-24",
+          props.readOnly && "opacity-64",
         ),
       },
     },

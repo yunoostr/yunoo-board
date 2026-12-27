@@ -492,6 +492,16 @@ export const whileRunningOf = (graph: AutomationGraph): AutomationWhileRunning =
       ? "skip"
       : "queue";
 
+/**
+ * Whether a stranger may have written what starts it: an issue, a pull request or a call. A bot it
+ * runs then asks before it acts, unless its step says more.
+ */
+export const isAutomationStartedByOthers = (trigger: AutomationTrigger | null) =>
+  trigger?.type === "issueOpened" ||
+  trigger?.type === "issueChanged" ||
+  trigger?.type === "pullRequestOpened" ||
+  trigger?.type === "webhook";
+
 const PROBLEM_CODES = [
   "duplicateStep",
   "missingStep",

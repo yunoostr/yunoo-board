@@ -1431,6 +1431,17 @@ it("corrects a refused step for this run, and sends only what was changed", asyn
   expect(server.asked.at(-1)?.input).toEqual({ ...sent, pausedAt: at(23, 17, 20) });
 });
 
+it("shows the address of an issue that could not be read", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  const { item: _unread, ...unread } = TO_FIX;
+  server.toFix = unread;
+  await using _screen = await render(<RoutedRun />);
+  await expect
+    .element(panel().getByRole("button", { name: "Issue", exact: true }))
+    .toHaveTextContent(item.url);
+});
+
 it("says at once that an issue is closed or cannot be used, and keeps the one before", async () => {
   await using _window = await seed();
   server.detail = refusedOn(at(23, 17, 18));

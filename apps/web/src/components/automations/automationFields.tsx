@@ -58,16 +58,18 @@ export function NumberField(props: {
   );
 }
 
+/** One of a list. A value the list does not have shows as it is written: only none is to choose. */
 export function Choice<V extends string>(props: {
   readonly label: string;
   /** Its label is said to a screen reader only: the sentence around it says it. */
   readonly bare?: boolean;
   readonly name?: string;
-  readonly value: V | undefined;
+  readonly value: string | undefined;
   readonly options: ReadonlyArray<readonly [V, string]>;
   readonly onChange: (value: V) => void;
 }) {
   const gt = useGT();
+  const said = props.options.find(([option]) => option === props.value)?.[1] ?? props.value ?? "";
   const select = (
     <Select
       value={props.value ?? ""}
@@ -78,9 +80,7 @@ export function Choice<V extends string>(props: {
     >
       <SelectTrigger aria-label={props.label}>
         <SelectValue>
-          {props.options.find(([option]) => option === props.value)?.[1] ?? (
-            <span className="text-muted-foreground">{gt`Choose…`}</span>
-          )}
+          {said === "" ? <span className="text-muted-foreground">{gt`Choose…`}</span> : said}
         </SelectValue>
       </SelectTrigger>
       <SelectPopup>
@@ -104,6 +104,9 @@ export function Choice<V extends string>(props: {
 /** What the steps before the open one give, for its fields to insert. */
 export const InfoGroups = createContext<ReadonlyArray<InfoGroup>>([]);
 
+/** Whether the open step is only shown, by a device that may not change it or in a proposal. */
+export const ReadOnly = createContext(false);
+
 /** Text written by hand, with infos of earlier steps put in as chips: nothing to type but text. */
 export function ValueField(props: {
   readonly label: string;
@@ -117,9 +120,12 @@ export function ValueField(props: {
     const infos = group.infos.filter((info) => info.yesNo !== true);
     return infos.length === 0 && group.infos.length > 0 ? [] : [{ ...group, infos }];
   });
+  const readOnly = use(ReadOnly);
   return (
     <div className="flex flex-col gap-1.5">
       <ValueEditor
+        key={readOnly ? "shown" : "typed"}
+        readOnly={readOnly}
         label={props.label}
         value={props.value}
         {...(props.multiline === undefined ? {} : { multiline: props.multiline })}

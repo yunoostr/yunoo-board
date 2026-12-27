@@ -399,6 +399,8 @@ export function useEventLine() {
         return gt`not started, it was paused first`;
       case "notStopped":
         return gt`a waiting run could not be stopped, it may still start`;
+      case "pausedByBot":
+        return gt`paused by ${{ bot: name }}`;
       case "tooManyStarts":
       case "tooManyWrites":
         return gt`paused by itself: it started ${{ count }} times in an hour`;

@@ -15,6 +15,7 @@ import {
   AUTOMATION_TRIGGER_ID,
   isAutomationAnswerAsked,
   isAutomationReferencePart,
+  isAutomationStartedByOthers,
   isAutomationTextPart,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
@@ -53,11 +54,13 @@ import {
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
 import { mapValues, runsBefore, triedSteps } from "./automationCanvas.logic";
+import { isStartingItem } from "./automationReview.logic";
 import {
   Choice,
   Field,
   InfoGroups,
   Missing,
+  ReadOnly,
   NumberField,
   StillToFill,
   ValueField,
@@ -71,7 +74,7 @@ import {
   infoPaths,
   useInfoNames,
 } from "./automationInfos";
-import { usePriorityName, useStepText } from "./automationStepText";
+import { usePriorityName, useProjectAt, useStepText } from "./automationStepText";
 import { useTrySaid, useTryText } from "./automationTryText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
@@ -103,25 +106,24 @@ function ProjectChoice(props: {
 }) {
   const gt = useGT();
   const kind = props.kind;
+  const value = useProjectAt(props.environmentId)(props.value)?.id ?? props.value;
   const service =
-    kind === undefined || props.value === undefined
-      ? undefined
-      : props.services?.[props.value]?.[kind];
+    kind === undefined || value === undefined ? undefined : props.services?.[value]?.[kind];
   const projects = useProjects().filter(
     (project) =>
-      project.environmentId === props.environmentId &&
-      project.isScratch !== true &&
-      (kind === undefined ||
-        project.id === props.value ||
-        (service === undefined || service === null
-          ? (props.services?.[project.id]?.[kind] ?? null) !== null
-          : props.services?.[project.id]?.[kind] === service)),
+      project.id === value ||
+      (project.environmentId === props.environmentId &&
+        project.isScratch !== true &&
+        (kind === undefined ||
+          (service === undefined || service === null
+            ? (props.services?.[project.id]?.[kind] ?? null) !== null
+            : props.services?.[project.id]?.[kind] === service))),
   );
   return (
     <Choice
       label={gt`Project`}
       name="project"
-      value={props.value}
+      value={value}
       options={projects.map((project) => [project.id, project.title] as const)}
       onChange={props.onChange}
     />
@@ -139,17 +141,14 @@ function TargetField(props: {
   readonly onChange: (value: AutomationValue) => void;
 }) {
   const gt = useGT();
-  const started =
-    props.value !== undefined &&
-    props.value.length === 1 &&
-    props.value.some((part) => isAutomationReferencePart(part) && part.ref.step === "trigger");
+  const started = props.fromTrigger && isStartingItem(props.value);
   return (
     <div className="flex flex-col gap-2">
       <Choice
         label={props.label}
         // Said once: here for the trigger's item, under the address for one named.
         {...(started ? { name: props.name } : {})}
-        value={started ? (props.fromTrigger ? "started" : undefined) : "named"}
+        value={started ? "started" : "named"}
         options={[
           ...(props.fromTrigger ? ([["started", props.startedLabel]] as const) : []),
           ["named", gt`One I name`],
@@ -339,7 +338,8 @@ function TimeZoneField(props: {
 }
 
 function TriggerFields(props: {
-  readonly called: CalledAutomation;
+  readonly called: CalledAutomation | null;
+  readonly onMakeMine: (() => void) | null;
   readonly environmentId: EnvironmentId;
   readonly services?: Services;
   readonly trigger: AutomationTrigger | null;
@@ -354,6 +354,7 @@ function TriggerFields(props: {
       ? trigger.project
       : undefined,
   );
+  const isState = trigger?.type === "issueChanged" && (trigger.change ?? "state") === "state";
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const kinds = [
     ["manual", gt`When I start it`],
@@ -387,7 +388,7 @@ function TriggerFields(props: {
     <div className="flex flex-col gap-4">
       <Choice
         label={gt`What starts it`}
-        value={trigger?.type === "unsupported" ? undefined : trigger?.type}
+        value={trigger?.type === "unsupported" ? trigger.original.type : trigger?.type}
         options={kinds}
         onChange={(type) => props.onChange(fresh(type))}
       />
@@ -464,16 +465,18 @@ function TriggerFields(props: {
                 ? gt`The label`
                 : trigger.change === "assignee"
                   ? gt`The login`
-                  : gt`The state`
+                  : isState
+                    ? gt`The state`
+                    : gt`What it changes to`
             }
             name="to"
             value={trigger.to}
             options={
               trigger.change === "label"
                 ? triggerNames?.labels
-                : trigger.change === "assignee"
-                  ? null
-                  : triggerNames?.states
+                : isState
+                  ? triggerNames?.states
+                  : null
             }
             onChange={(to) => props.onChange({ ...trigger, to })}
           />
@@ -488,7 +491,21 @@ function TriggerFields(props: {
           onChange={(labels) => props.onChange({ ...trigger, labels })}
         />
       ) : null}
-      {trigger?.type === "webhook" ? (
+      {trigger?.type === "webhook" && props.called === null ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {props.onMakeMine === null
+              ? gt`Another service calls its address. The address and the secret key are set in the automation itself.`
+              : gt`Another service calls its address. It has one, and a place for the secret key, once it is your draft.`}
+          </p>
+          {props.onMakeMine === null ? null : (
+            <Button variant="outline" size="sm" className="self-start" onClick={props.onMakeMine}>
+              {gt`Make it my draft`}
+            </Button>
+          )}
+        </>
+      ) : null}
+      {trigger?.type === "webhook" && props.called !== null ? (
         <CallTriggerFields
           environmentId={props.environmentId}
           called={props.called}
@@ -509,7 +526,11 @@ function RuleRight(props: {
 }) {
   const gt = useGT();
   const { answer } = props;
-  if (answer?.kind !== "yesNo" && answer?.kind !== "choice") {
+  // An info in it is no choice of the list: it shows where it can.
+  if (
+    (answer?.kind !== "yesNo" && answer?.kind !== "choice") ||
+    props.value.some(isAutomationReferencePart)
+  ) {
     return (
       <ValueField
         label={gt`To this`}
@@ -550,17 +571,24 @@ function RuleInfo(props: {
   const gt = useGT();
   const groups = use(InfoGroups);
   const lookOf = use(InfoLooks);
-  const reference = props.value.find(isAutomationReferencePart)?.ref;
   return (
     <div className="flex flex-col gap-1.5">
       <InfoPicker
         groups={groups}
         label={gt`The info it looks at`}
         chosen={
-          reference === undefined ? (
+          props.value.length === 0 ? (
             <span className="text-muted-foreground">{gt`Choose an info`}</span>
           ) : (
-            <InfoChip {...lookOf(reference)} />
+            // A bot may have put words around it, or more than one: they count too.
+            props.value.map((part, index) =>
+              isAutomationTextPart(part) ? (
+                part.text
+              ) : (
+                // oxlint-disable-next-line react/no-array-index-key -- parts have no id of their own
+                <InfoChip key={index} {...lookOf(part.ref)} />
+              ),
+            )
           )
         }
         onPick={(picked) => props.onChange([{ ref: picked }])}
@@ -580,6 +608,20 @@ const OPERATORS = [
   "lessThan",
 ] as const;
 
+/** How a rule compares its info, in words. */
+export function useOperators() {
+  const gt = useGT();
+  return [
+    ["equals", gt`is`],
+    ["notEquals", gt`is not`],
+    ["contains", gt`contains`],
+    ["isEmpty", gt`is empty`],
+    ["isNotEmpty", gt`is not empty`],
+    ["greaterThan", gt`is more than`],
+    ["lessThan", gt`is less than`],
+  ] as const satisfies ReadonlyArray<readonly [(typeof OPERATORS)[number], string]>;
+}
+
 function StepFields(props: {
   readonly environmentId: EnvironmentId;
   readonly bots: StepBots;
@@ -593,7 +635,9 @@ function StepFields(props: {
 }) {
   const gt = useGT();
   const priorityName = usePriorityName();
+  const operators = useOperators();
   const { step } = props;
+  const projectAt = useProjectAt(props.environmentId);
   const stepNames = useNames(
     props.environmentId,
     "project" in step && typeof step.project === "string" ? step.project : undefined,
@@ -675,19 +719,12 @@ function StepFields(props: {
           ...step,
           rules: step.rules.map((each, at) => (at === index ? rule : each)),
         });
-      const operators = [
-        ["equals", gt`is`],
-        ["notEquals", gt`is not`],
-        ["contains", gt`contains`],
-        ["isEmpty", gt`is empty`],
-        ["isNotEmpty", gt`is not empty`],
-        ["greaterThan", gt`is more than`],
-        ["lessThan", gt`is less than`],
-      ] as const satisfies ReadonlyArray<readonly [(typeof OPERATORS)[number], string]>;
-      const operatorsFor = (answer: AutomationBotAnswer | undefined) =>
+      // The one a rule has stays shown, even where it fits its answer no longer.
+      const operatorsFor = (answer: AutomationBotAnswer | undefined, now: string) =>
         operators.filter(
           ([operator]) =>
             (answer?.kind !== "yesNo" && answer?.kind !== "choice") ||
+            operator === now ||
             operator === "equals" ||
             operator === "notEquals" ||
             (answer.mayBeEmpty === true && (operator === "isEmpty" || operator === "isNotEmpty")),
@@ -752,7 +789,7 @@ function StepFields(props: {
                       bare
                       label={gt`Compared`}
                       value={rule.operator ?? "equals"}
-                      options={operatorsFor(answer)}
+                      options={operatorsFor(answer, rule.operator ?? "equals")}
                       onChange={(operator) => setRule(index, { ...rule, operator })}
                     />
                     {rule.operator === "isEmpty" || rule.operator === "isNotEmpty" ? null : (
@@ -810,7 +847,7 @@ function StepFields(props: {
     }
     case "issue": {
       // On a host that has both, a step goes from its issues to its pull requests and back.
-      const both = sameHost(props.services, step.project);
+      const both = sameHost(props.services, projectAt(step.project)?.id ?? step.project);
       return (
         <>
           <ProjectChoice
@@ -931,7 +968,7 @@ function StepFields(props: {
       );
     }
     case "pullRequest": {
-      const both = sameHost(props.services, step.project);
+      const both = sameHost(props.services, projectAt(step.project)?.id ?? step.project);
       return (
         <>
           <ProjectChoice
@@ -1014,7 +1051,7 @@ function StepFields(props: {
         <BotFields
           bots={props.bots}
           step={step}
-          asksFirst={props.brings !== null || props.graph.trigger?.type === "webhook"}
+          asksFirst={isAutomationStartedByOthers(props.graph.trigger)}
           onChange={props.onChange}
         />
       );
@@ -1116,7 +1153,10 @@ const UNDER_A_FIELD: ReadonlySet<string> = new Set([
 /** The settings of the trigger or of one step, in one column. */
 export function AutomationStepPanel(props: {
   readonly environmentId: EnvironmentId;
-  readonly called: CalledAutomation;
+  /** Null while it is a bot's proposal, which nothing calls. */
+  readonly called: CalledAutomation | null;
+  /** Makes a bot's draft the owner's; null when it cannot be. */
+  readonly onMakeMine?: (() => void) | null;
   readonly bots: StepBots;
   /** What the open bot's step did on the newest run; null for another step, or before one. */
   readonly run: BotStepRun | null;
@@ -1295,60 +1335,63 @@ export function AutomationStepPanel(props: {
                 ) : null}
                 <Missing value={missing}>
                   {/* Read only, every setting is shown and none takes a change. */}
-                  <fieldset
-                    disabled={props.readOnly}
-                    className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
-                  >
-                    {step === null ? (
-                      <TriggerFields
-                        called={props.called}
-                        environmentId={props.environmentId}
-                        services={props.services}
-                        trigger={props.graph.trigger}
-                        onChange={props.onChangeTrigger}
-                      />
-                    ) : (
-                      <>
-                        <Field label={gt`Name of the step`}>
-                          <Input
-                            value={step.title}
-                            placeholder={props.title}
-                            onChange={(event) =>
-                              props.onChangeStep({ ...step, title: event.target.value })
-                            }
-                          />
-                        </Field>
-                        <StepFields
+                  <ReadOnly value={props.readOnly === true}>
+                    <fieldset
+                      disabled={props.readOnly}
+                      className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+                    >
+                      {step === null ? (
+                        <TriggerFields
+                          called={props.called}
+                          onMakeMine={props.onMakeMine ?? null}
                           environmentId={props.environmentId}
-                          bots={props.bots}
                           services={props.services}
-                          brings={
-                            props.graph.trigger?.type === "pullRequestOpened"
-                              ? "pullRequest"
-                              : props.graph.trigger?.type === "issueOpened" ||
-                                  props.graph.trigger?.type === "issueChanged"
-                                ? "issue"
-                                : null
-                          }
-                          graph={graph}
-                          nameOf={(each) => text.step(each).name}
-                          step={step}
-                          onChange={props.onChangeStep}
+                          trigger={props.graph.trigger}
+                          onChange={props.onChangeTrigger}
                         />
-                        {props.readOnly ? null : (
-                          <Button
-                            variant="ghost-destructive"
-                            size="sm"
-                            className="mt-2 self-start"
-                            onClick={() => props.onRemove(step.id)}
-                          >
-                            <Trash2Icon />
-                            {gt`Take this step out`}
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </fieldset>
+                      ) : (
+                        <>
+                          <Field label={gt`Name of the step`}>
+                            <Input
+                              value={step.title}
+                              placeholder={props.title}
+                              onChange={(event) =>
+                                props.onChangeStep({ ...step, title: event.target.value })
+                              }
+                            />
+                          </Field>
+                          <StepFields
+                            environmentId={props.environmentId}
+                            bots={props.bots}
+                            services={props.services}
+                            brings={
+                              props.graph.trigger?.type === "pullRequestOpened"
+                                ? "pullRequest"
+                                : props.graph.trigger?.type === "issueOpened" ||
+                                    props.graph.trigger?.type === "issueChanged"
+                                  ? "issue"
+                                  : null
+                            }
+                            graph={graph}
+                            nameOf={(each) => text.step(each).name}
+                            step={step}
+                            onChange={props.onChangeStep}
+                          />
+                          {props.readOnly ? null : (
+                            <Button
+                              variant="ghost-destructive"
+                              size="sm"
+                              className="mt-2 self-start"
+                              onClick={() => props.onRemove(step.id)}
+                            >
+                              <Trash2Icon />
+                              {gt`Take this step out`}
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </fieldset>
+                  </ReadOnly>
                 </Missing>
               </>
             )}

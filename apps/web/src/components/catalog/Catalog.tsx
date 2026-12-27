@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { isElectron } from "~/env";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { SidebarInset } from "../ui/sidebar";
@@ -195,6 +196,8 @@ export function CatalogRow(props: {
   readonly name: string;
   readonly note?: ReactNode;
   readonly description: ReactNode;
+  /** The description goes on as many lines as it needs, instead of being cut. */
+  readonly wraps?: boolean;
   readonly trailing?: ReactNode;
   readonly onOpen?: () => void;
 }) {
@@ -217,7 +220,9 @@ export function CatalogRow(props: {
               <span className="shrink-0 text-xs text-muted-foreground">{props.note}</span>
             ) : null}
           </div>
-          <div className="truncate text-sm text-muted-foreground">{props.description}</div>
+          <div className={cn("text-sm text-muted-foreground", !props.wraps && "truncate")}>
+            {props.description}
+          </div>
         </div>
         <span className="relative">{props.trailing}</span>
       </div>

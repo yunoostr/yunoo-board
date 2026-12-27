@@ -6,6 +6,7 @@ import {
   AUTOMATION_TRIGGER_ID,
   type Automation,
   AutomationConflictError,
+  type AutomationProposal,
   type AutomationGraph,
   AutomationGraphError,
   AutomationPausedError,
@@ -41,7 +42,7 @@ import { useConnectedEnvironmentIds } from "~/state/environments";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { automationEnvironment } from "~/state/automations";
+import { automationEnvironment, useAutomationProposals } from "~/state/automations";
 import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
@@ -80,19 +81,25 @@ import {
   updateStep,
 } from "./automationCanvas.logic";
 import { readsLater, useQueueFullText, useReleasingText } from "./automationHeld";
-import { afterSaves, ANSWER_WITHIN_MS, answeredWithin, draftSaver } from "./automationDraftSaves";
+import {
+  afterSaves,
+  ANSWER_WITHIN_MS,
+  answeredWithin,
+  draftKeeper,
+  draftSaver,
+} from "./automationDraftSaves";
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
-import { botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
+import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
+import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
 import {
   servicePresentation,
-  sourceName,
   useStepText,
   useToWrite,
   writesElsewhere,
 } from "./automationStepText";
-import { useTrySaid, useTryText } from "./automationTryText";
+import { useSilentText, useTrySaid, useTryText } from "./automationTryText";
 
 const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
@@ -294,20 +301,45 @@ interface History {
   readonly future: ReadonlyArray<AutomationGraph>;
 }
 
-function Editor(props: {
+/** A new automation as its bot prepared it, on the canvas until its owner decides. */
+export interface ProposedDraft {
+  readonly proposal: AutomationProposal;
+  /** Its bot changed it since: what is on screen can no longer be kept nor turned on. */
+  readonly moved: boolean;
+  /** This window is deciding: what the server then says of it is no news. */
+  readonly onDeciding: (deciding: boolean) => void;
+  /** Problems may be settled: what it needs is read again. */
+  readonly onSettled: () => void;
+}
+
+export function Editor(props: {
   readonly environmentId: EnvironmentId;
   readonly automation: Automation;
+  readonly proposed?: ProposedDraft;
   readonly onReload: () => void;
   readonly showHistory: boolean;
   readonly onHistory: (open: boolean) => void;
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const { environmentId, automation, showHistory } = props;
+  const { environmentId, automation, proposed } = props;
   const updateDraft = useAtomCommand(automationEnvironment.updateDraft, { reportFailure: false });
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
+  const readProposal = useAtomCommand(automationEnvironment.readProposal, { reportFailure: false });
+  const keepProposal = useAtomCommand(automationEnvironment.keepProposal, { reportFailure: false });
+  const applyProposal = useAtomCommand(automationEnvironment.applyProposal, {
+    reportFailure: false,
+  });
+  const refuseProposal = useAtomCommand(automationEnvironment.refuseProposal, {
+    reportFailure: false,
+  });
+  /** It is its bot's until the owner changes it or turns it on. */
+  const [theirs, setTheirs] = useState(proposed !== undefined);
+  const [showReview, setShowReview] = useState(true);
+  // Its bot's draft has no history: it never was an automation.
+  const showHistory = props.showHistory && !theirs;
   const runNow = useAtomCommand(automationEnvironment.runNow, { reportFailure: false });
   const tryGraph = useAtomCommand(automationEnvironment.tryIt, { reportFailure: false });
   // What each step gave the last run: shown as examples, kept on the server that ran it.
@@ -365,11 +397,15 @@ function Editor(props: {
   /** An error that comes with the way out of it: connect a service, install its tool, try again. */
   const [wayOut, setWayOut] = useState<{
     readonly error: string;
-    readonly by: "connect" | "install" | "retry";
+    readonly by: "connect" | "install" | "retry" | "turnOn";
     /** What to try again on; absent, the newest that suits. */
     readonly item?: string | undefined;
   } | null>(null);
-  const failWith = (said: string, by: "connect" | "install" | "retry", item?: string) => {
+  const failWith = (
+    said: string,
+    by: "connect" | "install" | "retry" | "turnOn",
+    item?: string,
+  ) => {
     setWayOut({ error: said, by, item });
     setError(said);
   };
@@ -390,6 +426,15 @@ function Editor(props: {
     environmentId,
     graph.steps.some((step) => step.type === "bot" && step.bot !== undefined),
   );
+  const botName = useProposalBotName(bots, proposed?.proposal.botId ?? null);
+  /** The change a bot proposes to this automation. */
+  const offered = useAutomationProposals().find(
+    (each) =>
+      each.environmentId === environmentId &&
+      each.proposal.id === automation.id &&
+      !each.proposal.isNew,
+  );
+  const offeredBy = useProposalBotName(bots, offered?.proposal.botId ?? null);
   const text = useStepText(automation, graph, bots);
   const stepName = (stepId: string) => {
     const step = graph.steps.find((each) => each.id === stepId);
@@ -397,16 +442,37 @@ function Editor(props: {
   };
   const tryText = useTryText(stepName);
   const trySaid = useTrySaid();
+  const silentText = useSilentText();
   const toWrite = useToWrite(text, graph, bots, stepName);
   const botChoices = useBotChoices(bots);
   const flowChoices = useFlowChoices();
   const appChoices = useAppChoices(environmentId, automation, graph);
   const id = AutomationId.make(automation.id);
+  /** Makes a bot's draft the owner's own, before their first change is saved. */
+  const [keeper] = useState(() =>
+    draftKeeper(
+      async (over) => {
+        if (proposed === undefined) return "kept";
+        proposed.onDeciding(true);
+        const stamp = over ?? proposed.proposal.stamp;
+        const result = await keepProposal({ environmentId, input: { id, stamp } });
+        if (result._tag === "Success") {
+          setTheirs(false);
+          return "kept";
+        }
+        proposed.onDeciding(false);
+        return isConflict(squashAtomCommandFailure(result)) ? "conflict" : "failed";
+      },
+      { isKept: proposed === undefined },
+    ),
+  );
   const [saver] = useState(() =>
     draftSaver(
       draftKey(environmentId, automation.id),
       { graph: automation.draft.graph, revision: automation.draft.revision },
       async (next, revision) => {
+        const kept = await keeper.keep();
+        if (kept !== "kept") return { kind: kept };
         const result = await updateDraft({ environmentId, input: { id, revision, graph: next } });
         if (result._tag === "Success") {
           return { kind: "saved", revision: result.value.draft.revision };
@@ -444,7 +510,10 @@ function Editor(props: {
   const newer =
     graph.trigger?.type === "unsupported" ||
     graph.steps.some((step) => step.type === "unsupported");
-  const readOnly = newer || !mayWrite;
+  const moved = theirs && proposed?.moved === true;
+  /** Something was changed here that the server does not have. */
+  const isTyped = !sameGraph(graph, saved);
+  const readOnly = newer || !mayWrite || moved;
 
   /** What a try showed, or is about to show, is of the canvas as it was. */
   const closeTrial = () => {
@@ -493,6 +562,10 @@ function Editor(props: {
       setRefused(failure.problems);
       // Refused, every step counts as set: one just added stays marked until it is.
       setFresh(new Set());
+      // Its key is set on its start, once the draft is the owner's: the panel that says so opens.
+      if (theirs && failure.problems.some(({ code }) => code === "missingKey")) {
+        setSelected(AUTOMATION_TRIGGER_ID);
+      }
       return setError(
         [...new Set(failure.problems.map(problemText))].join(" ") ||
           gt`It cannot run like this yet.`,
@@ -547,9 +620,12 @@ function Editor(props: {
     // server: it goes straight away, conflict or not, and gives up after the delay of a save.
     renames.current = renames.current.then(async () => {
       const outcome = await answeredWithin(
-        updateDraft({ environmentId, input: { id, revision: saver.revision(), name: next } }).then(
-          (result) => (result._tag === "Success" ? "saved" : "refused"),
-        ),
+        keeper.keep().then(async (kept) => {
+          if (kept !== "kept") return "refused";
+          const input = { id, revision: saver.revision(), name: next };
+          const result = await updateDraft({ environmentId, input });
+          return result._tag === "Success" ? "saved" : "refused";
+        }),
         ANSWER_WITHIN_MS,
         "late",
       );
@@ -884,6 +960,36 @@ function Editor(props: {
     void saver.save(graph);
   };
 
+  /** Makes the bot's draft the owner's with what they typed, in place of what the bot has now. */
+  const keepMineOverTheirs = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const now = await readProposal({ environmentId, input: { id } });
+    if (now._tag === "Success") {
+      keeper.over(now.value.stamp);
+      saver.keepMine(automation.draft.revision);
+      setConflict(false);
+      // Changed once more meanwhile, or not reached: what was typed stays, to be tried again.
+      await saver.save(graph);
+    } else setError(gt`The change was not saved.`);
+    setBusy(false);
+  };
+  /** Another version takes the place of this one: what was typed and never saved goes with it. */
+  const seeTheNewOne = async () => {
+    if (isTyped) {
+      const goes = await (requestConfirmDialog(
+        gt`See the new one? What you changed here is not saved, and will be lost.`,
+        { variant: "destructive", confirmLabel: gt`See the new one` },
+      ) ?? Promise.resolve(false));
+      if (!goes) return;
+      // Given up: closing this one must not send it.
+      saver.block();
+      setConflict(true);
+    }
+    props.onReload();
+  };
+
   const add = (place: Place, choice: StepChoice) => {
     if (readOnly) return;
     const step = choice.make(freshStepId(choice.section === "bots" ? "bot" : choice.key));
@@ -955,19 +1061,31 @@ function Editor(props: {
       setBusy(false);
       return null;
     }
-    const done = await publish({
-      environmentId,
-      input: { id, baseVersion: published.version, revision: saver.revision() },
-    });
+    // As its bot made it, it is applied whole; changed here, it is the owner's draft by now.
+    const asProposed = proposed !== undefined && !keeper.isKept();
+    if (asProposed) proposed.onDeciding(true);
+    const done = asProposed
+      ? await applyProposal({ environmentId, input: { id, stamp: proposed.proposal.stamp } })
+      : await publish({
+          environmentId,
+          input: { id, baseVersion: published.version, revision: saver.revision() },
+        });
     if (done._tag !== "Success") {
+      if (asProposed) proposed.onDeciding(false);
       setBusy(false);
       failed(done);
       return null;
     }
+    if (asProposed) {
+      keeper.settle();
+      setTheirs(false);
+    }
     let now = done.value;
+    let isOff = false;
     if (enable && !now.enabled) {
       const on = await setEnabled({ environmentId, input: { id, enabled: true } });
       if (on._tag === "Success") now = on.value;
+      else isOff = true;
     }
     // What runs is what the server says it published, never what the editor supposes.
     setPublished(now);
@@ -979,8 +1097,62 @@ function Editor(props: {
       setConflict(true);
       return null;
     }
+    if (isOff) {
+      notTurnedOn();
+      return now.publishedVersion;
+    }
     setError(null);
+    if (enable) toItsPage();
     return now.publishedVersion;
+  };
+  const notTurnedOn = () =>
+    failWith(gt`Everything is saved, but it could not be turned on.`, "turnOn");
+  /** Turns on what is applied already: nothing is applied a second time. */
+  const turnOn = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await setEnabled({ environmentId, input: { id, enabled: true } });
+    setBusy(false);
+    if (result._tag !== "Success") return notTurnedOn();
+    setError(null);
+    setPublished(result.value);
+    listed.refresh();
+    toItsPage();
+  };
+  /** Turned on from its proposal, it goes on at its own address. */
+  const toItsPage = () => {
+    if (proposed === undefined) return;
+    void navigate({
+      to: "/automations/$environmentId/$automationId",
+      params: { environmentId, automationId: automation.id },
+      replace: true,
+      ignoreBlocker: true,
+    });
+  };
+  /** Throws away what the bot prepared, once asked. */
+  const throwAway = async () => {
+    if (proposed === undefined || busy) return;
+    const confirmed = await (requestConfirmDialog(
+      gt`Throw away “${{ name }}”? This cannot be undone.`,
+      { variant: "destructive", confirmLabel: gt`Throw away` },
+    ) ?? Promise.resolve(false));
+    if (!confirmed) return;
+    setBusy(true);
+    deleted.current = true;
+    proposed.onDeciding(true);
+    const result = await refuseProposal({
+      environmentId,
+      input: { id, stamp: proposed.proposal.stamp },
+    });
+    if (result._tag === "Success") return void navigate({ to: "/automations" });
+    setBusy(false);
+    deleted.current = false;
+    proposed.onDeciding(false);
+    setError(
+      isConflict(squashAtomCommandFailure(result))
+        ? gt`Its bot changed it meanwhile: it was not thrown away.`
+        : gt`It could not be thrown away.`,
+    );
   };
   const toggle = async (held?: "start" | "drop") => {
     const result = await setEnabled({
@@ -1002,6 +1174,13 @@ function Editor(props: {
     graph.steps.some((step) => step.id === stepId && isBotGone(bots, step))
       ? null
       : botStepRun(newestRun, stepId, environmentId);
+  /** Its bot's words and its try show beside the canvas, unless a step's settings do. */
+  const reviewing = proposed !== undefined && theirs && showReview && open === null;
+  const takeOver = async () => {
+    const kept = await keeper.keep();
+    if (kept === "conflict") setConflict(true);
+    if (kept === "failed") setError(gt`It could not be made your draft. Try again.`);
+  };
   const heldStarts = published.enabled ? 0 : (summary?.heldStarts ?? 0);
   const releasing = published.enabled && (summary?.heldStarts ?? 0) > 0;
   // A project is read again later; a call past the most it keeps is refused.
@@ -1047,15 +1226,7 @@ function Editor(props: {
   );
   const stopped = trial === null ? undefined : stoppedAt(trial);
   const stoppedStep = graph.steps.find((step) => step.id === stopped?.step);
-  /** The services or repositories a try got no answer from. */
-  const silent = trial?.unanswered ?? [];
-  const asked = new Set(trial?.waiting);
-  const silentBy = {
-    waiting: silent.filter((name) => asked.has(name)).map(sourceName),
-    unavailable: silent.filter((name) => !asked.has(name)).map(sourceName),
-  };
-  const listOf = (names: ReadonlyArray<string>) =>
-    new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+  const silent = trial === null ? null : silentText(trial);
   const isTooNew = stopped?.failure?.code === "unsupported";
   const stoppedSaid = stopped === undefined ? null : trySaid(stopped);
   const isToCorrect = stopped?.failure !== undefined && TO_CORRECT.has(stopped.failure.code);
@@ -1111,7 +1282,7 @@ function Editor(props: {
           <TryItemPicker
             items={trial.items}
             chosen={trial.url}
-            incomplete={silent.length > 0}
+            incomplete={silent !== null}
             busy={trying}
             onPick={(url) => void startTry(url)}
           />
@@ -1202,7 +1373,7 @@ function Editor(props: {
         <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
           {trial !== null ? (
             <div className="contents max-md:hidden">{tryActions}</div>
-          ) : (
+          ) : theirs ? null : (
             <Button
               variant="ghost"
               size="sm"
@@ -1243,7 +1414,20 @@ function Editor(props: {
               <T>Saving…</T>
             </span>
           ) : null}
-          {readOnly || trial !== null ? null : published.version === null ? (
+          {proposed === undefined || !theirs || reviewing ? null : (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSelected(null);
+                setShowReview(true);
+              }}
+            >
+              <ProposalBot bots={bots} botId={proposed.proposal.botId} size={18} />
+              <span className="max-lg:sr-only">{gt`${{ name: botName }}'s draft`}</span>
+            </Button>
+          )}
+          {readOnly || trial !== null || reviewing ? null : published.version === null ? (
             <Button size="sm" disabled={busy || conflict} onClick={() => void apply(true)}>
               <T>Turn on</T>
             </Button>
@@ -1295,9 +1479,15 @@ function Editor(props: {
                 <MenuItem onClick={() => setRenaming(true)}>
                   <T>Rename</T>
                 </MenuItem>
-                <MenuItem variant="destructive" onClick={() => void removeAll()}>
-                  <T>Delete</T>
-                </MenuItem>
+                {theirs ? (
+                  <MenuItem variant="destructive" onClick={() => void throwAway()}>
+                    <T>Throw away</T>
+                  </MenuItem>
+                ) : (
+                  <MenuItem variant="destructive" onClick={() => void removeAll()}>
+                    <T>Delete</T>
+                  </MenuItem>
+                )}
               </MenuPopup>
             </Menu>
           )}
@@ -1308,7 +1498,29 @@ function Editor(props: {
           {tryActions ?? applyChanges}
         </div>
       )}
-      {conflict ? (
+      {theirs && (conflict || moved) ? (
+        <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            {gt`${{ name: botName }} changed this draft since you opened it.`}
+            {error === null ? null : (
+              <span className="block text-destructive-foreground">{error}</span>
+            )}
+          </span>
+          {isTyped && mayWrite ? (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void keepMineOverTheirs()}
+            >
+              <T>Keep my version</T>
+            </Button>
+          ) : null}
+          <Button size="xs" variant="outline" disabled={busy} onClick={() => void seeTheNewOne()}>
+            <T>See the new one</T>
+          </Button>
+        </div>
+      ) : conflict ? (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
             <T>This automation was changed in another window.</T>
@@ -1337,11 +1549,52 @@ function Editor(props: {
             >
               <T>Make a new try</T>
             </Button>
+          ) : wayOut.by === "turnOn" ? (
+            <Button size="xs" variant="outline" disabled={busy} onClick={() => void turnOn()}>
+              <T>Turn it on again</T>
+            </Button>
           ) : (
             <Button size="xs" variant="outline" onClick={openConnections}>
               {wayOut.by === "install" ? gt`See how to install it` : gt`Connect`}
             </Button>
           )}
+        </div>
+      )}
+      {proposed === undefined || theirs || published.version !== null ? null : (
+        <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1 text-muted-foreground">
+            {gt`This is your draft now: ${{ name: botName }} no longer changes it.`}
+          </span>
+          {proposed.proposal.threadId === null ? null : (
+            <BotThreadLink
+              thread={{ environmentId, threadId: proposed.proposal.threadId }}
+              className="text-muted-foreground"
+            >
+              {gt`Open the thread of ${{ name: botName }}`}
+            </BotThreadLink>
+          )}
+        </div>
+      )}
+      {offered === undefined ? null : (
+        <div role="status" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <ProposalBot bots={bots} botId={offered.proposal.botId} size={18} />
+          <span className="min-w-0 flex-1">
+            {offered.proposal.isStale
+              ? gt`${{ name: offeredBy }} proposed a change, which has to be made again: you changed the automation since.`
+              : gt`${{ name: offeredBy }} proposes a change. Nothing changes before you agree.`}
+          </span>
+          <Button
+            size="xs"
+            variant="outline"
+            render={
+              <Link
+                to="/automations/$environmentId/$automationId/proposal"
+                params={{ environmentId, automationId: automation.id }}
+              />
+            }
+          >
+            {gt({ context: "verb, reads what a bot proposes" })`Review`}
+          </Button>
         </div>
       )}
       {trial === null ? null : (
@@ -1363,7 +1616,7 @@ function Editor(props: {
                   <span className="block wrap-anywhere">{stoppedSaid}</span>
                 )}
               </>
-            ) : trial.items !== undefined && trial.on === null && silent.length === 0 ? (
+            ) : trial.items !== undefined && trial.on === null && silent === null ? (
               gt`No issue or pull request suits what starts it yet`
             ) : (
               gt`Try: nothing was written in your apps`
@@ -1396,33 +1649,9 @@ function Editor(props: {
           )}
         </div>
       )}
-      {silent.length === 0 ? null : (
+      {silent === null ? null : (
         <div role="status" className="border-b px-6 py-2 text-sm text-warning-foreground">
-          {[
-            ...(silentBy.unavailable.length === 0
-              ? []
-              : [
-                  gt`${plural(
-                    { count: silentBy.unavailable.length },
-                    {
-                      one: part`${{ services: listOf(silentBy.unavailable) }} did not answer: what it holds is not in this try.`,
-                      other: part`${{ services: listOf(silentBy.unavailable) }} did not answer: what they hold is not in this try.`,
-                    },
-                  )}`,
-                ]),
-            ...(silentBy.waiting.length === 0
-              ? []
-              : [
-                  gt`${plural(
-                    { count: silentBy.waiting.length },
-                    {
-                      one: part`${{ services: listOf(silentBy.waiting) }} asks to wait: what it holds is not in this try.`,
-                      other: part`${{ services: listOf(silentBy.waiting) }} ask to wait: what they hold is not in this try.`,
-                    },
-                  )}`,
-                ]),
-            gt`Try again in a moment.`,
-          ].join(" ")}
+          {silent}
         </div>
       )}
       {/* No engine could start: nothing here is wrong, nor to be done. */}
@@ -1581,7 +1810,7 @@ function Editor(props: {
           detail={newestRun}
         />
       )}
-      {readOnly ? (
+      {newer || !mayWrite ? (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
           {newer
             ? gt`A step of this automation comes from a newer version of Yunoo. Update Yunoo to change it.`
@@ -1641,29 +1870,34 @@ function Editor(props: {
         {open === null || showHistory ? null : (
           <AutomationStepPanel
             environmentId={environmentId}
-            called={{
-              id,
-              onCall:
-                published.graph?.trigger?.type !== "webhook"
-                  ? "shows"
-                  : published.enabled
-                    ? releasing
-                      ? "follows"
-                      : "starts"
-                    : heldStarts > 0 && summary?.pausedByPerson !== true
-                      ? "waits"
-                      : "shows",
-              mayWrite,
-              checksNow:
-                published.graph?.trigger?.type === "webhook"
-                  ? published.graph.trigger.verifySignature === true
-                  : null,
-              onHistory: () => props.onHistory(true),
-              onKeySaved: () => {
-                setRefused(refused.filter((problem) => problem.code !== "missingKey"));
-                if (refused.some((problem) => problem.code === "missingKey")) setError(null);
-              },
-            }}
+            onMakeMine={mayWrite && !moved ? () => void takeOver() : null}
+            called={
+              theirs
+                ? null
+                : {
+                    id,
+                    onCall:
+                      published.graph?.trigger?.type !== "webhook"
+                        ? "shows"
+                        : published.enabled
+                          ? releasing
+                            ? "follows"
+                            : "starts"
+                          : heldStarts > 0 && summary?.pausedByPerson !== true
+                            ? "waits"
+                            : "shows",
+                    mayWrite,
+                    checksNow:
+                      published.graph?.trigger?.type === "webhook"
+                        ? published.graph.trigger.verifySignature === true
+                        : null,
+                    onHistory: () => props.onHistory(true),
+                    onKeySaved: () => {
+                      setRefused(refused.filter((problem) => problem.code !== "missingKey"));
+                      if (refused.some((problem) => problem.code === "missingKey")) setError(null);
+                    },
+                  }
+            }
             bots={bots}
             run={runOf(open)}
             services={automation.services}
@@ -1685,6 +1919,28 @@ function Editor(props: {
             }}
             onRemove={remove}
             onClose={() => setSelected(null)}
+          />
+        )}
+        {proposed === undefined || !reviewing ? null : (
+          <AutomationReviewPanel
+            environmentId={environmentId}
+            proposal={proposed.proposal}
+            change={null}
+            services={automation.services}
+            bots={bots}
+            mayWrite={mayWrite}
+            busy={busy}
+            held={
+              moved || conflict
+                ? gt`${{ name: botName }} changed this draft since you opened it.`
+                : null
+            }
+            error={null}
+            onSelect={canvasProps.onSelect}
+            onAccept={() => void apply(true)}
+            onRefuse={() => void throwAway()}
+            onSettled={proposed.onSettled}
+            onClose={() => setShowReview(false)}
           />
         )}
       </div>

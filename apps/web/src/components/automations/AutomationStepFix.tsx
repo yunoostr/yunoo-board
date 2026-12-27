@@ -101,6 +101,8 @@ function ItemField(props: {
   readonly environmentId: EnvironmentId;
   readonly kind: "issue" | "pullRequest";
   readonly project: string;
+  /** Its address as the step wrote it, for when the item itself could not be read. */
+  readonly address: string;
   readonly item: AutomationFixItem | undefined;
   readonly busy: boolean;
   readonly onPick: (url: string) => void;
@@ -144,7 +146,7 @@ function ItemField(props: {
           }
         >
           {item === undefined ? (
-            <span className="text-muted-foreground">{gt`Choose…`}</span>
+            withheld(props.address) || <span className="text-muted-foreground">{gt`Choose…`}</span>
           ) : (
             <span className="flex items-center gap-2">
               {props.busy ? (
@@ -386,6 +388,7 @@ function Fields(props: {
             environmentId={environmentId}
             kind={kind}
             project={known.project}
+            address={values.item}
             item={item}
             busy={draft?.isChoosing === true}
             onPick={(url) => void pick(url)}
