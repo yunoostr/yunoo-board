@@ -160,7 +160,11 @@ export const cases: ReadonlyArray<Case> = [
                       body,
                     },
                   })
-                  .pipe(Effect.map(Option.getOrThrow));
+                  .pipe(
+                    Effect.map(Option.getOrThrow),
+                    // No server stops here.
+                    Effect.catchTags({ WorkflowsStoppingError: Effect.die }),
+                  );
               const problems: Array<string> = [];
 
               const fine = yield* deliver("d1", SUCCEEDED);
