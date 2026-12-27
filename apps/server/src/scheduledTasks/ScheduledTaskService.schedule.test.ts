@@ -562,6 +562,25 @@ it.effect("a task deleted while it is saved comes back as a new one, that never 
         lastRunError: null,
         runCount: 0,
       });
+
+      // One that ran at its only time cannot come back on, waiting for a time that is over.
+      const once = yield* decodeUpsertInput({
+        ...input,
+        id: "scheduled-task:once",
+        schedule: { type: "once", runAt: "2026-07-01T09:01:00.000Z" },
+      });
+      yield* service.upsert(once);
+      yield* TestClock.adjust("2 minutes");
+      yield* sql`UPDATE automation_tasks SET next_run_at = NULL WHERE task_id = ${once.id!}`;
+      yield* service.upsert(once);
+      yield* Ref.set(duringSave, service.delete({ id: once.id! }).pipe(Effect.orDie));
+      const refused = yield* Effect.flip(
+        service.upsert(
+          yield* decodeUpsertInput({ ...once, threadId: "thread:chosen", threadMode: "continue" }),
+        ),
+      );
+      expect(refused.message).toBe("The run time has passed. Pick a time in the future.");
+      expect((yield* service.list()).tasks.map(({ id }) => id)).not.toContain(once.id);
     }).pipe(Effect.provide(scheduledTaskLayer.pipe(Layer.provide(layerDependencies))));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

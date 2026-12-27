@@ -1,4 +1,5 @@
 // A computer whose scheduled tasks were left by an earlier Yunoo, and the servers that start on it.
+import type { ManagedPolicyDocument } from "@yunoo/contracts";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -59,13 +60,19 @@ export const taskMachine = Effect.fnUntraced(function* <E>(
         atSend = () => Effect.void,
         isLabsOn = false,
         isEngineAway = () => false,
-      }: { atSend?: AtSend; isLabsOn?: boolean; isEngineAway?: () => boolean } = {},
+        policy,
+      }: {
+        atSend?: AtSend;
+        isLabsOn?: boolean;
+        isEngineAway?: () => boolean;
+        policy?: ManagedPolicyDocument;
+      } = {},
     ) =>
       Effect.suspend(() => {
         const layerDatabase = database();
         return Effect.provide(
           Effect.scoped(use),
-          taskServerLayer({ automationsEnabled: isLabsOn }, isEngineAway).pipe(
+          taskServerLayer({ automationsEnabled: isLabsOn }, isEngineAway, policy).pipe(
             Layer.provideMerge(threads(atSend, layerDatabase)),
             Layer.provideMerge(layerDatabase),
           ),
