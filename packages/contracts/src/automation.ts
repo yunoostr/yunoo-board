@@ -502,6 +502,12 @@ export const isAutomationStartedByOthers = (trigger: AutomationTrigger | null) =
   trigger?.type === "pullRequestOpened" ||
   trigger?.type === "webhook";
 
+/** What a trigger looks at: its type and its project. What waited for another starts nothing. */
+export const automationWatches = (trigger: AutomationTrigger | null | undefined) =>
+  trigger === null || trigger === undefined
+    ? ""
+    : `${trigger.type}:${"project" in trigger ? (trigger.project ?? "") : ""}`;
+
 const PROBLEM_CODES = [
   "duplicateStep",
   "missingStep",

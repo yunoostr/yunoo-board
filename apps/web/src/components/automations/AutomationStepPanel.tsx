@@ -74,7 +74,7 @@ import {
   infoPaths,
   useInfoNames,
 } from "./automationInfos";
-import { usePriorityName, useProjectAt, useStepText } from "./automationStepText";
+import { usePriorityName, useProjectAt, useServicesAt, useStepText } from "./automationStepText";
 import { useTrySaid, useTryText } from "./automationTryText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
@@ -91,8 +91,7 @@ const names = (value: string) =>
 type Services = Automation["services"];
 
 /** Whether a project's issues and pull requests are on the same host, as GitHub's are. */
-const sameHost = (services: Services, project: string | undefined) => {
-  const found = project === undefined ? undefined : services?.[project];
+const sameHost = (found: NonNullable<Services>[string] | undefined) => {
   return found !== undefined && found.issues !== null && found.issues === found.pullRequests;
 };
 
@@ -106,9 +105,9 @@ function ProjectChoice(props: {
 }) {
   const gt = useGT();
   const kind = props.kind;
+  const servicesAt = useServicesAt(props.environmentId, props.services);
   const value = useProjectAt(props.environmentId)(props.value)?.id ?? props.value;
-  const service =
-    kind === undefined || value === undefined ? undefined : props.services?.[value]?.[kind];
+  const service = kind === undefined ? undefined : servicesAt(props.value)?.[kind];
   const projects = useProjects().filter(
     (project) =>
       project.id === value ||
@@ -637,7 +636,7 @@ function StepFields(props: {
   const priorityName = usePriorityName();
   const operators = useOperators();
   const { step } = props;
-  const projectAt = useProjectAt(props.environmentId);
+  const servicesAt = useServicesAt(props.environmentId, props.services);
   const stepNames = useNames(
     props.environmentId,
     "project" in step && typeof step.project === "string" ? step.project : undefined,
@@ -847,7 +846,7 @@ function StepFields(props: {
     }
     case "issue": {
       // On a host that has both, a step goes from its issues to its pull requests and back.
-      const both = sameHost(props.services, projectAt(step.project)?.id ?? step.project);
+      const both = sameHost(servicesAt(step.project));
       return (
         <>
           <ProjectChoice
@@ -968,7 +967,7 @@ function StepFields(props: {
       );
     }
     case "pullRequest": {
-      const both = sameHost(props.services, projectAt(step.project)?.id ?? step.project);
+      const both = sameHost(servicesAt(step.project));
       return (
         <>
           <ProjectChoice

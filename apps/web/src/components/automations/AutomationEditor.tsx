@@ -9,6 +9,7 @@ import {
   type AutomationProposal,
   type AutomationGraph,
   AutomationGraphError,
+  AutomationNotFoundError,
   AutomationPausedError,
   AutomationRunError,
   type AutomationProblem,
@@ -18,6 +19,7 @@ import {
   type AutomationTryResult,
   AutomationId,
   AuthOrchestrationOperateScope,
+  automationWatches,
   type EnvironmentId,
   whileRunningOf,
   type WorkflowStepFailure,
@@ -33,7 +35,7 @@ import {
   Undo2Icon,
   WorkflowIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
@@ -80,7 +82,7 @@ import {
   triedSteps,
   updateStep,
 } from "./automationCanvas.logic";
-import { readsLater, useQueueFullText, useReleasingText } from "./automationHeld";
+import { readsLater, useLostText, useQueueFullText, useReleasingText } from "./automationHeld";
 import {
   afterSaves,
   ANSWER_WITHIN_MS,
@@ -95,6 +97,8 @@ import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./Automa
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
 import {
   servicePresentation,
+  useProjectAt,
+  useServicesAt,
   useStepText,
   useToWrite,
   writesElsewhere,
@@ -105,6 +109,7 @@ const SAVE_AFTER_MS = 500;
 const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const isRunError = Schema.is(AutomationRunError);
+const isGone = Schema.is(AutomationNotFoundError);
 const isPaused = Schema.is(AutomationPausedError);
 const HISTORY_KEPT = 100;
 /** The step a try could not do, past which it shows nothing. */
@@ -138,17 +143,25 @@ function useAppChoices(
 ): ReadonlyArray<StepChoice> {
   const gt = useGT();
   const trigger = graph.trigger;
-  const triggerProject =
+  const projectAt = useProjectAt(environmentId);
+  const servicesAt = useServicesAt(environmentId, automation.services);
+  const named =
     trigger !== null && "project" in trigger && typeof trigger.project === "string"
       ? trigger.project
       : undefined;
+  const triggerProject = projectAt(named)?.id ?? named;
   const onIssue = trigger?.type === "issueOpened" || trigger?.type === "issueChanged";
   const projects = Object.entries(automation.services ?? {});
   // The trigger's project first, so a new step acts where the automation already looks.
-  const projectFor = (kind: "issues" | "pullRequests", service: string) =>
-    (triggerProject !== undefined && automation.services?.[triggerProject]?.[kind] === service
-      ? triggerProject
-      : projects.find(([, services]) => services[kind] === service)?.[0]) ?? "";
+  const projectFor = (kind: "issues" | "pullRequests", service: string) => {
+    const known = servicesAt(named);
+    return (
+      // Its services not told, it is still the one meant: never another without a word.
+      (triggerProject !== undefined && (known === undefined || known[kind] === service)
+        ? triggerProject
+        : projects.find(([, services]) => services[kind] === service)?.[0]) ?? ""
+    );
+  };
   const kinds = [
     ...new Set(
       projects.flatMap(([, services]) =>
@@ -308,6 +321,12 @@ export interface ProposedDraft {
   readonly moved: boolean;
   /** This window is deciding: what the server then says of it is no news. */
   readonly onDeciding: (deciding: boolean) => void;
+  /** It ended somewhere else while something was typed here, which no longer has a place to go. */
+  readonly ended: boolean;
+  /** Whether something typed here is not saved: the canvas then stays, whatever becomes of it. */
+  readonly onTyped: (isTyped: boolean) => void;
+  /** Shows the change its bot proposes since; false when it could not be read. */
+  readonly onReview: () => Promise<boolean>;
   /** Problems may be settled: what it needs is read again. */
   readonly onSettled: () => void;
 }
@@ -327,6 +346,7 @@ export function Editor(props: {
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
   const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
+  const create = useAtomCommand(automationEnvironment.create, { reportFailure: false });
   const readProposal = useAtomCommand(automationEnvironment.readProposal, { reportFailure: false });
   const keepProposal = useAtomCommand(automationEnvironment.keepProposal, { reportFailure: false });
   const applyProposal = useAtomCommand(automationEnvironment.applyProposal, {
@@ -357,6 +377,16 @@ export function Editor(props: {
   const [graph, setGraph] = useState(automation.draft.graph);
   const [saved, setSaved] = useState(automation.draft.graph);
   const [answered, setAnswered] = useState(publishedOf(automation));
+  /** What started the draft at each time its server gave, newest last: the list tells of one. */
+  const [starts, setStarts] = useState([
+    { at: automation.updatedAt, trigger: automation.draft.graph.trigger },
+  ]);
+  const noteStart = ({ draft, updatedAt }: Automation) =>
+    setStarts((before) =>
+      automationWatches(before.at(-1)?.trigger) === automationWatches(draft.graph.trigger)
+        ? before
+        : [...before, { at: updatedAt, trigger: draft.graph.trigger }],
+    );
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [selected, setSelected] = useState<string | null>(
     automation.draft.graph.trigger === null ? AUTOMATION_TRIGGER_ID : null,
@@ -383,6 +413,7 @@ export function Editor(props: {
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const releasingText = useReleasingText();
   const queueFullText = useQueueFullText();
+  const lostText = useLostText();
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
@@ -475,6 +506,7 @@ export function Editor(props: {
         if (kept !== "kept") return { kind: kept };
         const result = await updateDraft({ environmentId, input: { id, revision, graph: next } });
         if (result._tag === "Success") {
+          noteStart(result.value);
           return { kind: "saved", revision: result.value.draft.revision };
         }
         return isConflict(squashAtomCommandFailure(result))
@@ -494,9 +526,9 @@ export function Editor(props: {
         },
         reread: async () => {
           const fresh = await read({ environmentId, input: { id } });
-          return fresh._tag === "Success"
-            ? { graph: fresh.value.draft.graph, revision: fresh.value.draft.revision }
-            : null;
+          if (fresh._tag !== "Success") return null;
+          noteStart(fresh.value);
+          return { graph: fresh.value.draft.graph, revision: fresh.value.draft.revision };
         },
       },
       { answerWithinMs: ANSWER_WITHIN_MS },
@@ -513,6 +545,7 @@ export function Editor(props: {
   const moved = theirs && proposed?.moved === true;
   /** Something was changed here that the server does not have. */
   const isTyped = !sameGraph(graph, saved);
+  const ended = theirs && proposed?.ended === true;
   const readOnly = newer || !mayWrite || moved;
 
   /** What a try showed, or is about to show, is of the canvas as it was. */
@@ -583,6 +616,9 @@ export function Editor(props: {
     const timer = setTimeout(() => void saver.save(graph), SAVE_AFTER_MS);
     return () => clearTimeout(timer);
   }, [graph, saved, saver]);
+  const tellTyped = useEffectEvent((typed: boolean) => proposed?.onTyped(typed));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- its page keeps this canvas while something typed is not saved
+  useEffect(() => tellTyped(isTyped), [isTyped]);
   // Leaving the page sends what is waiting at once; an editor opened again waits for its answer.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a save sent as the editor goes away
   useEffect(
@@ -975,6 +1011,37 @@ export function Editor(props: {
     } else setError(gt`The change was not saved.`);
     setBusy(false);
   };
+  /** Its bot's draft ended somewhere else: what was typed goes to what it became, or to a new one. */
+  const keepMineAfterEnd = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const now = await read({ environmentId, input: { id } });
+    if (now._tag === "Success") {
+      keeper.settle();
+      saver.keepMine(now.value.draft.revision);
+      setConflict(false);
+      if ((await saver.save(graph)) === "saved") return toItsPage();
+    } else if (isGone(squashAtomCommandFailure(now))) {
+      const made = await create({ environmentId, input: { name, graph } });
+      if (made._tag === "Success") {
+        // It has its own place now: closing this one must not send it again.
+        deleted.current = true;
+        return toItsPage(made.value.id);
+      }
+      setError(gt`The change was not saved.`);
+    } else setError(gt`The change was not saved.`);
+    setBusy(false);
+  };
+  /** The change a bot proposes, once what was typed here is saved: it would be out of date. */
+  const review = async () => {
+    if (proposed === undefined || busy) return;
+    setBusy(true);
+    if ((await saver.save(graph)) === "saved" && !(await proposed.onReview())) {
+      setError(gt`This proposal could not be read.`);
+    }
+    setBusy(false);
+  };
   /** Another version takes the place of this one: what was typed and never saved goes with it. */
   const seeTheNewOne = async () => {
     if (isTyped) {
@@ -1052,9 +1119,26 @@ export function Editor(props: {
   });
 
   const differs = published.graph !== null && !sameGraph(published.graph, graph);
+  const lost = lostText({
+    summary,
+    published: published.graph,
+    listed:
+      (starts.findLast(({ at }) => at <= (summary?.updatedAt ?? "")) ?? starts[0])?.trigger ?? null,
+    next: graph,
+  });
   /** Publishes what is on screen; the version it published, or null when it did not. */
   const apply = async (enable: boolean): Promise<number | null> => {
     if (busy) return null;
+    if (lost !== null) {
+      // Over a version nobody can read, there are no changes to tell: it is published again.
+      const isAgain = published.graph === null;
+      const asks = isAgain ? gt`Publish it again?` : gt`Apply the changes?`;
+      const goes = await (requestConfirmDialog(`${asks}\n${lost}`, {
+        variant: "destructive",
+        confirmLabel: isAgain ? gt`Publish` : gt`Apply the changes`,
+      }) ?? Promise.resolve(false));
+      if (!goes) return null;
+    }
     setBusy(true);
     // After the save going on, and this graph's own: what is published is what is on screen.
     if ((await saver.save(graph)) !== "saved") {
@@ -1120,11 +1204,11 @@ export function Editor(props: {
     toItsPage();
   };
   /** Turned on from its proposal, it goes on at its own address. */
-  const toItsPage = () => {
+  const toItsPage = (other?: AutomationId) => {
     if (proposed === undefined) return;
     void navigate({
       to: "/automations/$environmentId/$automationId",
-      params: { environmentId, automationId: automation.id },
+      params: { environmentId, automationId: other ?? automation.id },
       replace: true,
       ignoreBlocker: true,
     });
@@ -1315,6 +1399,7 @@ export function Editor(props: {
       </Button>
     </>
   );
+  const endedText = gt`This draft was decided somewhere else meanwhile. What you changed here is not saved.`;
   const hasChanges = !readOnly && trial === null && published.version !== null && differs;
 
   return (
@@ -1428,7 +1513,7 @@ export function Editor(props: {
             </Button>
           )}
           {readOnly || trial !== null || reviewing ? null : published.version === null ? (
-            <Button size="sm" disabled={busy || conflict} onClick={() => void apply(true)}>
+            <Button size="sm" disabled={busy || conflict || ended} onClick={() => void apply(true)}>
               <T>Turn on</T>
             </Button>
           ) : null}
@@ -1498,7 +1583,26 @@ export function Editor(props: {
           {tryActions ?? applyChanges}
         </div>
       )}
-      {theirs && (conflict || moved) ? (
+      {ended ? (
+        <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            {endedText}
+            {error === null ? null : (
+              <span className="block text-destructive-foreground">{error}</span>
+            )}
+          </span>
+          {mayWrite ? (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void keepMineAfterEnd()}
+            >
+              <T>Keep my version</T>
+            </Button>
+          ) : null}
+        </div>
+      ) : theirs && (conflict || moved) ? (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
             {gt`${{ name: botName }} changed this draft since you opened it.`}
@@ -1586,12 +1690,17 @@ export function Editor(props: {
           <Button
             size="xs"
             variant="outline"
-            render={
-              <Link
-                to="/automations/$environmentId/$automationId/proposal"
-                params={{ environmentId, automationId: automation.id }}
-              />
-            }
+            {...(proposed === undefined
+              ? {
+                  render: (
+                    <Link
+                      to="/automations/$environmentId/$automationId/proposal"
+                      params={{ environmentId, automationId: automation.id }}
+                    />
+                  ),
+                }
+              : // Already at its address: another proposal takes the place of the one it was.
+                { disabled: busy, onClick: () => void review() })}
           >
             {gt({ context: "verb, reads what a bot proposes" })`Review`}
           </Button>
@@ -1673,13 +1782,7 @@ export function Editor(props: {
               : summary.cannotStart === "publish"
                 ? gt`This automation cannot start. Publish it again before you turn it on.`
                 : gt`This automation cannot start. Change its steps, then publish it before you turn it on.`}
-            {summary.publishGivesUp === true
-              ? ` ${
-                  summary.publishKeepsHeld === true
-                    ? gt`Of what came in meanwhile, only the starts already waiting can still go.`
-                    : gt`What came in meanwhile will start nothing.`
-                }`
-              : null}
+            {lost === null ? null : ` ${lost}`}
           </span>
           {summary.cannotStart === "publish" && !readOnly && trial === null ? (
             <Button size="xs" disabled={busy || conflict} onClick={() => void apply(false)}>
@@ -1933,7 +2036,9 @@ export function Editor(props: {
             held={
               moved || conflict
                 ? gt`${{ name: botName }} changed this draft since you opened it.`
-                : null
+                : ended
+                  ? endedText
+                  : null
             }
             error={null}
             onSelect={canvasProps.onSelect}
