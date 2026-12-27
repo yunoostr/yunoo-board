@@ -128,6 +128,20 @@ export class GitLabMergeRequestNotFoundError extends Schema.TaggedError<GitLabMe
   }
 }
 
+/** GitLab itself said that the issue or merge request a request names is not there. */
+export class GitLabItemNotFoundError extends Schema.TaggedError<GitLabItemNotFoundError>()(
+  "GitLabItemNotFoundError",
+  { ...gitLabCliExecutionErrorContext, item: Schema.Literals(["issue", "merge request"]) },
+) {
+  get detail(): string {
+    return `GitLab could not find the requested ${this.item}.`;
+  }
+
+  override get message(): string {
+    return `GitLab CLI failed in ${this.operation}: ${this.detail}`;
+  }
+}
+
 export class GitLabCliCommandError extends Schema.TaggedError<GitLabCliCommandError>()(
   "GitLabCliCommandError",
   { ...gitLabCliExecutionErrorContext, userFacingDetail: Schema.optional(Schema.String) },
@@ -269,6 +283,7 @@ export const GitLabCliError = Schema.Union([
   GitLabCliAuthenticationError,
   GitLabCliRateLimitError,
   GitLabMergeRequestNotFoundError,
+  GitLabItemNotFoundError,
   GitLabCliCommandError,
   GitLabMergeRequestListDecodeError,
   GitLabMergeRequestDecodeError,
@@ -310,6 +325,11 @@ export class GitLabCli extends Context.Service<
       /** A host named in the arguments instead of through `host`. See `ENVIRONMENT_TOKEN_VARIABLES`. */
       readonly callerNamedHost?: string | undefined;
       readonly args: ReadonlyArray<string>;
+      /**
+       * Set where a `glab api` path names one issue or merge request, which then fails as
+       * `GitLabItemNotFoundError` when GitLab says it is not there, and on no other 404.
+       */
+      readonly item?: GitLabItemNotFoundError["item"] | undefined;
       readonly timeoutMs?: number;
       /** Keeps sensitive payloads out of argv. */
       readonly stdin?: string;
@@ -498,6 +518,21 @@ const classifyGlabFailure = (stderr: string): VcsProcessExitFailureKind | null =
 };
 
 /**
+ * GitLab's own words for a missing issue or merge request, as `glab api` prints them. It prints any
+ * other 404 as `glab: HTTP 404`: a page from something in front of GitLab, or a route an older
+ * GitLab lacks. `404 Project Not Found` is left out: glab gets it for a private project when signed
+ * out too. https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/api/helpers.rb
+ */
+const ITEM_NOT_FOUND =
+  /^glab: 404 (?:Not found|(?:Issue|MergeRequest) Not Found) \(HTTP 404\)\r?$/mu;
+
+const classifyItemFailure = (stderr: string): VcsProcessExitFailureKind | null => {
+  if (ITEM_NOT_FOUND.test(stderr)) return "not-found";
+  const kind = classifyGlabFailure(stderr);
+  return kind === "not-found" ? null : kind;
+};
+
+/**
  * These are the login for glab's default host (GITLAB_HOST, else gitlab.com). glab would use
  * them for whichever host a command resolves to, so a command for any other host runs without
  * them and uses that host's own `glab auth login`.
@@ -569,8 +604,8 @@ export const make = Effect.gen(function* () {
           ...(input.host === undefined ? {} : { GITLAB_HOST: input.host }),
           ...(withholdToken ? WITHOUT_ENVIRONMENT_TOKEN : {}),
         },
-        classifyFailure: classifyGlabFailure,
-        notFoundDetail: "Merge request not found.",
+        classifyFailure: input.item === undefined ? classifyGlabFailure : classifyItemFailure,
+        notFoundDetail: input.item === "issue" ? "Issue not found." : "Merge request not found.",
         timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         ...(input.stdin === undefined ? {} : { stdin: input.stdin }),
         ...(input.maxOutputBytes === undefined ? {} : { maxOutputBytes: input.maxOutputBytes }),
@@ -579,12 +614,14 @@ export const make = Effect.gen(function* () {
   });
 
   const execute: GitLabCli["Service"]["execute"] = (input) =>
-    run(input, (error) =>
-      GitLabCliCommandError.fromVcsError(
-        { operation: "execute", command: "glab", cwd: input.cwd },
-        error,
-      ),
-    );
+    run(input, (error) => {
+      const context = { operation: "execute", command: "glab", cwd: input.cwd } as const;
+      return input.item !== undefined &&
+        isVcsProcessExitError(error) &&
+        error.failureKind === "not-found"
+        ? new GitLabItemNotFoundError({ ...context, item: input.item, cause: error })
+        : GitLabCliCommandError.fromVcsError(context, error);
+    });
 
   const executeMergeRequest = (input: {
     readonly cwd: string;

@@ -391,6 +391,13 @@ export interface PullRequestProviderApi {
     readonly unauthenticated: string;
   };
   readonly mergeMessageRewrite?: (message: string) => string;
+  /**
+   * The repository's name now, for a host that redirects a renamed one and gives its change
+   * requests the new address. Null when it finds none there or will not say.
+   */
+  readonly currentRepository?: (
+    input: ProviderRepositoryRef,
+  ) => Effect.Effect<string | null, PullRequestProviderError>;
   /** Use matching checkout keys instead of `owner/name`. */
   readonly repositoryKey?: (input: { readonly canonicalKey: string }) => string;
   /**

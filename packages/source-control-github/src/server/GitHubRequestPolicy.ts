@@ -236,6 +236,17 @@ function namesLimit(text: unknown): boolean {
   return typeof text === "string" && /rate limit|abuse detection mechanism/i.test(text);
 }
 
+const decodeMessage = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ message: Schema.String })),
+);
+
+/**
+ * Whether GitHub itself wrote the body of a 404: it always answers `{"message": …}`. A web page
+ * comes from something in front of the API, and says nothing of what was asked for.
+ * https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api
+ */
+export const isNotFoundBody = (body: string) => Option.isSome(decodeMessage(body));
+
 export type GitHubAnswer<A> = {
   readonly status: number | undefined;
   readonly headers: Readonly<Record<string, string | undefined>>;

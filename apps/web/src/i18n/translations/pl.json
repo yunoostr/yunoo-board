@@ -11631,7 +11631,7 @@
   "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
   "40fc7281be218f43": "brak aplikacji połączonej z projektem",
   "4e5d11053839eb30": "projekt już nie istnieje",
-  "a0587e617106b132": "zgłoszenie lub pull request już nie istnieje",
+  "eab6f4cffa02b820": "nie znaleziono zgłoszenia lub pull requesta",
   "0fb02f578def3218": ["stan „", ["state"], "” już nie istnieje"],
   "1644b974a74f0209": ["nie znaleziono workflow „", ["workflow"], "”"],
   "524a3cd508fb343b": [["service"], " pozwala temu kontu tylko czytać"],

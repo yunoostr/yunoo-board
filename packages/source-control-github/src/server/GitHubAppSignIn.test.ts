@@ -163,7 +163,7 @@ const installedOn = (sent: Sent): Reply =>
       }
     : sent.path === "/user/installations/2/repositories"
       ? { body: { repositories: [{ full_name: "acme/one" }] } }
-      : { status: 404, body: {} };
+      : { status: 404, body: { message: "Not Found" } };
 
 beforeEach(() => {
   for (const name of ["GH_TOKEN", "GITHUB_TOKEN"]) vi.stubEnv(name, "");
@@ -378,7 +378,9 @@ describe("GitHub requests with the app sign-in", () => {
     const { layer, requests } = harness({
       signIns: { "github.com": session() },
       handle: (sent) =>
-        sent.token === "ghu_current" ? { status: 404, body: {} } : answerUser(sent),
+        sent.token === "ghu_current"
+          ? { status: 404, body: { message: "Not Found" } }
+          : answerUser(sent),
     });
     return Effect.gen(function* () {
       const response = yield* readUser;

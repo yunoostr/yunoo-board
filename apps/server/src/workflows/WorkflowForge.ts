@@ -10,6 +10,7 @@ import {
   type IssueListProjectError,
   type IssueListResult,
   type IssueListState,
+  IssueOperationError,
   type IssuePriority,
   IssueRef,
   IssueUnavailableError,
@@ -500,12 +501,13 @@ export class WorkflowForge extends Context.Service<
 
 const isPullRequestUnavailable = Schema.is(PullRequestUnavailableError);
 const isIssueUnavailable = Schema.is(IssueUnavailableError);
+const isIssueOperation = Schema.is(IssueOperationError);
 
 /**
  * A call that failed. A host or tracker that is not signed in, or whose tool is missing, says so
  * with its service, so the person is told in their language rather than in the server's words.
  */
-const forgeFailure = (said: string, cause: object) => {
+const forgeFailure = (said: string, cause: WorkflowForgeError["cause"]) => {
   const reason = isPullRequestUnavailable(cause) || isIssueUnavailable(cause) ? cause.reason : null;
   const trouble =
     reason === "cli-missing" || reason === "tool-missing"
@@ -636,7 +638,7 @@ export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =
   const notOwn = (reason: string) => Effect.fail(new WorkflowForgeError({ reason }));
   const otherIssue = notOwn("This issue is not in the project's own team or repository.");
   const otherPullRequest = notOwn("This pull request is not in a repository of the project.");
-  /** Whether what was read is still the project's; not known, it is not. */
+  /** Whether what was read is still the project's. An error's own words could tell where it went. */
   const isStill = (
     owns: typeof issues.owns,
     asked: { readonly project: string; readonly url: string },
@@ -644,7 +646,23 @@ export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =
   ) =>
     found.url === asked.url
       ? Effect.succeed(true)
-      : owns({ project: asked.project, url: found.url }).pipe(Effect.orElseSucceed(() => false));
+      : owns({ project: asked.project, url: found.url }).pipe(
+          Effect.catch(({ cause }) => {
+            const isOperation = isIssueOperation(cause);
+            if (isOperation && cause.reason === "not-found") return Effect.succeed(false);
+            const said = "Could not check that this is still in the project";
+            const { trouble, service } = forgeFailure(said, cause);
+            return Effect.fail(
+              new WorkflowForgeError({
+                reason: said,
+                trouble:
+                  trouble ??
+                  (isOperation && cause.reason === "rate-limited" ? "waiting" : "unavailable"),
+                ...(service === undefined ? {} : { service }),
+              }),
+            );
+          }),
+        );
   return WorkflowForge.of({
     issues: {
       ...issues,
@@ -726,12 +744,15 @@ export const layer = Layer.effect(
       const projectId = yield* projectIdOf(pullRequest.project);
       const parsed = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.link;
       if (parsed === undefined) return { key: undefined, projectId, isOwn: false };
-      const key = normalizeThreadPullRequestKey(parsed);
+      const named = normalizeThreadPullRequestKey(parsed);
       // An address comes from text: the project's credentials act only on its own repositories.
-      const isOwn = yield* pullRequests
-        .ownsRepository(projectId, key.host, key.repository)
+      const own = yield* pullRequests
+        .ownRepository(projectId, named.host, named.repository)
         .pipe(Effect.mapError((cause) => forgeFailure("Could not read the project", cause)));
-      return { key, projectId, isOwn };
+      if (own === null) return { key: named, projectId, isOwn: false };
+      // One renamed since goes by the name the project knows it by.
+      const key = normalizeThreadPullRequestKey({ ...parsed, repository: own });
+      return { key, projectId, isOwn: true };
     });
 
     const pullRequestRef = Effect.fn("WorkflowForge.pullRequestRef")(function* (

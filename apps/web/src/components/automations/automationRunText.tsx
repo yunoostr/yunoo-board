@@ -89,7 +89,7 @@ export function useFailureText() {
       case "missingProject":
         return gt`the project no longer exists`;
       case "missingItem":
-        return gt`the issue or the pull request no longer exists`;
+        return gt`the issue or the pull request was not found`;
       case "missingState":
         return gt`the state “${{ state: name }}” no longer exists`;
       case "missingWorkflow":

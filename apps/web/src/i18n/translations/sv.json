@@ -10596,7 +10596,7 @@
   "2d749c6c8e11cbad": [["service"], " ber oss vänta"],
   "40fc7281be218f43": "ingen app ansluten till projektet",
   "4e5d11053839eb30": "projektet finns inte längre",
-  "a0587e617106b132": "ärendet eller pull requesten finns inte längre",
+  "eab6f4cffa02b820": "ärendet eller pull requesten hittades inte",
   "0fb02f578def3218": ["statusen ”", ["state"], "” finns inte längre"],
   "1644b974a74f0209": ["arbetsflödet ”", ["workflow"], "” hittades inte"],
   "524a3cd508fb343b": [["service"], " låter det här kontot bara läsa"],

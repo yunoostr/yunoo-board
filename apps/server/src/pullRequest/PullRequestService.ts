@@ -268,12 +268,15 @@ export class PullRequestService extends Context.Service<
     readonly changes: (input: PullRequestRef) => Stream.Stream<void>;
     /** Whether the project's checkout is on a forge yunoo reads change requests from. */
     readonly servesProject: (projectId: ProjectId) => Effect.Effect<boolean>;
-    /** Whether the repository on `host` is one of the project's own. */
-    readonly ownsRepository: (
+    /**
+     * The project's own repository on `host` that has this name, by the name the project knows it
+     * by: an older one where its host has renamed it since. Null when it is not the project's.
+     */
+    readonly ownRepository: (
       projectId: ProjectId,
       host: string,
       repository: string,
-    ) => Effect.Effect<boolean, PullRequestError>;
+    ) => Effect.Effect<string | null, PullRequestError>;
     /** The project as `servesProject` sees it: identity resolved, its forge refined. */
     readonly addressedProject: (
       projectId: ProjectId,
@@ -618,6 +621,9 @@ function withRateLimitBackoff(
       : { readsPublicHostWithoutCheckout: api.readsPublicHostWithoutCheckout }),
     ...(api.batchesReads === undefined ? {} : { batchesReads: api.batchesReads }),
     ...(api.listsByCreation === undefined ? {} : { listsByCreation: api.listsByCreation }),
+    ...(api.currentRepository === undefined
+      ? {}
+      : { currentRepository: wrap("currentRepository", api.currentRepository) }),
     getViewer:
       options?.viewerAllowsPause === true
         ? interactive("getViewer", api.getViewer)
@@ -1430,20 +1436,26 @@ export const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => true),
     );
 
-  const ownsRepository: PullRequestService["Service"]["ownsRepository"] = (
-    projectId,
-    host,
-    repository,
-  ) =>
-    listWorkspaceProjects({ projectId }).pipe(
-      Effect.map(({ supported }) =>
-        supported.some(
-          (candidate) =>
-            candidate.host === host.trim().toLowerCase() &&
-            candidate.repository.toLowerCase() === repository.trim().toLowerCase(),
-        ),
-      ),
-    );
+  const ownRepository: PullRequestService["Service"]["ownRepository"] = Effect.fn(
+    "PullRequestService.ownRepository",
+  )(function* (projectId, host, repository) {
+    const { supported } = yield* listWorkspaceProjects({ projectId });
+    const named = repository.trim().toLowerCase();
+    const onHost = supported.filter((candidate) => candidate.host === host.trim().toLowerCase());
+    const own = onHost.find((candidate) => candidate.repository.toLowerCase() === named);
+    if (own !== undefined) return own.repository;
+    for (const candidate of onHost) {
+      const { currentRepository } = candidate.api;
+      if (currentRepository === undefined) continue;
+      const current = yield* currentRepository({
+        cwd: candidate.project.workspaceRoot,
+        host: candidate.host,
+        repository: candidate.repository,
+      }).pipe(Effect.mapError(toPullRequestError("resolveRepository")));
+      if (current?.toLowerCase() === named) return candidate.repository;
+    }
+    return null;
+  });
 
   const addressedProject: PullRequestService["Service"]["addressedProject"] = (projectId) =>
     listWorkspaceProjects({ projectId }).pipe(
@@ -5042,7 +5054,7 @@ export const make = Effect.gen(function* () {
     activity: credentialCached(activity),
     changes,
     servesProject,
-    ownsRepository,
+    ownRepository,
     addressedProject,
     preview: credentialCached(preview),
     threadComments,
