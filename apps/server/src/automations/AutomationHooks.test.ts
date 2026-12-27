@@ -32,6 +32,7 @@ import { runMigrations } from "../persistence/Migrations.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import { layerKnownAddresses } from "../scheduledTasks/testing/knownAddresses.ts";
 import * as WebhookRoute from "../scheduledTasks/webhookRoute.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
@@ -1138,6 +1139,24 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect("takes no more than sixty calls a minute while it is paused by itself", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const id = yield* pausedByStarts();
+        const answers = yield* Effect.forEach(Array.from({ length: 65 }), (_, at) =>
+          send(id, numbered(100 + at)),
+        );
+        assert.strictEqual(
+          answers.findIndex((answer) => answer === "rate_limited"),
+          60,
+        );
+        assert.deepStrictEqual(new Set(answers.slice(60)), new Set(["rate_limited"]));
+        assert.lengthOf(started, 20);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   it.effect("keeps a call to a paused automation whose bot was taken away since", () =>
     Effect.gen(function* () {
       const { server, started } = yield* setup();
@@ -1803,12 +1822,27 @@ describe("AutomationHooks", () => {
   it.live("answers over HTTP with no word of why an address is unknown", () =>
     Effect.gen(function* () {
       const received: Array<AutomationHooks.HookRequest> = [];
+      const expected: Record<AutomationHooks.HookAnswer, readonly [number, object]> = {
+        accepted: [202, { status: "accepted" }],
+        duplicate: [202, { status: "duplicate" }],
+        not_found: [404, { error: "hook_not_found" }],
+        rejected_signature: [401, { error: "invalid_signature" }],
+        disabled: [409, { error: "hook_disabled" }],
+        rate_limited: [429, { error: "rate_limited" }],
+        queue_full: [429, { error: "queue_full" }],
+        error: [503, { error: "try_again" }],
+      };
       const handlerFor = (policy?: ManagedPolicyDocument) =>
         HttpRouter.toWebHandler(
           HttpApiBuilder.layer(
             HttpApi.make("environment").add(EnvironmentHttpApi.groups.webhooks),
           ).pipe(
             Layer.provide(WebhookRoute.layer),
+            Layer.provide(
+              layerKnownAddresses(
+                Object.keys(expected).map((token) => ({ hookId: "auto-1", token })),
+              ),
+            ),
             Layer.provide([
               Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
               Layer.mock(Workflows.Workflows)({}),
@@ -1842,16 +1876,6 @@ describe("AutomationHooks", () => {
           );
           return [response.status, await response.json()];
         });
-      const expected: Record<AutomationHooks.HookAnswer, readonly [number, object]> = {
-        accepted: [202, { status: "accepted" }],
-        duplicate: [202, { status: "duplicate" }],
-        not_found: [404, { error: "hook_not_found" }],
-        rejected_signature: [401, { error: "invalid_signature" }],
-        disabled: [409, { error: "hook_disabled" }],
-        rate_limited: [429, { error: "rate_limited" }],
-        queue_full: [429, { error: "queue_full" }],
-        error: [503, { error: "try_again" }],
-      };
       for (const [answer, response] of Object.entries(expected)) {
         assert.deepStrictEqual(yield* call(open.handler, answer), [...response]);
       }

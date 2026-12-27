@@ -562,6 +562,10 @@ export const layer = Layer.effect(
     const webhookCoalescedRateWindows = yield* Ref.make<ReadonlyMap<ScheduledTaskId, RateWindow>>(
       new Map(),
     );
+    // Signed or not: each of them is written down, and none takes a place of those that start.
+    const webhookTooLongRateWindows = yield* Ref.make<ReadonlyMap<ScheduledTaskId, RateWindow>>(
+      new Map(),
+    );
     const webhookDedupeLogWindows = yield* Ref.make<
       ReadonlyMap<ScheduledTaskId, ReadonlyArray<number>>
     >(new Map());
@@ -2009,6 +2013,11 @@ export const layer = Layer.effect(
             next.delete(id);
             return next;
           }),
+          Ref.update(webhookTooLongRateWindows, (windows) => {
+            const next = new Map(windows);
+            next.delete(id);
+            return next;
+          }),
           Ref.update(webhookDedupeLogWindows, (windows) => {
             const next = new Map(windows);
             next.delete(id);
@@ -2771,6 +2780,17 @@ export const layer = Layer.effect(
           // Providers trim the prompt before checking, so whitespace around
           // it is free.
           if (rendered.prompt.trim().length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {
+            yield* refundRejectionSlot;
+            const slot = yield* takeRateSlot(
+              task.id,
+              DateTime.toEpochMillis(now),
+              webhookTooLongRateWindows,
+            );
+            if (slot !== "allowed") {
+              if (slot === "first_rejected") yield* log("rate_limited");
+              yield* observe("rate_limited");
+              return { _tag: "rate_limited", outcome: "rate_limited" } as const;
+            }
             yield* log("dispatch_failed", {
               signatureVerified: signature !== null,
               missing: rendered.missing,
