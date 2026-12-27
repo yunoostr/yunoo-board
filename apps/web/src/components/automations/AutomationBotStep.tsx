@@ -316,7 +316,7 @@ function BotChoice(props: {
       {bots.loaded && bots.list.length === 0 ? (
         <div className="flex items-center justify-between gap-3 text-sm">
           <span>
-            {step.bot === undefined ? null : <span className="block">{step.bot}</span>}
+            {step.bot === undefined ? null : <span className="block">{gt`Deleted bot`}</span>}
             {gt`You have no bot on this computer yet.`}
           </span>
           <Button size="xs" variant="outline" render={<Link to="/bots/new" />}>
@@ -327,7 +327,13 @@ function BotChoice(props: {
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger render={<SelectButton aria-label={gt`Bot`} />}>
             {bot === undefined ? (
-              (step.bot ?? <span className="text-muted-foreground">{gt`Choose a bot`}</span>)
+              step.bot === undefined ? (
+                <span className="text-muted-foreground">{gt`Choose a bot`}</span>
+              ) : bots.loaded ? (
+                gt`Deleted bot`
+              ) : (
+                "…"
+              )
             ) : (
               <span className="flex items-center gap-2">
                 <StillBotAvatar environmentId={bots.environmentId} bot={bot} size={20} />

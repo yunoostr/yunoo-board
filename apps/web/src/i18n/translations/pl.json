@@ -10385,6 +10385,7 @@
   "1576ca9943828f5c": "Tak",
   "8d237c21512045de": "Nie",
   "fdb07d6509f37d90": "Bot",
+  "78da83a29696629a": "Usunięty bot",
   "3a874a62e4aa1c94": "Nie masz jeszcze bota na tym komputerze.",
   "3888550b6f06a08c": "Utwórz bota",
   "d662023a222797a9": "Wybierz bota",
@@ -10634,10 +10635,15 @@
   "f50e56546d8236b4": ["Usunąć „", ["name"], "”? Trwające uruchomienie zatrzyma się od razu."],
   "772f75ad1bcdf277": ["Usunąć „", ["name"], "”? Tego nie można cofnąć."],
   "7f3c04606cd293f4": "Nie udało się jej usunąć.",
+  "c97274288fb946f2": "Nie udało się odczytać tej propozycji.",
   "1280c53ca7d3d15f": "Zobaczyć nowy? Twoje zmiany tutaj nie są zapisane i zostaną utracone.",
   "447a926dccccd1f5": "Zobacz nowy",
   "0c3762a6320dd162": ["Dodano „", ["name"], "”"],
   "b174e466af306f96": ["Usunięto „", ["name"], "”"],
+  "146f64bedb81359f": "Opublikować ją ponownie?",
+  "61bcdf6edc0255f7": "Zastosować zmiany?",
+  "b3a5fbbe45a4bf16": "Opublikuj",
+  "1d820ebdb44991c8": "Zastosuj zmiany",
   "43128fb9cc220b3c": "Wszystko jest zapisane, ale nie udało się jej włączyć.",
   "a6f3b05ce5d5818b": ["Wyrzucić „", ["name"], "”? Tego nie można cofnąć."],
   "21076b5c433ea49c": "Wyrzuć",
@@ -10647,6 +10653,7 @@
   "9dda7f717294f8d2": ["Dodaj krok po „", ["name"], "”"],
   "9dd9256953274e02": ["Dodaj krok na ścieżce „Tak” kroku „", ["name"], "”"],
   "83c3d51bd5425222": ["Dodaj krok na ścieżce „Nie” kroku „", ["name"], "”"],
+  "febd84e62be8d80e": "W międzyczasie zdecydowano o tym szkicu gdzie indziej. Twoje zmiany tutaj nie są zapisane.",
   "ee7c5973a5af3a62": "Ścieżka automatyzacji",
   "9265f66f94ed4c66": "Nazwa automatyzacji",
   "944e2e8c1bcfe80d": ["Zmień nazwę „", ["name"], "”"],
@@ -10685,8 +10692,6 @@
   "3e857ea92e98e44e": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki, a potem ją opublikuj, aby znów działała.",
   "10d111f3bca5e174": "Ta automatyzacja nie może się uruchomić. Opublikuj ją ponownie, zanim ją włączysz.",
   "a1ed4b487744fd78": "Ta automatyzacja nie może się uruchomić. Zmień jej kroki i opublikuj ją, zanim ją włączysz.",
-  "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
-  "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
   "c6bf9a1c54204423": "Jej konto nie jest połączone: nie widzi tego, co obserwuje.",
   "81a1bd68f5f270a9": [["service"], " nie jest połączony: nie widzi tego, co obserwuje."],
   "416d867bba320b95": "Na tym komputerze brakuje narzędzia: nie widzi tego, co obserwuje.",
@@ -10833,7 +10838,6 @@
     ["name"],
     ": propozycja została wycofana albo usunięto automatyzację, którą zmienia."
   ],
-  "c97274288fb946f2": "Nie udało się odczytać tej propozycji.",
   "c12441b53658a38b": "Zobacz automatyzacje",
   "debc3121f8bc7cdf": [["label"], ": zmiana, te same słowa"],
   "33f26ea7b031bbfb": "brak",
@@ -10867,7 +10871,6 @@
   "323617c99d1b4095": "Nie jest włączona i taka pozostanie po zastosowaniu.",
   "87af4177f2d2e35d": "Jest wstrzymana i taka pozostanie po zastosowaniu.",
   "e0ba31a8b02bd1a8": "Włącz",
-  "1d820ebdb44991c8": "Zastosuj zmiany",
   "349c13f53e49715c": "Nic: twoja automatyzacja już taka jest.",
   "11d1a1a47db659e5": "Zastosowanie tej propozycji uruchomi także je.",
   "1f8ab1baecf23693": "Nie została wypróbowana.",
@@ -11255,6 +11258,36 @@
   "969e6adce536dcf0": "Twoje automatyzacje",
   "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
   "d26ab2b34291d5e5": "Do sprawdzenia",
+  "31e7bed9f3102dd0": "Z tego, co pojawiło się w międzyczasie, mogą jeszcze ruszyć tylko starty, które już czekają.",
+  "261c99aa1521fb24": "To, co pojawiło się w międzyczasie, niczego nie uruchomi.",
+  "bcc97e9d06af2733": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Zmienia się to, co ją uruchamia: ",
+          ["count"],
+          " czekający start zostanie odrzucony."
+        ],
+        "few": [
+          "Zmienia się to, co ją uruchamia: ",
+          ["count"],
+          " czekające starty zostaną odrzucone."
+        ],
+        "many": [
+          "Zmienia się to, co ją uruchamia: ",
+          ["count"],
+          " czekających startów zostanie odrzuconych."
+        ],
+        "other": [
+          "Zmienia się to, co ją uruchamia: ",
+          ["count"],
+          " czekającego startu zostanie odrzucone."
+        ]
+      }
+    ]
+  ],
   "4379c75c7454a452": ["Uruchomienia czekające na swoją kolej: ", ["count"], ", to maksimum."],
   "fcd46f3ceeff4934": ["Uruchomienia zablokowane przez błąd: ", ["count"], ", to maksimum."],
   "aed2b9bef990155b": ["Oczekujące uruchomienia: ", ["count"], ", to maksimum."],

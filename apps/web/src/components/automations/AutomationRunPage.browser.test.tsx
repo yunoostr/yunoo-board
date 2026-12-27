@@ -11,11 +11,13 @@ import {
   type Bot,
   type EnvironmentId,
   type IssueTrackerConnectionList,
+  ProjectId,
   WorkflowMovedOnError,
   type WorkflowRunDetail,
   type WorkflowStep,
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
@@ -24,6 +26,19 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render, type Screen } from "../../../test/render";
+
+const atelier: ReadonlyArray<EnvironmentProject> = [
+  {
+    id: ProjectId.make("p"),
+    environmentId: "mac" as EnvironmentId,
+    title: "Atelier",
+    workspaceRoot: "/work/p",
+    defaultModelSelection: null,
+    scripts: [],
+    createdAt: "2026-12-20T09:00:00.000Z",
+    updatedAt: "2026-12-20T09:00:00.000Z",
+  },
+];
 
 const server = vi.hoisted(() => ({
   source: null as AutomationRunSource | null,
@@ -49,6 +64,8 @@ const server = vi.hoisted(() => ({
   refuse: false as boolean | "movedOn",
   /** What the step the run is paused on was to write, and what is said of what is asked about it. */
   toFix: null as AutomationStepToFix | null,
+  /** The projects whose issues were asked for. */
+  searched: [] as Array<string>,
   mayFix: true,
   answers: {} as Record<string, object>,
   /** Holds every answer until it is over. */
@@ -74,6 +91,11 @@ vi.mock(import("~/state/bots"), async (original) => ({
     loaded: true,
   }),
   useBotLayouts: () => [],
+}));
+
+vi.mock(import("~/state/entities"), async (original) => ({
+  ...(await original()),
+  useProjects: () => atelier,
 }));
 
 vi.mock(import("~/state/server"), async (original) => {
@@ -177,6 +199,7 @@ vi.mock(import("~/state/query"), async (original) => {
       return answer({ states: ["Triage", "Todo"], labels: null });
     }
     if (label.includes("issues:list")) {
+      server.searched.push(/"projectId":"([^"]+)"/.exec(label)?.[1] ?? "");
       return answer({
         entries: [
           { displayKey: "VEL-58", title: "Export CSV sans lignes", url: OTHER.url },
@@ -368,6 +391,7 @@ const seed = async () => {
   server.connected = false;
   server.asked = [];
   server.toFix = null;
+  server.searched = [];
   server.mayFix = true;
   server.slow = null;
   server.answers = {};
@@ -1381,6 +1405,18 @@ const TO_FIX: AutomationStepToFix = {
   values: { item: item.url, body: "Bonjour" },
   item: { ...item, service: "linear" },
 };
+
+it("finds the other issues of a project the step names by its folder", async () => {
+  await using _window = await seed();
+  server.detail = refusedOn(at(23, 17, 18));
+  server.toFix = { ...TO_FIX, project: "/work/p" };
+  await using _screen = await render(<RoutedRun />);
+  await panel()
+    .getByRole("button", { name: /VEL-50: Export CSV vide/ })
+    .click();
+  await expect.element(page.getByRole("button", { name: /VEL-58/ })).toBeVisible();
+  expect(new Set(server.searched)).toEqual(new Set(["p"]));
+});
 
 it("corrects a refused step for this run, and sends only what was changed", async () => {
   await using _window = await seed();

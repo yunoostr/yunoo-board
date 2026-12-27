@@ -1,4 +1,5 @@
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import {
   type AutomationCreateInput,
   type AutomationGraph,
@@ -9,6 +10,7 @@ import {
   type AutomationSummary,
   BotId,
   type EnvironmentId,
+  ProjectId,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -48,6 +50,7 @@ const store = vi.hoisted(() => ({
   services: new Map<EnvironmentId, AutomationProjectServices>(),
   waiting: new Map<string, WaitingApproval>(),
   proposals: [] as Array<EnvironmentProposal>,
+  projects: [] as ReadonlyArray<EnvironmentProject>,
 }));
 
 vi.mock(import("~/state/automations"), async (original) => ({
@@ -61,6 +64,10 @@ vi.mock(import("~/state/automations"), async (original) => ({
     waiting: store.waiting,
   }),
   useAutomationProposals: () => store.proposals,
+}));
+vi.mock(import("~/state/entities"), async (original) => ({
+  ...(await original()),
+  useProjects: () => store.projects,
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
@@ -126,6 +133,7 @@ async function narrowDesktop() {
 
 const seed = () => {
   store.proposals = [];
+  store.projects = [];
   store.environments = [mac, vps];
   store.entries = [
     { environmentId: mac, automation: automation("a1", "Rapport du lundi") },
@@ -574,6 +582,36 @@ it("lists what bots prepared above the automations, and opens it to review", asy
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/automations/mac/p1/proposal"),
   );
+});
+
+it("shows the service of a proposal whose project is named by its folder", async () => {
+  seed();
+  store.projects = [
+    {
+      id: ProjectId.make("p1"),
+      environmentId: mac,
+      title: "Atelier",
+      workspaceRoot: "/work/p1",
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: "2026-12-20T09:00:00.000Z",
+      updatedAt: "2026-12-20T09:00:00.000Z",
+    },
+  ];
+  store.services = new Map([[mac, { p1: { issues: "linear", pullRequests: null } }]]);
+  store.proposals = ["p1", "/work/p1", "/work/other"].map((triggerProject, at) => ({
+    environmentId: mac,
+    proposal: proposal(`n${at}`, `Tri ${at}`, { trigger: "issueOpened", triggerProject }),
+  }));
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("Tri 2")).toBeVisible();
+  const [byId, byFolder, unknown] = screen
+    .getByRole("button", { name: "Review" })
+    .elements()
+    .map((review) => review.closest("li")?.querySelector("svg")?.outerHTML);
+  expect(byId).toBeDefined();
+  expect(byFolder).toBe(byId);
+  expect(unknown).not.toBe(byId);
 });
 
 it("says who prepared it and when in full on a phone", async () => {

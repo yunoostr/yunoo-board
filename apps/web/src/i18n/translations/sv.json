@@ -9404,6 +9404,7 @@
   "1576ca9943828f5c": "Ja",
   "8d237c21512045de": "Nej",
   "fdb07d6509f37d90": "Bot",
+  "78da83a29696629a": "Borttagen bot",
   "3a874a62e4aa1c94": "Du har ingen bot på den här datorn än.",
   "3888550b6f06a08c": "Skapa en bot",
   "d662023a222797a9": "Välj en bot",
@@ -9654,10 +9655,15 @@
   "f50e56546d8236b4": ["Ta bort ”", ["name"], "”? Körningen som pågår stoppas nu."],
   "772f75ad1bcdf277": ["Ta bort ”", ["name"], "”? Det går inte att ångra."],
   "7f3c04606cd293f4": "Den kunde inte tas bort.",
+  "c97274288fb946f2": "Det här förslaget kunde inte läsas.",
   "1280c53ca7d3d15f": "Visa det nya? Det du har ändrat här är inte sparat och går förlorat.",
   "447a926dccccd1f5": "Visa det nya",
   "0c3762a6320dd162": ["”", ["name"], "” har lagts till"],
   "b174e466af306f96": ["”", ["name"], "” har tagits bort"],
+  "146f64bedb81359f": "Publicera den igen?",
+  "61bcdf6edc0255f7": "Tillämpa ändringarna?",
+  "b3a5fbbe45a4bf16": "Publicera",
+  "1d820ebdb44991c8": "Tillämpa ändringarna",
   "43128fb9cc220b3c": "Allt är sparat, men den kunde inte aktiveras.",
   "a6f3b05ce5d5818b": ["Kasta ”", ["name"], "”? Det går inte att ångra."],
   "21076b5c433ea49c": "Kasta",
@@ -9667,6 +9673,7 @@
   "9dda7f717294f8d2": ["Lägg till ett steg efter ”", ["name"], "”"],
   "9dd9256953274e02": ["Lägg till ett steg på ”Ja”-vägen för ”", ["name"], "”"],
   "83c3d51bd5425222": ["Lägg till ett steg på ”Nej”-vägen för ”", ["name"], "”"],
+  "febd84e62be8d80e": "Det här utkastet avgjordes någon annanstans under tiden. Det du har ändrat här är inte sparat.",
   "ee7c5973a5af3a62": "Automatiseringens brödsmulor",
   "9265f66f94ed4c66": "Automatiseringens namn",
   "944e2e8c1bcfe80d": ["Byt namn på ”", ["name"], "”"],
@@ -9705,8 +9712,6 @@
   "3e857ea92e98e44e": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den så att den fungerar på nytt.",
   "10d111f3bca5e174": "Den här automatiseringen kan inte starta. Publicera den igen innan du slår på den.",
   "a1ed4b487744fd78": "Den här automatiseringen kan inte starta. Ändra stegen och publicera den innan du slår på den.",
-  "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
-  "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
   "c6bf9a1c54204423": "Dess konto är inte anslutet: den ser inte det den bevakar.",
   "81a1bd68f5f270a9": [["service"], " är inte ansluten: den ser inte det den bevakar."],
   "416d867bba320b95": "Ett verktyg är inte installerat på den här datorn: den ser inte det den bevakar.",
@@ -9831,7 +9836,6 @@
     ["name"],
     " drog tillbaka det, eller så har automatiseringen det ändrar tagits bort."
   ],
-  "c97274288fb946f2": "Det här förslaget kunde inte läsas.",
   "c12441b53658a38b": "Visa automatiseringarna",
   "debc3121f8bc7cdf": [["label"], ": ändrat, med samma ord"],
   "33f26ea7b031bbfb": "inget",
@@ -9865,7 +9869,6 @@
   "323617c99d1b4095": "Den är inte aktiverad, och förblir så när detta har tillämpats.",
   "87af4177f2d2e35d": "Den är pausad, och förblir så när detta har tillämpats.",
   "e0ba31a8b02bd1a8": "Aktivera",
-  "1d820ebdb44991c8": "Tillämpa ändringarna",
   "349c13f53e49715c": "Inget: din automatisering är redan så.",
   "11d1a1a47db659e5": "Om du tillämpar förslaget körs även de.",
   "1f8ab1baecf23693": "Den testades inte.",
@@ -10245,6 +10248,18 @@
   "969e6adce536dcf0": "Dina automatiseringar",
   "38d4ef9e9f09163c": "Det som startar av sig självt, med eller utan dina bottar.",
   "d26ab2b34291d5e5": "Att granska",
+  "31e7bed9f3102dd0": "Av det som kom in under tiden kan bara starterna som redan väntar fortfarande gå i väg.",
+  "261c99aa1521fb24": "Det som kom in under tiden startar ingenting.",
+  "bcc97e9d06af2733": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Det som startar den ändras: ", ["count"], " start som väntar tas bort."],
+        "other": ["Det som startar den ändras: ", ["count"], " starter som väntar tas bort."]
+      }
+    ]
+  ],
   "4379c75c7454a452": [["count"], " körningar väntar på sin tur, det är det högsta antalet."],
   "fcd46f3ceeff4934": [
     ["count"],

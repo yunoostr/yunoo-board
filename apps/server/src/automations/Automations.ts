@@ -15,6 +15,7 @@ import {
   AutomationNotFoundError,
   AutomationNotPublishedError,
   automationProblems,
+  automationWatches,
   type AutomationPublishInput,
   type AutomationSetEnabledInput,
   type AutomationStep,
@@ -184,10 +185,7 @@ const readStart = Schema.decodeOption(
 export const triggerIn = (graph: string) => Option.map(readStart(graph), ({ trigger }) => trigger);
 
 /** What a trigger looks at: its type and its project. */
-export const watchedOf = (trigger: AutomationGraph["trigger"]) =>
-  trigger === null || trigger === undefined
-    ? ""
-    : `${trigger.type}:${"project" in trigger ? (trigger.project ?? "") : ""}`;
+export const watchedOf = automationWatches;
 
 /** What a trigger reads and, for one on changed issues, what they have to come to. */
 export const awaitedOf = (trigger: AutomationGraph["trigger"]) =>

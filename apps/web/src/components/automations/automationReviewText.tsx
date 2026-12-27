@@ -16,7 +16,7 @@ import { useGT, useLocale } from "gt-react";
 
 import { useEnvironments } from "~/state/environments";
 
-import { answerAt, type StepBots, useAnswerText } from "./AutomationBotStep";
+import { answerAt, isBotGone, type StepBots, useAnswerText } from "./AutomationBotStep";
 import { ITS_OWN, type SettingChange, textChange, type TextChange } from "./automationReview.logic";
 import { useOperators } from "./AutomationStepPanel";
 import { isProjectFolder, usePriorityName, useStepText, useValueText } from "./automationStepText";
@@ -296,7 +296,19 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
         // A bot's own machine may have another project in that folder.
         return type === "bot" && isProjectFolder(raw) ? raw : projectName(raw);
       case "bot":
-        return bots.list.find((bot) => bot.id === raw)?.name ?? raw;
+        return (
+          bots.list.find((bot) => bot.id === raw)?.name ??
+          // On another machine, only its id is known here.
+          (side.graph.steps.some(
+            (step) =>
+              step.type === "bot" &&
+              step.bot === raw &&
+              step.environment === undefined &&
+              isBotGone(bots, step),
+          )
+            ? gt`Deleted bot`
+            : raw)
+        );
       case "runtimeMode":
         return raw === ITS_OWN ? gt`those of the bot` : isRuntimeMode(raw) ? modeText(raw) : raw;
       case "environment":

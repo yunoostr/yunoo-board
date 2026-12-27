@@ -28,6 +28,7 @@ import {
   servicePresentation,
   type StepText,
   useProjectAt,
+  useServicesAt,
   useStepText,
 } from "./automationStepText";
 import { useSilentText, useTrySaid, useTryText } from "./automationTryText";
@@ -307,13 +308,13 @@ function Changes(props: {
 /** The services its start and its steps go through, once each, with a project that uses each. */
 const servicesOf = (
   graph: AutomationGraph,
-  services: Services,
+  servicesAt: ReturnType<typeof useServicesAt>,
   projectAt: ReturnType<typeof useProjectAt>,
 ) => {
   const used = new Map<string, string>();
   const add = (named: string | undefined, kind: "issues" | "pullRequests") => {
     const project = projectAt(named)?.id ?? named;
-    const service = project === undefined ? undefined : services?.[project]?.[kind];
+    const service = servicesAt(named)?.[kind];
     if (project !== undefined && service !== undefined && service !== null && !used.has(service)) {
       used.set(service, project);
     }
@@ -369,7 +370,11 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
   const tryText = useTryText(stepName);
   const trySaid = useTrySaid();
   const silentText = useSilentText();
-  const used = servicesOf(graph, services, useProjectAt(environmentId));
+  const used = servicesOf(
+    graph,
+    useServicesAt(environmentId, services),
+    useProjectAt(environmentId),
+  );
   const connections = useServiceConnections(environmentId, used);
   const needs = used
     .map((each, index) => ({ ...each, connection: connections[index] ?? "checking" }))

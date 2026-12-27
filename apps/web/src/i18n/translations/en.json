@@ -9337,6 +9337,7 @@
   "1576ca9943828f5c": "Yes",
   "8d237c21512045de": "No",
   "fdb07d6509f37d90": "Bot",
+  "78da83a29696629a": "Deleted bot",
   "3a874a62e4aa1c94": "You have no bot on this computer yet.",
   "3888550b6f06a08c": "Create a bot",
   "d662023a222797a9": "Choose a bot",
@@ -9577,10 +9578,15 @@
   "f50e56546d8236b4": ["Delete “", ["name"], "”? Its run going on stops now."],
   "772f75ad1bcdf277": ["Delete “", ["name"], "”? This cannot be undone."],
   "7f3c04606cd293f4": "It could not be deleted.",
+  "c97274288fb946f2": "This proposal could not be read.",
   "1280c53ca7d3d15f": "See the new one? What you changed here is not saved, and will be lost.",
   "447a926dccccd1f5": "See the new one",
   "0c3762a6320dd162": ["“", ["name"], "” added"],
   "b174e466af306f96": ["“", ["name"], "” taken out"],
+  "146f64bedb81359f": "Publish it again?",
+  "61bcdf6edc0255f7": "Apply the changes?",
+  "b3a5fbbe45a4bf16": "Publish",
+  "1d820ebdb44991c8": "Apply the changes",
   "43128fb9cc220b3c": "Everything is saved, but it could not be turned on.",
   "a6f3b05ce5d5818b": ["Throw away “", ["name"], "”? This cannot be undone."],
   "21076b5c433ea49c": "Throw away",
@@ -9590,6 +9596,7 @@
   "9dda7f717294f8d2": ["Add a step after “", ["name"], "”"],
   "9dd9256953274e02": ["Add a step on the “Yes” path of “", ["name"], "”"],
   "83c3d51bd5425222": ["Add a step on the “No” path of “", ["name"], "”"],
+  "febd84e62be8d80e": "This draft was decided somewhere else meanwhile. What you changed here is not saved.",
   "ee7c5973a5af3a62": "Automation breadcrumb",
   "9265f66f94ed4c66": "Name of the automation",
   "944e2e8c1bcfe80d": ["Rename “", ["name"], "”"],
@@ -9628,8 +9635,6 @@
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
   "10d111f3bca5e174": "This automation cannot start. Publish it again before you turn it on.",
   "a1ed4b487744fd78": "This automation cannot start. Change its steps, then publish it before you turn it on.",
-  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
-  "261c99aa1521fb24": "What came in meanwhile will start nothing.",
   "c6bf9a1c54204423": "Its account is not connected: it cannot see what it watches.",
   "81a1bd68f5f270a9": [["service"], " is not connected: it cannot see what it watches."],
   "416d867bba320b95": "A tool is not installed on this computer: it cannot see what it watches.",
@@ -9751,7 +9756,6 @@
   "26258467e9153704": "There is nothing to review here any more.",
   "ad2bc041963136b3": [["name"], " is making it again. It will show here once it is ready."],
   "d43fbb52b60e7ee5": [["name"], " took it back, or the automation it changes was deleted."],
-  "c97274288fb946f2": "This proposal could not be read.",
   "c12441b53658a38b": "See the automations",
   "debc3121f8bc7cdf": [["label"], ": changed, with the same words"],
   "33f26ea7b031bbfb": "none",
@@ -9785,7 +9789,6 @@
   "323617c99d1b4095": "It is not turned on, and stays so once this is applied.",
   "87af4177f2d2e35d": "It is paused, and stays so once this is applied.",
   "e0ba31a8b02bd1a8": "Turn on",
-  "1d820ebdb44991c8": "Apply the changes",
   "349c13f53e49715c": "Nothing: it is as your automation is already.",
   "11d1a1a47db659e5": "Applying this proposal makes them run too.",
   "1f8ab1baecf23693": "It was not tried.",
@@ -10159,6 +10162,26 @@
   "969e6adce536dcf0": "Your automations",
   "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
   "d26ab2b34291d5e5": "To review",
+  "31e7bed9f3102dd0": "Of what came in meanwhile, only the starts already waiting can still go.",
+  "261c99aa1521fb24": "What came in meanwhile will start nothing.",
+  "bcc97e9d06af2733": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "What starts it changes: the ",
+          ["count"],
+          " start that is waiting will be dropped."
+        ],
+        "other": [
+          "What starts it changes: the ",
+          ["count"],
+          " starts that are waiting will be dropped."
+        ]
+      }
+    ]
+  ],
   "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
   "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
   "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],

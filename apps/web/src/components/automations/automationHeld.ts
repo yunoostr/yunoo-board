@@ -1,4 +1,4 @@
-import type { AutomationSummary } from "@yunoo/contracts";
+import { type AutomationGraph, type AutomationSummary, automationWatches } from "@yunoo/contracts";
 import { part, plural, useGT, useLocale } from "gt-react";
 
 import { useClientSettings } from "~/hooks/useSettings";
@@ -25,6 +25,44 @@ export function useTimeOf() {
 /** Whether what comes while it has no room is read again later: a call or a time is not. */
 export const readsLater = (trigger: string | null | undefined) =>
   ["issueOpened", "issueChanged", "pullRequestOpened"].includes(trigger ?? "");
+
+/**
+ * What is given up of what waits to start once `next` runs, in a sentence; null for nothing. What
+ * waits was for what started it: a version that looks at something else drops it.
+ */
+export function useLostText() {
+  const gt = useGT();
+  return (props: {
+    readonly summary: AutomationSummary | undefined;
+    /** The version that runs; null when there is none, or when nobody can read it. */
+    readonly published: AutomationGraph | null;
+    /** What started the draft `summary` tells of. */
+    readonly listed: AutomationGraph["trigger"];
+    readonly next: AutomationGraph;
+  }) => {
+    const { listed, next, published, summary } = props;
+    const watches = automationWatches(next.trigger);
+    const givesUp = summary?.publishGivesUp === true;
+    // Nobody can read the one that runs: the server told what that draft would give up.
+    if (summary?.cannotStart !== undefined && (published === null || givesUp)) {
+      const isAsListed = automationWatches(listed) === watches;
+      if (isAsListed && !givesUp) return null;
+      return isAsListed && summary.publishKeepsHeld === true
+        ? gt`Of what came in meanwhile, only the starts already waiting can still go.`
+        : gt`What came in meanwhile will start nothing.`;
+    }
+    const count = summary?.heldStarts ?? 0;
+    return count === 0 || published === null || automationWatches(published.trigger) === watches
+      ? null
+      : gt`${plural(
+          { count },
+          {
+            one: part`What starts it changes: the ${{ count }} start that is waiting will be dropped.`,
+            other: part`What starts it changes: the ${{ count }} starts that are waiting will be dropped.`,
+          },
+        )}`;
+  };
+}
 
 /** What fills an automation that is on, whose queue takes no more run. */
 export function useQueueFullText() {
