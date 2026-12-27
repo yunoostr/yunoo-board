@@ -500,6 +500,13 @@
     ["machine"],
     " avant de reprendre, et arrêtez-y le travail s’il est en cours : reprendre peut le lancer une seconde fois."
   ],
+  "a172cee35d9c69a7": [
+    "Cette étape tourne peut-être encore sur ",
+    ["machine"],
+    ", qui n’a jamais dit si le dernier message de l’étape était arrivé. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ["machine"],
+    ", et arrêtez-y le travail si besoin."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " n’a pas confirmé l’arrêt de cette étape : elle y tourne peut-être encore. Yunoo redemande tout seul. Un lien en lecture seule vers ",
@@ -10019,6 +10026,7 @@
   "68d3abe0534e0ef9": ["Attend votre réponse pour ", ["item"]],
   "c7833cf9956f8ca1": "En cours…",
   "fd0784dc4d17ead9": ["En cours sur ", ["item"], "…"],
+  "0876f8935209f047": ["Prompt envoyé ", ["when"], ", mais l'agent n'a pas terminé"],
   "b05482380ba48700": ["A tourné ", ["when"]],
   "2b33e52d4affa351": ["A tourné ", ["when"], " sur ", ["item"]],
   "f188695fee2dba31": "Ouvrir le fil",
@@ -10391,6 +10399,9 @@
   "46b279d9ecfd3c76": "La clé secrète est trop courte.",
   "4d8bc6b441713677": "Votre organisation n’autorise pas un service à lancer une automatisation.",
   "bd63d2b3f6206fca": "Seule une tâche planifiée peut avoir ceci.",
+  "2b9a90538d03767c": "L'heure prévue est passée. Choisissez-en une à venir.",
+  "eb772925a2512995": "Votre organisation n’autorise pas l’accès de cette tâche planifiée.",
+  "e65d38126fed2b8f": "Cette tâche planifiée ne peut pas être activée pour l'instant.",
   "5ea29d7e4ac2bbc2": "Il faut une version plus récente de Yunoo.",
   "ad5c83b638d8b5a2": "Elle ne peut pas encore être activée ainsi.",
   "3c7979e65b20b1be": "Choisissez le bot qui s'en charge.",
@@ -10526,6 +10537,7 @@
   "581c251c13798dd4": "Ne surveille pas encore : elle n'a pas pu lire son projet. Elle réessaie chaque minute.",
   "93efe2d31392f93f": "En pause",
   "f0448589a20f31cc": ["En pause depuis ", ["when"]],
+  "f8b9525ede6a6bf5": "La dernière fois prévue a été manquée : Yunoo était éteint",
   "418c1721efc9c9e5": ["En cours depuis ", ["when"]],
   "97df44dab3fd5a35": [["when"], " : terminée"],
   "eab07709f5ffa2ef": [["when"], " : arrêtée avant la fin"],
@@ -10743,6 +10755,13 @@
     "Le lien vers ",
     ["machine"],
     " a été refait avant de savoir si le bot avait démarré, et Yunoo ne peut pas le vérifier : le bot y travaille peut-être déjà."
+  ],
+  "22bcc71c34dd3ae7": [
+    "L’exécution a été arrêtée, mais ",
+    ["machine"],
+    " n’a jamais dit si le bot avait reçu son dernier message : il y travaille peut-être encore. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
+    ["machine"],
+    ", et arrêtez-y le bot si besoin."
   ],
   "48c10e738b2089e9": [
     "L’exécution a été arrêtée, mais ",
@@ -14663,6 +14682,30 @@
     ["item"],
     " n'a pas pu être lue."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution s'est arrêtée à une étape qui a échoué."],
+        "many": [["count"], " exécutions se sont arrêtées à une étape qui a échoué."],
+        "other": [["count"], " exécutions se sont arrêtées à une étape qui a échoué."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution s'est arrêtée : l'étape « ", ["step"], " » a échoué."],
+        "many": [["count"], " exécutions se sont arrêtées : l'étape « ", ["step"], " » a échoué."],
+        "other": [["count"], " exécutions se sont arrêtées : l'étape « ", ["step"], " » a échoué."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Une exécution s'est arrêtée : une étape a échoué.",
+  "1d2fa0f0c6397fce": ["Une exécution s'est arrêtée : l'étape « ", ["step"], " » a échoué."],
   "d51b02cd94876e40": "Ce titre a été écrit par un bot",
   "502fd68ed19de45f": "Écrit par un bot",
   "21c538ce28683a88": "Ce titre vient du ticket",
@@ -14675,6 +14718,7 @@
   "f1542f9c3b9e65a7": [["name"], " attend votre accord pour continuer."],
   "f9069de91ef70184": "La réponse n'a pas été envoyée",
   "4b572219b313cbf6": ["Lancée par ", ["item"]],
+  "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
   "72e7c6715f434c10": "Voir l'automatisation",
@@ -25021,19 +25065,5 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "a172cee35d9c69a7": [
-    "Cette étape tourne peut-être encore sur ",
-    ["machine"],
-    ", qui n’a jamais dit si le dernier message de l’étape était arrivé. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
-    ["machine"],
-    ", et arrêtez-y le travail si besoin."
-  ],
-  "22bcc71c34dd3ae7": [
-    "L’exécution a été arrêtée, mais ",
-    ["machine"],
-    " n’a jamais dit si le bot avait reçu son dernier message : il y travaille peut-être encore. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
-    ["machine"],
-    ", et arrêtez-y le bot si besoin."
-  ]
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
 }

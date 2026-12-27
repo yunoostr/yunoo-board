@@ -499,6 +499,13 @@
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
   ],
+  "a172cee35d9c69a7": [
+    "Puede que este paso siga ejecutándose en ",
+    ["machine"],
+    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el trabajo allí si hace falta."
+  ],
   "c63c01251e211822": [
     ["machine"],
     " no ha confirmado que este paso se detuviera, así que puede que siga ejecutándose allí. Yunoo vuelve a pedirlo por sí solo. Un enlace de solo lectura a ",
@@ -9970,6 +9977,7 @@
   "68d3abe0534e0ef9": ["Espera tu respuesta sobre ", ["item"]],
   "c7833cf9956f8ca1": "En curso…",
   "fd0784dc4d17ead9": ["En curso en ", ["item"], "…"],
+  "0876f8935209f047": ["Prompt enviado ", ["when"], ", pero el agente no terminó"],
   "b05482380ba48700": ["Se ejecutó ", ["when"]],
   "2b33e52d4affa351": ["Se ejecutó ", ["when"], " en ", ["item"]],
   "f188695fee2dba31": "Abrir el hilo",
@@ -10335,6 +10343,9 @@
   "46b279d9ecfd3c76": "La clave secreta es demasiado corta.",
   "4d8bc6b441713677": "Tu organización no permite que un servicio inicie una automatización.",
   "bd63d2b3f6206fca": "Solo una tarea programada puede tener esto.",
+  "2b9a90538d03767c": "La hora prevista ya pasó. Elige una futura.",
+  "eb772925a2512995": "Tu organización no permite el acceso que tiene esta tarea programada.",
+  "e65d38126fed2b8f": "Esta tarea programada no se puede activar por ahora.",
   "5ea29d7e4ac2bbc2": "Necesita una versión más reciente de Yunoo.",
   "ad5c83b638d8b5a2": "Aún no se puede activar así.",
   "3c7979e65b20b1be": "Elige el bot que se encarga.",
@@ -10466,6 +10477,7 @@
   "581c251c13798dd4": "Aún no vigila: no pudo leer su proyecto. Lo intenta de nuevo cada minuto.",
   "93efe2d31392f93f": "En pausa",
   "f0448589a20f31cc": ["En pausa desde ", ["when"]],
+  "f8b9525ede6a6bf5": "Se perdió la última hora prevista: Yunoo estaba apagado",
   "418c1721efc9c9e5": ["En curso desde ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": terminada"],
   "eab07709f5ffa2ef": [["when"], ": detenida antes del final"],
@@ -10683,6 +10695,13 @@
     "El enlace con ",
     ["machine"],
     " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
+  ],
+  "22bcc71c34dd3ae7": [
+    "La ejecución se detuvo, pero ",
+    ["machine"],
+    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
+    ["machine"],
+    " y detén el bot allí si hace falta."
   ],
   "48c10e738b2089e9": [
     "La ejecución se detuvo, pero ",
@@ -14573,6 +14592,30 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución se detuvo en un paso que falló."],
+        "many": [["count"], " ejecuciones se detuvieron en un paso que falló."],
+        "other": [["count"], " ejecuciones se detuvieron en un paso que falló."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución se detuvo: falló el paso «", ["step"], "»."],
+        "many": [["count"], " ejecuciones se detuvieron: falló el paso «", ["step"], "»."],
+        "other": [["count"], " ejecuciones se detuvieron: falló el paso «", ["step"], "»."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Una ejecución se detuvo: falló un paso.",
+  "1d2fa0f0c6397fce": ["Una ejecución se detuvo: falló el paso «", ["step"], "»."],
   "d51b02cd94876e40": "Este título lo ha escrito un bot",
   "502fd68ed19de45f": "Escrito por un bot",
   "21c538ce28683a88": "Este título viene de la incidencia",
@@ -14585,6 +14628,7 @@
   "f1542f9c3b9e65a7": [["name"], " espera su aprobación para continuar."],
   "f9069de91ef70184": "La respuesta no se envió",
   "4b572219b313cbf6": ["Iniciada por ", ["item"]],
+  "f17daf52bb2f774b": "Se detuvieron por el mismo motivo y cada una te espera. Este mensaje muestra la última.",
   "0f0751de08d59c6a": [
     "Sin respuesta antes del ",
     ["deadline"],
@@ -24901,19 +24945,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "a172cee35d9c69a7": [
-    "Puede que este paso siga ejecutándose en ",
-    ["machine"],
-    ", que nunca dijo si llegó el último mensaje del paso. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
-    ["machine"],
-    " y detén el trabajo allí si hace falta."
-  ],
-  "22bcc71c34dd3ae7": [
-    "La ejecución se detuvo, pero ",
-    ["machine"],
-    " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
-    ["machine"],
-    " y detén el bot allí si hace falta."
-  ]
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }

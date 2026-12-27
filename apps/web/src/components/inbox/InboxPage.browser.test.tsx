@@ -531,7 +531,7 @@ describe("an automation's request", () => {
     } as AutomationInboxItem;
     store.automations = [failed, message("m1", "2026-01-01T09:00:00.000Z")];
     await using screen = await render(<InboxPage />);
-    const heading = screen.getByRole("heading", { name: /its last run stopped/ });
+    const heading = screen.getByRole("heading", { name: /^A run stopped/ });
     await expect.element(heading).toBeVisible();
     await userEvent.keyboard("j");
     await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
