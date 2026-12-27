@@ -89,6 +89,9 @@ export const SHOWN: Readonly<
   issueOpened: ["project", "labels"],
   issueChanged: ["project", "change", "to"],
   pullRequestOpened: ["project", "labels"],
+  // No bot may change a scheduled task's own parts: they are said in words, all of them.
+  scheduledTask: [],
+  prompt: [],
   // Its fields show once it is an automation, whose address and key they are.
   webhook: [],
   condition: [],

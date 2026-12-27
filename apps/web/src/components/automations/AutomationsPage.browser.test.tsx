@@ -208,6 +208,32 @@ it("lists the automations of every machine in one list, each state in words", as
   await expect.element(screen.getByRole("button", { name: "Reply (2)" })).toBeVisible();
 });
 
+it("lists a scheduled task with its next time, its bot, and a clock", async () => {
+  store.environments = [mac];
+  store.entries = [
+    {
+      environmentId: mac,
+      automation: automation("t1", "Rapport du lundi", {
+        trigger: "scheduledTask",
+        steps: ["bot", "notify"],
+        nextRunAt: "2027-01-04T09:00:00",
+      }),
+    },
+    {
+      environmentId: mac,
+      automation: automation("t2", "Ranger", { trigger: "scheduledTask", steps: ["prompt"] }),
+    },
+  ];
+  store.waiting = new Map();
+  await using _viewport = await narrowDesktop();
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText(/^Next time .*January.* at 9/)).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Uses: A bot, Inbox" })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Uses: A prompt" })).toBeVisible();
+  const rows = screen.getByRole("list").filter({ hasText: "Ranger" }).element();
+  expect(rows.querySelectorAll(".lucide-clock")).toHaveLength(2);
+});
+
 it("shows the active or the paused ones, those of one machine, or those a search finds", async () => {
   seed();
   await using _viewport = await narrowDesktop();

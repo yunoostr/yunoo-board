@@ -311,7 +311,10 @@ function sureSteps(
   const trigger = graph.trigger?.type;
   // Started by hand or by the clock, who and when are not those of the try.
   const readThen = new Set<string>(
-    trigger === "manual" || trigger === "time" || trigger === "interval"
+    trigger === "manual" ||
+      trigger === "time" ||
+      trigger === "interval" ||
+      trigger === "scheduledTask"
       ? [AUTOMATION_TRIGGER_ID]
       : [],
   );
@@ -363,7 +366,7 @@ function sureSteps(
       sure.push({ tried, step, ...(read === undefined ? {} : { textBy: read }) });
     }
     if (tried.outcome === "read") readThen.add(step.id);
-    if (step.type === "bot" || step.type === "workflow") acted = step.id;
+    if (step.type === "bot" || step.type === "prompt" || step.type === "workflow") acted = step.id;
     if (step.type === "bot" || step.type === "approval") unknown.set(step.id, "answers");
     else if (step.type === "workflow" || (tried.outcome === "held" && step.type !== "notify")) {
       unknown.set(step.id, "does");

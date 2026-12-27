@@ -46,6 +46,7 @@ import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 import { launch, triedRun } from "./testing/launch.ts";
+import { noTasks } from "./testing/noTasks.ts";
 
 const text = (value: string) => [{ text: value }];
 
@@ -239,6 +240,7 @@ const harness = Effect.fnUntraced(function* (
                         full.closing ? Effect.fail(diskFull) : inbox.closeRequests(...input),
                       ),
                   },
+                  tasks: noTasks,
                   workflowOf: (name) => children.find((each) => each.name === name),
                 }),
               ]

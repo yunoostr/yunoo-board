@@ -12,6 +12,7 @@ import {
   ClockIcon,
   CodeIcon,
   InboxIcon,
+  MessageSquareIcon,
   ListFilterIcon,
   PlayIcon,
   TriangleAlertIcon,
@@ -70,7 +71,9 @@ function TriggerIcon(props: {
   const Icon =
     props.service !== undefined
       ? servicePresentation(props.service).Icon
-      : props.trigger === "time" || props.trigger === "interval"
+      : props.trigger === "time" ||
+          props.trigger === "interval" ||
+          props.trigger === "scheduledTask"
         ? ClockIcon
         : props.trigger === "manual"
           ? PlayIcon
@@ -117,6 +120,7 @@ function StepApps(props: {
           ["pullRequest", gt`Pull requests`, <PullRequestGlyph.pullRequest key="pullRequest" />],
         ] as const)),
     ["bot", gt`A bot`, <AnyBot key="bot" size={16} />],
+    ["prompt", gt`A prompt`, <MessageSquareIcon key="prompt" />],
     ["workflow", gt`Code`, <CodeIcon key="workflow" />],
     ["approval", gt`Your approval`, <UserCheckIcon key="approval" />],
     ["notify", gt`Inbox`, <InboxIcon key="notify" />],

@@ -51,6 +51,7 @@ export function useTryText(nameOf: (id: string) => string) {
       }
       case "held":
         if (step?.type === "notify") return gt`Message ready, not sent`;
+        if (step?.type === "prompt") return gt`Prompt ready, not sent`;
         if (step?.type === "approval") return gt`Question ready, not asked; goes on as if approved`;
         if (
           step?.type === "issue" &&

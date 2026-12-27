@@ -17,6 +17,7 @@ import {
   isAutomationReferencePart,
   isAutomationStartedByOthers,
   isAutomationTextPart,
+  scheduledTaskPromptOf,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
 import { useGT, useLocale } from "gt-react";
@@ -49,6 +50,7 @@ import {
   type BotStepRun,
   BotStepResult,
   BotThreadLink,
+  isBotGone,
   type StepBots,
   useAnswerText,
 } from "./AutomationBotStep";
@@ -336,12 +338,75 @@ function TimeZoneField(props: {
   );
 }
 
+/** A setting that is only read here. */
+function Shown(props: {
+  readonly label: string;
+  readonly name?: string;
+  readonly text: string;
+  readonly note?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm text-muted-foreground">{props.label}</span>
+      <p className="text-sm break-words whitespace-pre-wrap">{props.text}</p>
+      <StillToFill name={props.name} />
+      {props.note === undefined ? null : (
+        <p className="text-xs text-muted-foreground">{props.note}</p>
+      )}
+    </div>
+  );
+}
+
+/** What a scheduled task sends, and how, as the task has it. */
+function PromptShown(props: {
+  readonly bots: StepBots;
+  readonly step: Extract<AutomationStep, { readonly type: "prompt" }>;
+  readonly text: ReturnType<typeof useStepText>;
+}) {
+  const gt = useGT();
+  const { bots, step } = props;
+  const task = scheduledTaskPromptOf(step);
+  const bot = botOf(bots, step);
+  return (
+    <>
+      <Shown label={gt`Prompt`} name="prompt" text={step.prompt ?? ""} />
+      <Shown label={gt`Project`} name="project" text={props.text.projectName(step.project)} />
+      {step.bot === undefined ? null : (
+        <Shown
+          label={gt`Bot`}
+          name="bot"
+          text={bot?.name ?? (isBotGone(bots, step) ? gt`Deleted bot` : step.bot)}
+        />
+      )}
+      <Shown
+        label={gt`Thread`}
+        name="threadMode"
+        text={props.text.sendsTo(step.threadMode) ?? ""}
+      />
+      {/* A bot runs with its own model, in a worktree. */}
+      {task === null || step.bot !== undefined ? null : (
+        <>
+          <Shown
+            label={gt`Workspace`}
+            text={task.workspaceStrategy.type === "root" ? gt`Project folder` : gt`Worktree`}
+          />
+          <Shown label={gt`Model`} text={task.modelSelection.model} />
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {gt`This is a scheduled task: change it in Settings, under Scheduled tasks.`}
+      </p>
+    </>
+  );
+}
+
 function TriggerFields(props: {
   readonly called: CalledAutomation | null;
   readonly onMakeMine: (() => void) | null;
   readonly environmentId: EnvironmentId;
   readonly services?: Services;
   readonly trigger: AutomationTrigger | null;
+  readonly nameOf: (trigger: AutomationTrigger) => string;
   readonly onChange: (trigger: AutomationTrigger) => void;
 }) {
   const gt = useGT();
@@ -383,6 +448,16 @@ function TriggerFields(props: {
   };
   const day = (weekday: number) =>
     new Intl.DateTimeFormat(locale, { weekday: "short" }).format(new Date(2000, 0, 2 + weekday));
+  if (trigger?.type === "scheduledTask") {
+    return (
+      <Shown
+        label={gt`What starts it`}
+        text={props.nameOf(trigger)}
+        name="schedule"
+        note={gt`This is a scheduled task: change it in Settings, under Scheduled tasks.`}
+      />
+    );
+  }
   return (
     <div className="flex flex-col gap-4">
       <Choice
@@ -630,6 +705,7 @@ function StepFields(props: {
   /** What kind of item the trigger brings, if any. */
   readonly brings: "issue" | "pullRequest" | null;
   readonly step: AutomationStep;
+  readonly text: ReturnType<typeof useStepText>;
   readonly onChange: (step: AutomationStep) => void;
 }) {
   const gt = useGT();
@@ -1054,6 +1130,8 @@ function StepFields(props: {
           onChange={props.onChange}
         />
       );
+    case "prompt":
+      return <PromptShown bots={props.bots} step={step} text={props.text} />;
     case "workflow":
       return (
         <Field label={gt`The workflow`} name="workflow">
@@ -1127,6 +1205,8 @@ export function useProblemText() {
         return gt`The secret key is too short.`;
       case "blockedByPolicy":
         return gt`Your organization does not allow a service to start an automation.`;
+      case "notATask":
+        return gt`Only a scheduled task can have this.`;
       case "unsupported":
         return gt`It needs a newer version of Yunoo.`;
       default:
@@ -1348,6 +1428,7 @@ export function AutomationStepPanel(props: {
                           environmentId={props.environmentId}
                           services={props.services}
                           trigger={props.graph.trigger}
+                          nameOf={(trigger) => text.trigger(trigger).name}
                           onChange={props.onChangeTrigger}
                         />
                       ) : (
@@ -1376,9 +1457,10 @@ export function AutomationStepPanel(props: {
                             graph={graph}
                             nameOf={(each) => text.step(each).name}
                             step={step}
+                            text={text}
                             onChange={props.onChangeStep}
                           />
-                          {props.readOnly ? null : (
+                          {props.readOnly || step.type === "prompt" ? null : (
                             <Button
                               variant="ghost-destructive"
                               size="sm"

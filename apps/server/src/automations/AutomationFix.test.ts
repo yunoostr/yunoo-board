@@ -47,6 +47,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf } from "./testing/fakeTracker.ts";
+import { noTasks } from "./testing/noTasks.ts";
 
 const SECRET = "planted-9f27c1d4e8b05a63";
 const text = (value: string) => [{ text: value }];
@@ -159,6 +160,7 @@ const served = Effect.fnUntraced(function* <A, E>(
                 noteValues: (...input) =>
                   Effect.andThen(tracker.around.noted, inbox.noteValues(...input)),
               },
+              tasks: noTasks,
               workflowOf: () => undefined,
             }),
           ]

@@ -1,6 +1,7 @@
 // A published version is read for as long as a run needs it, by older and newer clients too: every
 // object keeps fields it does not know, an unknown step or trigger type decodes as `unsupported`
 // with what it was, and fields are added, never renamed or removed.
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
@@ -14,6 +15,7 @@ import {
 } from "./baseSchemas.ts";
 import { BotId } from "./bots.ts";
 import { EnvironmentAuthorizationError } from "./auth.ts";
+import { ScheduledTask, ScheduledTaskSchedule, ScheduledTaskThreadMode } from "./scheduledTask.ts";
 import { WorkflowStepFailure } from "./workflow.ts";
 
 export const AutomationId = TrimmedNonEmptyString.check(Schema.isMaxLength(64)).pipe(
@@ -211,6 +213,15 @@ const KNOWN_TRIGGERS = {
     /** Absent: true. The same call received twice starts one run. */
     ignoreDuplicates: Schema.optionalKey(Schema.Boolean),
   }),
+  /**
+   * When a scheduled task runs: once, at a time, over and over, or on a call. Only the automation
+   * the server made of a task may have it, so `schedule` is the task's own, kept as it was: its
+   * hour is the server's, with no time zone.
+   */
+  scheduledTask: open({
+    type: Schema.Literal("scheduledTask"),
+    schedule: Schema.optionalKey(Schema.Json),
+  }),
 };
 
 const AUTOMATION_RULE_OPERATOR = openLiterals([
@@ -280,6 +291,11 @@ export const AutomationBotResult = Schema.Struct({
   environmentId: Schema.optionalKey(Schema.String),
 });
 export type AutomationBotResult = typeof AutomationBotResult.Type;
+
+/** What the prompt of a scheduled task left: the thread it was sent to. */
+export const AutomationPromptResult = Schema.Struct({ threadId: ThreadId });
+export type AutomationPromptResult = typeof AutomationPromptResult.Type;
+
 const AUTOMATION_ON_TIMEOUT = openLiterals(["approve", "refuse"]);
 
 const KNOWN_STEPS = {
@@ -369,6 +385,26 @@ const KNOWN_STEPS = {
     body: Schema.optionalKey(AutomationValue),
     labels: Schema.optionalKey(Names),
     mergeMethod: Schema.optionalKey(AUTOMATION_MERGE_METHOD.schema),
+  }),
+  /**
+   * What a scheduled task sends, and to which thread: only an automation made of one may have it.
+   * Its settings are the task's own, as they were, whatever their length: `scheduledTaskPromptOf`
+   * reads them.
+   */
+  prompt: open({
+    ...stepFields,
+    type: Schema.Literal("prompt"),
+    prompt: Schema.optionalKey(Schema.String),
+    /** The title of a thread it opens, whole: the names of an automation and a step are shorter. */
+    threadTitle: Schema.optionalKey(Schema.String),
+    project: Schema.optionalKey(Schema.String),
+    /** The bot it wakes in a thread it opens. Absent: none. */
+    bot: Schema.optionalKey(Schema.String),
+    threadMode: Schema.optionalKey(Schema.String),
+    workspaceStrategy: Schema.optionalKey(Schema.Json),
+    modelSelection: Schema.optionalKey(Schema.Json),
+    runtimeMode: Schema.optionalKey(Schema.String),
+    interactionMode: Schema.optionalKey(Schema.String),
   }),
 };
 
@@ -485,10 +521,56 @@ export type AutomationGraph = typeof AutomationGraph.Type;
 
 export const EMPTY_AUTOMATION_GRAPH: AutomationGraph = { trigger: null, steps: [], links: [] };
 
+type TaskTrigger = Extract<AutomationTrigger, { readonly type: "scheduledTask" }>;
+type PromptStep = Extract<AutomationStep, { readonly type: "prompt" }>;
+
+const scheduleIn = Schema.decodeUnknownOption(ScheduledTaskSchedule);
+/** When a scheduled task runs; null for a schedule left out, or that a newer version wrote. */
+export const scheduledTaskScheduleOf = (trigger: TaskTrigger) =>
+  Option.getOrNull(scheduleIn(trigger.schedule));
+
+/** The settings of a scheduled task its step holds, each as the task has it. */
+const PROMPT_FIELDS = {
+  prompt: ScheduledTask.fields.prompt,
+  threadTitle: ScheduledTask.fields.title,
+  project: ScheduledTask.fields.projectId,
+  bot: Schema.optionalKey(BotId),
+  threadMode: ScheduledTaskThreadMode,
+  workspaceStrategy: ScheduledTask.fields.workspaceStrategy,
+  modelSelection: ScheduledTask.fields.modelSelection,
+  runtimeMode: ScheduledTask.fields.runtimeMode,
+  interactionMode: ScheduledTask.fields.interactionMode,
+} as const;
+const promptIn = Schema.decodeUnknownOption(Schema.Struct(PROMPT_FIELDS));
+/** What a scheduled task sends; null while one of its settings is left out or cannot be read. */
+export const scheduledTaskPromptOf = (step: PromptStep) => Option.getOrNull(promptIn(step));
+
+const readBy = <A, I>(schema: Schema.Codec<A, I>) => {
+  const read = Schema.decodeUnknownOption(schema);
+  return (value: Schema.Json) => Option.isSome(read(value));
+};
+/** Whether this version knows the value of each of those settings that is not a text. */
+const PROMPT_SETTINGS: Readonly<Record<string, (value: Schema.Json) => boolean>> = {
+  bot: readBy(BotId),
+  threadMode: readBy(PROMPT_FIELDS.threadMode),
+  workspaceStrategy: readBy(PROMPT_FIELDS.workspaceStrategy),
+  modelSelection: readBy(PROMPT_FIELDS.modelSelection),
+  runtimeMode: readBy(PROMPT_FIELDS.runtimeMode),
+  interactionMode: readBy(PROMPT_FIELDS.interactionMode),
+};
+
+/** Whether a call to its address starts it, for an automation's trigger or a scheduled task's. */
+const isStartedByCall = (trigger: AutomationTrigger) =>
+  trigger.type === "webhook" ||
+  (trigger.type === "scheduledTask" && scheduledTaskScheduleOf(trigger)?.type === "webhook");
+
 export const whileRunningOf = (graph: AutomationGraph): AutomationWhileRunning =>
   AUTOMATION_WHILE_RUNNING.is(graph.whileRunning)
     ? graph.whileRunning
-    : graph.trigger === null || graph.trigger.type === "time" || graph.trigger.type === "interval"
+    : graph.trigger === null ||
+        graph.trigger.type === "time" ||
+        graph.trigger.type === "interval" ||
+        (graph.trigger.type === "scheduledTask" && !isStartedByCall(graph.trigger))
       ? "skip"
       : "queue";
 
@@ -500,7 +582,7 @@ export const isAutomationStartedByOthers = (trigger: AutomationTrigger | null) =
   trigger?.type === "issueOpened" ||
   trigger?.type === "issueChanged" ||
   trigger?.type === "pullRequestOpened" ||
-  trigger?.type === "webhook";
+  (trigger !== null && isStartedByCall(trigger));
 
 /** What a trigger looks at: its type and its project. What waited for another starts nothing. */
 export const automationWatches = (trigger: AutomationTrigger | null | undefined) =>
@@ -534,6 +616,7 @@ const PROBLEM_CODES = [
   "missingKey",
   "shortKey",
   "blockedByPolicy",
+  "notATask",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
@@ -614,6 +697,21 @@ const requiredOf = (step: AutomationStep): ReadonlyArray<readonly [string, boole
         ["labels", action === "label" && step.labels === undefined],
       ];
     }
+    case "prompt":
+      return [
+        ...(["prompt", "threadTitle", "project"] as const).map(
+          (field) => [field, (step[field] ?? "").trim() === ""] as const,
+        ),
+        ...(
+          [
+            "threadMode",
+            "workspaceStrategy",
+            "modelSelection",
+            "runtimeMode",
+            "interactionMode",
+          ] as const
+        ).map((field) => [field, step[field] === undefined] as const),
+      ];
     case UNSUPPORTED:
       return [];
   }
@@ -646,6 +744,8 @@ const triggerRequiredOf = (
           trigger.signature !== undefined && trigger.signature.header.trim() === "",
         ],
       ];
+    case "scheduledTask":
+      return [["schedule", trigger.schedule === undefined]];
     case "manual":
     case UNSUPPORTED:
       return [];
@@ -703,6 +803,11 @@ const newerSettingsOf = (step: AutomationStep): ReadonlyArray<string> => {
             : [`answers.${index}.kind`],
         ),
       ];
+    case "prompt":
+      return Object.entries(PROMPT_SETTINGS).flatMap(([field, isKnown]) => {
+        const value = step[field];
+        return value === undefined || isKnown(value) ? [] : [field];
+      });
     case "notify":
     case "workflow":
     case UNSUPPORTED:
@@ -739,6 +844,8 @@ export const automationStepValues = (
       return [step.pullRequest, step.body];
     case "bot":
       return [step.brief];
+    // Its text is the task's own, sent as it is: no info goes in it.
+    case "prompt":
     case "wait":
     case UNSUPPORTED:
       return [];
@@ -921,6 +1028,13 @@ export const automationProblems = (
       !AUTOMATION_SIGNATURE_ENCODING.is(graph.trigger.signature.encoding)
     ) {
       newerValue(TRIGGER_ID, "signature.encoding");
+    }
+    if (
+      graph.trigger.type === "scheduledTask" &&
+      graph.trigger.schedule !== undefined &&
+      scheduledTaskScheduleOf(graph.trigger) === null
+    ) {
+      newerValue(TRIGGER_ID, "schedule");
     }
   }
 
@@ -1130,7 +1244,7 @@ export const AutomationSummary = Schema.Struct({
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  /** The types of its steps, each once, in the order of the graph. */
+  /** The types of its steps, each once, in the order of the graph; `bot` for a prompt to a bot. */
   steps: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The service its trigger watches, by kind (`linear`, `github`), when the server can tell. */
   triggerService: Schema.optionalKey(Schema.String),

@@ -1051,6 +1051,30 @@ it("says a bot worked, and nothing good of a run it does not understand", async 
   ]);
 });
 
+it("opens the thread a scheduled task wrote in, or says why it could not", async () => {
+  await using _window = await seed();
+  const graph = {
+    trigger: { type: "scheduledTask", schedule: { type: "interval", everyMs: 60_000 } },
+    steps: [{ id: "prompt", title: "", type: "prompt", prompt: "Tidy up.", threadTitle: "Tidy" }],
+    links: [{ from: "trigger", to: "prompt" }],
+  } as const;
+  server.source = { ...server.source!, graph };
+  server.detail = ran("completed", [step("prompt", { result: { threadId: "thread-1" } })]);
+  {
+    await using screen = await render(<RoutedRun />);
+    await userEvent.click(screen.getByRole("button", { name: /^Tidy/ }));
+    await expect.element(screen.getByText("Tidy up.")).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Open its thread" }))
+      .toHaveAttribute("href", "/mac/thread-1");
+  }
+  const detail = "Project no longer exists.";
+  server.detail = ran("stopped", [step("prompt", { result: null, status: "failed", detail })]);
+  await using screen = await render(<RoutedRun />);
+  await userEvent.click(screen.getByRole("button", { name: "Technical details" }));
+  await expect.element(screen.getByText(detail)).toBeVisible();
+});
+
 it("writes a name that opens a line as it is, and says a secret taken out in its words", async () => {
   await using _window = await seed();
   server.detail = ran("completed", approved);

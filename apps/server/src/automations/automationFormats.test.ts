@@ -13,10 +13,15 @@ import * as Schema from "effect/Schema";
 
 import { FORMAT_RULES, START_FORMATS, STEP_FORMATS } from "./automationFormats.ts";
 
+/** What only an automation made of a scheduled task has: no bot writes it here. */
+const OF_A_TASK = ["scheduledTask", "prompt"];
+
 /** The fields of each type, from the schemas themselves; `unsupported` is no type to write. */
 const fieldsOf = (union: typeof AutomationTrigger | typeof AutomationStep) =>
   union.members.flatMap((member) =>
-    "schema" in member && "type" in member.schema.fields
+    "schema" in member &&
+    "type" in member.schema.fields &&
+    !OF_A_TASK.includes(String(member.schema.fields.type.ast.literal))
       ? [
           [
             String(member.schema.fields.type.ast.literal),
