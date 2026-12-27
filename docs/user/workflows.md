@@ -58,7 +58,7 @@ yunoo workflow store set <key> '<json>'
 ```
 
 - `--key` deduplicates starts across retries and version bumps.
-- `signal` answers an open question or wakes a channel wait (signals sent before a channel wait are buffered for 7 days by default).
+- `signal` answers an open question or wakes a channel wait (signals sent before a wait opens are buffered for 7 days by default). It is refused when the question is closed or already has another answer, and when the run is over; the same answer sent again changes nothing.
 - `withdraw` cancels an open question so `ask` returns `None`.
 - `store` reads/writes shared state persisted between runs.
 

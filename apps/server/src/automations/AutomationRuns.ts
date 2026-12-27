@@ -4322,7 +4322,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           WorkflowInputError: () => Effect.fail(notAnswered),
         }),
       );
-      // The engine drops an answer to a question that is not open, as one is for a moment
+      // The engine refuses an answer to a question that is not open, as one is for a moment
       // while a restarted server takes its run back: it is waited for, and said if it is long.
       const item = yield* asked.pipe(
         Effect.repeat({
@@ -4350,7 +4350,9 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
                   ? new AutomationAnswerClosedError({ id: input.id })
                   : problem === UNSAVED
                     ? new AutomationRunError({ problem })
-                    : notAnswered,
+                    : problem === Workflows.ANSWERED_ALREADY
+                      ? alreadyKept
+                      : notAnswered,
               ),
             ),
           ),

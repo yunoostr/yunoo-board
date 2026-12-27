@@ -101,6 +101,7 @@ import {
   WorkflowForge,
 } from "./WorkflowForge.ts";
 import {
+  ANSWERED_ALREADY,
   type AtPause,
   hookId as hookIdOf,
   WorkflowHookBusyError,
@@ -108,6 +109,7 @@ import {
   WorkflowNotRegisteredError,
   WorkflowRunNotFoundError,
   Workflows,
+  WorkflowsStoppingError,
 } from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import { routineSpan, withoutRoutineSpans } from "@yunoo/shared/observability";
@@ -155,6 +157,26 @@ const encodeTurnEnd = Schema.encodeEffect(Schema.toCodecJson(TurnEnd));
 const localNow = DateTime.withCurrentZoneLocal(DateTime.nowInCurrentZone);
 
 const isInputError = Schema.is(WorkflowInputError);
+
+/**
+ * Whether `given` is the answer a question `kept`: the same choice, for the same reason. What is
+ * kept may have its secrets withheld, as may what a client was told and sends back.
+ */
+const isSameAnswer = (mask: KnownSecrets.Mask, kept: Schema.Json, given: Schema.Json) => {
+  if (typeof given !== "object" || given === null || Array.isArray(given)) return false;
+  // A step keeps the start of a long one, as text.
+  if (typeof kept === "string") {
+    const start = kept.slice(0, -1);
+    const sent = WorkflowStore.jsonText(mask.json(given)).slice(0, -1);
+    return sent.startsWith(start) || start.startsWith(sent);
+  }
+  if (typeof kept !== "object" || kept === null || Array.isArray(kept)) return false;
+  return (["choice", "reason"] as const).every((field) => {
+    const [had, has] = [(kept as Schema.JsonObject)[field], (given as Schema.JsonObject)[field]];
+    if (typeof had !== "string" || typeof has !== "string") return had === has;
+    return had === has || mask.text(had) === has || had === mask.text(has);
+  });
+};
 
 const make = Effect.fn("WorkflowEngine.make")(function* (
   registered: ReadonlyArray<readonly [WorkflowDefinition, EngineWorkflow]>,
@@ -861,7 +883,32 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       }
       hookStarts.set(hook.hookId, [...recent, now]);
     }
-    return Option.some(yield* start(hook.workflow, delivery.request, { idempotencyKey }));
+    return Option.some(
+      yield* start(hook.workflow, delivery.request, { idempotencyKey }).pipe(
+        // An engine that goes away cuts the start short, or fails it, with its run stored or not.
+        // The start is over by now, and so is its write: what is stored says what to answer.
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasFails(cause),
+          (cause) =>
+            store.runByKey(hook.workflow, idempotencyKey).pipe(
+              // Not known, it is not said to be accepted.
+              Effect.catchCause((unread) =>
+                Effect.as(
+                  Effect.logWarning("Whether a call to a workflow is stored is not known", unread),
+                  undefined,
+                ),
+              ),
+              Effect.flatMap((row) =>
+                row !== undefined
+                  ? Effect.succeed({ runId: row.run_id })
+                  : Cause.hasInterruptsOnly(cause)
+                    ? Effect.fail(new WorkflowsStoppingError())
+                    : Effect.failCause(cause),
+              ),
+            ),
+        ),
+      ),
+    );
   }, refusalMasked);
 
   // A place given to a queued step wakes its wait. A place given back to a resumed run, once it
@@ -1439,6 +1486,47 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     new WorkflowInputError({
       problem: `${name} waits for a place in a pool, and only the pool lets it in.`,
     });
+  /**
+   * What becomes of a signal that finds no open wait: `same` when the question it answers has that
+   * answer, the refusal when nothing is left to take it, undefined when a wait may still open.
+   */
+  const lateFor = Effect.fnUntraced(function* (
+    { runId, wait: name }: { readonly runId: string; readonly wait: string },
+    value: Schema.Json,
+  ) {
+    const mask = yield* secrets;
+    const judged = (kept: Schema.Json) =>
+      isSameAnswer(mask, kept, value)
+        ? ("same" as const)
+        : new WorkflowInputError({ problem: ANSWERED_ALREADY });
+    const closed = new WorkflowInputError({
+      problem: "This question is closed, so the answer was not taken.",
+    });
+    // The wait first: once it is gone, its step says what woke it.
+    const claimed = (yield* store.waitsClaimed(runId)).find((wait) => wait.name === name);
+    if (claimed !== undefined && claimed.request_json !== null) {
+      const woke = WorkflowStore.jsonValue(claimed.woke_json ?? "null") as typeof Woke.Type;
+      return woke.expired ? closed : judged(woke.value);
+    }
+    const asked = (yield* store.steps(runId)).find(
+      (step) => step.name === name && step.kind === "ask",
+    );
+    if (asked !== undefined && asked.status !== "running") {
+      if (asked.status !== "completed" || asked.result_json === null) return closed;
+      const kept = WorkflowStore.jsonValue(asked.result_json);
+      return typeof kept === "object" && kept !== null && "withdrawn" in kept
+        ? closed
+        : judged(kept);
+    }
+    const run = yield* store.run(runId);
+    if (run !== undefined && run.ended_at === null) return undefined;
+    return new WorkflowInputError({
+      problem:
+        run === undefined
+          ? `There is no run ${runId}, so nothing takes this.`
+          : `Run ${runId} is over, so nothing takes this.`,
+    });
+  });
   /** With `grant`, the pool letting a queued step in; nothing else wakes one. */
   const signalWait = Effect.fn("WorkflowEngine.signalWait")(function* (
     address: Parameters<Workflows["Service"]["signal"]>[0],
@@ -1456,6 +1544,10 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       answeredAt: DateTime.formatIso(yield* DateTime.now),
     };
     let sender = (yield* store.mailSender(options.id)) ?? arrived;
+    const lateHere =
+      options.refusesLate === true && "wait" in address
+        ? lateFor(address, value)
+        : Effect.succeed(undefined);
     // One signal per wait: a wait another signal took first sends this one to the next.
     while (true) {
       const wait = yield* store.waitAt(address);
@@ -1481,6 +1573,8 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       // Refused for its id: the same signal, sent again at once, woke a wait.
       if (yield* store.signalSeen(options.id)) return "already_delivered" as const;
     }
+    const tooLate = yield* lateHere;
+    if (tooLate !== undefined) return tooLate === "same" ? "already_delivered" : yield* tooLate;
     const ttl = Duration.fromInputUnsafe(options.ttl ?? DEFAULT_SIGNAL_TTL);
     const now = yield* DateTime.now;
     // Expiries compare as ISO text; an infinite ttl keeps the signal until the end of year 9999.
@@ -1502,7 +1596,13 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
     // The wait may have opened and looked for mail between the look above and this write.
     while (true) {
       const late = yield* store.waitAt(address);
-      if (late === undefined) return "buffered" as const;
+      if (late === undefined) {
+        // Its question may have opened and closed since, taking this one or another.
+        const closedSince = yield* lateHere;
+        if (closedSince === undefined) return "buffered" as const;
+        yield* store.mailDelete(options.id);
+        return closedSince === "same" ? "already_delivered" : yield* closedSince;
+      }
       // A queue that opened while this was being kept: the signal is dropped, not left for it.
       if (yield* store.queuesForPlace(late.run_id, late.name)) {
         yield* store.mailDelete(options.id);
@@ -1542,16 +1642,33 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
   }, refusalMasked);
   const answer: Workflows["Service"]["answer"] = Effect.fn("Workflows.answer")(
     function* (runId, name, value, answeredBy) {
-      const wait = yield* store.waitAt({ runId, wait: name });
-      // Answered already, or never asked: kept, it would answer whatever asks there next.
-      if (wait === undefined || wait.request_json === null) return;
-      // Named by this asking of the question, so every answer to it is one signal.
+      const address = { runId, wait: name };
       yield* orUnsaved(
-        signal({ runId, wait: name }, value, {
-          id: `answer:${wait.token}`,
-          ...(answeredBy === undefined
-            ? {}
-            : { answeredBy: answeredBy.label, answeredBySession: answeredBy.sessionId }),
+        Effect.gen(function* () {
+          const wait = yield* store.waitAt(address);
+          if (wait !== undefined && wait.request_json !== null) {
+            // Named by this asking of the question, so every answer to it is one signal.
+            const id = `answer:${wait.token}`;
+            const delivery = yield* signal(address, value, {
+              id,
+              refusesLate: true,
+              ...(answeredBy === undefined
+                ? {}
+                : { answeredBy: answeredBy.label, answeredBySession: answeredBy.sessionId }),
+            });
+            if (delivery === "delivered") return;
+            // Kept, it would answer whatever asks there next.
+            if (delivery === "buffered") yield* store.mailDelete(id);
+          }
+          // Not the answer that was taken, or none can be now: whoever gave it is told.
+          const late = yield* lateFor(address, value);
+          if (late === "same") return;
+          return yield* (
+            late ??
+            new WorkflowInputError({
+              problem: "This question is not open now, so the answer was not taken. Try again.",
+            })
+          );
         }),
       );
     },

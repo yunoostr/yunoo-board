@@ -772,13 +772,14 @@ const waitClaimed = Effect.fnUntraced(function* <A, I>(
     yield* Activity.make({
       name: `wait/${name}/close`,
       execute: Effect.gen(function* () {
-        yield* run.store.waitClosed(run.runId, name);
-        yield* run.store.stepEnded(run.runId, name, "completed", closedDetail(woke));
+        // The wait goes last: until then it says what woke it, and after that its step does.
         if (!woke.expired) yield* run.store.stepResult(run.runId, name, woke.value);
         // Kept as data, so the history can say who withdrew the question and why.
         else if (woke.withdrawn !== undefined) {
           yield* run.store.stepResult(run.runId, name, { withdrawn: woke.withdrawn });
         }
+        yield* run.store.stepEnded(run.runId, name, "completed", closedDetail(woke));
+        yield* run.store.waitClosed(run.runId, name);
         yield* run.store.runResumed(run.runId);
       }),
     });
