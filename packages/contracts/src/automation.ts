@@ -9,8 +9,10 @@ import {
   IsoDateTime,
   NonNegativeInt,
   PositiveInt,
+  ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { BotId } from "./bots.ts";
 import { EnvironmentAuthorizationError } from "./auth.ts";
 import { WorkflowStepFailure } from "./workflow.ts";
 
@@ -31,6 +33,8 @@ export const AUTOMATION_LIMITS = {
   parts: 50,
   rules: 20,
   answers: 20,
+  /** What the owner asks a bot to automate. */
+  request: 4_000,
   /** The whole graph as stored JSON, in UTF-8 bytes. */
   graphBytes: 512 * 1024,
 } as const;
@@ -2005,6 +2009,94 @@ export const AutomationInboxDoneInput = Schema.Struct({
 });
 export type AutomationInboxDoneInput = typeof AutomationInboxDoneInput.Type;
 
+/**
+ * What a bot prepared and its owner has not decided on: a change to an automation, or a new one,
+ * which is no automation until then.
+ */
+export const AutomationProposalSummary = Schema.Struct({
+  /** The automation's, or the one a new one takes once it is kept. */
+  id: AutomationId,
+  isNew: Schema.Boolean,
+  /** The name it has once applied. */
+  name: AutomationName,
+  botId: BotId,
+  /** Where the bot prepared it; null once that thread was deleted. */
+  threadId: Schema.NullOr(ThreadId),
+  /** What the bot says of it. A bot's words: text to show, never markup nor a link. */
+  message: Schema.NullOr(Schema.String),
+  /** What it would apply: given back to apply it, it is refused once the bot has changed it. */
+  stamp: Schema.String,
+  /** The owner changed the automation since it was started: its bot has to make it again. */
+  isStale: Schema.Boolean,
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+  // As a list shows one, read as text.
+  trigger: Schema.NullOr(Schema.String),
+  triggerProject: Schema.NullOr(Schema.String),
+  /** The types of its steps, each once, in the order of the graph. */
+  steps: Schema.Array(Schema.String),
+});
+export type AutomationProposalSummary = typeof AutomationProposalSummary.Type;
+
+/** How the last proposal for an automation ended. */
+export const AutomationProposalEnd = Schema.Struct({
+  id: AutomationId,
+  botId: BotId,
+  threadId: ThreadId,
+  /** `applied`, `refused`, or `kept`: a new one the owner took as their own draft. Read as text. */
+  outcome: Schema.String,
+  at: IsoDateTime,
+});
+export type AutomationProposalEnd = typeof AutomationProposalEnd.Type;
+
+export const AutomationProposalsSubscribeInput = Schema.Struct({});
+
+export const AutomationProposalList = Schema.Struct({
+  proposals: Schema.Array(AutomationProposalSummary),
+  /** Those decided in the last thirty days. */
+  ended: Schema.Array(AutomationProposalEnd),
+});
+export type AutomationProposalList = typeof AutomationProposalList.Type;
+
+/** A proposal with what it is compared to. */
+export const AutomationProposal = Schema.Struct({
+  ...AutomationProposalSummary.fields,
+  graph: AutomationGraph,
+  /** What publishing it would be refused for now, as far as the server can tell. */
+  problems: Schema.Array(AutomationProblem),
+  lastTry: Schema.NullOr(Schema.Struct({ at: IsoDateTime, result: AutomationTryResult })),
+  /** The automation as it is, whose draft can hold changes of the owner's; null for a new one. */
+  automation: Schema.NullOr(Automation),
+});
+export type AutomationProposal = typeof AutomationProposal.Type;
+
+/** What the owner decides on is what they were shown: `stamp`, as the proposal gave it. */
+export const AutomationProposalDecideInput = Schema.Struct({
+  id: AutomationId,
+  stamp: Schema.String,
+});
+export type AutomationProposalDecideInput = typeof AutomationProposalDecideInput.Type;
+
+/** "Create with a bot": the bot, and what to automate in the owner's words. */
+export const AutomationAskBotInput = Schema.Struct({
+  botId: BotId,
+  request: TrimmedNonEmptyString.check(Schema.isMaxLength(AUTOMATION_LIMITS.request)),
+});
+export type AutomationAskBotInput = typeof AutomationAskBotInput.Type;
+
+export const AutomationAskBotResult = Schema.Struct({ threadId: ThreadId });
+export type AutomationAskBotResult = typeof AutomationAskBotResult.Type;
+
+/** The bot could not be asked: it has no model that runs, or its thread did not open. */
+export class AutomationAskBotError extends Schema.TaggedError<AutomationAskBotError>()(
+  "AutomationAskBotError",
+  { reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return `The bot could not be asked: ${this.reason}`;
+  }
+}
+
 export class AutomationsDisabledError extends Schema.TaggedError<AutomationsDisabledError>()(
   "AutomationsDisabledError",
   {},
@@ -2044,12 +2136,18 @@ export class AutomationGraphTooLargeError extends Schema.TaggedError<AutomationG
 /** Someone else saved the draft or published a version since this change was based on them. */
 export class AutomationConflictError extends Schema.TaggedError<AutomationConflictError>()(
   "AutomationConflictError",
-  { what: Schema.Literals(["draft", "version"]) },
+  /** `proposal`: the bot changed it, or it was decided on, since the owner was shown it. */
+  { what: Schema.Literals(["draft", "version", "proposal"]) },
 ) {
   override get message(): string {
-    return this.what === "version"
-      ? "Another version was published in the meantime. Reload it before applying your changes."
-      : "This draft was changed elsewhere in the meantime. Reload it before changing it again.";
+    switch (this.what) {
+      case "version":
+        return "Another version was published in the meantime. Reload it before applying your changes.";
+      case "draft":
+        return "This draft was changed elsewhere in the meantime. Reload it before changing it again.";
+      case "proposal":
+        return "This proposal changed in the meantime. Look at it again before deciding.";
+    }
   }
 }
 

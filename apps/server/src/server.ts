@@ -146,7 +146,9 @@ import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
 import * as KnownSecrets from "./secrets/KnownSecrets.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
+import * as AutomationAskBot from "./automations/AutomationAskBot.ts";
 import * as AutomationProposals from "./automations/AutomationProposals.ts";
+import * as AutomationReview from "./automations/AutomationReview.ts";
 import * as PushNotifier from "./push/PushNotifier.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
@@ -766,6 +768,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     AutomationHooks.layer,
     AutomationProposals.layer.pipe(Layer.provideMerge(AutomationHistory.layer)),
     AutomationFix.layer,
+    AutomationReview.layer,
+    AutomationAskBot.layer,
   ).pipe(
     Layer.provideMerge(AutomationRuns.layer),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),

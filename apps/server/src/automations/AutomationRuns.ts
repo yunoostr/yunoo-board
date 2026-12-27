@@ -12,6 +12,7 @@ import {
   type AutomationEventsInput,
   type AutomationEventsResult,
   AutomationGraphError,
+  EMPTY_AUTOMATION_GRAPH,
   automationGraphText,
   type AutomationGraph,
   AutomationTrigger,
@@ -249,11 +250,28 @@ export class AutomationRuns extends Context.Service<
     /**
      * Publishes the draft once what only this server knows also holds: its time zone, the
      * workflows it starts, and, for those, that `mayRunCode` the caller can run code here.
+     * What a bot `proposed` is checked in place of the draft, which `first` then makes of it, in
+     * the transaction that publishes.
      */
     readonly publish: (
       input: AutomationPublishInput,
       mayRunCode: boolean,
+      proposed?: {
+        readonly graph: AutomationGraph;
+        /** There is no such automation until `first` makes it. */
+        readonly isNew: boolean;
+        readonly first: Effect.Effect<void, Automations.AutomationError>;
+      },
     ) => Effect.Effect<Automation, Automations.AutomationError>;
+    /**
+     * What `publish` would refuse `graph` for, beyond what the graph itself says. A service that
+     * is slow to answer is passed over: publishing asks it again.
+     */
+    readonly publishProblems: (
+      id: AutomationId,
+      graph: AutomationGraph,
+      mayRunCode: boolean,
+    ) => Effect.Effect<ReadonlyArray<AutomationProblem>, AutomationStorageError>;
     /** Paused, it starts nothing more, and the runs still waiting their turn are stopped. */
     readonly setEnabled: (
       input: AutomationSetEnabledInput,
@@ -3249,6 +3267,20 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return names;
   });
 
+  const problemsOf = Effect.fnUntraced(function* (
+    id: AutomationId,
+    graph: AutomationGraph,
+    mayRunCode: boolean,
+    watching: ReadonlyArray<AutomationProblem>,
+  ) {
+    return [
+      ...serverProblems(graph, yield* workflowNames, mayRunCode),
+      ...watching,
+      ...(yield* botProblems(graph)),
+      ...(yield* callProblems(id, graph)),
+    ];
+  });
+
   // In memory: after a restart, a try is to be made again.
   const tries = new Map<string, Try>();
   /** The tries still reading, with what was run for real since each began. */
@@ -3521,15 +3553,15 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       ? Effect.succeedSome(automation.published?.trigger ?? null)
       : automations.triggerOf(automation.id, automation.publishedVersion);
   /**
-   * What publishing the draft over a version that cannot be read gives up: the starts it was to
-   * try again, and what came since it last looked. Null when nothing is.
+   * What publishing `graph` over a version that cannot be read gives up: the starts it was to try
+   * again, and what came since it last looked. Null when nothing is.
    */
-  const givenUp = Effect.fnUntraced(function* (automation: Automation) {
+  const givenUp = Effect.fnUntraced(function* (automation: Automation, graph: AutomationGraph) {
     if (automation.publishedVersion === null || automation.published !== null) return null;
     const before = Option.map(yield* publishedStart(automation), watchedBy);
     if (
       Option.isSome(before) &&
-      (before.value === null || before.value === watchedBy(automation.draft.graph.trigger))
+      (before.value === null || before.value === watchedBy(graph.trigger))
     ) {
       return null;
     }
@@ -3539,11 +3571,11 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     `.pipe(Effect.mapError(storageFailed));
     const isWatching = (yield* inbox.watch(automation.id)) !== undefined;
     if (!isWatching && starts.length === 0) return null;
-    // Those kept by a pause go once it is on, when the draft watches what they came from.
+    // Those kept by a pause go once it is on, when `graph` watches what they came from.
     const kept = yield* sql`
       SELECT 1 FROM automation_held_starts
       WHERE automation_id = ${automation.id}
-        AND watched = ${Automations.watchedOf(automation.draft.graph.trigger)}
+        AND watched = ${Automations.watchedOf(graph.trigger)}
       LIMIT 1
     `.pipe(Effect.mapError(storageFailed));
     return { starts, isWatching, keepsHeld: kept.length > 0 };
@@ -3655,7 +3687,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           if (why === "broken") return { ...each, cannotStart: "change" };
           const found = yield* Effect.option(automations.find({ id: each.id }));
           if (Option.isNone(found)) return { ...each, cannotStart: "unreadable" };
-          const lost = yield* givenUp(found.value);
+          const lost = yield* givenUp(found.value, found.value.draft.graph);
           return {
             ...each,
             // One that would be refused as it is has to be changed first.
@@ -3828,18 +3860,25 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       };
     }),
 
-    publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode) {
-      const automation = yield* automations.find(input);
-      const problems = [
-        ...serverProblems(automation.draft.graph, yield* workflowNames, mayRunCode),
-        ...(yield* watchProblems(automation.draft.graph)),
-        ...(yield* botProblems(automation.draft.graph)),
-        ...(yield* callProblems(input.id, automation.draft.graph)),
-      ];
+    publishProblems: Effect.fn("AutomationRuns.publishProblems")(function* (id, graph, mayRunCode) {
+      const watching = yield* watchProblems(graph).pipe(Effect.timeoutOption("3 seconds"));
+      return yield* problemsOf(
+        id,
+        graph,
+        mayRunCode,
+        Option.getOrElse(watching, () => []),
+      );
+    }),
+
+    publish: Effect.fn("AutomationRuns.publish")(function* (input, mayRunCode, proposed) {
+      yield* requireOn;
+      const automation = proposed?.isNew === true ? null : yield* automations.find(input);
+      const graph = proposed?.graph ?? automation?.draft.graph ?? EMPTY_AUTOMATION_GRAPH;
+      const problems = yield* problemsOf(input.id, graph, mayRunCode, yield* watchProblems(graph));
       if (problems.length > 0) return yield* new AutomationGraphError({ problems });
-      const start = yield* publishedStart(automation);
+      const start = automation === null ? Option.some(null) : yield* publishedStart(automation);
       const before = Option.map(start, watchedBy);
-      const lost = yield* givenUp(automation);
+      const lost = automation === null ? null : yield* givenUp(automation, graph);
       // A version that watches what the last one did reads on from the same place; one that
       // watches another project reads it anew, and so does one after a version nobody can read.
       // Stored with it, or a server stopped in between would read on from the place of the last.
@@ -3859,6 +3898,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
           yield* inbox.forgetIssues(input.id);
           startsOver = true;
         }),
+        proposed?.first,
       );
       for (const { trigger } of lost?.starts ?? []) {
         yield* noted(

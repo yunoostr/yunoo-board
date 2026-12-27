@@ -138,6 +138,19 @@ const SKILL_DRAFT_INSTRUCTIONS = [
   "</skill_draft>",
 ].join("\n");
 
+/** A thread opened by "Create with a bot": its id starts so, and its instructions say what to do. */
+export const AUTOMATION_DRAFT_THREAD_PREFIX = "automation-draft:";
+
+/** Model-facing: what a thread asked for an automation does with the user's request. */
+const AUTOMATION_DRAFT_INSTRUCTIONS = [
+  "<automation_draft>",
+  "In this thread the user asks you for an automation: their first message says what it should do. Prepare it with the `yunoo_automations` tool. Never do the task itself, and do not use `schedule_task` for it.",
+  "Read the formats, then create the automation with its start and its steps. If the request leaves something essential open, ask one or two short questions and wait for the answers. Never ask more than two.",
+  "Try it, and correct what the try shows. Nothing you prepare runs until the user applies it in the app: you cannot publish it or turn it on.",
+  "Answer in the language of the request. When it is ready, say in one or two sentences what starts it and what it does, and ask the user to look at it.",
+  "</automation_draft>",
+].join("\n");
+
 export function botInstructions(
   task: BotTask,
   teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
@@ -149,6 +162,8 @@ export function botInstructions(
     readonly mainChat?: boolean;
     /** The thread writes a skill draft in its folder, from the user's sentence. */
     readonly skillDraft?: boolean;
+    /** The thread prepares an automation, from the user's request. */
+    readonly automationDraft?: boolean;
     /** Own skills the thread's project has a version of, which it uses instead. */
     readonly replacedOwn?: ReadonlyArray<string>;
   } = {},
@@ -252,6 +267,7 @@ export function botInstructions(
           ].join("\n"),
         ]),
     ...(options.skillDraft !== true ? [] : [SKILL_DRAFT_INSTRUCTIONS]),
+    ...(options.automationDraft !== true ? [] : [AUTOMATION_DRAFT_INSTRUCTIONS]),
   ];
   return `<bot>\n${sections.join("\n\n")}\n</bot>`;
 }

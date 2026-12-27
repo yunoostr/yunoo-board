@@ -35,6 +35,8 @@ import {
   MessageId,
   mcpClientScopes,
   ProjectId,
+  AutomationId,
+  AutomationNotFoundError,
   BotId,
   BotNotFoundError,
   type Bot,
@@ -225,6 +227,8 @@ import * as Automations from "./automations/Automations.ts";
 import * as AutomationFix from "./automations/AutomationFix.ts";
 import * as AutomationHistory from "./automations/AutomationHistory.ts";
 import * as AutomationHooks from "./automations/AutomationHooks.ts";
+import * as AutomationAskBot from "./automations/AutomationAskBot.ts";
+import * as AutomationReview from "./automations/AutomationReview.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
@@ -1705,6 +1709,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PushDevices.PushDevices)({}),
   Layer.mock(Automations.Automations)({}),
   Layer.mock(AutomationRuns.AutomationRuns)({}),
+  Layer.mock(AutomationReview.AutomationReview)({ forgetBot: () => Effect.void }),
+  Layer.mock(AutomationAskBot.AutomationAskBot)({}),
   Layer.mock(AutomationFix.AutomationFix)({}),
   Layer.mock(AutomationHistory.AutomationHistory)({}),
   Layer.mock(AutomationHooks.AutomationHooks)({}),
@@ -5112,6 +5118,112 @@ const deletedBotJson = {
   instructions: "",
   folder: "/unused/arthur",
 };
+const reviewTags = [
+  WS_METHODS.automationsGetProposal,
+  WS_METHODS.automationsApplyProposal,
+  WS_METHODS.automationsKeepProposal,
+  WS_METHODS.automationsRefuseProposal,
+  WS_METHODS.automationsAskBot,
+] as const;
+const reviewRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      (typeof reviewTags)[number]
+    > => !(reviewTags as ReadonlyArray<string>).includes(tag),
+  ),
+);
+
+it.effect("only who may publish an automation decides on what a bot prepared", () =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    const id = AutomationId.make("one");
+    const called = (name: string) =>
+      Effect.sync(() => void calls.push(name)).pipe(
+        Effect.andThen(Effect.fail(new AutomationNotFoundError({ id }))),
+      );
+    const clientWith = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
+      const services = Layer.mergeAll(
+        layerUnusedConfigRpcServices,
+        Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+        Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+        Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+        Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+        Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+        Layer.mock(AutomationReview.AutomationReview)({
+          get: (_input, mayRunCode) => called(`get:${mayRunCode}`),
+          apply: (_input, mayRunCode) => called(`apply:${mayRunCode}`),
+          keep: () => called("keep"),
+          refuse: () => called("refuse"),
+        }),
+        Layer.mock(AutomationAskBot.AutomationAskBot)({
+          ask: () =>
+            Effect.sync(() => {
+              calls.push("ask");
+              return { threadId: ThreadId.make("thread") };
+            }),
+        }),
+      );
+      return yield* RpcTest.makeClient(reviewRpcs).pipe(
+        Effect.provide(
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("review-test"),
+              subject: "review-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            },
+            yield* ServerBrowser.ServerBrowser,
+            () => Effect.void,
+            { secretReferences: true },
+          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        ),
+      );
+    });
+    const asked = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
+      const client = yield* clientWith(scopes);
+      const tagOf = <A, E extends { readonly _tag: string }, R>(call: Effect.Effect<A, E, R>) =>
+        call.pipe(
+          Effect.as("done"),
+          Effect.catch((error) => Effect.succeed(error._tag)),
+        );
+      return [
+        yield* tagOf(client[WS_METHODS.automationsGetProposal]({ id })),
+        yield* tagOf(client[WS_METHODS.automationsApplyProposal]({ id, stamp: "s" })),
+        yield* tagOf(client[WS_METHODS.automationsKeepProposal]({ id, stamp: "s" })),
+        yield* tagOf(client[WS_METHODS.automationsRefuseProposal]({ id, stamp: "s" })),
+        yield* tagOf(
+          client[WS_METHODS.automationsAskBot]({ botId: BotId.make("hugo"), request: "Sort" }),
+        ),
+      ];
+    });
+    const refused = "EnvironmentAuthorizationError";
+    const reached = "AutomationNotFoundError";
+    assert.deepEqual(yield* asked([AuthOrchestrationReadScope]), [
+      reached,
+      refused,
+      refused,
+      refused,
+      refused,
+    ]);
+    assert.deepEqual(calls.splice(0), ["get:false"]);
+    assert.deepEqual(yield* asked([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]), [
+      reached,
+      reached,
+      reached,
+      reached,
+      "done",
+    ]);
+    assert.deepEqual(calls, ["get:false", "apply:false", "keep", "refuse", "ask"]);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
 const botsDeleteTags = [WS_METHODS.botsDelete] as const;
 const botsDeleteRpcs = WsRpcGroup.omit(
   ...[...WsRpcGroup.requests.keys()].filter(
@@ -5132,13 +5244,6 @@ it.effect.each([
     const calls: Array<string> = [];
     const scopes = [AuthSettingsWriteScope];
     const sql = yield* SqlClient.SqlClient;
-    for (const bot of ["arthur", "camille"]) {
-      yield* sql`
-        INSERT INTO automation_proposals (
-          proposal_id, bot_id, thread_id, name, graph_json, created_at, updated_at
-        ) VALUES (${bot}, ${bot}, 'thread', 'Tri', '{}', '2026-12-26', '2026-12-26')
-      `;
-    }
     const services = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
@@ -5163,6 +5268,9 @@ it.effect.each([
       }),
       Layer.mock(AutomationRuns.AutomationRuns)({
         stopForBot: (id, name) => Effect.sync(() => void calls.push(`stopForBot:${id}:${name}`)),
+      }),
+      Layer.mock(AutomationReview.AutomationReview)({
+        forgetBot: (id) => Effect.sync(() => void calls.push(`forgetBot:${id}`)),
       }),
       Layer.mock(ScheduledTasks.ScheduledTaskService)({
         deleteForBot: (id) =>
@@ -5199,9 +5307,11 @@ it.effect.each([
     );
     assert.equal(missing._tag, "BotNotFoundError");
     // Its automation threads stop before it goes, and say who was deleted.
-    assert.deepEqual(calls, ["stopForBot:arthur:Arthur", "remove:arthur", "deleteForBot:arthur"]);
-    assert.deepEqual(yield* sql`SELECT bot_id AS "bot" FROM automation_proposals`, [
-      { bot: "camille" },
+    assert.deepEqual(calls, [
+      "stopForBot:arthur:Arthur",
+      "remove:arthur",
+      "forgetBot:arthur",
+      "deleteForBot:arthur",
     ]);
   }).pipe(
     Effect.provide(

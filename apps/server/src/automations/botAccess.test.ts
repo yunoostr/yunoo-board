@@ -44,6 +44,10 @@ const CHANGES = [
   WS_METHODS.automationsSetHookKey,
   WS_METHODS.automationsWaitForCall,
   WS_METHODS.automationsKeepExample,
+  WS_METHODS.automationsApplyProposal,
+  WS_METHODS.automationsKeepProposal,
+  WS_METHODS.automationsRefuseProposal,
+  WS_METHODS.automationsAskBot,
 ];
 
 /** What only reads, which is not kept from a client that may only read. */
@@ -56,6 +60,8 @@ const READS = [
   WS_METHODS.automationsEvents,
   WS_METHODS.automationsHistory,
   WS_METHODS.automationsRun,
+  WS_METHODS.automationsSubscribeProposals,
+  WS_METHODS.automationsGetProposal,
   /** It writes nothing, but reads the services as the owner does. */
   WS_METHODS.automationsTry,
 ];

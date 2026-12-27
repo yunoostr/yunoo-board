@@ -482,6 +482,13 @@ import {
   AutomationFixStepInput,
   AutomationFixStepResult,
   AutomationRunSource,
+  AutomationAskBotError,
+  AutomationAskBotInput,
+  AutomationAskBotResult,
+  AutomationProposal,
+  AutomationProposalDecideInput,
+  AutomationProposalList,
+  AutomationProposalsSubscribeInput,
   AutomationKeepExampleInput,
   AutomationEventsResult,
   AutomationHook,
@@ -828,6 +835,12 @@ export const WS_METHODS = {
   automationsFixStep: "automations.fixStep",
   automationsWaitForCall: "automations.waitForCall",
   automationsKeepExample: "automations.keepExample",
+  automationsSubscribeProposals: "automations.subscribeProposals",
+  automationsGetProposal: "automations.getProposal",
+  automationsApplyProposal: "automations.applyProposal",
+  automationsKeepProposal: "automations.keepProposal",
+  automationsRefuseProposal: "automations.refuseProposal",
+  automationsAskBot: "automations.askBot",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2936,6 +2949,46 @@ const WsAutomationsKeepExampleRpc = Rpc.make(WS_METHODS.automationsKeepExample, 
   error: AutomationRpcError,
 });
 
+/** What bots prepared for the owner to decide on: the whole list, then again on each change. */
+const WsAutomationsSubscribeProposalsRpc = Rpc.make(WS_METHODS.automationsSubscribeProposals, {
+  payload: AutomationProposalsSubscribeInput,
+  success: AutomationProposalList,
+  error: AutomationRpcError,
+  stream: true,
+});
+
+const WsAutomationsGetProposalRpc = Rpc.make(WS_METHODS.automationsGetProposal, {
+  payload: AutomationGetInput,
+  success: AutomationProposal,
+  error: AutomationRpcError,
+});
+
+/** Publishes what a bot prepared. One that is on goes on; a new one is still to be turned on. */
+const WsAutomationsApplyProposalRpc = Rpc.make(WS_METHODS.automationsApplyProposal, {
+  payload: AutomationProposalDecideInput,
+  success: Automation,
+  error: AutomationRpcError,
+});
+
+/** Makes a new automation a bot prepared the owner's own draft, which nothing runs. */
+const WsAutomationsKeepProposalRpc = Rpc.make(WS_METHODS.automationsKeepProposal, {
+  payload: AutomationProposalDecideInput,
+  success: Automation,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsRefuseProposalRpc = Rpc.make(WS_METHODS.automationsRefuseProposal, {
+  payload: AutomationProposalDecideInput,
+  error: AutomationRpcError,
+});
+
+/** Opens a bot's thread on what the owner wants automated. */
+const WsAutomationsAskBotRpc = Rpc.make(WS_METHODS.automationsAskBot, {
+  payload: AutomationAskBotInput,
+  success: AutomationAskBotResult,
+  error: Schema.Union([AutomationRpcError, AutomationAskBotError, BotError]),
+});
+
 const WsAutomationsHistoryRpc = Rpc.make(WS_METHODS.automationsHistory, {
   payload: AutomationHistoryInput,
   success: AutomationHistoryResult,
@@ -3559,6 +3612,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsFixStepRpc,
   WsAutomationsWaitForCallRpc,
   WsAutomationsKeepExampleRpc,
+  WsAutomationsSubscribeProposalsRpc,
+  WsAutomationsGetProposalRpc,
+  WsAutomationsApplyProposalRpc,
+  WsAutomationsKeepProposalRpc,
+  WsAutomationsRefuseProposalRpc,
+  WsAutomationsAskBotRpc,
   WsScheduledTasksSubscribeRpc,
   WsBotsListRpc,
   WsBotsGetRpc,

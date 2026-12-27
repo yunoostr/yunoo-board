@@ -60,6 +60,17 @@ import {
   STEP_FORMATS,
   stepFormat,
 } from "./automationFormats.ts";
+import {
+  allProposals,
+  appliedName,
+  encodeGraph,
+  isStale,
+  proposalEnds,
+  proposalOf,
+  type ProposalRow,
+  readFailed,
+  writeFailed,
+} from "./proposalRows.ts";
 
 /** The bot that asks, and the thread it works in. Only `proposerOf` makes one. */
 export type Proposer = Brand.Branded<
@@ -93,6 +104,7 @@ export class AutomationProposalError extends Schema.TaggedError<AutomationPropos
     code: Schema.Literals([
       "denied",
       "taken",
+      "refusedByOwner",
       "stale",
       "withheld",
       "invalid",
@@ -135,6 +147,8 @@ export interface ReadAutomation {
   readonly proposal: Proposal | null;
   /** The other bot that prepares a change to it. */
   readonly takenBy: string | null;
+  /** What became of the bot's last proposal, while it has no other: `applied`, `kept`, `refused`. */
+  readonly decided: { readonly outcome: string; readonly at: string } | null;
 }
 
 export type ListedAutomation = Pick<AutomationSummary, "id" | "name" | "enabled"> & {
@@ -211,43 +225,19 @@ export const TRIES_PER_HOUR = 20;
 export const LOOKUPS_PER_HOUR = 60;
 /** New automations one bot may have waiting for the owner. */
 export const NEW_AT_MOST = 20;
-/** A proposal nobody touched for this long is dropped. */
+/** A change to an automation nobody touched for this long is dropped, as is how one ended. */
 const KEPT_FOR = Duration.days(30);
 /** What a bot may tell the owner of a proposal. */
 const MESSAGE_AT_MOST = 2_000;
 
-const GraphJson = Schema.fromJsonString(AutomationGraph);
-const encodeGraph = Schema.encodeEffect(GraphJson);
 const TryJson = Schema.fromJsonString(AutomationTryResult);
 const encodeTry = Schema.encodeEffect(TryJson);
-const Row = Schema.Struct({
-  id: AutomationId,
-  automation: Schema.NullOr(AutomationId),
-  botId: BotId,
-  threadId: ThreadId,
-  name: Schema.String,
-  graph: GraphJson,
-  message: Schema.NullOr(Schema.String),
-  baseRevision: Schema.NullOr(Schema.Number),
-  baseVersion: Schema.NullOr(Schema.Number),
-  lastTry: Schema.NullOr(TryJson),
-  triedAt: Schema.NullOr(Schema.String),
-  createdAt: Schema.String,
-  updatedAt: Schema.String,
-});
-type Row = typeof Row.Type;
-const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
 const encodeStep = Schema.encodeEffect(AutomationStep);
 const decodeStep = Schema.decodeUnknownEffect(AutomationStep);
 const encodeStart = Schema.encodeEffect(Schema.NullOr(AutomationTrigger));
 const decodeStart = Schema.decodeUnknownEffect(AutomationTrigger);
 const asFields = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
 const isName = Schema.is(AutomationName);
-
-const readFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
-  new AutomationStorageError({ operation: "read", cause });
-const writeFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
-  new AutomationStorageError({ operation: "write", cause });
 
 const refused = (code: AutomationProposalError["code"], problem: string) =>
   new AutomationProposalError({ code, problem });
@@ -585,43 +575,57 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => "Another bot"),
     );
 
-  const rowOf = (id: AutomationId) =>
-    sql`
-      SELECT proposal_id AS "id", automation_id AS "automation", bot_id AS "botId",
-        thread_id AS "threadId", name, graph_json AS "graph", message,
-        base_revision AS "baseRevision", base_version AS "baseVersion",
-        last_try_json AS "lastTry", tried_at AS "triedAt",
-        created_at AS "createdAt", updated_at AS "updatedAt"
-      FROM automation_proposals WHERE proposal_id = ${id}
-    `.pipe(
-      Effect.flatMap(decodeRows),
-      Effect.map(([row]) => row),
-      Effect.mapError(readFailed),
-    );
+  const stored = Effect.provideService(SqlClient.SqlClient, sql);
+  const rowOf = (id: AutomationId) => stored(proposalOf(id));
+
+  /** How this bot's last proposal under `id` ended. */
+  const endOf = Effect.fnUntraced(function* (by: Proposer, id: AutomationId) {
+    const [end] = yield* stored(proposalEnds(id));
+    return end?.botId === by.botId ? { outcome: end.outcome, at: end.at } : null;
+  });
 
   /** The automation, or null for one that is only proposed by this bot. */
-  const automationOf = (by: Proposer, id: AutomationId, row: Row | undefined) =>
-    row === undefined || row.automation !== null
-      ? automations.find({ id })
-      : row.botId === by.botId
-        ? Effect.as(requireOn, null)
-        : Effect.fail(new AutomationNotFoundError({ id }));
-
-  const isStale = (row: Row, automation: Automation | null) =>
-    automation !== null &&
-    (row.baseRevision !== automation.draft.revision ||
-      row.baseVersion !== automation.publishedVersion);
+  const automationOf = Effect.fnUntraced(function* (
+    by: Proposer,
+    id: AutomationId,
+    row: ProposalRow | undefined,
+  ) {
+    if (row?.automation === null) {
+      yield* requireOn;
+      return row.botId === by.botId ? null : yield* new AutomationNotFoundError({ id });
+    }
+    return yield* automations.find({ id }).pipe(
+      Effect.catchTags({
+        AutomationNotFoundError: (error) =>
+          Effect.flatMap(endOf(by, id), (end) =>
+            Effect.fail(
+              end?.outcome === "refused"
+                ? refused(
+                    "refusedByOwner",
+                    "The owner refused this automation you prepared, so it is gone. Ask them what they want instead before you prepare another.",
+                  )
+                : error,
+            ),
+          ),
+      }),
+    );
+  });
 
   const shown = Effect.fnUntraced(function* (
     by: Proposer,
     id: AutomationId,
-    row: Row | undefined,
+    row: ProposalRow | undefined,
     automation: Automation | null,
   ) {
     const own = row?.botId === by.botId ? row : undefined;
     const mask = yield* secrets;
     const graph = own?.graph ?? automation?.draft.graph ?? EMPTY_AUTOMATION_GRAPH;
     const published = automation?.published ?? null;
+    // Told now: found out only when the owner applies it, they would be the one to be refused.
+    const problems = [
+      ...automationProblems(graph, { publishing: true }),
+      ...(yield* runs.publishProblems(id, graph, true)),
+    ];
     const thread =
       own === undefined
         ? null
@@ -630,13 +634,11 @@ const make = Effect.gen(function* () {
             .pipe(Effect.orElseSucceed(() => ({ deletedAt: null })));
     return {
       id,
-      name: mask.text(own?.name || (automation?.name ?? "")),
+      name: mask.text(own === undefined ? (automation?.name ?? "") : appliedName(own)),
       isNew: automation === null,
       enabled: automation?.enabled ?? false,
       graph: KnownSecrets.maskedGraph(mask, graph),
-      problems: automationProblems(graph, { publishing: true }).map((problem) =>
-        mask.json(problem),
-      ),
+      problems: problems.map((problem) => mask.json(problem)),
       published:
         published === null ||
         automation === null ||
@@ -650,7 +652,7 @@ const make = Effect.gen(function* () {
               botId: own.botId,
               threadId: thread === null || thread.deletedAt != null ? null : own.threadId,
               message: own.message === null ? null : mask.text(own.message),
-              isStale: isStale(own, automation),
+              isStale: isStale(own),
               lastTry:
                 own.lastTry === null || own.triedAt === null
                   ? null
@@ -658,6 +660,7 @@ const make = Effect.gen(function* () {
               updatedAt: own.updatedAt,
             },
       takenBy: row === undefined || own !== undefined ? null : yield* nameOf(row.botId),
+      decided: own === undefined ? yield* endOf(by, id) : null,
     } satisfies ReadAutomation;
   });
 
@@ -666,7 +669,7 @@ const make = Effect.gen(function* () {
     return yield* shown(by, id, row, yield* automationOf(by, id, row));
   });
 
-  const notTaken = Effect.fnUntraced(function* (by: Proposer, row: Row | undefined) {
+  const notTaken = Effect.fnUntraced(function* (by: Proposer, row: ProposalRow | undefined) {
     if (row === undefined || row.botId === by.botId) return;
     return yield* refused(
       "taken",
@@ -696,22 +699,19 @@ const make = Effect.gen(function* () {
 
   const forgetOld = Effect.gen(function* () {
     const since = DateTime.formatIso(DateTime.subtractDuration(yield* DateTime.now, KEPT_FOR));
-    yield* sql`DELETE FROM automation_proposals WHERE updated_at < ${since}`;
+    // A new one stays until the owner decides: it is nowhere else.
+    yield* sql`
+      DELETE FROM automation_proposals WHERE updated_at < ${since} AND automation_id IS NOT NULL
+    `;
+    yield* sql`DELETE FROM automation_proposal_ends WHERE ended_at < ${since}`;
+    yield* automations.touched;
   }).pipe(Effect.catchCause((cause) => Effect.logWarning("Old proposals were not dropped", cause)));
   yield* forgetOld.pipe(Effect.repeat(Schedule.spaced("1 day")), Effect.forkScoped);
 
   const service: AutomationProposals["Service"] = {
     list: Effect.fn("AutomationProposals.list")(function* (by) {
       const { automations: listed } = yield* automations.list;
-      const proposals = yield* sql<{
-        readonly id: AutomationId;
-        readonly automation: AutomationId | null;
-        readonly botId: BotId;
-        readonly name: string;
-      }>`
-        SELECT proposal_id AS "id", automation_id AS "automation", bot_id AS "botId", name
-        FROM automation_proposals ORDER BY created_at, proposal_id
-      `.pipe(Effect.mapError(readFailed));
+      const proposals = yield* stored(allProposals());
       const mask = yield* secrets;
       return [
         ...listed.map(({ id, name, enabled, trigger, steps, lastRun }) => ({
@@ -761,7 +761,7 @@ const make = Effect.gen(function* () {
           if (waiting.length >= NEW_AT_MOST) {
             return yield* refused(
               "tooMany",
-              `${NEW_AT_MOST} new automations you prepared already wait for the owner.`,
+              `${NEW_AT_MOST} new automations you prepared already wait for the owner, and you may have no more. Ask them to decide on those in the app, or change one of them.`,
             );
           }
           yield* sql`
@@ -775,6 +775,7 @@ const make = Effect.gen(function* () {
           yield* counted(by, "changes", CHANGES_PER_HOUR, changes.length);
         }),
       );
+      yield* automations.touched;
       return yield* readIt(by, id);
     }),
 
@@ -789,7 +790,7 @@ const make = Effect.gen(function* () {
           const row = yield* rowOf(id);
           const automation = yield* automationOf(by, id, row);
           yield* notTaken(by, row);
-          if (row !== undefined && isStale(row, automation)) {
+          if (row !== undefined && isStale(row)) {
             return yield* refused(
               "stale",
               "The owner changed this automation since you began, so your proposal no longer fits it. Start over from it as it is now, then make your changes again.",
@@ -801,20 +802,23 @@ const make = Effect.gen(function* () {
           // Empty until the bot renames it: the owner's own name, whatever it becomes, is not the
           // bot's to put back.
           const name = renamed(changes) ?? row?.name ?? "";
+          const baseName =
+            renamed(changes) === undefined ? (row?.baseName ?? null) : (automation?.name ?? null);
           const message = told(changes) ?? row?.message ?? null;
           const now = yield* nowIso;
           yield* sql`
             INSERT INTO automation_proposals (
-              proposal_id, automation_id, bot_id, thread_id, name, graph_json, message,
+              proposal_id, automation_id, bot_id, thread_id, name, base_name, graph_json, message,
               base_revision, base_version, created_at, updated_at
             ) VALUES (
               ${id}, ${automation === null ? null : id}, ${by.botId}, ${by.threadId}, ${name},
-              ${json}, ${message}, ${automation?.draft.revision ?? null},
+              ${baseName}, ${json}, ${message}, ${automation?.draft.revision ?? null},
               ${automation?.publishedVersion ?? null}, ${now}, ${now}
             )
             ON CONFLICT (proposal_id) DO UPDATE SET
               thread_id = excluded.thread_id, name = excluded.name,
-              message = excluded.message, updated_at = excluded.updated_at,
+              base_name = excluded.base_name, message = excluded.message,
+              updated_at = excluded.updated_at,
               -- A try of what it was before says nothing of what it is now.
               last_try_json = CASE WHEN graph_json = excluded.graph_json THEN last_try_json END,
               tried_at = CASE WHEN graph_json = excluded.graph_json THEN tried_at END,
@@ -822,6 +826,7 @@ const make = Effect.gen(function* () {
           `;
         }),
       );
+      yield* automations.touched;
       return yield* readIt(by, id);
     }),
 
@@ -842,6 +847,7 @@ const make = Effect.gen(function* () {
           yield* sql`DELETE FROM automation_proposals WHERE proposal_id = ${id}`;
         }),
       );
+      yield* automations.touched;
       return yield* readIt(by, id);
     }),
 
@@ -864,6 +870,7 @@ const make = Effect.gen(function* () {
             updated_at = ${now}
           WHERE proposal_id = ${id} AND graph_json = ${yield* saved(own.graph)}
         `.pipe(Effect.mapError(writeFailed));
+        yield* automations.touched;
       }
       return tried;
     }),
@@ -925,9 +932,3 @@ const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(AutomationProposals, make);
-
-/** Drops what a bot prepared, once that bot is deleted. */
-export const forgetBot = Effect.fn("AutomationProposals.forgetBot")(function* (botId: BotId) {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`DELETE FROM automation_proposals WHERE bot_id = ${botId}`;
-}, Effect.mapError(writeFailed));

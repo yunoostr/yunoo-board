@@ -11,6 +11,7 @@ import {
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type { Tool } from "effect/ai";
 
@@ -49,7 +50,7 @@ export const scopeOf = (threadId: string): McpInvocationContext.McpThreadInvocat
   issuedAt: 1,
 });
 
-/** Asks the tool as the agent of a thread. */
+/** Asks the tool as the agent of a thread; gives its answer as it leaves for that agent. */
 const asking = Effect.gen(function* () {
   const toolkit = yield* AutomationsToolkit.pipe(
     Effect.provide(McpToolAccess.HandlersLayer.layer(AutomationsHandlers.layer)),
@@ -63,9 +64,12 @@ const asking = Effect.gen(function* () {
         const last = chunk.at(-1)!;
         return last.isFailure
           ? Effect.fail(last.result as OrchestratorMcpFailure)
-          : Effect.succeed(
-              last.result as Tool.Success<(typeof AutomationsToolkit.tools)["yunoo_automations"]>,
-            );
+          : Effect.succeed({
+              ...(last.result as Tool.Success<
+                (typeof AutomationsToolkit.tools)["yunoo_automations"]
+              >),
+              encoded: last.encodedResult as { readonly automation?: Record<string, Schema.Json> },
+            });
       }),
       Effect.catchTags({ AiError: Effect.die }),
       Effect.provideService(McpInvocationContext.McpInvocationContext, scopeOf(thread)),
