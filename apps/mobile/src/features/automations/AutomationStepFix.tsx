@@ -21,7 +21,7 @@ import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/cn";
 import { automationEnvironment } from "../../state/automations";
 import { issueEnvironment } from "../../state/issues";
-import { pullRequestEnvironment } from "../../state/pull-requests";
+import { composerPullRequests } from "../../state/pull-requests";
 import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -292,7 +292,7 @@ function useItems(
     kind === "issue" ? issueEnvironment.list({ environmentId, input }) : null,
   );
   const pullRequests = useEnvironmentQuery(
-    kind === "pullRequest" ? pullRequestEnvironment.list({ environmentId, input }) : null,
+    kind === "pullRequest" ? composerPullRequests.list({ environmentId, input }) : null,
   );
   const items =
     kind === "issue"

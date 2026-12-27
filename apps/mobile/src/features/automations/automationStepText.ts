@@ -366,7 +366,7 @@ export function useToWrite(graph: AutomationGraph, bots: StepBots) {
       case "workflow":
         return {
           action: stepName(step),
-          text: opening(gt`a try does not start it, and it can write`),
+          text: opening(gt`works for real, and can write`),
           more: [],
           writes: true,
         };
@@ -399,7 +399,7 @@ export function useToWrite(graph: AutomationGraph, bots: StepBots) {
     if (textBy !== undefined) {
       return {
         action,
-        text: gt`With what “${{ name: nameOf(textBy) }}” gives at that moment, so its text can differ from the try`,
+        text: gt`With what “${{ name: nameOf(textBy) }}” gives at that moment, so its text is only known then`,
         more,
         writes: true,
       };
