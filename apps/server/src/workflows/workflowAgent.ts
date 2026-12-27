@@ -123,7 +123,7 @@ export const TurnWatch = Schema.Struct({
     quietMs: Schema.optional(Schema.Number),
     owesOutput: Schema.Boolean,
     onFailure: Schema.Literals(["pause", "return"]),
-    /** How long in all its machine may be off before a person hears that it is still waited for. */
+    /** How much time off in all, since the turn started, makes a person hear that it is waited for. */
     awayAtMostMs: Schema.optional(Schema.Number),
   }),
 });
@@ -149,7 +149,7 @@ const escapedData = (quoted: string) =>
 
 // A question nobody answers stops the agent after this, whatever its step's limit.
 const UNANSWERED_MS = 24 * 60 * 60_000;
-/** How long a machine may be off before the run pauses to say so. No question gets more than it. */
+/** How long a machine may be off, once its turn started, before the run pauses to say so. */
 const AWAY_AT_MOST = Duration.days(7);
 /** A machine off as a turn was to start is looked for again after this, and then as often as others. */
 const BACK_CHECK_MS = 5_000;
@@ -451,22 +451,20 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
     /** How long the step stood paused, which its limit does not count. */
     pausedMs = 0,
   ) {
+    const watchFrom = (awayMs: number) =>
+      encodeWatch({
+        agent: {
+          step: name,
+          turn,
+          startedAt,
+          timeoutMs: timeoutMs === undefined ? undefined : timeoutMs + pausedMs,
+          quietMs: quiet === undefined ? undefined : Duration.toMillis(quiet),
+          owesOutput: outputSchema !== undefined,
+          onFailure,
+          awayAtMostMs: awayMs + Duration.toMillis(AWAY_AT_MOST),
+        },
+      }).pipe(Effect.orDie, Effect.map(WorkflowStore.jsonText));
     for (let lost = 0; ; lost++) {
-      const watch = WorkflowStore.jsonText(
-        yield* encodeWatch({
-          agent: {
-            step: name,
-            turn,
-            startedAt,
-            timeoutMs: timeoutMs === undefined ? undefined : timeoutMs + pausedMs,
-            quietMs: quiet === undefined ? undefined : Duration.toMillis(quiet),
-            owesOutput: outputSchema !== undefined,
-            onFailure,
-            // A person who resumed it waits for as long again.
-            awayAtMostMs: (lost + 1) * Duration.toMillis(AWAY_AT_MOST),
-          },
-        }).pipe(Effect.orDie),
-      );
       const at = lost === 0 ? first : `${first}/again/${lost}`;
       const wake = wakeOf(at);
       const token = yield* DurableDeferred.token(wake);
@@ -477,6 +475,12 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         Opened,
         Effect.gen(function* () {
           yield* run.store.runStatus(run.runId, "waiting", `agent ${name}`);
+          // Its machine has the whole time from now on. What it was off for until now, with the
+          // pause it may have been off in, is behind.
+          const awayMs =
+            startedAt === undefined
+              ? 0
+              : yield* run.store.runAway(run.runId, name, undefined, startedAt);
           yield* run.store.waitOpened({
             runId: run.runId,
             name: at,
@@ -485,7 +489,7 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
             token,
             schemaJson: NOTHING_FITS,
             requestJson: null,
-            watchJson: watch,
+            watchJson: yield* watchFrom(awayMs),
             deadline: null,
           });
           yield* run.watchTurn(at);
@@ -596,12 +600,16 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           Effect.flatMap(run.store.mark(run.runId, `${at}/pause`), (arrivals) =>
             arrivals > 1
               ? Effect.void
-              : Effect.fail(
-                  new StepFailure({
-                    reason: `${machine} restarted and cut the agent's turn short`,
-                    failure: { code: "agentCut", name: machine },
-                    held: true,
-                  }),
+              : // It answers again: the pause is not time it was off.
+                Effect.andThen(
+                  run.store.runAway(run.runId, name, undefined, startedAt),
+                  Effect.fail(
+                    new StepFailure({
+                      reason: `${machine} restarted and cut the agent's turn short`,
+                      failure: { code: "agentCut", name: machine },
+                      held: true,
+                    }),
+                  ),
                 ),
           ),
         );

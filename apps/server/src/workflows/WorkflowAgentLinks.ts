@@ -672,7 +672,7 @@ export const make = Effect.gen(function* () {
           const machine = yield* labelOf(environment);
           return {
             ending: "stopped",
-            detail: `${machine} restarted and did not take the turn up again`,
+            detail: `${machine} restarted and cut the turn short`,
             reply: "",
             cut: { machine, turnId, at: yield* Clock.currentTimeMillis },
           };

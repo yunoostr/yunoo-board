@@ -3747,7 +3747,79 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("a machine off for a week is said, and a person who resumes waits for it again", () =>
+const DAY = 24 * 60 * 60_000;
+/** As if the Mac had been off for `days` more in all, and is back. */
+const wasAway = Effect.fnUntraced(function* (runId: string, days: number) {
+  const sql = yield* SqlClient.SqlClient;
+  const counted = yield* sql`
+    INSERT INTO workflow_marks (run_id, name, count)
+    SELECT run_id, 'away-ms:study:' || json_extract(watch_json, '$.agent.startedAt'), ${days * DAY}
+    FROM workflow_waits WHERE run_id = ${runId}
+    ON CONFLICT (run_id, name) DO UPDATE SET count = count + excluded.count
+    RETURNING count
+  `;
+  assert.lengthOf(counted, 1);
+});
+
+it.effect("a machine off for a week is said, and each resume waits a whole week for it", () =>
+  Effect.gen(function* () {
+    const isAway = Effect.fnUntraced(function* (runId: string) {
+      yield* pass(3);
+      const workflows = yield* Workflows.Workflows;
+      yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
+      assert.strictEqual((yield* studyOf(runId))[0], "running");
+    });
+    const isSaid = Effect.fnUntraced(function* (runId: string) {
+      yield* pass(2);
+      const workflows = yield* Workflows.Workflows;
+      yield* workflows.waitFor(runId, (run) => run.status === "paused");
+      assert.deepStrictEqual((yield* studyOf(runId)).slice(2), ["agentMachineOff", "Mac"]);
+    });
+    for (const days of [0, 8, 25]) {
+      const { mac, layer } = linkedMac();
+      const { boot, storage } = yield* harness(unavailable, layer);
+      const id = yield* automationWith(macGraph).pipe(Effect.provide(storage));
+      const runId = yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          const { runId } = yield* launch({ id });
+          yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+          mac.on = false;
+          yield* isAway(runId);
+          yield* wasAway(runId, 7);
+          yield* isSaid(runId);
+          yield* pass(120);
+          assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
+          return runId;
+        }),
+      );
+      // The days go by between two starts of the server, as each second of them is played in one.
+      yield* TestClock.adjust(Duration.days(days));
+      yield* boot(
+        Effect.gen(function* () {
+          const workflows = yield* Workflows.Workflows;
+          // However long it stood paused, one click waits a week from then.
+          yield* workflows.resume(runId);
+          yield* isAway(runId);
+          yield* wasAway(runId, 6);
+          yield* isAway(runId);
+          yield* wasAway(runId, 1);
+          yield* isSaid(runId);
+          yield* workflows.resume(runId);
+          yield* isAway(runId);
+
+          mac.on = true;
+          mac.finished = true;
+          yield* pass(3);
+          yield* workflows.waitFor(runId, (run) => run.status === "completed");
+          assert.deepStrictEqual([mac.launches.length, mac.sends.length], [1, 0]);
+        }),
+      );
+    }
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a turn taken up after a cut waits a whole week too, whatever came before", () =>
   Effect.gen(function* () {
     const { mac, layer } = linkedMac();
     const { boot, storage } = yield* harness(unavailable, layer);
@@ -3755,34 +3827,19 @@ it.effect("a machine off for a week is said, and a person who resumes waits for 
     yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        const sql = yield* SqlClient.SqlClient;
         const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
+        yield* pass(1);
+        // More than a week in all, as a run that a person resumed in the meantime can count.
+        yield* wasAway(runId, 8);
+        mac.wasCut = true;
+        yield* pass(2);
+        yield* workflows.waitFor(runId, (run) => run.status === "paused");
+        yield* workflows.resume(runId);
         yield* workflows.waitFor(runId, (run) => run.detail === "agent study");
         mac.on = false;
         yield* pass(3);
         yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
-        // As if it had been off for a week already.
-        const week = 7 * 24 * 60 * 60_000;
-        yield* sql`
-          INSERT INTO workflow_marks (run_id, name, count)
-          SELECT run_id, 'away-ms:study:' || json_extract(watch_json, '$.agent.startedAt'), ${week}
-          FROM workflow_waits WHERE run_id = ${runId}
-        `;
-        yield* pass(2);
-        yield* workflows.waitFor(runId, (run) => run.status === "paused");
-        assert.deepStrictEqual((yield* studyOf(runId)).slice(2), ["agentMachineOff", "Mac"]);
-        yield* pass(120);
-        assert.strictEqual((yield* workflows.get(runId)).run.status, "paused");
-
-        yield* workflows.resume(runId);
-        yield* pass(2);
-        yield* workflows.waitFor(runId, (run) => run.detail === "away study\nMac");
-        assert.strictEqual((yield* studyOf(runId))[0], "running");
-        mac.on = true;
-        mac.finished = true;
-        yield* pass(3);
-        yield* workflows.waitFor(runId, (run) => run.status === "completed");
-        assert.deepStrictEqual([mac.launches.length, mac.sends.length], [1, 0]);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
