@@ -6,6 +6,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import {
   workflowNotDoneText,
+  isMachineInDoubt,
   workflowPauseNote,
   workflowResumeInput,
   workflowRunShown,
@@ -56,6 +57,10 @@ const SAID_IN_FULL: ReadonlySet<string> = new Set([
   "unsupported",
   "maybeStarted",
   "mayStillWork",
+  "agentCut",
+  "agentMachineOff",
+  "agentThreadGone",
+  "agentThreadMoved",
 ]);
 
 /** The server answered no. After anything else, what was asked may have been done. */
@@ -236,18 +241,17 @@ export function AutomationFailedStep(props: {
       over("resume", result);
     });
   /** What stopping the run here loses, as a sentence; null when nothing is. */
-  const lost =
-    failure?.code === "maybeStarted"
-      ? (note?.outcome ?? null)
-      : failure?.unsure === true
-        ? gt`${{ service: service || gt`The service` }} may have done this step already, and Yunoo will not check.`
-        : text !== ""
-          ? on === null
-            ? gt`The text it was going to write is not written.`
-            : gt`What it was going to write on ${{ item: on }} is not written.`
-          : restingBots.length > 0
-            ? gt`The steps after it do not use what ${{ bots: names(restingBots) }} answered.`
-            : null;
+  const lost = isMachineInDoubt(failure)
+    ? (note?.outcome ?? null)
+    : failure?.unsure === true
+      ? gt`${{ service: service || gt`The service` }} may have done this step already, and Yunoo will not check.`
+      : text !== ""
+        ? on === null
+          ? gt`The text it was going to write is not written.`
+          : gt`What it was going to write on ${{ item: on }} is not written.`
+        : restingBots.length > 0
+          ? gt`The steps after it do not use what ${{ bots: names(restingBots) }} answered.`
+          : null;
   const stopHere = () =>
     act("stop", async () => {
       const sure = await new Promise<boolean>((resolve) =>

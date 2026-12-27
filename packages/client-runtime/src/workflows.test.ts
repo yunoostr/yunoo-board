@@ -427,6 +427,28 @@ describe("workflowPauseNote", () => {
     });
   });
 
+  it("says what resuming does after a restart of the step's machine", () => {
+    const note = (code: string, unsure?: true) =>
+      workflowPauseNote({ code, name: "Mac", ...(unsure ? { unsure } : {}) });
+    expect(note("agentCut")).toMatchObject({
+      outcome: "Mac restarted and cut this step short.",
+      text: expect.stringContaining("goes on in the same thread"),
+      isDoubt: false,
+    });
+    expect(note("agentMachineOff")).toMatchObject({
+      text: "Resuming waits for Mac again.",
+      isDoubt: false,
+    });
+    // These start over, which a person allows only once they have read it.
+    for (const code of ["agentThreadGone", "agentThreadMoved"]) {
+      expect(note(code, true)).toMatchObject({
+        outcome: expect.stringContaining("Mac"),
+        text: expect.stringContaining("starts this step over in a new thread"),
+        isDoubt: true,
+      });
+    }
+  });
+
   it("names the machine in the line of a failed step, not a service that did not answer", () => {
     const problem = (code: string, notAsked?: boolean) =>
       workflowBeatProblem({

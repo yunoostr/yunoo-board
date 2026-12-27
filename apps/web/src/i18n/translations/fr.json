@@ -25035,5 +25035,44 @@
     " n’a jamais dit si le bot avait reçu son dernier message : il y travaille peut-être encore. Yunoo ne l’arrête pas, car quelqu’un d’autre travaille peut-être dans le même fil. Ouvrez ce fil sur ",
     ["machine"],
     ", et arrêtez-y le bot si besoin."
+  ],
+  "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],
+  "d648db4ea330b610": "La reprise continue dans le même fil : Yunoo demande à l’agent de vérifier ce qui est déjà fait, et de reposer sa question s’il en restait une sans réponse.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout, et cette étape y tourne peut-être encore."
+  ],
+  "c3624ddc409d3908": ["La reprise attend ", ["machine"], " à nouveau."],
+  "ec3dfc92e5d64016": [
+    "Le fil de cette étape n’est plus sur ",
+    ["machine"],
+    " : elle ne peut pas y continuer."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Le fil de cette étape sur ",
+    ["machine"],
+    " a eu un autre tour depuis le redémarrage : Yunoo n’y a rien ajouté."
+  ],
+  "1a69931315a84b87": [
+    "Regardez sur ",
+    ["machine"],
+    " ce qui est déjà fait avant de reprendre : la reprise recommence cette étape dans un nouveau fil, et peut faire le même travail une seconde fois."
+  ],
+  "04f2b5819429b0c7": [["machine"], " a redémarré pendant le travail du bot"],
+  "74842e39e1c36553": [["machine"], " est injoignable depuis des jours"],
+  "dedd3b37dbfd36d5": ["le fil du bot n’est plus sur ", ["machine"]],
+  "b9ad3aa45f6882e8": ["le fil du bot sur ", ["machine"], " a continué sans cette exécution"],
+  "f22ae03612a00bed": [["machine"], " a redémarré, et le bot a été coupé."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " est restée injoignable plus de 7 jours en tout. Le bot y travaille peut-être encore."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " a redémarré et a coupé le bot, et son fil n’y est plus pour continuer."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " a redémarré et a coupé le bot, et son fil a eu un autre tour depuis. Yunoo n’y a rien ajouté."
   ]
 }

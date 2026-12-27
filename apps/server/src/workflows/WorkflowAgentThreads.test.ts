@@ -269,6 +269,29 @@ it("waits anew from the last answer or the latest question, when several overlap
   );
 });
 
+it("a question left by a cut turn holds a thread up until its next turn, and no longer", () => {
+  const left = request("left", "user_input", 10, null);
+  const cut = { startedAt: at(0), completedAt: at(20) };
+  const held = (...runs: Parameters<typeof WorkflowAgentThreads.requestsHolding>[1]) =>
+    WorkflowAgentThreads.waitedFor(
+      WorkflowAgentThreads.requestsHolding([left], runs),
+      0,
+      DateTime.toEpochMillis(at(50)),
+    );
+  const minutes = 60_000;
+  assert.deepStrictEqual(held(cut), {
+    waitedMs: 40 * minutes,
+    waitingSince: DateTime.toEpochMillis(at(10)),
+  });
+  // Waited for until the restart cut its turn, and not while the run stood paused after it.
+  assert.deepStrictEqual(held({ startedAt: at(40), completedAt: null }, cut), {
+    waitedMs: 10 * minutes,
+    waitingSince: null,
+  });
+  // One queued behind it has not started, so the question still holds.
+  assert.isNotNull(held(cut, { startedAt: null, completedAt: null }).waitingSince);
+});
+
 /** A thread of the bot in the project `/shop`, given the bot's own skills. */
 const inShop = {
   cwds: ["/shop"],

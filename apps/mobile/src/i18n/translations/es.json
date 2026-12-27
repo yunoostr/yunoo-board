@@ -14660,5 +14660,46 @@
     " nunca dijo si el bot recibió su último mensaje, así que puede que siga trabajando allí. Yunoo no lo detiene, porque puede que otra persona esté trabajando en el mismo hilo. Abre ese hilo en ",
     ["machine"],
     " y detén el bot allí si hace falta."
+  ],
+  "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
+  "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
+  "e57ee016b72b18aa": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
+  ],
+  "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "El hilo de este paso ya no está en ",
+    ["machine"],
+    ", así que no puede seguir allí."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "El hilo de este paso en ",
+    ["machine"],
+    " ha tenido otro turno desde el reinicio, así que Yunoo no le añadió nada."
+  ],
+  "1a69931315a84b87": [
+    "Mira en ",
+    ["machine"],
+    " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
+  ],
+  "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
+  "74842e39e1c36553": [["machine"], " lleva días sin responder"],
+  "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
+  "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
+  "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
+  "550f7f21a563e59d": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total. Puede que el bot siga trabajando allí."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ya no está allí para continuar."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
   ]
 }
