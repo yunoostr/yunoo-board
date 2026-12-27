@@ -12,8 +12,9 @@ import {
   type AutomationSetHookKeyInput,
   AutomationStorageError,
 } from "@yunoo/contracts";
-import { isCredentialName } from "@yunoo/shared/heldSecrets";
+import { isCredentialName, secretPieces } from "@yunoo/shared/heldSecrets";
 import { secretMask } from "@yunoo/shared/secretMask";
+import { isWebhookKeyTooShort, WEBHOOK_KEY_MIN_LENGTH } from "@yunoo/shared/webhookKey";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
@@ -404,7 +405,7 @@ const make = Effect.gen(function* () {
       callOf(
         request,
         DateTime.formatIso(now),
-        key === null ? [token] : [token, key],
+        key === null ? [token] : [token, key, ...secretPieces([key])],
         [trigger, onScreen].flatMap((each) =>
           each?.type === "webhook" && each.signature !== undefined
             ? [each.signature.header.toLowerCase()]
@@ -557,6 +558,18 @@ const make = Effect.gen(function* () {
 
     setKey: Effect.fn("AutomationHooks.setKey")(function* (input) {
       const { published } = yield* automations.find(input);
+      if (input.key !== null && isWebhookKeyTooShort(input.key)) {
+        return yield* new AutomationGraphError({
+          problems: [
+            {
+              code: "shortKey",
+              step: "trigger",
+              detail: "key",
+              message: `The secret key is too short: it needs at least ${WEBHOOK_KEY_MIN_LENGTH} characters, not counting "whsec_". Make a longer one in the service that calls.`,
+            },
+          ],
+        });
+      }
       if (
         input.key === null &&
         published?.trigger?.type === "webhook" &&

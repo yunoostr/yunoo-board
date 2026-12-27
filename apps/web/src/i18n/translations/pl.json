@@ -10481,6 +10481,11 @@
   "a68a54406d7d4ee6": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj. Automatyzacja jest wstrzymana, więc wywołanie poczeka z pozostałymi.",
   "1d9ef16d355b9ebc": "Niech usługa wywoła adres: to, co wyśle, pojawi się tutaj i niczego nie uruchomi.",
   "69499123eb9a57a7": "Czekaj na wywołanie",
+  "8842dd35b9d3955d": [
+    "Ten klucz jest za krótki: potrzebuje co najmniej ",
+    ["count"],
+    " znaków, nie licząc „whsec_”. Utwórz dłuższy w swojej usłudze."
+  ],
   "acce5a4bdcdabaaf": "Działająca automatyzacja nadal sprawdza wywołania tym kluczem: najpierw zastosuj zmiany.",
   "bec3ce5b274c15ea": "Klucz nie został zapisany. Spróbuj ponownie.",
   "fe9ce31d81944caa": "Tajny klucz jest nadal zapisany.",
@@ -11169,6 +11174,7 @@
   "444da840c888fa49": "Ten stan nie istnieje w trackerze projektu.",
   "4ddcc7e653c70682": "Yunoo nie może jeszcze tego obserwować w usłudze tego projektu.",
   "d209e9aa218a5e83": "Sprawdzanie podpisu wywołań wymaga tajnego klucza Twojej usługi.",
+  "46b279d9ecfd3c76": "Tajny klucz jest za krótki.",
   "4d8bc6b441713677": "Twoja organizacja nie pozwala, by usługa uruchamiała automatyzację.",
   "5ea29d7e4ac2bbc2": "Wymaga nowszej wersji Yunoo.",
   "ad5c83b638d8b5a2": "Nie można jej jeszcze tak włączyć.",
@@ -22242,6 +22248,7 @@
   "a401b88ac0ef40f3": "Nieprawidłowy filtr",
   "c41d78e668dd462a": "Sekret podpisu jest wymagany",
   "7d244941d6f1de30": "Podaj nagłówek podpisu i sekret.",
+  "4aaf906d6a1552ac": "Sekret podpisu jest za krótki",
   "4f24fa4f183c947d": "Nieprawidłowy interwał",
   "20ff7cde5d7004c3": "Podaj interwał wynoszący co najmniej minutę.",
   "5e234c337a1af33b": "Jednorazowo nie jest tutaj dostępne",

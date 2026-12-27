@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";
+import { withoutHookAddresses } from "../scheduledTasks/webhookUrlToken.ts";
 import { databaseSecrets, storedSecrets } from "../secrets/heldAtStart.ts";
 
 /**
@@ -100,11 +101,13 @@ const make = Effect.fn("LogMask.make")(function* (
   yield* readFolder;
   let read: Effect.Effect<void> = readFolder;
   return LogMask.of({
-    text: (text) => {
-      if (isWhole) return current(text);
-      // The sentences first: with a secret in it withheld, one would no longer be found.
-      return atStart.text(current(withoutSaid(text)));
-    },
+    text: (text) =>
+      withoutHookAddresses(
+        isWhole
+          ? current(text)
+          : // The sentences first: with a secret in it withheld, one would no longer be found.
+            atStart.text(current(withoutSaid(text))),
+      ),
     set: (text, isAll) => {
       current = text;
       isAtStart = false;

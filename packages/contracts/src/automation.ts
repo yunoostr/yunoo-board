@@ -532,6 +532,7 @@ const PROBLEM_CODES = [
   "unknownBot",
   "notBotProject",
   "missingKey",
+  "shortKey",
   "blockedByPolicy",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];

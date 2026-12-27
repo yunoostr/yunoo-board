@@ -305,7 +305,7 @@ it.effect("checks the configured signature and keeps the secret write-only", () 
               header: "X-Hub-Signature-256",
               encoding: "hex",
               prefix: "sha256=",
-              secret: "s3cret",
+              secret: "s3cret-of-a-test-only",
             },
           },
         }),
@@ -320,7 +320,7 @@ it.effect("checks the configured signature and keeps the secret write-only", () 
       const unsigned = yield* service.triggerWebhook(requestFor(task));
       assert.equal(unsigned._tag, "rejected_signature");
 
-      const signature = `sha256=${NodeCrypto.createHmac("sha256", "s3cret").update(pullRequestBody).digest("hex")}`;
+      const signature = `sha256=${NodeCrypto.createHmac("sha256", "s3cret-of-a-test-only").update(pullRequestBody).digest("hex")}`;
       const signed = yield* service.triggerWebhook(
         requestFor(task, {
           headers: { "content-type": "application/json", "x-hub-signature-256": signature },
@@ -507,7 +507,7 @@ const githubSignature = (secret: string) =>
 it.effect("a signature can take the user's secret by ref, which works only once", () =>
   withService(({ service, launches, secretsByRef }) =>
     Effect.gen(function* () {
-      secretsByRef.set("secret-ref:00000000000000000000000000000001", "github-secret");
+      secretsByRef.set("secret-ref:00000000000000000000000000000001", "github-secret-of-a-test");
       const githubSchedule = (secretRef: string) => ({
         type: "webhook",
         signature: { header: "x-hub-signature-256", encoding: "hex", prefix: "sha256=", secretRef },
@@ -522,7 +522,7 @@ it.effect("a signature can take the user's secret by ref, which works only once"
         requestFor(task, {
           headers: {
             "content-type": "application/json",
-            "x-hub-signature-256": githubSignature("github-secret"),
+            "x-hub-signature-256": githubSignature("github-secret-of-a-test"),
           },
         }),
       );
@@ -538,6 +538,42 @@ it.effect("a signature can take the user's secret by ref, which works only once"
         )
         .pipe(Effect.flip);
       assert.include(reused.message, "already used");
+    }),
+  ),
+);
+
+it.effect("refuses a signing secret too short to save, and keeps one saved before", () =>
+  withService(({ service, launches, sql, secretsByRef }) =>
+    Effect.gen(function* () {
+      const save = Effect.fnUntraced(function* (given: {
+        readonly secret?: string;
+        readonly secretRef?: string;
+      }) {
+        const signature = { header: "x-hub-signature-256", encoding: "hex", prefix: "sha256=" };
+        return yield* service.upsert(
+          yield* webhookTaskInput({
+            schedule: { type: "webhook", signature: { ...signature, ...given } },
+          }),
+        );
+      });
+      const ref = "secret-ref:00000000000000000000000000000002";
+      secretsByRef.set(ref, "whsec_123456789");
+      for (const given of [{ secret: "k" }, { secret: "whsec_123456789" }, { secretRef: ref }]) {
+        const refused = yield* Effect.flip(save(given));
+        assert.include(refused.message, "at least 16 characters");
+        assert.notInclude(refused.message, "123456789");
+      }
+      assert.lengthOf((yield* service.list()).tasks, 0);
+
+      yield* save({ secret: "long-enough-for-a-test" });
+      yield* sql`UPDATE scheduled_tasks SET webhook_secret = 'short'`;
+      for (const given of [{}, { secret: "short" }]) {
+        const { task } = yield* save(given);
+        const headers = { "x-hub-signature-256": githubSignature("short") };
+        const answer = yield* service.triggerWebhook(requestFor(task, { headers }));
+        assert.equal(answer._tag, "accepted");
+        yield* Queue.take(launches);
+      }
     }),
   ),
 );
@@ -732,7 +768,12 @@ it.effect("guards bad-signature floods separately from valid run admission", () 
         yield* webhookTaskInput({
           schedule: {
             type: "webhook",
-            signature: { header: "signature", encoding: "hex", prefix: "", secret: "secret" },
+            signature: {
+              header: "signature",
+              encoding: "hex",
+              prefix: "",
+              secret: "secret-of-a-test-only",
+            },
           },
         }),
       );
@@ -903,7 +944,7 @@ it.effect("checks filters after the signature and max age, and runs only matchin
               header: "x-hub-signature-256",
               encoding: "hex",
               prefix: "sha256=",
-              secret: "s3cret",
+              secret: "s3cret-of-a-test-only",
             },
             maxDeliveryAgeMinutes: 30,
             filters: [
@@ -921,7 +962,7 @@ it.effect("checks filters after the signature and max age, and runs only matchin
         const body = new TextEncoder().encode(
           JSON.stringify({ action, pull_request: { url: "https://github.com/org/repo/pull/45" } }),
         );
-        const signature = `sha256=${NodeCrypto.createHmac("sha256", "s3cret").update(body).digest("hex")}`;
+        const signature = `sha256=${NodeCrypto.createHmac("sha256", "s3cret-of-a-test-only").update(body).digest("hex")}`;
         return requestFor(task, {
           headers: {
             "content-type": "application/json",

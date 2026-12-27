@@ -89,6 +89,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ConnectionStatusDot, connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { AuthOrchestrationOperateScope, clampManagedRuntimeMode } from "@yunoo/contracts";
 import { resolvePastedPath } from "@yunoo/shared/path";
+import { isWebhookKeyTooShort, WEBHOOK_KEY_MIN_LENGTH } from "@yunoo/shared/webhookKey";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
 import { readEnvironmentScope } from "~/state/session";
@@ -1660,6 +1661,17 @@ function ScheduledTaskEditorForm({
           !(liveTask?.schedule.type === "webhook" && liveTask.webhook?.hasSecret)))
     ) {
       reportFailure(gt`Signing secret is required`, gt`Enter the signature header and secret.`);
+      return;
+    }
+    if (
+      schedule.type === "webhook" &&
+      schedule.signature?.secret !== undefined &&
+      isWebhookKeyTooShort(schedule.signature.secret)
+    ) {
+      reportFailure(
+        gt`Signing secret is too short`,
+        gt`This key is too short: it needs at least ${{ count: WEBHOOK_KEY_MIN_LENGTH }} characters, not counting “whsec_”. Make a longer one in your service.`,
+      );
       return;
     }
     if (

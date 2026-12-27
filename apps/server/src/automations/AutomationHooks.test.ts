@@ -516,6 +516,54 @@ describe("AutomationHooks", () => {
     }),
   );
 
+  it.effect("refuses a key too short to save, and goes on with one saved before", () =>
+    Effect.gen(function* () {
+      const { server, sql, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        for (const key of ["k", "whsec_123456789"]) {
+          const refused = yield* Effect.flip(hooks.setKey({ id, key }));
+          assert.strictEqual(refused._tag, "AutomationGraphError");
+          assert.include(refused.message, "at least 16 characters");
+          assert.notInclude(JSON.stringify(refused), "123456789");
+        }
+        assert.strictEqual(
+          yield* send(id, { headers: signed('{"n":1}'), body: '{"n":1}' }),
+          "accepted",
+        );
+        yield* sql`UPDATE automation_hooks SET signing_key = 'whsec_a-word-8'`;
+        const body = '{"note":"a-word-8 of whsec_a-word-8"}';
+        const headers = signed(body, "whsec_a-word-8");
+        assert.strictEqual(yield* send(id, { headers, body }), "accepted");
+        // As before: only the whole of it is withheld.
+        assert.deepStrictEqual(started.at(-1)?.call.body, { note: "a-word-8 of [withheld]" });
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
+  it.effect("keeps the key out of a call that writes it without its prefix, or with it", () =>
+    Effect.gen(function* () {
+      const { server, started } = yield* setup();
+      yield* Effect.gen(function* () {
+        const hooks = yield* AutomationHooks.AutomationHooks;
+        const id = yield* live({ verifySignature: true });
+        const bare = "bm90LWEtcmVhbC1rZXk=";
+        for (const key of [bare, `whsec_${bare}`]) {
+          yield* hooks.setKey({ id, key });
+          const body = JSON.stringify({
+            key,
+            a: bare,
+            b: `whsec_${bare}`,
+            c: encodeURIComponent(bare),
+          });
+          assert.strictEqual(yield* send(id, { headers: signed(body, key), body }), "accepted");
+          assert.notInclude(JSON.stringify(started.at(-1)), "bm90LWEtcmVhbC1rZXk");
+        }
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   it.effect("tells a stranger the same of an address unknown, wrong, old, deleted or off", () =>
     Effect.gen(function* () {
       const { server, started } = yield* setup();

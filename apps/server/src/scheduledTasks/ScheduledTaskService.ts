@@ -98,6 +98,7 @@ import {
 } from "./webhookRateLimit.ts";
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
 import { routineSpan } from "@yunoo/shared/observability";
+import { isWebhookKeyTooShort, WEBHOOK_KEY_MIN_LENGTH } from "@yunoo/shared/webhookKey";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 
@@ -1863,6 +1864,17 @@ export const layer = Layer.effect(
               // alongside it must not replace what a replayed save stored.
               const provided = signature?.secretRef === undefined ? signature?.secret : fromRef;
               const secret = signature == null ? null : (provided ?? existing?.secret ?? null);
+              // One saved before is kept, and an agent that sends it again changes nothing.
+              if (
+                provided !== undefined &&
+                provided !== existing?.secret &&
+                isWebhookKeyTooShort(provided)
+              ) {
+                return yield* taskError(
+                  `The webhook signing secret is too short: it needs at least ${WEBHOOK_KEY_MIN_LENGTH} characters, not counting "whsec_". Make a longer one in the service that calls.`,
+                  { taskId: id },
+                );
+              }
               const secretChanged =
                 signature == null || provided !== undefined || existing === null;
               if (signature != null && secret === null) {

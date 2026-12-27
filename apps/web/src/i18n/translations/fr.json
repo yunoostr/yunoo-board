@@ -9589,6 +9589,11 @@
   "a68a54406d7d4ee6": "Faites appeler l’adresse par votre service : ce qu’il envoie s’affiche ici. L’automatisation est en pause, l’appel attend donc avec les autres.",
   "1d9ef16d355b9ebc": "Faites appeler l’adresse par votre service : ce qu’il envoie s’affiche ici, et ne lance rien.",
   "69499123eb9a57a7": "Attendre un appel",
+  "8842dd35b9d3955d": [
+    "Cette clé est trop courte : il faut au moins ",
+    ["count"],
+    " caractères, sans compter « whsec_ ». Créez une clé plus longue dans votre service."
+  ],
   "acce5a4bdcdabaaf": "L’automatisation active vérifie encore les appels avec cette clé : appliquez d’abord vos changements.",
   "bec3ce5b274c15ea": "La clé n’a pas été enregistrée. Réessayez.",
   "fe9ce31d81944caa": "Une clé secrète est encore enregistrée.",
@@ -10268,6 +10273,7 @@
   "444da840c888fa49": "Ce statut n'existe pas dans l'outil de tickets du projet.",
   "4ddcc7e653c70682": "Yunoo ne peut pas encore suivre cela sur le service de ce projet.",
   "d209e9aa218a5e83": "Vérifier la signature des appels demande la clé secrète de votre service.",
+  "46b279d9ecfd3c76": "La clé secrète est trop courte.",
   "4d8bc6b441713677": "Votre organisation n’autorise pas un service à lancer une automatisation.",
   "5ea29d7e4ac2bbc2": "Il faut une version plus récente de Yunoo.",
   "ad5c83b638d8b5a2": "Elle ne peut pas encore être activée ainsi.",
@@ -20857,6 +20863,7 @@
   "a401b88ac0ef40f3": "Filtre non valide",
   "c41d78e668dd462a": "Le secret de signature est requis",
   "7d244941d6f1de30": "Saisissez l’en-tête de signature et le secret.",
+  "4aaf906d6a1552ac": "Le secret de signature est trop court",
   "4f24fa4f183c947d": "Intervalle non valide",
   "20ff7cde5d7004c3": "Saisissez un intervalle d’au moins une minute.",
   "5e234c337a1af33b": "Une fois n’est pas disponible ici",
