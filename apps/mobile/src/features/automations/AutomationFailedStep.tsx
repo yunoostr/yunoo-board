@@ -105,6 +105,8 @@ export function AutomationFailedStep(props: {
   /** What the person changed of the step so far: kept when the run fails there once more. */
   readonly draft: StepDraft | undefined;
   readonly onDraft: ChangeDraft;
+  /** The run goes on: what was typed for it was sent, or is no longer of use. */
+  readonly onResumed: () => void;
   /** Reads the run again. */
   readonly onRefresh: () => void;
 }) {
@@ -190,7 +192,10 @@ export function AutomationFailedStep(props: {
   /** After an answer or none: what the run is now is read again, whatever came of it. */
   const over = (what: Asked, result: AtomCommandResult<unknown, unknown>) => {
     props.onRefresh();
-    if (result._tag === "Success") return setSettled({ what, at: run.updatedAt });
+    if (result._tag === "Success") {
+      if (what !== "stop") props.onResumed();
+      return setSettled({ what, at: run.updatedAt });
+    }
     const asked = what === "stop" ? "stop" : "resume";
     const title = asked === "resume" ? gt`The run was not resumed` : gt`The run was not stopped`;
     const error = squashAtomCommandFailure(result);

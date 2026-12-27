@@ -39,6 +39,7 @@ vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   StyleSheet: { flatten: () => ({}) },
   View: Children,
+  ScrollView: Children,
   Pressable: (props: {
     accessibilityLabel?: string;
     disabled?: boolean;
@@ -57,6 +58,14 @@ vi.mock("@react-navigation/native", () => ({
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: (atom: string) => valueOf(atom) }));
 const valueOf = (atom: string) => (atom === "bots" ? [] : server.mayWrite);
+vi.mock("@tabler/icons-react-native", () => ({
+  IconGitPullRequest: () => null,
+  IconInbox: () => null,
+  IconSend: () => null,
+  IconTicket: () => null,
+}));
+vi.mock("../../components/BotFace", () => ({ BotFace: () => null }));
+vi.mock("../../components/ui/Sheet", () => import("./testing/nativeStubs"));
 vi.mock("./AutomationIcon", () => ({
   AutomationIcon: () => null,
   serviceName: (kind: string) => (kind === "linear" ? "Linear" : kind),
@@ -94,8 +103,11 @@ vi.mock("../../components/ui/ListRow", () => ({
   ),
 }));
 vi.mock("../../components/ui/ListRowLayout", () => ({
-  ListRowLayout: (props: { label: string; description?: string }) => (
-    <p>{`${props.label} | ${props.description ?? ""}`}</p>
+  ListRowLayout: (props: { label: string; description?: string; meta?: ReactNode }) => (
+    <>
+      <p>{`${props.label} | ${props.description ?? ""}`}</p>
+      {props.meta}
+    </>
   ),
 }));
 vi.mock("../../components/ui/ListSection", () => ({ ListSection: Children }));
@@ -401,45 +413,118 @@ describe("publishing again", () => {
     (...automations: ReadonlyArray<AutomationSummary>) =>
     () =>
       AsyncResult.success({ services: {}, automations });
+  /** As the server gives one whose version cannot be read: only its draft is left. */
+  const unreadable =
+    (graph: Graph = DAILY, over: Partial<Automation> = {}) =>
+    () =>
+      AsyncResult.success({ ...single({ published: null, ...over }, graph), services: {} });
   const published = () => AsyncResult.success(single({ publishedVersion: 2, updatedAt: NOW_ISO }));
   const sentTo = (method: string) => server.sent.filter(({ what }) => what === method);
-  type Choice = { readonly text: string; readonly onPress: () => void };
-  const say = (text: string) =>
-    server.alert.mockImplementation((_title, _text, buttons?: ReadonlyArray<Choice>) =>
-      buttons?.find((each) => each.text === text)?.onPress(),
-    );
+  const opened = (screen: ReturnType<typeof mount>) => {
+    const sheet = () => screen.page.querySelector("[role=dialog]");
+    const button = (label: string) =>
+      [...(sheet()?.querySelectorAll("button") ?? [])].find((each) => each.textContent === label);
+    return { sheet, button, text: () => sheet()?.textContent ?? "" };
+  };
   beforeEach(() => {
     server.machines = [listed([stuck()])];
-    server.answers = {
-      list: read(stuck()),
-      read: () => AsyncResult.success({ ...single({ published: null }), services: {} }),
-      publish: published,
-    };
+    server.answers = { list: read(stuck()), read: unreadable(), publish: published };
   });
 
   it("says what will run and what is lost, then publishes once for two taps", async () => {
-    say("Publish");
     using screen = one();
     expect(screen.page.textContent).toContain("Publish it again to put it back to work.");
     expect(screen.page.textContent).not.toContain("Run now");
     await tap(screen.button("Publish"), 2);
-    expect(server.alert).toHaveBeenCalledExactlyOnceWith(
-      "Publish it again?",
-      expect.stringMatching(/Every day at 9:00 AM[^]*What came in meanwhile will start nothing\./),
-      expect.anything(),
-      expect.anything(),
-    );
+    const { button, sheet, text } = opened(screen);
+    expect(text()).toMatch(/Every day at 9:00 AM[^]*What came in meanwhile will start nothing\./);
+    expect(sentTo("read")).toHaveLength(1);
+    expect(sentTo("publish")).toEqual([]);
+    await tap(button("Publish")!, 2);
     expect(sentTo("publish")).toEqual([
       { what: "publish", input: { id: "a-1", baseVersion: 1, revision: 1 } },
     ]);
+    expect(sheet()).toBeNull();
     expect(screen.page.textContent).not.toContain("This automation cannot start");
     expect(screen.page.textContent).toContain("Run now");
   });
 
-  it("publishes nothing without a yes", async () => {
-    say("Cancel");
+  it("shows what each step of the draft will write, and that it may never have run", async () => {
+    const issue = [{ ref: { step: "trigger", path: ["url"] } }] as const;
+    server.answers["read"] = unreadable({
+      trigger: { type: "issueOpened", project: "shop" },
+      steps: [
+        // Reached by nothing: it never runs.
+        { id: "lost", title: "", type: "notify", message: [{ text: "Never sent" }] },
+        { id: "tell", title: "", type: "notify", message: [{ text: "It was refused." }] },
+        { id: "ok", title: "", type: "approval", question: [{ text: "Move it?" }] },
+        {
+          id: "say",
+          title: "Say thanks",
+          type: "issue",
+          action: "comment",
+          project: "shop",
+          issue,
+          body: [{ text: "The new text,\non two lines." }],
+        },
+        { id: "move", title: "", type: "issue", action: "setState", issue, state: "Todo" },
+        { id: "bot", title: "", type: "bot", bot: "juno", brief: [{ text: "Fix it for real" }] },
+      ],
+      links: [
+        { from: "trigger", to: "say" },
+        { from: "say", to: "move" },
+        { from: "move", to: "bot" },
+        { from: "bot", to: "ok" },
+        { from: "ok", to: "tell", branch: "no" },
+      ],
+    });
     using screen = one();
     await tap(screen.button("Publish"));
+    const { text } = opened(screen);
+    expect(text()).toContain("The version that was running can no longer be read.");
+    expect(text()).toContain("it may hold changes you have not published yet");
+    const told = [
+      "Comments on the issue",
+      "The new text,\non two lines.",
+      "Moves the issue to Todo",
+      "Fix it for real",
+      "Move it?",
+      "maybe: Message in your inbox",
+      "It was refused.",
+    ].map((each) => text().indexOf(each));
+    expect(told).not.toContain(-1);
+    expect(told).toEqual([...told].sort((left, right) => left - right));
+    expect(text()).not.toContain("Never sent");
+    expect(sentTo("publish")).toEqual([]);
+  });
+
+  it.each<[string, Graph["trigger"], boolean, string | null]>([
+    ["a call no longer starts it", DAILY.trigger, false, "because a call no longer starts it"],
+    ["its calls are not signed", { type: "webhook" }, false, "because calls are no longer signed"],
+    ["its calls are signed", { type: "webhook", verifySignature: true }, false, null],
+    ["unsigned calls are allowed", { type: "webhook" }, true, null],
+  ])(
+    "says whether its address closes to the Internet when %s",
+    async (_, trigger, allowsUnsigned, told) => {
+      server.answers["read"] = unreadable(
+        { ...DAILY, trigger },
+        { internet: { isOpen: true, allowsUnsigned } },
+      );
+      using screen = one();
+      await tap(screen.button("Publish"));
+      const { text } = opened(screen);
+      expect(text()).toContain("The version that was running can no longer be read.");
+      if (told === null) expect(text()).not.toContain("closes to the Internet");
+      else expect(text()).toContain(told);
+    },
+  );
+
+  it("publishes nothing without a yes", async () => {
+    using screen = one();
+    await tap(screen.button("Publish"));
+    const { button, sheet } = opened(screen);
+    await tap(button("Cancel")!);
+    expect(sheet()).toBeNull();
     expect(sentTo("publish")).toEqual([]);
     expect(screen.button("Publish").disabled).toBe(false);
   });
@@ -449,44 +534,56 @@ describe("publishing again", () => {
     using screen = one();
     await tap(screen.button("Publish"));
     expect(server.alert).not.toHaveBeenCalled();
+    expect(opened(screen).sheet()).toBeNull();
     expect(sentTo("publish")).toEqual([]);
     expect(screen.page.textContent).not.toContain("This automation cannot start");
   });
 
   it("does not say it was published when no answer came, then looks before it asks again", async () => {
-    say("Publish");
     server.answers["publish"] = () => AsyncResult.failure(Cause.fail(new Error("cut")));
     using screen = one();
     await tap(screen.button("Publish"));
-    expect(server.alert).toHaveBeenLastCalledWith(
-      "Morning summary",
-      "The connection dropped before this finished.",
-    );
-    expect(screen.page.textContent).toContain("This automation cannot start");
+    const { button, sheet, text } = opened(screen);
+    await tap(button("Publish")!);
+    expect(text()).toContain("No answer came: it may have been published.");
+    expect(button("Publish")).toBeUndefined();
     expect(server.refresh).toHaveBeenCalled();
+    await tap(button("Close")!);
+    expect(screen.page.textContent).toContain("This automation cannot start");
     server.answers["list"] = read(automation({ publishedVersion: 2, updatedAt: NOW_ISO }));
     await tap(screen.button("Publish"));
+    expect(sheet()).toBeNull();
     expect(sentTo("publish")).toHaveLength(1);
   });
 
   it("does not publish what was changed meanwhile", async () => {
-    say("Publish");
     server.answers["publish"] = () =>
       AsyncResult.failure(Cause.fail(new AutomationConflictError({ what: "draft" })));
     using screen = one();
     await tap(screen.button("Publish"));
-    expect(server.alert).toHaveBeenLastCalledWith(
-      "It was not published",
-      "It was changed or published meanwhile. Look at it again first.",
-    );
+    const { button, text } = opened(screen);
+    await tap(button("Publish")!);
+    expect(text()).toContain("It was not published: it was changed or published meanwhile.");
+    expect(button("Publish")).toBeUndefined();
   });
 
-  it("leaves changes that never ran to the computer", async () => {
-    server.answers["read"] = () =>
-      AsyncResult.success({
-        ...single({ published: { ...DAILY, trigger: { type: "manual" } } }),
-        services: {},
-      });
+  it("leaves a part it cannot show to the computer", async () => {
+    server.answers["read"] = unreadable({
+      ...DAILY,
+      steps: [{ id: "odd", title: "", type: "issue", action: "archive" }],
+      links: [{ from: "trigger", to: "odd" }],
+    });
+    using screen = one();
+    await tap(screen.button("Publish"));
+    expect(server.alert.mock.calls[0]?.[1]).toContain("one this version cannot show");
+    expect(opened(screen).sheet()).toBeNull();
+  });
+
+  // Defensive: today's server never gives the version that ran with `cannotStart: "publish"`.
+  it("leaves changes that never ran to the computer, should a server still read its version", async () => {
+    server.answers["read"] = unreadable(DAILY, {
+      published: { ...DAILY, trigger: { type: "manual" } },
+    });
     using screen = one();
     await tap(screen.button("Publish"));
     expect(server.alert.mock.calls[0]?.[1]).toContain("Its draft holds changes");
@@ -494,10 +591,10 @@ describe("publishing again", () => {
   });
 
   it("is offered in the list too", async () => {
-    say("Publish");
     using screen = list();
     expect(screen.page.textContent).toContain("Cannot start");
     await tap(screen.button("Publish"), 2);
+    await tap(opened(screen).button("Publish")!, 2);
     expect(sentTo("publish")).toHaveLength(1);
     expect(server.refresh).toHaveBeenCalled();
   });

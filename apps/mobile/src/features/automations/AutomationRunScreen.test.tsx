@@ -407,6 +407,22 @@ describe("a step that can be corrected", () => {
     ]);
   });
 
+  it("forgets a correction once it was sent, and keeps one that was not", async () => {
+    using screen = mount();
+    await screen.tap("Choose another state");
+    await screen.tap("Todo");
+    server.does["fixStep"] = () => refused(new Error("The connection dropped"));
+    await screen.tap("Resume at this step");
+    expect(screen.button("Resume at this step").disabled).toBe(false);
+    server.does["fixStep"] = () => AsyncResult.success({ problems: [] });
+    await screen.tap("Resume at this step");
+    // Resumed, it stopped there once more: the state is to be chosen again.
+    server.detail = { ...stateGone, run: run({ pauses: 2, updatedAt: at(8, 20) }) };
+    screen.render();
+    expect(screen.button("Resume at this step").disabled).toBe(true);
+    expect(screen.button("Choose another state")).toBeDefined();
+  });
+
   it("says beside its field why a value is not taken, and lets it be corrected", async () => {
     server.does["fixStep"] = () =>
       AsyncResult.success({ problems: [{ field: "state", code: "gone" }] });

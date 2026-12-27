@@ -386,7 +386,7 @@ const open = (proposal: AutomationProposal) => {
 };
 /** What the window asked of the server, its reads aside. */
 const asked = () =>
-  server.calls.flatMap(({ command }) => (command === "read-proposal" ? [] : [command]));
+  server.calls.flatMap(({ command }) => (/^read(-proposal)?$/.test(command) ? [] : [command]));
 const pathOf = (screen: Screen) => screen.router?.state.location.pathname;
 const itsPage = "/automations/mac/a1";
 
@@ -785,6 +785,11 @@ const dropped =
 const givenUp = "Apply the changes?\nWhat came in meanwhile will start nothing.";
 const stillGoes =
   "Apply the changes?\nOf what came in meanwhile, only the starts already waiting can still go.";
+const called: AutomationTrigger = { type: "webhook" };
+const reached = (allowsUnsigned: boolean) => ({
+  ...owned({ ...chain(study), trigger: called }),
+  internet: { isOpen: true, allowsUnsigned },
+});
 const stuck = { ...owned(chain(study)), published: null };
 
 it.each<{
@@ -834,6 +839,18 @@ it.each<{
     summary: { cannotStart: "publish" },
     proposal: { automation: stuck, graph: chain(notify) },
     says: null,
+  },
+  {
+    what: "an address open to the Internet, which it closes",
+    summary: {},
+    proposal: { automation: reached(false), graph: { ...chain(notify), trigger: called } },
+    says: "Apply the changes?\nIts address closes to the Internet, because calls are no longer signed: online services can no longer call it. You can open it again afterwards.",
+  },
+  {
+    what: "nothing, but recalls what an address lets in",
+    summary: {},
+    proposal: { automation: reached(true), graph: { ...chain(notify), trigger: called } },
+    says: "Apply the changes?\nIts address is open to the Internet, and you accepted calls without a signature: whoever knows it will start this new version.",
   },
 ])("before it is applied, says what is lost of $what", async ({ summary, proposal, says }) => {
   await using _start = await freshStart();

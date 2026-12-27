@@ -4,6 +4,7 @@ import {
   AutomationId,
   AutomationPausedError,
   AutomationRunError,
+  AutomationStorageError,
   type AutomationRunNowResult,
   type AutomationSummary,
   type AutomationTryResult,
@@ -85,6 +86,7 @@ vi.mock("../../state/use-atom-command", () => ({
     },
 }));
 
+import { runDoubts } from "./automationRunDoubt";
 import { AutomationRunNow } from "./AutomationRunNow";
 
 const AT = "2026-12-26T09:00:00.000Z";
@@ -154,15 +156,23 @@ const ok = AsyncResult.success;
 const refused = (error: Error) => AsyncResult.failure<never, Error>(Cause.fail(error));
 const lost = () => refused(new Error("The connection dropped"));
 
-const mount = ({ isAway = false }: { readonly isAway?: boolean } = {}) => {
+const mount = ({
+  isAway = false,
+  on = "mac",
+  id = ID,
+}: {
+  readonly isAway?: boolean;
+  readonly on?: string;
+  readonly id?: AutomationId;
+} = {}) => {
   const page = document.createElement("div");
   const root = createRoot(page);
   const render = (isOffered = true) =>
     act(() =>
       root.render(
         <AutomationRunNow
-          environmentId={EnvironmentId.make("mac")}
-          automation={summary}
+          environmentId={EnvironmentId.make(on)}
+          automation={{ ...summary, id }}
           isOffered={isOffered}
           isAway={isAway}
         />,
@@ -201,7 +211,11 @@ beforeEach(() => {
     runNow: () => ok({ runId: "run-9" }),
   };
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  // What stays for as long as the app is open.
+  runDoubts(EnvironmentId.make("mac"), ID).clear();
+});
 
 it("lists what it will write, word for word, and writes nothing before the yes", async () => {
   using screen = mount();
@@ -263,6 +277,65 @@ it("does not say nothing was written when a first answer was lost", async () => 
   await screen.send();
   expect(screen.told()).toContain("it may have started the first time");
   expect(screen.told()).not.toContain("nothing was written");
+});
+
+it("keeps the list that may have started when its page is left, for that automation alone", async () => {
+  {
+    using left = mount();
+    await left.open();
+    server.does.runNow = lost;
+    await left.send();
+  }
+  using back = mount();
+  await back.open();
+  expect(back.told()).toContain("It may not have started");
+  expect(sent("tryIt")).toHaveLength(1);
+  for (const other of [{ on: "vps" }, { id: AutomationId.make("a-2") }]) {
+    using screen = mount(other);
+    await screen.open();
+    expect(screen.told()).toBeUndefined();
+  }
+  server.does.runNow = () => ok({ runId: "run-9" });
+  await back.send();
+  expect(sent("runNow").map((each) => each.input)).toEqual([
+    { id: "a-1", version: 4, tryId: "try-1" },
+    { id: "a-1", version: 4, tryId: "try-1" },
+  ]);
+  // The server said what came of it: the next one is a new list.
+  await back.open();
+  expect(back.told()).toBeUndefined();
+  expect(back.sheet()).not.toBeNull();
+});
+
+it("keeps the list when its page is left before any answer", async () => {
+  {
+    using left = mount();
+    await left.open();
+    server.does.runNow = () => new Promise(() => {});
+    await left.send();
+  }
+  using back = mount();
+  await back.open();
+  expect(back.told()).toContain("It may not have started");
+  expect(sent("tryIt")).toHaveLength(1);
+});
+
+it.each([
+  new AutomationStorageError({ operation: "write", cause: "disk" }),
+  new AutomationRunError({ problem: "Something newer" }),
+])("recalls that the first list may have started after a lost answer, then %s", async (error) => {
+  using screen = mount();
+  await screen.open();
+  server.does.runNow = lost;
+  await screen.send();
+  server.does.runNow = () => refused(error);
+  await screen.send();
+  expect(screen.told()).toContain("it may have started the first time");
+  // Still so once closed and opened again.
+  await screen.press("Cancel");
+  await screen.open();
+  expect(screen.told()).toContain("it may have started the first time");
+  expect(sent("tryIt")).toHaveLength(1);
 });
 
 it.each([

@@ -72,6 +72,23 @@ function writesFrom(graph: AutomationGraph, from: string) {
   });
 }
 
+/**
+ * Every step a run can reach, in the order it comes to them. `isMaybe`: only a path chosen on the
+ * way leads there.
+ */
+export function stepsAhead(graph: AutomationGraph) {
+  const isSure = new Set([AUTOMATION_TRIGGER_ID]);
+  for (const at of isSure) {
+    for (const { branch, from, to } of graph.links) {
+      if (from === at && branch === undefined) isSure.add(to);
+    }
+  }
+  return [...reachedFrom(graph, AUTOMATION_TRIGGER_ID)].flatMap((id) => {
+    const step = graph.steps.find((each) => each.id === id);
+    return step === undefined ? [] : [{ step, isMaybe: !isSure.has(id) }];
+  });
+}
+
 const isApproval = (id: string) => (step: AutomationStep) =>
   step.id === id && step.type === "approval";
 

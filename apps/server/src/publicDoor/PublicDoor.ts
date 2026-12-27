@@ -23,11 +23,12 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Fiber from "effect/Fiber";
 import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schedule from "effect/Schedule";
+import * as PubSub from "effect/PubSub";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -59,6 +60,7 @@ type Problem =
   | "notPermitted"
   | "portsTaken"
   | "portLost"
+  | "alreadyPublic"
   | "failed";
 
 /**
@@ -186,8 +188,14 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   const say = (next: AutomationInternetDoor) =>
     SubscriptionRef.update(door, (last) => ({
       ...(last.origin === undefined || next.state === "closed" ? {} : { origin: last.origin }),
+      ...(last.addresses === undefined ? {} : { addresses: last.addresses }),
       ...next,
     }));
+  /** Said apart from the state, which stays the same when another address is open already. */
+  const sayAddresses = (addresses: NonNullable<AutomationInternetDoor["addresses"]>) =>
+    SubscriptionRef.updateSome(door, (last) =>
+      Equal.equals(last.addresses, addresses) ? Option.none() : Option.some({ ...last, addresses }),
+    );
 
   /** Ends the command a server that died left behind, and forgets it. */
   const endLeftBehind = Effect.gen(function* () {
@@ -211,16 +219,24 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
       }).pipe(Effect.ignore({ log: true })),
     );
     const [program = "", ...before] = options.guard;
-    const guard = yield* spawner.spawn(
-      ChildProcess.make(
-        program,
-        [
-          ...before,
-          ...tailscaleFunnelCommand({ platform, servePort, localPort, path: PUBLIC_PATH }),
-        ],
-        { env: { ELECTRON_RUN_AS_NODE: "1" }, extendEnv: true, forceKillAfter: "3 seconds" },
-      ),
-    );
+    const guard = yield* spawner
+      .spawn(
+        ChildProcess.make(
+          program,
+          [
+            ...before,
+            ...tailscaleFunnelCommand({ platform, servePort, localPort, path: PUBLIC_PATH }),
+          ],
+          { env: { ELECTRON_RUN_AS_NODE: "1" }, extendEnv: true, forceKillAfter: "3 seconds" },
+        ),
+      )
+      .pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("The guard of Tailscale Funnel did not start", { error }).pipe(
+            Effect.andThen(Effect.fail<Problem>("failed")),
+          ),
+        ),
+      );
     let said = "";
     const asked = yield* Effect.forkScoped(
       guard.stderr.pipe(
@@ -250,29 +266,39 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
     );
     if (!Number.isSafeInteger(pid) || pid <= 0) return yield* Effect.fail<Problem>("failed");
     const identity = yield* processIdentity(pid);
-    if (identity === undefined) return yield* ended;
+    // It ended at once, and says why; or it runs, and nobody could tell it from another later.
+    if (identity === undefined) {
+      return yield* ended.pipe(
+        Effect.timeoutOrElse({
+          duration: "2 seconds",
+          orElse: () => Effect.fail<Problem>("failed"),
+        }),
+      );
+    }
     launched = { pid, identity };
     yield* ledger.update({ process: launched });
     return { ended, asksToAllow: Effect.sync(() => ASKS_TO_ALLOW.test(said)) };
+  });
+
+  /** Whether Tailscale makes the server the owner's devices use public, and so all of Yunoo. */
+  const isServerPublic = Effect.gen(function* () {
+    const { address } = server;
+    if (!("port" in address)) return false;
+    const host = loopbackUrlHostForAddress(address).replace(/^\[|\]$/gu, "");
+    return (yield* readPorts).isPublic({ host, port: address.port });
   });
 
   /** Opens the door and keeps it open. It only ends by failing, once it is closed again. */
   const holdOnce = Effect.gen(function* () {
     yield* endLeftBehind;
     const access = yield* readAccess;
+    if (yield* isServerPublic) return yield* Effect.fail<Problem>("alreadyPublic");
     const given = ledger.state.servePort;
     const servePort = yield* portFor(given, access.allowsPort, yield* readPorts);
     const localPort = yield* listenPublicly(PUBLIC_LIMITS);
     yield* ledger.update({ servePort });
     const origin = `https://${access.host}:${servePort}`;
-    const command = yield* launch(servePort, localPort).pipe(
-      Effect.catchTags({
-        PlatformError: (error) =>
-          Effect.logWarning("The guard of Tailscale Funnel did not start", { error }).pipe(
-            Effect.andThen(Effect.fail<Problem>("failed")),
-          ),
-      }),
-    );
+    const command = yield* launch(servePort, localPort);
     const isOurs = Effect.map(readPorts, (ports) =>
       ports.isFunnelTo(servePort, PUBLIC_PATH, { host: "127.0.0.1", port: localPort }),
     );
@@ -293,6 +319,7 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
     yield* Effect.logInfo("Automation addresses are open to the Internet", { servePort });
     const look = Effect.gen(function* () {
       yield* readAccess;
+      if (yield* isServerPublic) return yield* Effect.fail<Problem>("alreadyPublic");
       // Someone else's service on this port would be public with ours.
       if (!(yield* isOurs)) return yield* Effect.fail<Problem>("portLost");
     }).pipe(
@@ -344,14 +371,19 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   let isClaimed = false;
   /**
    * Takes up what the last server here left. An address that is open and that its owner did not
-   * open here came with a copy or an older backup of the database: it closes.
+   * open here came with a copy or an older backup of the database: it closes. So does an agreement
+   * to unsigned calls that its owner did not give here, or took back since.
    */
   const claim = Effect.gen(function* () {
     if (isClaimed) return;
     const { open } = yield* hooks.internet;
     yield* ledger.load;
-    const strangers = open.filter((id) => !ledger.state.open.includes(id));
-    if (strangers.length > 0) yield* hooks.closeCopied(strangers);
+    const here = new Map(ledger.state.open.map((each) => [each.id, each.allowsUnsigned]));
+    const strangers = open.filter(({ id }) => !here.has(id)).map(({ id }) => id);
+    const unagreed = open
+      .filter(({ id, allowsUnsigned }) => allowsUnsigned && here.get(id) === false)
+      .map(({ id }) => id);
+    if (strangers.length + unagreed.length > 0) yield* hooks.closeCopied(strangers, unagreed);
     yield* endLeftBehind.pipe(Effect.ignore({ log: true }));
     isClaimed = true;
   }).pipe(Effect.provideContext(services));
@@ -359,69 +391,97 @@ const make = Effect.fn("PublicDoor.make")(function* (options: DoorOptions) {
   /** Reads what is open. One that closed would open again with an older backup, were it kept. */
   const readOpen = Effect.gen(function* () {
     const internet = yield* hooks.internet;
-    const open = ledger.state.open.filter((id) => internet.open.includes(id));
+    const now = new Map(internet.open.map((each) => [each.id, each.allowsUnsigned]));
+    const open = ledger.state.open
+      .filter(({ id }) => now.has(id))
+      .map(({ id, allowsUnsigned }) => ({
+        id,
+        allowsUnsigned: allowsUnsigned && now.get(id) === true,
+      }));
     yield* ledger.update({ open }).pipe(Effect.ignore({ log: true }));
     return internet;
   });
 
+  const retries = yield* PubSub.sliding<void>(1);
+  let isRetrying = false;
+  let retryIn = RETRY_FIRST;
+  /** What went wrong the last time, until it goes well: said once, however long it lasts. */
+  let lastWrong: string | undefined;
   const settle = Effect.gen(function* () {
     const takesCalls = yield* Effect.gen(function* () {
       yield* claim;
       const internet = yield* readOpen;
       // First: once the door opens, what comes to the other server from the Internet is turned away.
       hasOpen = internet.open.length > 0;
+      yield* sayAddresses(internet.open);
       return internet.takesCalls;
     }).pipe(inTurn);
-    const isWanted = takesCalls && forbiddenBy === undefined;
-    if (isWanted === (holding !== undefined)) return;
-    if (isWanted) {
-      holding = yield* Effect.forkIn(hold, scope);
+    retryIn = RETRY_FIRST;
+    lastWrong = undefined;
+    if (takesCalls && forbiddenBy === undefined) {
+      if (holding === undefined) holding = yield* Effect.forkIn(hold, scope);
       return;
     }
-    if (holding !== undefined) yield* Fiber.interrupt(holding);
-    holding = undefined;
-    yield* say({ state: "closed" });
-    yield* Effect.logInfo("Automation addresses are closed to the Internet");
+    if (holding !== undefined) {
+      yield* Fiber.interrupt(holding);
+      holding = undefined;
+      yield* Effect.logInfo("Automation addresses are closed to the Internet");
+    }
+    const next: AutomationInternetDoor =
+      takesCalls && forbiddenBy !== undefined
+        ? { state: "blocked", problem: "blockedByPolicy", organization: forbiddenBy }
+        : { state: "closed" };
+    if ((yield* SubscriptionRef.get(door)).state !== next.state) yield* say(next);
   }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning("Whether an address is open to the Internet is not known", cause),
+    Effect.catchCause(
+      Effect.fnUntraced(function* (cause) {
+        const wrong = Cause.pretty(cause);
+        if (wrong !== lastWrong) {
+          yield* Effect.logWarning(
+            "Whether an address is open to the Internet is not known",
+            cause,
+          );
+        }
+        lastWrong = wrong;
+        if (isRetrying) return;
+        isRetrying = true;
+        const wait = retryIn;
+        retryIn = Duration.min(Duration.times(wait, 2), RETRY_AT_MOST);
+        // Nothing else may touch it for long, and an address closed meanwhile would stay reachable.
+        // Beside the rest: what does touch it meanwhile is acted on at once.
+        yield* Effect.sleep(wait).pipe(
+          Effect.andThen(Effect.sync(() => (isRetrying = false))),
+          Effect.andThen(PubSub.publish(retries, undefined)),
+          Effect.forkIn(scope),
+        );
+      }),
     ),
   );
   yield* forkParked(
-    Effect.gen(function* () {
-      // Before anything opens, and though nothing has to: the last server may have left it open.
-      yield* claim.pipe(
-        inTurn,
-        Effect.tapCause((cause) =>
-          Effect.logWarning("What was open to the Internet here is not known", cause),
-        ),
-        Effect.retry(Schedule.spaced(RETRY_AT_MOST)),
-      );
-      yield* Stream.mergeAll(
-        [
-          automations.touches,
-          hooks.internetChanges,
-          serverSettings.streamChanges.pipe(Stream.map(() => undefined)),
-        ],
-        { concurrency: "unbounded" },
-      ).pipe(Stream.runForEach(() => settle));
-    }),
+    // The first touch comes at once: the last server may have left the door open.
+    Stream.mergeAll(
+      [
+        automations.touches,
+        hooks.internetChanges,
+        serverSettings.streamChanges.pipe(Stream.map(() => undefined)),
+        Stream.fromPubSub(retries),
+      ],
+      { concurrency: "unbounded" },
+    ).pipe(Stream.runForEach(() => settle)),
   );
-
-  const isServerPublic = Effect.gen(function* () {
-    const { address } = server;
-    if (!("port" in address)) return false;
-    const host = loopbackUrlHostForAddress(address).replace(/^\[|\]$/gu, "");
-    return (yield* readPorts).isPublic({ host, port: address.port });
-  });
 
   /** Written before the address opens: one that is open and not in the ledger is a copy's. */
   const openHook = Effect.fnUntraced(
     function* (input: AutomationSetHookInternetInput) {
       yield* claim;
       const { open } = yield* hooks.internet;
+      const { id } = input;
+      const agreed = ledger.state.open.some((each) => each.id === id && each.allowsUnsigned);
       yield* ledger.update({
-        open: [...new Set([...open, input.id])],
+        open: [
+          ...ledger.state.open.filter((each) => each.id !== id),
+          { id, allowsUnsigned: agreed || input.allowsUnsigned === true },
+        ],
         // The first one opened picks a port. Later ones share it: services were given its address.
         ...(open.length === 0 && holding === undefined ? { servePort: null } : {}),
       });

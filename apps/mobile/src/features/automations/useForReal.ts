@@ -13,13 +13,16 @@ import {
   type ForRealPath,
   forRealPaths,
   refusalsTold,
+  stepsAhead,
   triedSteps,
 } from "./automationForReal.logic";
 import {
   isBotGone,
   type StepBots,
+  useStepAction,
   useStepName,
   useToWrite,
+  useValueText,
   type Writes,
   writesElsewhere,
 } from "./automationStepText";
@@ -57,15 +60,16 @@ export function graphTrouble(graph: AutomationGraph, bots: StepBots): "unset" | 
       (step.type === "bot" && (step.bot === undefined || isBotGone(bots, step))),
   );
   if (isUnset) return "unset";
-  // A step this version cannot do could write anything: nothing runs.
-  const isUnknown = graph.steps.some(
+  return hasUnknownStep(graph) ? "unknown" : null;
+}
+/** Whether a step is one this version cannot do: it could write anything. */
+export const hasUnknownStep = (graph: AutomationGraph) =>
+  graph.steps.some(
     (step) =>
       step.type === "unsupported" ||
       (step.type === "issue" && !ISSUE_ACTIONS.has(step.action ?? "")) ||
       (step.type === "pullRequest" && !PULL_REQUEST_ACTIONS.has(step.action ?? "")),
   );
-  return isUnknown ? "unknown" : null;
-}
 const ISSUE_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_ISSUE_ACTIONS);
 const PULL_REQUEST_ACTIONS: ReadonlySet<string> = new Set(AUTOMATION_PULL_REQUEST_ACTIONS);
 
@@ -161,4 +165,43 @@ export function useForReal(graph: AutomationGraph, bots: StepBots) {
       writes: lines.some((line) => line.writes),
     };
   };
+}
+
+/** Every step of a graph with what it writes, by its settings alone: for one that cannot be tried. */
+export function useBySettings(graph: AutomationGraph, bots: StepBots): ReadonlyArray<ToWriteLine> {
+  const stepName = useStepName(bots);
+  const stepAction = useStepAction(bots);
+  const toWrite = useToWrite(graph, bots);
+  const valueText = useValueText(graph, (name) => `[${name}]`);
+  /** What a step hands to something that works by itself; null for one that writes itself. */
+  const handed = (step: AutomationStep) => {
+    switch (step.type) {
+      case "bot":
+        return valueText(step.brief);
+      case "prompt":
+        return (step.prompt ?? "").trim();
+      case "workflow":
+        return valueText(step.payload);
+      default:
+        return null;
+    }
+  };
+  return stepsAhead(graph).map(({ step, isMaybe }) => {
+    const does = toWrite({ step, tried: null }, { on: null, steps: [] }) ?? {
+      action: stepName(step),
+      text: "",
+      more: [],
+      writes: false,
+    };
+    const text = handed(step);
+    return {
+      ...does,
+      ...(text === null
+        ? {}
+        : { action: stepAction(step, null) ?? does.action, text, more: [does.text] }),
+      step,
+      tried: null,
+      isMaybe,
+    };
+  });
 }

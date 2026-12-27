@@ -127,7 +127,7 @@ for as long as an open address can take a call:
   It has its own limits on connections and time, and counts calls apart from the devices'.
 - **A second lock.** While an address is open, the main server answers 404 to any request with
   `Tailscale-Funnel-Request`, which Tailscale sets on what comes from the Internet. No address opens
-  while Tailscale already makes the main server public.
+  while Tailscale already makes the main server public, and the door closes if it does so later.
 - **Nothing permanent in Tailscale.** `tailscale funnel` runs in the foreground, and what it set goes
   with its process. A [guard process](../../apps/server/src/publicDoor/funnelGuard.ts) ends it when
   the server goes, `kill -9` included. If the guard is killed instead, the server ends the command
@@ -137,14 +137,22 @@ for as long as an open address can take a call:
   `public-door.json` beside the database, which counts only in the folder where it was written
   (path, inode and creation time). Before anything opens, an address that is open in the database
   and not in there closes, with its agreement and a line in its history: the database was copied,
-  moved, or put back from an older backup. The file is written before an address opens and after it
+  moved, or put back from an older backup. The file also says whose calls need no signature: an
+  agreement that is only in the database is taken back, and its address closes unless calls are
+  signed. The file is written before an address opens and after it
   closes. A restart or an update of Yunoo closes nothing. A clone of the whole disk looks the same,
   and is not told apart.
 - **The port stays.** 8443, else 10000, never 443. Services were given the address with its port, so
   if another app takes it later the door stays closed and says so.
 - **Unsigned calls need the owner's agreement.** It is stored beside the address, not in the graph
   bots propose. Publishing a version that no longer checks signatures without it, or no longer
-  starts on a call, closes the address in the same transaction.
+  starts on a call, closes the address in the same transaction. The web app says so before, from
+  `Automation.internet`, and recalls the agreement when the owner accepts a bot's proposal.
+- **Screens follow the server.** The door's subscription carries its state and every open address
+  (`AutomationInternetDoor.addresses`): the state alone does not move when another address already
+  keeps the door open. One function, `learnAddress`, decides what a screen knows: the last thing the
+  server said, until an answer is lost or the connection is. Only the server lifts that doubt, and
+  the screen asks again on each new connection.
 
 Yunoo asks for Tailscale 1.102 or later: before it, a request from the Internet could keep
 `tailscaled` busy for good.
