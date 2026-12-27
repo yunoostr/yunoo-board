@@ -823,7 +823,7 @@ describe("OrchestratorMcpService", () => {
         NodeCrypto.layer,
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadRecords: () =>
-            Effect.succeed({ thread, runtimeRequests: [], turnItems } as never),
+            Effect.succeed({ thread, runs: [run], runtimeRequests: [], turnItems } as never),
           getProjectThreadRecords: () => Effect.succeed({ thread } as never),
           getThreadShell: () => Effect.succeed(thread as never),
           waitForThread: () => Effect.succeed({ threadId, run, timedOut: false } as never),

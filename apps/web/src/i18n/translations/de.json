@@ -25077,5 +25077,44 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
+  "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
+  ],
+  "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
+  "ec3dfc92e5d64016": [
+    "Der Thread dieses Schritts ist nicht mehr auf ",
+    ["machine"],
+    ", daher kann der Schritt dort nicht weitergehen."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Der Thread dieses Schritts auf ",
+    ["machine"],
+    " hatte seit dem Neustart einen weiteren Durchgang, daher hat Yunoo dort nichts hinzugefügt."
+  ],
+  "1a69931315a84b87": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
+  ],
+  "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
+  "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
+  "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
+  "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
+  "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread ist dort nicht mehr vorhanden, um weiterzumachen."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
+  ]
 }

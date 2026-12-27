@@ -1,4 +1,5 @@
-import { EnvironmentId, OrchestratorMcpFailure } from "@yunoo/contracts";
+import { EnvironmentId, OrchestratorMcpFailure, PeerLinkError, RunId } from "@yunoo/contracts";
+import { derive } from "@yunoo/provider-core/server/IdAllocator";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -28,6 +29,8 @@ const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) =
   const calls: Array<Call> = [];
   /** The link there is now; a test that replaces it links again. */
   const over = { linkedAt: "2026-12-27T08:00:00.000Z", requesterId: null as string | null };
+  /** Whether each look at the machine finds it on; it is once these run out. */
+  const looks: Array<boolean> = [];
   const left = new Map(Object.entries(answers).map(([tool, list]) => [tool, [...list]]));
   const layer = Layer.merge(
     Layer.succeed(
@@ -50,6 +53,15 @@ const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) =
     ),
     Layer.mock(PeerLinks.PeerLinks)({
       enabled: Effect.succeed(enabled),
+      resolve: () =>
+        Effect.suspend(() =>
+          (looks.shift() ?? true)
+            ? Effect.succeed({
+                link: { label: "Box" },
+                capabilities: { linkedBotThreads: true },
+              } as never)
+            : Effect.fail(new PeerLinkError({ reason: "unreachable", message: "No answer." })),
+        ),
       get: (environmentId) =>
         Effect.sync(() => {
           const linkedAt = DateTime.makeUnsafe(over.linkedAt);
@@ -66,7 +78,7 @@ const peer = (answers: Record<string, ReadonlyArray<unknown>>, enabled = true) =
         }),
     }),
   );
-  return { calls, layer, over };
+  return { calls, layer, looks, over };
 };
 
 const input = {
@@ -628,5 +640,116 @@ it.effect("asks again for a refused stop after an hour, or as soon as the link i
     there.over.linkedAt = "2026-12-27T09:00:00.000Z";
     assert.equal(yield* stop, "stopped");
     assert.lengthOf(there.calls, 3);
+  }),
+);
+
+/** The notice a machine leaves in a turn its restart cut. */
+const restartNotice = {
+  itemId: derive.runSignalTurnItem({ runId: RunId.make("turn-1"), signal: "server-recovery" }),
+  type: "system_notice",
+};
+
+it.effect("tells a turn a restart cut from one a person stopped", () =>
+  Effect.gen(function* () {
+    const cases = [
+      { status: "cancelled", items: [restartNotice], isCut: true },
+      { status: "cancelled", items: [], isCut: false },
+      // Taken up there after the restart by a turn that failed: the job is still cut.
+      { status: "failed", runId: "turn-2", items: [restartNotice], isCut: true },
+      { status: "failed", items: [], isCut: false },
+      { status: "cancelled", stopReason: "Stopped by user", isCut: false },
+      { status: "interrupted", isCut: false },
+    ];
+    for (const { status, runId = "turn-1", items, stopReason, isCut } of cases) {
+      const step = { waitedMs: 0, waitingMs: null, ...(stopReason ? { stopReason } : {}) };
+      const there = peer({
+        yunoo_thread_wait: [{ ...waited, runId, timedOut: false, workflowStep: step }],
+        yunoo_thread_read: [
+          { recentRuns: [{ runId, status }], items: [] },
+          { recentRuns: [], items },
+        ],
+      });
+      const result = yield* Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.result({ threadId: "thread-1", turnId: "turn-1", bot: "hugo" }, "env-b"),
+      ).pipe(Effect.provide(there.layer));
+      assert.deepStrictEqual(
+        result.cut,
+        isCut ? { machine: "Box", turnId: runId, at: 0 } : undefined,
+      );
+    }
+  }),
+);
+
+it.effect("goes on in a thread only while its cut turn is the last one there", () =>
+  Effect.gen(function* () {
+    const lastTurn = (runId: string) => ({
+      recentRuns: [{ runId, status: "cancelled" }],
+      items: [],
+    });
+    for (const { reads, sends, asked, why } of [
+      { reads: [lastTurn("turn-1")], sends: [answer], asked: ["k"], why: undefined },
+      { reads: [lastTurn("a person's")], sends: [answer], asked: [], why: "moved" },
+      { reads: [noThread], sends: [answer], asked: [], why: "gone" },
+      // The later turn may be the one the first try started: the same request finds it.
+      {
+        reads: [lastTurn("turn-1"), lastTurn("turn-2")],
+        sends: [lostReply, answer],
+        asked: ["k", "k"],
+        why: undefined,
+      },
+      // What could not be read is read again before anything is sent.
+      {
+        reads: [lostReply, lastTurn("a person's")],
+        sends: [answer],
+        asked: [],
+        why: "moved",
+      },
+    ]) {
+      const there = peer({ yunoo_thread_read: reads, yunoo_thread_send: sends });
+      const { kept, sent } = notes();
+      const start = yield* Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.start({ ...goOn, bot: "hugo", after: "turn-1", sent }, "env-b", "k", here),
+      ).pipe(Effect.provide(there.layer), Effect.result, hurried);
+      const left = there.calls.filter(({ tool }) => tool === "yunoo_thread_send");
+      assert.deepStrictEqual(
+        left.map((call) => call.arguments.clientRequestId),
+        asked,
+      );
+      assert.deepStrictEqual(
+        start._tag === "Failure" ? start.failure.cannotContinue : undefined,
+        why === undefined ? undefined : { why, machine: "Box" },
+      );
+      assert.equal(kept.sent === undefined, why !== undefined);
+    }
+  }),
+);
+
+it.effect("a machine back between a failed try and the look at it does not fail the step", () =>
+  Effect.gen(function* () {
+    // Off as the step starts, back a moment later.
+    const starting = peer({ yunoo_thread_send: [answer] });
+    starting.looks.push(false, true);
+    const { sent } = notes();
+    const start = (there: ReturnType<typeof peer>) =>
+      Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.start({ ...goOn, bot: "hugo", sent }, "env-b", "k", here),
+      ).pipe(Effect.provide(there.layer), hurried);
+    assert.deepInclude(yield* start(starting), { away: "Box", turnId: "" });
+    // Off right after its launch left.
+    const launching = peer({ yunoo_thread_send: [lostReply] });
+    launching.looks.push(true, false, true);
+    assert.deepInclude(yield* start(launching), { away: "Box", turnId: "k" });
+    // Back as soon as the last of the tries for its answer has failed.
+    const working = peer({
+      yunoo_thread_wait: [
+        ...Array(6).fill(lostReply),
+        { ...waited, timedOut: false, output: { ok: true } },
+      ],
+      yunoo_thread_read: [run("completed"), page([assistant(1, "turn-1", "Done.")])],
+    });
+    const result = yield* Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+      links.result({ threadId: "thread-1", turnId: "turn-1", bot: "hugo" }, "env-b"),
+    ).pipe(Effect.provide(working.layer), hurried);
+    assert.equal(result.reply, "Done.");
   }),
 );

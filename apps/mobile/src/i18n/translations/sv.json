@@ -14570,5 +14570,44 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
+  "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt, och det här steget kanske fortfarande körs där."
+  ],
+  "c3624ddc409d3908": ["När du återupptar väntar körningen på ", ["machine"], " igen."],
+  "ec3dfc92e5d64016": [
+    "Stegets tråd finns inte längre på ",
+    ["machine"],
+    ", så det kan inte fortsätta där."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Stegets tråd på ",
+    ["machine"],
+    " har haft en ny omgång sedan omstarten, så Yunoo lade inte till något i den."
+  ],
+  "1a69931315a84b87": [
+    "Titta på ",
+    ["machine"],
+    " vad som redan är gjort innan du återupptar: steget börjar då om i en ny tråd och kan göra samma arbete en andra gång."
+  ],
+  "04f2b5819429b0c7": [["machine"], " startade om medan boten arbetade"],
+  "74842e39e1c36553": [["machine"], " har inte gått att nå på flera dagar"],
+  "dedd3b37dbfd36d5": ["botens tråd finns inte längre på ", ["machine"]],
+  "b9ad3aa45f6882e8": ["botens tråd på ", ["machine"], " fortsatte utan den här körningen"],
+  "f22ae03612a00bed": [["machine"], " startade om och boten avbröts."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " gick inte att nå på mer än 7 dagar totalt. Boten kanske fortfarande arbetar där."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd finns inte längre kvar där att fortsätta i."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
+  ]
 }

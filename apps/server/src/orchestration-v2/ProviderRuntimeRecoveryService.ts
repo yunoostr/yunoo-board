@@ -42,6 +42,7 @@ import {
   mergeRestartCancelledBackgroundWork,
   latestStartedRun,
   neverStarted,
+  SERVER_RECOVERY_SIGNAL,
 } from "./RestartBackgroundNote.ts";
 
 export class ProviderRuntimeRecoveryError extends Schema.TaggedError<ProviderRuntimeRecoveryError>()(
@@ -816,7 +817,7 @@ export const make = Effect.gen(function* () {
           providerInstanceId: run.providerInstanceId,
           occurredAt: now,
           payload: {
-            id: ids.derive.runSignalTurnItem({ runId: run.id, signal: "server-recovery" }),
+            id: ids.derive.runSignalTurnItem({ runId: run.id, signal: SERVER_RECOVERY_SIGNAL }),
             threadId: projection.thread.id,
             runId: run.id,
             nodeId: run.rootNodeId,

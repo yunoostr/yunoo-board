@@ -24606,5 +24606,44 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "3b18b924e0bbe898": [["machine"], " restarted and cut this step short."],
+  "d648db4ea330b610": "Resuming goes on in the same thread: the agent is asked to check what is already done, and to ask its question again if one was left without an answer.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " could not be reached for more than 7 days in all, and this step may still be running there."
+  ],
+  "c3624ddc409d3908": ["Resuming waits for ", ["machine"], " again."],
+  "ec3dfc92e5d64016": [
+    "The thread of this step is no longer on ",
+    ["machine"],
+    ", so it cannot go on there."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "The thread of this step on ",
+    ["machine"],
+    " has had another turn since the restart, so Yunoo added nothing to it."
+  ],
+  "1a69931315a84b87": [
+    "Look on ",
+    ["machine"],
+    " at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time."
+  ],
+  "04f2b5819429b0c7": [["machine"], " restarted while the bot was at work"],
+  "74842e39e1c36553": [["machine"], " has been out of reach for days"],
+  "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
+  "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
+  "f22ae03612a00bed": [["machine"], " restarted, and the bot was cut off."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " could not be reached for more than 7 days in all. The bot may still be at work there."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " restarted and cut the bot off, and its thread is no longer there to go on in."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " restarted and cut the bot off, and its thread has had another turn since. Yunoo added nothing to it."
+  ]
 }

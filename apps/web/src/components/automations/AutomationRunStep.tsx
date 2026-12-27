@@ -9,7 +9,11 @@ import {
   ProjectId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
-import { stepPausedLines, workflowPauseNote } from "@yunoo/client-runtime/workflows";
+import {
+  stepPausedLines,
+  isMachineInDoubt,
+  workflowPauseNote,
+} from "@yunoo/client-runtime/workflows";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
@@ -157,6 +161,10 @@ const SAID_IN_FULL: ReadonlySet<string> = new Set([
   "unsupported",
   "maybeStarted",
   "mayStillWork",
+  "agentCut",
+  "agentMachineOff",
+  "agentThreadGone",
+  "agentThreadMoved",
 ]);
 
 const HERE = { correctsHere: true };
@@ -574,7 +582,7 @@ export function AutomationRunStep(props: {
               fix={fix?.send ?? null}
               isChoosing={fix?.isChoosing === true}
               lost={
-                failure?.code === "maybeStarted"
+                isMachineInDoubt(failure)
                   ? (note?.outcome ?? null)
                   : failure?.unsure === true
                     ? gt`${{ service }} may have done this step already, and Yunoo will not check.`

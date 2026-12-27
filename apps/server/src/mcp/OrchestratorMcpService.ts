@@ -157,7 +157,7 @@ import {
 } from "./threadAccess.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
-import { makeUsesOf, waitedFor } from "../workflows/WorkflowAgentThreads.ts";
+import { makeUsesOf, requestsHolding, waitedFor } from "../workflows/WorkflowAgentThreads.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 
@@ -1707,13 +1707,13 @@ const make = Effect.gen(function* () {
       thread: OrchestrationV2ThreadProjection["thread"],
       waited: ThreadManagementService.ThreadManagementWaitResult,
     ) {
-      const { runtimeRequests, turnItems } = yield* threadManagement.getThreadRecords(
+      const { runs, runtimeRequests, turnItems } = yield* threadManagement.getThreadRecords(
         thread.id,
-        ["runtimeRequests", "turnItems"],
+        ["runs", "runtimeRequests", "turnItems"],
         { turnItemTypes: ["run_interrupt_request"] },
       );
       const now = yield* Clock.currentTimeMillis;
-      const { waitedMs, waitingSince } = waitedFor(runtimeRequests, 0, now);
+      const { waitedMs, waitingSince } = waitedFor(requestsHolding(runtimeRequests, runs), 0, now);
       const stop = waited.timedOut
         ? undefined
         : turnItems.findLast(
