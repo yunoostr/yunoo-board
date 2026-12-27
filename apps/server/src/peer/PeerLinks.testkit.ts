@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentHttpApi,
   EnvironmentId,
+  PEER_LINK_IDENTITY_ROUTE,
   type AuthMcpClientAccess,
   type ExecutionEnvironmentDescriptor,
 } from "@yunoo/contracts";
@@ -16,11 +17,13 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as AuthHttp from "../auth/http.ts";
+import * as LinkRequesters from "../auth/LinkRequesters.ts";
 import * as McpOAuth from "../auth/McpOAuth.ts";
 import * as McpOAuthHttp from "../auth/mcpOAuthHttp.ts";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -90,6 +93,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     const bearers = yield* Ref.make<ReadonlyArray<string>>([]);
     const probes = yield* Ref.make(0);
     const asleep = yield* Ref.make(false);
+    const identityDown = yield* Ref.make(false);
     const unanswered = yield* Queue.unbounded<void>();
     const wake = yield* Deferred.make<void>();
     const layerEnvironment = Layer.succeed(ServerEnvironment.ServerEnvironment, {
@@ -108,6 +112,9 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
               yield* Deferred.await(wake);
               return yield* Effect.die("the peer was closed while asleep");
             }
+          }
+          if (request.url === PEER_LINK_IDENTITY_ROUTE && (yield* Ref.get(identityDown))) {
+            return HttpServerResponse.empty({ status: 500 });
           }
           const authorization = request.headers.authorization;
           if (authorization !== undefined) {
@@ -156,12 +163,16 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
       auth,
       /** Its settings, as for turning its Linked environments beta off. */
       settings: Context.get(authContext, ServerSettings.ServerSettingsService),
+      requesters: Context.get(authContext, LinkRequesters.LinkRequesters),
+      config: Context.get(authContext, ServerConfig.ServerConfig),
       descriptor,
       bearers,
       /** How often its descriptor was asked for, as a probe of whether it answers. */
       probes,
       /** While set, its descriptor never answers, as a machine that is asleep. */
       asleep,
+      /** While set, it answers for everything but a linked environment's key. */
+      identityDown,
       /** One entry per descriptor request it left unanswered while asleep. */
       unanswered,
       /** The sessions linking created there, which its Connections lists. */

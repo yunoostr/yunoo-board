@@ -8,6 +8,7 @@ import {
   isManagedSettingPath,
   managedPolicyDeniedMessage,
   MCP_PEER_LINK_SOFTWARE_ID,
+  PEER_LINK_IDENTITY_ROUTE,
   type PeerLink,
   type PeerLinkCreateInput,
   PeerLinkError,
@@ -44,11 +45,13 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as PeerLinkIdentity from "./PeerLinkIdentity.ts";
 import * as PeerNameLookup from "./PeerNameLookup.ts";
 
 const PeerHttpApi = HttpApi.make(EnvironmentHttpApi.identifier)
   .add(EnvironmentHttpApi.groups.metadata)
   .add(EnvironmentHttpApi.groups.mcpOAuth)
+  .add(EnvironmentHttpApi.groups.peerLink)
   .annotateMerge(EnvironmentHttpApi.annotations);
 
 /** The redirect registered for a link. Nothing ever listens there: the code comes back in the response. */
@@ -87,6 +90,11 @@ export interface ResolvedPeerLink {
   readonly token: string;
   /** What the peer said it can do when it answered. */
   readonly capabilities: ExecutionEnvironmentCapabilities;
+  /**
+   * Has the peer know this environment by its key, once per link. A workflow's call waits for it:
+   * sent before, it would miss what the run started over an earlier link and start it again.
+   */
+  readonly identified: Effect.Effect<void, PeerLinkError>;
 }
 
 /** What a link's session is called in the peer's Connections, before this environment's label. */
@@ -153,6 +161,8 @@ interface PeerLinkRow {
   readonly last_reached_at: string | null;
   readonly last_error: string | null;
   readonly fenced: number;
+  /** What the peer names this environment once it proved its key over this link. */
+  readonly requester_id: string | null;
 }
 
 const decodeUrls = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
@@ -481,6 +491,61 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const identity = yield* PeerLinkIdentity.make;
+  const refusals = new Set<string>();
+
+  /** The link goes on without it, as with a peer from before keys. Every call asks: say it once. */
+  const refusedKey = Effect.fnUntraced(function* (origin: string, why: string) {
+    const refusal = `${origin} ${why}`;
+    if (refusals.has(refusal)) return null;
+    refusals.add(refusal);
+    yield* Effect.logWarning(
+      "A linked environment did not take this one's key. If the link is made again, a workflow may not find the steps it left there.",
+      { origin, why },
+    );
+    return null;
+  });
+
+  /** Proves this environment's key over the link `token` is for, and keeps that it did. */
+  const identify = Effect.fn("PeerLinks.identify")(function* (
+    origin: string,
+    token: string,
+    secretName: string,
+  ) {
+    const key = yield* identity.key.pipe(Effect.catch(failStorage));
+    const now = yield* Clock.currentTimeMillis;
+    const proof = key.sign({
+      method: "POST",
+      url: `${origin}${PEER_LINK_IDENTITY_ROUTE}`,
+      accessToken: token,
+      jti: Base64Url.encode(yield* random.randomBytes(16).pipe(Effect.orDie)),
+      nowEpochSeconds: Math.floor(now / 1_000),
+    });
+    const client = yield* clientFor(origin);
+    const requesterId = yield* client.peerLink
+      .identity({ headers: { authorization: `Bearer ${token}`, dpop: proof } })
+      .pipe(
+        Effect.timeout(probeTimeout(origin)),
+        Effect.map((known): string | null => known.requesterId),
+        Effect.catchTags({
+          EnvironmentHttpUnauthorizedError: (error) => refusedKey(origin, error.message),
+          EnvironmentHttpForbiddenError: (error) => refusedKey(origin, error.message),
+        }),
+        Effect.mapError(
+          () =>
+            new PeerLinkError({
+              reason: "unreachable",
+              message: `${origin} stopped answering while it checked this environment's key.`,
+            }),
+        ),
+      );
+    if (requesterId === null) return;
+    yield* sql`
+      UPDATE peer_environment_links SET requester_id = ${requesterId}
+      WHERE secret_name = ${secretName}
+    `.pipe(Effect.catch(failStorage));
+  });
+
   /**
    * The addresses that answer as `environmentId`, in the order given, with
    * what the first one answered. Addresses this environment would not send
@@ -594,6 +659,15 @@ const make = Effect.gen(function* () {
       });
     }
     const issued = yield* signIn(primary, input, `${LINK_CLIENT_NAME_PREFIX}${self.label}`);
+    const takesKeys = peer.capabilities.linkRequester === true;
+    // A link from before keys proves this one first, so the new link finds what it started there.
+    if (takesKeys && Option.isSome(row) && row.value.requester_id === null) {
+      // Over that link's own addresses: this one may only claim to be the same machine.
+      yield* resolve(peer.environmentId).pipe(
+        Effect.flatMap((older) => older.identified),
+        Effect.ignore({ log: "Debug" }),
+      );
+    }
     const now = yield* DateTime.now;
     const linked: PeerLink = {
       environmentId: peer.environmentId,
@@ -618,11 +692,11 @@ const make = Effect.gen(function* () {
       yield* sql`
         INSERT INTO peer_environment_links (
           environment_id, secret_name, label, urls_json, access, linked_at, expires_at,
-          last_reached_at, last_error, fenced
+          last_reached_at, last_error, fenced, requester_id
         ) VALUES (
           ${linked.environmentId}, ${secretName}, ${linked.label}, ${urlsJson}, ${linked.access},
           ${DateTime.formatIso(linked.linkedAt)}, ${DateTime.formatIso(linked.expiresAt)},
-          ${DateTime.formatIso(now)}, NULL, 1
+          ${DateTime.formatIso(now)}, NULL, 1, NULL
         )
         ON CONFLICT (environment_id) DO UPDATE SET
           secret_name = excluded.secret_name,
@@ -633,7 +707,8 @@ const make = Effect.gen(function* () {
           linked_at = excluded.linked_at,
           expires_at = excluded.expires_at,
           last_reached_at = excluded.last_reached_at,
-          last_error = NULL
+          last_error = NULL,
+          requester_id = NULL
       `.pipe(Effect.catch(failStorage));
       return previous;
     }).pipe(Effect.onError(() => secrets.remove(secretName).pipe(Effect.ignore)));
@@ -641,6 +716,12 @@ const make = Effect.gen(function* () {
     // behind; it is unused either way.
     if (Option.isSome(previous) && previous.value.secret_name !== secretName) {
       yield* secrets.remove(previous.value.secret_name).pipe(Effect.ignore);
+    }
+    // Linked either way: a workflow's first call asks again.
+    if (takesKeys) {
+      yield* identify(primary, issued.access_token, secretName).pipe(
+        Effect.ignore({ log: "Debug" }),
+      );
     }
     return { link: linked, alreadyLinked: false };
   });
@@ -828,11 +909,16 @@ const make = Effect.gen(function* () {
           message: `${link.label} runs a Yunoo version that cannot keep a linked agent's limits. Update it, then link again.`,
         });
       }
+      const token = new TextDecoder().decode(stored.value);
       return {
         link: yield* withLabel(link, peer.label),
         url,
-        token: new TextDecoder().decode(stored.value),
+        token,
         capabilities: peer.capabilities,
+        identified:
+          peer.capabilities.linkRequester === true && row.value.requester_id === null
+            ? identify(url, token, row.value.secret_name)
+            : Effect.void,
       };
     },
   );

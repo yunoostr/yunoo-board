@@ -54,6 +54,23 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   step is refused before anything is sent. While the target is off the step waits with no limit, that time
   does not count toward its own, and the same idempotency key finds a launch whose reply was lost.
   Stopping the run is asked for again until the target answers.
+- **A key, not a name, says that a new link is the same environment.** Linking again gives a new
+  session. An environment id or name is public, so neither proves anything. The linking side holds a
+  P-256 key ([`PeerLinkIdentity`](../../apps/server/src/peer/PeerLinkIdentity.ts), a secret like its
+  link tokens) and proves it once per link on `/api/peer-link/identity`: a DPoP proof for that
+  address and that link's token, taken once, also after a restart. The receiving side
+  ([`LinkRequesters`](../../apps/server/src/auth/LinkRequesters.ts)) ties a live session to one key
+  for good and names the requester after the first session that proved it.
+  - Only the workflow engine's calls use that name. A start sent again finds the thread it opened
+    over an earlier link, and the engine may send to its own steps (`workflowRun`) and stop them,
+    also when the new link has less access. Every other tool and caller stays within its link.
+  - An engine's call waits for the proof's answer. Sent before, it would open a second thread.
+  - A refused proof, or a target without the `linkRequester` capability, leaves the link as it was
+    before keys: a new link is a new requester. So does a clock more than five minutes off.
+  - A lost or damaged key is replaced and the links go on. What older links started is then no
+    longer found over a new one.
+  - Known limit: a copied Yunoo folder carries the key, as it carries the link tokens. Both copies
+    are the same environment to the machines they link to.
 - **Clients read linked threads as standard thread streams.**
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.
