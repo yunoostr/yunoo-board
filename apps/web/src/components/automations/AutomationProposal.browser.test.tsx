@@ -40,7 +40,13 @@ import {
   respondToConfirmDialog,
   subscribeConfirmDialogHost,
 } from "../../confirmDialog";
-import { openCard, openedPanel, seenIn, typesNothing } from "../../../test/automationPanel";
+import {
+  openCard,
+  openedPanel,
+  seenIn,
+  typeAtOnce,
+  typesNothing,
+} from "../../../test/automationPanel";
 
 interface Call {
   readonly command: string;
@@ -63,6 +69,8 @@ const server = vi.hoisted(() => ({
   fails: new Map<string, Error>(),
   /** Set, a draft being kept is answered only once this is over. */
   keepWaits: null as Promise<void> | null,
+  /** Set, the automation is read only once this is over. */
+  readWaits: null as Promise<void> | null,
   mayWrite: true,
   /** Hugo itself has to ask before it acts. */
   isSupervised: false,
@@ -227,6 +235,7 @@ vi.mock("~/state/use-atom-command", () => ({
       return AsyncResult.failure(Cause.fail(failure));
     }
     if (command === "keep-proposal") await server.keepWaits;
+    if (command === "read") await server.readWaits;
     const { proposal } = server;
     if (command === "read-proposal") {
       return proposal === null
@@ -369,6 +378,7 @@ const freshStart = async () => {
   server.fails = new Map();
   server.mayWrite = true;
   server.keepWaits = null;
+  server.readWaits = null;
   server.isSupervised = false;
   server.shell = null;
   server.turns = [];
@@ -536,7 +546,8 @@ it("a draft its bot changed meanwhile cannot be turned on before it is seen", as
 
 const typeName = async (screen: Screen, words: string) => {
   await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
-  await userEvent.type(screen.getByRole("textbox", { name: "Name of the step" }), words);
+  // In one change: typed key by key on a slow machine, it would be saved more than once.
+  await userEvent.fill(screen.getByRole("textbox", { name: "Name of the step" }), words);
 };
 const botChangesIt = () =>
   happens(() => {
@@ -547,9 +558,11 @@ const botChangesItFirst = async (screen: Screen, words: string) => {
   const { promise, resolve } = Promise.withResolvers<void>();
   server.keepWaits = promise;
   await typeName(screen, words);
+  // Sent by now: no save is left to go in the middle of the test.
+  await vi.waitFor(() => expect(asked()).toContain("keep-proposal"));
   await botChangesIt();
   server.keepWaits = null;
-  resolve();
+  await act(resolve);
 };
 const cutOff = async (screen: Screen) => {
   server.fails.set("keep-proposal", new Error("The connection was lost."));
@@ -591,11 +604,7 @@ it("once the owner's choice could not be saved, nothing saves it again but the o
   {
     using _timers = fakeTimers();
     // The last key leaves a save waiting, and the choice is made and lost before it goes.
-    await act(async () => {
-      const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
-      set!.call(field, "Tell me");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await act(() => typeAtOnce(field, "Tell me"));
     await botChangesIt();
     server.fails.set("keep-proposal", new Error("The connection was lost."));
     await act(async () => void (keepMine.element() as HTMLButtonElement).click());
@@ -684,6 +693,21 @@ it("refused somewhere else while the owner types, what they typed can be an auto
   expect(asked().at(-1)).toBe("create");
 });
 
+it("refused somewhere else, what is typed while the server is read is kept too", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await cutOff(screen);
+  await happens(() => end("refused"));
+  await expect.element(screen.getByText(decidedElsewhere)).toBeVisible();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  server.readWaits = promise;
+  await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
+  await userEvent.fill(screen.getByRole("textbox", { name: "Name of the step" }), "Tell me now");
+  resolve();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations/mac/a2"));
+  expect(draftTitles()).toEqual([study.title, "Tell me now"]);
+});
+
 it("ended somewhere else with nothing typed, or once that is undone, says what became of it", async () => {
   await using _start = await freshStart();
   await using screen = await open(proposed());
@@ -717,6 +741,29 @@ it("reviews at once what its bot proposes for the draft its owner took over", as
   // What becomes of that one is news again.
   await happens(() => end("refused"));
   await expect.element(screen.getByText("What Hugo prepared was refused.")).toBeVisible();
+});
+
+it("“Review” takes the place of the save that was waiting", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed());
+  await typeName(screen, "Tell me");
+  await vi.waitFor(() => expect(draftTitles()).toEqual([study.title, "Tell me"]));
+  await happens(() => {
+    server.proposal = change({ stamp: "s2", automation: server.automation });
+  });
+  const review = screen.getByRole("button", { name: "Review" });
+  await expect.element(review).toBeVisible();
+  const field = screen.getByRole("textbox", { name: "Name of the step" }).element();
+  const saves = () => asked().filter((command) => command === "update-draft").length;
+  const before = saves();
+  using _timers = fakeTimers();
+  // The last key leaves a save waiting, and the one asked for is lost before it goes.
+  await act(() => typeAtOnce(field, "Tell me now"));
+  server.fails.set("update-draft", new Error("The connection was lost."));
+  await act(async () => void (review.element() as HTMLButtonElement).click());
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(saves() - before).toBe(1);
+  expect(draftTitles()).toEqual([study.title, "Tell me"]);
 });
 
 it("a service that starts it has its address and key once it is the owner's draft", async () => {
