@@ -57,3 +57,14 @@ it("takes a time proportional to the size of the text", () => {
     NodeVM.runInNewContext("work()", { work }, { timeout: 4_000 });
   }
 });
+
+it("never throws on a text too long to look through, nor lets its address out", () => {
+  const size = 24 * 1024 * 1024;
+  for (const long of [
+    `/api/hooks/auto-${"a".repeat(size)}/planted-token`,
+    `/api${"/".repeat(size)}hooks/auto-1/planted-token`,
+  ]) {
+    // Not `notInclude`, which would print the whole text.
+    assert.isFalse(withoutHookAddresses(long).includes("planted-token"));
+  }
+});

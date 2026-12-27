@@ -92,6 +92,7 @@ import {
 } from "./webhookDedupe.ts";
 import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookFilter.ts";
 import {
+  giveBackRateSlot,
   type RateWindow,
   takeRateSlot as takeSlot,
   WEBHOOK_RATE_LIMIT_PER_MINUTE,
@@ -556,6 +557,9 @@ export const layer = Layer.effect(
     const webhookQueued = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
     const webhookRateWindows = yield* Ref.make<ReadonlyMap<ScheduledTaskId, RateWindow>>(new Map());
     const webhookRejectedRateWindows = yield* Ref.make<ReadonlyMap<ScheduledTaskId, RateWindow>>(
+      new Map(),
+    );
+    const webhookCoalescedRateWindows = yield* Ref.make<ReadonlyMap<ScheduledTaskId, RateWindow>>(
       new Map(),
     );
     const webhookDedupeLogWindows = yield* Ref.make<
@@ -2000,6 +2004,11 @@ export const layer = Layer.effect(
             next.delete(id);
             return next;
           }),
+          Ref.update(webhookCoalescedRateWindows, (windows) => {
+            const next = new Map(windows);
+            next.delete(id);
+            return next;
+          }),
           Ref.update(webhookDedupeLogWindows, (windows) => {
             const next = new Map(windows);
             next.delete(id);
@@ -2469,8 +2478,27 @@ export const layer = Layer.effect(
       yield* Metrics.increment(Metrics.webhookDeliveriesTotal, { outcome });
     });
 
+    /** What a request that started nothing is told, once its task may be deleted meanwhile. */
+    const unlessDeleted = Effect.fnUntraced(function* (
+      request: WebhookTriggerRequest,
+      result: WebhookTriggerResult,
+    ) {
+      const startedNothing =
+        result._tag === "disabled" ||
+        ("outcome" in result &&
+          (result.outcome === "queue_full" ||
+            result.outcome === "filtered" ||
+            result.outcome === "prompt_too_long"));
+      if (!startedNothing) return result;
+      const kept = yield* sql`SELECT 1 FROM scheduled_tasks WHERE task_id = ${request.hookId}`.pipe(
+        Effect.mapError((cause) => taskError("Could not load schedule task.", { cause })),
+      );
+      return kept.length === 0 ? { _tag: "not_found" as const } : result;
+    });
+
     const triggerWebhook: ScheduledTaskService["Service"]["triggerWebhook"] = (request) =>
       triggerWebhookUnobserved(request).pipe(
+        Effect.flatMap((result) => unlessDeleted(request, result)),
         // Accepted deliveries may have queued a coalescing window.
         Effect.ensuring(pendingWebhooks.invalidate),
         Effect.tapError(() => observeDelivery("error")),
@@ -2551,8 +2579,20 @@ export const layer = Layer.effect(
               ...(details.error === undefined ? {} : { error: details.error }),
             });
 
-          // Reject floods before signature work or rejection-log writes; valid
-          // deliveries give this reservation back once validation succeeds.
+          const signature = schedule.signature;
+          const isSigned =
+            signature !== null &&
+            row.webhook_secret !== null &&
+            task.enabled &&
+            (yield* verifyWebhookSignature({
+              signature,
+              secret: row.webhook_secret,
+              headers: request.headers,
+              body: request.body,
+            }).pipe(Effect.provideService(Mac.Mac, mac)));
+          // Reject floods before the body is read or the rejection is logged. Valid
+          // deliveries give this reservation back once validation succeeds, and a
+          // signed one goes on though a flood took every place.
           const rejectionReservation = { at: DateTime.toEpochMillis(now) };
           const rejectionSlot = yield* takeRateSlot(
             task.id,
@@ -2560,7 +2600,7 @@ export const layer = Layer.effect(
             webhookRejectedRateWindows,
             rejectionReservation,
           );
-          if (rejectionSlot !== "allowed") {
+          if (rejectionSlot !== "allowed" && !isSigned) {
             if (rejectionSlot === "first_rejected") yield* log("rate_limited");
             yield* observe("rate_limited");
             return { _tag: "rate_limited", outcome: "rate_limited" } as const;
@@ -2570,21 +2610,10 @@ export const layer = Layer.effect(
             yield* observe("disabled");
             return { _tag: "disabled" as const };
           }
-          const signature = schedule.signature;
-          if (signature !== null) {
-            const verified =
-              row.webhook_secret !== null &&
-              (yield* verifyWebhookSignature({
-                signature,
-                secret: row.webhook_secret,
-                headers: request.headers,
-                body: request.body,
-              }).pipe(Effect.provideService(Mac.Mac, mac)));
-            if (!verified) {
-              yield* log("rejected_signature");
-              yield* observe("rejected_signature");
-              return { _tag: "rejected_signature" as const };
-            }
+          if (signature !== null && !isSigned) {
+            yield* log("rejected_signature");
+            yield* observe("rejected_signature");
+            return { _tag: "rejected_signature" as const };
           }
           const maxAgeMinutes = schedule.maxDeliveryAgeMinutes ?? null;
           if (
@@ -2600,10 +2629,10 @@ export const layer = Layer.effect(
           const refundRejectionSlot = Ref.update(webhookRejectedRateWindows, (windows) => {
             const current = windows.get(task.id);
             if (current === undefined) return windows;
-            return new Map(windows).set(task.id, {
-              ...current,
-              accepted: current.accepted.filter((entry) => entry !== rejectionReservation),
-            });
+            return new Map(windows).set(
+              task.id,
+              giveBackRateSlot(current, rejectionReservation, rejectionSlot),
+            );
           });
 
           const failedFilter = findFailedWebhookFilter(schedule.filters ?? [], request);
@@ -2651,20 +2680,43 @@ export const layer = Layer.effect(
           }).pipe(
             Effect.mapError((cause) => (cause === "queue_full" ? cause : dedupeError(cause))),
           );
+          // Its run would find no task: the sender hears so instead of "accepted".
+          const notDeleted = Effect.gen(function* () {
+            const kept = yield* sql`SELECT 1 FROM scheduled_tasks
+              WHERE task_id = ${task.id} AND created_at = ${task.createdAt}`;
+            if (kept.length === 0) return yield* Effect.fail("not_found" as const);
+          });
           const admit = <A, E>(effect: Effect.Effect<A, E>) =>
-            sql.withTransaction(effect).pipe(
+            sql.withTransaction(Effect.andThen(notDeleted, effect)).pipe(
               Effect.catch((cause) =>
-                cause === "first_rejected" || cause === "rejected" || cause === "queue_full"
+                cause === "first_rejected" ||
+                cause === "rejected" ||
+                cause === "queue_full" ||
+                cause === "not_found"
                   ? Effect.succeed({
                       outcome:
                         cause === "queue_full"
                           ? ("queue_full" as const)
-                          : ("rate_limited" as const),
+                          : cause === "not_found"
+                            ? ("not_found" as const)
+                            : ("rate_limited" as const),
                       log: cause === "first_rejected",
                     })
                   : Effect.fail(isScheduledTaskError(cause) ? cause : dedupeError(cause)),
               ),
             );
+          // A signed request gives its validation slot back, so its coalesced ones are counted apart.
+          const reserveCoalesced = (
+            signature === null
+              ? Effect.void
+              : takeRateSlot(
+                  task.id,
+                  DateTime.toEpochMillis(now),
+                  webhookCoalescedRateWindows,
+                ).pipe(
+                  Effect.flatMap((slot) => (slot === "allowed" ? Effect.void : Effect.fail(slot))),
+                )
+          ).pipe(Effect.andThen(takeDedupeLogSlot(task.id, DateTime.toEpochMillis(now))));
           const deduped =
             schedule.dedupe === undefined
               ? "run"
@@ -2676,7 +2728,7 @@ export const layer = Layer.effect(
                       deliveryId,
                       DateTime.toEpochMillis(now),
                       reserve,
-                      takeDedupeLogSlot(task.id, DateTime.toEpochMillis(now)),
+                      reserveCoalesced,
                       checkCapacity,
                       (ownerId) => replaceDeliveryRequest(ownerId, request),
                     ).pipe(Effect.provideService(SqlClient.SqlClient, sql));
@@ -2694,12 +2746,13 @@ export const layer = Layer.effect(
                 );
           if (typeof deduped !== "string") {
             yield* refundRejectionSlot;
+            if (deduped.outcome === "not_found") return yield* notFound;
             if (deduped.log) yield* log("rate_limited");
             yield* observe(deduped.outcome);
             return { _tag: "rate_limited", outcome: deduped.outcome } as const;
           }
           if (deduped !== "run") {
-            if (deduped !== "coalesced" && deduped !== "coalesced_unlogged")
+            if (signature !== null || (deduped !== "coalesced" && deduped !== "coalesced_unlogged"))
               yield* refundRejectionSlot;
             const outcome =
               deduped === "pending"
@@ -2779,6 +2832,7 @@ export const layer = Layer.effect(
           ).pipe(Effect.onError(() => release));
           if (typeof admitted !== "string") {
             yield* release;
+            if (admitted.outcome === "not_found") return yield* notFound;
             if (admitted.log) yield* log("rate_limited");
             yield* observe(admitted.outcome);
             return {

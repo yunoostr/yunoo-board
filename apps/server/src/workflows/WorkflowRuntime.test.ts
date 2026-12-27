@@ -1059,6 +1059,64 @@ it.effect("a server that stops turns away in time what waits for an engine that 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a call an engine has is stored before the definitions are read again", () =>
+  Effect.gen(function* () {
+    const storing = yield* Deferred.make<void>();
+    const store = yield* Deferred.make<void>();
+    const order: Array<string> = [];
+    let builds = 0;
+    const { publish, runtime } = yield* published({
+      reading: Effect.sync(() => void order.push("read")),
+      engine: () =>
+        Layer.effect(
+          Workflows.Workflows,
+          Effect.sync(() => {
+            const first = ++builds === 1;
+            return Workflows.Workflows.of({
+              ...Workflows.disabled,
+              deliver: () =>
+                first
+                  ? Deferred.succeed(storing, undefined).pipe(
+                      Effect.andThen(Deferred.await(store)),
+                      Effect.andThen(Effect.sync(() => order.push("stored"))),
+                      Effect.as(Option.some({ runId: "run" })),
+                    )
+                  : Effect.succeedNone,
+            });
+          }),
+        ),
+    });
+    yield* Effect.gen(function* () {
+      const workflows = yield* Workflows.Workflows;
+      const deliver = workflows.deliver({
+        hookId: "wf-beside.in",
+        token: "token",
+        request: { method: "POST", headers: {}, query: "", body: "" },
+      });
+      yield* workflows.unfinished.pipe(Effect.ignore);
+      yield* clockRuns.close;
+      const call = yield* Effect.forkChild(deliver);
+      yield* Deferred.await(storing);
+      yield* publish(2);
+      // The call that comes next waits for what replaces the engine, which no longer has the hook.
+      yield* TestClock.adjust("2 seconds");
+      const next = yield* Effect.forkChild(deliver);
+      yield* TestClock.adjust("2 seconds");
+      yield* Deferred.succeed(store, undefined);
+      yield* clockRuns.open;
+      assert.isTrue(Option.isSome(yield* Fiber.join(call)));
+      yield* Fiber.join(next);
+      assert.isTrue(Option.isNone(yield* deliver));
+      assert.deepStrictEqual(order.slice(0, 3), ["read", "stored", "read"]);
+    }).pipe(
+      Effect.ensuring(Effect.andThen(clockRuns.open, Deferred.succeed(store, undefined))),
+      Effect.provide(runtime),
+      Effect.scoped,
+      ticking,
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 it.effect.each(["replaced", "turned on"] as const)(
   "a sender that hangs up while the engine is %s starts nothing, and starts one run again",
   (how) =>

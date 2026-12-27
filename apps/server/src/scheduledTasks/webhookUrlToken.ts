@@ -28,4 +28,11 @@ const HOOK_PATH = new RegExp(
  * `text` with all that follows the id of a hook withheld in each address it holds, for logs and
  * traces. No secret has to be known for it: an address replaced since is one no more.
  */
-export const withoutHookAddresses = (text: string) => text.replace(HOOK_PATH, `$1${WITHHELD}`);
+export const withoutHookAddresses = (text: string) => {
+  try {
+    return text.replace(HOOK_PATH, `$1${WITHHELD}`);
+  } catch {
+    // Too long for the expression. Its writer must go on, and what it holds is not known.
+    return WITHHELD;
+  }
+};

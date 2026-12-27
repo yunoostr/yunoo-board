@@ -73,6 +73,13 @@ describe("resentParts", () => {
     ]) {
       assert.isFalse(same({ headers: { [name]: "1" } }, { headers: { [name]: "2" } }), name);
     }
+    // Two names too common to say what one of them signs.
+    assert.isFalse(
+      same(
+        { headers: { "x-signature": "a", "x-timestamp": "1" } },
+        { headers: { "x-signature": "b", "x-timestamp": "2" } },
+      ),
+    );
     for (const name of ["nonce", "signature_request_id", "event_time", "start_time", "timestamp"]) {
       const [first, second] = [{ query: `${name}=1` }, { query: `${name}=2` }];
       assert.isFalse(same(first, second), name);
