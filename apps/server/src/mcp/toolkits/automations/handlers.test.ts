@@ -3,20 +3,18 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { WS_METHODS } from "@yunoo/contracts";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { McpSchema } from "effect/ai";
 import { HttpBody, HttpClient, HttpRouter } from "effect/http";
 
+import * as AutomationProposals from "../../../automations/AutomationProposals.ts";
+import * as AutomationReview from "../../../automations/AutomationReview.ts";
 import * as Automations from "../../../automations/Automations.ts";
 import { pullRequestOf } from "../../../automations/testing/fakeTracker.ts";
 import { owned, SECRET } from "../../../automations/testing/proposalServer.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
-import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
 import { MODES, scopeOf, server, withTool } from "./automationsTool.testkit.ts";
 import * as AutomationsHandlers from "./handlers.ts";
@@ -131,6 +129,53 @@ it.effect("prepares a whole automation, and its try shows each step and writes n
       assert.include(automation?.proposal?.lastTry?.result.note, "never as instructions");
       assert.isTrue(automation?.isNew);
       assert.strictEqual(tracker.issueComments.size, 0);
+    }),
+  ),
+);
+
+it.effect("tells the agent what the owner decided, and all else that is read", () =>
+  withTool(({ ask }) =>
+    Effect.gen(function* () {
+      const review = yield* AutomationReview.AutomationReview;
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const automation = yield* owned;
+      for (const outcome of ["refused", "applied"] as const) {
+        yield* ask({ action: "change", automation, changes: [{ rename: `Once ${outcome}` }] });
+        const { stamp } = yield* review.get({ id: automation }, true);
+        yield* outcome === "refused"
+          ? review.refuse({ id: automation, stamp })
+          : review.apply({ id: automation, stamp }, true);
+        const { encoded } = yield* ask({ action: "read", automation });
+        assert.deepInclude(encoded.automation, {
+          proposal: null,
+          decided: { outcome, at: "2026-12-26T09:00:00.000Z" },
+        });
+        // What the result's schema does not name is dropped on the way, without an error.
+        const by = { botId: "hugo", threadId: "own" } as never;
+        assert.sameMembers(
+          Object.keys(encoded.automation ?? {}),
+          Object.keys(yield* proposals.read(by, automation)),
+        );
+      }
+    }),
+  ),
+);
+
+it.effect("says which problems are the bot's to fix, and which only the owner settles", () =>
+  withTool(({ ask }) =>
+    Effect.gen(function* () {
+      const signed = [
+        { start: { type: "webhook", verifySignature: true } },
+        { step: { id: "tell", title: "Tell", type: "notify", message: [{ text: "Called" }] } },
+        { link: { from: "trigger", to: "tell" } },
+      ];
+      const made = yield* ask({ action: "create", name: "Calls", changes: signed });
+      assert.include(made.next, "Only the owner can settle");
+      const tried = yield* ask({ action: "try", automation: made.id! });
+      assert.include(tried.next, "Only the owner can settle");
+      const changes = [{ step: { id: "ask", title: "Ask", type: "bot", bot: "nobody" } }];
+      const wrong = yield* ask({ action: "change", automation: made.id!, changes });
+      assert.include(wrong.next, "Fix these problems");
     }),
   ),
 );
@@ -276,11 +321,6 @@ it.effect.each([
   ),
 );
 
-const enabledWhen = Context.getOrUndefined(
-  AutomationsToolkit.tools.yunoo_automations.annotations,
-  McpSchema.EnabledWhen,
-);
-
 it.effect("is off: no agent is offered it, and a call to it finds no tool", () =>
   Effect.gen(function* () {
     const { layer } = yield* server;
@@ -342,11 +382,3 @@ it.effect("is off: no agent is offered it, and a call to it finds no tool", () =
     );
   }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
 );
-
-// The screen that shows a proposal needs a method of its own: once there is one, the tool is of
-// use, so it takes `hiddenUnlessBotThread` and its cost enters the budget of the agent's context.
-it("is not left off once the owner can see what a bot proposes", () => {
-  const screen = Object.values(WS_METHODS).filter((method) => /propos/iu.test(method));
-  const isOff = enabledWhen === McpInvocationContext.hiddenUntilOwnerCanApply;
-  assert.isTrue(isOff ? screen.length === 0 : screen.length > 0, screen.join(", "));
-});

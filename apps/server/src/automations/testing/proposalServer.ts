@@ -28,6 +28,7 @@ import * as Workflows from "../../workflows/Workflows.ts";
 import * as AutomationHistory from "../AutomationHistory.ts";
 import * as AutomationInbox from "../AutomationInbox.ts";
 import * as AutomationProposals from "../AutomationProposals.ts";
+import * as AutomationReview from "../AutomationReview.ts";
 import * as AutomationRuns from "../AutomationRuns.ts";
 import * as Automations from "../Automations.ts";
 import { fakeTracker, issueOf } from "./fakeTracker.ts";
@@ -59,6 +60,7 @@ export const GRAPH: AutomationGraph = {
 export const setUp = Effect.fnUntraced(function* (
   /** The threads there are; without them, any that is not deleted is there. */
   shells?: ReadonlyMap<string, OrchestrationV2ThreadShell>,
+  settings = { automationsEnabled: true },
 ) {
   yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-26T09:00:00Z")));
   const files = yield* FileSystem.FileSystem;
@@ -70,7 +72,7 @@ export const setUp = Effect.fnUntraced(function* (
     issueOf({ key: "52", createdAt: "2026-12-26T08:00:00.000Z", title: "Export vide" }),
   );
   const deletedThreads = new Set<string>();
-  const layer = AutomationProposals.layer.pipe(
+  const layer = Layer.merge(AutomationProposals.layer, AutomationReview.layer).pipe(
     Layer.provideMerge(AutomationHistory.layer),
     Layer.provideMerge(AutomationRuns.layerTest),
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
@@ -85,6 +87,7 @@ export const setUp = Effect.fnUntraced(function* (
         }),
         Layer.mock(WorkflowDefinitions)({
           health: Effect.succeed({ stopped: false, aside: new Map() }),
+          read: Effect.succeed({ files: [] } as never),
         }),
         Layer.succeed(WorkflowForge, tracker.service),
         Layer.mock(Bots.Bots)({
@@ -96,7 +99,7 @@ export const setUp = Effect.fnUntraced(function* (
               ? Effect.fail(new BotNotFoundError({ id }))
               : Effect.succeed({ id, name: NAMES[id] } as never),
         }),
-        ServerSettings.layerTest({ automationsEnabled: true }),
+        ServerSettings.layerTest(settings),
         SecureRandom.layerWebCrypto,
         Digest.layerWebCrypto,
       ),

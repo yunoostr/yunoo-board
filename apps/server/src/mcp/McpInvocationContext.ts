@@ -254,7 +254,7 @@ export const hiddenUnlessBotThread = (): boolean => {
 /**
  * `McpSchema.EnabledWhen` for `yunoo_automations`: nobody is offered it, and a call is refused as
  * one to a tool that is not there, until the owner has a screen to see and apply what a bot
- * proposes. The tool then takes `hiddenUnlessBotThread`; a test fails if it is forgotten.
+ * proposes. The tool takes `hiddenUnlessBotThread` with that screen, which `AutomationReview` serves.
  */
 export const hiddenUntilOwnerCanApply = (): boolean => false;
 

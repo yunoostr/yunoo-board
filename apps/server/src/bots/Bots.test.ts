@@ -164,6 +164,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.notInclude(botInstructions(task, []), "<team>");
       // A thread writing a skill draft says what to do with the user's sentence.
       assert.include(botInstructions(task, [], [], { skillDraft: true }), "<skill_draft>");
+      assert.notInclude(botInstructions(task, []), "<automation_draft>");
+      assert.include(botInstructions(task, [], [], { automationDraft: true }), "yunoo_automations");
       assert.notInclude(botInstructions(task, []), "<skill_draft>");
       assert.notInclude(botInstructions(task, []), "<projects>");
       assert.notInclude(prompt, "<shared_skills>");

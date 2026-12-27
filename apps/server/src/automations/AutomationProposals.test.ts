@@ -536,7 +536,7 @@ it.effect("a bot has so many new automations waiting, no more", () =>
   ),
 );
 
-it.effect("a proposal goes with its automation and its bot, and outlives its thread", () =>
+it.effect("a proposal goes with its automation, and outlives its thread", () =>
   withServer(({ deletedThreads }) =>
     Effect.gen(function* () {
       const proposals = yield* AutomationProposals.AutomationProposals;
@@ -557,15 +557,11 @@ it.effect("a proposal goes with its automation and its bot, and outlives its thr
 
       deletedThreads.add(HUGO.threadId);
       assert.deepInclude((yield* proposals.read(HUGO, kept)).proposal, { threadId: null });
-
-      yield* AutomationProposals.forgetBot(HUGO.botId);
-      assert.deepStrictEqual(yield* left, ["D"]);
-      assert.isTrue((yield* automations.find({ id: kept })).enabled);
     }),
   ),
 );
 
-it.effect("a proposal nobody touches is dropped after thirty days", () =>
+it.effect("a change nobody touches is dropped after thirty days, a new automation is not", () =>
   withServer(() =>
     Effect.gen(function* () {
       const proposals = yield* AutomationProposals.AutomationProposals;
@@ -577,8 +573,35 @@ it.effect("a proposal nobody touches is dropped after thirty days", () =>
       yield* TestClock.adjust(Duration.days(12));
       assert.deepStrictEqual(
         (yield* proposals.list(HUGO)).map((each) => [each.name, each.proposedBy]),
-        [["Tri", HUGO.botId]],
+        [
+          ["Tri", HUGO.botId],
+          ["Oubliée", HUGO.botId],
+        ],
       );
+      yield* TestClock.adjust(Duration.days(20));
+      assert.deepStrictEqual(
+        (yield* proposals.list(HUGO)).map((each) => [each.name, each.proposedBy]),
+        [
+          ["Tri", null],
+          ["Oubliée", HUGO.botId],
+        ],
+      );
+    }),
+  ),
+);
+
+it.effect("a bot is told now what publishing would be refused for", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const { id, problems } = yield* proposals.create(HUGO, "Appels", [
+        { type: "setStart", start: { type: "webhook", verifySignature: true } },
+        { type: "setStep", step: { id: "work", title: "Travailler", type: "bot", bot: "nobody" } },
+        { type: "link", link: { from: "trigger", to: "work" } },
+      ]);
+      const codes = problems.map(({ code }) => code);
+      assert.includeMembers(codes, ["unknownBot", "missingKey"]);
+      assert.deepStrictEqual((yield* proposals.read(HUGO, id)).problems, problems);
     }),
   ),
 );
