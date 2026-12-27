@@ -102,7 +102,7 @@ export const promptIn = (graph: AutomationGraph) =>
   graph.steps.find((step): step is PromptStep => step.type === "prompt");
 
 /** The task's title: its automation's name, or all of the title that name is the start of. */
-export const titleOf = (name: string, threadTitle: string | undefined) =>
+const titleOf = (name: string, threadTitle: string | undefined) =>
   threadTitle !== undefined && nameOf(threadTitle) === name ? threadTitle : name;
 
 /** The settings `graph` gives a task; null once its start or its prompt is no longer a task's. */
@@ -203,8 +203,11 @@ const BARE: AutomationGraph = {
 const changedSettings = (from: TaskSettings, to: TaskSettings): Partial<TaskSettings> =>
   Object.fromEntries(SETTINGS.filter((key) => from[key] !== to[key]).map((key) => [key, to[key]]));
 
-const withoutSecrets = ({ webhook_secret, webhook_token, ...row }: ScheduledTaskRow): Mirrored =>
-  row;
+const withoutSecrets = ({
+  webhook_secret: _secret,
+  webhook_token: _token,
+  ...row
+}: ScheduledTaskRow): Mirrored => row;
 
 /** What a write did, for those who follow automations. */
 interface Written {
@@ -244,7 +247,7 @@ export const makeTaskStore = (input: {
   const storedAs = (loaded: Loaded, graph: AutomationGraph): StoredTask | null => {
     const settings = settingsOf(loaded.name, graph);
     if (settings === null) return null;
-    const { automation_id, name, version, updated_at, ...state } = loaded;
+    const { automation_id, name: _name, version: _version, updated_at, ...state } = loaded;
     const prompt = promptIn(graph);
     return {
       automationId: automation_id,
