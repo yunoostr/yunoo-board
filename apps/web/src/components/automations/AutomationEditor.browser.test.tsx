@@ -810,6 +810,57 @@ it("read only, takes nothing typed in the settings of a step", async () => {
   }
 });
 
+it("shows a scheduled task whole, and changes nothing of it", async () => {
+  freshServer();
+  server.graph = {
+    trigger: {
+      type: "scheduledTask",
+      schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays: [1] },
+    },
+    steps: [
+      {
+        id: "prompt",
+        title: "",
+        type: "prompt",
+        prompt: "Write the weekly report.",
+        threadTitle: "Weekly report",
+        project: "p",
+        threadMode: "fresh_session",
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      },
+    ],
+    links: [{ from: "trigger", to: "prompt" }],
+  };
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: /^Every Monday at 9/ }));
+  await expect.element(screen.getByText(/change it in Settings/)).toBeVisible();
+  const panel = screen.getByRole("complementary", { name: "Settings of the step" });
+  await expect.element(panel.getByRole("combobox")).not.toBeInTheDocument();
+  await openCard("prompt");
+  await expect.element(panel.getByText("Write the weekly report.")).toBeVisible();
+  await expect.element(panel.getByText("One thread, fresh session each run")).toBeVisible();
+  await expect.element(panel.getByText("gpt-5.4")).toBeVisible();
+  await expect.element(panel.getByText("Take this step out")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /^Weekly report/ }));
+  await userEvent.keyboard("{Delete}");
+  await expect.element(screen.getByRole("button", { name: /^Weekly report/ })).toBeVisible();
+});
+
+it.each([
+  [{ type: "interval", everyMs: 90_000 }, /^Every 90 seconds/],
+  [{ type: "once", runAt: "2026-12-28T09:00:00.000Z" }, /^Once, December 28, 2026/],
+  [{ type: "webhook", signature: null }, /^When a service calls it/],
+  [{ type: "lunar" }, /^A trigger of a newer version/],
+])("says when a scheduled task runs: %o", async (schedule, said) => {
+  freshServer();
+  server.graph = { trigger: { type: "scheduledTask", schedule }, steps: [], links: [] };
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("button", { name: said })).toBeVisible();
+});
+
 it("says that no day chosen means every day", async () => {
   freshServer();
   server.graph = step({

@@ -8,6 +8,9 @@ import {
   type AutomationValue,
   AutomationGraph as AutomationGraphSchema,
   automationProblems,
+  isAutomationStartedByOthers,
+  scheduledTaskPromptOf,
+  scheduledTaskScheduleOf,
   whileRunningOf,
 } from "./automation.ts";
 
@@ -19,6 +22,29 @@ const decodeProblem = Schema.decodeSync(AutomationProblem);
 
 const text = (value: string) => [{ text: value }];
 const ref = (step: string, ...path: Array<string>) => [{ ref: { step, path } }];
+
+const taskGraph = (step = {}, schedule: Schema.Json = { type: "interval", everyMs: 90_000 }) =>
+  ({
+    trigger: { type: "scheduledTask", schedule },
+    steps: [
+      {
+        id: "prompt",
+        title: "Rapport du lundi",
+        type: "prompt",
+        prompt: "Fais le rapport",
+        threadTitle: "Rapport du lundi",
+        project: "project-1",
+        bot: "hugo",
+        threadMode: "fresh_session",
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        ...step,
+      },
+    ],
+    links: [{ from: "trigger", to: "prompt" }],
+  }) satisfies AutomationGraph;
 
 // Every trigger and step type, as a published version stores it. A version is read again for as
 // long as a run may need it: a change that stops one of these from decoding breaks stored data.
@@ -66,6 +92,7 @@ const EXAMPLES: ReadonlyArray<AutomationGraph> = [
       { from: "pause", to: "deploy" },
     ],
   },
+  taskGraph(),
 ];
 
 describe("AutomationGraph", () => {
@@ -448,6 +475,48 @@ describe("what a newer version wrote, at its limits", () => {
     });
     assert.deepStrictEqual(codes(graph, false), []);
     assert.deepStrictEqual(codes(graph, true), ["unsupported:trigger"]);
+  });
+});
+
+describe("an automation made of a scheduled task", () => {
+  const webhook = { type: "webhook", signature: null };
+
+  it("keeps a prompt and a title of any length, and gives the task back as it was", () => {
+    const long = "a".repeat(200_000);
+    const graph = fromJson(toJson(taskGraph({ prompt: long, threadTitle: long })));
+    assert.deepStrictEqual(automationProblems(graph, { publishing: true }), []);
+    const [step] = graph.steps;
+    const sent = step?.type === "prompt" ? scheduledTaskPromptOf(step) : null;
+    assert.strictEqual(sent?.prompt, long);
+    assert.strictEqual(sent?.threadTitle, long);
+    assert.strictEqual(sent?.bot, "hugo");
+  });
+
+  it("says each setting a newer version wrote, which it neither starts nor sends by", () => {
+    const graph = decode(taskGraph({ threadMode: "later" }, { type: "lunar" }));
+    assert.deepStrictEqual(
+      automationProblems(graph, { publishing: true }).map((each) => [
+        each.code,
+        each.step,
+        each.detail,
+      ]),
+      [
+        ["unsupported", "trigger", "schedule"],
+        ["unsupported", "prompt", "threadMode"],
+      ],
+    );
+    const [step] = graph.steps;
+    assert.isNull(step?.type === "prompt" ? scheduledTaskPromptOf(step) : undefined);
+    assert.isNull(
+      graph.trigger?.type === "scheduledTask" ? scheduledTaskScheduleOf(graph.trigger) : undefined,
+    );
+  });
+
+  it("queues calls and skips times, as the task did", () => {
+    assert.strictEqual(whileRunningOf(taskGraph()), "skip");
+    assert.isFalse(isAutomationStartedByOthers(taskGraph().trigger));
+    assert.strictEqual(whileRunningOf(taskGraph({}, webhook)), "queue");
+    assert.isTrue(isAutomationStartedByOthers(taskGraph({}, webhook).trigger));
   });
 });
 

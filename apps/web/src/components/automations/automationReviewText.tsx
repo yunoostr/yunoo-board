@@ -65,7 +65,12 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
   const named = (name: string) => `[${name}]`;
   const textBefore = useValueText(before, named);
   const textAfter = useValueText(after, named);
-  const { duration, projectName, step: textOfStep } = useStepText({}, after, bots);
+  const {
+    duration,
+    projectName,
+    step: textOfStep,
+    trigger: textOfTrigger,
+  } = useStepText({}, after, bots);
   const { step: textOfStepBefore } = useStepText({}, before, bots);
   /** What decides of a run says which step an info is from: two of them may have the same name. */
   const sourced =
@@ -162,6 +167,20 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
         return gt`After a time missed while this computer was off`;
       case "everyMinutes":
         return gt`Every so many minutes`;
+      case "schedule":
+        return gt`When it starts`;
+      case "prompt":
+        return gt`Its prompt`;
+      case "threadTitle":
+        return gt`The title of its thread`;
+      case "threadMode":
+        return gt`Where it writes`;
+      case "workspaceStrategy":
+        return gt`Its workspace`;
+      case "modelSelection":
+        return gt`Its model`;
+      case "interactionMode":
+        return gt`How it works`;
       case "change":
         return gt`What changes on the issue`;
       case "team":
@@ -228,6 +247,12 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
         return gt`it starts once`;
       case "ifMissed.skip":
         return gt`it does not start`;
+      case "threadMode.new_thread":
+        return gt`New thread each run`;
+      case "threadMode.continue":
+        return gt`One thread, continuing the conversation`;
+      case "threadMode.fresh_session":
+        return gt`One thread, fresh session each run`;
       case "whileRunning.skip":
         return gt`it does not start again`;
       case "whileRunning.queue":
@@ -311,6 +336,8 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
         );
       case "runtimeMode":
         return raw === ITS_OWN ? gt`those of the bot` : isRuntimeMode(raw) ? modeText(raw) : raw;
+      case "schedule":
+        return textOfTrigger({ type: "scheduledTask", schedule: json }).name;
       case "environment":
         return environments.find((each) => each.environmentId === raw)?.label ?? raw;
       case "priority":

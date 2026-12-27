@@ -55,6 +55,7 @@ import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
 import * as WorkflowStore from "./WorkflowStore.ts";
 import * as AutomationInbox from "../automations/AutomationInbox.ts";
+import * as AutomationTasks from "../automations/AutomationTasks.ts";
 import * as Automations from "../automations/Automations.ts";
 import { automationDefinition, closesRequests } from "../automations/automationWorkflow.ts";
 
@@ -1509,6 +1510,7 @@ export const layer = Layer.effectContext(
     const settings = yield* ServerSettings.ServerSettingsService;
     const automations = yield* Automations.Automations;
     const inbox = yield* AutomationInbox.AutomationInbox;
+    const tasks = yield* AutomationTasks.AutomationTasks;
     // What a workflow makes starts no automation.
     const creations = Layer.succeed(WorkflowForge.WorkflowCreations, {
       made: Effect.fn("WorkflowCreations.made")(function* (url: string) {
@@ -1530,6 +1532,7 @@ export const layer = Layer.effectContext(
                     return automationDefinition({
                       ...version,
                       inbox,
+                      tasks,
                       workflowOf: (name) =>
                         files
                           .filter((definition) => definition.name === name)

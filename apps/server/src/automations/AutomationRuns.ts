@@ -763,6 +763,28 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return problems;
   });
 
+  /** Only the automation the server made of a scheduled task starts and sends as one. */
+  const taskProblems = Effect.fn("AutomationRuns.taskProblems")(function* (
+    id: AutomationId,
+    graph: AutomationGraph,
+  ) {
+    const parts = [
+      ...(graph.trigger?.type === "scheduledTask" ? ["trigger"] : []),
+      ...graph.steps.flatMap((each) => (each.type === "prompt" ? [each.id] : [])),
+    ];
+    if (parts.length === 0) return [];
+    const made = yield* sql`SELECT 1 FROM automation_tasks WHERE automation_id = ${id}`.pipe(
+      Effect.mapError(readFailed),
+    );
+    return made.length > 0
+      ? []
+      : parts.map((step): AutomationProblem => ({
+          code: "notATask",
+          step,
+          message: "Only an automation made of a scheduled task can have this.",
+        }));
+  });
+
   /**
    * A bot step names a bot of this server, and a project the bot works in. One of a linked
    * machine is checked there, when the step runs.
@@ -1063,10 +1085,18 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     heldFailing.forgetAll(id);
   }, Effect.mapError(storageFailed));
 
-  const hasBot = (graph: AutomationGraph) => graph.steps.some((each) => each.type === "bot");
-  /** Whether an automation's starts are counted: it may start itself, by its bot or what it writes. */
+  /** A prompt a scheduled task sends has the limits of tasks; on any other start, it is a bot's. */
+  const hasBot = ({ steps, trigger }: AutomationGraph) =>
+    steps.some(
+      (each) =>
+        each.type === "bot" || (each.type === "prompt" && trigger?.type !== "scheduledTask"),
+    );
+  /**
+   * Whether an automation's starts are counted: it may start itself, by its bot or what it writes.
+   * A scheduled task's never are, whatever steps the owner adds: one may run every minute.
+   */
   const isCounted = (graph: AutomationGraph) =>
-    graph.steps.some((each) => each.type === "bot" || writesOutside(each));
+    graph.trigger?.type !== "scheduledTask" && (hasBot(graph) || graph.steps.some(writesOutside));
 
   /** Those with a bot step. One that cannot be read may have had a bot. */
   const withBots = <Row extends { readonly id: AutomationId; readonly version: number }>(
@@ -3495,6 +3525,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       ...watching,
       ...(yield* botProblems(graph)),
       ...(yield* callProblems(id, graph)),
+      ...(yield* taskProblems(id, graph)),
     ];
   });
 

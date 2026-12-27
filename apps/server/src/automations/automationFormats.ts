@@ -26,6 +26,8 @@ const ISSUE_GIVES =
 const PULL_REQUEST_GIVES = "title, body, url, author.login, labels.name, headBranch";
 const fromTrigger = (...path: ReadonlyArray<string>) => ({ ref: { step: "trigger", path } });
 
+// A scheduled task's start and step are left out: a bot writes one with `schedule_task`.
+
 /** What every format goes by. */
 export const FORMAT_RULES = [
   'A value "as parts" is a list of texts and infos of earlier steps: [{"text": "New: "}, {"ref": {"step": "trigger", "path": ["title"]}}]. "a.b" in `gives` is the path ["a", "b"].',
@@ -36,7 +38,9 @@ export const FORMAT_RULES = [
   'whileRunning, when it starts while a run is not over: "skip", "queue" or "parallel". Without it, events queue and times skip.',
 ];
 
-export const START_FORMATS: Readonly<Record<AutomationTriggerType, AutomationFormat>> = {
+export const START_FORMATS: Readonly<
+  Record<Exclude<AutomationTriggerType, "scheduledTask">, AutomationFormat>
+> = {
   manual: { does: "The owner starts it.", fields: {}, gives: "", example: { type: "manual" } },
   interval: {
     does: "Every so often.",
@@ -100,7 +104,9 @@ export const START_FORMATS: Readonly<Record<AutomationTriggerType, AutomationFor
   },
 };
 
-export const STEP_FORMATS: Readonly<Record<AutomationStepType, AutomationFormat>> = {
+export const STEP_FORMATS: Readonly<
+  Record<Exclude<AutomationStepType, "prompt">, AutomationFormat>
+> = {
   condition: {
     does: 'Goes on by "yes" when its rules hold, else by "no".',
     fields: {

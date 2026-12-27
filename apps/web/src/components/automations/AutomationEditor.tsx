@@ -1071,6 +1071,8 @@ export function Editor(props: {
   const remove = (stepId: string) => {
     if (readOnly) return;
     const step = graph.steps.find((each) => each.id === stepId);
+    // What a scheduled task sends is the task: it goes with it.
+    if (step?.type === "prompt") return;
     change(removeStep(graph, stepId));
     setSelected(null);
     // The focus goes to the step that led to it, where the canvas goes on.
