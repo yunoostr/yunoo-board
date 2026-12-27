@@ -10,7 +10,6 @@ import * as NodeURL from "node:url";
 
 import type {
   AutomationStorageError,
-  ServerSettings as Settings,
   WorkflowDefinitionChangeResult,
   WorkflowDefinitionFiles,
   WorkflowDefinitionProblem,
@@ -1520,10 +1519,12 @@ export const layer = Layer.effectContext(
     const where = Option.getOrElse(override, () => config.workflowsDir);
     const changes = yield* settings.subscribeChanges;
     // One engine runs both: workflow files only with Workflows on, automations only with theirs.
-    let mode = { files: false, automations: false };
+    // Those that hold a scheduled task run all the same, as tasks are no part of Labs.
+    let mode = { files: false, automations: false, isUp: false };
     const automationDefinitions = (files: ReadonlyArray<WorkflowDefinition>) =>
-      mode.automations
+      mode.isUp
         ? automations.runnable.pipe(
+            Effect.map((versions) => versions.filter(({ isTask }) => mode.automations || isTask)),
             Effect.flatMap(
               Effect.forEach((version) =>
                 Effect.try({
@@ -1552,8 +1553,10 @@ export const layer = Layer.effectContext(
           )
         : Effect.succeed([]);
     // Read at each turn, so the engine starts with what is on then.
-    const runtime = Effect.suspend(() =>
-      make(
+    const runtime = Effect.gen(function* () {
+      // Before the engine reads them: one published while it starts would wait for the next change.
+      const changes = yield* automations.subscribeChanges;
+      return yield* make(
         Effect.map(
           Effect.promise((): Promise<typeof WorkflowEngine> => import("./WorkflowEngine.ts")),
           (engine) => (definitions) =>
@@ -1574,33 +1577,57 @@ export const layer = Layer.effectContext(
           files: mode.files,
           definitions: automationDefinitions,
           owns: (workflow) => workflow.startsWith(Automations.AUTOMATION_PREFIX),
-          changes: automations.changes,
+          changes,
         },
-      ),
-    );
+      );
+    });
     const gated = yield* gate(
       runtime,
       where,
       Effect.sync(() => mode.files),
     );
-    const modeOf = (current: Settings) => ({
-      files: current.workflowsEnabled,
-      automations: current.automationsEnabled,
+    const modeNow = Effect.gen(function* () {
+      const { automations, files } = yield* settings.getSettings.pipe(
+        Effect.map((current) => ({
+          files: current.workflowsEnabled,
+          automations: current.automationsEnabled,
+        })),
+        Effect.orElseSucceed(() => ({ files: false, automations: false })),
+      );
+      const hasTask = yield* sql`SELECT 1 FROM automation_tasks LIMIT 1`.pipe(
+        Effect.map((rows) => rows.length > 0),
+        Effect.orElseSucceed(() => true),
+      );
+      // Kept up once a task needed it: a one-time task goes as its run ends.
+      const isUp =
+        files || automations || hasTask || (mode.isUp && !mode.files && !mode.automations);
+      return { files, automations, isUp };
     });
-    // A change of either switch starts the engine again with what is on.
-    const turn = Effect.fn("WorkflowRuntime.turnMode")(function* (next: typeof mode) {
-      if (next.files === mode.files && next.automations === mode.automations) return;
+    const turns = yield* Semaphore.make(1);
+    // A change of either switch starts the engine again with what is on, and the first task starts
+    // one when there is none.
+    const turn = Effect.gen(function* () {
+      const next = yield* modeNow;
+      if (
+        next.files === mode.files &&
+        next.automations === mode.automations &&
+        next.isUp === mode.isUp
+      ) {
+        return;
+      }
       yield* gated.turn(false);
       mode = next;
-      yield* gated.turn(next.files || next.automations);
-    });
-    yield* turn(
-      yield* settings.getSettings.pipe(
-        Effect.map(modeOf),
-        Effect.orElseSucceed(() => ({ files: false, automations: false })),
-      ),
+      yield* gated.turn(next.isUp);
+    }).pipe(turns.withPermits(1), Effect.withSpan("WorkflowRuntime.turnMode"));
+    yield* turn;
+    // The first of `touches` comes once it is followed: what was made since `turn` is seen too.
+    yield* Stream.merge(
+      Stream.map(changes, () => undefined),
+      automations.touches,
+    ).pipe(
+      Stream.runForEach(() => turn),
+      Effect.forkScoped,
     );
-    yield* changes.pipe(Stream.map(modeOf), Stream.runForEach(turn), Effect.forkScoped);
     return gated.context;
   }),
 );

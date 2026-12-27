@@ -2,18 +2,25 @@ import { assert, it } from "@effect/vitest";
 import { AutomationId, BotNotFoundError, ProjectId, ThreadId } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
+import { OrchestratorThreadMovedError } from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as ServerSettings from "../serverSettings.ts";
+import * as AutomationInbox from "./AutomationInbox.ts";
+import * as Automations from "./Automations.ts";
 import * as AutomationTasks from "./AutomationTasks.ts";
-import { madeOfTask, type PromptChange, TASK_PROMPT } from "./testing/scheduledTask.ts";
+import { madeOfTask, type PromptChange, TASK_PROMPT, taskGraph } from "./testing/scheduledTask.ts";
 
 const id = AutomationId.make("report");
 const opened = ThreadId.make("thread:opened");
+const AT = "2026-12-01T08:00:00.000Z";
 const kept = ThreadId.make("thread:kept");
 
 type Launch = Parameters<ThreadLaunchService.ThreadLaunchService["Service"]["launch"]>[0];
@@ -21,14 +28,17 @@ type Send = Parameters<
   ThreadManagementService.ThreadManagementService["Service"]["sendToThread"]
 >[0];
 
-const withTasks = <A, E, R>(
-  use: (sent: {
-    readonly launches: Array<Launch>;
-    readonly sends: Array<Send>;
-  }) => Effect.Effect<A, E, R>,
-) =>
+interface Sent {
+  readonly launches: Array<Launch>;
+  readonly sends: Array<Send>;
+  /** Threads that are deleted, and threads another machine has now. */
+  readonly deleted: Set<ThreadId>;
+  readonly departed: Set<ThreadId>;
+}
+
+const withTasks = <A, E, R>(use: (sent: Sent) => Effect.Effect<A, E, R>, step: PromptChange = {}) =>
   Effect.suspend(() => {
-    const sent = { launches: [] as Array<Launch>, sends: [] as Array<Send> };
+    const sent: Sent = { launches: [], sends: [], deleted: new Set(), departed: new Set() };
     const layer = AutomationTasks.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
@@ -40,10 +50,22 @@ const withTasks = <A, E, R>(
               }),
           }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
+            getThreadShell: (threadId) =>
+              Effect.succeed({ deletedAt: sent.deleted.has(threadId) ? {} : null } as never),
             sendToThread: (input) =>
-              Effect.sync(() => {
+              Effect.suspend(() => {
+                if (sent.departed.has(input.threadId)) {
+                  return Effect.fail(
+                    new OrchestratorThreadMovedError({
+                      commandId: input.commandId,
+                      threadId: input.threadId,
+                      label: "Mac",
+                      state: "departed",
+                    }),
+                  );
+                }
                 sent.sends.push(input);
-                return {} as never;
+                return Effect.succeed({} as never);
               }),
           }),
           Layer.mock(Bots.Bots)({
@@ -55,14 +77,23 @@ const withTasks = <A, E, R>(
           }),
         ),
       ),
+      Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
+      Layer.provideMerge(SecureRandom.layerWebCrypto),
+      Layer.provideMerge(ServerSettings.layerTest({ automationsEnabled: true })),
       Layer.provideMerge(SqlitePersistence.layerMemory),
     );
+    const graph = JSON.stringify(taskGraph(step));
     return Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`
         INSERT INTO automations (
-          automation_id, name, draft_json, draft_updated_at, created_at, updated_at
-        ) VALUES (${id}, 'Rapport', '{}', '', '', '')
+          automation_id, name, enabled, published_version, draft_json, draft_updated_at, created_at,
+          updated_at
+        ) VALUES (${id}, 'Rapport du lundi', 1, 1, ${graph}, ${AT}, ${AT}, ${AT})
+      `;
+      yield* sql`
+        INSERT INTO automation_versions (automation_id, version, graph_json, published_at)
+        VALUES (${id}, 1, ${graph}, ${AT})
       `;
       return yield* use(sent);
     }).pipe(Effect.provide(layer));
@@ -157,6 +188,74 @@ it.effect("sends nothing, and says why, without its task, its bot or a setting i
       const newer = yield* Effect.flip(run("run-3", { runtimeMode: "of-a-newer-version" }));
       assert.strictEqual(newer.failure?.code, "unsupported");
       assert.deepStrictEqual([launches, sends], [[], []]);
+    }),
+  ),
+);
+
+const paused = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const [task] = yield* sql<{ readonly enabled: number; readonly next: string | null }>`
+    SELECT a.enabled, t.next_run_at AS "next"
+    FROM automations a JOIN automation_tasks t ON t.automation_id = a.automation_id
+  `;
+  const inbox = yield* AutomationInbox.AutomationInbox;
+  const [list] = yield* inbox.list.pipe(Stream.take(1), Stream.runCollect);
+  return {
+    ...task,
+    told: list!.items.flatMap((item) => (item.kind === "message" ? [item.text] : [])),
+  };
+});
+const NEXT = "2026-12-28T08:00:00.000Z";
+
+it.effect("a task whose bot is gone is paused, and its owner is told why", () =>
+  withTasks(
+    () =>
+      Effect.gen(function* () {
+        yield* madeOfTask(id, { nextRunAt: NEXT });
+        const { reason } = yield* Effect.flip(run("run-1", { bot: "hugo" }));
+        assert.strictEqual(reason, "Bot hugo no longer exists on this environment.");
+        assert.deepStrictEqual(yield* paused, { enabled: 0, next: null, told: [reason] });
+        // A second run under way says it once: the task is paused already.
+        yield* Effect.flip(run("run-2", { bot: "hugo" }));
+        assert.lengthOf((yield* paused).told, 1);
+      }),
+    { bot: "hugo" },
+  ),
+);
+
+it.effect("a task given another bot while it was sent goes on", () =>
+  withTasks(
+    () =>
+      Effect.gen(function* () {
+        yield* madeOfTask(id, { nextRunAt: NEXT });
+        yield* Effect.flip(run("run-1", { bot: "hugo" }));
+        assert.deepStrictEqual(yield* paused, { enabled: 1, next: NEXT, told: [] });
+      }),
+    { bot: "arthur" },
+  ),
+);
+
+it.effect("a task whose thread went to another machine is paused, and its owner is told why", () =>
+  withTasks(({ departed, launches, sends }) =>
+    Effect.gen(function* () {
+      yield* madeOfTask(id, { threadId: kept, nextRunAt: NEXT });
+      departed.add(kept);
+      const { reason } = yield* Effect.flip(run("run-1"));
+      assert.deepStrictEqual(yield* paused, { enabled: 0, next: null, told: [reason] });
+      assert.deepStrictEqual([launches, sends], [[], []]);
+    }),
+  ),
+);
+
+it.effect("a task goes with the thread it opened when that one is deleted before it is kept", () =>
+  withTasks(({ deleted }) =>
+    Effect.gen(function* () {
+      yield* madeOfTask(id);
+      deleted.add(opened);
+      yield* run("run-1");
+      const sql = yield* SqlClient.SqlClient;
+      assert.deepStrictEqual(yield* sql`SELECT automation_id FROM automations`, []);
+      assert.deepStrictEqual(yield* sql`SELECT task_id FROM automation_tasks`, []);
     }),
   ),
 );

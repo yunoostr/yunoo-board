@@ -15,6 +15,7 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import { ServerActivation } from "../serverActivation.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import { scheduledTaskLayer } from "./testing/scheduledTaskLayer.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -34,7 +35,7 @@ const dependencies = Layer.mergeAll(
   Layer.mock(ThreadManagementService.ThreadManagementService)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
 );
-const serviceLayer = ScheduledTaskService.layer.pipe(Layer.provide(dependencies));
+const serviceLayer = scheduledTaskLayer.pipe(Layer.provide(dependencies));
 const decodeInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
 const input = {
   commandId: "interval-duration",
@@ -116,7 +117,7 @@ it.effect.each([
 );
 
 // Each launch takes two minutes, so a manual run can start before the run time and end after it.
-const slowLaunchLayer = ScheduledTaskService.layer.pipe(
+const slowLaunchLayer = scheduledTaskLayer.pipe(
   Layer.provide(
     Layer.merge(
       dependencies,

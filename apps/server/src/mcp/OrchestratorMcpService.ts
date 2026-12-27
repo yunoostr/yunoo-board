@@ -347,6 +347,7 @@ function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask
       ? {}
       : { webhookSignature: task.webhook.hasSecret ? "set" : "none" }),
     ...(task.blockedByPolicy === undefined ? {} : { blockedByPolicy: task.blockedByPolicy }),
+    ...(task.addedSteps === undefined ? {} : { addedSteps: task.addedSteps }),
   };
 }
 
@@ -2964,7 +2965,7 @@ const make = Effect.gen(function* () {
         );
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
         yield* scheduledTasks
-          .delete({ id: existing.id })
+          .delete({ id: existing.id }, { keepsAddedSteps: true })
           .pipe(
             Effect.mapError((error) =>
               failure("orchestration_error", `Could not delete scheduled task: ${error.message}`),

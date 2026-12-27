@@ -138,6 +138,7 @@ export const isStoredSecret = (fileName: string) => fileName.endsWith(".bin");
 export const SECRET_COLUMNS = {
   automation_hooks: ["token", "signing_key"],
   workflow_hooks: ["token"],
+  automation_tasks: ["webhook_token", "webhook_secret"],
   scheduled_tasks: ["webhook_token", "webhook_secret"],
 } as const;
 

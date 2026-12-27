@@ -278,6 +278,8 @@ export const ScheduledTask = Schema.Struct({
   webhook: Schema.optional(ScheduledTaskWebhookEndpoint),
   /** Why the task cannot run regardless of `enabled`, such as a managed policy refusing webhooks. */
   blockedByPolicy: Schema.optionalKey(Schema.String),
+  /** How many steps its owner added around the prompt, in its automation. Absent: none. */
+  addedSteps: Schema.optionalKey(Schema.Int),
 });
 export type ScheduledTask = typeof ScheduledTask.Type;
 

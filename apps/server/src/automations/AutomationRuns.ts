@@ -42,6 +42,7 @@ import {
   usesTriggerBody,
   whileRunningOf,
   ThreadId,
+  type ScheduledTaskId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -62,6 +63,7 @@ import type * as Statement from "effect/sql/Statement";
 import * as Stream from "effect/Stream";
 
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import {
   type ForgeSource,
   Issue,
@@ -735,6 +737,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const forge = yield* WorkflowForge;
   const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
   const bots = yield* Effect.serviceOption(Bots.Bots);
+  const scheduledTasks = yield* Effect.serviceOption(ScheduledTaskService.ScheduledTaskService);
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
 
   /** A call's trigger needs a policy that allows it, and a key when it checks signatures. */
@@ -767,6 +770,26 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       }
     }
     return problems;
+  });
+
+  /** The scheduled task `id` holds. What plans the tasks is not there in some tests. */
+  const taskIn = Effect.fnUntraced(function* (id: AutomationId, graph: AutomationGraph) {
+    if (graph.trigger?.type !== "scheduledTask" || Option.isNone(scheduledTasks)) return null;
+    const [task] = yield* sql<{ readonly id: ScheduledTaskId }>`
+      SELECT task_id AS "id" FROM automation_tasks WHERE automation_id = ${id}
+    `.pipe(Effect.mapError(readFailed));
+    return task === undefined ? null : { id: task.id, service: scheduledTasks.value };
+  });
+  /** A task is turned on here under the same conditions as anywhere else. */
+  const turnOnProblems = Effect.fnUntraced(function* (id: AutomationId, graph: AutomationGraph) {
+    const task = yield* taskIn(id, graph);
+    if (task === null) return [];
+    return yield* task.service.requireCanTurnOn(task.id).pipe(
+      Effect.as([]),
+      Effect.catch(({ message }) =>
+        Effect.succeed([{ code: "taskRefused", step: "trigger", message }]),
+      ),
+    );
   });
 
   /** Only the automation the server made of a scheduled task starts and sends as one. */
@@ -1115,18 +1138,16 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     heldFailing.forgetAll(id);
   }, Effect.mapError(storageFailed));
 
-  /** A prompt a scheduled task sends has the limits of tasks; on any other start, it is a bot's. */
-  const hasBot = ({ steps, trigger }: AutomationGraph) =>
-    steps.some(
-      (each) =>
-        each.type === "bot" || (each.type === "prompt" && trigger?.type !== "scheduledTask"),
-    );
   /**
-   * Whether an automation's starts are counted: it may start itself, by its bot or what it writes.
-   * A scheduled task's never are, whatever steps the owner adds: one may run every minute.
+   * Whether its starts count as a bot's. A scheduled task's never do, whatever steps the owner
+   * adds: one may run every minute, and would leave the other automations no room.
    */
+  const hasBot = ({ steps, trigger }: AutomationGraph) =>
+    trigger?.type !== "scheduledTask" &&
+    steps.some((each) => each.type === "bot" || each.type === "prompt");
+  /** Whether an automation's starts are counted: it may start itself, by its bot or what it writes. */
   const isCounted = (graph: AutomationGraph) =>
-    graph.trigger?.type !== "scheduledTask" && (hasBot(graph) || graph.steps.some(writesOutside));
+    hasBot(graph) || (graph.trigger?.type !== "scheduledTask" && graph.steps.some(writesOutside));
 
   /** Those with a bot step. One that cannot be read may have had a bot. */
   const withBots = <Row extends { readonly id: AutomationId; readonly version: number }>(
@@ -1739,7 +1760,13 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       return paused;
     }
     const { published } = yield* automations.find(input);
-    const problems = published === null ? [] : yield* callProblems(input.id, published);
+    const problems =
+      published === null
+        ? []
+        : [
+            ...(yield* callProblems(input.id, published)),
+            ...(yield* turnOnProblems(input.id, published)),
+          ];
     if (problems.length > 0) return yield* new AutomationGraphError({ problems });
     // Before it is on: a sweep would start them. What it had no room to read is dropped too, all
     // under the lock, so a read under way keeps no more in between.
@@ -3368,26 +3395,41 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const health = yield* StorageHealth;
   let outageSeen = health.last();
   const sweep = Effect.gen(function* () {
-    // Off, every automation forgets when it was next due and since when it looks at new items,
-    // in the database, so turned on again, after a restart or not, it counts from then: what was
-    // missed or came in while off starts nothing.
-    if (!(yield* isOn)) {
+    const now = yield* DateTime.now;
+    const isAllOn = yield* isOn;
+    // Written first, as it tells whether the rest can be stored.
+    if (isAllOn) {
+      yield* inbox.forgetMade(
+        DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
+      );
+    } else {
+      // Off, every automation forgets when it was next due and since when it looks at new items,
+      // in the database, so turned on again, after a restart or not, it counts from then: what was
+      // missed or came in while off starts nothing.
       yield* inbox.forgetWatch(null);
       yield* inbox.forgetIssues(null);
-      return yield* sql`DELETE FROM automation_schedules`;
+      yield* sql`DELETE FROM automation_schedules`;
     }
-    const now = yield* DateTime.now;
-    // First, as it tells whether the rest can be stored.
-    yield* inbox.forgetMade(
-      DateTime.formatIso(DateTime.subtract(now, { days: Duration.toDays(MADE_KEPT) })),
-    );
     yield* health.taken;
     for (const outage of health.after(outageSeen)) {
       yield* inbox.deadlinesMoved(outage);
       outageSeen = outage.id;
     }
     // Waits and approvals end on moments kept apart from the engine, whose timers start over.
-    const { wakes, overdue } = yield* inbox.due(DateTime.formatIso(now));
+    const due = yield* inbox.due(DateTime.formatIso(now));
+    // Off, only the scheduled tasks still run.
+    const running = isAllOn
+      ? null
+      : new Set(
+          (yield* sql<{ readonly runId: string }>`
+            SELECT r.run_id AS "runId" FROM workflow_runs r JOIN automation_tasks t
+              ON r.workflow = ${Automations.AUTOMATION_PREFIX} || t.automation_id
+            WHERE r.ended_at IS NULL
+          `).map(({ runId }) => runId),
+        );
+    const isRunning = ({ runId }: { readonly runId: string }) => running?.has(runId) ?? true;
+    const wakes = due.wakes.filter(isRunning);
+    const overdue = due.overdue.filter(isRunning);
     for (const { runId, step } of wakes) {
       yield* workflows.signal({ runId, wait: step }, null, { id: `wake:${runId}:${step}` }).pipe(
         Effect.andThen(inbox.woke(runId, step)),
@@ -3399,6 +3441,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .withdraw(runId, step, { by: "the deadline", reason: "No answer came before it." })
         .pipe(Effect.catchCause((cause) => Effect.logWarning("An approval did not expire", cause)));
     }
+    if (!isAllOn) return;
     yield* inbox
       .waitingForMachines(DateTime.formatIso(now))
       .pipe(
@@ -3749,6 +3792,19 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     );
     for (const each of others) each.used = true;
     for (const each of going) each.ran.add(tried.thing);
+    // What plans the task starts it, as it does on time: its last run and its count are kept there.
+    const task = yield* taskIn(input.id, graph);
+    if (task !== null) {
+      tried.used = true;
+      return yield* task.service.startNow(task.id).pipe(
+        Effect.map((runId) => ({ runId })),
+        Effect.mapError(({ message }) => {
+          for (const each of [tried, ...others]) each.used = false;
+          for (const each of going) each.ran.delete(tried.thing);
+          return new AutomationRunError({ problem: message });
+        }),
+      );
+    }
     return yield* workflows
       .start(Automations.workflowName(input.id), payload, {
         idempotencyKey: key,
