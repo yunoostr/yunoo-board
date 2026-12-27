@@ -22,35 +22,46 @@ import { triedSteps } from "./automationForReal.logic";
 import { useInfoNames } from "./automationInfos";
 import { useOpening } from "./automationRunText";
 
-/** The bots of the machine an automation runs on, for its steps to name. */
+/** The bots the steps of an automation can name: those of its machine, and of the linked ones. */
 export interface StepBots {
+  /** The machine the automation runs on. */
   readonly environmentId: EnvironmentId;
-  readonly list: ReadonlyArray<Bot>;
-  /** False until the server has sent its bots: none is held to be deleted before that. */
-  readonly loaded: boolean;
+  readonly machines: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly bots: ReadonlyArray<Bot> | null;
+    /** Kept from before, until the server sends its bots again. */
+    readonly fromCache: boolean;
+  }>;
 }
 
 export function useStepBots(environmentId: EnvironmentId): StepBots {
-  const known = useAtomValue(botEnvironmentsAtom).find(
-    (each) => each.environmentId === environmentId,
-  );
-  return {
-    environmentId,
-    list: known?.bots ?? NO_BOTS,
-    loaded: known !== undefined && known.bots !== null && !known.fromCache,
-  };
+  return { environmentId, machines: useAtomValue(botEnvironmentsAtom) };
 }
-const NO_BOTS: ReadonlyArray<Bot> = [];
 
-export const botOf = (bots: StepBots, step: { readonly bot?: string | undefined }) =>
-  bots.list.find((bot) => bot.id === step.bot);
+/** The machine the bot of a step lives on: two machines can have a bot of the same id. */
+const homeOf = (bots: StepBots, step: AutomationStep) => {
+  const home = step.type === "bot" ? (step.environment ?? bots.environmentId) : bots.environmentId;
+  return bots.machines.find((each) => each.environmentId === home);
+};
+
+/** The bot a step names, with its machine; undefined when this phone does not know it. */
+export function botOf(bots: StepBots, step: AutomationStep) {
+  if (step.type !== "bot" && step.type !== "prompt") return undefined;
+  const home = homeOf(bots, step);
+  const bot = home?.bots?.find((each) => each.id === step.bot);
+  return home === undefined || bot === undefined
+    ? undefined
+    : { environmentId: home.environmentId, bot };
+}
 
 /** Whether the step names a bot that was deleted. */
-export const isBotGone = (bots: StepBots, step: AutomationStep) =>
-  (step.type === "bot" || step.type === "prompt") &&
-  step.bot !== undefined &&
-  bots.loaded &&
-  botOf(bots, step) === undefined;
+export function isBotGone(bots: StepBots, step: AutomationStep) {
+  if ((step.type !== "bot" && step.type !== "prompt") || step.bot === undefined) return false;
+  const home = homeOf(bots, step);
+  // None is held to be deleted before its machine has sent its bots.
+  const isLoaded = home !== undefined && home.bots !== null && !home.fromCache;
+  return isLoaded && botOf(bots, step) === undefined;
+}
 
 /** A length of time: "1 hour", "2 days". */
 export function useDuration() {
@@ -93,7 +104,7 @@ export function useStepName(bots: StepBots) {
       case "condition":
         return gt`Two paths`;
       case "bot":
-        return botOf(bots, step)?.name ?? gt`A bot`;
+        return botOf(bots, step)?.bot.name ?? gt`A bot`;
       case "prompt":
         return step.threadTitle || gt`Send a prompt`;
       case "wait":
@@ -183,7 +194,7 @@ export function useStepAction(bots: StepBots) {
       case "workflow":
         return gt`Runs the workflow ${{ workflow: step.workflow ?? "…" }}`;
       case "bot": {
-        const name = botOf(bots, step)?.name ?? gt`A bot`;
+        const name = botOf(bots, step)?.bot.name ?? gt`A bot`;
         return item === null ? gt`${{ name }} works` : gt`${{ name }} works on ${{ item }}`;
       }
       case "prompt":

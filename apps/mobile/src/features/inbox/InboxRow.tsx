@@ -1,6 +1,7 @@
 import { inboxAskText, inboxDecisionText, inboxRowText } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId, InboxItem } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react-native";
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
@@ -90,6 +91,70 @@ export function InboxFaces(props: {
   );
 }
 
+/** A line of the inbox, whoever asks. */
+export function InboxRowLayout(props: {
+  readonly leading: ReactNode;
+  /** What it is about, over its title. */
+  readonly about: string;
+  readonly date: string;
+  readonly title: string;
+  /** Who wrote the title, when not the owner nor the app. */
+  readonly origin?: string | undefined;
+  readonly excerpt: string;
+  readonly hasDot: boolean;
+  readonly selected?: boolean | undefined;
+  readonly accessibilityLabel: string;
+  readonly onPress: () => void;
+}) {
+  const locale = useFormattingLocale();
+  const { excerpt, origin, selected } = props;
+  const muted = selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ selected: selected === true }}
+      onPress={props.onPress}
+      className={cn(
+        "-mx-2 flex-row items-start gap-3 rounded-xl px-2 py-3 active:opacity-60",
+        selected && "bg-thread-selected",
+      )}
+    >
+      <View className="mt-3.5 w-2 items-center">
+        {props.hasDot ? <View className="size-2 rounded-full bg-primary" /> : null}
+      </View>
+      {props.leading}
+      <View className="min-w-0 flex-1 gap-0.5">
+        <View className="flex-row items-baseline justify-between gap-2">
+          <Text textRole="caption" numberOfLines={1} className={cn("min-w-0 flex-1", muted)}>
+            {props.about}
+          </Text>
+          <Text textRole="caption" className={muted}>
+            {formatInboxTime(props.date, locale)}
+          </Text>
+        </View>
+        <Text
+          textRole="body"
+          numberOfLines={2}
+          className={cn("font-yunoo-semibold", selected && "text-thread-selected-foreground")}
+        >
+          {props.title}
+        </Text>
+        {origin === undefined ? null : (
+          <Text textRole="caption" className={muted}>
+            {origin}
+          </Text>
+        )}
+        {excerpt === "" ? null : (
+          <Text textRole="caption" numberOfLines={2} className={muted}>
+            {excerpt}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 /** One item of the inbox: who, which ticket, and the question, or what was decided. */
 export function InboxRow(props: {
   readonly environmentId: EnvironmentId;
@@ -102,7 +167,6 @@ export function InboxRow(props: {
   const { environmentId, item, done } = props;
   const gt = useGT();
   const m = useMessages();
-  const locale = useFormattingLocale();
   const botName = useInboxBotName(environmentId);
   const question = inboxAskText(item, botName, m).question;
   const row = inboxRowText(item, (done ? inboxDecisionText(item, botName, m) : null) ?? question);
@@ -110,62 +174,18 @@ export function InboxRow(props: {
   const unread = !done && item.readAt === null;
   const ticketLine = inboxTicketLine(item);
   return (
-    <Pressable
-      accessibilityRole="button"
+    <InboxRowLayout
+      leading={<InboxFaces environmentId={environmentId} item={item} done={done} />}
+      about={ticketLine}
+      date={done ? (item.doneAt ?? item.createdAt) : item.createdAt}
+      title={text}
+      excerpt={row.excerpt}
+      hasDot={unread}
+      selected={props.selected}
       accessibilityLabel={
         unread ? gt`Unread, ${{ ticket: ticketLine }}: ${{ text }}` : `${ticketLine}: ${text}`
       }
-      accessibilityState={{ selected: props.selected === true }}
       onPress={props.onPress}
-      className={cn(
-        "-mx-2 flex-row items-start gap-3 rounded-xl px-2 py-3 active:opacity-60",
-        props.selected && "bg-thread-selected",
-      )}
-    >
-      <View className="mt-3.5 w-2 items-center">
-        {unread ? <View className="size-2 rounded-full bg-primary" /> : null}
-      </View>
-      <InboxFaces environmentId={environmentId} item={item} done={done} />
-      <View className="min-w-0 flex-1 gap-0.5">
-        <View className="flex-row items-baseline justify-between gap-2">
-          <Text
-            textRole="caption"
-            numberOfLines={1}
-            className={cn(
-              "min-w-0 flex-1",
-              props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted",
-            )}
-          >
-            {ticketLine}
-          </Text>
-          <Text
-            textRole="caption"
-            className={
-              props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted"
-            }
-          >
-            {formatInboxTime(done ? (item.doneAt ?? item.createdAt) : item.createdAt, locale)}
-          </Text>
-        </View>
-        <Text
-          textRole="body"
-          numberOfLines={2}
-          className={cn("font-yunoo-semibold", props.selected && "text-thread-selected-foreground")}
-        >
-          {text}
-        </Text>
-        {row.excerpt === "" ? null : (
-          <Text
-            textRole="caption"
-            numberOfLines={2}
-            className={
-              props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted"
-            }
-          >
-            {row.excerpt}
-          </Text>
-        )}
-      </View>
-    </Pressable>
+    />
   );
 }

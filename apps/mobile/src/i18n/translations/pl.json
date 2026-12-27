@@ -11708,10 +11708,12 @@
   "e1d9bc9abe837fb0": "Nie opublikowano jej",
   "c8e9b81a8a11c9a7": "Jej szkic zawiera zmiany, które jeszcze nie działają. Opublikuj ją na komputerze, gdzie możesz je zobaczyć.",
   "ef1f8206321b1c8a": "Ta wersja nie potrafi pokazać części tej automatyzacji. Opublikuj ją na komputerze, gdzie można ją zobaczyć.",
+  "e40493d791423d3e": ["Nie opublikowano jej: ", ["problem"]],
+  "73a678084fb841c7": "Nie opublikowano jej: w międzyczasie zmieniło się to, kto może wywołać jej adres. Sprawdź, co zmieni publikacja, a potem opublikuj.",
   "8085c92047ea56db": "Nie nadeszła odpowiedź: mogła zostać opublikowana. Zamknij to i sprawdź jej stan, zanim spróbujesz ponownie.",
+  "db6dc83cb327adf2": "Mogła zostać opublikowana: komputer nie zdołał wszystkiego zapisać. Zamknij to i sprawdź jej stan, zanim spróbujesz ponownie.",
   "546864fe9f9ce7ef": "Nie opublikowano jej: w międzyczasie została zmieniona lub opublikowana. Zamknij to i najpierw obejrzyj ją ponownie.",
   "b2a117404ccbf734": "Nie opublikowano jej: w tej postaci nie może jeszcze działać.",
-  "e40493d791423d3e": ["Nie opublikowano jej: ", ["problem"]],
   "b3a5fbbe45a4bf16": "Opublikuj",
   "7cb8fffa83af04d9": "Jej adres zostanie zamknięty na Internet, ponieważ wywołania nie są już podpisywane: usługi online nie będą mogły go wywołać. Potem możesz go ponownie otworzyć.",
   "328bb0fd1ea6360e": "Jej adres zostanie zamknięty na Internet, ponieważ wywołanie już jej nie uruchamia: usługi online nie będą mogły go wywołać.",
@@ -11803,6 +11805,7 @@
   "132224492ff70a4b": ["„", ["text"], "”"],
   "1d940046a255ddc9": [["item"], ": ", ["result"]],
   "a787e50859c39b4f": "Otwórz jego wątek",
+  "9a726dafca1759f6": "Odpowiedz",
   "c1664f6687ef9819": "Odpowiedz w jego wątku",
   "418c1721efc9c9e5": ["Działa od ", ["when"]],
   "97df44dab3fd5a35": [["when"], ": zakończona"],
@@ -11868,6 +11871,8 @@
   "0f5b427987aa98b9": "Szkic",
   "bdd70951eef90656": "Aktywna",
   "38d62935b96ee5f0": "Wstrzymana",
+  "6debdd7680d1bcce": ["Odpowiedz (", ["count"], ")"],
+  "e3de0ca3732ad819": ["Odpowiedz na ", ["automation"]],
   "5553b5f728353cef": ["Zobacz uruchomienie: ", ["automation"]],
   "2012ced357d8c997": "Żadna automatyzacja nie pasuje.",
   "d23d1416da4684c1": "Nic jeszcze nie działa. Utwórz automatyzację na komputerze, a pojawi się tutaj.",
@@ -11911,6 +11916,14 @@
   "a4e59a231ef415b5": "Jeszcze nie działała",
   "b2626189c12d1495": ["Zatrzymana ", ["when"], ": krok się nie powiódł"],
   "de6c216bb395aaed": ["Zatrzymana ", ["when"], ": krok „", ["step"], "” się nie powiódł"],
+  "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
+  "12dc7827a7b3600c": ["Czeka na Twoją zgodę, słowami bota: ", ["question"]],
+  "6660e82278823e63": ["Czeka na Twoją zgodę, słowami zgłoszenia: ", ["question"]],
+  "18679bf8b1cbc690": ["Czeka na Twoją zgodę, słowami pull requesta: ", ["question"]],
+  "433f3c61d0092b8e": [
+    "Czeka na Twoją zgodę, słowami odczytanymi przez automatyzację: ",
+    ["question"]
+  ],
   "e5c53813e256fccc": "dzisiaj",
   "94462360aca2f916": "wczoraj",
   "4a748b93515e6632": ["dzisiaj o ", ["time"]],
@@ -13048,6 +13061,99 @@
   "002002033d8524aa": ["“", ["title"], "” zostanie usunięty."],
   "1abf6226cbbaa6cb": "Odrzuć",
   "12a912f709be37d3": "Nie udało się usunąć oczekującego zadania.",
+  "babb2176ac8074b8": ["nie może przejść do ", ["state"], ": tego stanu już nie ma"],
+  "d17e005d21ae1d58": "nie można znaleźć",
+  "323f68f83011e573": "nie można scalić: commit nie jest znany",
+  "fc8c859d5ad918ae": "nie można scalić: są nowsze commity niż ten, który zatwierdzono",
+  "34e56c261669a6f5": "nie można scalić: jest zamknięty",
+  "c218affc8ee8db93": "w obecnym stanie nie można zmienić",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "może dostać komentarz",
+        "few": ["może dostać ", ["count"], " komentarze"],
+        "many": ["może dostać ", ["count"], " komentarzy"],
+        "other": ["może dostać ", ["count"], " komentarze"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "dostaje komentarz",
+        "few": ["dostaje ", ["count"], " komentarze"],
+        "many": ["dostaje ", ["count"], " komentarzy"],
+        "other": ["dostaje ", ["count"], " komentarze"]
+      }
+    ]
+  ],
+  "94128d51e27389a8": "może zostać przypisane",
+  "adeab5de1625a272": ["zostanie przypisane do: ", ["name"]],
+  "a2e6d8bfb02b98b1": ["przechodzi do ", ["state"]],
+  "d4f0fc691ec58a8e": ["priorytet zostanie ustawiony na ", ["priority"]],
+  "96465f8e57b8473a": "traci etykiety",
+  "b20061fb8f919359": ["etykiety zostaną zastąpione przez: ", ["labels"]],
+  "6e31d6ec2eb141db": ["etykiety do dodania: ", ["labels"]],
+  "27d44f16a712d3a9": "może zostać utworzone",
+  "84651609c1744eb2": "zostanie utworzone",
+  "f0b65813aec60dc8": ["zostanie scalony na commicie ", ["commit"], ", i żadnym późniejszym"],
+  "8c64acb67c8d85ce": "zmienia się",
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (tak było już w chwili pytania)"],
+        "few": [["changes"], " (wszystko to było już tak w chwili pytania)"],
+        "many": [["changes"], " (wszystko to było już tak w chwili pytania)"],
+        "other": [["changes"], " (wszystko to było już tak w chwili pytania)"]
+      }
+    ]
+  ],
+  "1c9f4dc6d6554720": "Yunoo nie mógł tego sprawdzić.",
+  "5935e555d36c954e": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " nie jest połączony."],
+  "976469de09655fd5": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " prosi o odczekanie."],
+  "329d67fc77d64054": ["Yunoo nie mógł tego sprawdzić: ", ["service"], " nie odpowiada."],
+  "1f4a649a55a78b9a": ["Yunoo nie mógł tego sprawdzić w ", ["service"], "."],
+  "4c2cd9cc5b2f23ed": "Nowe zgłoszenie",
+  "12bea37f6f90c141": ["Nowe zgłoszenie: ", ["title"]],
+  "535943ddadd9ae9b": "Jeszcze nieznany pull request",
+  "cc599fc3fb66e427": "Jeszcze nieznane zgłoszenie",
+  "669ccbbef8db71b5": "Potem bot może zabrać się do pracy i zmienić inne rzeczy.",
+  "7bfda3d6ce3a9e76": ["Potem ", ["name"], " może zabrać się do pracy i zmienić inne rzeczy."],
+  "475e91f8b7e45661": ["Jeśli wybierzesz „", ["choice"], "”"],
+  "d59ce8b06c9fac47": "Nic się nie zmienia: automatyzacja na tym się kończy.",
+  "72ebe8d19a29eb03": "W obecnym stanie automatyzacja zatrzyma się w tym miejscu: jednego kroku nie da się wykonać.",
+  "d7511c4634917897": ["Potem przepływ ", ["name"], " może się uruchomić i zmienić inne rzeczy."],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " może zostać scalony na commicie ",
+    ["commit"],
+    ", i żadnym późniejszym."
+  ],
+  "dc5e28e99854e201": "Do twojej skrzynki może trafić wiadomość.",
+  "7eca2b4333932ba6": "Automatyzacja zapyta cię ponownie, zanim pójdzie dalej.",
+  "63a41326a3a23950": "Automatyzacja może zapytać cię ponownie później.",
+  "06bebf565e02fedd": "W zależności od dalszych kroków może zmienić się coś jeszcze.",
+  "64c0e6c7e4f560e1": "Mogą zmienić się inne rzeczy, a Yunoo nie potrafi powiedzieć jakie.",
+  "24cb27df6ff1c9fc": "Zatwierdź",
+  "595bddf2b8ca27f2": "Odrzuć",
+  "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
+  "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
+  "c728c3edc2017399": "Nie wróciła żadna odpowiedź: Twój wybór mógł dotrzeć. Możesz bezpiecznie wybrać jeszcze raz, liczy się tylko pierwszy otrzymany wybór.",
+  "d21029ee04664d68": "Nie odłożono jej. Spróbuj ponownie.",
+  "d27377e3d05dde53": "Odłóż",
+  "5294a6e0cc28ce36": "To robi się na komputerze.",
+  "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
+  "7063ce72c6b4e142": [["machine"], " is offline."],
+  "3bea54733b4283d6": "Otwórz uruchomienie workflowu",
+  "72e7c6715f434c10": "Zobacz automatyzację",
+  "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
+  "f1542f9c3b9e65a7": [["name"], " czeka na Twoją zgodę, aby kontynuować."],
   "fad6916d0976b676": "and",
   "4c1cbf09df577d5b": [
     [
@@ -13071,10 +13177,7 @@
   "1b724aa461039271": "Odrzuć",
   "1c222abac68ff49d": "Zatrzymaj",
   "f9069de91ef70184": "The answer was not sent",
-  "7063ce72c6b4e142": [["machine"], " is offline."],
-  "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
   "3c1b66a2c683daa3": "Send",
-  "9a726dafca1759f6": "Reply",
   "8f28480564d6452e": "Open the chat",
   "106cd1f2326e57d5": ["Otwórz czat: ", ["bot"]],
   "ecfe4299ab3f4328": "This item no longer exists.",
@@ -13098,6 +13201,196 @@
   ],
   "c9c000c7afae13bd": "Odpowiedziano.",
   "9bd09744be886094": ["Odpowiedziano: ", ["answer"]],
+  "94fc391493f773bd": "Ta wiadomość jest odłożona: uruchomienie wznowiono lub zatrzymano albo została odłożona ręcznie.",
+  "5a82e9a79fe278f7": "Ta wiadomość jest odłożona.",
+  "a831858152688f2d": "Odłożono tę wiadomość.",
+  "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
+  "4ee96ab2ed21fbcf": ["Wybrano „", ["choice"], "”. Automatyzacja działała dalej."],
+  "5b31d5ea11bc9652": "Odrzucono. Automatyzacja poszła drugą ścieżką.",
+  "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
+  "36fd2ec6ad168a2c": "Odpowiedź nie nadeszła na czas. Automatyzacja działała dalej bez niej.",
+  "204c0962da978f2b": [
+    "Odpowiedź nie nadeszła na czas. Automatyzacja sama wybrała „",
+    ["choice"],
+    "”."
+  ],
+  "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
+  "5590d52563aeea73": [
+    "Workflow „",
+    ["workflow"],
+    "” jest wstrzymany. Automatyzacja będzie kontynuowana, gdy zostanie wznowiony."
+  ],
+  "7482d3e468ef8766": [
+    "Workflow „",
+    ["workflow"],
+    "”, uruchomiony przez krok „",
+    ["step"],
+    "”, jest wstrzymany. Automatyzacja będzie kontynuowana, gdy zostanie wznowiony."
+  ],
+  "00ec8baf60515e88": [
+    "Jest włączona, ale ostatnie uruchomienie zatrzymało się: nie udało się odczytać opisu ",
+    ["item"],
+    "."
+  ],
+  "d51b02cd94876e40": "Ten tytuł napisał bot",
+  "502fd68ed19de45f": "Napisane przez bota",
+  "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",
+  "b20da05fdf0522ff": "Ze zgłoszenia",
+  "581cfe30d122d904": "Ten tytuł pochodzi z pull requesta",
+  "4859b4656cbf3213": "Z pull requesta",
+  "118b34e96220c259": "Ten tytuł pochodzi z tego, co odczytała automatyzacja",
+  "136072c9b5d5ee97": "Z tego, co odczytała automatyzacja",
+  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już pull requestów w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już pull requestów w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już zgłoszeń w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już zgłoszeń w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już pull requestów w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po zainstalowaniu narzędzia."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już pull requestów w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po zainstalowaniu narzędzia."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już zgłoszeń w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po zainstalowaniu narzędzia."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już zgłoszeń w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po zainstalowaniu narzędzia."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Etykieta „", ["label"], "” już nie istnieje w ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącej etykiety."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącej etykiety."]
+      }
+    ]
+  ],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
   "6a66deb361123960": "Wysyłanie komentarza",
   "75a44bdd14d5f8f2": "Komentarz",
   "77a81425efc4d055": "Odbiorcy komentarza",

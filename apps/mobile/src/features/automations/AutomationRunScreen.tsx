@@ -25,6 +25,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { cn } from "../../lib/cn";
 import { automationEnvironment, useEnvironmentAutomations } from "../../state/automations";
+import { useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useWorkflowThreadOpener } from "../workflows/WorkflowStepCard";
 import { StepMark, type StepTone, usePalette } from "../workflows/WorkflowTimeline";
@@ -170,7 +171,7 @@ function BotSaid(props: {
   const withheld = useWithheldText();
   const { bots, open, step } = props;
   const run = botStepRun(props.detail, step.id);
-  const bot = botOf(bots, step);
+  const worked = botOf(bots, step);
   const given = (step.answers ?? []).flatMap((answer) => {
     const text = givenText(run?.result?.answers[answer.key]);
     return text === null ? [] : [{ label: answer.label, text }];
@@ -187,8 +188,8 @@ function BotSaid(props: {
       onPress={open ?? undefined}
       className="flex-row items-start gap-3 active:opacity-60"
     >
-      {bot === undefined ? null : (
-        <BotFace environmentId={bots.environmentId} bot={bot} mood="idle" size={28} />
+      {worked === undefined ? null : (
+        <BotFace environmentId={worked.environmentId} bot={worked.bot} mood="idle" size={28} />
       )}
       <View className="min-w-0 flex-1 gap-1">
         {lines.map((line) => (
@@ -244,6 +245,11 @@ function StepNews(
     ran.state === "waiting" && step.type === "approval"
       ? written(step.question, props.results)
       : "";
+  const approvals = useWaitingApprovals(environmentId, props.automationId);
+  const request =
+    ran.state === "waiting"
+      ? approvals.find((item) => item.runId === detail.run.runId && item.step === step.id)
+      : undefined;
   const isOver = ran.state === "done" || ran.state === "cut" || ran.state === "failed";
   if (step.type === "bot" && ran.state === "done") {
     return <BotSaid bots={props.bots} step={step} detail={detail} open={open} />;
@@ -251,6 +257,7 @@ function StepNews(
   if (
     waiting.length === 0 &&
     asks === "" &&
+    request === undefined &&
     (open === null || (isOver && step.type !== "prompt"))
   ) {
     return null;
@@ -263,6 +270,13 @@ function StepNews(
           {withheld(line.text)}
         </Text>
       ))}
+      {request === undefined ? null : (
+        <Button
+          size="compact"
+          label={gt`Reply`}
+          onPress={() => navigation.navigate("InboxItem", { environmentId, itemId: request.id })}
+        />
+      )}
       {open === null ? null : (
         <Button
           size="compact"
@@ -491,7 +505,7 @@ export function AutomationRunScreen({ route }: StaticScreenProps<AutomationRunPa
         <AutomationsNotListed machine={machine} />
       ) : !wasDeleted && source.data !== null && steps.detail !== null ? (
         <RunBody
-          key={runId}
+          key={`${environmentId}/${automationId}/${runId}`}
           environmentId={environmentId}
           automationId={automationId}
           source={source.data}

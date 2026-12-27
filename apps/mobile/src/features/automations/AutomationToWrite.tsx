@@ -23,9 +23,9 @@ function LineIcon(props: {
   );
   switch (step.type) {
     case "bot": {
-      const bot = botOf(props.bots, step);
-      return bot === undefined ? null : (
-        <BotFace environmentId={props.bots.environmentId} bot={bot} mood="idle" size={24} />
+      const named = botOf(props.bots, step);
+      return named === undefined ? null : (
+        <BotFace environmentId={named.environmentId} bot={named.bot} mood="idle" size={24} />
       );
     }
     case "notify":

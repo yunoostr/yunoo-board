@@ -27,6 +27,8 @@ const { server, stubs } = vi.hoisted(() => ({
     detail: null as WorkflowRunDetail | null,
     toFix: null as AutomationStepToFix | null,
     failure: null as Error | null,
+    /** The approvals the automation waits on. */
+    approvals: [] as ReadonlyArray<object>,
     /** What the server does with what it is sent. */
     does: {} as Record<string, () => Reply | Promise<Reply>>,
     sent: [] as Array<{ readonly what: string; readonly input: object }>,
@@ -80,6 +82,9 @@ vi.mock("../../state/server", () => ({
     resumeWorkflowRun: { name: "resume", permissionAtom: () => "may" },
     cancelWorkflowRun: { name: "stop", permissionAtom: () => "may" },
   },
+}));
+vi.mock("../../state/automation-inbox", () => ({
+  useWaitingApprovals: () => server.approvals,
 }));
 vi.mock("../../state/automations", () => ({
   automationEnvironment: {
@@ -245,22 +250,21 @@ const list: AutomationListResult = {
 
 const refused = (error: Error) => AsyncResult.failure<never, Error>(Cause.fail(error));
 const mount = () => {
+  let params = { environmentId: "mac", automationId: "a-1", runId: "run-1" };
   const page = document.createElement("div");
   const root = createRoot(page);
-  const render = () =>
-    act(() =>
-      root.render(
-        <AutomationRunScreen
-          route={{ params: { environmentId: "mac", automationId: "a-1", runId: "run-1" } }}
-        />,
-      ),
-    );
+  const render = () => act(() => root.render(<AutomationRunScreen route={{ params }} />));
   render();
   const button = (label: string) =>
     [...page.querySelectorAll("button")].find((each) => each.textContent?.startsWith(label))!;
   return {
     page,
     render,
+    /** Shows a run of another machine in place of this one. */
+    showOn: (environmentId: string) => {
+      params = { ...params, environmentId };
+      render();
+    },
     button,
     tap: async (label: string, times = 1) =>
       act(async () => {
@@ -295,6 +299,7 @@ beforeEach(() => {
     detail: unsure,
     toFix: null,
     failure: null,
+    approvals: [],
     does: {},
   });
   server.sent.length = 0;
@@ -417,6 +422,15 @@ describe("a step that can be corrected", () => {
     expect(screen.button("Choose another state")).toBeDefined();
   });
 
+  it("keeps no correction for the run of another machine shown in its place", async () => {
+    using screen = mount();
+    await screen.tap("Choose another state");
+    await screen.tap("Todo");
+    expect(screen.button("Resume at this step").disabled).toBe(false);
+    screen.showOn("vps");
+    expect(screen.button("Resume at this step").disabled).toBe(true);
+  });
+
   it("says beside its field why a value is not taken, and lets it be corrected", async () => {
     server.does["fixStep"] = () =>
       AsyncResult.success({ problems: [{ field: "state", code: "gone" }] });
@@ -439,6 +453,30 @@ describe("a step that can be corrected", () => {
       expect.any(String),
     );
     expect(server.refresh).toHaveBeenCalled();
+  });
+});
+
+it("leads from the approval it waits for to the request of this run, not of another", async () => {
+  const ask = { id: "ask", title: "", type: "approval", question: [{ text: "Move it?" }] } as const;
+  server.source = {
+    ...source,
+    graph: { ...source.graph, steps: [ask], links: [{ from: "trigger", to: "ask" }] },
+  };
+  server.detail = {
+    run: run({ status: "waiting", detail: "asks ask", pauses: 0 }),
+    references: [],
+    steps: [step("ask", { status: "running", endedAt: null })],
+  };
+  server.approvals = [{ id: "other", runId: "run-0", step: "ask" }];
+  using screen = mount();
+  expect(screen.page.textContent).toContain("Move it?");
+  expect(screen.button("Reply")).toBeUndefined();
+  server.approvals = [...server.approvals, { id: "this", runId: "run-1", step: "ask" }];
+  screen.render();
+  await screen.tap("Reply");
+  expect(server.navigate).toHaveBeenCalledWith("InboxItem", {
+    environmentId: "mac",
+    itemId: "this",
   });
 });
 
