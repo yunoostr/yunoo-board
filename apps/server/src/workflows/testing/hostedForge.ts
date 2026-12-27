@@ -160,12 +160,12 @@ export const answers =
   };
 
 /** A client that asks `answer`, with no network. */
-export const clientOf = (answer: (path: string) => Answer) =>
+export const clientOf = (answer: (path: string, method: string) => Answer) =>
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request) =>
       Effect.sync(() => {
-        const { status, location, body } = answer(new URL(request.url).pathname);
+        const { status, location, body } = answer(new URL(request.url).pathname, request.method);
         return HttpClientResponse.fromWeb(
           request,
           Response.json(body ?? {}, {

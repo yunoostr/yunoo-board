@@ -507,7 +507,7 @@ const isIssueOperation = Schema.is(IssueOperationError);
  * A call that failed. A host or tracker that is not signed in, or whose tool is missing, says so
  * with its service, so the person is told in their language rather than in the server's words.
  */
-const forgeFailure = (said: string, cause: object) => {
+const forgeFailure = (said: string, cause: WorkflowForgeError["cause"]) => {
   const reason = isPullRequestUnavailable(cause) || isIssueUnavailable(cause) ? cause.reason : null;
   const trouble =
     reason === "cli-missing" || reason === "tool-missing"
@@ -647,16 +647,21 @@ export const readingOwn = ({ issues, pullRequests }: WorkflowForge["Service"]) =
     found.url === asked.url
       ? Effect.succeed(true)
       : owns({ project: asked.project, url: found.url }).pipe(
-          Effect.catch(({ cause, trouble = "unavailable" }) =>
-            isIssueOperation(cause) && cause.reason === "not-found"
-              ? Effect.succeed(false)
-              : Effect.fail(
-                  new WorkflowForgeError({
-                    reason: "Could not check that this is still in the project",
-                    trouble,
-                  }),
-                ),
-          ),
+          Effect.catch(({ cause }) => {
+            const isOperation = isIssueOperation(cause);
+            if (isOperation && cause.reason === "not-found") return Effect.succeed(false);
+            const said = "Could not check that this is still in the project";
+            const { trouble, service } = forgeFailure(said, cause);
+            return Effect.fail(
+              new WorkflowForgeError({
+                reason: said,
+                trouble:
+                  trouble ??
+                  (isOperation && cause.reason === "rate-limited" ? "waiting" : "unavailable"),
+                ...(service === undefined ? {} : { service }),
+              }),
+            );
+          }),
         );
   return WorkflowForge.of({
     issues: {

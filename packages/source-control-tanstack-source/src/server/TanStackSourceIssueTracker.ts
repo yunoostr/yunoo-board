@@ -365,20 +365,22 @@ export const make = Effect.gen(function* () {
 
     create: Effect.fn("TanStackSourceIssueTracker.create")(function* (input) {
       const path = yield* base("create", input);
-      const created = yield* read(
-        "create",
-        input,
-        {
+      const reply = yield* api
+        .response({
           method: "POST",
+          host: input.host,
+          operation: "create",
           path: `${path}/issues`,
           body: {
             title: input.title,
             ...(input.body.trim() === "" ? {} : { body: input.body }),
           },
-        },
-        Created,
-      );
+        })
+        .pipe(Effect.mapError(toTrackerError("create")));
+      const created = yield* decode("create", Created)(reply.text);
       const key = String(created.number);
+      // The address a listing gives it, which tells an automation what it filed itself.
+      const scope = Hosts.repositoryAt(reply.url) ?? input.scope;
       // Source takes labels and assignees on their own routes.
       if (input.labels.length > 0)
         yield* send("create", input, {
@@ -392,7 +394,7 @@ export const make = Effect.gen(function* () {
           path: `${path}/issues/${key}/assignees`,
           body: { assignees: input.assignees },
         });
-      return { key, displayKey: `#${key}`, url: issueUrl(input.host, input.scope, key) };
+      return { key, displayKey: `#${key}`, url: issueUrl(input.host, scope, key) };
     }),
 
     comment: Effect.fn("TanStackSourceIssueTracker.comment")(function* (input) {

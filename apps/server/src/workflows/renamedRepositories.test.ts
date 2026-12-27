@@ -12,6 +12,7 @@ import {
   hostedForge,
   HOSTS,
   projectId,
+  TITLE,
 } from "./testing/hostedForge.ts";
 import * as WorkflowForge from "./WorkflowForge.ts";
 
@@ -35,6 +36,28 @@ it.effect.each(CASES)("gives an issue one address, listed or read: $name", ({ ho
     const asked = `https://${host.host}${host.address.issues}8`;
     assert.strictEqual((yield* forge.issues.read({ project: projectId, url: asked })).url, url);
     assert.strictEqual((yield* forge.issues.read({ project: projectId, url })).url, url);
+  }),
+);
+
+it.effect("gives an issue it files the address the list gives it", () =>
+  Effect.gen(function* () {
+    const [host] = HOSTS;
+    const at = renamed(host);
+    const { forge } = yield* hostedForge(
+      host,
+      clientOf((path, method) => {
+        const answer = at(path);
+        if (method === "GET") return answer;
+        return answer.location === undefined
+          ? { status: 201, body: { number: 8 } }
+          : { ...answer, status: 307 };
+      }),
+    );
+    const filed = yield* forge.issues.create({ project: projectId, title: TITLE, labels: ["bug"] });
+    const [listed] = yield* forge.issues.list({ project: projectId, state: "open" });
+    // An automation knows what it filed by this address, and does not start on it again.
+    assert.strictEqual(filed.url, addressOf(host, "issues", 8));
+    assert.strictEqual(filed.url, listed?.url);
   }),
 );
 
@@ -122,5 +145,30 @@ it.effect.each(CASES)("tells a bot of the outage, not of another project: $name"
       assert.strictEqual(failure.code, "unavailable");
       assert.notInclude(reason, "renamed");
     }
+  }),
+);
+
+it.effect.each(
+  CASES.flatMap(({ host, name }) =>
+    (
+      [
+        [401, "disconnected"],
+        [429, "waiting"],
+      ] as const
+    ).map(([status, code]) => ({ host, status, code, name: `${name} ${code}` })),
+  ),
+)("tells a bot why an issue could not be checked: $name", ({ host, status, code }) =>
+  Effect.gen(function* () {
+    const { forge } = yield* hostedForge(
+      host,
+      clientOf((path) => (path.endsWith("/repos/me/app") ? { status } : renamed(host)(path))),
+    );
+    const url = `https://${host.host}${host.address.issues}8`;
+    const error = yield* Effect.flip(
+      WorkflowForge.readingOwn(forge).issues.read({ project: projectId, url }),
+    );
+    const { reason, failure } = failureOf(error);
+    assert.strictEqual(failure.code, code);
+    assert.notInclude(reason, "renamed");
   }),
 );
