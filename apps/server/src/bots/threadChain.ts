@@ -120,7 +120,9 @@ const workOf = Effect.fnUntraced(function* ({ id, until }: Moment) {
         json_extract(message.payload_json, '$.scheduledTaskId') IS NOT NULL
           OR json_extract(message.payload_json, '$.fromWorkflow') IS NOT NULL
           OR COALESCE(json_extract(message.payload_json, '$.notification.source.kind'), '')
-            = 'monitor' AS automatic,
+            = 'monitor'
+          OR json_extract(message.payload_json, '$.notification.source.monitored') IS NOT NULL
+          AS automatic,
         COALESCE(json_extract(message.payload_json, '$.createdBy'), 'user') = 'user'
           AND COALESCE(json_extract(message.payload_json, '$.creationSource'), '')
             IN ('web', 'mobile') AS typed,

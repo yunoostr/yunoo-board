@@ -22,6 +22,7 @@ import {
   type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2MessageOrigin,
   ScheduledTaskId,
 } from "@yunoo/contracts";
 import {
@@ -59,8 +60,26 @@ import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 const driver = ProviderDriverKind.make("codex");
 const instanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId, model: "test-model" };
-/** What says no person wrote a message: it stays on it wherever the message is sent again. */
-const automatic = { fromWorkflow: true, scheduledTaskId: ScheduledTaskId.make("task") } as const;
+/**
+ * What says who sent a message: it stays on it wherever the message is sent again. A steer carries
+ * no notification of its own; the mailbox cases cover delegated completions.
+ */
+const automatic = {
+  fromWorkflow: true,
+  scheduledTaskId: ScheduledTaskId.make("task"),
+  senderThreadId: ThreadId.make("thread:sender"),
+  linkedSender: {
+    environmentId: EnvironmentId.make("laptop"),
+    threadId: ThreadId.make("thread:linked"),
+    title: "Linked",
+  },
+  idleCompaction: "onReturn",
+} as const satisfies Required<
+  Omit<
+    OrchestrationV2MessageOrigin,
+    "createdBy" | "creationSource" | "notification" | "delegatedCompletion"
+  >
+>;
 
 it.effect.each(
   (

@@ -54,6 +54,20 @@ describe("backgroundWorkNotification", () => {
       `Command "${"a".repeat(78)}…" finished`,
     );
   });
+
+  it("says when one wake covers a monitor with other work", () => {
+    const sourceOf = (...kinds: ReadonlyArray<"monitor" | "command" | "background_task">) =>
+      backgroundWorkNotification(kinds.map((kind) => ({ kind, outcome: "completed" as const })))
+        ?.source;
+    const mixed = { kind: "background_task", monitored: true } as const;
+    assert.deepEqual(sourceOf("monitor"), { kind: "monitor" });
+    assert.deepEqual(sourceOf("monitor", "monitor"), { kind: "monitor" });
+    assert.deepEqual(sourceOf("command"), { kind: "command" });
+    assert.deepEqual(sourceOf("command", "background_task"), { kind: "background_task" });
+    assert.deepEqual(sourceOf("monitor", "command"), mixed);
+    assert.deepEqual(sourceOf("command", "command", "monitor"), mixed);
+    assert.deepEqual(sourceOf("command", "background_task", "monitor", "command"), mixed);
+  });
 });
 
 describe("notificationTurnItem", () => {

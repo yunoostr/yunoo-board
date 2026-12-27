@@ -9,6 +9,7 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  messageOrigin,
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
@@ -55,6 +56,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as RestartContinuation from "../orchestration-v2/RestartContinuation.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import { backgroundWorkNotification } from "@yunoo/provider-core/server/notification";
 import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
 import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -1315,6 +1317,47 @@ it.effect.each(YUNOO.flatMap((message) => WAKES.map((wake) => ({ ...message, ...
       assert.isAbove(messages.length, before.length);
       assert.strictEqual(yield* may(main), expected);
     }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect.each<{
+  readonly ends: ReadonlyArray<"monitor" | "command" | "background_task">;
+  readonly may: string;
+}>([
+  { ends: ["monitor"], may: "denied" },
+  { ends: ["command"], may: "allowed" },
+  { ends: ["monitor", "command"], may: "denied" },
+  { ends: ["command", "background_task"], may: "allowed" },
+  { ends: ["command", "command", "monitor"], may: "denied" },
+])("in a thread a person set to work, one wake for $ends: $may", ({ ends, may: expected }) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* open(main);
+    yield* say(main);
+    yield* endTurn(main);
+    const notification = backgroundWorkNotification(
+      ends.map((kind) => ({ kind, outcome: "completed" as const })),
+    )!;
+    yield* backgroundEnds(notification, "adapter_buffered")(main);
+    assert.strictEqual(yield* may(main), expected);
+    // Queued again behind the turn, as after a steer its provider did not take.
+    const wake = yield* lastMessage(main);
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("again"),
+      threadId: main,
+      messageId: wake.id,
+      text: wake.text,
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      ...messageOrigin("message", wake),
+    });
+    yield* endTurn(main);
+    assert.deepStrictEqual((yield* lastMessage(main)).notification, notification);
+    assert.strictEqual(yield* may(main), expected);
+    yield* endTurn(main);
+    yield* say(main);
+    assert.strictEqual(yield* may(main), "allowed");
+  }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("a message of the server that nothing tells apart is refused until a person writes", () =>

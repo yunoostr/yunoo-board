@@ -23,11 +23,12 @@ import {
   ProjectId,
   type RunId,
   type RuntimeMode,
-  type ScheduledTaskId,
   type GitCommandError,
   type GitManagerServiceError,
   TaskFolderError,
   ThreadId,
+  messageOrigin,
+  type OrchestrationV2MessageOrigin,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -94,10 +95,8 @@ export type ThreadLaunchWorkspaceStrategy =
       readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
     };
 
-export interface ThreadLaunchInitialMessage {
+export interface ThreadLaunchInitialMessage extends OrchestrationV2MessageOrigin<"launch"> {
   readonly messageId?: MessageId;
-  readonly scheduledTaskId?: ScheduledTaskId;
-  readonly senderThreadId?: ThreadId;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly context?: import("@yunoo/contracts").OrchestrationMessageContext | undefined;
@@ -1687,12 +1686,7 @@ const make = Effect.gen(function* () {
                     .message({ threadId: candidateThreadId, ordinal: 1 })
                     .pipe(Effect.mapError(mapError(input, "dispatch-message", candidateThreadId)))),
                 text: input.initialMessage.text,
-                ...(input.initialMessage.scheduledTaskId === undefined
-                  ? {}
-                  : { scheduledTaskId: input.initialMessage.scheduledTaskId }),
-                ...(input.initialMessage.senderThreadId === undefined
-                  ? {}
-                  : { senderThreadId: input.initialMessage.senderThreadId }),
+                ...messageOrigin("launch", input.initialMessage),
                 attachments: input.initialMessage.attachments,
                 ...(input.initialMessage.context ? { context: input.initialMessage.context } : {}),
                 ...(input.initialMessage.outputSchema === undefined
