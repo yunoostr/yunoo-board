@@ -10,7 +10,7 @@ import {
 } from "../features/threads/ThreadMarkdownVideo";
 import { AudioFilePreview } from "../features/files/AudioFilePreview";
 import { MediaVideoPlayer } from "../components/MediaVideoPlayer";
-import { EnvironmentId, MessageId, ThreadId } from "@yunoo/contracts";
+import { EnvironmentId, MessageId, ScheduledTaskId, ThreadId } from "@yunoo/contracts";
 import { acquireAudioSession, activateAudioSession, releaseAudioSession } from "./audioSession";
 import { ThreadFeed } from "../features/threads/ThreadFeed";
 import type { ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
@@ -55,6 +55,9 @@ const audio = vi.hoisted(() => ({
   videoEndListeners: new Set<() => void>(),
   videoRequestListeners: new Set<(event: { isPlaybackRequested: boolean }) => void>(),
   navigate: vi.fn(),
+  openSettings: vi.fn(),
+  /** The automation that holds each scheduled task. */
+  automations: new Map<string, { id: string }>(),
   query: vi.fn(),
 }));
 vi.mock("../features/read-aloud/ReadAloudButton", () => ({
@@ -183,7 +186,13 @@ vi.mock("../state/projects", () => ({
     fileMetadata: (input: unknown) => input,
   },
 }));
-vi.mock("../state/server", () => ({ serverEnvironment: {} }));
+vi.mock("../state/server", () => ({ serverEnvironment: { scheduledTasksLive: () => null } }));
+vi.mock("../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
+vi.mock("../state/automations", () => ({
+  useEnvironmentAutomations: () => null,
+  automationOfTask: (_machine: unknown, taskId: string) => audio.automations.get(taskId),
+}));
+vi.mock("../features/settings/settings-navigation", () => ({ openSettings: audio.openSettings }));
 vi.mock("../state/session", () => ({
   readEnvironmentScope: () => true,
   usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: "https://example.com" } }),
@@ -334,7 +343,10 @@ vi.mock("../features/threads/SecretRequestCard", () => ({}));
 vi.mock("../features/threads/LinkRequestCard", () => ({ LinkRequestCard: () => null }));
 vi.mock("../features/threads/worktree-setup-card", () => ({}));
 vi.mock("../features/threads/CopyTextButton", () => ({ CopyTextButton: () => null }));
-vi.mock("../features/threads/thread-work-log", () => ({ THREAD_DISCLOSURE_TRANSITION_MS: 100 }));
+vi.mock("../features/threads/thread-work-log", () => ({
+  ThreadDisclosureChevron: () => null,
+  THREAD_DISCLOSURE_TRANSITION_MS: 100,
+}));
 vi.mock("../features/threads/CollapsibleUserMessageBody", () => ({
   CollapsibleUserMessageBody: (props: { children: ReactNode }) => props.children,
 }));
@@ -591,68 +603,122 @@ describe("inline file previews", () => {
   });
 });
 
-describe("ThreadFeed previews", () => {
-  it("opens a tapped workspace image on its own gallery page, in message order", async () => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    const threadId = ThreadId.make("thread-1");
-    const messageId = MessageId.make("message-1");
-    const timestamp = "2026-10-20T00:00:00.000Z";
-    const container = document.createElement("div");
-    const root = createRoot(container);
-    try {
-      await act(async () =>
-        root.render(
-          createElement(ThreadFeed, {
-            environmentId: EnvironmentId.make("environment-1"),
-            threadId,
-            detailRef: null,
-            threadTitle: "preview",
-            workspaceRoot: "/repo",
-            feed: [
-              {
-                type: "message",
+async function withThreadFeed(
+  message: Pick<Extract<ThreadFeedEntry, { type: "message" }>["message"], "role" | "text"> & {
+    readonly scheduledTaskId?: ScheduledTaskId;
+  },
+  check: (container: HTMLElement) => Promise<void>,
+) {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const threadId = ThreadId.make("thread-1");
+  const messageId = MessageId.make("message-1");
+  const timestamp = "2026-10-20T00:00:00.000Z";
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        createElement(ThreadFeed, {
+          environmentId: EnvironmentId.make("environment-1"),
+          threadId,
+          detailRef: null,
+          threadTitle: "preview",
+          workspaceRoot: "/repo",
+          feed: [
+            {
+              type: "message",
+              id: messageId,
+              createdAt: timestamp,
+              message: {
                 id: messageId,
+                ...message,
+                attachments: [],
                 createdAt: timestamp,
-                message: {
-                  id: messageId,
-                  role: "assistant",
-                  text: "![Red](./red.png)\n\n![Blue](./blue.png)",
-                  attachments: [],
-                  createdAt: timestamp,
-                  updatedAt: timestamp,
-                  runId: null,
-                  streaming: false,
-                  visibility: "local",
-                  sourceThreadId: threadId,
-                },
+                updatedAt: timestamp,
+                runId: null,
+                streaming: false,
+                visibility: "local",
+                sourceThreadId: threadId,
               },
-            ],
-            queuedMessages: [],
-            dispatchingMessageId: null,
-            onEditPendingMessage: null,
-            contentPresentation: { kind: "ready" },
-            latestRun: null,
-            activeWorkStartedAt: null,
-            listRef: { current: null },
-            freeze: { value: false } as Parameters<typeof ThreadFeed>[0]["freeze"],
-            contentInsetEndAdjustment: { value: 0 } as Parameters<
-              typeof ThreadFeed
-            >[0]["contentInsetEndAdjustment"],
-            anchorMessageId: null,
-            keyboardOffset: 0,
-          }),
-        ),
-      );
-      await act(async () =>
-        container.querySelector<HTMLButtonElement>(`[aria-label="Red"]`)!.click(),
-      );
-      const preview = container.querySelector("[data-file-preview]");
-      expect(preview?.getAttribute("data-selected-path")).toBe("/repo/./red.png");
-      expect(preview?.getAttribute("data-gallery")).toBe(
-        JSON.stringify(["/repo/./red.png", "/repo/./blue.png"]),
-      );
-    } finally {
-      await act(async () => root.unmount());
-    }
+            },
+          ],
+          queuedMessages: [],
+          dispatchingMessageId: null,
+          onEditPendingMessage: null,
+          contentPresentation: { kind: "ready" },
+          latestRun: null,
+          activeWorkStartedAt: null,
+          listRef: { current: null },
+          freeze: { value: false } as Parameters<typeof ThreadFeed>[0]["freeze"],
+          contentInsetEndAdjustment: { value: 0 } as Parameters<
+            typeof ThreadFeed
+          >[0]["contentInsetEndAdjustment"],
+          anchorMessageId: null,
+          keyboardOffset: 0,
+        }),
+      ),
+    );
+    await check(container);
+  } finally {
+    await act(async () => root.unmount());
+  }
+}
+
+describe("ThreadFeed previews", () => {
+  it("opens a tapped workspace image on its own gallery page, in message order", () =>
+    withThreadFeed(
+      { role: "assistant", text: "![Red](./red.png)\n\n![Blue](./blue.png)" },
+      async (container) => {
+        await act(async () =>
+          container.querySelector<HTMLButtonElement>(`[aria-label="Red"]`)!.click(),
+        );
+        const preview = container.querySelector("[data-file-preview]");
+        expect(preview?.getAttribute("data-selected-path")).toBe("/repo/./red.png");
+        expect(preview?.getAttribute("data-gallery")).toBe(
+          JSON.stringify(["/repo/./red.png", "/repo/./blue.png"]),
+        );
+      },
+    ));
+});
+
+describe("ThreadFeed automation messages", () => {
+  const openAutomation = (scheduledTaskId: string) =>
+    withThreadFeed(
+      {
+        role: "user",
+        text: "Check the shop.",
+        scheduledTaskId: ScheduledTaskId.make(scheduledTaskId),
+      },
+      async (container) => {
+        const button = (text: string) =>
+          [...container.querySelectorAll("button")].find((each) => each.textContent.includes(text));
+        await act(async () => button("Check the shop.")!.click());
+        await act(async () => button("Open automation")!.click());
+      },
+    );
+
+  beforeEach(() => {
+    audio.navigate.mockReset();
+    audio.openSettings.mockReset();
+    audio.automations.clear();
+    audio.automations.set("held", { id: "automation-1" });
+  });
+
+  it("opens the automation that holds the task", async () => {
+    await openAutomation("held");
+    expect(audio.navigate).toHaveBeenCalledExactlyOnceWith("Automation", {
+      environmentId: "environment-1",
+      automationId: "automation-1",
+    });
+    expect(audio.openSettings).not.toHaveBeenCalled();
+  });
+
+  it("opens Settings when no listed automation holds the task", async () => {
+    await openAutomation("alone");
+    expect(audio.openSettings).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      "SettingsScheduledTasks",
+    );
+    expect(audio.navigate).not.toHaveBeenCalled();
   });
 });

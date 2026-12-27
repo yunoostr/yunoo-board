@@ -418,6 +418,70 @@ function useAutomationLine() {
   };
 }
 
+/** One automation among all, on the servers' own ids. */
+export const keyOf = ({ environmentId, automation }: EnvironmentAutomation) =>
+  `${environmentId}/${automation.id}`;
+
+/** An automation in a list: what starts it, how it goes, what it uses. */
+export function AutomationRow(props: {
+  readonly entry: EnvironmentAutomation;
+  readonly approval: WaitingApproval | undefined;
+  /** Its machine, when there are several. */
+  readonly machine?: string | undefined;
+}) {
+  const navigate = useNavigate();
+  const line = useAutomationLine();
+  const { approval } = props;
+  const { environmentId, automation } = props.entry;
+  return (
+    <CatalogRow
+      onOpen={() =>
+        void navigate({
+          to: "/automations/$environmentId/$automationId",
+          params: { environmentId, automationId: automation.id },
+        })
+      }
+      icon={<TriggerIcon trigger={automation.trigger} service={automation.triggerService} />}
+      name={automation.name}
+      note={props.machine}
+      description={line(automation, approval)}
+      trailing={
+        <span className="flex items-center gap-8">
+          <StepApps steps={automation.steps ?? []} services={automation.stepServices ?? []} />
+          <span className="flex min-w-24 shrink-0 justify-end">
+            <AutomationState
+              automation={automation}
+              waiting={approval?.count ?? 0}
+              onReply={() =>
+                void navigate({
+                  to: "/inbox",
+                  search: { env: environmentId, item: approval?.itemId },
+                })
+              }
+              onReconnect={() =>
+                void navigate({
+                  to: "/settings/source-control",
+                  search: { machine: environmentId },
+                })
+              }
+              onSee={() =>
+                void navigate({
+                  to: "/automations/$environmentId/$automationId/runs/$runId",
+                  params: {
+                    environmentId,
+                    automationId: automation.id,
+                    runId: automation.lastRun?.runId ?? "",
+                  },
+                })
+              }
+            />
+          </span>
+        </span>
+      }
+    />
+  );
+}
+
 /** The machines to show, offered once more than one runs automations. */
 function MachineFilter(props: {
   readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
@@ -554,7 +618,6 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
   // ponytail: templates and the empty card go to the first server; a choice when several matters.
   const home = environments[0];
   const { environments: known } = useEnvironments();
-  const line = useAutomationLine();
   const [show, setShow] = useState<Show>("all");
   const [machines, setMachines] = useState<ReadonlyArray<EnvironmentId>>([]);
   /** The machine whose bot is asked for an automation, while that window is open. */
@@ -580,8 +643,6 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
             (machines.length === 0 || machines.includes(environmentId)) &&
             proposal.name.toLocaleLowerCase().includes(words),
         );
-  const keyOf = ({ environmentId, automation }: EnvironmentAutomation) =>
-    `${environmentId}/${automation.id}`;
 
   let body: ReactNode;
   if (environments.length === 0) {
@@ -635,63 +696,13 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
       <CatalogSection title={<T>Your automations</T>} count={shown.length}>
         <ul className="[&>li:last-child>div]:border-b-0">
           {shown.map((entry) => {
-            const { environmentId, automation } = entry;
-            const approval = waiting.get(keyOf(entry));
+            const machine = environments.length > 1 ? labelOf(entry.environmentId) : undefined;
             return (
-              <CatalogRow
+              <AutomationRow
                 key={keyOf(entry)}
-                onOpen={() =>
-                  void navigate({
-                    to: "/automations/$environmentId/$automationId",
-                    params: { environmentId, automationId: automation.id },
-                  })
-                }
-                icon={
-                  <TriggerIcon trigger={automation.trigger} service={automation.triggerService} />
-                }
-                name={automation.name}
-                note={
-                  [environments.length > 1 ? labelOf(environmentId) : null]
-                    .filter((part) => part !== null)
-                    .join(" · ") || undefined
-                }
-                description={line(automation, approval)}
-                trailing={
-                  <span className="flex items-center gap-8">
-                    <StepApps
-                      steps={automation.steps ?? []}
-                      services={automation.stepServices ?? []}
-                    />
-                    <span className="flex min-w-24 shrink-0 justify-end">
-                      <AutomationState
-                        automation={automation}
-                        waiting={approval?.count ?? 0}
-                        onReply={() =>
-                          void navigate({
-                            to: "/inbox",
-                            search: { env: environmentId, item: approval?.itemId },
-                          })
-                        }
-                        onReconnect={() =>
-                          void navigate({
-                            to: "/settings/source-control",
-                            search: { machine: environmentId },
-                          })
-                        }
-                        onSee={() =>
-                          void navigate({
-                            to: "/automations/$environmentId/$automationId/runs/$runId",
-                            params: {
-                              environmentId,
-                              automationId: automation.id,
-                              runId: automation.lastRun?.runId ?? "",
-                            },
-                          })
-                        }
-                      />
-                    </span>
-                  </span>
-                }
+                entry={entry}
+                approval={waiting.get(keyOf(entry))}
+                machine={machine}
               />
             );
           })}

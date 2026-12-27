@@ -57,7 +57,11 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { TimestampFormat } from "@yunoo/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
-import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
+import {
+  FoldedMessageHeader,
+  useScheduledTaskLink,
+  useScheduledTaskTitle,
+} from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 
 export interface EditQueuedRunRequest {
@@ -537,6 +541,7 @@ function QueuedMessage(props: {
     (senderThreadId === undefined ? null : scopeThreadRef(props.environmentId, senderThreadId));
   const [expanded, setExpanded] = useState(false);
   const taskTitle = useScheduledTaskTitle(props.environmentId, scheduledTaskId);
+  const toScheduledTask = useScheduledTaskLink();
   const senderShell = useQuietThreadShell(attribution === "agent" ? senderRef : null);
   const linkedSenderEnvironment = useEnvironment(
     props.message?.linkedSender?.environmentId ?? null,
@@ -651,12 +656,7 @@ function QueuedMessage(props: {
             {scheduledTaskId ? (
               <InlineButton
                 tone="muted"
-                render={
-                  <Link
-                    to="/settings/scheduled-tasks"
-                    search={{ environmentId: props.environmentId, taskId: scheduledTaskId }}
-                  />
-                }
+                render={<Link {...toScheduledTask(props.environmentId, scheduledTaskId)} />}
               >
                 <T>Open automation</T>
               </InlineButton>

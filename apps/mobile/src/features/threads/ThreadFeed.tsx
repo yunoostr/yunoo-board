@@ -320,6 +320,7 @@ import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@yunoo/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
+import { automationOfTask, useEnvironmentAutomations } from "../../state/automations";
 import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { readEnvironmentScope, usePreparedConnection } from "../../state/session";
@@ -1861,6 +1862,10 @@ function ThreadAutomationMessageRow(props: {
   );
   const taskTitle = tasks.data?.tasks.find((task) => task.id === props.scheduledTaskId)?.title;
   const summary = taskTitle ?? props.text.trim().split(/\r?\n/, 1)[0] ?? "";
+  const machine = useEnvironmentAutomations(props.environmentId);
+  const automation = props.scheduledTaskId
+    ? automationOfTask(machine, props.scheduledTaskId)
+    : undefined;
 
   return (
     <View className="mb-2 items-end">
@@ -1930,7 +1935,14 @@ function ThreadAutomationMessageRow(props: {
             <Pressable
               accessibilityRole="link"
               hitSlop={6}
-              onPress={() => openSettings(navigation, "SettingsScheduledTasks")}
+              onPress={() =>
+                automation === undefined
+                  ? openSettings(navigation, "SettingsScheduledTasks")
+                  : navigation.navigate("Automation", {
+                      environmentId: props.environmentId,
+                      automationId: automation.id,
+                    })
+              }
             >
               <Text className="font-yunoo-medium text-xs text-foreground-secondary">
                 <T>Open automation</T>

@@ -15,10 +15,12 @@ import {
   useEnvironmentBots,
   useBotMail,
 } from "~/state/bots";
+import { useAutomations } from "~/state/automations";
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useProject, useProjects, useVisibleThreadShells } from "~/state/entities";
+import { AutomationRow, keyOf } from "../automations/AutomationsPage";
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { ProjectFavicon } from "../ProjectFavicon";
 import ChatMarkdown from "../ChatMarkdown";
@@ -304,12 +306,22 @@ function AutomationsTab({
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
   const hasProject = firstBotProjectId(bot, projects) !== undefined;
+  const { entries, environments, loaded, waiting } = useAutomations();
   if (!connected) {
     return <Muted>{gt`${{ label: environment?.label ?? environmentId }} is disconnected.`}</Muted>;
   }
   if (query.error) return <Muted>{query.error}</Muted>;
-  if (!query.data) return <ScheduledTaskRowsSkeleton />;
-  const tasks = query.data.tasks.filter((task) => task.botId === bot.id);
+  if (!query.data || (environments.includes(environmentId) && !loaded)) {
+    return <ScheduledTaskRowsSkeleton />;
+  }
+  // Those it is a step of, too. None from a server that does not say which bots they wake: its
+  // tasks are listed as they are with automations off.
+  const automations = entries.filter(
+    (entry) =>
+      entry.environmentId === environmentId && entry.automation.bots?.includes(bot.id) === true,
+  );
+  const held = new Set(automations.map(({ automation }) => automation.task));
+  const tasks = query.data.tasks.filter((task) => task.botId === bot.id && !held.has(task.id));
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-end gap-3">
@@ -319,7 +331,14 @@ function AutomationsTab({
           <T>New automation</T>
         </Button>
       </div>
-      {tasks.length === 0 ? (
+      {automations.length === 0 ? null : (
+        <ul className="[&>li:last-child>div]:border-b-0">
+          {automations.map((entry) => (
+            <AutomationRow key={keyOf(entry)} entry={entry} approval={waiting.get(keyOf(entry))} />
+          ))}
+        </ul>
+      )}
+      {tasks.length === 0 && automations.length > 0 ? null : tasks.length === 0 ? (
         <Empty size="compact">
           <EmptyHeader>
             <EmptyDescription>

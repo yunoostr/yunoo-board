@@ -104,9 +104,9 @@ export function insertStep(graph: AutomationGraph, place: Place, step: Automatio
   return { ...graph, steps: [...graph.steps, step], links };
 }
 
-/** The steps the trigger leads to, through any path. */
-function reached(links: AutomationGraph["links"]): ReadonlySet<string> {
-  const seen = new Set([AUTOMATION_TRIGGER_ID]);
+/** The steps `start` leads to, through any path, with `start` itself. */
+function reached(links: AutomationGraph["links"], start: string): ReadonlySet<string> {
+  const seen = new Set([start]);
   for (let grew = true; grew;) {
     grew = false;
     for (const link of links) {
@@ -120,27 +120,38 @@ function reached(links: AutomationGraph["links"]): ReadonlySet<string> {
 }
 
 /**
- * Takes a step out. What led to it leads on to what followed it (its `yes` path when it branched);
- * the steps only its other path led to go with it.
+ * Takes a step out. What led to it leads on to what followed it; of a step that branches, that is
+ * its `yes` path, or the path to what the task sends when only the other one leads there. The steps
+ * only the path left out led to go with it.
  */
 export function removeStep(graph: AutomationGraph, id: string): AutomationGraph {
   const removed = graph.steps.find((step) => step.id === id);
   if (removed === undefined) return graph;
+  const rest = graph.links.filter((link) => link.from !== id);
   const out = graph.links.filter((link) => link.from === id);
-  const kept = (isBranching(removed) ? out.find((link) => link.branch === "yes") : out[0])?.to;
-  const links = graph.links
-    .filter((link) => link.from !== id)
-    .flatMap((link) =>
-      link.to !== id ? [link] : kept === undefined ? [] : [{ ...link, to: kept }],
-    );
-  const before = reached(graph.links);
-  const after = reached(links);
+  const prompt = graph.steps.find((step) => step.type === "prompt")?.id;
+  const usual = isBranching(removed) ? out.find((link) => link.branch === "yes") : out[0];
+  const toPrompt =
+    prompt === undefined ? [] : out.filter((link) => reached(rest, link.to).has(prompt));
+  const kept = (usual === undefined || !toPrompt.includes(usual) ? (toPrompt[0] ?? usual) : usual)
+    ?.to;
+  const links = rest.flatMap((link) =>
+    link.to !== id ? [link] : kept === undefined ? [] : [{ ...link, to: kept }],
+  );
+  const before = reached(graph.links, AUTOMATION_TRIGGER_ID);
+  const after = reached(links, AUTOMATION_TRIGGER_ID);
   const gone = (stepId: string) => stepId === id || (before.has(stepId) && !after.has(stepId));
   return {
     ...graph,
     steps: graph.steps.filter((step) => !gone(step.id)),
     links: links.filter((link) => !gone(link.from) && !gone(link.to)),
   };
+}
+
+/** The other steps that taking this one out takes out with it. */
+export function takenWith(graph: AutomationGraph, id: string): ReadonlyArray<AutomationStep> {
+  const left = new Set(removeStep(graph, id).steps.map((step) => step.id));
+  return graph.steps.filter((step) => step.id !== id && !left.has(step.id));
 }
 
 /** Replaces one step with a changed copy, keeping its place. */

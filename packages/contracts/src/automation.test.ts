@@ -5,6 +5,7 @@ import {
   type AutomationReference,
   type AutomationGraph,
   AutomationProblem,
+  AutomationSummary,
   type AutomationValue,
   AutomationGraph as AutomationGraphSchema,
   automationProblems,
@@ -187,6 +188,34 @@ const codes = (graph: AutomationGraph, publishing: boolean) =>
 
 const notify = (id: string, message: AutomationValue = text("ok")) =>
   ({ id, title: id, type: "notify", message }) as const;
+
+const decodeSummary = Schema.decodeSync(AutomationSummary);
+const encodeSummary = Schema.encodeSync(AutomationSummary);
+/** As a client that predates them has it. */
+const { bots: _bots, task: _task, ...olderFields } = AutomationSummary.fields;
+const decodeAsOlder = Schema.decodeSync(Schema.Struct(olderFields));
+
+describe("AutomationSummary", () => {
+  const older = {
+    id: "a1",
+    name: "Report",
+    enabled: true,
+    publishedVersion: 1,
+    createdAt: "2026-12-20T09:00:00.000Z",
+    updatedAt: "2026-12-20T09:00:00.000Z",
+  };
+
+  it("reads a server that does not say which bots it wakes, nor which task it holds", () => {
+    assert.deepStrictEqual<object>(decodeSummary(older), older);
+  });
+
+  it("is read by a client that does not know them", () => {
+    const newer = { ...older, bots: ["hugo", "deleted"], task: "scheduled-task:1" };
+    const sent = encodeSummary(decodeSummary(newer));
+    assert.deepStrictEqual(sent, newer);
+    assert.deepStrictEqual<object>(decodeAsOlder(sent), older);
+  });
+});
 
 describe("automationProblems", () => {
   it("refuses a loop and a link to a step that is not there, even in a draft", () => {

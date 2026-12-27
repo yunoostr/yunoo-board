@@ -406,3 +406,22 @@ describe("Automations", () => {
     }).pipe(Effect.provide(layerWith(false))),
   );
 });
+
+it("names once each bot of this server that its steps wake", () => {
+  const bot = (id: string, extra = {}) => ({ id, title: "", type: "bot" as const, ...extra });
+  const shown = Automations.shownOf({
+    ...LINEAR,
+    steps: [
+      ...LINEAR.steps,
+      { id: "send", title: "", type: "prompt", prompt: "Report", bot: "hugo" },
+      { id: "plain", title: "", type: "prompt", prompt: "Report" },
+      bot("review", { bot: "lea" }),
+      bot("again", { bot: "hugo" }),
+      bot("not chosen"),
+      // The same name may be another bot on a linked machine.
+      bot("far", { bot: "far", environment: "laptop" }),
+    ],
+  });
+  assert.deepStrictEqual(shown.bots, ["hugo", "lea"]);
+  assert.deepStrictEqual(Automations.shownOf(LINEAR).bots, []);
+});

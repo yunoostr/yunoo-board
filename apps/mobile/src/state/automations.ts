@@ -122,6 +122,15 @@ const summaryOf = (machine: EnvironmentAutomations | null, id: string) =>
     ? machine.list.automations.find((automation) => automation.id === id)
     : undefined;
 
+/**
+ * The automation that holds a scheduled task: none while its machine has automations off, or does
+ * not say which one.
+ */
+export const automationOfTask = (machine: EnvironmentAutomations | null, taskId: string) =>
+  machine?.kind === "listed"
+    ? machine.list.automations.find((automation) => automation.task === taskId)
+    : undefined;
+
 /** One automation with its graph, read again each time the list says that it changed. */
 export const automationDetail = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "mobile-environment-data:automations:detail",
