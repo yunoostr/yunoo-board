@@ -233,8 +233,10 @@ export class ScheduledTaskService extends Context.Service<
     readonly setEnabled: (
       input: ScheduledTaskSetEnabledInput,
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
+    /** `keepsAddedSteps` refuses a task its owner added steps to: they are not an agent's to lose. */
     readonly delete: (
       input: ScheduledTaskDeleteInput,
+      options?: { readonly keepsAddedSteps: boolean },
     ) => Effect.Effect<ScheduledTaskDeleteResult, ScheduledTaskError>;
     /** Deletes only tasks that still target this thread, including their webhook deliveries. */
     readonly deleteForThread: (threadId: ThreadId) => Effect.Effect<void, ScheduledTaskError>;
@@ -587,8 +589,10 @@ export const layer = Layer.effect(
         );
 
     /** Deletes the tasks `isGone` finds, once nothing of them runs any more. */
-    const removeTasks = Effect.fnUntraced(function* (isGone: (row: ScheduledTaskRow) => boolean) {
-      const isTaskGone = ({ row }: StoredTask) => isGone(row);
+    const removeTasks = Effect.fnUntraced(function* (
+      isGone: (row: ScheduledTaskRow, addedSteps: number) => boolean,
+    ) {
+      const isTaskGone = ({ addedSteps, row }: StoredTask) => isGone(row, addedSteps);
       for (const { automationId } of (yield* tasks.all).filter(isTaskGone)) {
         yield* runs.stop(automationId);
       }
@@ -1800,15 +1804,30 @@ export const layer = Layer.effect(
         { discard: true },
       );
 
-    const deleteTask: ScheduledTaskService["Service"]["delete"] = (input) =>
-      removeTasks((row) => row.task_id === input.id).pipe(
+    const deleteTask: ScheduledTaskService["Service"]["delete"] = Effect.fnUntraced(function* (
+      { id },
+      { keepsAddedSteps } = { keepsAddedSteps: false },
+    ) {
+      let kept = 0;
+      yield* removeTasks((row, addedSteps) => {
+        if (row.task_id !== id) return false;
+        kept = keepsAddedSteps ? addedSteps : 0;
+        return kept === 0;
+      }).pipe(
         Effect.mapError((cause) =>
-          taskError("Could not delete schedule task.", { taskId: input.id, cause }),
+          taskError("Could not delete schedule task.", { taskId: id, cause }),
         ),
-        Effect.andThen(forgetWebhookTask(input.id)),
-        Effect.andThen(notifyChanged),
-        Effect.as({ id: input.id }),
       );
+      if (kept > 0) {
+        return yield* taskError(
+          `The user added ${kept === 1 ? "a step" : `${kept} steps`} to this task in Automations, so only they can delete it. Pause it with schedule_task and enabled=false, or ask them to delete it.`,
+          { taskId: id },
+        );
+      }
+      yield* forgetWebhookTask(id);
+      yield* notifyChanged;
+      return { id };
+    });
 
     // Looked at again as they are deleted: an automation may have been
     // unbound or moved since the thread or bot deletion queued this cleanup.

@@ -16,6 +16,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as Automations from "../automations/Automations.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ProviderAdapters from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Launch from "../orchestration-v2/ThreadLaunchService.ts";
@@ -313,6 +314,55 @@ describe("scheduled task tools in a bot's thread", () => {
       expect(yield* storedBot(own)).toBe("arthur");
       yield* withMcp((mcp) => mcp.deleteScheduledTask(arthur, { scheduledTaskId: own }));
       expect(yield* storedBot(own)).toBeUndefined();
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a bot sees that the user added steps to its automation, and cannot delete them", () =>
+    Effect.gen(function* () {
+      const own = yield* seed({ title: "Arthur's", botId: "arthur" });
+      const listed = withMcp((mcp) => mcp.listScheduledTasks(arthur, {})).pipe(
+        Effect.map(({ tasks }) => tasks.map(({ addedSteps, prompt }) => [prompt, addedSteps])),
+      );
+      expect(yield* listed).toEqual([["Arthur's", undefined]]);
+      yield* Effect.gen(function* () {
+        const automations = yield* Automations.Automations;
+        const { automationId: id } = (yield* automations.tasks.get(own))!;
+        const { draft, publishedVersion } = yield* automations.find({ id });
+        const { graph } = draft;
+        const saved = yield* automations.updateDraft({
+          id,
+          revision: draft.revision,
+          graph: {
+            ...graph,
+            steps: [
+              ...graph.steps,
+              { id: "tell", title: "", type: "notify", message: [{ text: "Done" }] },
+            ],
+            links: [...graph.links, { from: "prompt", to: "tell" }],
+          },
+        });
+        const { revision } = saved.draft;
+        yield* automations.publish({ id, baseVersion: publishedVersion, revision });
+      }).pipe(
+        Effect.provide(
+          Automations.layer.pipe(
+            Layer.provide(ServerSettings.layerTest({ automationsEnabled: true })),
+          ),
+          { local: true },
+        ),
+      );
+      expect(yield* listed).toEqual([["Arthur's", 1]]);
+      const refused = yield* withMcp((mcp) =>
+        mcp.deleteScheduledTask(arthur, { scheduledTaskId: own }),
+      ).pipe(Effect.flip);
+      expect(refused.message).toContain("ask them to delete it");
+      const paused = yield* withMcp((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: own, enabled: false, prompt: "Less" }),
+      );
+      expect([paused.enabled, paused.addedSteps]).toEqual([false, 1]);
+      // The user still can.
+      yield* Effect.flatMap(Schedules.ScheduledTaskService, (tasks) => tasks.delete({ id: own }));
+      expect(yield* listed).toEqual([]);
     }).pipe(Effect.provide(layer)),
   );
 

@@ -1,32 +1,21 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { type AutomationGraph, ThreadId } from "@yunoo/contracts";
-import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
-import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
 import * as AutomationRuns from "../automations/AutomationRuns.ts";
 import * as Automations from "../automations/Automations.ts";
-import {
-  OLD_TASK,
-  type OldTask,
-  oldChange,
-  oldRows,
-  oldTask,
-} from "../automations/testing/oldTasks.ts";
+import { OLD_TASK, type OldTask, oldChange, oldRows } from "../automations/testing/oldTasks.ts";
 import { triedRun } from "../automations/testing/launch.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import { runMigrations } from "../persistence/Migrations.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
-import { taskServerLayer } from "./testing/taskServer.ts";
+import { type AtSend, taskMachine, until } from "./testing/taskMachine.ts";
 
 const at = (time: string) => TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(time)));
 const NOON = "2026-12-28T12:00:00.000Z";
@@ -44,21 +33,21 @@ const sentNow = Effect.gen(function* () {
   return yield* sql<Sent>`SELECT command, thread, text FROM test_sent ORDER BY rowid`;
 });
 
-type Moment = "before" | "after";
-type AtSend = (moment: Moment, text: string) => Effect.Effect<void>;
-
 /** Takes each command once, and answers a repeat with what the first one did. */
 const layerThreads = (atSend: AtSend) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        CREATE TABLE IF NOT EXISTS test_sent (command TEXT PRIMARY KEY, thread TEXT, text TEXT)
+      `;
       const take = Effect.fnUntraced(function* (command: string, thread: string, text: string) {
-        yield* atSend("before", text);
+        yield* atSend("before");
         yield* sql`
           INSERT INTO test_sent (command, thread, text) VALUES (${command}, ${thread}, ${text})
           ON CONFLICT DO NOTHING
         `.pipe(Effect.orDie);
-        yield* atSend("after", text);
+        yield* atSend("after");
       });
       return Layer.mergeAll(
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({
@@ -84,66 +73,7 @@ const layerThreads = (atSend: AtSend) =>
     }),
   );
 
-type Services =
-  | ScheduledTaskService.ScheduledTaskService
-  | Automations.Automations
-  | AutomationRuns.AutomationRuns
-  | SqlClient.SqlClient
-  | Scope.Scope;
-
-/** A database on disk, left there by an earlier Yunoo, and servers that start on it. */
-const machine = Effect.fnUntraced(function* (tasks: ReadonlyArray<OldTask>) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-switchover-" });
-  let file = path.join(directory, "0.sqlite");
-  let copies = 0;
-  const database = () => NodeSqliteClient.layer({ filename: file });
-  yield* Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* runMigrations();
-    yield* sql`CREATE TABLE test_sent (command TEXT PRIMARY KEY, thread TEXT, text TEXT)`;
-    yield* Effect.forEach(tasks, oldTask, { discard: true });
-  }).pipe(Effect.provide(database()));
-  return {
-    /** What `use` finds on a server that is up, whose clock runs until it is down. */
-    boot: <A, E>(
-      use: Effect.Effect<A, E, Services>,
-      {
-        atSend = () => Effect.void,
-        isLabsOn = false,
-      }: { atSend?: AtSend; isLabsOn?: boolean } = {},
-    ) =>
-      use.pipe(
-        Effect.scoped,
-        Effect.provide(
-          taskServerLayer({ automationsEnabled: isLabsOn }).pipe(
-            Layer.provideMerge(layerThreads(atSend)),
-            Layer.provideMerge(database()),
-          ),
-          { local: true },
-        ),
-        Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
-        Effect.raceFirst(
-          TestClock.withLive(Effect.sleep("20 seconds")).pipe(
-            Effect.andThen(Effect.die(new Error("What it waits for never came."))),
-          ),
-        ),
-      ),
-    /** The power goes: the next server finds the database as it is at this very moment. */
-    cutPower: Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const next = path.join(directory, `${++copies}.sqlite`);
-      yield* sql`VACUUM INTO ${next}`.pipe(Effect.orDie);
-      file = next;
-    }),
-    onDisk: <A, E>(read: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-      Effect.suspend(() => Effect.provide(read, database(), { local: true })),
-  };
-});
-
-const until = <A, E, R>(read: Effect.Effect<A, E, R>, ready: (value: A) => boolean) =>
-  read.pipe(Effect.repeat({ until: ready }));
+const machine = (tasks: ReadonlyArray<OldTask>) => taskMachine(tasks, layerThreads);
 
 const EVERY_MINUTE = JSON.stringify({ type: "interval", everyMs: 60_000 });
 const TOKEN = "address-of-the-call";
@@ -429,7 +359,8 @@ it.effect("from the tab, a task runs, pauses and goes as it did in the settings"
     );
     assert.isUndefined(yield* onDisk(rowOf("interval")));
     // Nothing brings it back at the next start.
-    yield* boot(until(DateTime.now, (now) => DateTime.formatIso(now) > later(7_200)));
+    yield* at(later(7_200));
+    yield* boot(until(DateTime.now, (now) => DateTime.formatIso(now) > later(7_260)));
     assert.isUndefined(yield* onDisk(rowOf("interval")));
     assert.lengthOf(yield* onDisk(sentNow), 1);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

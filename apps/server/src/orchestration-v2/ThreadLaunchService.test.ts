@@ -46,6 +46,8 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
 import * as TextGenerationOperations from "@yunoo/provider-core/server/textGenerationOperations";
 
@@ -60,6 +62,8 @@ import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMoc
 import * as ServerSettings from "../serverSettings.ts";
 import * as ScheduledTasks from "../scheduledTasks/ScheduledTaskService.ts";
 import { scheduledTaskLayer } from "../scheduledTasks/testing/scheduledTaskLayer.ts";
+import { type AtSend, taskMachine, until } from "../scheduledTasks/testing/taskMachine.ts";
+import { oldTask, oldRows } from "../automations/testing/oldTasks.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -3406,4 +3410,111 @@ it.effect.each([{ requested: "werkstatt/baseline", blocking: "werkstatt" }])(
         yield* check(testCase.requested);
       }).pipe(Effect.provide(harness.layer));
     }),
+);
+
+/** The threads as the server has them, told of each message a task sends. */
+const layerToldThreads = (
+  atSend: AtSend,
+  databaseLayer: Layer.Layer<SqlClient.SqlClient, SqlError>,
+) =>
+  Layer.mergeAll(
+    Layer.effect(
+      ThreadLaunch.ThreadLaunchService,
+      Effect.map(ThreadLaunch.ThreadLaunchService, (launches) => ({
+        ...launches,
+        launch: (input) =>
+          atSend("before").pipe(
+            Effect.andThen(launches.launch(input)),
+            Effect.tap(() => atSend("after")),
+          ),
+      })),
+    ),
+    Layer.effect(
+      ThreadManagement.ThreadManagementService,
+      Effect.map(ThreadManagement.ThreadManagementService, (threads) => ({
+        ...threads,
+        sendToThread: (input) =>
+          atSend("before").pipe(
+            Effect.andThen(threads.sendToThread(input)),
+            Effect.tap(() => atSend("after")),
+          ),
+      })),
+    ),
+  ).pipe(
+    Layer.provide(
+      makeHarness({
+        databaseLayer,
+        dispatch: (command, dispatch) =>
+          dispatch(command).pipe(
+            Effect.tap(() => (command.type === "thread.create" ? atSend("opened") : Effect.void)),
+          ),
+      }).layer,
+    ),
+  );
+
+it.effect.each([
+  { when: "before", into: "new" },
+  { when: "opened", into: "new" },
+  { when: "after", into: "new" },
+  { when: "before", into: "kept" },
+  { when: "after", into: "kept" },
+] as const)(
+  "a scheduled task cut $when, sending to a $into thread, sends its message once",
+  ({ into, when }) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-28T12:00:00.000Z"));
+      const { boot, cutPower, onDisk } = yield* taskMachine([], layerToldThreads);
+      const kept = ThreadId.make("thread:kept");
+      if (into === "kept") {
+        const { threadId } = yield* boot(
+          Effect.flatMap(ThreadLaunch.ThreadLaunchService, (launches) =>
+            launches.launch(launchInput({ command: "command:kept", thread: kept })),
+          ),
+        );
+        assert.strictEqual(threadId, kept);
+      }
+      yield* onDisk(
+        oldTask({
+          task_id: "report",
+          project_id: projectId,
+          thread_id: into === "kept" ? kept : null,
+          model_selection_json: JSON.stringify(modelSelection),
+          next_run_at: "2026-12-28T12:00:05.000Z",
+        }),
+      );
+      const cut = yield* Deferred.make<void>();
+      const isDown = yield* Deferred.make<void>();
+      yield* boot(
+        Deferred.await(cut).pipe(
+          Effect.andThen(cutPower),
+          Effect.andThen(Deferred.succeed(isDown, undefined)),
+        ),
+        {
+          // Not held for good: the service is not interrupted while it opens a thread.
+          atSend: (moment) =>
+            moment === when
+              ? Deferred.succeed(cut, undefined).pipe(Effect.andThen(Deferred.await(isDown)))
+              : Effect.void,
+        },
+      );
+      const row = Effect.map(oldRows, ([report]) => report);
+      yield* boot(until(row, (report) => report?.["last_run_status"] === "succeeded"));
+      const { messages, threads } = yield* onDisk(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          return {
+            messages: yield* sql<{ readonly thread: string }>`
+              SELECT thread_id AS thread FROM orchestration_v2_projection_messages
+            `,
+            threads: yield* sql<{ readonly id: string }>`
+              SELECT thread_id AS id FROM orchestration_v2_projection_threads
+            `,
+          };
+        }),
+      );
+      assert.lengthOf(threads, 1);
+      assert.deepStrictEqual(messages, [{ thread: threads[0]!.id }]);
+      assert.strictEqual((yield* onDisk(row))?.["thread_id"], threads[0]!.id);
+      if (into === "kept") assert.strictEqual(threads[0]!.id, kept);
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
