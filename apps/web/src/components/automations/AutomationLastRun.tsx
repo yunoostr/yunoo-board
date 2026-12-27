@@ -216,7 +216,7 @@ export function AutomationLastRun(props: {
   const unanswered = unfinished ? all.find((line) => line.type === "prompt")?.thread : undefined;
   return (
     <div role="status" className="flex flex-col gap-1.5 border-b px-6 py-2 text-sm">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {stuck || unfinished ? (
           <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
         ) : waiting ? (
@@ -226,7 +226,7 @@ export function AutomationLastRun(props: {
         ) : (
           <CheckIcon aria-hidden className="size-4 shrink-0 text-success-foreground" />
         )}
-        <span className="min-w-0 flex-1 font-medium">
+        <span className="min-w-0 flex-1 basis-56 font-medium">
           {stuck
             ? ranTrigger(detail).state === "failed"
               ? failureText.unreadTrigger(on)

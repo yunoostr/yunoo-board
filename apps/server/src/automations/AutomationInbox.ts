@@ -883,7 +883,7 @@ const make = Effect.gen(function* () {
 
   /**
    * The open failures told together, one row for each item: `first` names it, as the next ones do
-   * not change it, and `last` is the one it shows.
+   * not change it, and `last` is the one it shows. An id comes after the 24 characters of a time.
    */
   const together = sql`
     SELECT substr(MIN(at), 26) AS first, substr(MAX(at), 26) AS last, COUNT(*) AS passes
@@ -1085,7 +1085,7 @@ const make = Effect.gen(function* () {
     `;
   });
 
-  /** Leaves one row of the failures told together in these items, as they were told: put away, it is one. */
+  /** Makes one row of the failures told together in each of these items, as it was told. */
   const joinFailed = Effect.fnUntraced(function* (ids: ReadonlyArray<string>) {
     const told = yield* sql<{
       readonly first: string;

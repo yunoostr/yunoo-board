@@ -322,7 +322,6 @@ function nextRunAfterRun(
   );
 }
 
-/** An enabled one-time task with a past time would never run, so saving it is an error. */
 /** Why a task cannot be turned on, in English and as data for a client to say in its language. */
 export interface TurnOnRefusal {
   /** `policy`: its calls are not allowed. `access`: its access is not. `past`: its time is over. */
@@ -331,6 +330,7 @@ export interface TurnOnRefusal {
 }
 const PAST_ONCE = "The run time has passed. Pick a time in the future.";
 
+/** An enabled one-time task with a past time would never run, so saving it is an error. */
 function requireFutureOnce(
   task: Pick<ScheduledTask, "enabled" | "schedule">,
   now: DateTime.DateTime,
