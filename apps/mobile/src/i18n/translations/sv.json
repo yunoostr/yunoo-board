@@ -11937,6 +11937,7 @@
   "d21029ee04664d68": "Den lades inte undan. Försök igen.",
   "d27377e3d05dde53": "Lägg undan",
   "5294a6e0cc28ce36": "Det här görs på en dator.",
+  "f17daf52bb2f774b": "De stannade av samma orsak, och var och en väntar på dig. Det här gäller den senaste.",
   "0f0751de08d59c6a": ["Utan svar före ", ["deadline"], " bestämmer automatiseringen själv."],
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Öppna arbetsflödets körning",
@@ -12021,6 +12022,28 @@
     ["item"],
     " kunde inte läsas."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning stannade vid ett steg som misslyckades."],
+        "other": [["count"], " körningar stannade vid ett steg som misslyckades."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " körning stannade: steget ”", ["step"], "” misslyckades."],
+        "other": [["count"], " körningar stannade: steget ”", ["step"], "” misslyckades."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "En körning stannade: ett steg misslyckades.",
+  "1d2fa0f0c6397fce": ["En körning stannade: steget ”", ["step"], "” misslyckades."],
   "d51b02cd94876e40": "Den här titeln har skrivits av en bot",
   "502fd68ed19de45f": "Skrivet av en bot",
   "21c538ce28683a88": "Den här titeln kommer från ärendet",

@@ -289,6 +289,11 @@ export function AutomationRequest(props: {
       {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (
         <Text textRole="body">{stepFailure.long(item.failure)}</Text>
       ) : null}
+      {item.kind === "runFailed" && item.passes !== undefined && !isOver ? (
+        <Text textRole="body" className="text-foreground-muted">
+          {gt`They stopped for the same reason, and each one waits for you. This is about the latest.`}
+        </Text>
+      ) : null}
       {outcome === null && !hasLeft ? null : (
         <Text accessibilityLiveRegion="polite" textRole="body" className="text-foreground-muted">
           {outcome ?? gt`This request no longer waits for you.`}

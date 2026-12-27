@@ -11840,6 +11840,7 @@
   "d21029ee04664d68": "It was not put away. Try again.",
   "d27377e3d05dde53": "Put away",
   "5294a6e0cc28ce36": "This is done on a computer.",
+  "f17daf52bb2f774b": "They stopped for the same reason, and each one waits for you. This is about the latest.",
   "0f0751de08d59c6a": [
     "Without an answer by ",
     ["deadline"],
@@ -11928,6 +11929,28 @@
     ["item"],
     " could not be read."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run stopped at a step that failed."],
+        "other": [["count"], " runs stopped at a step that failed."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run stopped: the step “", ["step"], "” failed."],
+        "other": [["count"], " runs stopped: the step “", ["step"], "” failed."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "A run stopped: a step failed.",
+  "1d2fa0f0c6397fce": ["A run stopped: the step “", ["step"], "” failed."],
   "d51b02cd94876e40": "A bot wrote this title",
   "502fd68ed19de45f": "Written by a bot",
   "21c538ce28683a88": "This title comes from the issue",

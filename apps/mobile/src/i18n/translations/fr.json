@@ -12076,6 +12076,7 @@
   "d21029ee04664d68": "Elle n'a pas été rangée. Réessayez.",
   "d27377e3d05dde53": "Ranger",
   "5294a6e0cc28ce36": "Cela se fait sur un ordinateur.",
+  "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
   "7063ce72c6b4e142": [["machine"], " est hors ligne."],
   "3bea54733b4283d6": "Ouvrir l'exécution du workflow",
@@ -12168,6 +12169,30 @@
     ["item"],
     " n'a pas pu être lue."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution s'est arrêtée à une étape qui a échoué."],
+        "many": [["count"], " exécutions se sont arrêtées à une étape qui a échoué."],
+        "other": [["count"], " exécutions se sont arrêtées à une étape qui a échoué."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution s'est arrêtée : l'étape « ", ["step"], " » a échoué."],
+        "many": [["count"], " exécutions se sont arrêtées : l'étape « ", ["step"], " » a échoué."],
+        "other": [["count"], " exécutions se sont arrêtées : l'étape « ", ["step"], " » a échoué."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Une exécution s'est arrêtée : une étape a échoué.",
+  "1d2fa0f0c6397fce": ["Une exécution s'est arrêtée : l'étape « ", ["step"], " » a échoué."],
   "d51b02cd94876e40": "Ce titre a été écrit par un bot",
   "502fd68ed19de45f": "Écrit par un bot",
   "21c538ce28683a88": "Ce titre vient du ticket",

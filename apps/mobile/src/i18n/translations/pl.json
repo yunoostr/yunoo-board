@@ -13152,6 +13152,7 @@
   "d21029ee04664d68": "Nie odłożono jej. Spróbuj ponownie.",
   "d27377e3d05dde53": "Odłóż",
   "5294a6e0cc28ce36": "To robi się na komputerze.",
+  "f17daf52bb2f774b": "Zatrzymały się z tego samego powodu i każde czeka na Ciebie. Ta wiadomość dotyczy ostatniego.",
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Otwórz uruchomienie workflowu",
@@ -13236,6 +13237,32 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się na kroku, który się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się na kroku, który się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się na kroku, który się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się na kroku, który się nie powiódł."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "few": [["count"], " uruchomienia zatrzymały się: krok „", ["step"], "” się nie powiódł."],
+        "many": [["count"], " uruchomień zatrzymało się: krok „", ["step"], "” się nie powiódł."],
+        "other": [["count"], " uruchomienia zatrzymało się: krok „", ["step"], "” się nie powiódł."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Uruchomienie zatrzymało się: krok się nie powiódł.",
+  "1d2fa0f0c6397fce": ["Uruchomienie zatrzymało się: krok „", ["step"], "” się nie powiódł."],
   "d51b02cd94876e40": "Ten tytuł napisał bot",
   "502fd68ed19de45f": "Napisane przez bota",
   "21c538ce28683a88": "Ten tytuł pochodzi ze zgłoszenia",

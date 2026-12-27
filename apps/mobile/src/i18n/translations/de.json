@@ -12074,6 +12074,7 @@
   "d21029ee04664d68": "Sie wurde nicht abgelegt. Versuch es noch einmal.",
   "d27377e3d05dde53": "Ablegen",
   "5294a6e0cc28ce36": "Das geht an einem Computer.",
+  "f17daf52bb2f774b": "Sie haben aus demselben Grund gestoppt, und jeder wartet auf Sie. Hier geht es um den letzten.",
   "0f0751de08d59c6a": [
     "Ohne Antwort bis ",
     ["deadline"],
@@ -12165,6 +12166,42 @@
     "Sie ist eingeschaltet, aber ihr letzter Durchlauf hat gestoppt: Die Beschreibung von ",
     ["item"],
     " konnte nicht gelesen werden."
+  ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Durchlauf hat bei einem fehlgeschlagenen Schritt gestoppt."],
+        "other": [["count"], " Durchläufe haben bei einem fehlgeschlagenen Schritt gestoppt."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " Durchlauf hat gestoppt: Der Schritt „",
+          ["step"],
+          "“ ist fehlgeschlagen."
+        ],
+        "other": [
+          ["count"],
+          " Durchläufe haben gestoppt: Der Schritt „",
+          ["step"],
+          "“ ist fehlgeschlagen."
+        ]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Ein Durchlauf hat gestoppt: Ein Schritt ist fehlgeschlagen.",
+  "1d2fa0f0c6397fce": [
+    "Ein Durchlauf hat gestoppt: Der Schritt „",
+    ["step"],
+    "“ ist fehlgeschlagen."
   ],
   "d51b02cd94876e40": "Diesen Titel hat ein Bot geschrieben",
   "502fd68ed19de45f": "Von einem Bot geschrieben",

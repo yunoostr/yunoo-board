@@ -428,14 +428,30 @@ describe("a message", () => {
   it("leads from a run that stopped to its page", async () => {
     await lists(failed);
     using screen = open("run-2:failed");
-    expect(screen.text()).toContain(
-      "It is on, but its last run stopped: the step “Move it” failed.",
-    );
+    expect(screen.text()).toContain("A run stopped: the step “Move it” failed.");
     await screen.tap("See the run");
     expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
       environmentId: "mac",
       automationId: "a-1",
       runId: "run-2",
+    });
+  });
+
+  it("counts the runs it stands for, and leads to the latest", async () => {
+    const { about: _about, ...alone } = failed;
+    await lists({ ...alone, passes: 12 });
+    using screen = open("run-2:failed");
+    expect(screen.text()).toContain("12 runs stopped: the step “Move it” failed.");
+    expect(screen.text()).toContain("each one waits for you. This is about the latest.");
+    // The latest went on: the message is about another one, which is alone now.
+    await lists({ ...alone, runId: "run-1" });
+    expect(screen.text()).toContain("A run stopped: the step “Move it” failed.");
+    expect(screen.text()).not.toContain("the same reason");
+    await screen.tap("See the run");
+    expect(server.navigate).toHaveBeenCalledWith("AutomationRun", {
+      environmentId: "mac",
+      automationId: "a-1",
+      runId: "run-1",
     });
   });
 

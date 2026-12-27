@@ -66,9 +66,27 @@ export function useItemTitle({ environmentId, item }: EnvironmentAutomationItem)
       if (item.onTrigger === true && item.about !== undefined) {
         return gt`It is on, but its last run stopped: the description of ${{ item: item.about.name }} could not be read.`;
       }
+      if (item.passes !== undefined) {
+        const { passes: count, stepTitle: step } = item;
+        return step === ""
+          ? gt`${plural(
+              { count },
+              {
+                one: part`${{ count }} run stopped at a step that failed.`,
+                other: part`${{ count }} runs stopped at a step that failed.`,
+              },
+            )}`
+          : gt`${plural(
+              { count },
+              {
+                one: part`${{ count }} run stopped: the step “${{ step }}” failed.`,
+                other: part`${{ count }} runs stopped: the step “${{ step }}” failed.`,
+              },
+            )}`;
+      }
       return item.stepTitle === ""
-        ? gt`It is on, but its last run stopped: a step failed.`
-        : gt`It is on, but its last run stopped: the step “${{ step: item.stepTitle }}” failed.`;
+        ? gt`A run stopped: a step failed.`
+        : gt`A run stopped: the step “${{ step: item.stepTitle }}” failed.`;
   }
 }
 

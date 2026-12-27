@@ -12043,6 +12043,7 @@
   "d21029ee04664d68": "Não foi arquivada. Tente de novo.",
   "d27377e3d05dde53": "Arquivar",
   "5294a6e0cc28ce36": "Isto é feito em um computador.",
+  "f17daf52bb2f774b": "Elas pararam pelo mesmo motivo, e cada uma espera por você. Esta mensagem mostra a última.",
   "0f0751de08d59c6a": ["Sem resposta até ", ["deadline"], ", a automação decide sozinha."],
   "7063ce72c6b4e142": [["machine"], " is offline."],
   "3bea54733b4283d6": "Abrir a execução do workflow",
@@ -12127,6 +12128,30 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução parou em uma etapa que falhou."],
+        "many": [["count"], " execuções pararam em uma etapa que falhou."],
+        "other": [["count"], " execuções pararam em uma etapa que falhou."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " execução parou: a etapa “", ["step"], "” falhou."],
+        "many": [["count"], " execuções pararam: a etapa “", ["step"], "” falhou."],
+        "other": [["count"], " execuções pararam: a etapa “", ["step"], "” falhou."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Uma execução parou: uma etapa falhou.",
+  "1d2fa0f0c6397fce": ["Uma execução parou: a etapa “", ["step"], "” falhou."],
   "d51b02cd94876e40": "Este título foi escrito por um bot",
   "502fd68ed19de45f": "Escrito por um bot",
   "21c538ce28683a88": "Este título vem da issue",

@@ -12049,6 +12049,7 @@
   "d21029ee04664d68": "No se ha archivado. Vuelve a intentarlo.",
   "d27377e3d05dde53": "Archivar",
   "5294a6e0cc28ce36": "Esto se hace en un ordenador.",
+  "f17daf52bb2f774b": "Se detuvieron por el mismo motivo y cada una te espera. Este mensaje muestra la última.",
   "0f0751de08d59c6a": [
     "Sin respuesta antes del ",
     ["deadline"],
@@ -12137,6 +12138,30 @@
     ["item"],
     "."
   ],
+  "e8d6e0ded20a4a1f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución se detuvo en un paso que falló."],
+        "many": [["count"], " ejecuciones se detuvieron en un paso que falló."],
+        "other": [["count"], " ejecuciones se detuvieron en un paso que falló."]
+      }
+    ]
+  ],
+  "cb884596e2ac811f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ejecución se detuvo: falló el paso «", ["step"], "»."],
+        "many": [["count"], " ejecuciones se detuvieron: falló el paso «", ["step"], "»."],
+        "other": [["count"], " ejecuciones se detuvieron: falló el paso «", ["step"], "»."]
+      }
+    ]
+  ],
+  "8aa5bcd03d837874": "Una ejecución se detuvo: falló un paso.",
+  "1d2fa0f0c6397fce": ["Una ejecución se detuvo: falló el paso «", ["step"], "»."],
   "d51b02cd94876e40": "Este título lo ha escrito un bot",
   "502fd68ed19de45f": "Escrito por un bot",
   "21c538ce28683a88": "Este título viene de la incidencia",
