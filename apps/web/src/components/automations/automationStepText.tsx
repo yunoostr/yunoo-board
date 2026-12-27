@@ -64,16 +64,20 @@ export interface StepText {
  * A setting as one line: its text, with the name of each info an earlier step gives, as `named`
  * writes it among the owner's words.
  */
-export function useValueText(graph: AutomationGraph | undefined, named?: (name: string) => string) {
+export function useValueText(
+  graph: AutomationGraph | undefined,
+  named?: (name: string, reference: AutomationReference) => string,
+) {
   const infoName = useInfoNames();
-  const nameOf = ({ step: from, path }: AutomationReference) => {
+  const nameOf = (reference: AutomationReference) => {
+    const { step: from, path } = reference;
     const name = infoName(
       path,
       from === AUTOMATION_TRIGGER_ID
         ? graph?.trigger
         : graph?.steps.find((step) => step.id === from),
     );
-    return named === undefined ? name : named(name);
+    return named === undefined ? name : named(name, reference);
   };
   return (value: AutomationValue | undefined) =>
     (value ?? [])

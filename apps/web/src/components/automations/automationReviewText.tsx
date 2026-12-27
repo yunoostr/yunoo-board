@@ -1,11 +1,13 @@
 import {
+  AUTOMATION_TRIGGER_ID,
   AutomationBotAnswer,
   AutomationDuration,
   type AutomationGraph,
+  type AutomationReference,
   AutomationRule,
   AutomationValue,
-  type Bot,
-  isRuntimeModeAbove,
+  isAutomationReferencePart,
+  isAutomationTextPart,
   RuntimeMode,
 } from "@yunoo/contracts";
 import * as Option from "effect/Option";
@@ -14,8 +16,8 @@ import { useGT, useLocale } from "gt-react";
 
 import { useEnvironments } from "~/state/environments";
 
-import { type StepBots, useAnswerText } from "./AutomationBotStep";
-import { type SettingChange, textChange, type TextChange } from "./automationReview.logic";
+import { answerAt, type StepBots, useAnswerText } from "./AutomationBotStep";
+import { ITS_OWN, type SettingChange, textChange, type TextChange } from "./automationReview.logic";
 import { useOperators } from "./AutomationStepPanel";
 import { usePriorityName, useStepText, useValueText } from "./automationStepText";
 import { useWithheldText } from "./withheldText";
@@ -63,19 +65,34 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
   const named = (name: string) => `[${name}]`;
   const textBefore = useValueText(before, named);
   const textAfter = useValueText(after, named);
-  const { duration, projectName } = useStepText({}, after, bots);
+  const { duration, projectName, step: textOfStep } = useStepText({}, after, bots);
+  const { step: textOfStepBefore } = useStepText({}, before, bots);
+  /** What decides of a run says which step an info is from: two of them may have the same name. */
+  const sourced =
+    (graph: AutomationGraph, textOf: typeof textOfStep) =>
+    (name: string, { path, step: from }: AutomationReference) => {
+      // One without a name of its own is told whole, not by its last word.
+      const info = path.length > 1 && name === path.at(-1) ? path.join(".") : name;
+      const step = graph.steps.find((each) => each.id === from);
+      return from === AUTOMATION_TRIGGER_ID || step === undefined
+        ? `[${info}]`
+        : gt`[${{ info }}, from “${{ step: textOf(step).name }}”]`;
+    };
+  const was = {
+    graph: before,
+    text: textBefore,
+    exact: useValueText(before, sourced(before, textOfStepBefore)),
+  };
+  const is = {
+    graph: after,
+    text: textAfter,
+    exact: useValueText(after, sourced(after, textOfStep)),
+  };
   const priorityName = usePriorityName();
   const operators = useOperators();
   const answerText = useAnswerText();
   const withheld = useWithheldText();
   const { environments } = useEnvironments();
-  // Started by what a stranger may write, a bot asks first unless its step says more.
-  const start = after.trigger?.type;
-  const asksFirst =
-    start === "issueOpened" ||
-    start === "issueChanged" ||
-    start === "pullRequestOpened" ||
-    start === "webhook";
 
   const labelOf = (type: string, name: string): string => {
     switch (name) {
@@ -166,15 +183,38 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
     }
   };
 
-  const rulesOf = (json: Schema.Json, valueText: typeof textAfter) =>
-    Option.getOrElse(asRules(json), () => [])
-      .map((rule) => {
-        const operator = operators.find(([key]) => key === (rule.operator ?? "equals"))?.[1];
-        return [valueText(rule.left), operator ?? rule.operator ?? "", valueText(rule.right)]
-          .filter((part) => part !== "")
-          .join(" ");
-      })
-      .join(" · ");
+  /** Each rule as a run takes it; one that cannot be read shows as it is written. */
+  const rulesOf = (json: Schema.Json, raw: string, { exact, graph }: typeof is) =>
+    Option.match(asRules(json), {
+      onNone: () => raw,
+      onSome: (rules) =>
+        rules
+          .map((rule) => {
+            const operator = operators.find(([key]) => key === (rule.operator ?? "equals"))?.[1];
+            const [info] = rule.left;
+            const isYesNo =
+              rule.left.length === 1 &&
+              info !== undefined &&
+              isAutomationReferencePart(info) &&
+              answerAt(graph, info.ref)?.kind === "yesNo";
+            // An info alone is in its brackets; a text is told from the words around it.
+            const quoted = (value: AutomationValue) =>
+              value.some(isAutomationTextPart) ? gt`“${{ text: exact(value) }}”` : exact(value);
+            const right = exact(rule.right);
+            const comparedTo =
+              rule.operator === "isEmpty" || rule.operator === "isNotEmpty"
+                ? ""
+                : isYesNo && right === "true"
+                  ? gt`Yes`
+                  : isYesNo && right === "false"
+                    ? gt`No`
+                    : quoted(rule.right);
+            return [quoted(rule.left), operator ?? rule.operator ?? "", comparedTo]
+              .filter((part) => part !== "")
+              .join(" ");
+          })
+          .join(" · "),
+    });
 
   const wordFor = (name: string, value: string): string => {
     switch (`${name}.${value}`) {
@@ -239,24 +279,22 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
   };
 
   /** A value in words; null for none. What this version cannot say shows as it is written. */
-  const valueOf = (
-    name: string,
-    json: Schema.Json | null,
-    valueText: typeof textAfter,
-  ): string | null => {
+  const valueOf = (name: string, json: Schema.Json | null, side: typeof is): string | null => {
     if (json === null) return null;
     const raw = typeof json === "string" ? json : JSON.stringify(json);
     if (json === true) return gt`Yes`;
     if (json === false) return gt`No`;
-    if (VALUES.has(name))
-      return Option.match(asValue(json), { onNone: () => raw, onSome: valueText });
+    if (VALUES.has(name)) {
+      const inWords = name === "issue" || name === "pullRequest" ? side.exact : side.text;
+      return Option.match(asValue(json), { onNone: () => raw, onSome: inWords });
+    }
     switch (name) {
       case "project":
         return projectName(raw);
       case "bot":
         return bots.list.find((bot) => bot.id === raw)?.name ?? raw;
       case "runtimeMode":
-        return isRuntimeMode(raw) ? modeText(raw) : raw;
+        return raw === ITS_OWN ? gt`those of the bot` : isRuntimeMode(raw) ? modeText(raw) : raw;
       case "environment":
         return environments.find((each) => each.environmentId === raw)?.label ?? raw;
       case "priority":
@@ -268,7 +306,7 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
           onSome: ({ amount, unit }) => duration(amount, unit),
         });
       case "rules":
-        return rulesOf(json, valueText);
+        return rulesOf(json, raw, side);
       case "answers":
         return Option.match(asAnswers(json), {
           onNone: () => raw,
@@ -299,29 +337,15 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
     }
   };
 
-  /** `bot`: the one of the step, when this machine has it. */
-  return (type: string, setting: SettingChange, bot?: Bot): SettingText => {
-    const { name, before: was } = setting;
+  return (type: string, setting: SettingChange): SettingText => {
+    const { name } = setting;
     const label = labelOf(type, name);
-    // A step gives its bot no more than the bot's own permissions.
-    const is =
-      name === "runtimeMode" &&
-      bot !== undefined &&
-      isRuntimeMode(setting.after) &&
-      isRuntimeModeAbove(setting.after, bot.permissions)
-        ? bot.permissions
-        : setting.after;
-    const said = (json: Schema.Json | null, valueText: typeof textAfter) => {
-      const text = valueOf(name, json, valueText);
+    const said = (json: Schema.Json | null, side: typeof is) => {
+      const text = valueOf(name, json, side);
       return text === null || text.trim() === "" ? null : withheld(text);
     };
-    const then = said(was, textBefore);
-    const now =
-      name === "runtimeMode" && is === null
-        ? asksFirst
-          ? modeText("approval-required")
-          : gt`those of the bot`
-        : said(is, textAfter);
+    const then = said(setting.before, was);
+    const now = said(setting.after, is);
     if (then === now) return { label, change: null };
     return WRITTEN.has(name) && then !== null && now !== null
       ? { label, change: { kind: "text", ...textChange(then, now) } }
@@ -331,7 +355,7 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
             kind: "value",
             before: then,
             after: now,
-            warns: name === "runtimeMode" && is === "full-access",
+            warns: name === "runtimeMode" && setting.after === "full-access",
           },
         };
   };

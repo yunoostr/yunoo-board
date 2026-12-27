@@ -74,6 +74,10 @@ export function useStepBots(environmentId: EnvironmentId, named: boolean): StepB
 export const botOf = (bots: StepBots, step: BotStep) =>
   bots.list.find((bot) => bot.id === step.bot);
 
+/** The permissions of each step's bot itself; unknown for one this machine does not have. */
+export const ownRightsIn = (bots: StepBots) => (step: BotStep) =>
+  step.environment === undefined ? botOf(bots, step)?.permissions : undefined;
+
 /** Whether the step names a bot that was deleted. */
 export const isBotGone = (bots: StepBots, step: AutomationStep) =>
   step.type === "bot" && step.bot !== undefined && bots.loaded && botOf(bots, step) === undefined;

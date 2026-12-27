@@ -14,6 +14,7 @@ import {
   type AutomationTrigger,
   type AutomationWhileRunning,
   isAutomationReferencePart,
+  isAutomationStartedByOthers,
   isAutomationTextPart,
   TRIGGER_BODY,
   usesTriggerBody,
@@ -1249,12 +1250,7 @@ export const automationDefinition = (input: {
           // the bot asks before it acts unless the step gives it more, up to its own rights.
           const runtimeMode =
             each.runtimeMode ??
-            (trigger?.type === "issueOpened" ||
-            trigger?.type === "issueChanged" ||
-            trigger?.type === "pullRequestOpened" ||
-            trigger?.type === "webhook"
-              ? "approval-required"
-              : undefined);
+            (isAutomationStartedByOthers(trigger) ? "approval-required" : undefined);
           const done = yield* agent(each.id, {
             brief: botBrief(each.brief, results),
             returns: answersOf(each.answers ?? []),

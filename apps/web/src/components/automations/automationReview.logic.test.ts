@@ -3,10 +3,16 @@ import {
   type AutomationGraph,
   AutomationId,
   type AutomationStep,
+  type Bot,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { graphChanges, reviewedChange, textChange, unseenSettings } from "./automationReview.logic";
+import {
+  graphChanges as changesBetween,
+  reviewedChange,
+  textChange,
+  unseenSettings as unseenIn,
+} from "./automationReview.logic";
 
 const notify = (id: string, words = "Hello"): AutomationStep => ({
   id,
@@ -25,6 +31,10 @@ const chain = (...steps: ReadonlyArray<AutomationStep>): AutomationGraph => ({
   steps,
   links: steps.map((step, index) => ({ from: steps[index - 1]?.id ?? "trigger", to: step.id })),
 });
+const noBots = () => undefined;
+const graphChanges = (before: AutomationGraph, after: AutomationGraph) =>
+  changesBetween(before, after, noBots);
+const unseenSettings = (graph: AutomationGraph) => unseenIn(graph, noBots);
 const kinds = (before: AutomationGraph, after: AutomationGraph) =>
   graphChanges(before, after).map((change) => change.kind);
 
@@ -136,6 +146,75 @@ it("says of a new automation called by a service whether its calls are checked",
   expect(unseenSettings(chain(notify("a")))).toEqual([]);
 });
 
+describe("what a step's bot may do", () => {
+  type Mode = Bot["permissions"];
+  const study = (runtimeMode?: Mode): AutomationStep => ({
+    id: "study",
+    title: "",
+    type: "bot",
+    bot: "hugo",
+    ...(runtimeMode === undefined ? {} : { runtimeMode }),
+  });
+  const byIssue = (step: AutomationStep): AutomationGraph => ({
+    ...chain(step),
+    trigger: { type: "issueOpened", project: "p" },
+  });
+  const rights = (before: AutomationGraph, after: AutomationGraph, own?: Mode) =>
+    changesBetween(before, after, () => own).flatMap((change) =>
+      change.kind === "changed" ? change.settings : [],
+    );
+
+  it.each<{
+    when: string;
+    from: AutomationGraph;
+    to: AutomationGraph;
+    own?: Mode;
+    is: Array<string>;
+  }>([
+    {
+      when: "its start is no longer a stranger's",
+      from: byIssue(study()),
+      to: chain(study()),
+      own: "full-access",
+      is: ["approval-required", "full-access"],
+    },
+    {
+      when: "a stranger may start it now",
+      from: chain(study()),
+      to: byIssue(study()),
+      own: "auto",
+      is: ["auto", "approval-required"],
+    },
+    {
+      when: "its machine alone knows its bot",
+      from: byIssue(study()),
+      to: chain(study()),
+      is: ["approval-required", "own"],
+    },
+    {
+      when: "it is given more than its bot has",
+      from: byIssue(study()),
+      to: byIssue(study("full-access")),
+      own: "auto",
+      is: ["approval-required", "auto"],
+    },
+    {
+      when: "its own setting comes to the same",
+      from: byIssue(study()),
+      to: byIssue(study("approval-required")),
+      own: "auto",
+      is: ["approval-required", "approval-required"],
+    },
+  ])("is told when $when", ({ from, to, own, is: [before, after] }) => {
+    expect(rights(from, to, own)).toEqual([{ name: "runtimeMode", before, after }]);
+  });
+
+  it("is not told again when another start leaves it as it was", () => {
+    expect(rights(byIssue(study()), chain(study()), "approval-required")).toEqual([]);
+    expect(rights(byIssue(study("auto")), chain(study("auto")), "full-access")).toEqual([]);
+  });
+});
+
 describe("reviewedChange", () => {
   const automation = (published: AutomationGraph | null, draft: AutomationGraph): Automation => ({
     id: AutomationId.make("a1"),
@@ -152,10 +231,13 @@ describe("reviewedChange", () => {
     const published = chain(notify("a"));
     const draft = chain(notify("a", "Mine"));
     const graph = chain(notify("a", "Mine"), notify("b"));
-    const { byBot, byOwner, marks } = reviewedChange({
-      automation: automation(published, draft),
-      graph,
-    });
+    const { byBot, byOwner, marks } = reviewedChange(
+      {
+        automation: automation(published, draft),
+        graph,
+      },
+      noBots,
+    );
     expect(byBot).toMatchObject([{ kind: "added", step: { id: "b" } }]);
     expect(byOwner).toMatchObject([{ kind: "changed", step: { id: "a" } }]);
     expect([...marks]).toEqual([
@@ -165,10 +247,13 @@ describe("reviewedChange", () => {
   });
 
   it("holds nothing against the owner in a draft that never ran", () => {
-    const { byOwner } = reviewedChange({
-      automation: automation(null, chain(notify("a"))),
-      graph: chain(notify("a")),
-    });
+    const { byOwner } = reviewedChange(
+      {
+        automation: automation(null, chain(notify("a"))),
+        graph: chain(notify("a")),
+      },
+      noBots,
+    );
     expect(byOwner).toEqual([]);
   });
 });

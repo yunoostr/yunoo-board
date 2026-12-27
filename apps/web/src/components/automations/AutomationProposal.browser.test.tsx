@@ -12,6 +12,7 @@ import {
   AutomationStep,
   AutomationTrigger,
   type AutomationUpdateDraftInput,
+  type AutomationValue,
   type Bot,
   BotId,
   type EnvironmentId,
@@ -793,7 +794,10 @@ const written: ReadonlyArray<{
         { left: says("okapi"), operator: "equals", right: says("gnu") },
       ],
     },
-    reads: { match: /At least one holds/, rules: /giraffe[^]*gnu/ },
+    reads: {
+      match: /At least one holds/,
+      rules: /Its rules: “zebra” is “giraffe” · “okapi” is “gnu”/,
+    },
   },
   {
     part: { id: "it", title: "It", type: "wait", duration: { amount: 43, unit: "days" } },
@@ -1039,13 +1043,209 @@ it("never opens a long change smaller than what can be read", async () => {
   await expect.element(screen.getByText(/^75.%$/)).toBeVisible();
 });
 
-/** The lines of what a proposal changes, once they show. */
-const changesSaid = async (screen: Screen) => {
-  await expect.element(screen.getByRole("region", { name: "What changes" })).toBeVisible();
-  return [...document.querySelectorAll('section[aria-label="What changes"] li span.block')]
+/** The lines of a section of the panel that say one setting, once it shows. */
+const linesOf = async (screen: Screen, section: string, setting: string) => {
+  await expect.element(screen.getByRole("region", { name: section })).toBeVisible();
+  return [...document.querySelectorAll(`section[aria-label="${section}"] li span.block`)]
     .map((line) => (line.textContent ?? "").replace(/\s+/g, " "))
-    .filter((line) => line.startsWith("Its permissions"));
+    .filter((line) => line.startsWith(setting));
 };
+const changesSaid = (screen: Screen) => linesOf(screen, "What changes", "Its permissions");
+
+const gives = (step: string, ...path: ReadonlyArray<string>) => ({ ref: { step, path } });
+const decides: Extract<AutomationStep, { readonly type: "condition" }> = {
+  id: "level",
+  title: "Is it urgent",
+  type: "condition",
+  rules: [
+    { left: [gives("study", "answers", "level")], operator: "greaterThan", right: says("2") },
+    { left: [gives("study", "answers", "level")], operator: "lessThan", right: says("4") },
+    { left: [gives("study", "answers", "level")], operator: "contains", right: says("3") },
+    { left: [gives("study", "answers", "double")], operator: "equals", right: says("true") },
+    {
+      left: [{ text: "v2 " }, gives("trigger", "title"), gives("read", "title")],
+      operator: "equals",
+      right: [{ text: "v2 " }, gives("trigger", "labels", "name")],
+    },
+    { left: [gives("trigger", "body")], operator: "isEmpty", right: says("okapi") },
+  ],
+};
+const answering: AutomationStep = {
+  ...study,
+  answers: [
+    { key: "level", label: "How bad", kind: "choice", choices: ["1", "2", "3", "4"] },
+    { key: "double", label: "A double", kind: "yesNo" },
+  ],
+};
+const reading: AutomationStep = {
+  id: "read",
+  title: "Read the other",
+  type: "issue",
+  action: "read",
+  project: "p",
+  issue: says("VEL-9"),
+};
+const decided =
+  "Its rules: [How bad, from “Hugo étudie l'issue”] is more than “2”" +
+  " · [How bad, from “Hugo étudie l'issue”] is less than “4”" +
+  " · [How bad, from “Hugo étudie l'issue”] contains “3”" +
+  " · [A double, from “Hugo étudie l'issue”] is Yes" +
+  " · “v2 [Title][Title, from “Read the other”]” is “v2 [Labels]”" +
+  " · [Description] is empty";
+
+it("says the rules of a new condition whole, its list of comparisons having them or not", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed({ graph: chain(answering, reading, decides) }));
+  const section = "What the canvas does not show";
+  expect(await linesOf(screen, section, "Its rules")).toEqual([decided]);
+  expect(await linesOf(screen, section, "It takes the yes path when")).toEqual([
+    "It takes the yes path when: All the rules hold",
+  ]);
+});
+
+it("says the rules of a condition added to an automation, and of one changed", async () => {
+  await using _start = await freshStart();
+  {
+    await using screen = await open(
+      change({
+        automation: owned(chain(answering, reading)),
+        graph: chain(answering, reading, decides),
+      }),
+    );
+    expect(await linesOf(screen, "What changes", "Its rules")).toEqual([decided]);
+  }
+  const [rule] = decides.rules;
+  if (rule === undefined) throw new Error("It has rules.");
+  const more = (words: string): AutomationStep => ({
+    ...decides,
+    rules: [{ ...rule, right: says(words) }],
+  });
+  await using screen = await open(
+    change({
+      automation: owned(chain(answering, more("2"))),
+      graph: chain(answering, more("3")),
+    }),
+  );
+  expect(await linesOf(screen, "What changes", "Its rules")).toEqual([
+    expect.stringMatching(/is more than “2” → .*is more than “3”$/),
+  ]);
+});
+
+const comments = (extra: { readonly issue?: AutomationValue }): AutomationStep => ({
+  id: "it",
+  title: "It",
+  type: "issue",
+  action: "comment",
+  project: "p",
+  body: says("Hi"),
+  ...extra,
+});
+it.each<{
+  readonly what: string;
+  readonly graph: AutomationGraph;
+  readonly said: ReadonlyArray<string>;
+}>([
+  {
+    what: "nothing of the issue that starts it, which its field names",
+    graph: chain(comments({ issue: [gives("trigger", "url")] })),
+    said: [],
+  },
+  {
+    what: "another info of what starts it",
+    graph: chain(comments({ issue: [gives("trigger", "title")] })),
+    said: ["What it acts on: [Title]"],
+  },
+  {
+    what: "an info without a name, whole",
+    graph: chain(comments({ issue: [gives("trigger", "parent", "url")] })),
+    said: ["What it acts on: [parent.url]"],
+  },
+  {
+    what: "the link another step gives",
+    graph: chain(reading, comments({ issue: [gives("read", "url")] })),
+    said: ["What it acts on: VEL-9", "What it acts on: [Link, from “Read the other”]"],
+  },
+  {
+    what: "what starts it when that is no issue",
+    graph: {
+      ...chain(comments({ issue: [gives("trigger", "url")] })),
+      trigger: { type: "pullRequestOpened", project: "p" },
+    },
+    said: ["What it acts on: [Link]"],
+  },
+  {
+    what: "another info for a pull request too",
+    graph: {
+      ...chain({
+        id: "it",
+        title: "It",
+        type: "pullRequest",
+        action: "merge",
+        project: "p",
+        pullRequest: [gives("trigger", "body")],
+      }),
+      trigger: { type: "pullRequestOpened", project: "p" },
+    },
+    said: ["What it acts on: [Description]"],
+  },
+])("says what a step acts on: $what", async ({ graph, said }) => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed({ graph }));
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  const lines = [...document.querySelectorAll("aside li span.block")]
+    .map((line) => (line.textContent ?? "").replace(/\s+/g, " "))
+    .filter((line) => line.startsWith("What it acts on"));
+  expect(lines).toEqual(said);
+});
+
+it("does not show another info of what starts it as the issue that starts it", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(
+    proposed({ graph: chain(comments({ issue: [gives("trigger", "title")] })) }),
+  );
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await openCard("it");
+  const panel = seenIn(await openedPanel());
+  expect(panel).not.toContain("The one that started it");
+  expect(panel).toMatch(/One I name[^]*Title/);
+});
+
+it("says that a bot asks no more when another start takes that away, its step unchanged", async () => {
+  await using _start = await freshStart();
+  const hourly: AutomationGraph = {
+    ...chain(study),
+    trigger: { type: "interval", everyMinutes: 60 },
+  };
+  const proposal = change({ automation: owned(chain(study)), graph: hourly });
+  {
+    await using screen = await open(proposal);
+    expect(await changesSaid(screen)).toEqual([
+      expect.stringMatching(
+        /it asks you before it acts → .*it does everything without asking you first$/,
+      ),
+    ]);
+    // Not to be read past: in the colour of a warning, as when the step itself says it.
+    await expect
+      .element(screen.getByText("it does everything without asking you first"))
+      .toHaveClass("text-warning-foreground");
+  }
+  // This bot always asks: the other start gives it nothing more.
+  server.isSupervised = true;
+  await using screen = await open(proposal);
+  expect(await changesSaid(screen)).toEqual([]);
+});
+
+it("says what the bot of a new automation may do when its step says nothing of it", async () => {
+  await using _start = await freshStart();
+  const graph: AutomationGraph = { ...chain(study), trigger: { type: "manual" } };
+  await using screen = await open(proposed({ graph }));
+  expect(await linesOf(screen, "What the canvas does not show", "Its permissions")).toEqual([
+    "Its permissions: it does everything without asking you first",
+  ]);
+  await expect
+    .element(screen.getByText("it does everything without asking you first"))
+    .toHaveClass("text-warning-foreground");
+});
 
 it("says how freely a step lets its bot act, never more than the bot itself may", async () => {
   await using _start = await freshStart();
@@ -1064,7 +1264,7 @@ it("says how freely a step lets its bot act, never more than the bot itself may"
   server.isSupervised = true;
   await using screen = await open(proposal);
   expect(await changesSaid(screen)).toEqual([
-    expect.stringMatching(/→ .*it asks you before it acts$/),
+    "Its permissions: changed, with the same words",
     "Its permissions: it asks you before it acts",
   ]);
 });

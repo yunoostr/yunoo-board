@@ -4,7 +4,6 @@ import {
   type AutomationGraph,
   type AutomationProposal,
   type AutomationTryStep,
-  type Bot,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
@@ -14,7 +13,7 @@ import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
-import { AnyBot, botOf, BotThreadLink, type StepBots } from "./AutomationBotStep";
+import { AnyBot, botOf, BotThreadLink, ownRightsIn, type StepBots } from "./AutomationBotStep";
 import { CallKey } from "./AutomationCallTrigger";
 import { SIDE_PANEL } from "./AutomationHistory";
 import {
@@ -189,10 +188,10 @@ function Changes(props: {
   const is = useStepText(known, after, bots);
   const settingText = useSettingText(before, after, bots);
   const plain = (Icon: StepText["Icon"], name: string) => ({ Icon, logo: false, name });
-  const lines = (type: string, settings: ReadonlyArray<SettingChange>, bot?: Bot) =>
+  const lines = (type: string, settings: ReadonlyArray<SettingChange>) =>
     settings.map((setting) => (
       <span key={setting.name} className="block text-muted-foreground">
-        <SettingLine {...settingText(type, setting, bot)} />
+        <SettingLine {...settingText(type, setting)} />
       </span>
     ));
   const nameOf = (id: string) => {
@@ -229,11 +228,11 @@ function Changes(props: {
                 }
               >
                 {change.kind === "changed" ? (
-                  lines(step.type, change.settings, bot)
+                  lines(step.type, change.settings)
                 ) : (
                   <span className="block text-muted-foreground">{text.line}</span>
                 )}
-                {change.kind === "added" ? lines(step.type, change.unseen, bot) : null}
+                {change.kind === "added" ? lines(step.type, change.unseen) : null}
               </ChangeRow>
             );
           }
@@ -372,7 +371,7 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
     ).values(),
   ];
   const needsKey = automation !== null && problems.some(({ code }) => code === "missingKey");
-  const unseen = proposal.isNew ? unseenSettings(graph) : [];
+  const unseen = proposal.isNew ? unseenSettings(graph, ownRightsIn(bots)) : [];
   const silent = lastTry === null ? null : silentText(lastTry.result);
   const triedRow = (tried: AutomationTryStep) => {
     const step = graph.steps.find((each) => each.id === tried.step) ?? null;

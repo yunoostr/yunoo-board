@@ -7,8 +7,13 @@ import {
   type AutomationStepType,
   type AutomationTrigger,
   type AutomationTriggerType,
+  type AutomationValue,
+  isAutomationReferencePart,
+  isAutomationStartedByOthers,
+  isRuntimeModeAbove,
+  RuntimeMode,
 } from "@yunoo/contracts";
-import type * as Schema from "effect/Schema";
+import * as Schema from "effect/Schema";
 
 import type { Place } from "./automationCanvas.logic";
 
@@ -50,10 +55,28 @@ export type GraphChange =
 
 type Settings = { readonly [name: string]: Schema.Json | undefined };
 
+type BotStep = Extract<AutomationStep, { readonly type: "bot" }>;
+/** The permissions of a step's bot itself, when they are known here. */
+type OwnRights = (step: BotStep) => RuntimeMode | undefined;
+/** In place of permissions this machine does not know: whatever the bot has. */
+export const ITS_OWN = "own";
+const isRuntimeMode = Schema.is(RuntimeMode);
+
+/** Whether a step acts on what started the automation: its address, and nothing else. */
+export const isStartingItem = (value: AutomationValue | undefined) =>
+  value?.length === 1 &&
+  value.every(
+    (part) =>
+      isAutomationReferencePart(part) &&
+      part.ref.step === AUTOMATION_TRIGGER_ID &&
+      part.ref.path.join(".") === "url",
+  );
+
 /**
- * The settings the panel of each step and start has a field for, in plain sight. Any other one is
+ * The settings the panel of each step and start shows whole, in plain sight. Any other one is
  * said in words, one a newer format adds included: an approval that passes by itself, or a bot that
- * no longer asks before it acts, must not be found out later.
+ * no longer asks before it acts, must not be found out later. What decides of a run is said even so:
+ * a field may not know how to show what a bot wrote in it.
  */
 const SHOWN: Readonly<Record<AutomationStepType | AutomationTriggerType, ReadonlyArray<string>>> = {
   manual: [],
@@ -64,7 +87,7 @@ const SHOWN: Readonly<Record<AutomationStepType | AutomationTriggerType, Readonl
   pullRequestOpened: ["project", "labels"],
   // Its fields show once it is an automation, whose address and key they are.
   webhook: [],
-  condition: ["match", "rules"],
+  condition: [],
   wait: ["duration"],
   notify: ["message"],
   approval: ["question", "approveLabel", "refuseLabel"],
@@ -86,12 +109,33 @@ const SHOWN: Readonly<Record<AutomationStepType | AutomationTriggerType, Readonl
   pullRequest: ["action", "project", "pullRequest", "body", "labels"],
 };
 
-const isShown = (part: AutomationStep | AutomationTrigger, name: string) =>
-  name === "title" ||
-  (part.type !== "unsupported" &&
-    SHOWN[part.type].includes(name) &&
+const isShown = (
+  part: AutomationStep | AutomationTrigger,
+  name: string,
+  { trigger }: AutomationGraph,
+) => {
+  if (name === "title") return true;
+  if (part.type === "unsupported" || !SHOWN[part.type].includes(name)) return false;
+  switch (`${part.type}.${name}`) {
     // The panel knows the bots of this machine only.
-    !(part.type === "bot" && name === "bot" && part.environment !== undefined));
+    case "bot.bot":
+      return part.type !== "bot" || part.environment === undefined;
+    case "issue.issue":
+      return (
+        part.type !== "issue" ||
+        part.action === "create" ||
+        (isStartingItem(part.issue) &&
+          (trigger?.type === "issueOpened" || trigger?.type === "issueChanged"))
+      );
+    case "pullRequest.pullRequest":
+      return (
+        part.type !== "pullRequest" ||
+        (isStartingItem(part.pullRequest) && trigger?.type === "pullRequestOpened")
+      );
+    default:
+      return true;
+  }
+};
 
 const asText = (value: Schema.Json | undefined) =>
   JSON.stringify(value ?? null, (_key, field: Schema.Json) =>
@@ -110,13 +154,34 @@ const settingsBetween = (before: Settings, after: Settings): ReadonlyArray<Setti
     .map((name) => ({ name, before: before[name] ?? null, after: after[name] ?? null }));
 
 // A step or a start of a newer version keeps what it is in `original`: it is told as one setting.
-const settingsOf = (part: AutomationStep | AutomationTrigger | null): Settings =>
+const writtenIn = (part: AutomationStep | AutomationTrigger | null): Settings =>
   part === null ? {} : Object.fromEntries(Object.entries(part));
 
-const unseenOf = (part: AutomationStep | AutomationTrigger | null) =>
-  part === null
-    ? []
-    : settingsBetween({}, settingsOf(part)).filter(({ name }) => !isShown(part, name));
+/** What the bot of a step may do on a run, as the server works it out: never more than its own. */
+const rightsOf = (step: BotStep, { trigger }: AutomationGraph, ownRights: OwnRights) => {
+  const own = ownRights(step);
+  const asked =
+    step.runtimeMode ?? (isAutomationStartedByOthers(trigger) ? "approval-required" : undefined);
+  if (asked === undefined) return own ?? ITS_OWN;
+  return own !== undefined && isRuntimeMode(asked) && isRuntimeModeAbove(asked, own) ? own : asked;
+};
+
+/** The settings of a step as a run takes them: what it leaves out and still decides is there. */
+const settingsOf = (step: AutomationStep, graph: AutomationGraph, ownRights: OwnRights): Settings =>
+  step.type === "bot"
+    ? { ...writtenIn(step), runtimeMode: rightsOf(step, graph, ownRights) }
+    : step.type === "condition" && step.rules.length > 1
+      ? { ...writtenIn(step), match: step.match ?? "all" }
+      : writtenIn(step);
+
+const unseenOf = (
+  part: AutomationStep | AutomationTrigger,
+  settings: Settings,
+  graph: AutomationGraph,
+) => settingsBetween({}, settings).filter(({ name }) => !isShown(part, name, graph));
+
+const unseenOfStart = (graph: AutomationGraph) =>
+  graph.trigger === null ? [] : unseenOf(graph.trigger, writtenIn(graph.trigger), graph);
 
 /** The first steps among `known` that `place` leads to, whatever is in between. */
 function leadsTo(graph: AutomationGraph, place: Place, known: ReadonlySet<string>) {
@@ -138,19 +203,20 @@ function leadsTo(graph: AutomationGraph, place: Place, known: ReadonlySet<string
 export function graphChanges(
   before: AutomationGraph,
   after: AutomationGraph,
+  ownRights: OwnRights,
 ): ReadonlyArray<GraphChange> {
   const changes: Array<GraphChange> = [];
   const isOther = before.trigger?.type !== after.trigger?.type;
   const ofStart = settingsBetween(
-    isOther ? {} : settingsOf(before.trigger),
-    settingsOf(after.trigger),
+    isOther ? {} : writtenIn(before.trigger),
+    writtenIn(after.trigger),
   );
   if (isOther || ofStart.length > 0) {
     changes.push({
       kind: "start",
       start: after.trigger,
       isOther,
-      settings: isOther ? unseenOf(after.trigger) : ofStart,
+      settings: isOther ? unseenOfStart(after) : ofStart,
     });
   }
   const was = new Map(before.steps.map((step) => [step.id, step]));
@@ -160,10 +226,21 @@ export function graphChanges(
   for (const step of after.steps) {
     const known = was.get(step.id);
     if (known === undefined || !kept.has(step.id)) {
-      changes.push({ kind: "added", step, unseen: unseenOf(step) });
+      const unseen = unseenOf(step, settingsOf(step, after, ownRights), after);
+      changes.push({ kind: "added", step, unseen });
       continue;
     }
-    const settings = settingsBetween(settingsOf(known), settingsOf(step));
+    const then = settingsOf(known, before, ownRights);
+    const now = settingsOf(step, after, ownRights);
+    // One written otherwise that comes to the same is told too: it may not always.
+    const settings = [
+      ...settingsBetween(then, now),
+      ...settingsBetween(writtenIn(known), writtenIn(step)).flatMap(({ name }) =>
+        asText(then[name]) === asText(now[name])
+          ? [{ name, before: then[name] ?? null, after: now[name] ?? null }]
+          : [],
+      ),
+    ];
     if (settings.length > 0) changes.push({ kind: "changed", step, settings });
   }
   for (const step of before.steps) {
@@ -199,13 +276,16 @@ export function graphChanges(
 }
 
 /** What a new automation sets that its canvas and its panels do not show. */
-export function unseenSettings(graph: AutomationGraph): ReadonlyArray<GraphChange> {
-  const settings = unseenOf(graph.trigger);
+export function unseenSettings(
+  graph: AutomationGraph,
+  ownRights: OwnRights,
+): ReadonlyArray<GraphChange> {
+  const settings = unseenOfStart(graph);
   return [
     ...(settings.length === 0
       ? []
       : [{ kind: "start" as const, start: graph.trigger, isOther: true, settings }]),
-    ...graphChanges({ trigger: graph.trigger, steps: [], links: [] }, graph).filter(
+    ...graphChanges({ trigger: graph.trigger, steps: [], links: [] }, graph, ownRights).filter(
       (change) => change.kind === "whole" || (change.kind === "added" && change.unseen.length > 0),
     ),
   ];
@@ -229,14 +309,15 @@ export interface ReviewedChange {
  * A change to an automation, against what runs. The bot began from the owner's draft: what that
  * held already is told apart. One that never ran is compared to its draft.
  */
-export function reviewedChange({
-  automation,
-  graph,
-}: Pick<AutomationProposal, "automation" | "graph">): ReviewedChange {
+export function reviewedChange(
+  { automation, graph }: Pick<AutomationProposal, "automation" | "graph">,
+  ownRights: OwnRights,
+): ReviewedChange {
   if (automation === null) return { byBot: [], byOwner: [], marks: new Map() };
   const draft = automation.draft.graph;
-  const byBot = graphChanges(draft, graph);
-  const byOwner = automation.published === null ? [] : graphChanges(automation.published, draft);
+  const byBot = graphChanges(draft, graph, ownRights);
+  const byOwner =
+    automation.published === null ? [] : graphChanges(automation.published, draft, ownRights);
   const marked = (changes: ReadonlyArray<GraphChange>, by: StepMark["by"]) =>
     changes.flatMap((change): ReadonlyArray<readonly [string, StepMark]> => {
       switch (change.kind) {

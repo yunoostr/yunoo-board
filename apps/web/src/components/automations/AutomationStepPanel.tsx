@@ -15,6 +15,7 @@ import {
   AUTOMATION_TRIGGER_ID,
   isAutomationAnswerAsked,
   isAutomationReferencePart,
+  isAutomationStartedByOthers,
   isAutomationTextPart,
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
@@ -53,6 +54,7 @@ import {
 } from "./AutomationBotStep";
 import { type CalledAutomation, CallTriggerFields } from "./AutomationCallTrigger";
 import { mapValues, runsBefore, triedSteps } from "./automationCanvas.logic";
+import { isStartingItem } from "./automationReview.logic";
 import {
   Choice,
   Field,
@@ -140,10 +142,7 @@ function TargetField(props: {
   readonly onChange: (value: AutomationValue) => void;
 }) {
   const gt = useGT();
-  const started =
-    props.value !== undefined &&
-    props.value.length === 1 &&
-    props.value.some((part) => isAutomationReferencePart(part) && part.ref.step === "trigger");
+  const started = isStartingItem(props.value);
   return (
     <div className="flex flex-col gap-2">
       <Choice
@@ -1036,7 +1035,7 @@ function StepFields(props: {
         <BotFields
           bots={props.bots}
           step={step}
-          asksFirst={props.brings !== null || props.graph.trigger?.type === "webhook"}
+          asksFirst={isAutomationStartedByOthers(props.graph.trigger)}
           onChange={props.onChange}
         />
       );

@@ -37,7 +37,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { BotThreadLink, type StepBots, useStepBots } from "./AutomationBotStep";
+import { BotThreadLink, ownRightsIn, type StepBots, useStepBots } from "./AutomationBotStep";
 import { type CardMark, CanvasView, NodeView } from "./AutomationCanvas";
 import { canvasTree } from "./automationCanvas.logic";
 import { Editor } from "./AutomationEditor";
@@ -171,7 +171,7 @@ function ChangeReview(
   const [showReview, setShowReview] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const change = reviewedChange(proposal);
+  const change = reviewedChange(proposal, ownRightsIn(bots));
   const marks = new Map(
     [...(proposal.isStale ? [] : change.marks)].map(([id, { by, kind }]): [string, CardMark] => [
       id,
