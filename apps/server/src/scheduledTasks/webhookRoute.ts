@@ -11,7 +11,7 @@ import * as Metrics from "../observability/Metrics.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
-import { WEBHOOK_MAX_BODY_BYTES, WebhookIntake } from "./WebhookIntake.ts";
+import { type IntakeRefusal, WEBHOOK_MAX_BODY_BYTES, WebhookIntake } from "./WebhookIntake.ts";
 
 const WEBHOOK_OUTCOME_HEADER = "x-yunoo-hook-outcome";
 
@@ -25,6 +25,89 @@ const json = (
     status,
     headers: { ...headers, [WEBHOOK_OUTCOME_HEADER]: outcome },
   });
+
+/** A request's headers as a call keeps them. Webhook senders use no cookies, so it carries none. */
+const callHeaders = (request: HttpServerRequest.HttpServerRequest) => {
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (typeof value === "string" && name.toLowerCase() !== "cookie") {
+      headers[name.toLowerCase()] = value;
+    }
+  }
+  return headers;
+};
+
+const callQuery = (request: HttpServerRequest.HttpServerRequest) => {
+  const at = request.url.indexOf("?");
+  return at === -1 ? "" : request.url.slice(at + 1);
+};
+
+/** Decoded once it is asked for: a call signed wrong costs no more than its signature. */
+const lazyText = (body: Uint8Array) => {
+  let decoded: string | undefined;
+  return () => (decoded ??= new TextDecoder().decode(body));
+};
+
+const countOutcome = (outcome: string) =>
+  Metrics.increment(Metrics.webhookDeliveriesTotal, { outcome });
+
+/** Why a call was not read, as its sender is told. */
+export const intakeRefused = Effect.fnUntraced(function* (refusal: IntakeRefusal) {
+  yield* countOutcome(refusal);
+  switch (refusal) {
+    case "not_found":
+      return json(404, { error: "hook_not_found" }, refusal);
+    case "rate_limited":
+      return json(429, { error: refusal }, refusal, { "retry-after": "60" });
+    case "body_too_large":
+      return json(413, { error: "body_too_large_or_unreadable" }, refusal);
+    case "timed_out":
+      return json(408, { error: refusal }, refusal);
+    case "error":
+      return json(503, { error: "try_again" }, refusal, { "retry-after": "60" });
+  }
+});
+
+/** Gives a call to the automation at an address, and what its sender is told. */
+export const answerAutomationCall = Effect.fnUntraced(function* (
+  hooks: AutomationHooks.AutomationHooks["Service"],
+  params: { readonly hookId: string; readonly token: string },
+  request: HttpServerRequest.HttpServerRequest,
+  body: Uint8Array,
+  isFromInternet = false,
+) {
+  const bodyText = lazyText(body);
+  // Answered only once the run is stored, so a sender that hears nothing may send again.
+  const outcome = yield* hooks.deliver({
+    hookId: params.hookId,
+    token: params.token,
+    method: request.method,
+    query: callQuery(request),
+    headers: callHeaders(request),
+    body,
+    get bodyText() {
+      return bodyText();
+    },
+    ...(isFromInternet ? { isFromInternet } : {}),
+  });
+  yield* countOutcome(outcome);
+  switch (outcome) {
+    case "accepted":
+    case "duplicate":
+      return json(202, { status: outcome }, outcome);
+    case "not_found":
+      return json(404, { error: "hook_not_found" }, outcome);
+    case "rejected_signature":
+      return json(401, { error: "invalid_signature" }, outcome);
+    case "disabled":
+      return json(409, { error: "hook_disabled" }, outcome);
+    case "rate_limited":
+    case "queue_full":
+      return json(429, { error: outcome }, outcome, { "retry-after": "60" });
+    case "error":
+      return json(503, { error: "try_again" }, outcome, { "retry-after": "60" });
+  }
+});
 
 export const layer = HttpApiBuilder.group(
   EnvironmentHttpApi,
@@ -53,10 +136,8 @@ export const layer = HttpApiBuilder.group(
           allow: "GET, POST, PUT, PATCH",
         });
       }
-      const count = (outcome: string) =>
-        Metrics.increment(Metrics.webhookDeliveriesTotal, { outcome });
       if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
-        yield* count("blocked_by_policy");
+        yield* countOutcome("blocked_by_policy");
         return json(403, { error: "blocked_by_policy" }, "blocked_by_policy");
       }
       const contentLength = Number(request.headers["content-length"] ?? "0");
@@ -64,35 +145,13 @@ export const layer = HttpApiBuilder.group(
         return json(413, { error: "body_too_large" }, "body_too_large");
       }
       const read = yield* intake.read(params, request).pipe(Effect.result, Effect.interruptible);
-      if (Result.isFailure(read)) {
-        const refusal = read.failure;
-        yield* count(refusal);
-        switch (refusal) {
-          case "not_found":
-            return json(404, { error: "hook_not_found" }, refusal);
-          case "rate_limited":
-            return json(429, { error: refusal }, refusal, { "retry-after": "60" });
-          case "body_too_large":
-            return json(413, { error: "body_too_large_or_unreadable" }, refusal);
-          case "timed_out":
-            return json(408, { error: refusal }, refusal);
-          case "error":
-            return json(503, { error: "try_again" }, refusal, { "retry-after": "60" });
-        }
-      }
+      if (Result.isFailure(read)) return yield* intakeRefused(read.failure);
       const body = read.success;
-
-      // Decoded once it is asked for: a call signed wrong costs no more than its signature.
-      let decoded: string | undefined;
-      const bodyText = () => (decoded ??= new TextDecoder().decode(body));
-      const headers: Record<string, string> = {};
-      for (const [name, value] of Object.entries(request.headers)) {
-        // Webhook senders do not use cookies, so the request a task reads carries none.
-        if (typeof value === "string" && name.toLowerCase() !== "cookie") {
-          headers[name.toLowerCase()] = value;
-        }
+      if (params.hookId.startsWith(AutomationHooks.HOOK_PREFIX) && Option.isSome(automationHooks)) {
+        return yield* answerAutomationCall(automationHooks.value, params, request, body);
       }
-      const queryIndex = request.url.indexOf("?");
+      const bodyText = lazyText(body);
+      const headers = callHeaders(request);
       if (params.hookId.startsWith(Workflows.HOOK_PREFIX)) {
         // Answered only once the run is stored, so a sender that hears nothing may send again.
         const started = yield* workflows
@@ -102,7 +161,7 @@ export const layer = HttpApiBuilder.group(
             request: {
               method: request.method,
               headers,
-              query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
+              query: callQuery(request),
               get body() {
                 return bodyText();
               },
@@ -130,46 +189,13 @@ export const layer = HttpApiBuilder.group(
           ? json(404, { error: "hook_not_found" }, "not_found")
           : json(202, { runId: started.success.value.runId }, "accepted");
       }
-      if (params.hookId.startsWith(AutomationHooks.HOOK_PREFIX)) {
-        // Answered only once the run is stored, so a sender that hears nothing may send again.
-        const outcome = Option.isNone(automationHooks)
-          ? "not_found"
-          : yield* automationHooks.value.deliver({
-              hookId: params.hookId,
-              token: params.token,
-              method: request.method,
-              query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
-              headers,
-              body,
-              get bodyText() {
-                return bodyText();
-              },
-            });
-        yield* count(outcome);
-        switch (outcome) {
-          case "accepted":
-          case "duplicate":
-            return json(202, { status: outcome }, outcome);
-          case "not_found":
-            return json(404, { error: "hook_not_found" }, outcome);
-          case "rejected_signature":
-            return json(401, { error: "invalid_signature" }, outcome);
-          case "disabled":
-            return json(409, { error: "hook_disabled" }, outcome);
-          case "rate_limited":
-          case "queue_full":
-            return json(429, { error: outcome }, outcome, { "retry-after": "60" });
-          case "error":
-            return json(503, { error: "try_again" }, outcome, { "retry-after": "60" });
-        }
-      }
       const result = yield* scheduledTasks
         .triggerWebhook({
           hookId: params.hookId,
           token: params.token,
           method: request.method,
           path: `${ScheduledTaskService.WEBHOOK_ROUTE_PREFIX}/${encodeURIComponent(params.hookId)}`,
-          query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
+          query: callQuery(request),
           headers,
           body,
           get bodyText() {

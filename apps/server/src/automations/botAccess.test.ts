@@ -4,6 +4,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   EnvironmentId,
   ProviderInstanceId,
@@ -50,6 +51,9 @@ const CHANGES = [
   WS_METHODS.automationsAskBot,
 ];
 
+/** What reaches past this server: only who may give access to it. */
+const OPENS = [WS_METHODS.automationsSetHookInternet];
+
 /** What only reads, which is not kept from a client that may only read. */
 const READS = [
   WS_METHODS.automationsList,
@@ -57,6 +61,7 @@ const READS = [
   WS_METHODS.automationsNames,
   WS_METHODS.automationsExamples,
   WS_METHODS.automationsInboxSubscribe,
+  WS_METHODS.automationsInternetSubscribe,
   WS_METHODS.automationsEvents,
   WS_METHODS.automationsHistory,
   WS_METHODS.automationsRun,
@@ -94,11 +99,14 @@ describe("what a bot can do to an automation", () => {
     for (const method of CHANGES) {
       expect(requiredScopeForRpcMethod(method), method).toBe(AuthOrchestrationOperateScope);
     }
+    for (const method of OPENS) {
+      expect(requiredScopeForRpcMethod(method), method).toBe(AuthAccessWriteScope);
+    }
   });
 
   it("knows every method of the automations as a read or a change", () => {
     const methods = Object.values(WS_METHODS).filter((method) => method.startsWith("automations."));
-    expect(methods.toSorted()).toEqual([...CHANGES, ...READS].toSorted());
+    expect(methods.toSorted()).toEqual([...CHANGES, ...OPENS, ...READS].toSorted());
   });
 
   it.effect("refuses a thread's credentials outside /mcp, so no RPC reaches the automations", () =>

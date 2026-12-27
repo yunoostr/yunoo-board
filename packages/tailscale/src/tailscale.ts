@@ -69,7 +69,8 @@ const STDERR_DIAGNOSTIC_PATTERNS: ReadonlyArray<
   [/doesn't support connecting to remote destinations/i, "unsupported-target"],
 ];
 
-const stderrDiagnosticOf = (stderr: string): TailscaleStderrDiagnostic | undefined => {
+/** Names why a `tailscale` command failed, from what it wrote, which is never to be logged. */
+export const tailscaleDiagnosticOf = (stderr: string): TailscaleStderrDiagnostic | undefined => {
   if (stderr.trim().length === 0) {
     return undefined;
   }
@@ -150,6 +151,7 @@ const TailscaleStatusSelf = Schema.Struct({
 });
 
 const TailscaleStatusJson = Schema.Struct({
+  Version: Schema.optional(Schema.Unknown),
   BackendState: Schema.optional(Schema.Unknown),
   Self: Schema.optional(TailscaleStatusSelf),
 });
@@ -284,8 +286,8 @@ const readTailscaleOutput = Effect.fn("tailscale.readTailscaleOutput")(function*
         exitCode,
         stdoutLength: stdout.length,
         stderrLength: stderr.length,
-        ...(stderrDiagnosticOf(stderr) !== undefined
-          ? { stderrDiagnostic: stderrDiagnosticOf(stderr) }
+        ...(tailscaleDiagnosticOf(stderr) !== undefined
+          ? { stderrDiagnostic: tailscaleDiagnosticOf(stderr) }
           : {}),
       });
     }
@@ -309,6 +311,57 @@ const readTailscaleOutput = Effect.fn("tailscale.readTailscaleOutput")(function*
 export const readTailscaleStatus = readTailscaleOutput("status", ["status", "--json"]).pipe(
   Effect.flatMap(parseTailscaleStatus),
 );
+
+/** What Tailscale Funnel needs, as this node has it. */
+export interface TailscaleFunnelAccess {
+  readonly running: boolean;
+  /** Whether its version is one that may face the Internet: see `FUNNEL_SINCE`. */
+  readonly recentEnough: boolean;
+  /** The name a public address goes by: MagicDNS and HTTPS certificates give it. */
+  readonly host: string | null;
+  /** The ports the tailnet lets this node open to the Internet: none when it may not. */
+  readonly allowsPort: (port: number) => boolean;
+}
+
+/** Before it, a request from the Internet could keep `tailscaled` busy for good. */
+const FUNNEL_SINCE = [1, 102] as const;
+const FUNNEL_PORTS = "https://tailscale.com/cap/funnel-ports?";
+
+export const parseTailscaleFunnelAccess = (
+  rawStatusJson: string,
+): Effect.Effect<TailscaleFunnelAccess, TailscaleStatusParseError> =>
+  decodeTailscaleStatusJson(rawStatusJson).pipe(
+    Effect.mapError((cause) => new TailscaleStatusParseError({ cause })),
+    Effect.map((parsed) => {
+      const version = /^(\d+)\.(\d+)/u.exec(String(parsed.Version));
+      const [major, minor] = [Number(version?.[1]), Number(version?.[2])];
+      const capMap = parsed.Self?.CapMap;
+      const capabilities = typeof capMap === "object" && capMap !== null ? Object.keys(capMap) : [];
+      const ports = capabilities.flatMap((each) =>
+        each.startsWith(FUNNEL_PORTS)
+          ? (new URLSearchParams(each.slice(FUNNEL_PORTS.length)).get("ports") ?? "").split(",")
+          : [],
+      );
+      return {
+        running: parsed.BackendState === "Running",
+        recentEnough:
+          major > FUNNEL_SINCE[0] || (major === FUNNEL_SINCE[0] && minor >= FUNNEL_SINCE[1]),
+        host: capabilities.includes("https") ? normalizeMagicDnsName(parsed) : null,
+        allowsPort: (port) =>
+          capabilities.includes("funnel") &&
+          ports.some((range) => {
+            const [from, to = from] = range.split("-");
+            return from !== "" && Number(from) <= port && port <= Number(to);
+          }),
+      };
+    }),
+  );
+
+export const readTailscaleFunnelAccess = readTailscaleOutput("status", [
+  "status",
+  "--json",
+  "--peers=false",
+]).pipe(Effect.flatMap(parseTailscaleFunnelAccess));
 
 const TailscalePrefsJson = Schema.Struct({
   RunSSH: Schema.optional(Schema.Unknown),
@@ -397,8 +450,8 @@ const runTailscaleCommand = Effect.fn("tailscale.runTailscaleCommand")(function*
         ...commandContext,
         exitCode,
         stderrLength: stderr.length,
-        ...(stderrDiagnosticOf(stderr) !== undefined
-          ? { stderrDiagnostic: stderrDiagnosticOf(stderr) }
+        ...(tailscaleDiagnosticOf(stderr) !== undefined
+          ? { stderrDiagnostic: tailscaleDiagnosticOf(stderr) }
           : {}),
       });
     }
@@ -516,9 +569,18 @@ const TailscaleServeConfigJson = Schema.Struct({
 });
 const TailscaleServeStatusJson = Schema.Struct({
   ...TailscaleServeConfigJson.fields,
+  AllowFunnel: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
   // A Tailscale Service's routes, and those of each `tailscale serve` still running in the foreground.
   Services: Schema.optional(Schema.Record(Schema.String, TailscaleServeConfigJson)),
-  Foreground: Schema.optional(Schema.Record(Schema.String, TailscaleServeConfigJson)),
+  Foreground: Schema.optional(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        ...TailscaleServeConfigJson.fields,
+        AllowFunnel: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
+      }),
+    ),
+  ),
 });
 // A node without any Serve configuration prints `null`.
 const decodeTailscaleServeStatusJson = Schema.decodeUnknownOption(
@@ -649,6 +711,100 @@ export const readTailscaleServeRoutesTo = (target: {
         : Effect.succeed(routes);
     }),
   );
+
+/** Everything that listens on this node's Tailscale ports, and what of it the Internet reaches. */
+export interface TailscalePorts {
+  /** The ports something listens on, whatever it is. */
+  readonly inUse: ReadonlySet<number>;
+  /** Whether the Internet reaches the server at `target`, by any path. */
+  readonly isPublic: (target: { readonly host: string; readonly port: number }) => boolean;
+  /**
+   * Whether `servePort` is a Funnel of a command still running that forwards `mount` to `target`,
+   * and has nothing else on it.
+   */
+  readonly isFunnelTo: (
+    servePort: number,
+    mount: string,
+    target: { readonly host: string; readonly port: number },
+  ) => boolean;
+}
+
+const portOf = (hostPort: string) => Number(hostPort.slice(hostPort.lastIndexOf(":") + 1));
+
+export const parseTailscalePorts = (rawServeStatusJson: string): TailscalePorts | undefined => {
+  const status = decodeTailscaleServeStatusJson(rawServeStatusJson);
+  if (Option.isNone(status)) return undefined;
+  const { Foreground = {}, Services = {}, ...background } = status.value ?? {};
+  const foreground = Object.values(Foreground);
+  const funneled = (config: typeof background) =>
+    Object.entries(config.AllowFunnel ?? {}).flatMap(([hostPort, on]) =>
+      on ? [portOf(hostPort)] : [],
+    );
+  const listening = (config: typeof TailscaleServeConfigJson.Type) => [
+    ...Object.keys(config.TCP ?? {}).map(Number),
+    ...Object.keys(config.Web ?? {}).map(portOf),
+  ];
+  const scopes = [background, ...foreground];
+  const open = new Set(scopes.flatMap(funneled));
+  return {
+    inUse: new Set([...open, ...[...scopes, ...Object.values(Services)].flatMap(listening)]),
+    isPublic: (target) =>
+      (parseTailscaleServeRoutesTo(rawServeStatusJson, target) ?? []).some(
+        ({ servePort, owner }) =>
+          open.has(servePort) && (owner === undefined || owner === "foreground"),
+      ),
+    isFunnelTo: (servePort, mount, target) => {
+      const on = scopes.filter(
+        (config) => listening(config).includes(servePort) || funneled(config).includes(servePort),
+      );
+      const [only] = on;
+      if (only === undefined || on.length > 1 || only === background) return false;
+      const handlers = Object.entries(only.Web ?? {}).flatMap(([hostPort, site]) =>
+        portOf(hostPort) === servePort ? Object.entries(site.Handlers ?? {}) : [],
+      );
+      const [path, handler] = handlers[0] ?? [];
+      return (
+        funneled(only).includes(servePort) &&
+        only.TCP?.[String(servePort)]?.TCPForward === undefined &&
+        handlers.length === 1 &&
+        path === mount &&
+        handler?.Proxy !== undefined &&
+        reachesTarget(expandProxy(handler.Proxy), target)?.reach === "exact"
+      );
+    },
+  };
+};
+
+export const readTailscalePorts = readTailscaleOutput(
+  "serve",
+  ["serve", "status", "--json"],
+  TAILSCALE_SERVE_TIMEOUT,
+).pipe(
+  Effect.flatMap((status) => {
+    const ports = parseTailscalePorts(status);
+    return ports === undefined
+      ? Effect.fail(new TailscaleStatusParseError({ cause: "unreadable serve status" }))
+      : Effect.succeed(ports);
+  }),
+);
+
+/**
+ * The command that opens `path` of the server on loopback `localPort` to the Internet, on
+ * `servePort`, for as long as it runs. Tailscale strips the path it is mounted at, so the target
+ * names it again.
+ */
+export const tailscaleFunnelCommand = (input: {
+  readonly platform: NodeJS.Platform;
+  readonly servePort: number;
+  readonly path: string;
+  readonly localPort: number;
+}): ReadonlyArray<string> => [
+  tailscaleCommandForPlatform(input.platform),
+  "funnel",
+  `--https=${input.servePort}`,
+  `--set-path=${input.path}`,
+  `http://127.0.0.1:${input.localPort}${input.path}`,
+];
 
 /** A handler at the root of a Serve port: this server's, or another with the loopback port it dials. */
 export type TailscaleServeRootHolder =

@@ -493,6 +493,9 @@ import {
   AutomationEventsResult,
   AutomationHook,
   AutomationHookInput,
+  AutomationInternetDoor,
+  AutomationInternetError,
+  AutomationSetHookInternetInput,
   AutomationSetHookKeyInput,
   AutomationGetInput,
   AutomationListInput,
@@ -827,6 +830,8 @@ export const WS_METHODS = {
   automationsHook: "automations.hook",
   automationsRotateHook: "automations.rotateHook",
   automationsSetHookKey: "automations.setHookKey",
+  automationsSetHookInternet: "automations.setHookInternet",
+  automationsInternetSubscribe: "automations.internetSubscribe",
   automationsEvents: "automations.events",
   automationsHistory: "automations.history",
   automationsRun: "automations.run",
@@ -2932,6 +2937,21 @@ const WsAutomationsSetHookKeyRpc = Rpc.make(WS_METHODS.automationsSetHookKey, {
   error: AutomationRpcError,
 });
 
+/** Opens an address to the Internet or closes it. Refused, it says why and changes nothing. */
+const WsAutomationsSetHookInternetRpc = Rpc.make(WS_METHODS.automationsSetHookInternet, {
+  payload: AutomationSetHookInternetInput,
+  success: AutomationHook,
+  error: Schema.Union([AutomationRpcError, AutomationInternetError]),
+});
+
+/** Whether the Internet reaches the addresses open to it: now, then on each change. */
+const WsAutomationsInternetSubscribeRpc = Rpc.make(WS_METHODS.automationsInternetSubscribe, {
+  payload: Schema.Struct({}),
+  success: AutomationInternetDoor,
+  error: AutomationRpcError,
+  stream: true,
+});
+
 /**
  * Listens for one call for two minutes, on a draft too. It is not taken up again after the
  * connection drops: whoever waits asks again.
@@ -3604,6 +3624,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsHookRpc,
   WsAutomationsRotateHookRpc,
   WsAutomationsSetHookKeyRpc,
+  WsAutomationsSetHookInternetRpc,
+  WsAutomationsInternetSubscribeRpc,
   WsAutomationsEventsRpc,
   WsAutomationsHistoryRpc,
   WsAutomationsRunRpc,

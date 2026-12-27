@@ -173,6 +173,7 @@ import Migration0160 from "./Migrations/160_AutomationProposalEnds.ts";
 import Migration0161 from "./Migrations/161_BotMailDropReason.ts";
 import Migration0162 from "./Migrations/162_AutomationMarksInUtc.ts";
 import Migration0163 from "./Migrations/163_AutomationTasks.ts";
+import Migration0164 from "./Migrations/164_PublicDoor.ts";
 import Migration0166 from "./Migrations/166_LinkRequesters.ts";
 
 const migrationEntries = [
@@ -340,6 +341,7 @@ const migrationEntries = [
   [161, "BotMailDropReason", Migration0161],
   [162, "AutomationMarksInUtc", Migration0162],
   [163, "AutomationTasks", Migration0163],
+  [164, "PublicDoor", Migration0164],
   [166, "LinkRequesters", Migration0166],
 ] as const;
 
