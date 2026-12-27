@@ -1432,8 +1432,7 @@ const make = Effect.gen(function* () {
             OR (
               noted_at < ${ago(CHANGE_HELD_MS)} AND NOT EXISTS (
                 SELECT 1 FROM automation_watches w
-                LEFT JOIN automation_watch_sources s
-                  ON s.automation_id = w.automation_id AND s.absent_reads = 0
+                LEFT JOIN automation_watch_sources s ON s.automation_id = w.automation_id
                 WHERE (w.since IS NULL OR w.since <= automation_changes.noted_at)
                   AND (s.read_at IS NULL OR s.read_at < automation_changes.noted_at)
                   AND (w.settled = 0 OR s.source IS NOT NULL)
