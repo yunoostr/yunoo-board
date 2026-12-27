@@ -33,8 +33,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { openCard, openedPanel, typesNothing } from "../../../test/automationPanel";
-import { fakeTimers, render, type Screen } from "../../../test/render";
+import { openCard, openedPanel, typeAtOnce, typesNothing } from "../../../test/automationPanel";
+import { act, fakeTimers, render, type Screen } from "../../../test/render";
 import {
   completeConfirmDialogClose,
   readConfirmDialogState,
@@ -47,6 +47,8 @@ const server = vi.hoisted(() => ({
   graph: { trigger: { type: "manual" }, steps: [], links: [] } as AutomationGraph,
   revision: 1,
   saves: [] as Array<number>,
+  /** How many times a graph was sent, the saves that failed among them. */
+  sent: 0,
   /** Set, a save waits for it: a slow server. */
   held: null as Promise<void> | null,
   /** Reads of each automation wait for this, when set. */
@@ -278,6 +280,7 @@ vi.mock("~/state/use-atom-command", () => ({
         server.name = asked;
         return AsyncResult.success(automation());
       }
+      server.sent += 1;
       await server.held;
       if (server.failNext) {
         server.failNext = false;
@@ -329,6 +332,9 @@ function Switcher() {
 const leave = () => userEvent.click(page.getByRole("link", { name: "Automations" }));
 const pathOf = (screen: Screen) => screen.router?.state.location.pathname;
 
+/** What a try is on: under the title bar in the narrow window of these tests, not in it. */
+const triedOn = (screen: Screen, item: string) => screen.getByText(`Try on ${item}`).last();
+
 const addNotify = async () => {
   const adds = page.getByRole("button", { name: /^Add a step/ });
   await userEvent.click(adds.last());
@@ -339,6 +345,7 @@ const freshServer = () => {
   server.graph = { trigger: { type: "manual" }, steps: [], links: [] };
   server.revision = 1;
   server.saves = [];
+  server.sent = 0;
   server.held = null;
   server.reads = new Map();
   server.published = null;
@@ -504,6 +511,70 @@ it("kept after a refused Apply, turns on this window's version, not the other's"
   await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
   await vi.waitFor(() => expect(server.version).toBe(1));
   expect(server.published?.steps.map((step) => step.type)).toEqual(["notify"]);
+});
+
+/** Changed in another window once this one had saved: turning it on is refused. */
+const refusedOnce = async (screen: Screen) => {
+  await addNotify();
+  await vi.waitFor(() => expect(server.revision).toBe(2));
+  server.revision = 3;
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await expect
+    .element(screen.getByText("This automation was changed in another window."))
+    .toBeVisible();
+};
+const nameOfStep = (screen: Screen) => screen.getByRole("textbox", { name: "Name of the step" });
+
+it("saves by itself what is typed while “Keep my version” reads the server", async () => {
+  freshServer();
+  await using screen = await render(editor());
+  await refusedOnce(screen);
+  const slow = Promise.withResolvers<void>();
+  server.reads.set("a1", slow.promise);
+  await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
+  await userEvent.fill(nameOfStep(screen), "Tell me");
+  slow.resolve();
+  await vi.waitFor(() => expect(server.graph.steps[0]?.title).toBe("Tell me"), { timeout: 3_000 });
+  await expect
+    .element(screen.getByText("This automation was changed in another window."))
+    .not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  await vi.waitFor(() => expect(server.published?.steps[0]?.title).toBe("Tell me"));
+});
+
+it.each([
+  {
+    press: "Try again",
+    before: async (screen: Screen) => {
+      server.failNext = true;
+      await addNotify();
+      await expect.element(screen.getByText("The change was not saved.")).toBeVisible();
+    },
+  },
+  {
+    press: "Turn on",
+    before: async () => {
+      await addNotify();
+      await vi.waitFor(() => expect(server.revision).toBe(2));
+    },
+  },
+  { press: "Keep my version", before: refusedOnce },
+])("“$press” takes the place of the save that was waiting", async ({ before, press }) => {
+  freshServer();
+  await using screen = await render(editor());
+  await before(screen);
+  const field = nameOfStep(screen).element();
+  const button = screen.getByRole("button", { name: press }).element();
+  const sent = server.sent;
+  using _timers = fakeTimers();
+  // The last key leaves a save waiting, and the one asked for is lost before it goes.
+  await act(() => typeAtOnce(field, "Tell me"));
+  server.failNext = true;
+  await act(async () => void (button as HTMLButtonElement).click());
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(server.failNext).toBe(false);
+  expect(server.sent - sent).toBe(1);
+  expect(server.graph.steps[0]?.title ?? "").toBe("");
 });
 
 const notify = { id: "tell", title: "Tell me", type: "notify", message: [{ text: "Hi" }] } as const;
@@ -1120,7 +1191,7 @@ it("tries the canvas on screen, shows what would be written, and says nothing wa
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
   await expect.element(screen.getByText("Try: nothing was written in your apps")).toBeVisible();
-  await expect.element(screen.getByText("Try on VEL-52")).toBeVisible();
+  await expect.element(triedOn(screen, "VEL-52")).toBeVisible();
   await expect.element(screen.getByText("Message ready, not sent")).toBeVisible();
   await expect.element(screen.getByText("Hi, about Paid twice")).toBeVisible();
   await expect.element(screen.getByText("VEL-52: Paid twice")).toBeVisible();
@@ -1150,7 +1221,7 @@ it("tries on another issue chosen in the list, or at an address", async () => {
   server.trial = twoIssues;
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
-  await expect.element(screen.getByText("Try on VEL-52")).toBeVisible();
+  await expect.element(triedOn(screen, "VEL-52")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Try on another one" }));
   await userEvent.click(screen.getByRole("button", { name: /VEL-60/ }));
   await vi.waitFor(() => expect(server.tried).toEqual([undefined, twoIssues.items[1]!.url]));
@@ -2128,6 +2199,33 @@ it("keeps its buttons whole in a narrow window", async () => {
 });
 
 it.each([
+  { state: "a draft", version: null, changed: false },
+  { state: "one that is on", version: 1, changed: false },
+  { state: "one with changes to apply", version: 1, changed: true },
+])("reads the name of $state in a narrow window, its buttons whole", async (its) => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(420, 800);
+  await using _window = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  freshServer();
+  published({ trigger: { type: "manual" }, steps: [], links: [] });
+  server.version = its.version;
+  if (its.changed) {
+    server.graph = step({ steps: [notify], links: [{ from: "trigger", to: "tell" }] });
+  }
+  await using screen = await render(editor());
+  const rename = screen.getByRole("button", { name: "Rename “Rapport du lundi”" });
+  await expect.element(rename).toBeVisible();
+  const name = rename.getByText("Rapport du lundi").element();
+  expect(name.scrollWidth - name.clientWidth).toBeLessThanOrEqual(0);
+  for (const shown of screen.getByRole("button").elements()) {
+    const { left, right } = shown.getBoundingClientRect();
+    expect([shown.textContent, left >= 0, right <= 420]).toEqual([shown.textContent, true, true]);
+  }
+});
+
+it.each([
   { code: "disconnected" as const, does: "Connect" },
   { code: "missingTool" as const, does: "See how to install it" },
 ])("offers the way out of a try stopped by $code, then another try", async ({ code, does }) => {
@@ -2539,9 +2637,9 @@ it("closes a try once the canvas is undone or redone, and drops one that was on 
   const tryIt = screen.getByRole("button", { name: "Try", exact: true });
   for (const name of ["Undo", "Redo"]) {
     await userEvent.click(tryIt);
-    await expect.element(screen.getByText("Try on VEL-52")).toBeVisible();
+    await expect.element(triedOn(screen, "VEL-52")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name }));
-    await expect.element(screen.getByText("Try on VEL-52")).not.toBeInTheDocument();
+    await expect.element(triedOn(screen, "VEL-52")).not.toBeInTheDocument();
   }
   const slow = Promise.withResolvers<void>();
   server.tryHeld = slow.promise;
@@ -2549,7 +2647,7 @@ it("closes a try once the canvas is undone or redone, and drops one that was on 
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
   slow.resolve();
   await expect.element(tryIt).toBeEnabled();
-  await expect.element(screen.getByText("Try on VEL-52")).not.toBeInTheDocument();
+  await expect.element(triedOn(screen, "VEL-52")).not.toBeInTheDocument();
 });
 
 it("for real, promises nothing that goes by what the bot answered on another issue", async () => {

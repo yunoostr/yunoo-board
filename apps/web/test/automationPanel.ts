@@ -30,6 +30,13 @@ export const openedPanel = async () => {
   return panel.element();
 };
 
+/** Puts words in a field in one change, with no wait for the browser: it works on fake timers. */
+export const typeAtOnce = (field: Element, words: string) => {
+  const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value") ?? {};
+  set?.call(field, words);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
 /** Types in every place of the panel that takes text, and checks that none of them took it. */
 export const typesNothing = async (panel: Element) => {
   const zones = [...panel.querySelectorAll('input, textarea, [role="textbox"], [contenteditable]')];

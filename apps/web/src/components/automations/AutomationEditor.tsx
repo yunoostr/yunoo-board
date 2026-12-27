@@ -623,10 +623,13 @@ export function Editor(props: {
     waiting.current = timer;
     return () => clearTimeout(timer);
   }, [graph, saved, saver]);
-  /** A save someone asks for takes the place of the one waiting, which would try it again alone. */
-  const saveNow = () => {
+  /**
+   * A save someone asks for takes the place of the one waiting, which would try it again alone.
+   * Without a graph, it sends what is on screen by then: more may have been typed since the click.
+   */
+  const saveNow = (agreed?: AutomationGraph) => {
     clearTimeout(waiting.current);
-    return saver.save(graph);
+    return saver.save(agreed ?? latest.current);
   };
   const tellTyped = useEffectEvent((typed: boolean) => proposed?.onTyped(typed));
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- its page keeps this canvas while something typed is not saved
@@ -1035,7 +1038,7 @@ export function Editor(props: {
       setConflict(false);
       if ((await saveNow()) === "saved") return toItsPage();
     } else if (isGone(squashAtomCommandFailure(now))) {
-      const made = await create({ environmentId, input: { name, graph } });
+      const made = await create({ environmentId, input: { name, graph: latest.current } });
       if (made._tag === "Success") {
         // It has its own place now: closing this one must not send it again.
         deleted.current = true;
@@ -1157,8 +1160,8 @@ export function Editor(props: {
       if (!goes) return null;
     }
     setBusy(true);
-    // After the save going on, and this graph's own: what is published is what is on screen.
-    if ((await saveNow()) !== "saved") {
+    // After the save going on, and this graph's own: what is published is what was agreed to.
+    if ((await saveNow(graph)) !== "saved") {
       setBusy(false);
       return null;
     }
@@ -1368,7 +1371,6 @@ export function Editor(props: {
         ? ""
         : nameOf(openStep);
 
-  // A narrow window has no room for them in the title bar: they come under it.
   const tryActions =
     trial === null ? null : (
       <>
@@ -1399,6 +1401,59 @@ export function Editor(props: {
         </Button>
       </>
     );
+  const triedOn =
+    trial === null ? null : trial.on === null ? gt`Try` : gt`Try on ${{ item: trial.on }}`;
+  // In the title bar; under it in a narrow window, where they would leave no room for the name.
+  const actions = tryActions ?? (
+    <>
+      {theirs ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={showHistory}
+          onClick={() => props.onHistory(!showHistory)}
+        >
+          <HistoryIcon />
+          <span className="md:max-lg:sr-only">
+            <T>History</T>
+          </span>
+        </Button>
+      )}
+      {!mayWrite ? null : (
+        <>
+          {/* Started by hand and on: started from here, as it says. */}
+          {published.enabled && published.graph?.trigger?.type === "manual" ? (
+            <Button size="sm" disabled={trying || sendingForReal} onClick={() => void launch()}>
+              {sendingForReal ? <Spinner /> : <PlayIcon />}
+              {gt`Run it`}
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={trying || graph.trigger === null}
+            onClick={() => void startTry()}
+          >
+            {trying ? <Spinner /> : <PlayIcon />}
+            <T>Try</T>
+          </Button>
+        </>
+      )}
+      {proposed === undefined || !theirs || reviewing ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setSelected(null);
+            setShowReview(true);
+          }}
+        >
+          <ProposalBot bots={bots} botId={proposed.proposal.botId} size={18} />
+          <span className="md:max-lg:sr-only">{gt`${{ name: botName }}'s draft`}</span>
+        </Button>
+      )}
+    </>
+  );
   const applyChanges = (
     <>
       <span className="text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1">
@@ -1454,74 +1509,23 @@ export function Editor(props: {
               </button>
             )}
           </WorkspaceBreadcrumbItem>
-          {trial === null ? null : (
+          {triedOn === null ? null : (
             <>
-              <WorkspaceBreadcrumbSeparator />
-              <WorkspaceBreadcrumbItem current className="shrink-0">
-                <WorkspaceBreadcrumbText>
-                  {trial.on === null ? gt`Try` : gt`Try on ${{ item: trial.on }}`}
-                </WorkspaceBreadcrumbText>
+              <WorkspaceBreadcrumbSeparator className="max-md:hidden" />
+              <WorkspaceBreadcrumbItem current className="shrink-0 max-md:hidden">
+                <WorkspaceBreadcrumbText>{triedOn}</WorkspaceBreadcrumbText>
               </WorkspaceBreadcrumbItem>
             </>
           )}
         </WorkspaceBreadcrumb>
         <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
-          {trial !== null ? (
-            <div className="contents max-md:hidden">{tryActions}</div>
-          ) : theirs ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={showHistory}
-              onClick={() => props.onHistory(!showHistory)}
-            >
-              <HistoryIcon />
-              <span className="max-lg:sr-only">
-                <T>History</T>
-              </span>
-            </Button>
-          )}
-          {trial !== null || !mayWrite ? null : (
-            <>
-              {/* Started by hand and on: started from here, as it says. */}
-              {published.enabled && published.graph?.trigger?.type === "manual" ? (
-                <Button size="sm" disabled={trying || sendingForReal} onClick={() => void launch()}>
-                  {sendingForReal ? <Spinner /> : <PlayIcon />}
-                  {gt`Run it`}
-                </Button>
-              ) : null}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={trying || graph.trigger === null}
-                onClick={() => void startTry()}
-              >
-                {trying ? <Spinner /> : <PlayIcon />}
-                <span className="max-md:sr-only">
-                  <T>Try</T>
-                </span>
-              </Button>
-            </>
-          )}
+          <div className="contents max-md:hidden">{actions}</div>
           {leaving ? (
             <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Spinner size="sm" tone="muted" />
               <T>Saving…</T>
             </span>
           ) : null}
-          {proposed === undefined || !theirs || reviewing ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSelected(null);
-                setShowReview(true);
-              }}
-            >
-              <ProposalBot bots={bots} botId={proposed.proposal.botId} size={18} />
-              <span className="max-lg:sr-only">{gt`${{ name: botName }}'s draft`}</span>
-            </Button>
-          )}
           {readOnly || trial !== null || reviewing ? null : published.version === null ? (
             <Button size="sm" disabled={busy || conflict || ended} onClick={() => void apply(true)}>
               <T>Turn on</T>
@@ -1588,11 +1592,11 @@ export function Editor(props: {
           )}
         </div>
       </WorkspacePageHeader>
-      {tryActions === null && !hasChanges ? null : (
-        <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 md:hidden">
-          {tryActions ?? applyChanges}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 empty:hidden md:hidden">
+        {triedOn === null ? null : <span className="text-sm font-medium">{triedOn}</span>}
+        {actions}
+        {hasChanges ? applyChanges : null}
+      </div>
       {ended ? (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
