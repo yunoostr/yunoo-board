@@ -166,7 +166,7 @@ export function AutomationFailedStep(props: {
   const service = serviceName(failure?.service ?? "");
   const before = doneSteps(source.graph, detail);
   const restingBots = before.flatMap((each) =>
-    each.type === "bot" ? (botOf(props.bots, each)?.name ?? []) : [],
+    each.type === "bot" ? (botOf(props.bots, each)?.bot.name ?? []) : [],
   );
   const raw = SAID_IN_FULL.has(failure?.code ?? "") ? "" : (failed?.detail ?? "").trim();
   const text = (failure?.writes ?? (step === null ? "" : wasToWrite(step, results))).trim();

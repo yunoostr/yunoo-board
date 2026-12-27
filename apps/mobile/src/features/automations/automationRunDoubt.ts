@@ -39,6 +39,9 @@ export const runDoubts = (environmentId: EnvironmentId, automationId: string) =>
   return {
     get: () => doubts.get(key),
     keep: (doubt: Doubt) => void doubts.set(key, doubt),
-    clear: () => void doubts.delete(key),
+    /** Only the list that was answered: a newer one may be in doubt by now. */
+    clear: (trial: AutomationTryResult | undefined) => {
+      if (doubts.get(key)?.asked.trial === trial) doubts.delete(key);
+    },
   };
 };

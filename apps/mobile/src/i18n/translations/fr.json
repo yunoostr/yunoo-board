@@ -10762,10 +10762,12 @@
   "e1d9bc9abe837fb0": "Elle n'a pas été publiée",
   "c8e9b81a8a11c9a7": "Son brouillon contient des changements qui ne tournent pas encore. Publiez-la sur un ordinateur, où vous pouvez les voir.",
   "ef1f8206321b1c8a": "Cette version ne sait pas montrer une partie de cette automatisation. Publiez-la sur un ordinateur, où vous pouvez la voir.",
+  "e40493d791423d3e": ["Elle n'a pas été publiée : ", ["problem"]],
+  "73a678084fb841c7": "Elle n'a pas été publiée : ceux qui peuvent appeler son adresse ont changé entre-temps. Regardez ce que publier y change, puis publiez.",
   "8085c92047ea56db": "Aucune réponse n'est arrivée : elle a peut-être été publiée. Fermez cette feuille et regardez son état avant de réessayer.",
+  "db6dc83cb327adf2": "Elle a peut-être été publiée : l'ordinateur n'a pas pu tout enregistrer. Fermez cette feuille et regardez son état avant de réessayer.",
   "546864fe9f9ce7ef": "Elle n'a pas été publiée : elle a été modifiée ou publiée entre-temps. Fermez cette feuille et regardez-la d'abord de nouveau.",
   "b2a117404ccbf734": "Elle n'a pas été publiée : elle ne peut pas encore tourner ainsi.",
-  "e40493d791423d3e": ["Elle n'a pas été publiée : ", ["problem"]],
   "b3a5fbbe45a4bf16": "Publier",
   "7cb8fffa83af04d9": "Son adresse se ferme à Internet, car les appels ne sont plus signés : les services en ligne ne pourront plus l’appeler. Vous pourrez la rouvrir ensuite.",
   "328bb0fd1ea6360e": "Son adresse se ferme à Internet, car un appel ne la démarre plus : les services en ligne ne pourront plus l’appeler.",
@@ -10852,6 +10854,7 @@
   "132224492ff70a4b": ["« ", ["text"], " »"],
   "1d940046a255ddc9": [["item"], " : ", ["result"]],
   "a787e50859c39b4f": "Ouvrir son fil",
+  "9a726dafca1759f6": "Répondre",
   "c1664f6687ef9819": "Répondre dans son fil",
   "418c1721efc9c9e5": ["En cours depuis ", ["when"]],
   "97df44dab3fd5a35": [["when"], " : terminée"],
@@ -10917,6 +10920,8 @@
   "0f5b427987aa98b9": "Brouillon",
   "bdd70951eef90656": "Active",
   "38d62935b96ee5f0": "En pause",
+  "6debdd7680d1bcce": ["Répondre (", ["count"], ")"],
+  "e3de0ca3732ad819": ["Répondre à ", ["automation"]],
   "5553b5f728353cef": ["Voir l'exécution de ", ["automation"]],
   "2012ced357d8c997": "Aucune automatisation ne correspond.",
   "d23d1416da4684c1": "Rien ne tourne encore. Créez une automatisation sur un ordinateur, elle s'affichera ici.",
@@ -10958,6 +10963,14 @@
   "a4e59a231ef415b5": "Pas encore lancée",
   "b2626189c12d1495": ["Arrêtée ", ["when"], " : une étape a échoué"],
   "de6c216bb395aaed": ["Arrêtée ", ["when"], " : l'étape « ", ["step"], " » a échoué"],
+  "8bd1c56b4e098eec": ["Attend votre accord : ", ["question"]],
+  "12dc7827a7b3600c": ["Attend votre accord, avec les mots d'un bot : ", ["question"]],
+  "6660e82278823e63": ["Attend votre accord, avec les mots du ticket : ", ["question"]],
+  "18679bf8b1cbc690": ["Attend votre accord, avec les mots de la pull request : ", ["question"]],
+  "433f3c61d0092b8e": [
+    "Attend votre accord, avec des mots lus par l'automatisation : ",
+    ["question"]
+  ],
   "e5c53813e256fccc": "aujourd'hui",
   "94462360aca2f916": "hier",
   "4a748b93515e6632": ["aujourd'hui à ", ["time"]],
@@ -11997,6 +12010,101 @@
   "002002033d8524aa": ["« ", ["title"], " » sera supprimé."],
   "1abf6226cbbaa6cb": "Abandonner",
   "12a912f709be37d3": "La tâche en attente n’a pas pu être supprimée.",
+  "babb2176ac8074b8": ["impossible de passer en ", ["state"], " : cet état n'existe plus"],
+  "d17e005d21ae1d58": "introuvable",
+  "323f68f83011e573": "impossible de fusionner : son commit n'est pas connu",
+  "fc8c859d5ad918ae": "impossible de fusionner : des commits sont arrivés après celui que vous avez approuvé",
+  "34e56c261669a6f5": "impossible de fusionner : elle est fermée",
+  "c218affc8ee8db93": "impossible à modifier en l'état",
+  "259f6eddb55cd0c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "peut-être à commenter",
+        "other": ["peut-être ", ["count"], " commentaires"]
+      }
+    ]
+  ],
+  "ad06ce06eaaa39ff": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "à commenter",
+        "other": [["count"], " commentaires à ajouter"]
+      }
+    ]
+  ],
+  "94128d51e27389a8": "peut-être à assigner",
+  "adeab5de1625a272": ["à assigner à ", ["name"]],
+  "a2e6d8bfb02b98b1": ["à passer en ", ["state"]],
+  "d4f0fc691ec58a8e": ["priorité à passer à ", ["priority"]],
+  "96465f8e57b8473a": "libellés à retirer",
+  "b20061fb8f919359": ["libellés à remplacer par : ", ["labels"]],
+  "6e31d6ec2eb141db": ["libellés à ajouter : ", ["labels"]],
+  "27d44f16a712d3a9": "peut-être à créer",
+  "84651609c1744eb2": "à créer",
+  "f0b65813aec60dc8": ["à fusionner au commit ", ["commit"], ", et aucun commit plus récent"],
+  "8c64acb67c8d85ce": "à modifier",
+  "b55734cbe1c8382d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["changes"], " (déjà le cas au moment de la demande)"],
+        "other": [["changes"], " (tout cela était déjà le cas au moment de la demande)"]
+      }
+    ]
+  ],
+  "1c9f4dc6d6554720": "Yunoo n'a pas pu vérifier.",
+  "5935e555d36c954e": ["Yunoo n'a pas pu vérifier : ", ["service"], " n'est pas connecté."],
+  "976469de09655fd5": ["Yunoo n'a pas pu vérifier : ", ["service"], " demande d'attendre."],
+  "329d67fc77d64054": ["Yunoo n'a pas pu vérifier : ", ["service"], " ne répond pas."],
+  "1f4a649a55a78b9a": ["Yunoo n'a pas pu vérifier sur ", ["service"], "."],
+  "4c2cd9cc5b2f23ed": "Nouveau ticket",
+  "12bea37f6f90c141": ["Nouveau ticket : ", ["title"]],
+  "535943ddadd9ae9b": "Une pull request pas encore connue",
+  "cc599fc3fb66e427": "Un ticket pas encore connu",
+  "669ccbbef8db71b5": "Ensuite, un bot peut se mettre au travail et changer d'autres choses.",
+  "7bfda3d6ce3a9e76": [
+    "Ensuite, ",
+    ["name"],
+    " peut se mettre au travail et changer d'autres choses."
+  ],
+  "475e91f8b7e45661": ["Si vous choisissez « ", ["choice"], " »"],
+  "d59ce8b06c9fac47": "Rien ne change : l'automatisation s'arrête là.",
+  "72ebe8d19a29eb03": "En l'état, l'automatisation s'arrêtera là : une étape est impossible.",
+  "d7511c4634917897": [
+    "Ensuite, le workflow ",
+    ["name"],
+    " peut démarrer et changer d'autres choses."
+  ],
+  "b5f4f3771bc265fd": [
+    ["name"],
+    " pourra être fusionnée au commit ",
+    ["commit"],
+    ", et aucun commit plus récent."
+  ],
+  "dc5e28e99854e201": "Un message peut arriver dans votre boîte de réception.",
+  "7eca2b4333932ba6": "L'automatisation vous redemandera votre accord avant de continuer.",
+  "63a41326a3a23950": "L'automatisation pourra vous demander un autre accord plus loin.",
+  "06bebf565e02fedd": "D'autres changements sont possibles, selon la suite.",
+  "64c0e6c7e4f560e1": "D'autres choses peuvent changer, sans que Yunoo puisse dire lesquelles.",
+  "24cb27df6ff1c9fc": "Accepter",
+  "595bddf2b8ca27f2": "Refuser",
+  "a7dbfb885ab76268": ["Vous n’êtes pas autorisé à répondre sur ", ["machine"], "."],
+  "3541971c5ccfa397": "Cette demande ne vous attend plus.",
+  "c728c3edc2017399": "Aucune réponse n'est revenue : votre choix a peut-être été reçu. Vous pouvez choisir à nouveau sans risque, seul le premier choix reçu compte.",
+  "d21029ee04664d68": "Elle n'a pas été rangée. Réessayez.",
+  "d27377e3d05dde53": "Ranger",
+  "5294a6e0cc28ce36": "Cela se fait sur un ordinateur.",
+  "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
+  "7063ce72c6b4e142": [["machine"], " est hors ligne."],
+  "3bea54733b4283d6": "Ouvrir l'exécution du workflow",
+  "72e7c6715f434c10": "Voir l'automatisation",
+  "9b3a47f376d19968": "L'automatisation attend votre accord pour continuer.",
+  "f1542f9c3b9e65a7": [["name"], " attend votre accord pour continuer."],
   "fad6916d0976b676": "et",
   "4c1cbf09df577d5b": [
     [
@@ -12024,10 +12132,7 @@
   "1b724aa461039271": "Refuser",
   "1c222abac68ff49d": "Arrêter",
   "f9069de91ef70184": "La réponse n'a pas été envoyée",
-  "7063ce72c6b4e142": [["machine"], " est hors ligne."],
-  "a7dbfb885ab76268": ["Vous n’êtes pas autorisé à répondre sur ", ["machine"], "."],
   "3c1b66a2c683daa3": "Envoyer",
-  "9a726dafca1759f6": "Répondre",
   "8f28480564d6452e": "Ouvrir la discussion",
   "106cd1f2326e57d5": ["Ouvrir la discussion avec ", ["bot"]],
   "ecfe4299ab3f4328": "Cet élément n’existe plus.",
@@ -12051,6 +12156,206 @@
   ],
   "c9c000c7afae13bd": "Vous avez répondu.",
   "9bd09744be886094": ["Vous avez répondu : ", ["answer"]],
+  "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
+  "5a82e9a79fe278f7": "Ce message est rangé.",
+  "a831858152688f2d": "Vous avez rangé ce message.",
+  "dbd3bc67fdd781d0": "Vous avez accepté. L'automatisation a continué.",
+  "4ee96ab2ed21fbcf": ["Vous avez choisi « ", ["choice"], " ». L'automatisation a continué."],
+  "5b31d5ea11bc9652": "Vous avez refusé. L'automatisation a pris l'autre chemin.",
+  "60a8125f4f35579a": [
+    "Vous avez choisi « ",
+    ["choice"],
+    " ». L'automatisation a pris l'autre chemin."
+  ],
+  "36fd2ec6ad168a2c": "Aucune réponse n'est arrivée à temps. L'automatisation a continué sans elle.",
+  "204c0962da978f2b": [
+    "Aucune réponse n'est arrivée à temps. L'automatisation a choisi d'elle-même « ",
+    ["choice"],
+    " »."
+  ],
+  "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
+  "5590d52563aeea73": [
+    "Le workflow « ",
+    ["workflow"],
+    " » est en pause. L'automatisation continuera quand il aura repris."
+  ],
+  "7482d3e468ef8766": [
+    "Le workflow « ",
+    ["workflow"],
+    " », lancé par l'étape « ",
+    ["step"],
+    " », est en pause. L'automatisation continuera quand il aura repris."
+  ],
+  "00ec8baf60515e88": [
+    "Elle est active, mais sa dernière exécution s'est arrêtée : la description de ",
+    ["item"],
+    " n'a pas pu être lue."
+  ],
+  "d51b02cd94876e40": "Ce titre a été écrit par un bot",
+  "502fd68ed19de45f": "Écrit par un bot",
+  "21c538ce28683a88": "Ce titre vient du ticket",
+  "b20da05fdf0522ff": "Vient du ticket",
+  "581cfe30d122d904": "Ce titre vient de la pull request",
+  "4859b4656cbf3213": "Vient de la pull request",
+  "118b34e96220c259": "Ce titre vient de ce que l'automatisation a lu",
+  "136072c9b5d5ee97": "Vient de ce que l'automatisation a lu",
+  "2ec581c9a0c56c00": [["service"], " est déconnecté"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les pull requests dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les pull requests dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les tickets dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les tickets dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "8006e1c5f8ba369a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les pull requests dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois l'outil installé."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les pull requests dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois l'outil installé."
+        ]
+      }
+    ]
+  ],
+  "778a7d4f78b703ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les tickets dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois l'outil installé."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les tickets dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois l'outil installé."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["L'état « ", ["state"], " » n'existe plus dans ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un état qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un état qui existe."
+        ]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Le libellé « ", ["label"], " » n'existe plus dans ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un libellé qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un libellé qui existe."
+        ]
+      }
+    ]
+  ],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les tickets dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les tickets dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ],
   "6a66deb361123960": "Publication du commentaire",
   "75a44bdd14d5f8f2": "Commenter",
   "77a81425efc4d055": "Visibilité du commentaire",

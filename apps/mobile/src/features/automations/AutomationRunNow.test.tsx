@@ -63,7 +63,10 @@ vi.mock("@react-navigation/native", () => ({
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: string) =>
     atom === "bots"
-      ? [{ environmentId: "mac", bots: [{ id: "juno", name: "Juno" }], fromCache: false }]
+      ? [
+          { environmentId: "mac", bots: [{ id: "juno", name: "Juno" }], fromCache: false },
+          { environmentId: "vps", bots: [{ id: "juno", name: "Hugo" }], fromCache: false },
+        ]
       : true,
 }));
 vi.mock("../../state/bot-directory", () => ({ botEnvironmentsAtom: "bots" }));
@@ -214,7 +217,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   // What stays for as long as the app is open.
-  runDoubts(EnvironmentId.make("mac"), ID).clear();
+  const doubt = runDoubts(EnvironmentId.make("mac"), ID);
+  doubt.clear(doubt.get()?.asked.trial);
 });
 
 it("lists what it will write, word for word, and writes nothing before the yes", async () => {
@@ -305,6 +309,64 @@ it("keeps the list that may have started when its page is left, for that automat
   await back.open();
   expect(back.told()).toBeUndefined();
   expect(back.sheet()).not.toBeNull();
+});
+
+it("keeps a newer list in doubt when the answer to an older one comes late", async () => {
+  let late = () => {};
+  using left = mount();
+  await left.open();
+  server.does.runNow = () => new Promise((resolve) => (late = () => resolve(ok({ runId: "r" }))));
+  await left.send();
+  using back = mount();
+  await back.open();
+  // The server no longer takes that list, and its owner asks for a new one, whose answer is lost.
+  server.does.runNow = () => refused(new AutomationConflictError({ what: "version" }));
+  await back.send();
+  await back.press("See the new list");
+  server.does.runNow = lost;
+  await back.send();
+  await act(async () => late());
+  using again = mount();
+  await again.open();
+  expect(again.told()).toContain("It may not have started");
+  await again.send();
+  expect(sent("runNow").at(-1)?.input).toEqual({ id: "a-1", version: 4, tryId: "try-2" });
+});
+
+it("sends no list while another one of the same automation is in doubt", async () => {
+  using first = mount();
+  await first.open();
+  using second = mount();
+  await second.open();
+  server.does.runNow = lost;
+  await second.send();
+  await first.send();
+  expect(first.told()).toContain("It may not have started");
+  expect(sent("runNow")).toHaveLength(1);
+  await first.send();
+  expect(sent("runNow").at(-1)?.input).toEqual({ id: "a-1", version: 4, tryId: "try-2" });
+});
+
+it("names the bot of the machine a step says, not one of the same id here", async () => {
+  const graph: Graph = {
+    trigger: { type: "time", time: "09:00", timeZone: "Europe/Paris" },
+    steps: [
+      { id: "bot", title: "", type: "bot", bot: "juno", environment: "vps", brief: [] },
+      { id: "away", title: "", type: "bot", bot: "juno", environment: "unknown", brief: [] },
+    ],
+    links: [
+      { from: "trigger", to: "bot" },
+      { from: "bot", to: "away" },
+    ],
+  };
+  server.does.read = () => ok(single({ published: graph }));
+  const steps = graph.steps.map(({ id }) => ({ step: id, outcome: "held" }) as const);
+  server.does.tryIt = () => ok({ on: null, steps, tryId: "t" });
+  using screen = mount();
+  await screen.open();
+  expect(screen.sheet()?.textContent).toContain("Hugo will also get to work");
+  expect(screen.sheet()?.textContent).toContain("A bot");
+  expect(screen.sheet()?.textContent).not.toContain("Juno");
 });
 
 it("keeps the list when its page is left before any answer", async () => {

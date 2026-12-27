@@ -9,13 +9,16 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { useAutomationInbox } from "../../state/automation-inbox";
 import { useInbox } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { PushPermissionRow } from "../push/PushPermissionRow";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
+import { AutomationRequestRow } from "./AutomationRequestRow";
 import { InboxRow } from "./InboxRow";
+import { inboxPage } from "./inbox-page";
 import { inboxItemKey, openInboxItemKey } from "./inbox-item-route";
 
 type InboxList = "for-you" | "done";
@@ -45,8 +48,12 @@ export function InboxScreen() {
   const selectDetail = useSelectWorkspaceDetail();
   const { layout } = useAdaptiveWorkspaceLayout();
   const openItemKey = useNavigationState(openInboxItemKey);
-  const { pending, done, othersCount, offlineEnvironmentIds, unansweredEnvironmentIds, loaded } =
-    useInbox();
+  const inbox = useInbox();
+  const { othersCount, offlineEnvironmentIds, unansweredEnvironmentIds } = inbox;
+  const automations = useAutomationInbox();
+  const loaded = inbox.loaded && automations.loaded;
+  const pending = inboxPage(inbox.pending, automations.waiting, "createdAt");
+  const done = inboxPage(inbox.done, automations.done, "doneAt");
   const [list, setList] = useState<InboxList>("for-you");
   const entries = list === "for-you" ? pending : done;
   return (
@@ -106,20 +113,26 @@ export function InboxScreen() {
         </Text>
       ) : (
         <View className="mt-2">
-          {entries.map(({ environmentId, item }) => (
-            <InboxRow
-              key={`${environmentId}/${item.id}`}
-              environmentId={environmentId}
-              item={item}
-              done={list === "done"}
-              selected={
-                layout.usesSplitView && openItemKey === inboxItemKey(environmentId, item.id)
-              }
-              onPress={() =>
-                selectDetail({ name: "InboxItem", params: { environmentId, itemId: item.id } })
-              }
-            />
-          ))}
+          {entries.map((entry) => {
+            const { environmentId } = entry;
+            const itemId = entry.item.id;
+            const row = {
+              done: list === "done",
+              selected: layout.usesSplitView && openItemKey === inboxItemKey(environmentId, itemId),
+              onPress: () => selectDetail({ name: "InboxItem", params: { environmentId, itemId } }),
+            };
+            const key = `${environmentId}/${itemId}`;
+            return entry.source === "automation" ? (
+              <AutomationRequestRow
+                key={key}
+                environmentId={environmentId}
+                item={entry.item}
+                {...row}
+              />
+            ) : (
+              <InboxRow key={key} environmentId={environmentId} item={entry.item} {...row} />
+            );
+          })}
         </View>
       )}
       {list === "for-you" && othersCount > 0 ? (
