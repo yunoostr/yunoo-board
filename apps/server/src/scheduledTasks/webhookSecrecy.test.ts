@@ -1,6 +1,7 @@
 // What the logs and the traces of a server keep of the calls to its addresses.
 import * as NodeUtil from "node:util";
 
+import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -30,6 +31,7 @@ import * as ResourceAttribution from "../resourceTelemetry/ResourceAttribution.t
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import * as WebhookIntake from "./WebhookIntake.ts";
 import * as WebhookRoute from "./webhookRoute.ts";
 
 class WebhookTestApi extends HttpApi.make("environment").add(EnvironmentHttpApi.groups.webhooks) {}
@@ -54,7 +56,7 @@ const failing =
       : Effect.succeed(unknown);
 
 const layerCalled = HttpApiBuilder.layer(WebhookTestApi).pipe(
-  Layer.provide(WebhookRoute.layer),
+  Layer.provide(WebhookRoute.layer.pipe(Layer.provide(WebhookIntake.layer))),
   Layer.provide([
     Layer.mock(ScheduledTaskService.ScheduledTaskService)({
       triggerWebhook: failing({ _tag: "not_found" }),
@@ -70,19 +72,25 @@ const layerCalled = HttpApiBuilder.layer(WebhookTestApi).pipe(
 const layerHeld = Layer.effectDiscard(
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const [automation, workflow, task] = ADDRESSES.map(({ token }) => token);
-    yield* sql`CREATE TABLE automation_hooks (token TEXT, signing_key TEXT)`;
-    yield* sql`CREATE TABLE workflow_hooks (token TEXT)`;
-    yield* sql`CREATE TABLE scheduled_tasks (webhook_token TEXT, webhook_secret TEXT)`;
-    yield* sql`INSERT INTO automation_hooks VALUES (${automation}, ${`whsec_${KEY}`})`;
-    yield* sql`INSERT INTO workflow_hooks VALUES (${workflow})`;
-    yield* sql`INSERT INTO scheduled_tasks VALUES (${task}, NULL)`;
+    const [automation, workflow, task] = ADDRESSES;
+    yield* sql`CREATE TABLE automation_hooks (hook_id TEXT, token TEXT, signing_key TEXT)`;
+    yield* sql`CREATE TABLE workflow_hooks (hook_id TEXT, token TEXT)`;
+    yield* sql`
+      CREATE TABLE scheduled_tasks (task_id TEXT, webhook_token TEXT, webhook_secret TEXT)
+    `;
+    yield* sql`
+      INSERT INTO automation_hooks
+      VALUES (${automation!.hookId}, ${automation!.token}, ${`whsec_${KEY}`})
+    `;
+    yield* sql`INSERT INTO workflow_hooks VALUES (${workflow!.hookId}, ${workflow!.token})`;
+    yield* sql`INSERT INTO scheduled_tasks VALUES (${task!.hookId}, ${task!.token}, NULL)`;
     yield* (yield* KnownSecrets.KnownSecrets).mask;
   }),
 ).pipe(
   Layer.provideMerge(KnownSecrets.layer),
   Layer.provide(Layer.mock(ServerSecretStore.ServerSecretStore)({})),
   Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+  Layer.provideMerge(NodePlatformCrypto.layerDigest),
 );
 
 it.effect("no log and no trace holds an address or a key, whatever the form of the call", () =>

@@ -1,9 +1,7 @@
 import { EnvironmentHttpApi } from "@yunoo/contracts";
-import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
@@ -13,8 +11,7 @@ import * as Metrics from "../observability/Metrics.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
-
-export const WEBHOOK_MAX_BODY_BYTES = 1024 * 1024;
+import { WEBHOOK_MAX_BODY_BYTES, WebhookIntake } from "./WebhookIntake.ts";
 
 const WEBHOOK_OUTCOME_HEADER = "x-yunoo-hook-outcome";
 
@@ -36,11 +33,12 @@ export const layer = HttpApiBuilder.group(
     const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
     const workflows = yield* Workflows.Workflows;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    const intake = yield* WebhookIntake;
     // Absent in tests of the other hooks: an automation's address is then unknown.
     const automationHooks = yield* Effect.serviceOption(AutomationHooks.AutomationHooks);
     /**
      * The endpoint is raw so the signature is checked over the exact body
-     * bytes; the service checks the token and signature.
+     * bytes, read only once the token is right; the service checks both.
      */
     const handler = Effect.fnUntraced(function* ({
       params,
@@ -55,33 +53,38 @@ export const layer = HttpApiBuilder.group(
           allow: "GET, POST, PUT, PATCH",
         });
       }
+      const count = (outcome: string) =>
+        Metrics.increment(Metrics.webhookDeliveriesTotal, { outcome });
+      if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
+        yield* count("blocked_by_policy");
+        return json(403, { error: "blocked_by_policy" }, "blocked_by_policy");
+      }
       const contentLength = Number(request.headers["content-length"] ?? "0");
       if (!Number.isFinite(contentLength) || contentLength > WEBHOOK_MAX_BODY_BYTES) {
         return json(413, { error: "body_too_large" }, "body_too_large");
       }
-      // Chunked requests carry no content-length, so the reader itself is capped.
-      const body = yield* request.arrayBuffer.pipe(
-        Effect.map((buffer) => new Uint8Array(buffer)),
-        Effect.provideService(
-          HttpIncomingMessage.MaxBodySize,
-          ByteSize.bytes(WEBHOOK_MAX_BODY_BYTES),
-        ),
-        Effect.option,
-        Effect.interruptible,
-      );
-      const tooLarge = (error: string) =>
-        Metrics.increment(Metrics.webhookDeliveriesTotal, {
-          outcome: "body_too_large",
-          source: "direct",
-        }).pipe(Effect.as(json(413, { error }, "body_too_large")));
-      if (Option.isNone(body)) return yield* tooLarge("body_too_large_or_unreadable");
-      if (body.value.byteLength > WEBHOOK_MAX_BODY_BYTES) {
-        return yield* tooLarge("body_too_large");
+      const read = yield* intake.read(params, request).pipe(Effect.result, Effect.interruptible);
+      if (Result.isFailure(read)) {
+        const refusal = read.failure;
+        yield* count(refusal);
+        switch (refusal) {
+          case "not_found":
+            return json(404, { error: "hook_not_found" }, refusal);
+          case "rate_limited":
+            return json(429, { error: refusal }, refusal, { "retry-after": "60" });
+          case "body_too_large":
+            return json(413, { error: "body_too_large_or_unreadable" }, refusal);
+          case "timed_out":
+            return json(408, { error: refusal }, refusal);
+          case "error":
+            return json(503, { error: "try_again" }, refusal, { "retry-after": "60" });
+        }
       }
+      const body = read.success;
 
       // Decoded once it is asked for: a call signed wrong costs no more than its signature.
       let decoded: string | undefined;
-      const bodyText = () => (decoded ??= new TextDecoder().decode(body.value));
+      const bodyText = () => (decoded ??= new TextDecoder().decode(body));
       const headers: Record<string, string> = {};
       for (const [name, value] of Object.entries(request.headers)) {
         // Webhook senders do not use cookies, so the request a task reads carries none.
@@ -91,9 +94,6 @@ export const layer = HttpApiBuilder.group(
       }
       const queryIndex = request.url.indexOf("?");
       if (params.hookId.startsWith(Workflows.HOOK_PREFIX)) {
-        if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
-          return json(403, { error: "blocked_by_policy" }, "blocked_by_policy");
-        }
         // Answered only once the run is stored, so a sender that hears nothing may send again.
         const started = yield* workflows
           .deliver({
@@ -131,12 +131,6 @@ export const layer = HttpApiBuilder.group(
           : json(202, { runId: started.success.value.runId }, "accepted");
       }
       if (params.hookId.startsWith(AutomationHooks.HOOK_PREFIX)) {
-        const count = (outcome: string) =>
-          Metrics.increment(Metrics.webhookDeliveriesTotal, { outcome });
-        if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
-          yield* count("blocked_by_policy");
-          return json(403, { error: "blocked_by_policy" }, "blocked_by_policy");
-        }
         // Answered only once the run is stored, so a sender that hears nothing may send again.
         const outcome = Option.isNone(automationHooks)
           ? "not_found"
@@ -146,7 +140,7 @@ export const layer = HttpApiBuilder.group(
               method: request.method,
               query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
               headers,
-              body: body.value,
+              body,
               get bodyText() {
                 return bodyText();
               },
@@ -177,7 +171,7 @@ export const layer = HttpApiBuilder.group(
           path: `${ScheduledTaskService.WEBHOOK_ROUTE_PREFIX}/${encodeURIComponent(params.hookId)}`,
           query: queryIndex === -1 ? "" : request.url.slice(queryIndex + 1),
           headers,
-          body: body.value,
+          body,
           get bodyText() {
             return bodyText();
           },
