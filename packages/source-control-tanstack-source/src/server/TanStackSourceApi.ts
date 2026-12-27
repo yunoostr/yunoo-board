@@ -74,6 +74,24 @@ export class TanStackSourceApi extends Context.Service<
   }
 >()("@yunoo/source-control-tanstack-source/server/TanStackSourceApi") {}
 
+/**
+ * The name `repository` has now, another one than asked once renamed. Null when the host finds none
+ * there or will not say.
+ */
+export const currentRepository = (
+  api: TanStackSourceApi["Service"],
+  input: Pick<TanStackSourceApiRequest, "host" | "operation"> & { readonly repository: string },
+): Effect.Effect<string | null, TanStackSourceApiError> =>
+  api
+    .response({ host: input.host, operation: input.operation, path: `/repos/${input.repository}` })
+    .pipe(
+      Effect.map(({ url }) => Hosts.repositoryAt(url)),
+      Effect.catchIf(
+        ({ reason, status }) => reason === "not-found" || status === 403,
+        () => Effect.succeed(null),
+      ),
+    );
+
 const decodeProblem = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({

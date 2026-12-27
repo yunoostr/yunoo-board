@@ -205,6 +205,7 @@ function reasonFor(error: AzureDevOpsCli.AzureDevOpsCliError): IssueTrackerError
     case "AzureDevOpsCliRateLimitError":
       return "rate-limited";
     case "AzureDevOpsPullRequestNotFoundError":
+    case "AzureDevOpsWorkItemNotFoundError":
       return "not-found";
     default:
       return "failed";

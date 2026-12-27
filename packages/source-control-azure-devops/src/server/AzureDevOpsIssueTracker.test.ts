@@ -5,6 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import { VcsProcessExitError } from "@yunoo/contracts";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as TestSourceControlHost from "@yunoo/source-control-testing/TestSourceControlHost";
 
 import * as AzureDevOpsCli from "./AzureDevOpsCli.ts";
@@ -311,6 +313,80 @@ describe("AzureDevOpsIssueTracker", () => {
       expect(workflow).toMatchObject({ operation: "getIssue", reason: "failed" });
       expect(workflow.cause).toMatchObject({ cause: "workitemtypes unavailable" });
     }),
+  );
+
+  it.effect.each([
+    {
+      name: "Azure DevOps's own words",
+      stderr:
+        "ERROR: TF401232: Work item 7 does not exist, or you do not have permissions to read it.",
+      reason: "not-found",
+    },
+    { name: "a web page in its place", stderr: "ERROR: Operation returned a 404 status code." },
+    { name: "an outage", stderr: "ERROR: Operation returned a 503 status code." },
+    {
+      name: "a refused access",
+      stderr: "ERROR: TF401027: You need the 'View work items' permission to perform this action.",
+    },
+    {
+      name: "a project that is not there",
+      stderr:
+        "ERROR: VS800075: The project with id 'Web App' does not exist, or you do not have permission to access it.",
+    },
+    {
+      name: "a limit reached",
+      stderr: "ERROR: TF400733: The request has been canceled: Request was blocked.",
+      reason: "rate-limited",
+    },
+    {
+      name: "an expired login",
+      stderr: "ERROR: Before you can run Azure DevOps commands, you need to run az devops login",
+      reason: "unauthenticated",
+    },
+  ])(
+    "a work item is missing only when Azure DevOps says so: $name",
+    ({ stderr, reason = "failed" }) =>
+      Effect.gen(function* () {
+        const api = yield* AzureDevOpsIssueTracker.make.pipe(
+          Effect.provide(
+            Layer.merge(
+              NodeFileSystem.layer,
+              AzureDevOpsCli.layer.pipe(
+                Layer.provide(
+                  TestSourceControlHost.layer({
+                    process: {
+                      run: (input) =>
+                        input.args.includes("workitemtypes")
+                          ? Effect.succeed(TestSourceControlHost.processOutput(answer(input.args)))
+                          : Effect.fail(
+                              new VcsProcessExitError({
+                                operation: input.operation,
+                                command: input.command,
+                                cwd: input.cwd,
+                                exitCode: 1,
+                                detail: input.notFoundDetail ?? "",
+                                failureKind: input.classifyFailure?.(stderr) ?? "command-failed",
+                              }),
+                            ),
+                    },
+                  }),
+                ),
+                Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+              ),
+            ),
+          ),
+        );
+        const target = { cwd: "/w", host: "dev.azure.com", scope: "acme/Web App", key: "7" };
+        for (const call of [
+          api.getIssue(target),
+          api.comment!({ ...target, body: "Hello" }),
+          api.update!({ ...target, title: "New" }),
+        ]) {
+          const error = yield* Effect.flip(call);
+          expect(error).toMatchObject({ reason });
+          expect(error.detail).not.toContain("Pull request");
+        }
+      }),
   );
 
   it.effect("reads a Bug's text from Repro Steps when it has no Description", () =>

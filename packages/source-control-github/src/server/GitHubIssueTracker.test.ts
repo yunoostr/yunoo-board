@@ -670,6 +670,63 @@ describe("GitHubIssueTracker", () => {
     }),
   );
 
+  it.effect.each([
+    {
+      by: "GitHub",
+      answer: () =>
+        Response.json(
+          {
+            message: "Not Found",
+            documentation_url: "https://docs.github.com/rest",
+            status: "404",
+          },
+          { status: 404 },
+        ),
+      reason: "not-found",
+    },
+    {
+      by: "a web page in its place",
+      answer: () =>
+        new Response("<html>404 Not Found</html>", {
+          status: 404,
+          headers: { "content-type": "text/html" },
+        }),
+      reason: "failed",
+    },
+    {
+      by: "nobody, with no words",
+      answer: () => new Response(null, { status: 404 }),
+      reason: "failed",
+    },
+  ])("an issue is missing only when GitHub says so: 404 from $by", ({ answer, reason }) =>
+    Effect.gen(function* () {
+      const http = HttpClient.make((request) => {
+        // The lookup before a write finds the issue, so the write itself is what gets the 404.
+        const isLookup =
+          request.body._tag === "Uint8Array" &&
+          new TextDecoder().decode(request.body.body).includes("IssueNodeId");
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            isLookup
+              ? Response.json({
+                  data: {
+                    repository: {
+                      issue: { __typename: "Issue", id: "I_42", state: "OPEN", stateReason: null },
+                    },
+                  },
+                })
+              : answer(),
+          ),
+        );
+      });
+      const api = yield* GitHubIssueTracker.make.pipe(Effect.provide(transport(http)));
+      const target = { cwd: "/w", host: "github.com", scope: "acme/web", key: "42" };
+      expect((yield* Effect.flip(api.getIssue(target))).reason).toBe(reason);
+      expect((yield* Effect.flip(api.update!({ ...target, title: "New" }))).reason).toBe(reason);
+    }),
+  );
+
   it.effect("a failure on the statuses alone fails the read, and gives no other states", () =>
     Effect.gen(function* () {
       const { operations, listing, issue } = yield* failingOnStatuses([

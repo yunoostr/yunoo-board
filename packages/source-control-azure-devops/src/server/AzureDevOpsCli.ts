@@ -89,6 +89,19 @@ export class AzureDevOpsPullRequestNotFoundError extends Schema.TaggedError<Azur
   }
 }
 
+export class AzureDevOpsWorkItemNotFoundError extends Schema.TaggedError<AzureDevOpsWorkItemNotFoundError>()(
+  "AzureDevOpsWorkItemNotFoundError",
+  azureDevOpsCommandErrorFields,
+) {
+  get detail(): string {
+    return "Azure DevOps could not find the requested work item.";
+  }
+
+  override get message(): string {
+    return `Azure DevOps CLI failed in ${this.operation}: ${this.detail}`;
+  }
+}
+
 export class AzureDevOpsCommandFailedError extends Schema.TaggedError<AzureDevOpsCommandFailedError>()(
   "AzureDevOpsCommandFailedError",
   azureDevOpsCommandErrorFields,
@@ -109,6 +122,7 @@ export class AzureDevOpsCommandFailedError extends Schema.TaggedError<AzureDevOp
       readonly argumentCount: number;
     },
     cause: VcsError,
+    isAboutWorkItems = false,
   ): AzureDevOpsCliError {
     const fields = { ...context, cause };
 
@@ -130,7 +144,9 @@ export class AzureDevOpsCommandFailedError extends Schema.TaggedError<AzureDevOp
         return new AzureDevOpsCliRateLimitError(fields);
       }
       if (cause.failureKind === "not-found") {
-        return new AzureDevOpsPullRequestNotFoundError(fields);
+        return isAboutWorkItems
+          ? new AzureDevOpsWorkItemNotFoundError(fields)
+          : new AzureDevOpsPullRequestNotFoundError(fields);
       }
     }
 
@@ -204,6 +220,7 @@ export const AzureDevOpsCliError = Schema.Union([
   AzureDevOpsCliAuthenticationError,
   AzureDevOpsCliRateLimitError,
   AzureDevOpsPullRequestNotFoundError,
+  AzureDevOpsWorkItemNotFoundError,
   AzureDevOpsCommandFailedError,
   AzureDevOpsPullRequestListDecodeError,
   AzureDevOpsPullRequestDecodeError,
@@ -501,11 +518,17 @@ const classifyAzFailure = (stderr: string): VcsProcessExitFailureKind | null => 
   }
   // Azure DevOps reports usage-limit throttling as TF400733, often without an HTTP status.
   if (normalized.includes("tf400733")) return "rate-limited";
+  // "TF401232: Work item 7 does not exist, or you do not have permissions to read it."
+  if (normalized.includes("tf401232")) return "not-found";
   return normalized.includes("pull request") &&
     (normalized.includes("not found") || normalized.includes("does not exist"))
     ? "not-found"
     : null;
 };
+
+/** Whether a command is on work items: `az boards`, or the `wit` area of `az devops invoke`. */
+const isOnWorkItems = (args: ReadonlyArray<string>) =>
+  args[0] === "boards" || (args[1] === "invoke" && args[args.indexOf("--area") + 1] === "wit");
 
 export interface AzureCliInvocation {
   readonly command: string;
@@ -635,6 +658,7 @@ export const make = Effect.gen(function* () {
             ));
         if (remoteUrl !== null) args = scopeAzureCliArgs(args, remoteUrl);
       }
+      const isAboutWorkItems = isOnWorkItems(args);
       return yield* process
         .run({
           operation: "AzureDevOpsCli.execute",
@@ -644,7 +668,7 @@ export const make = Effect.gen(function* () {
           ...(invocation.env === undefined ? {} : { env: invocation.env }),
           ...(input.stdin === undefined ? {} : { stdin: input.stdin }),
           classifyFailure: classifyAzFailure,
-          notFoundDetail: "Pull request not found.",
+          notFoundDetail: isAboutWorkItems ? "Work item not found." : "Pull request not found.",
           timeoutMs: input.timeoutMs ?? AZ_TIMEOUT_MS,
           ...(input.maxOutputBytes === undefined ? {} : { maxOutputBytes: input.maxOutputBytes }),
         })
@@ -658,6 +682,7 @@ export const make = Effect.gen(function* () {
                 argumentCount: input.args.length,
               },
               error,
+              isAboutWorkItems,
             ),
           ),
         );
