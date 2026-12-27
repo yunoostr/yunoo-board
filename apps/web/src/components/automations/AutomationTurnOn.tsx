@@ -129,8 +129,9 @@ function TurnOn(
       setApplied(true);
     }
     const on = await setEnabled({ environmentId, input: { id: read.id, enabled: true } });
-    setBusy(false);
+    // Still busy: its page opens, and there is nothing left to do here.
     if (on._tag === "Success") return props.onDone(read.id);
+    setBusy(false);
     setError(gt`Everything is saved, but it could not be turned on.`);
   };
 
@@ -185,7 +186,9 @@ function TurnOn(
             ) : null}
           </div>
           <Button variant="ghost" disabled={busy} onClick={props.onClose}>
-            {isEnded || applied ? gt({ context: "button, closes the dialog" })`Close` : gt`Cancel`}
+            {isEnded || (applied && !busy)
+              ? gt({ context: "button, closes the dialog" })`Close`
+              : gt`Cancel`}
           </Button>
           {isEnded ? null : hasMoved ? (
             <Button onClick={props.onReadAgain}>

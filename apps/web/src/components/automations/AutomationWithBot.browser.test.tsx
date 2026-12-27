@@ -533,6 +533,18 @@ it("lacking something, says what and leads to its review", async () => {
   expect(asked()).toEqual(["ask-bot"]);
 });
 
+it("turned on, does not offer to turn it on again while its page opens", async () => {
+  await using _start = await freshStart();
+  await using screen = await openWindow();
+  await draws(proposed());
+  await userEvent.click(button("Turn on"));
+  const dialog = page.getByRole("dialog", { name: /^Turn on/ });
+  await userEvent.click(dialog.getByRole("button", { name: "Turn on" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations/mac/a1"));
+  await expect.element(dialog.getByRole("button", { name: "Turn on" })).toBeDisabled();
+  await expect.element(dialog.getByText("Turn it on again")).not.toBeInTheDocument();
+});
+
 it("applied but not turned on, turns on without applying twice", async () => {
   await using _start = await freshStart();
   await using screen = await openWindow();
