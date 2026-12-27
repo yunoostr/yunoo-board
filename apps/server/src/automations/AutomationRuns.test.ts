@@ -4836,6 +4836,53 @@ describe("each source read on its own", () => {
   );
 
   it.effect.each([
+    { has: "nothing", there: [] },
+    { has: "only older ones", there: ["2026-01-01T00:00:00.000Z"] },
+  ])(
+    "a repository that does not say its time, with $has, starts nothing on an old issue moved in",
+    ({ there }) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          const github = (key: string, createdAt: string) =>
+            tracker.issues.push(issueOf({ key, createdAt, tracker: "github" }));
+          yield* at("2026-12-23T09:00:00.000Z");
+          there.forEach((createdAt) => github("0", createdAt));
+          yield* automationWith(opened("project-1"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+          github("1", "2026-06-01T00:00:00.000Z");
+          github("2", "2026-12-23T09:02:00.000Z");
+          yield* sweepFor("2026-12-23T09:03:00.000Z", 1);
+          assert.deepStrictEqual(startedOn(started), [2]);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect.each([-4 * 60_000, 0, 4 * 60_000])(
+    "a repository that does not say its time starts on an issue created just after (clock at %i)",
+    (skew) =>
+      Effect.gen(function* () {
+        const { started, tracker, layer } = yield* setup();
+        yield* Effect.gen(function* () {
+          yield* runMigrations();
+          yield* at("2026-12-23T09:00:00.000Z");
+          yield* automationWith(opened("project-1"));
+          yield* sweepFor("2026-12-23T09:00:00.000Z", 0);
+          tracker.issues.push(
+            issueOf({
+              key: "1",
+              createdAt: tracked("2026-12-23T09:00:05.000Z", skew),
+              tracker: "github",
+            }),
+          );
+          yield* sweepFor("2026-12-23T09:01:00.000Z", 1);
+          assert.deepStrictEqual(startedOn(started), [1]);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect.each([
     { trigger: opened("project-1"), expected: [2] },
     { trigger: changedTo("Triage"), expected: [2] },
   ])("read by none when turned on, starts on what is created from then", (each) =>
@@ -5354,6 +5401,27 @@ describe("a change an automation made while another waits", () => {
     host: "github.com",
     scope: "acme/web",
   };
+
+  it.effect("starts nothing on it a day after the one read that did not find its team", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(moved("900", old, old, "Backlog"), moved("901", old, old, "Backlog"));
+        yield* automationWith(changedTo("Triage"));
+        yield* sweepFor("2026-12-23T09:00:00.000Z", 1);
+        yield* automationMoves(tracker, 0, "2026-12-23T09:02:00.000Z");
+        tracker.issues[1] = moved("901", old, "2026-12-23T09:02:00.000Z");
+        // GitHub, there too, is read past it.
+        tracker.unlinked.add("linear.app vel");
+        yield* sweepFor("2026-12-23T09:03:00.000Z", 0);
+        tracker.unlinked.clear();
+        yield* sweepFor(hours(26), 1);
+        assert.deepStrictEqual(startedOn(started), [901]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
 
   it.effect("starts nothing on it when the project was read while it was being written", () =>
     Effect.gen(function* () {
