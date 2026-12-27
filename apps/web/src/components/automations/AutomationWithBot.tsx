@@ -155,12 +155,11 @@ Close the window instead to keep it: it waits for you in the list.`,
     }
     setBusy(true);
     setProblem(null);
-    if (shell !== null && isWorking) {
-      const stopped = await interrupt({ environmentId, input: { threadId: asked.threadId } });
-      if (stopped._tag !== "Success") {
-        setBusy(false);
-        return setProblem(gt`${{ name }} could not be stopped. Try again.`);
-      }
+    // Always: what is known here of its work can be late, or leave out what runs behind it.
+    const stopped = await interrupt({ environmentId, input: { threadId: asked.threadId } });
+    if (stopped._tag !== "Success") {
+      setBusy(false);
+      return setProblem(gt`${{ name }} could not be stopped. Try again.`);
     }
     if (live !== undefined) {
       const thrown = await refuse({ environmentId, input: { id: live.id, stamp: live.stamp } });
@@ -263,6 +262,7 @@ Close the window instead to keep it: it waits for you in the list.`,
               threadRef={threadRef}
               bot={bot}
               reply
+              nothingMade={live === undefined && end === undefined}
               working={
                 live !== undefined && proposal?.lastTry === null
                   ? gt`Drawing the steps…`
@@ -312,6 +312,7 @@ Close the window instead to keep it: it waits for you in the list.`,
                     selected={open}
                     trial={proposal.lastTry?.result ?? null}
                     onSelect={setSelected}
+                    isSmallOnPhone
                   />
                   {open === null ? null : (
                     <ProposalStepPanel

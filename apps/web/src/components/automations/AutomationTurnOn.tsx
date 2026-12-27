@@ -3,6 +3,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   type Automation,
   AutomationConflictError,
+  type AutomationGraph,
   AutomationGraphError,
   type AutomationId,
   AutomationNotFoundError,
@@ -15,6 +16,7 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { automationEnvironment } from "~/state/automations";
+import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import {
@@ -28,7 +30,7 @@ import {
 } from "../ui/dialog";
 import { ownRightsIn, type StepBots } from "./AutomationBotStep";
 import { useProposalText } from "./AutomationProposalCanvas";
-import { wholeAutomation } from "./automationReview.logic";
+import { type ToldChain, type ToldPath, wholeAutomation } from "./automationReview.logic";
 import { Changes, Section, useProposalBotName, useProposalNeeds } from "./AutomationReviewPanel";
 import { useProblemText } from "./AutomationStepPanel";
 import { servicePresentation } from "./automationStepText";
@@ -45,6 +47,80 @@ export function useOpenReview(environmentId: EnvironmentId) {
       to: "/automations/$environmentId/$automationId/proposal",
       params: { environmentId, automationId },
     });
+}
+
+type RowsProps = Omit<Parameters<typeof Changes>[0], "changes">;
+
+/** Steps in the order they run, with those of each answer under it. */
+function Chain(
+  props: RowsProps & { readonly chain: ToldChain; readonly nameOf: (id: string) => string },
+) {
+  const gt = useGT();
+  const { chain, nameOf, ...rows } = props;
+  const nextOf = (path: ToldPath) =>
+    path.kind === "chain" ? (
+      <Chain {...rows} nameOf={nameOf} chain={path.chain} />
+    ) : (
+      <p className="py-1 text-sm text-muted-foreground">
+        {path.kind === "joins"
+          ? gt`Goes on with “${{ name: nameOf(path.step.id) }}”`
+          : gt`It stops there.`}
+      </p>
+    );
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Changes {...rows} changes={chain.rows} />
+      {chain.next.map((path) => {
+        const { branch, from } = path.place;
+        if (branch === undefined) return <div key="next">{nextOf(path)}</div>;
+        const name = nameOf(from);
+        const title =
+          branch === "yes" ? gt`After a “Yes” to “${{ name }}”` : gt`After a “No” to “${{ name }}”`;
+        return (
+          <section key={branch} aria-label={title} className="border-s-2 ps-4">
+            <h4 className="text-sm font-medium wrap-anywhere">{title}</h4>
+            {nextOf(path)}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Everything a new automation does, where no canvas shows it. */
+function WholeAutomation(
+  props: Omit<RowsProps, "before" | "after" | "shown" | "onSelect"> & {
+    readonly graph: AutomationGraph;
+    readonly nameOf: (id: string) => string;
+  },
+) {
+  const { bots, graph, nameOf, services } = props;
+  const { chain, loose, whole } = wholeAutomation(graph, ownRightsIn(bots));
+  const rows: RowsProps = {
+    before: EMPTY_AUTOMATION_GRAPH,
+    after: graph,
+    shown: EMPTY_AUTOMATION_GRAPH,
+    services,
+    bots,
+    onSelect: null,
+    isWhole: true,
+  };
+  return (
+    <>
+      <Chain {...rows} nameOf={nameOf} chain={chain} />
+      {loose.length === 0 ? null : (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <p className="text-sm font-medium text-warning-foreground">
+            <T>Nothing leads to these steps yet</T>
+          </p>
+          {loose.map((each) => (
+            <Chain key={loose.indexOf(each)} {...rows} nameOf={nameOf} chain={each} />
+          ))}
+        </div>
+      )}
+      {whole.length === 0 ? null : <Changes {...rows} changes={whole} />}
+    </>
+  );
 }
 
 /**
@@ -83,6 +159,10 @@ function TurnOn(
   const { bots, environmentId, read, services } = props;
   const apply = useAtomCommand(automationEnvironment.applyProposal, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
+  // How the automations are, told where its owner decided on this one: read again as it moves.
+  const { refresh: readList } = useEnvironmentQuery(
+    automationEnvironment.list({ environmentId, input: {} }),
+  );
   const review = useOpenReview(environmentId);
   const problemText = useProblemText();
   const name = useProposalBotName(bots, read.botId);
@@ -127,8 +207,10 @@ function TurnOn(
         );
       }
       setApplied(true);
+      readList();
     }
     const on = await setEnabled({ environmentId, input: { id: read.id, enabled: true } });
+    readList();
     // Still busy: its page opens, and there is nothing left to do here.
     if (on._tag === "Success") return props.onDone(read.id);
     setBusy(false);
@@ -147,16 +229,7 @@ function TurnOn(
         <DialogPanel>
           <div className="flex flex-col gap-6">
             <Section title={gt`What it will do`}>
-              <Changes
-                changes={wholeAutomation(read.graph, ownRightsIn(bots))}
-                before={EMPTY_AUTOMATION_GRAPH}
-                after={read.graph}
-                services={services}
-                bots={bots}
-                shown={EMPTY_AUTOMATION_GRAPH}
-                onSelect={null}
-                isWhole
-              />
+              <WholeAutomation graph={read.graph} services={services} bots={bots} nameOf={nameOf} />
             </Section>
             {missing.length === 0 || applied ? null : (
               <Section title={gt`What it needs`}>

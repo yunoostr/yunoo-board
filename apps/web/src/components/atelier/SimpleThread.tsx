@@ -53,6 +53,8 @@ export function SimpleThread(props: {
   readonly beforeSend?: () => Promise<boolean>;
   /** The first message is Yunoo's, written for the bot (the versions it brings together). */
   readonly hideFirstRequest?: boolean;
+  /** The bot has made nothing yet: what is written answers it, and asks for no change. */
+  readonly nothingMade?: boolean;
   /** Said beside the bot's face while it works, until it writes. */
   readonly working?: string;
 }) {
@@ -178,6 +180,7 @@ export function SimpleThread(props: {
   const lastRequest = turnItems.findLast((item) => item.type === "user_message");
   // A trial takes answers only; writing takes a message or an answer.
   const canType = props.reply || question !== null;
+  const isAnswer = question !== null || props.nothingMade === true;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -309,11 +312,11 @@ export function SimpleThread(props: {
           <InputGroup variant="filled" size="xl">
             <InputGroupInput
               value={draft}
-              aria-label={question === null ? gt`Ask for a change` : gt`Answer`}
+              aria-label={isAnswer ? gt`Answer` : gt`Ask for a change`}
               placeholder={
-                question === null
-                  ? gt`Ask ${{ name: props.bot?.name ?? "" }} for a change`
-                  : gt`Answer ${{ name: props.bot?.name ?? "" }}`
+                isAnswer
+                  ? gt`Answer ${{ name: props.bot?.name ?? "" }}`
+                  : gt`Ask ${{ name: props.bot?.name ?? "" }} for a change`
               }
               onChange={(event) => setDraft(event.currentTarget.value)}
             />

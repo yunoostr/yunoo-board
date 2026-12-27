@@ -50,9 +50,10 @@ export function ProposalCanvas(
     /** Shows what each step did in it. */
     readonly trial?: AutomationTryResult | null;
     readonly onSelect: (id: string) => void;
+    readonly isSmallOnPhone?: boolean;
   },
 ) {
-  const { bots, proposal, trial = null } = props;
+  const { bots, isSmallOnPhone = false, proposal, trial = null } = props;
   const { partOf, nameOf } = useProposalText(proposal, props.services, bots);
   const triedCard = useTriedCard(nameOf);
   const { root, loose } = canvasTree(proposal.graph);
@@ -72,7 +73,7 @@ export function ProposalCanvas(
     onAdd: () => {},
   };
   return (
-    <CanvasView tools={null} opensWhole>
+    <CanvasView tools={null} opensWhole isSmallOnPhone={isSmallOnPhone}>
       <NodeView {...canvasProps} node={root} />
       {loose.length === 0 ? null : (
         <div className="flex flex-col items-center gap-6">

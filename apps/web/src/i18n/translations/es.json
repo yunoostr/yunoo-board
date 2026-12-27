@@ -8866,10 +8866,10 @@
   "191a831b02908e3c": "Pedir otra versión",
   "a33fd1cd3116533d": "Conservar esta versión",
   "c1fd0e57c22529a3": "No se pudo enviar.",
-  "2106c6c828226506": "Pedir un cambio",
   "0c74d1bfbb308dbd": "Responder",
-  "ce3ab78c217d6376": ["Pide un cambio a ", ["name"]],
+  "2106c6c828226506": "Pedir un cambio",
   "dea2502f06f15321": ["Responde a ", ["name"]],
+  "ce3ab78c217d6376": ["Pide un cambio a ", ["name"]],
   "3c1b66a2c683daa3": "Enviar",
   "ee2e4562ff3c6874": "En espera",
   "0be6b2546df12f66": "Detener",
@@ -9894,6 +9894,9 @@
   "132224492ff70a4b": ["«", ["text"], "»"],
   "f339da9452bcc998": [["label"], " gana:"],
   "5ada4dd68270c9ff": "Añadido",
+  "6a7013f4d33650ed": ["También se ejecuta después de «", ["name"], "»"],
+  "45dab3276ad96f7c": ["También se ejecuta después de un «Sí» a «", ["name"], "»"],
+  "373315ff86ae7aa1": ["También se ejecuta después de un «No» a «", ["name"], "»"],
   "967d357c6ff47f72": "Lo que la lanza",
   "11c548ff54dad5ca": ["Lo que la inicia, en lugar de «", ["name"], "»"],
   "0ac69b4c19bd9649": ["Después de «", ["name"], "»"],
@@ -10241,6 +10244,30 @@
       }
     ]
   ],
+  "2f1b90d54668d336": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Después, ", ["count"], " paso que depende de la respuesta: míralo en la revisión"],
+        "other": [
+          "Después, ",
+          ["count"],
+          " pasos que dependen de la respuesta: míralos en la revisión"
+        ]
+      }
+    ]
+  ],
+  "34715ce6dfeaad93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nada lleva todavía a ", ["count"], " paso"],
+        "other": ["Nada lleva todavía a ", ["count"], " pasos"]
+      }
+    ]
+  ],
   "ce7f83b68aaa3d7b": ["Se descartó la automatización que ", ["name"], " había preparado."],
   "8fa0b56eadf3967d": ["La automatización que ", ["name"], " había preparado se eliminó después."],
   "01b2f8522a7d9981": ["Se rechazó el cambio en «", ["name"], "»."],
@@ -10250,6 +10277,7 @@
   "ccd24d168cc07321": ["«", ["name"], "» está activa, pero no puede iniciarse."],
   "277deb129ccfd03f": "No se pudo leer esta propuesta.",
   "779e636a691a3427": "Ver",
+  "42c83fa0806f7253": "Ahí termina.",
   "7b20edcf86001346": [["service"], " no está conectado"],
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["¿Activar «", ["name"], "»?"],

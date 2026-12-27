@@ -16,6 +16,7 @@ import { Button } from "../ui/button";
 import { AnyBot, botOf, BotThreadLink, ownRightsIn, type StepBots } from "./AutomationBotStep";
 import { CallKey } from "./AutomationCallTrigger";
 import { SIDE_PANEL } from "./AutomationHistory";
+import type { Place } from "./automationCanvas.logic";
 import {
   type GraphChange,
   type ReviewedChange,
@@ -219,6 +220,12 @@ export function Changes(props: {
     const step = after.steps.find((each) => each.id === id);
     return step === undefined ? is.trigger(after.trigger).name : is.step(step).name;
   };
+  const alsoAfter = ({ branch, from }: Place) =>
+    branch === undefined
+      ? gt`Also runs after “${{ name: nameOf(from) }}”`
+      : branch === "yes"
+        ? gt`Also runs after a “Yes” to “${{ name: nameOf(from) }}”`
+        : gt`Also runs after a “No” to “${{ name: nameOf(from) }}”`;
   return (
     <ul className={ROWS}>
       {props.changes.map((change) => {
@@ -255,6 +262,13 @@ export function Changes(props: {
                 )}
                 {/* The rules of a condition say what its card sums up. */}
                 {change.kind === "added" ? lines(step.type, change.unseen) : null}
+                {change.kind !== "added"
+                  ? null
+                  : change.alsoAfter?.map((place) => (
+                      <span key={`${place.from}:${place.branch ?? ""}`} className="block">
+                        {alsoAfter(place)}
+                      </span>
+                    ))}
               </ChangeRow>
             );
           }

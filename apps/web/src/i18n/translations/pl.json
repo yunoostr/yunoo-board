@@ -9795,10 +9795,10 @@
   "191a831b02908e3c": "Poproś o inną wersję",
   "a33fd1cd3116533d": "Zachowaj tę wersję",
   "c1fd0e57c22529a3": "Nie udało się wysłać.",
-  "2106c6c828226506": "Poproś o zmianę",
   "0c74d1bfbb308dbd": "Odpowiedz",
-  "ce3ab78c217d6376": ["Poproś ", ["name"], " o zmianę"],
+  "2106c6c828226506": "Poproś o zmianę",
   "dea2502f06f15321": ["Odpowiedz: ", ["name"]],
+  "ce3ab78c217d6376": ["Poproś ", ["name"], " o zmianę"],
   "3c1b66a2c683daa3": "Wyślij",
   "ee2e4562ff3c6874": "Oczekuje",
   "0be6b2546df12f66": "Zatrzymaj",
@@ -10844,6 +10844,9 @@
   "132224492ff70a4b": ["„", ["text"], "”"],
   "f339da9452bcc998": [["label"], ", dodano:"],
   "5ada4dd68270c9ff": "Dodano",
+  "6a7013f4d33650ed": ["Działa też po „", ["name"], "”"],
+  "45dab3276ad96f7c": ["Działa też po „Tak” na „", ["name"], "”"],
+  "373315ff86ae7aa1": ["Działa też po „Nie” na „", ["name"], "”"],
   "967d357c6ff47f72": "Co ją uruchamia",
   "11c548ff54dad5ca": ["Co ją uruchamia, zamiast „", ["name"], "”"],
   "0ac69b4c19bd9649": ["Po „", ["name"], "”"],
@@ -11200,6 +11203,30 @@
       }
     ]
   ],
+  "2f1b90d54668d336": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Potem ", ["count"], " krok zależny od odpowiedzi: zobacz w przeglądzie"],
+        "few": ["Potem ", ["count"], " kroki zależne od odpowiedzi: zobacz w przeglądzie"],
+        "many": ["Potem ", ["count"], " kroków zależnych od odpowiedzi: zobacz w przeglądzie"],
+        "other": ["Potem ", ["count"], " kroku zależnego od odpowiedzi: zobacz w przeglądzie"]
+      }
+    ]
+  ],
+  "34715ce6dfeaad93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nic jeszcze nie prowadzi do ", ["count"], " kroku"],
+        "few": ["Nic jeszcze nie prowadzi do ", ["count"], " kroków"],
+        "many": ["Nic jeszcze nie prowadzi do ", ["count"], " kroków"],
+        "other": ["Nic jeszcze nie prowadzi do ", ["count"], " kroku"]
+      }
+    ]
+  ],
   "ce7f83b68aaa3d7b": ["Automatyzacja, którą przygotowuje ", ["name"], ", została wyrzucona."],
   "8fa0b56eadf3967d": [
     "Automatyzacja, którą przygotowuje ",
@@ -11213,6 +11240,7 @@
   "ccd24d168cc07321": ["Automatyzacja „", ["name"], "” jest włączona, ale nie może się uruchomić."],
   "277deb129ccfd03f": "Nie udało się odczytać tej propozycji.",
   "779e636a691a3427": "Zobacz",
+  "42c83fa0806f7253": "Na tym się kończy.",
   "7b20edcf86001346": [["service"], " nie jest połączony"],
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Włączyć „", ["name"], "”?"],

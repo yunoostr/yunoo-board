@@ -48,6 +48,11 @@ const server = vi.hoisted(() => ({
   proposal: null as AutomationProposal | null,
   ended: [] as Array<AutomationProposalEnd>,
   automations: [] as Array<AutomationSummary>,
+  /** The list of them as it was last read: it does not move by itself. */
+  list: { automations: [] as Array<AutomationSummary>, at: 1 },
+  /** Set, the list is not answered until it is called. */
+  answersList: null as ((answer: () => void) => void) | null,
+  knowsThread: true,
   calls: [] as Array<Call>,
   /** Set, the next call of this command fails with it. */
   fails: new Map<string, Error>(),
@@ -60,13 +65,25 @@ const server = vi.hoisted(() => ({
 
 const shellAt = vi.hoisted(
   () => (_version: number) =>
-    ({
-      runtime: { status: server.status, lastError: null },
-      modelSelection: {},
-      runtimeMode: "approval-required",
-      interactionMode: "default",
-    }) as EnvironmentThreadShell,
+    server.knowsThread
+      ? ({
+          runtime: { status: server.status, lastError: null },
+          modelSelection: {},
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+        } as EnvironmentThreadShell)
+      : null,
 );
+const readList = vi.hoisted(() => () => {
+  // Not `happens`: it comes while another change is still being told.
+  const answer = () => {
+    server.list = { automations: server.automations, at: Number.MAX_SAFE_INTEGER };
+    server.version += 1;
+    for (const listener of server.listeners) listener();
+  };
+  if (server.answersList === null) queueMicrotask(answer);
+  else server.answersList(answer);
+});
 const serverAt = vi.hoisted(() => (_version: number) => server);
 const mac = "mac" as EnvironmentId;
 const id = AutomationId.make("a1");
@@ -180,10 +197,14 @@ vi.mock(import("~/state/query"), async (original) => {
     const gives = <A,>(data: A) => ({ ...view, data: data as typeof view.data, error: null });
     if (label.includes("automations:list")) {
       const list: AutomationListResult = {
-        automations: serverAt(version).automations,
+        automations: serverAt(version).list.automations,
         services: { p: { issues: "linear", pullRequests: "github" } },
       };
-      return gives(list);
+      return {
+        ...gives(list),
+        dataUpdatedAt: serverAt(version).list.at,
+        refresh: readList,
+      };
     }
     if (label.includes("issue-trackers:connections")) {
       const { isConnected } = serverAt(version);
@@ -233,7 +254,7 @@ vi.mock("~/state/use-atom-command", () => ({
 
 import { AutomationThreadCards } from "./AutomationThreadCard";
 import { AutomationWithBot } from "./AutomationWithBot";
-import { proposalsIn } from "~/state/automations";
+import { useThreadProposals } from "~/state/automations";
 
 const graph: AutomationGraph = {
   trigger: { type: "issueOpened", project: "p" },
@@ -315,6 +336,9 @@ const freshStart = async (width = 1280, height = 800) => {
   server.proposal = null;
   server.ended = [];
   server.automations = [];
+  server.list = { automations: [], at: 1 };
+  server.answersList = null;
+  server.knowsThread = true;
   server.calls = [];
   server.fails = new Map();
   server.status = "running";
@@ -358,7 +382,10 @@ const draws = (proposal: AutomationProposal) =>
 
 function Cards() {
   return (
-    <AutomationThreadCards environmentId={mac} proposals={proposalsIn(proposalList(), thread)} />
+    <AutomationThreadCards
+      environmentId={mac}
+      proposals={useThreadProposals({ environmentId: mac, threadId: thread })}
+    />
   );
 }
 
@@ -443,7 +470,21 @@ it("cancelled, throws the draft away only once confirmed", async () => {
   using _host = confirmHost(true);
   await userEvent.click(button("Cancel"));
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(asked()).toEqual(["ask-bot", "interrupt-turn", "refuse-proposal"]);
   expect(server.calls.at(-1)).toEqual({ command: "refuse-proposal", input: { id, stamp: "s1" } });
+});
+
+it.for([
+  ["its thread is not known here yet", { knowsThread: false }],
+  ["it waits for what it left running", { status: "idle" }],
+])("cancelled while %s, stops the bot all the same", async ([, change]) => {
+  await using _start = await freshStart();
+  const onClose = vi.fn();
+  await using _screen = await openWindow(onClose);
+  await happens(() => Object.assign(server, change));
+  await userEvent.click(button("Cancel"));
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(asked()).toEqual(["ask-bot", "interrupt-turn"]);
 });
 
 it("cancelled before anything is drawn, stops the bot; not stopped, it says so", async () => {
@@ -481,6 +522,59 @@ it("says what it will do, where and with which rights before it is turned on", a
     { command: "apply-proposal", input: { id, stamp: "s1" } },
     { command: "set-enabled", input: { id, enabled: true } },
   ]);
+});
+
+/** A comment, a question, then one more comment for each answer; the bot added them last first. */
+const answered: AutomationGraph = (() => {
+  const comment = (stepId: string, text: string) => ({
+    id: stepId,
+    title: "Same name",
+    type: "issue" as const,
+    action: "comment" as const,
+    project: "p",
+    body: [{ text }],
+  });
+  return {
+    trigger: { type: "manual" },
+    steps: [
+      comment("both", "Whatever you answer"),
+      comment("no", "Because of the no"),
+      comment("yes", "Because of the yes"),
+      { id: "ok", title: "My go", type: "approval", question: [{ text: "Go?" }] },
+      comment("before", "Without asking"),
+    ],
+    links: [
+      { from: "no", to: "both" },
+      { from: "yes", to: "both" },
+      { from: "ok", to: "no", branch: "no" },
+      { from: "ok", to: "yes", branch: "yes" },
+      { from: "before", to: "ok" },
+      { from: "trigger", to: "before" },
+    ],
+  };
+})();
+
+it("tells what is written before a question, after its yes and after its no", async () => {
+  await using _start = await freshStart();
+  await using _screen = await openWindow();
+  await draws(proposed({ graph: answered, lastTry: null }));
+  await userEvent.click(button("Turn on"));
+  const does = page.getByRole("dialog", { name: /^Turn on/ }).getByRole("region", {
+    name: "What it will do",
+  });
+  const yes = does.getByRole("region", { name: "After a “Yes” to “My go”" });
+  const no = does.getByRole("region", { name: "After a “No” to “My go”" });
+  await expect.element(yes.getByText("Its text: Because of the yes")).toBeVisible();
+  await expect.element(yes.getByText("Its text: Whatever you answer")).toBeVisible();
+  await expect.element(yes.getByText("Also runs after “Same name”")).toBeVisible();
+  await expect.element(yes.getByText("It stops there.")).toBeVisible();
+  await expect.element(no.getByText("Its text: Because of the no")).toBeVisible();
+  await expect.element(no.getByText("Goes on with “Same name”")).toBeVisible();
+  // Under no answer: it does not wait for one.
+  const all = does.element().textContent;
+  expect(all.indexOf("Without asking")).toBeLessThan(all.indexOf("Go?"));
+  await expect.element(yes.getByText(/Without asking/)).not.toBeInTheDocument();
+  await expect.element(no.getByText(/Without asking/)).not.toBeInTheDocument();
 });
 
 it("changed by its bot while it is read, turns on nothing before it is read again", async () => {
@@ -580,6 +674,17 @@ it("fits a phone: the conversation, the canvas and the buttons are all in view",
   }
 });
 
+it("answers the bot until it has drawn something, then asks it for a change", async () => {
+  await using _start = await freshStart(390, 780);
+  await using _screen = await openWindow();
+  await happens(() => (server.status = "idle"));
+  await expect.element(page.getByPlaceholder("Answer Hugo")).toBeVisible();
+  await draws(proposed());
+  await expect.element(page.getByPlaceholder("Ask Hugo for a change")).toBeVisible();
+  // Over so small a canvas, the zoom would cover a step.
+  await expect.element(page.getByRole("button", { name: "Zoom out" })).not.toBeInTheDocument();
+});
+
 it("on a phone, an open step takes the window, then gives it back", async () => {
   await using _start = await freshStart(390, 780);
   await using _screen = await openWindow();
@@ -611,6 +716,63 @@ it("shows a card in the bot's thread, which leads to the review or turns it on",
   await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Turn on" }));
   await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations/mac/a1"));
   expect(asked()).toEqual(["apply-proposal", "set-enabled"]);
+});
+
+it("the card tells the steps in the order they run, and those of an answer apart", async () => {
+  await using _start = await freshStart();
+  server.status = "idle";
+  server.proposal = proposed({
+    graph: { ...answered, steps: [...answered.steps, { ...graph.steps[0]!, id: "alone" }] },
+    lastTry: null,
+  });
+  await using screen = await render(<Cards />);
+  await expect.element(screen.getByText(/^Then 3 steps that depend on the answer/)).toBeVisible();
+  await expect.element(screen.getByText("Nothing leads to 1 step yet")).toBeVisible();
+  const rows = screen.getByRole("listitem").elements();
+  expect(rows).toHaveLength(5);
+  expect(rows[1]?.textContent).toContain("Same name");
+  expect(rows[2]?.textContent).toContain("My go");
+});
+
+it("applied from the card but not turned on, still says so and turns on", async () => {
+  await using _start = await freshStart();
+  server.proposal = proposed();
+  server.status = "idle";
+  server.fails.set("set-enabled", new Error("offline"));
+  await using screen = await render(<Cards />);
+  await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
+  const dialog = page.getByRole("dialog");
+  await userEvent.click(dialog.getByRole("button", { name: "Turn on" }));
+  await expect
+    .element(dialog.getByText("Everything is saved, but it could not be turned on."))
+    .toBeVisible();
+  await userEvent.click(dialog.getByRole("button", { name: "Turn it on again" }));
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations/mac/a1"));
+  expect(asked()).toEqual(["apply-proposal", "set-enabled", "set-enabled"]);
+  // Read again once it is on: the line under the window is not that of before.
+  await expect.element(screen.getByText("“Sort the issues” is on.")).toBeInTheDocument();
+});
+
+it("says nothing of one just decided before its list was read again", async () => {
+  await using _start = await freshStart();
+  server.proposal = proposed();
+  server.status = "idle";
+  const answers: Array<() => void> = [];
+  server.answersList = (answer) => void answers.push(answer);
+  await using screen = await render(<Cards />);
+  await expect.element(screen.getByRole("button", { name: "Turn on" })).toBeEnabled();
+  // Turned on from another window: its end comes live, the list does not.
+  await happens(() => {
+    server.proposal = null;
+    server.ended = [ended("applied")];
+    server.automations = [listed({})];
+  });
+  await expect.element(screen.getByRole("button", { name: "Turn on" })).not.toBeInTheDocument();
+  await vi.waitFor(() => expect(answers).not.toHaveLength(0));
+  await expect.element(screen.getByText(/deleted since/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("status")).not.toBeInTheDocument();
+  for (const answer of answers) answer();
+  await expect.element(screen.getByText("“Sort the issues” is on.")).toBeVisible();
 });
 
 it("while its bot works, the card turns nothing on", async () => {
@@ -671,7 +833,7 @@ it("a bot's words in the card and before turning on are text, never a link or a 
   if (study === undefined) throw new Error("no such step");
   server.proposal = proposed({
     name: trap,
-    graph: { ...graph, steps: [{ ...study, title: trap }], links: [] },
+    graph: { ...graph, steps: [{ ...study, title: trap }], links: graph.links.slice(0, 1) },
     lastTry: null,
   });
   server.status = "idle";

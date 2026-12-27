@@ -8748,10 +8748,10 @@
   "191a831b02908e3c": "Ask for another version",
   "a33fd1cd3116533d": "Keep this version",
   "c1fd0e57c22529a3": "It did not go.",
-  "2106c6c828226506": "Ask for a change",
   "0c74d1bfbb308dbd": "Answer",
-  "ce3ab78c217d6376": ["Ask ", ["name"], " for a change"],
+  "2106c6c828226506": "Ask for a change",
   "dea2502f06f15321": ["Answer ", ["name"]],
+  "ce3ab78c217d6376": ["Ask ", ["name"], " for a change"],
   "3c1b66a2c683daa3": "Send",
   "ee2e4562ff3c6874": "Waiting",
   "0be6b2546df12f66": "Stop",
@@ -9762,6 +9762,9 @@
   "132224492ff70a4b": ["“", ["text"], "”"],
   "f339da9452bcc998": [["label"], " gains:"],
   "5ada4dd68270c9ff": "Added",
+  "6a7013f4d33650ed": ["Also runs after “", ["name"], "”"],
+  "45dab3276ad96f7c": ["Also runs after a “Yes” to “", ["name"], "”"],
+  "373315ff86ae7aa1": ["Also runs after a “No” to “", ["name"], "”"],
   "967d357c6ff47f72": "What starts it",
   "11c548ff54dad5ca": ["What starts it, in place of “", ["name"], "”"],
   "0ac69b4c19bd9649": ["After “", ["name"], "”"],
@@ -10105,6 +10108,26 @@
       }
     ]
   ],
+  "2f1b90d54668d336": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Then ", ["count"], " step that depends on the answer: see it in the review"],
+        "other": ["Then ", ["count"], " steps that depend on the answer: see them in the review"]
+      }
+    ]
+  ],
+  "34715ce6dfeaad93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nothing leads to ", ["count"], " step yet"],
+        "other": ["Nothing leads to ", ["count"], " steps yet"]
+      }
+    ]
+  ],
   "ce7f83b68aaa3d7b": ["The automation ", ["name"], " prepared was thrown away."],
   "8fa0b56eadf3967d": ["The automation ", ["name"], " prepared was deleted since."],
   "01b2f8522a7d9981": ["The change to “", ["name"], "” was refused."],
@@ -10114,6 +10137,7 @@
   "ccd24d168cc07321": ["“", ["name"], "” is on, but cannot start."],
   "277deb129ccfd03f": "This proposal could not be read.",
   "779e636a691a3427": "See",
+  "42c83fa0806f7253": "It stops there.",
   "7b20edcf86001346": [["service"], " is not connected"],
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Turn on “", ["name"], "”?"],

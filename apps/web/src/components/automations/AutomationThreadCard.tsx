@@ -3,6 +3,7 @@ import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { threadRuntimeIsActive } from "@yunoo/client-runtime/state/models";
 import {
   AUTOMATION_TRIGGER_ID,
+  type AutomationListResult,
   type AutomationProposalEnd,
   type AutomationProposalSummary,
   AuthOrchestrationOperateScope,
@@ -10,7 +11,7 @@ import {
 } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
 import { CircleCheckIcon, CircleDashedIcon, TriangleAlertIcon, WorkflowIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { useQuietThreadShell } from "~/state/entities";
@@ -18,13 +19,39 @@ import { automationEnvironment, type ThreadProposals } from "~/state/automations
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { Button } from "../ui/button";
-import { useStepBots } from "./AutomationBotStep";
+import { type StepBots, useStepBots } from "./AutomationBotStep";
+import { type CanvasNode, canvasTree } from "./automationCanvas.logic";
 import { useLiveProposal, useProposalText } from "./AutomationProposalCanvas";
+import { trunkOf } from "./automationReview.logic";
 import { ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { TurnOnDialog, useOpenReview } from "./AutomationTurnOn";
 import { useTriedCard, useTriedLine } from "./automationTryText";
 
 const STEPS_SHOWN = 6;
+
+/** A step and those drawn under it. */
+const stepsUnder = (node: CanvasNode): number =>
+  node.paths.reduce(
+    (count, path) => (path.kind === "step" ? count + stepsUnder(path.node) : count),
+    1,
+  );
+
+/**
+ * The automations as they are since the last of `ended`: what was decided comes live, their list
+ * a while later. Null until it was read after that.
+ */
+function useListSince(environmentId: EnvironmentId, ended: ReadonlyArray<AutomationProposalEnd>) {
+  const list = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
+  const key = ended.map(({ at, id }) => `${id}@${at}`).join(" ");
+  const [decided, setDecided] = useState(() => ({ key, seenAt: Date.now() }));
+  if (decided.key !== key) setDecided(() => ({ key, seenAt: Date.now() }));
+  const readAgain = useEffectEvent(list.refresh);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- reads the list from its server each time something is decided
+  useEffect(() => {
+    if (key !== "") readAgain();
+  }, [key]);
+  return list.dataUpdatedAt >= decided.seenAt ? list.data : null;
+}
 
 /** What a bot prepared in its thread, at the end of it: what waits for its owner, then what was decided. */
 export function AutomationThreadCards(props: {
@@ -32,29 +59,78 @@ export function AutomationThreadCards(props: {
   readonly proposals: ThreadProposals;
 }) {
   const { environmentId, proposals } = props;
+  const list = useListSince(environmentId, proposals.ended);
+  const cards = [
+    ...proposals.waiting.map((live) => ({ id: live.id, live, end: undefined })),
+    ...proposals.ended.map((end) => ({ id: end.id, live: undefined, end })),
+  ];
   return (
     <div className="flex flex-col gap-2 pb-3">
-      {proposals.waiting.map((live) => (
-        <WaitingCard key={live.id} environmentId={environmentId} live={live} />
-      ))}
-      {proposals.ended.map((end) => (
-        <EndedLine key={end.id} environmentId={environmentId} end={end} />
+      {/* One and the same as it is decided: turning it on goes on, and says how that went. */}
+      {cards.map(({ end, id, live }) => (
+        <ThreadCard key={id} environmentId={environmentId} live={live} end={end} list={list} />
       ))}
     </div>
+  );
+}
+
+function ThreadCard(props: {
+  readonly environmentId: EnvironmentId;
+  readonly live: AutomationProposalSummary | undefined;
+  readonly end: AutomationProposalEnd | undefined;
+  readonly list: AutomationListResult | null;
+}) {
+  const navigate = useNavigate();
+  const { end, environmentId, list, live } = props;
+  const read = useLiveProposal(environmentId, live);
+  const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
+    .data?.services;
+  const bots = useStepBots(environmentId, false);
+  const [isTurningOn, setIsTurningOn] = useState(false);
+  return (
+    <>
+      {live !== undefined ? (
+        <WaitingCard
+          environmentId={environmentId}
+          live={live}
+          read={read}
+          services={services}
+          bots={bots}
+          onTurnOn={() => setIsTurningOn(true)}
+        />
+      ) : end !== undefined && list !== null ? (
+        <EndedLine environmentId={environmentId} end={end} list={list} bots={bots} />
+      ) : null}
+      {isTurningOn ? (
+        <TurnOnDialog
+          environmentId={environmentId}
+          proposal={live === undefined ? null : read.proposal}
+          services={services}
+          bots={bots}
+          onClose={() => setIsTurningOn(false)}
+          onDone={(automationId) =>
+            void navigate({
+              to: "/automations/$environmentId/$automationId",
+              params: { environmentId, automationId },
+            })
+          }
+        />
+      ) : null}
+    </>
   );
 }
 
 function WaitingCard(props: {
   readonly environmentId: EnvironmentId;
   readonly live: AutomationProposalSummary;
+  readonly read: ReturnType<typeof useLiveProposal>;
+  readonly services: Parameters<typeof useProposalText>[1];
+  readonly bots: StepBots;
+  readonly onTurnOn: () => void;
 }) {
   const gt = useGT();
-  const navigate = useNavigate();
-  const { environmentId, live } = props;
-  const { failed, proposal, retry } = useLiveProposal(environmentId, live);
-  const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
-    .data?.services;
-  const bots = useStepBots(environmentId, false);
+  const { bots, environmentId, live, services } = props;
+  const { failed, proposal, retry } = props.read;
   const name = useProposalBotName(bots, live.botId);
   const mayWrite = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const review = useOpenReview(environmentId);
@@ -63,7 +139,6 @@ function WaitingCard(props: {
   );
   // Half drawn, it is not one to turn on yet.
   const isWorking = threadRuntimeIsActive(shell?.runtime);
-  const [isTurningOn, setIsTurningOn] = useState(false);
   return (
     <section
       aria-label={gt`Automation prepared by ${{ name }}`}
@@ -107,32 +182,20 @@ function WaitingCard(props: {
             size="sm"
             // What is turned on is what the card shows.
             disabled={isWorking || proposal?.stamp !== live.stamp}
-            onClick={() => setIsTurningOn(true)}
+            onClick={props.onTurnOn}
           >
             <T>Turn on</T>
           </Button>
         ) : null}
       </div>
-      {isTurningOn ? (
-        <TurnOnDialog
-          environmentId={environmentId}
-          proposal={proposal}
-          services={services}
-          bots={bots}
-          onClose={() => setIsTurningOn(false)}
-          onDone={(automationId) =>
-            void navigate({
-              to: "/automations/$environmentId/$automationId",
-              params: { environmentId, automationId },
-            })
-          }
-        />
-      ) : null}
     </section>
   );
 }
 
-/** Its start and its steps in the order they are drawn, with what the try did in each. */
+/**
+ * Its start and its steps in the order they run, with what the try did in each, down to the first
+ * question: what comes after an answer is said to, and read whole in the review.
+ */
 function CardSteps(props: {
   readonly proposal: Parameters<typeof useProposalText>[0] &
     Pick<NonNullable<ReturnType<typeof useLiveProposal>["proposal"]>, "lastTry">;
@@ -144,12 +207,15 @@ function CardSteps(props: {
   const { nameOf, partOf } = useProposalText(props.proposal, props.services, props.bots);
   const triedCard = useTriedCard(nameOf);
   const line = useTriedLine(nameOf)(lastTry?.result ?? null);
-  const parts = [null, ...graph.steps];
-  const hidden = parts.length > STEPS_SHOWN + 1 ? parts.length - STEPS_SHOWN : 0;
+  const { loose, root } = canvasTree(graph);
+  const trunk = trunkOf(root);
+  const hidden = trunk.length > STEPS_SHOWN + 1 ? trunk.length - STEPS_SHOWN : 0;
+  const answered = stepsUnder(root) - trunk.length;
+  const unled = loose.reduce((count, node) => count + stepsUnder(node), 0);
   return (
     <>
       <ol className="flex flex-col gap-1.5">
-        {parts.slice(0, parts.length - hidden).map((step) => {
+        {trunk.slice(0, trunk.length - hidden).map(({ step }) => {
           const { Icon, line: does, logo, name } = partOf(step);
           const id = step?.id ?? AUTOMATION_TRIGGER_ID;
           const tried =
@@ -206,6 +272,28 @@ function CardSteps(props: {
             )}`}
           </li>
         )}
+        {answered === 0 ? null : (
+          <li className="text-xs text-muted-foreground">
+            {gt`${plural(
+              { count: answered },
+              {
+                one: part`Then ${{ count: answered }} step that depends on the answer: see it in the review`,
+                other: part`Then ${{ count: answered }} steps that depend on the answer: see them in the review`,
+              },
+            )}`}
+          </li>
+        )}
+        {unled === 0 ? null : (
+          <li className="text-xs text-warning-foreground">
+            {gt`${plural(
+              { count: unled },
+              {
+                one: part`Nothing leads to ${{ count: unled }} step yet`,
+                other: part`Nothing leads to ${{ count: unled }} steps yet`,
+              },
+            )}`}
+          </li>
+        )}
       </ol>
       <p
         className={cn("text-xs", line.warns ? "text-warning-foreground" : "text-muted-foreground")}
@@ -220,13 +308,13 @@ function CardSteps(props: {
 function EndedLine(props: {
   readonly environmentId: EnvironmentId;
   readonly end: AutomationProposalEnd;
+  /** Read since it was decided. */
+  readonly list: AutomationListResult;
+  readonly bots: StepBots;
 }) {
   const gt = useGT();
-  const { end, environmentId } = props;
-  const list = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} })).data;
-  const bots = useStepBots(environmentId, false);
+  const { bots, end, environmentId, list } = props;
   const bot = useProposalBotName(bots, end.botId);
-  if (list === null) return null;
   const automation = list.automations.find((each) => each.id === end.id);
   const said = ((): string => {
     if (automation === undefined) {

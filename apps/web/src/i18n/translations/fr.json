@@ -8904,10 +8904,10 @@
   "191a831b02908e3c": "Demander une autre version",
   "a33fd1cd3116533d": "Garder cette version",
   "c1fd0e57c22529a3": "L’envoi n’a pas abouti.",
-  "2106c6c828226506": "Demander un changement",
   "0c74d1bfbb308dbd": "Répondre",
-  "ce3ab78c217d6376": ["Demandez un changement à ", ["name"]],
+  "2106c6c828226506": "Demander un changement",
   "dea2502f06f15321": ["Répondez à ", ["name"]],
+  "ce3ab78c217d6376": ["Demandez un changement à ", ["name"]],
   "3c1b66a2c683daa3": "Envoyer",
   "ee2e4562ff3c6874": "En attente",
   "0be6b2546df12f66": "Arrêter",
@@ -9747,7 +9747,7 @@
   "7f3c04606cd293f4": "Elle n'a pas pu être supprimée.",
   "c97274288fb946f2": "Cette proposition n'a pas pu être lue.",
   "1280c53ca7d3d15f": "Voir la nouvelle ? Ce que vous avez changé ici n'est pas enregistré et sera perdu.",
-  "447a926dccccd1f5": "Voir la nouvelle",
+  "447a926dccccd1f5": "Voir la nouvelle version",
   "0c3762a6320dd162": ["« ", ["name"], " » ajoutée"],
   "b174e466af306f96": ["« ", ["name"], " » retirée"],
   "146f64bedb81359f": "La publier de nouveau ?",
@@ -9866,7 +9866,7 @@
   "08849e065c11f401": "Jeter",
   "aba29e77e52bca46": "Supprimer",
   "22039ec2757b28f9": "Garder ma version",
-  "5a4a5aaa960b24f9": "Voir la nouvelle",
+  "5a4a5aaa960b24f9": "Voir la nouvelle version",
   "08d1795a916cb673": "Cette automatisation a été modifiée dans une autre fenêtre.",
   "6e32f8f1015a0a7a": "Prendre l'autre",
   "c8358fa8f2841a40": "Refaire un essai",
@@ -9947,6 +9947,9 @@
   "132224492ff70a4b": ["« ", ["text"], " »"],
   "f339da9452bcc998": [["label"], " gagne :"],
   "5ada4dd68270c9ff": "Ajouté",
+  "6a7013f4d33650ed": ["Tourne aussi après « ", ["name"], " »"],
+  "45dab3276ad96f7c": ["Tourne aussi après un « Oui » à « ", ["name"], " »"],
+  "373315ff86ae7aa1": ["Tourne aussi après un « Non » à « ", ["name"], " »"],
   "967d357c6ff47f72": "Ce qui la lance",
   "11c548ff54dad5ca": ["Ce qui la lance, à la place de « ", ["name"], " »"],
   "0ac69b4c19bd9649": ["Après « ", ["name"], " »"],
@@ -10297,6 +10300,30 @@
       }
     ]
   ],
+  "2f1b90d54668d336": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Puis ", ["count"], " étape qui dépend de la réponse : à voir dans la relecture"],
+        "other": [
+          "Puis ",
+          ["count"],
+          " étapes qui dépendent de la réponse : à voir dans la relecture"
+        ]
+      }
+    ]
+  ],
+  "34715ce6dfeaad93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Rien ne mène encore à ", ["count"], " étape"],
+        "other": ["Rien ne mène encore à ", ["count"], " étapes"]
+      }
+    ]
+  ],
   "ce7f83b68aaa3d7b": ["L'automatisation préparée par ", ["name"], " a été jetée."],
   "8fa0b56eadf3967d": ["L'automatisation préparée par ", ["name"], " a été supprimée depuis."],
   "01b2f8522a7d9981": ["Le changement de « ", ["name"], " » a été refusé."],
@@ -10310,6 +10337,7 @@
   "ccd24d168cc07321": ["« ", ["name"], " » est active, mais ne peut pas démarrer."],
   "277deb129ccfd03f": "Cette proposition n'a pas pu être lue.",
   "779e636a691a3427": "Voir",
+  "42c83fa0806f7253": "Elle s'arrête là.",
   "7b20edcf86001346": [["service"], " n'est pas connecté"],
   "feaa77bf9f0d9379": [["name"], " : ", ["problem"]],
   "4287a6222ead896e": ["Activer « ", ["name"], " » ?"],

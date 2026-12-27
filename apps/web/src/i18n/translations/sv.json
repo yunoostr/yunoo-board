@@ -8821,10 +8821,10 @@
   "191a831b02908e3c": "Be om en annan version",
   "a33fd1cd3116533d": "Behåll den här versionen",
   "c1fd0e57c22529a3": "Det gick inte att skicka.",
-  "2106c6c828226506": "Be om en ändring",
   "0c74d1bfbb308dbd": "Svara",
-  "ce3ab78c217d6376": ["Be ", ["name"], " om en ändring"],
+  "2106c6c828226506": "Be om en ändring",
   "dea2502f06f15321": ["Svara ", ["name"]],
+  "ce3ab78c217d6376": ["Be ", ["name"], " om en ändring"],
   "3c1b66a2c683daa3": "Skicka",
   "ee2e4562ff3c6874": "Väntar",
   "0be6b2546df12f66": "Stoppa",
@@ -9842,6 +9842,9 @@
   "132224492ff70a4b": ["”", ["text"], "”"],
   "f339da9452bcc998": [["label"], " får även:"],
   "5ada4dd68270c9ff": "Tillagd",
+  "6a7013f4d33650ed": ["Körs även efter ”", ["name"], "”"],
+  "45dab3276ad96f7c": ["Körs även efter ett ”Ja” på ”", ["name"], "”"],
+  "373315ff86ae7aa1": ["Körs även efter ett ”Nej” på ”", ["name"], "”"],
   "967d357c6ff47f72": "Vad som startar den",
   "11c548ff54dad5ca": ["Det som startar den, i stället för ”", ["name"], "”"],
   "0ac69b4c19bd9649": ["Efter ”", ["name"], "”"],
@@ -10188,6 +10191,26 @@
       }
     ]
   ],
+  "2f1b90d54668d336": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sedan ", ["count"], " steg som beror på svaret: se det i granskningen"],
+        "other": ["Sedan ", ["count"], " steg som beror på svaret: se dem i granskningen"]
+      }
+    ]
+  ],
+  "34715ce6dfeaad93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Inget leder till ", ["count"], " steg än"],
+        "other": ["Inget leder till ", ["count"], " steg än"]
+      }
+    ]
+  ],
   "ce7f83b68aaa3d7b": ["Automatiseringen som ", ["name"], " förberedde kastades."],
   "8fa0b56eadf3967d": [
     "Automatiseringen som ",
@@ -10201,6 +10224,7 @@
   "ccd24d168cc07321": ["”", ["name"], "” är aktiv men kan inte starta."],
   "277deb129ccfd03f": "Det här förslaget kunde inte läsas.",
   "779e636a691a3427": "Visa",
+  "42c83fa0806f7253": "Där slutar den.",
   "7b20edcf86001346": [["service"], " är inte ansluten"],
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Aktivera ”", ["name"], "”?"],

@@ -8919,10 +8919,10 @@
   "191a831b02908e3c": "Eine andere Version anfragen",
   "a33fd1cd3116533d": "Diese Version behalten",
   "c1fd0e57c22529a3": "Das hat nicht geklappt.",
-  "2106c6c828226506": "Eine Änderung erbitten",
   "0c74d1bfbb308dbd": "Antworten",
-  "ce3ab78c217d6376": [["name"], " um eine Änderung bitten"],
+  "2106c6c828226506": "Eine Änderung erbitten",
   "dea2502f06f15321": ["Antworten Sie ", ["name"]],
+  "ce3ab78c217d6376": [["name"], " um eine Änderung bitten"],
   "3c1b66a2c683daa3": "Senden",
   "ee2e4562ff3c6874": "Wartet",
   "0be6b2546df12f66": "Stoppen",
@@ -9986,6 +9986,9 @@
   "132224492ff70a4b": ["„", ["text"], "“"],
   "f339da9452bcc998": [["label"], " erhält zusätzlich:"],
   "5ada4dd68270c9ff": "Hinzugefügt",
+  "6a7013f4d33650ed": ["Läuft auch nach „", ["name"], "“"],
+  "45dab3276ad96f7c": ["Läuft auch nach einem „Ja“ zu „", ["name"], "“"],
+  "373315ff86ae7aa1": ["Läuft auch nach einem „Nein“ zu „", ["name"], "“"],
   "967d357c6ff47f72": "Was sie startet",
   "11c548ff54dad5ca": ["Was sie startet, statt „", ["name"], "“"],
   "0ac69b4c19bd9649": ["Nach „", ["name"], "“"],
@@ -10340,6 +10343,26 @@
       }
     ]
   ],
+  "2f1b90d54668d336": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Danach ", ["count"], " Schritt, der von der Antwort abhängt: siehe Prüfung"],
+        "other": ["Danach ", ["count"], " Schritte, die von der Antwort abhängen: siehe Prüfung"]
+      }
+    ]
+  ],
+  "34715ce6dfeaad93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zu ", ["count"], " Schritt führt noch nichts"],
+        "other": ["Zu ", ["count"], " Schritten führt noch nichts"]
+      }
+    ]
+  ],
   "ce7f83b68aaa3d7b": ["Die von ", ["name"], " vorbereitete Automatisierung wurde verworfen."],
   "8fa0b56eadf3967d": [
     "Die von ",
@@ -10357,6 +10380,7 @@
   "ccd24d168cc07321": ["„", ["name"], "“ ist aktiv, kann aber nicht starten."],
   "277deb129ccfd03f": "Dieser Vorschlag konnte nicht gelesen werden.",
   "779e636a691a3427": "Ansehen",
+  "42c83fa0806f7253": "Dort endet sie.",
   "7b20edcf86001346": [["service"], " ist nicht verbunden"],
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["„", ["name"], "“ aktivieren?"],

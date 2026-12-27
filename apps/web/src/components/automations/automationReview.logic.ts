@@ -15,7 +15,7 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 
-import type { Place } from "./automationCanvas.logic";
+import { type CanvasNode, canvasTree, type Place } from "./automationCanvas.logic";
 
 /** One setting of a step or of a start that is not what it was; null where it had, or has, none. */
 export interface SettingChange {
@@ -30,6 +30,8 @@ export type GraphChange =
       readonly step: AutomationStep;
       /** Those of its settings its panel does not show. */
       readonly unseen: ReadonlyArray<SettingChange>;
+      /** The other places that lead to it, where it is told under one of them only. */
+      readonly alsoAfter?: ReadonlyArray<Place>;
     }
   | { readonly kind: "removed"; readonly step: AutomationStep }
   | {
@@ -268,37 +270,80 @@ export function graphChanges(
   ];
 }
 
+/** Steps told one after the other, in the order they run, then what comes after the last one. */
+export interface ToldChain {
+  readonly rows: ReadonlyArray<GraphChange>;
+  /** One for each answer of a question, else a single one. */
+  readonly next: ReadonlyArray<ToldPath>;
+}
+
+export type ToldPath =
+  | { readonly kind: "chain"; readonly place: Place; readonly chain: ToldChain }
+  /** It goes on with a step told elsewhere. */
+  | { readonly kind: "joins"; readonly place: Place; readonly step: AutomationStep }
+  | { readonly kind: "end"; readonly place: Place };
+
+/** The steps from `node` down to the first question, or to the end. */
+export function trunkOf(node: CanvasNode): ReadonlyArray<CanvasNode> {
+  const trunk = [node];
+  for (let at = node; at.paths.length === 1;) {
+    const [path] = at.paths;
+    if (path?.kind !== "step") break;
+    at = path.node;
+    trunk.push(at);
+  }
+  return trunk;
+}
+
+/** The other places that lead to each step the start leads to, by its id. */
+function joinsUnder(node: CanvasNode, found = new Map<string, Array<Place>>()) {
+  for (const path of node.paths) {
+    if (path.kind === "step") joinsUnder(path.node, found);
+    if (path.kind === "joins") {
+      found.set(path.step.id, [...(found.get(path.step.id) ?? []), path.place]);
+    }
+  }
+  return found;
+}
+
 /**
- * A new automation told whole, where no canvas shows it: its start, then each step with every
- * setting and where its answers lead. Its bot wrote its names: what it does never rests on them.
+ * A new automation told whole, where no canvas shows it: its start, then its steps in the order
+ * they run, those of an answer under that answer, each with every setting. Its bot wrote its
+ * names: what it does never rests on them.
  */
-export function wholeAutomation(
-  graph: AutomationGraph,
-  ownRights: OwnRights,
-): ReadonlyArray<GraphChange> {
+export function wholeAutomation(graph: AutomationGraph, ownRights: OwnRights) {
   const { links, steps, trigger } = graph;
+  const { loose, root } = canvasTree(graph);
+  const joins = joinsUnder(root);
   const told = (settings: Settings) =>
     settingsBetween({}, settings).filter(({ name }) => name !== "title");
-  const known = new Set(steps.map((step) => step.id));
-  return [
-    { kind: "start", start: trigger, isOther: true, settings: told(writtenIn(trigger)) },
-    ...steps.flatMap((step): ReadonlyArray<GraphChange> => [
-      { kind: "added", step, unseen: told(settingsOf(step, graph, ownRights)) },
-      ...(["yes", "no"] as const).flatMap((branch): ReadonlyArray<GraphChange> => {
-        const to = leadsTo(graph, { from: step.id, branch }, known);
-        return to.size === 0
-          ? []
-          : [
-              {
-                kind: "path",
-                place: { from: step.id, branch },
-                to: steps.filter((each) => to.has(each.id)),
-              },
-            ];
-      }),
-    ]),
-    ...graphChanges({ links, steps, trigger }, graph, ownRights),
-  ];
+  const rowOf = ({ id, step }: CanvasNode): GraphChange =>
+    step === null
+      ? { kind: "start", start: trigger, isOther: true, settings: told(writtenIn(trigger)) }
+      : {
+          kind: "added",
+          step,
+          unseen: told(settingsOf(step, graph, ownRights)),
+          alsoAfter: joins.get(id) ?? [],
+        };
+  const chainOf = (node: CanvasNode): ToldChain => {
+    const trunk = trunkOf(node);
+    return {
+      rows: trunk.map(rowOf),
+      next: (trunk.at(-1) ?? node).paths.map((path) =>
+        path.kind === "step"
+          ? { kind: "chain", place: path.place, chain: chainOf(path.node) }
+          : path,
+      ),
+    };
+  };
+  return {
+    chain: chainOf(root),
+    /** Those nothing starts. */
+    loose: loose.map(chainOf),
+    /** The settings of the whole automation. */
+    whole: graphChanges({ links, steps, trigger }, graph, ownRights),
+  };
 }
 
 /** What a new automation sets that its canvas and its panels do not show. */

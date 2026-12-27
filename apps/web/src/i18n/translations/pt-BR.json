@@ -8903,10 +8903,10 @@
   "191a831b02908e3c": "Pedir outra versão",
   "a33fd1cd3116533d": "Manter esta versão",
   "c1fd0e57c22529a3": "Não foi possível enviar.",
-  "2106c6c828226506": "Pedir uma mudança",
   "0c74d1bfbb308dbd": "Responder",
-  "ce3ab78c217d6376": ["Peça uma mudança a ", ["name"]],
+  "2106c6c828226506": "Pedir uma mudança",
   "dea2502f06f15321": ["Responda a ", ["name"]],
+  "ce3ab78c217d6376": ["Peça uma mudança a ", ["name"]],
   "3c1b66a2c683daa3": "Enviar",
   "ee2e4562ff3c6874": "Aguardando",
   "0be6b2546df12f66": "Parar",
@@ -9943,6 +9943,9 @@
   "132224492ff70a4b": ["“", ["text"], "”"],
   "f339da9452bcc998": [["label"], " ganha:"],
   "5ada4dd68270c9ff": "Adicionado",
+  "6a7013f4d33650ed": ["Também roda depois de “", ["name"], "”"],
+  "45dab3276ad96f7c": ["Também roda depois de um “Sim” a “", ["name"], "”"],
+  "373315ff86ae7aa1": ["Também roda depois de um “Não” a “", ["name"], "”"],
   "967d357c6ff47f72": "O que a inicia",
   "11c548ff54dad5ca": ["O que a inicia, no lugar de “", ["name"], "”"],
   "0ac69b4c19bd9649": ["Depois de “", ["name"], "”"],
@@ -10289,6 +10292,26 @@
       }
     ]
   ],
+  "2f1b90d54668d336": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Depois, ", ["count"], " etapa que depende da resposta: veja na revisão"],
+        "other": ["Depois, ", ["count"], " etapas que dependem da resposta: veja na revisão"]
+      }
+    ]
+  ],
+  "34715ce6dfeaad93": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nada leva a ", ["count"], " etapa ainda"],
+        "other": ["Nada leva a ", ["count"], " etapas ainda"]
+      }
+    ]
+  ],
   "ce7f83b68aaa3d7b": ["A automação que ", ["name"], " preparou foi descartada."],
   "8fa0b56eadf3967d": ["A automação que ", ["name"], " preparou foi excluída depois."],
   "01b2f8522a7d9981": ["A mudança em “", ["name"], "” foi recusada."],
@@ -10298,6 +10321,7 @@
   "ccd24d168cc07321": ["“", ["name"], "” está ativa, mas não pode iniciar."],
   "277deb129ccfd03f": "Não foi possível ler esta proposta.",
   "779e636a691a3427": "Ver",
+  "42c83fa0806f7253": "Ela para aí.",
   "7b20edcf86001346": [["service"], " não está conectado"],
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Ativar “", ["name"], "”?"],
