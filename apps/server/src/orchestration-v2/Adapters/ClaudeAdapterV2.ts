@@ -7303,6 +7303,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             reports.delete(nativeThreadId);
             return [taken, { userTurns: current.userTurns, reports }] as const;
           });
+        const dropWakeReports = (nativeThreadId: string, messages: ReadonlyArray<SDKMessage>) =>
+          Ref.update(wakeReportsByNativeThread, (current) => {
+            const kept = new Map(current.reports.get(nativeThreadId));
+            for (const entry of messages) {
+              if (entry.type === "system" && entry.subtype === "task_notification")
+                kept.delete(entry.task_id);
+            }
+            const reports = new Map(current.reports);
+            if (kept.size === 0) reports.delete(nativeThreadId);
+            else reports.set(nativeThreadId, kept);
+            return { userTurns: current.userTurns, reports };
+          });
         const clearWakeReports = (nativeThreadId: string) =>
           takeWakeReports(nativeThreadId).pipe(Effect.asVoid);
         // Empty roster levels can precede notifications; retain tasks for wake attribution.
@@ -7468,6 +7480,44 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             );
           return result === undefined || isClaudeTaskNotificationOriginResult(result);
         };
+        // Where each finished turn in the buffer opens, and whether a Monitor event opened it: it ran
+        // like one and no notification is left to explain it. In doubt, the turn is not a Monitor event's.
+        const bufferedWakeTurns = Effect.fnUntraced(function* (
+          nativeThreadId: string,
+          messages: ReadonlyArray<SDKMessage>,
+        ) {
+          const nested = yield* Ref.get(nestedSubagentTaskIds);
+          const reports = (yield* Ref.get(wakeReportsByNativeThread)).reports.get(nativeThreadId);
+          const notified = messages.flatMap((entry) =>
+            entry.type === "system" && entry.subtype === "task_notification" ? [entry.task_id] : [],
+          );
+          // A report without its notification here may explain any turn.
+          let unexplained = [...(reports?.keys() ?? [])].filter(
+            (taskId) => !notified.includes(taskId),
+          ).length;
+          const turns: Array<{ readonly index: number; readonly monitorEvent: boolean }> = [];
+          for (const [index, entry] of messages.entries()) {
+            if (
+              entry.type === "system" &&
+              entry.subtype === "task_notification" &&
+              !nested.has(entry.task_id)
+            )
+              unexplained += 1;
+            if (!isClaudeTurnStartMessage(entry)) continue;
+            const end = messages
+              .slice(index + 1)
+              .find((next) => isClaudeTurnStartMessage(next) || next.type === "result");
+            // Only its result tells what opened a turn, and one without a model turn ends none.
+            if (end?.type !== "result" || end.num_turns === 0) continue;
+            turns.push({
+              index,
+              monitorEvent: unexplained === 0 && isClaudeMonitorEventWake(messages.slice(index)),
+            });
+            // Claude may take up a turn that failed again.
+            if (!end.is_error) unexplained = Math.max(0, unexplained - 1);
+          }
+          return turns;
+        });
         const claudeTaskOutcome = (status: "completed" | "failed" | "stopped") =>
           status === "completed" ? "completed" : status === "stopped" ? "cancelled" : "failed";
         // Reads the roster, so call it before the notification clears the task from it.
@@ -11912,10 +11962,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           }
           const buffered = (yield* Ref.get(wakeBuffers)).get(nativeThreadId);
           const token = Symbol(nativeThreadId);
-          // A recorded report names finished work, which outranks Monitor progress.
-          const monitorEvent =
-            ((yield* Ref.get(wakeReportsByNativeThread)).reports.get(nativeThreadId)?.size ?? 0) ===
-              0 && isClaudeMonitorEventWake(buffered?.messages ?? []);
+          const messages = buffered?.messages ?? [];
+          const reported =
+            ((yield* Ref.get(wakeReportsByNativeThread)).reports.get(nativeThreadId)?.size ?? 0) >
+            0;
+          // A recorded report names finished work, which outranks Monitor progress unless a Monitor
+          // event opened the first turn waiting here: that report is then a later turn's.
+          const monitorEvent = reported
+            ? (yield* bufferedWakeTurns(nativeThreadId, messages))[0]?.monitorEvent === true
+            : isClaudeMonitorEventWake(messages);
           const shouldOffer = yield* Ref.modify(requestedContinuations, (current) => {
             if (current.has(nativeThreadId)) {
               return [false, current] as const;
@@ -11923,7 +11978,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             const updated = new Map(current);
             updated.set(nativeThreadId, {
               token,
-              end: buffered?.messages.find(
+              end: messages.find(
                 (entry) => entry.type === "result" && !isClaudeEmptyTaskNotificationSuccess(entry),
               ),
               retired: null,
@@ -11934,11 +11989,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           if (!shouldOffer) {
             return;
           }
-          const reports = yield* takeWakeReports(nativeThreadId);
           const notification = backgroundWorkNotification(
             monitorEvent
               ? [{ kind: "monitor", outcome: "updated" }]
-              : [...(reports?.values() ?? [])].map((entry) => entry.report),
+              : [...((yield* takeWakeReports(nativeThreadId))?.values() ?? [])].map(
+                  (entry) => entry.report,
+                ),
           );
           yield* Effect.logInfo("orchestration-v2.claude-wake-turn-detected", {
             providerSessionId: input.providerSessionId,
@@ -16008,16 +16064,23 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 const nativeThreadId = context.nativeThreadId;
                 const buffered = (yield* Ref.get(wakeBuffers)).get(nativeThreadId)?.messages ?? [];
                 const latch = (yield* Ref.get(requestedContinuations)).get(nativeThreadId);
-                // This run carries the Monitor tag, which starts no delegated follow-up, so a wake
-                // buffered behind the Monitor event is left for a continuation of its own.
+                // The Monitor tag starts no delegated follow-up, and a continuation names only its own
+                // work, so a Monitor event and another wake buffered together each get one.
                 const ownEndIndex =
-                  latch?.monitorEvent === true && latch.end !== undefined
-                    ? buffered.indexOf(latch.end)
-                    : -1;
+                  latch?.monitorEvent === true
+                    ? latch.end === undefined
+                      ? -1
+                      : buffered.indexOf(latch.end)
+                    : ((yield* bufferedWakeTurns(nativeThreadId, buffered))
+                        .slice(1)
+                        .find((turn) => turn.monitorEvent)?.index ?? 0) - 1;
                 const leavesLaterWake =
-                  ownEndIndex !== -1 &&
+                  ownEndIndex >= 0 &&
                   (yield* holdsBufferedWake(nativeThreadId, buffered.slice(ownEndIndex + 1)));
                 const drained = leavesLaterWake ? buffered.slice(0, ownEndIndex + 1) : buffered;
+                // This run shows the work that ended before the Monitor event, which it must not name.
+                if (leavesLaterWake && latch?.monitorEvent !== true)
+                  yield* dropWakeReports(nativeThreadId, drained);
                 yield* Ref.update(requestedContinuations, (current) => {
                   const updated = new Map(current);
                   updated.delete(nativeThreadId);
@@ -16026,7 +16089,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 // A root frame clears the absorbed marker, so behind a split it is the later wake's
                 // and stays; the split wake was absorbed when its end is not a result.
                 const wakeAbsorbed = leavesLaterWake
-                  ? latch?.end?.type !== "result"
+                  ? buffered[ownEndIndex]?.type !== "result"
                   : (yield* Ref.get(absorbedWakes)).has(nativeThreadId);
                 if (!leavesLaterWake) yield* forgetAbsorbedWake(nativeThreadId);
                 if (drained.length === 0) {

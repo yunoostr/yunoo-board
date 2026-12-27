@@ -12676,6 +12676,291 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
+  it.effect.each<{
+    readonly ends: string;
+    /** What waits when the first continuation starts, in order. */
+    readonly waits: string;
+    /** Whose each continuation is. */
+    readonly wakes: ReadonlyArray<"command" | "monitor">;
+    readonly doubt?: boolean;
+  }>([
+    { ends: "a command alone, while a quiet Monitor runs", waits: "end1 turn", wakes: ["command"] },
+    { ends: "two commands at once", waits: "end1 end2 turn turn", wakes: ["command"] },
+    {
+      ends: "a command, then a Monitor event",
+      waits: "end1 turn event",
+      wakes: ["command", "monitor"],
+    },
+    {
+      ends: "two commands at once, then a Monitor event",
+      waits: "end1 end2 turn turn event",
+      wakes: ["command", "monitor"],
+    },
+    {
+      ends: "a command, another one, then a Monitor event",
+      waits: "end1 turn end2 turn event",
+      wakes: ["command", "monitor"],
+    },
+    {
+      ends: "a command during a Monitor event",
+      waits: "event:end1 turn",
+      wakes: ["monitor", "command"],
+    },
+    {
+      ends: "a command during a Monitor event, then another event",
+      waits: "event:end1 turn event",
+      wakes: ["monitor", "command", "monitor"],
+    },
+    {
+      ends: "a command, a Monitor event, then another command",
+      waits: "end1 turn event end2 turn",
+      wakes: ["command", "monitor", "command"],
+    },
+    {
+      ends: "two Monitor events, then a command",
+      waits: "event event end1 turn",
+      wakes: ["monitor", "monitor", "command"],
+    },
+    {
+      ends: "a command whose turn follows an empty one",
+      waits: "end1 empty turn",
+      wakes: ["command"],
+    },
+    {
+      ends: "a command whose turn follows an empty one, then a Monitor event",
+      waits: "end1 empty turn event",
+      wakes: ["command", "monitor"],
+    },
+    {
+      ends: "a command, a subagent's own subagent, then a Monitor event",
+      waits: "end1 turn nested event",
+      wakes: ["command", "monitor"],
+    },
+    // Claude's frames do not say which turn is whose.
+    {
+      ends: "two commands told in one turn, then a Monitor event",
+      waits: "end1 end2 turn event",
+      wakes: ["command"],
+      doubt: true,
+    },
+    {
+      ends: "a command, then a turn under way",
+      waits: "end1 turn opening",
+      wakes: ["command"],
+      doubt: true,
+    },
+    {
+      ends: "a command whose turn failed, then another turn",
+      waits: "end1 failed event",
+      wakes: ["command"],
+      doubt: true,
+    },
+    {
+      ends: "a command, then a turn that says nothing yet",
+      waits: "end1 turn init",
+      wakes: ["command"],
+    },
+  ])("tells whose wake it is: $ends", ({ waits, wakes, doubt }) =>
+    Effect.gen(function* () {
+      const harness = yield* makeWakeHarness;
+      const now = yield* DateTime.now;
+      const monitor = { taskId: "bmonitor1", toolUseId: "toolu_quiet_monitor" };
+      const running = [
+        { taskId: WAKE_TASK_ID, toolUseId: WAKE_TOOL_USE_ID },
+        { taskId: "bcommand2", toolUseId: "toolu_second_command" },
+      ];
+      const start = (attempt: string, providerTurnOrdinal: number, continues: boolean) =>
+        harness.runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId: harness.threadId,
+            providerThread: harness.providerThread,
+            now,
+            attemptId: RunAttemptId.make(attempt),
+            text: continues ? "Background task completed." : "Build it, and watch the log.",
+            attachments: [],
+            providerTurnOrdinal,
+            ...(continues
+              ? { messageCreatedBy: "agent" as const, messageCreationSource: "provider" as const }
+              : {}),
+          }),
+        );
+      yield* start("attempt-claude-mixed-wake-1", 1, false);
+      let frames = 0;
+      const uuid = () =>
+        `00000000-0000-4000-8000-0000000092${String((frames += 1)).padStart(2, "0")}`;
+      const init = () =>
+        claudeSdkFrame({
+          type: "system",
+          subtype: "init",
+          uuid: uuid(),
+          session_id: WAKE_NATIVE_SESSION,
+        });
+      yield* Queue.offer(
+        harness.sdkMessages,
+        claudeSdkFrame({
+          type: "assistant",
+          message: {
+            model: "claude-sonnet-4-6",
+            id: "msg_mixed_wake",
+            type: "message",
+            role: "assistant",
+            content: [
+              {
+                type: "tool_use",
+                id: monitor.toolUseId,
+                name: "Monitor",
+                input: { description: "log", command: "tail -f log" },
+              },
+              ...running.map(({ toolUseId }) => ({
+                type: "tool_use" as const,
+                id: toolUseId,
+                name: "Bash",
+                input: { command: "make", run_in_background: true },
+              })),
+            ],
+            stop_reason: null,
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          },
+          parent_tool_use_id: null,
+          uuid: uuid(),
+          session_id: WAKE_NATIVE_SESSION,
+        }),
+      );
+      for (const { taskId, toolUseId } of [monitor, ...running]) {
+        yield* Queue.offer(
+          harness.sdkMessages,
+          claudeSdkFrame({
+            type: "system",
+            subtype: "task_started",
+            task_id: taskId,
+            tool_use_id: toolUseId,
+            description: taskId,
+            is_backgrounded: true,
+            task_type: "local_bash",
+            uuid: uuid(),
+            session_id: WAKE_NATIVE_SESSION,
+          }),
+        );
+      }
+      yield* Queue.offer(harness.sdkMessages, turnOneResult);
+      yield* harness.awaitTerminal(1);
+
+      const ended = (name: string) => {
+        const task = running[name === "end1" ? 0 : 1]!;
+        return claudeSdkFrame({
+          type: "system",
+          subtype: "task_notification",
+          task_id: task.taskId,
+          tool_use_id: task.toolUseId,
+          status: "completed",
+          output_file: `/tmp/claude-replay/tasks/${task.taskId}.output`,
+          summary: "It passed",
+          uuid: uuid(),
+          session_id: WAKE_NATIVE_SESSION,
+        });
+      };
+      const nested = () => {
+        const task = {
+          type: "system",
+          task_id: "task-nested",
+          tool_use_id: "toolu_nested",
+          session_id: WAKE_NATIVE_SESSION,
+        };
+        return [
+          claudeSdkFrame({
+            ...task,
+            subtype: "task_started",
+            description: "Nested check",
+            task_type: "local_agent",
+            spawn_depth: 2,
+            uuid: uuid(),
+          }),
+          claudeSdkFrame({
+            ...task,
+            subtype: "task_notification",
+            status: "completed",
+            output_file: "/tmp/claude-replay/tasks/nested.output",
+            summary: "Checked",
+            uuid: uuid(),
+          }),
+        ];
+      };
+      const wake = (text: string, during: ReadonlyArray<SDKMessage> = []) => [
+        init(),
+        makeAssistantTextFrame({ uuid: uuid(), text }),
+        ...during,
+        makeResultFrame({ uuid: uuid(), result: text, origin: { kind: "task-notification" } }),
+      ];
+      const frame = (name: string) => {
+        if (name === "turn") return wake("The build passed.");
+        if (name === "event") return wake("The log moved.");
+        if (name === "event:end1") return wake("The log moved.", [ended("end1")]);
+        if (name === "opening") return wake("The log moved.").slice(0, 2);
+        if (name === "init") return [init()];
+        if (name === "failed")
+          return [
+            init(),
+            makeAssistantTextFrame({ uuid: uuid(), text: "The build passed." }),
+            makeResultFrame({
+              uuid: uuid(),
+              result: "",
+              subtype: "error_during_execution",
+              isError: true,
+              errors: ["Overloaded"],
+              origin: { kind: "task-notification" },
+            }),
+          ];
+        if (name === "empty")
+          return [
+            init(),
+            makeResultFrame({
+              uuid: uuid(),
+              result: "",
+              numTurns: 0,
+              origin: { kind: "task-notification" },
+            }),
+          ];
+        if (name === "nested") return nested();
+        return [ended(name)];
+      };
+      for (const message of waits.split(" ").flatMap(frame)) yield* harness.offerAndWait(message);
+      const kinds = () =>
+        harness.continuationRequests.map(({ notification }) => notification?.source.kind);
+      /** The replies shown so far that say what a command, or a Monitor event, does. */
+      const shown = (kind: "command" | "monitor") =>
+        new Set(
+          harness.events.flatMap((event) =>
+            event.type === "message.updated" &&
+            event.message.role === "assistant" &&
+            event.message.text === (kind === "monitor" ? "The log moved." : "The build passed.")
+              ? [event.message.id]
+              : [],
+          ),
+        ).size;
+      for (const [index, kind] of wakes.entries()) {
+        assert.deepEqual(kinds(), wakes.slice(0, index + 1));
+        const other = kind === "monitor" ? "command" : "monitor";
+        const before = { own: shown(kind), other: shown(other) };
+        yield* start(`attempt-claude-mixed-wake-${index + 2}`, index + 2, true);
+        yield* harness.awaitTerminal(index + 2);
+        assert.isAbove(shown(kind), before.own);
+        // In doubt, all that waits is the command's.
+        if (!doubt) assert.strictEqual(shown(other), before.other);
+      }
+      assert.deepEqual(kinds(), wakes.slice());
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
+
   const scheduleWakeupFrames = (input: {
     readonly toolUseId: string;
     readonly uuids: readonly [string, string];
