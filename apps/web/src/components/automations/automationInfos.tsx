@@ -43,13 +43,20 @@ export function useInfoNames() {
   ]);
   return (path: ReadonlyArray<string>, of?: AutomationTrigger | AutomationStep | null) => {
     if (path[0] === "answers") {
-      const asked = of?.type === "bot" ? of.answers : undefined;
-      return asked?.find((answer) => answer.key === path[1])?.label || gt`An answer`;
+      const [, key = "", ...deeper] = path;
+      const asked =
+        of?.type === "bot" ? of.answers?.find((answer) => answer.key === key) : undefined;
+      // Of an answer no longer asked for, the key the app made says nothing.
+      if (deeper.length === 0 && (asked !== undefined || /^answer_[0-9a-f]{12}$/.test(key))) {
+        return asked?.label || gt`An answer`;
+      }
+      return path.join(".");
     }
-    if (of?.type === "webhook") {
+    if (of?.type === "webhook" && (path[0] === "body" || path[0] === "query")) {
       return path.length > 1 ? callInfoName(path.slice(1)) : gt`What it sent`;
     }
-    return names.get(path.join(".")) ?? path.at(-1) ?? "";
+    // One it does not know is told whole: its last word alone would name another.
+    return names.get(path.join(".")) ?? path.join(".");
   };
 }
 

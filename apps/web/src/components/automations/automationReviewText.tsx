@@ -19,7 +19,7 @@ import { useEnvironments } from "~/state/environments";
 import { answerAt, type StepBots, useAnswerText } from "./AutomationBotStep";
 import { ITS_OWN, type SettingChange, textChange, type TextChange } from "./automationReview.logic";
 import { useOperators } from "./AutomationStepPanel";
-import { usePriorityName, useStepText, useValueText } from "./automationStepText";
+import { isProjectFolder, usePriorityName, useStepText, useValueText } from "./automationStepText";
 import { useWithheldText } from "./withheldText";
 
 const asValue = Schema.decodeUnknownOption(AutomationValue);
@@ -70,9 +70,7 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
   /** What decides of a run says which step an info is from: two of them may have the same name. */
   const sourced =
     (graph: AutomationGraph, textOf: typeof textOfStep) =>
-    (name: string, { path, step: from }: AutomationReference) => {
-      // One without a name of its own is told whole, not by its last word.
-      const info = path.length > 1 && name === path.at(-1) ? path.join(".") : name;
+    (info: string, { step: from }: AutomationReference) => {
       const step = graph.steps.find((each) => each.id === from);
       return from === AUTOMATION_TRIGGER_ID || step === undefined
         ? `[${info}]`
@@ -279,7 +277,12 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
   };
 
   /** A value in words; null for none. What this version cannot say shows as it is written. */
-  const valueOf = (name: string, json: Schema.Json | null, side: typeof is): string | null => {
+  const valueOf = (
+    type: string,
+    { name }: SettingChange,
+    json: Schema.Json | null,
+    side: typeof is,
+  ): string | null => {
     if (json === null) return null;
     const raw = typeof json === "string" ? json : JSON.stringify(json);
     if (json === true) return gt`Yes`;
@@ -290,7 +293,8 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
     }
     switch (name) {
       case "project":
-        return projectName(raw);
+        // A bot's own machine may have another project in that folder.
+        return type === "bot" && isProjectFolder(raw) ? raw : projectName(raw);
       case "bot":
         return bots.list.find((bot) => bot.id === raw)?.name ?? raw;
       case "runtimeMode":
@@ -341,12 +345,12 @@ export function useSettingText(before: AutomationGraph, after: AutomationGraph, 
     const { name } = setting;
     const label = labelOf(type, name);
     const said = (json: Schema.Json | null, side: typeof is) => {
-      const text = valueOf(name, json, side);
+      const text = valueOf(type, setting, json, side);
       return text === null || text.trim() === "" ? null : withheld(text);
     };
     const then = said(setting.before, was);
     const now = said(setting.after, is);
-    if (then === now) return { label, change: null };
+    if (then === now && now !== null) return { label, change: null };
     return WRITTEN.has(name) && then !== null && now !== null
       ? { label, change: { kind: "text", ...textChange(then, now) } }
       : {

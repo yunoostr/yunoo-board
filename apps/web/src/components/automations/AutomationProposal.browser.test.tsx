@@ -5,6 +5,7 @@ import {
   AutomationGraphError,
   AutomationId,
   type AutomationListResult,
+  type AutomationNames,
   AutomationNotFoundError,
   type AutomationProblem,
   type AutomationProposal,
@@ -24,6 +25,7 @@ import type {
   EnvironmentThreadShell,
 } from "@yunoo/client-runtime/state/models";
 import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -64,6 +66,8 @@ const server = vi.hoisted(() => ({
   /** The bot's thread as the app knows it; null when it does not. */
   shell: null as EnvironmentThreadShell | null,
   turns: [] as Array<string>,
+  /** The states and labels its tracker has; null when they did not come. */
+  names: null as AutomationNames | null,
   listeners: new Set<() => void>(),
   /** What the live list gives: another object each time it is told. */
   live: {
@@ -185,6 +189,7 @@ vi.mock(import("~/state/query"), async (original) => {
       };
       return gives(list);
     }
+    if (label.includes("automations:names") && server.names !== null) return gives(server.names);
     if (label.includes("issue-trackers:connections")) {
       return gives({ trackers: [{ tracker: "linear", connected: true, account: null }] });
     }
@@ -253,6 +258,7 @@ vi.mock("~/state/use-atom-command", () => ({
 }));
 
 import { AutomationProposalPage } from "./AutomationProposalPage";
+import { SHOWN } from "./automationReview.logic";
 
 function RoutedPage() {
   const [showHistory, setShowHistory] = useState(false);
@@ -338,6 +344,7 @@ const freshStart = async () => {
   server.isSupervised = false;
   server.shell = null;
   server.turns = [];
+  server.names = null;
   return { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
 };
 
@@ -718,6 +725,21 @@ const graphWith = (part: AutomationStep | AutomationTrigger) =>
   isStep(part)
     ? { graph: chain(part), card: part.id }
     : { graph: { ...chain(notify), trigger: part }, card: "trigger" };
+const gives = (step: string, ...path: ReadonlyArray<string>) => ({ ref: { step, path } });
+const answering: AutomationStep = {
+  ...study,
+  answers: [
+    { key: "level", label: "How bad", kind: "choice", choices: ["1", "2", "3", "4"] },
+    { key: "double", label: "A double", kind: "yesNo" },
+  ],
+};
+/** The lines of a section of the panel that say one setting, once it shows. */
+const linesOf = async (screen: Screen, section: string, setting: string) => {
+  await expect.element(screen.getByRole("region", { name: section })).toBeVisible();
+  return [...document.querySelectorAll(`section[aria-label="${section}"] li span.block`)]
+    .map((line) => (line.textContent ?? "").replace(/\s+/g, " "))
+    .filter((line) => line.startsWith(setting));
+};
 /** Steps and starts with every setting a bot can write, and how each of them reads. */
 const written: ReadonlyArray<{
   readonly part: AutomationStep | AutomationTrigger;
@@ -840,7 +862,12 @@ const written: ReadonlyArray<{
       issue: says("VEL-9"),
       body: says("zebra"),
     },
-    reads: { action: /Comment on the issue/, project: /Atelier/, issue: /VEL-9/, body: /zebra/ },
+    reads: {
+      action: /Comment on the issue/,
+      project: /Its project: Atelier/,
+      issue: /VEL-9/,
+      body: /zebra/,
+    },
   },
   {
     part: { id: "it", title: "It", type: "issue", action: "create", issueTitle: says("okapi") },
@@ -920,7 +947,7 @@ const written: ReadonlyArray<{
     },
     reads: {
       action: /Comment on the pull request/,
-      project: /Atelier/,
+      project: /Its project: Atelier/,
       pullRequest: /pull\/9/,
       body: /zebra/,
     },
@@ -976,6 +1003,354 @@ it.each(written.map((each) => [each.part.type, Object.keys(each.reads).join(", "
     }
   },
 );
+
+const known = { states: ["Todo", "Done"], labels: ["urgent"] };
+const lost = [gives("study", "answers", "level", "x")];
+const isLost = /answers\.level\.x/;
+/**
+ * What the panel shows by itself, set to a value the app does not know and the server takes. Where
+ * it takes only what the app knows, as an hour or a day, to one no field starts with.
+ */
+const unknown: typeof written = [
+  { part: { type: "interval", everyMinutes: 527_040 }, reads: { everyMinutes: /527040/ } },
+  {
+    part: { type: "time", time: "23:59", weekdays: [0, 6], timeZone: "Mars/Olympus" },
+    reads: {
+      time: /23:59/,
+      weekdays: /pressed Sat[^]*pressed Sun/,
+      timeZone: /Mars\/Olympus/,
+    },
+  },
+  {
+    part: { type: "issueOpened", project: "gone", labels: ["no-such-label"] },
+    reads: { project: /gone/, labels: /no-such-label/ },
+  },
+  {
+    part: { type: "issueChanged", project: "gone", change: "milestone", to: "v2" },
+    reads: { project: /gone/, change: /milestone/, to: /v2/ },
+  },
+  {
+    part: { type: "issueChanged", project: "p", change: "state", to: "No such state" },
+    reads: { to: /No such state/ },
+  },
+  {
+    part: { type: "pullRequestOpened", project: "gone", labels: ["no-such-label"] },
+    reads: { project: /gone/, labels: /no-such-label/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "wait", duration: { amount: 43, unit: "weeks" } },
+    reads: { duration: /weeks[^]*43/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "notify", message: lost },
+    reads: { message: isLost },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "approval",
+      question: lost,
+      approveLabel: "Send them",
+      refuseLabel: "Leave them",
+    },
+    reads: { question: isLost, approveLabel: /Send them/, refuseLabel: /Leave them/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "workflow", workflow: "no-such-workflow" },
+    reads: { workflow: /no-such-workflow/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "issue", action: "archive", project: "p", issue: lost },
+    reads: { action: /archive/, issue: isLost },
+  },
+  {
+    part: { id: "it", title: "It", type: "issue", action: "comment", issue: lost, body: lost },
+    reads: { body: isLost },
+  },
+  {
+    part: { id: "it", title: "It", type: "issue", action: "create", issueTitle: lost },
+    reads: { issueTitle: isLost },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "issue",
+      action: "setState",
+      project: "p",
+      issue: lost,
+      state: "No such state",
+    },
+    reads: { state: /No such state/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "issue",
+      action: "setPriority",
+      issue: lost,
+      priority: "blocker",
+    },
+    reads: { priority: /blocker/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "issue",
+      action: "replaceLabels",
+      project: "p",
+      issue: lost,
+      labels: ["no-such-label"],
+    },
+    reads: { labels: /no-such-label/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "issue",
+      action: "replaceAssignees",
+      issue: lost,
+      assignee: lost,
+    },
+    reads: { assignee: isLost },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "bot",
+      bot: "no-such-bot",
+      brief: lost,
+      answers: [{ key: "due", label: "Due on", kind: "date" }],
+    },
+    reads: { bot: /no-such-bot/, brief: isLost, answers: /Due on[^]*date/ },
+  },
+  {
+    part: { id: "it", title: "It", type: "pullRequest", action: "close", pullRequest: lost },
+    reads: { action: /close/, pullRequest: isLost },
+  },
+  {
+    part: { id: "it", title: "It", type: "pullRequest", action: "comment", body: lost },
+    reads: { body: isLost },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "pullRequest",
+      action: "label",
+      project: "p",
+      labels: ["no-such-label"],
+    },
+    reads: { labels: /no-such-label/ },
+  },
+];
+
+const takesStep = Schema.is(AutomationStep);
+const takesStart = Schema.is(AutomationTrigger);
+it("what a panel shows by itself has to be tried with a value the app does not know", () => {
+  const tried = new Map<string, Set<string>>();
+  for (const { part, reads } of unknown) {
+    tried.set(part.type, new Set([...(tried.get(part.type) ?? []), ...Object.keys(reads)]));
+  }
+  expect(
+    Object.fromEntries([...tried].map(([type, names]) => [type, [...names].toSorted()])),
+  ).toEqual(
+    Object.fromEntries(
+      Object.entries(SHOWN).flatMap(([type, names]) =>
+        names.length === 0 ? [] : [[type, names.toSorted()]],
+      ),
+    ),
+  );
+});
+
+it.each(unknown.map((each) => [each.part.type, Object.keys(each.reads).join(", "), each] as const))(
+  "a value the app does not know in a %s reads as it is written: %s",
+  async (_type, _settings, { part, reads }) => {
+    await using _start = await freshStart();
+    server.names = known;
+    // The server takes it in a draft.
+    expect(isStep(part) ? takesStep(part) : takesStart(part)).toBe(true);
+    const { graph, card } = isStep(part)
+      ? { graph: chain(answering, part), card: part.id }
+      : graphWith(part);
+    await using screen = await open(proposed({ graph }));
+    await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+    const said = seenIn(
+      document.querySelector('section[aria-label="What the canvas does not show"]'),
+    );
+    await openCard(card);
+    const panel = seenIn(await openedPanel());
+    for (const [setting, looks] of Object.entries(reads)) {
+      expect(`${said}\n${panel}`, setting).toMatch(looks);
+    }
+  },
+);
+
+const asksToChoose = /Choose(…| an? (?:info|bot))/;
+it.each<{ readonly what: string; readonly part: AutomationStep | AutomationTrigger }>([
+  { what: "the project of a start", part: { type: "issueOpened", project: "gone" } },
+  { what: "what changes", part: { type: "issueChanged", project: "p", change: "size", to: "v2" } },
+  {
+    what: "a start of a newer version",
+    part: { type: "unsupported", original: { type: "commitPushed" } },
+  },
+  {
+    what: "the unit of a wait",
+    part: { id: "it", title: "It", type: "wait", duration: { amount: 2, unit: "weeks" } },
+  },
+  {
+    what: "the project, the action and the priority of an issue",
+    part: {
+      id: "it",
+      title: "It",
+      type: "issue",
+      action: "setPriority",
+      project: "gone",
+      issue: says("VEL-9"),
+      priority: "blocker",
+    },
+  },
+  {
+    what: "the item that started it, of another kind",
+    part: {
+      id: "it",
+      title: "It",
+      type: "pullRequest",
+      action: "merge",
+      project: "p",
+      pullRequest: [gives("trigger", "url")],
+    },
+  },
+  {
+    what: "a bot that is not there",
+    part: { id: "it", title: "It", type: "bot", bot: "no-such-bot", brief: says("Hi") },
+  },
+  {
+    what: "the info and the choice of a rule",
+    part: {
+      id: "it",
+      title: "It",
+      type: "condition",
+      rules: [
+        { left: says("okapi"), operator: "soundsLike", right: says("gnu") },
+        { left: [gives("study", "answers", "level")], operator: "equals", right: says("9") },
+        { left: [gives("study", "answers", "double")], operator: "equals", right: lost },
+      ],
+    },
+  },
+])("never asks to choose what is set: $what", async ({ part }) => {
+  await using _start = await freshStart();
+  server.names = known;
+  const { graph, card } = isStep(part)
+    ? { graph: chain(answering, part), card: part.id }
+    : graphWith(part);
+  await using screen = await open(proposed({ graph }));
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await openCard(card);
+  expect(seenIn(await openedPanel())).not.toMatch(asksToChoose);
+});
+
+it("still asks to choose what is not set", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(
+    proposed({ graph: chain({ id: "it", title: "It", type: "issue" }) }),
+  );
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await openCard("it");
+  expect(seenIn(await openedPanel())).toMatch(asksToChoose);
+});
+
+it("shows the rule of a condition whole in its panel, whatever a bot wrote in it", async () => {
+  await using _start = await freshStart();
+  const rules = [
+    { left: [{ text: "v2 " }, gives("trigger", "title")], operator: "soundsLike", right: lost },
+    { left: [gives("study", "answers", "level")], operator: "greaterThan", right: says("9") },
+    { left: [gives("study", "answers", "double")], operator: "equals", right: lost },
+  ];
+  const graph = chain(answering, { id: "it", title: "It", type: "condition", rules });
+  await using screen = await open(proposed({ graph }));
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await openCard("it");
+  expect(seenIn(await openedPanel())).toMatch(
+    /v2[^]*Title[^]*soundsLike[^]*answers\.level\.x[^]*How bad[^]*is more than[^]*9[^]*A double[^]*answers\.level\.x/,
+  );
+});
+
+it("shows permissions and a project of its bot it does not know as they are written", async () => {
+  await using _start = await freshStart();
+  const step: AutomationStep = { ...study, runtimeMode: "unbound", project: "gone" };
+  await using screen = await open(proposed({ graph: chain(step) }));
+  await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
+  await openCard(step.id);
+  await openedPanel();
+  await userEvent.click(screen.getByRole("button", { name: /^Advanced options/ }));
+  await expect
+    .element(screen.getByRole("combobox", { name: "Permissions" }))
+    .toHaveTextContent("unbound");
+  await expect.element(screen.getByRole("combobox", { name: "Project" })).toHaveTextContent("gone");
+});
+
+it.each<{
+  readonly what: string;
+  readonly project: string;
+  readonly said: string;
+  readonly shown: string;
+}>([
+  { what: "its id", project: "q", said: "Boutique", shown: "Boutique" },
+  { what: "its folder", project: "/work/q", said: "Boutique", shown: "Boutique" },
+  { what: "its folder and a slash", project: "/work/q/", said: "Boutique", shown: "Boutique" },
+  {
+    what: "a folder of no project",
+    project: "/work/none",
+    said: "/work/none",
+    shown: "/work/none",
+  },
+])("always says the project a step writes in, by $what", async ({ project, said, shown }) => {
+  const steps: ReadonlyArray<AutomationStep> = [
+    {
+      id: "it",
+      title: "File it",
+      type: "issue",
+      action: "create",
+      project,
+      issueTitle: says("Hi"),
+    },
+    {
+      id: "it",
+      title: "Merge it",
+      type: "pullRequest",
+      action: "merge",
+      project,
+      pullRequest: says("pull/9"),
+    },
+  ];
+  for (const step of steps) {
+    await using _start = await freshStart();
+    await using screen = await open(proposed({ graph: chain(step) }));
+    expect(await linesOf(screen, "What the canvas does not show", "Its project")).toEqual([
+      `Its project: ${said}`,
+    ]);
+    await openCard("it");
+    await openedPanel();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Project" }))
+      .toHaveTextContent(shown);
+  }
+});
+
+it("knows the service of a project named by its folder", async () => {
+  await using _start = await freshStart();
+  const trigger: AutomationTrigger = { type: "issueOpened", project: "/work/p" };
+  await using screen = await open(proposed({ graph: { ...chain(notify), trigger } }));
+  const panel = screen.getByRole("complementary", { name: "Hugo's draft" });
+  await expect.element(panel.getByText("Not connected")).toBeVisible();
+  await expect.element(screen.getByText("Linear, Atelier")).toBeVisible();
+});
 
 it.each(
   written
@@ -1043,16 +1418,8 @@ it("never opens a long change smaller than what can be read", async () => {
   await expect.element(screen.getByText(/^75.%$/)).toBeVisible();
 });
 
-/** The lines of a section of the panel that say one setting, once it shows. */
-const linesOf = async (screen: Screen, section: string, setting: string) => {
-  await expect.element(screen.getByRole("region", { name: section })).toBeVisible();
-  return [...document.querySelectorAll(`section[aria-label="${section}"] li span.block`)]
-    .map((line) => (line.textContent ?? "").replace(/\s+/g, " "))
-    .filter((line) => line.startsWith(setting));
-};
 const changesSaid = (screen: Screen) => linesOf(screen, "What changes", "Its permissions");
 
-const gives = (step: string, ...path: ReadonlyArray<string>) => ({ ref: { step, path } });
 const decides: Extract<AutomationStep, { readonly type: "condition" }> = {
   id: "level",
   title: "Is it urgent",
@@ -1068,13 +1435,6 @@ const decides: Extract<AutomationStep, { readonly type: "condition" }> = {
       right: [{ text: "v2 " }, gives("trigger", "labels", "name")],
     },
     { left: [gives("trigger", "body")], operator: "isEmpty", right: says("okapi") },
-  ],
-};
-const answering: AutomationStep = {
-  ...study,
-  answers: [
-    { key: "level", label: "How bad", kind: "choice", choices: ["1", "2", "3", "4"] },
-    { key: "double", label: "A double", kind: "yesNo" },
   ],
 };
 const reading: AutomationStep = {
@@ -1100,6 +1460,18 @@ it("says the rules of a new condition whole, its list of comparisons having them
   expect(await linesOf(screen, section, "Its rules")).toEqual([decided]);
   expect(await linesOf(screen, section, "It takes the yes path when")).toEqual([
     "It takes the yes path when: All the rules hold",
+  ]);
+  // Its card sums them up: said whole, they are not summed up above it too.
+  expect(seenIn(document.querySelector(`section[aria-label="${section}"]`))).not.toMatch(
+    /By .*rule/,
+  );
+});
+
+it("says that a new condition has no rule", async () => {
+  await using _start = await freshStart();
+  await using screen = await open(proposed({ graph: chain({ ...decides, rules: [] }) }));
+  expect(await linesOf(screen, "What the canvas does not show", "Its rules")).toEqual([
+    "Its rules: none",
   ]);
 });
 

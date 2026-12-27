@@ -58,16 +58,18 @@ export function NumberField(props: {
   );
 }
 
+/** One of a list. A value the list does not have shows as it is written: only none is to choose. */
 export function Choice<V extends string>(props: {
   readonly label: string;
   /** Its label is said to a screen reader only: the sentence around it says it. */
   readonly bare?: boolean;
   readonly name?: string;
-  readonly value: V | undefined;
+  readonly value: string | undefined;
   readonly options: ReadonlyArray<readonly [V, string]>;
   readonly onChange: (value: V) => void;
 }) {
   const gt = useGT();
+  const said = props.options.find(([option]) => option === props.value)?.[1] ?? props.value ?? "";
   const select = (
     <Select
       value={props.value ?? ""}
@@ -78,9 +80,7 @@ export function Choice<V extends string>(props: {
     >
       <SelectTrigger aria-label={props.label}>
         <SelectValue>
-          {props.options.find(([option]) => option === props.value)?.[1] ?? (
-            <span className="text-muted-foreground">{gt`Choose…`}</span>
-          )}
+          {said === "" ? <span className="text-muted-foreground">{gt`Choose…`}</span> : said}
         </SelectValue>
       </SelectTrigger>
       <SelectPopup>

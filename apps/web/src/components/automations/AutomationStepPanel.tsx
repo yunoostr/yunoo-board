@@ -74,7 +74,7 @@ import {
   infoPaths,
   useInfoNames,
 } from "./automationInfos";
-import { usePriorityName, useStepText } from "./automationStepText";
+import { usePriorityName, useProjectAt, useStepText } from "./automationStepText";
 import { useTrySaid, useTryText } from "./automationTryText";
 
 /** What started the run, to name the issue or the pull request a step acts on. */
@@ -106,25 +106,24 @@ function ProjectChoice(props: {
 }) {
   const gt = useGT();
   const kind = props.kind;
+  const value = useProjectAt(props.environmentId)(props.value)?.id ?? props.value;
   const service =
-    kind === undefined || props.value === undefined
-      ? undefined
-      : props.services?.[props.value]?.[kind];
+    kind === undefined || value === undefined ? undefined : props.services?.[value]?.[kind];
   const projects = useProjects().filter(
     (project) =>
-      project.environmentId === props.environmentId &&
-      project.isScratch !== true &&
-      (kind === undefined ||
-        project.id === props.value ||
-        (service === undefined || service === null
-          ? (props.services?.[project.id]?.[kind] ?? null) !== null
-          : props.services?.[project.id]?.[kind] === service)),
+      project.id === value ||
+      (project.environmentId === props.environmentId &&
+        project.isScratch !== true &&
+        (kind === undefined ||
+          (service === undefined || service === null
+            ? (props.services?.[project.id]?.[kind] ?? null) !== null
+            : props.services?.[project.id]?.[kind] === service))),
   );
   return (
     <Choice
       label={gt`Project`}
       name="project"
-      value={props.value}
+      value={value}
       options={projects.map((project) => [project.id, project.title] as const)}
       onChange={props.onChange}
     />
@@ -142,14 +141,14 @@ function TargetField(props: {
   readonly onChange: (value: AutomationValue) => void;
 }) {
   const gt = useGT();
-  const started = isStartingItem(props.value);
+  const started = props.fromTrigger && isStartingItem(props.value);
   return (
     <div className="flex flex-col gap-2">
       <Choice
         label={props.label}
         // Said once: here for the trigger's item, under the address for one named.
         {...(started ? { name: props.name } : {})}
-        value={started ? (props.fromTrigger ? "started" : undefined) : "named"}
+        value={started ? "started" : "named"}
         options={[
           ...(props.fromTrigger ? ([["started", props.startedLabel]] as const) : []),
           ["named", gt`One I name`],
@@ -355,6 +354,7 @@ function TriggerFields(props: {
       ? trigger.project
       : undefined,
   );
+  const isState = trigger?.type === "issueChanged" && (trigger.change ?? "state") === "state";
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const kinds = [
     ["manual", gt`When I start it`],
@@ -388,7 +388,7 @@ function TriggerFields(props: {
     <div className="flex flex-col gap-4">
       <Choice
         label={gt`What starts it`}
-        value={trigger?.type === "unsupported" ? undefined : trigger?.type}
+        value={trigger?.type === "unsupported" ? trigger.original.type : trigger?.type}
         options={kinds}
         onChange={(type) => props.onChange(fresh(type))}
       />
@@ -465,16 +465,18 @@ function TriggerFields(props: {
                 ? gt`The label`
                 : trigger.change === "assignee"
                   ? gt`The login`
-                  : gt`The state`
+                  : isState
+                    ? gt`The state`
+                    : gt`What it changes to`
             }
             name="to"
             value={trigger.to}
             options={
               trigger.change === "label"
                 ? triggerNames?.labels
-                : trigger.change === "assignee"
-                  ? null
-                  : triggerNames?.states
+                : isState
+                  ? triggerNames?.states
+                  : null
             }
             onChange={(to) => props.onChange({ ...trigger, to })}
           />
@@ -524,7 +526,11 @@ function RuleRight(props: {
 }) {
   const gt = useGT();
   const { answer } = props;
-  if (answer?.kind !== "yesNo" && answer?.kind !== "choice") {
+  // An info in it is no choice of the list: it shows where it can.
+  if (
+    (answer?.kind !== "yesNo" && answer?.kind !== "choice") ||
+    props.value.some(isAutomationReferencePart)
+  ) {
     return (
       <ValueField
         label={gt`To this`}
@@ -565,17 +571,24 @@ function RuleInfo(props: {
   const gt = useGT();
   const groups = use(InfoGroups);
   const lookOf = use(InfoLooks);
-  const reference = props.value.find(isAutomationReferencePart)?.ref;
   return (
     <div className="flex flex-col gap-1.5">
       <InfoPicker
         groups={groups}
         label={gt`The info it looks at`}
         chosen={
-          reference === undefined ? (
+          props.value.length === 0 ? (
             <span className="text-muted-foreground">{gt`Choose an info`}</span>
           ) : (
-            <InfoChip {...lookOf(reference)} />
+            // A bot may have put words around it, or more than one: they count too.
+            props.value.map((part, index) =>
+              isAutomationTextPart(part) ? (
+                part.text
+              ) : (
+                // oxlint-disable-next-line react/no-array-index-key -- parts have no id of their own
+                <InfoChip key={index} {...lookOf(part.ref)} />
+              ),
+            )
           )
         }
         onPick={(picked) => props.onChange([{ ref: picked }])}
@@ -624,6 +637,7 @@ function StepFields(props: {
   const priorityName = usePriorityName();
   const operators = useOperators();
   const { step } = props;
+  const projectAt = useProjectAt(props.environmentId);
   const stepNames = useNames(
     props.environmentId,
     "project" in step && typeof step.project === "string" ? step.project : undefined,
@@ -705,10 +719,12 @@ function StepFields(props: {
           ...step,
           rules: step.rules.map((each, at) => (at === index ? rule : each)),
         });
-      const operatorsFor = (answer: AutomationBotAnswer | undefined) =>
+      // The one a rule has stays shown, even where it fits its answer no longer.
+      const operatorsFor = (answer: AutomationBotAnswer | undefined, now: string) =>
         operators.filter(
           ([operator]) =>
             (answer?.kind !== "yesNo" && answer?.kind !== "choice") ||
+            operator === now ||
             operator === "equals" ||
             operator === "notEquals" ||
             (answer.mayBeEmpty === true && (operator === "isEmpty" || operator === "isNotEmpty")),
@@ -773,7 +789,7 @@ function StepFields(props: {
                       bare
                       label={gt`Compared`}
                       value={rule.operator ?? "equals"}
-                      options={operatorsFor(answer)}
+                      options={operatorsFor(answer, rule.operator ?? "equals")}
                       onChange={(operator) => setRule(index, { ...rule, operator })}
                     />
                     {rule.operator === "isEmpty" || rule.operator === "isNotEmpty" ? null : (
@@ -831,7 +847,7 @@ function StepFields(props: {
     }
     case "issue": {
       // On a host that has both, a step goes from its issues to its pull requests and back.
-      const both = sameHost(props.services, step.project);
+      const both = sameHost(props.services, projectAt(step.project)?.id ?? step.project);
       return (
         <>
           <ProjectChoice
@@ -952,7 +968,7 @@ function StepFields(props: {
       );
     }
     case "pullRequest": {
-      const both = sameHost(props.services, step.project);
+      const both = sameHost(props.services, projectAt(step.project)?.id ?? step.project);
       return (
         <>
           <ProjectChoice

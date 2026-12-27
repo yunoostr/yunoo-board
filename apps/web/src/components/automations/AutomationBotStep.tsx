@@ -85,7 +85,7 @@ export const isBotGone = (bots: StepBots, step: AutomationStep) =>
 /** What a bot has to answer that a reference reads, when it reads one still asked for. */
 export const answerAt = (graph: AutomationGraph, reference: AutomationReference | undefined) => {
   const step = graph.steps.find((each) => each.id === reference?.step);
-  return step?.type === "bot" && reference?.path[0] === "answers"
+  return step?.type === "bot" && reference?.path[0] === "answers" && reference.path.length === 2
     ? step.answers?.find((answer) => answer.key === reference.path[1])
     : undefined;
 };
@@ -276,8 +276,11 @@ export function useAnswerText() {
           ? gt`From ${{ first }} to ${{ last: choices.at(-1) ?? "" }}`
           : new Intl.ListFormat(locale, { type: "disjunction" }).format(choices);
       }
-      default:
+      case undefined:
+      case "text":
         return gt`Text`;
+      default:
+        return answer.kind;
     }
   };
   return {
@@ -312,7 +315,10 @@ function BotChoice(props: {
       <span className="text-sm text-muted-foreground">{gt`Bot`}</span>
       {bots.loaded && bots.list.length === 0 ? (
         <div className="flex items-center justify-between gap-3 text-sm">
-          <span>{gt`You have no bot on this computer yet.`}</span>
+          <span>
+            {step.bot === undefined ? null : <span className="block">{step.bot}</span>}
+            {gt`You have no bot on this computer yet.`}
+          </span>
           <Button size="xs" variant="outline" render={<Link to="/bots/new" />}>
             {gt`Create a bot`}
           </Button>
@@ -321,9 +327,7 @@ function BotChoice(props: {
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger render={<SelectButton aria-label={gt`Bot`} />}>
             {bot === undefined ? (
-              <span className="text-muted-foreground">
-                {isBotGone(bots, step) ? gt`Choose another bot` : gt`Choose a bot`}
-              </span>
+              (step.bot ?? <span className="text-muted-foreground">{gt`Choose a bot`}</span>)
             ) : (
               <span className="flex items-center gap-2">
                 <StillBotAvatar environmentId={bots.environmentId} bot={bot} size={20} />
@@ -512,12 +516,16 @@ function BotOptions(props: {
   const m = useMessages();
   const missing = use(Missing);
   const { bot, step } = props;
-  const projects = useProjects().filter((project) => bot.projects.includes(project.id));
   const modes = runtimeModeOptions.filter((mode) => !isRuntimeModeAbove(mode, bot.permissions));
   const chosen = isRuntimeMode(step.runtimeMode) ? step.runtimeMode : undefined;
   const wanted = chosen ?? (props.asksFirst ? "approval-required" : bot.permissions);
   const mode = modes.includes(wanted) ? wanted : bot.permissions;
+  // A choice of a newer version cannot run here: it shows as it is, not as what would.
+  const isNewer = step.runtimeMode !== undefined && chosen === undefined;
   const project = step.project ?? bot.projects[0];
+  const projects = useProjects().filter(
+    (each) => bot.projects.includes(each.id) || each.id === project,
+  );
   return (
     <Collapsible defaultOpen={missing.has("project")}>
       <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
@@ -526,11 +534,11 @@ function BotOptions(props: {
           className="size-3.5 shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0"
         />
         <span className="flex-1">{gt`Advanced options`}</span>
-        {mode === "approval-required" ? <span>{gt`Asks before it acts`}</span> : null}
+        {mode === "approval-required" && !isNewer ? <span>{gt`Asks before it acts`}</span> : null}
       </CollapsibleTrigger>
       <CollapsiblePanel>
         <div className="flex flex-col gap-4 pt-4">
-          {projects.length === 0 ? null : (
+          {projects.length === 0 && step.project === undefined ? null : (
             <Choice
               label={gt`Project`}
               name="project"
@@ -542,15 +550,17 @@ function BotOptions(props: {
           <div className="flex flex-col gap-1.5">
             <Choice
               label={gt`Permissions`}
-              value={mode}
+              value={isNewer ? step.runtimeMode : mode}
               options={modes.map((each) => [each, m(runtimeModeConfig[each].label)] as const)}
               onChange={(runtimeMode) => props.onChange({ ...step, runtimeMode })}
             />
-            <p className="text-xs text-muted-foreground">
-              {chosen === undefined && props.asksFirst
-                ? gt`${{ name: bot.name }} asks you before it acts: anyone may have written what it reads.`
-                : m(runtimeModeConfig[mode].description)}
-            </p>
+            {isNewer ? null : (
+              <p className="text-xs text-muted-foreground">
+                {chosen === undefined && props.asksFirst
+                  ? gt`${{ name: bot.name }} asks you before it acts: anyone may have written what it reads.`
+                  : m(runtimeModeConfig[mode].description)}
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             <NumberField

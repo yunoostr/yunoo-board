@@ -24,7 +24,12 @@ import {
 } from "./automationReview.logic";
 import { type SettingText, useSettingText } from "./automationReviewText";
 import { useProblemText } from "./AutomationStepPanel";
-import { servicePresentation, type StepText, useStepText } from "./automationStepText";
+import {
+  servicePresentation,
+  type StepText,
+  useProjectAt,
+  useStepText,
+} from "./automationStepText";
 import { useSilentText, useTrySaid, useTryText } from "./automationTryText";
 import { useWhen } from "./automationWhen";
 import { connectionSettings, useServiceConnections } from "./serviceConnection";
@@ -229,9 +234,10 @@ function Changes(props: {
               >
                 {change.kind === "changed" ? (
                   lines(step.type, change.settings)
-                ) : (
+                ) : change.kind === "added" && step.type === "condition" ? null : (
                   <span className="block text-muted-foreground">{text.line}</span>
                 )}
+                {/* The rules of a condition say what its card sums up. */}
                 {change.kind === "added" ? lines(step.type, change.unseen) : null}
               </ChangeRow>
             );
@@ -299,9 +305,14 @@ function Changes(props: {
 }
 
 /** The services its start and its steps go through, once each, with a project that uses each. */
-const servicesOf = (graph: AutomationGraph, services: Services) => {
+const servicesOf = (
+  graph: AutomationGraph,
+  services: Services,
+  projectAt: ReturnType<typeof useProjectAt>,
+) => {
   const used = new Map<string, string>();
-  const add = (project: string | undefined, kind: "issues" | "pullRequests") => {
+  const add = (named: string | undefined, kind: "issues" | "pullRequests") => {
+    const project = projectAt(named)?.id ?? named;
     const service = project === undefined ? undefined : services?.[project]?.[kind];
     if (project !== undefined && service !== undefined && service !== null && !used.has(service)) {
       used.set(service, project);
@@ -358,7 +369,7 @@ export function AutomationReviewPanel(props: ReviewPanelProps) {
   const tryText = useTryText(stepName);
   const trySaid = useTrySaid();
   const silentText = useSilentText();
-  const used = servicesOf(graph, services);
+  const used = servicesOf(graph, services, useProjectAt(environmentId));
   const connections = useServiceConnections(environmentId, used);
   const needs = used
     .map((each, index) => ({ ...each, connection: connections[index] ?? "checking" }))

@@ -78,7 +78,9 @@ export const isStartingItem = (value: AutomationValue | undefined) =>
  * no longer asks before it acts, must not be found out later. What decides of a run is said even so:
  * a field may not know how to show what a bot wrote in it.
  */
-const SHOWN: Readonly<Record<AutomationStepType | AutomationTriggerType, ReadonlyArray<string>>> = {
+export const SHOWN: Readonly<
+  Record<AutomationStepType | AutomationTriggerType, ReadonlyArray<string>>
+> = {
   manual: [],
   interval: ["everyMinutes"],
   time: ["time", "weekdays", "timeZone"],
@@ -92,21 +94,12 @@ const SHOWN: Readonly<Record<AutomationStepType | AutomationTriggerType, Readonl
   notify: ["message"],
   approval: ["question", "approveLabel", "refuseLabel"],
   workflow: ["workflow"],
-  // Its action chooses its fields: the ones it does not show do nothing.
-  issue: [
-    "action",
-    "project",
-    "issue",
-    "body",
-    "issueTitle",
-    "state",
-    "priority",
-    "labels",
-    "assignee",
-  ],
+  // Its action chooses its fields: the ones it does not show do nothing. The project it writes in
+  // is said in words.
+  issue: ["action", "issue", "body", "issueTitle", "state", "priority", "labels", "assignee"],
   // Its project, its permissions and its time are folded away under "Advanced options".
   bot: ["bot", "brief", "answers"],
-  pullRequest: ["action", "project", "pullRequest", "body", "labels"],
+  pullRequest: ["action", "pullRequest", "body", "labels"],
 };
 
 const isShown = (
