@@ -507,6 +507,28 @@
     ["machine"],
     " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
   ],
+  "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
+  "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
+  "e57ee016b72b18aa": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
+  ],
+  "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
+  "ec3dfc92e5d64016": [
+    "Der Thread dieses Schritts ist nicht mehr auf ",
+    ["machine"],
+    ", daher kann der Schritt dort nicht weitergehen."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "Der Thread dieses Schritts auf ",
+    ["machine"],
+    " hatte seit dem Neustart einen weiteren Durchgang, daher hat Yunoo dort nichts hinzugefügt."
+  ],
+  "1a69931315a84b87": [
+    "Sieh auf ",
+    ["machine"],
+    " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
+  ],
   "a172cee35d9c69a7": [
     "Dieser Schritt läuft vielleicht noch auf ",
     ["machine"],
@@ -9833,13 +9855,13 @@
   "9dda7f717294f8d2": ["Einen Schritt nach „", ["name"], "“ hinzufügen"],
   "9dd9256953274e02": ["Einen Schritt auf dem „Ja“-Weg von „", ["name"], "“ hinzufügen"],
   "83c3d51bd5425222": ["Einen Schritt auf dem „Nein“-Weg von „", ["name"], "“ hinzufügen"],
+  "ebda38bf734e98b0": "Testen",
+  "bf4630b0adb59ac6": ["Test mit ", ["item"]],
+  "d46d7eee281b314f": ["Entwurf von ", ["name"]],
   "febd84e62be8d80e": "Über diesen Entwurf wurde inzwischen anderswo entschieden. Was Sie hier geändert haben, ist nicht gespeichert.",
   "ee7c5973a5af3a62": "Brotkrumen der Automatisierung",
   "9265f66f94ed4c66": "Name der Automatisierung",
   "944e2e8c1bcfe80d": ["„", ["name"], "“ umbenennen"],
-  "ebda38bf734e98b0": "Testen",
-  "bf4630b0adb59ac6": ["Test mit ", ["item"]],
-  "d46d7eee281b314f": ["Entwurf von ", ["name"]],
   "2bf4139c9fadba38": [["name"], " hat diesen Entwurf geändert, seit Sie ihn geöffnet haben."],
   "3310304df7775e18": "So wird es installiert",
   "54696ff0d5fe1b8e": "Verbinden",
@@ -9923,11 +9945,11 @@
   "9136d176885f47ad": "Daran testen",
   "d6a2fed7345a37c6": "Wirklich ausführen",
   "ab8d20793d6873ff": "Test schließen",
+  "1634284963571239": "Verlauf",
+  "16919c4ea289b112": "Testen",
   "e20c131d6ea42c01": "Ihre Änderungen laufen noch nicht",
   "3c23ca6d10f67270": "Änderungen übernehmen",
   "a3bf9c945c7318bb": "Automatisierungen",
-  "1634284963571239": "Verlauf",
-  "16919c4ea289b112": "Testen",
   "f77d000c0710f066": "Aktivieren",
   "2543655df54b5176": "Aktiv",
   "6e1cf7870eb5af9c": "Pausiert",
@@ -10348,7 +10370,6 @@
   "09fcb908c10cf55d": "Berlin, New York, Tokio…",
   "f2a9f9fb8133013b": "Keine Zeitzone passt.",
   "4c26900b7e4b9819": "Das ist eine geplante Aufgabe: Ändern Sie sie in den Einstellungen unter „Geplante Aufgaben“.",
-  "b5b7b65a9b57ffc6": "In den Einstellungen öffnen",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modell",
   "3595619162f4901e": "Wenn ich sie starte",
@@ -10455,6 +10476,8 @@
   "bd63d2b3f6206fca": "Nur eine geplante Aufgabe kann das haben.",
   "2b9a90538d03767c": "Der geplante Zeitpunkt ist vorbei. Wählen Sie einen künftigen.",
   "eb772925a2512995": "Ihre Organisation erlaubt den Zugriff dieser geplanten Aufgabe nicht.",
+  "0fc019abf2f3fa68": "Aufrufe starten sie: Geben Sie ihr zuerst in den Einstellungen eine Adresse und einen geheimen Schlüssel, wenn sie Signaturen prüft.",
+  "d1f2016813935ee7": "Sie kann höchstens einmal pro Minute starten.",
   "e65d38126fed2b8f": "Diese geplante Aufgabe kann vorerst nicht eingeschaltet werden.",
   "5ea29d7e4ac2bbc2": "Dafür ist eine neuere Yunoo-Version nötig.",
   "ad5c83b638d8b5a2": "Sie kann so noch nicht eingeschaltet werden.",
@@ -10466,7 +10489,7 @@
   "2f98a75909f507f0": "Diese Angaben entfernen",
   "e81e88b9f363a0fb": "Name des Schritts",
   "ad68c25dac616b51": "Diesen Schritt entfernen",
-  "176e0600d7e520ef": ["Wird mit entfernt: ", ["names"], "."],
+  "2182eed7318a9e6f": ["Damit entfällt auch: ", ["names"], "."],
   "43bf8936159fc7ae": "Was eine Automatisierung tut, startet keine andere.",
   "ee0d365eb4330a5f": "Dieser Test lief nicht durch diesen Schritt.",
   "0c18dc820b81c77d": "Die folgenden Schritte richten sich nach den Antworten der letzten Ausführung.",
@@ -10474,6 +10497,15 @@
   "d356535efd6915eb": ["Leer bei diesem Element: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Eine Info, die sie nutzt, stammt aus einem entfernten Schritt: Sie wurde weggelassen.",
   "b20ecb0c50fbe86d": "Schritt testen",
+  "b5b7b65a9b57ffc6": "In den Einstellungen öffnen",
+  "2b028c697b0e7858": "Einmal",
+  "0e3eec04d94fb300": ["Nach der Uhr seines Servers: ", ["zone"]],
+  "08f84137ff220fcd": "Datum und Uhrzeit",
+  "a865be967af4148c": "Die Adresse und was dort geprüft wird, ändern Sie in den Einstellungen.",
+  "6fd7810eac5963f1": "Sie läuft in diesem Thread weiter. Einen anderen wählen Sie in den Einstellungen.",
+  "c71404e40a85ea90": "Nach dem Übernehmen verlässt sie diesen Thread und öffnet einen neuen.",
+  "161e5c93c3b8db97": "Der Thread behält sein eigenes Modell und seine Berechtigungen: Ändern Sie sie in diesem Thread.",
+  "b0287be6ec6a5c05": "Bot und Arbeitsbereich ändern Sie in den Einstellungen.",
   "14b670049af453a7": ["Automatisierung, vorbereitet von ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " arbeitet daran"],
   "979236529d974fd5": "Neue Automatisierung, noch nicht aktiviert",
@@ -10657,6 +10689,7 @@
       }
     ]
   ],
+  "b3a38c5ed2df493a": "Aufrufe ihrer Adresse starten sie nicht mehr.",
   "4379c75c7454a452": [
     ["count"],
     " Durchläufe warten, bis sie an der Reihe sind, das ist das Maximum."
@@ -10794,6 +10827,10 @@
   "202b350fb6d6f55c": ["vor dem Fortsetzen in ", ["service"], " prüfen"],
   "7ff6a654dbb50430": "braucht eine neuere Version von Yunoo",
   "55fdee55f7d2bcac": ["der Bot arbeitet vielleicht schon auf ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
+  "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
+  "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
+  "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
   "87f29839b965cde7": ["der Bot arbeitet vielleicht noch auf ", ["machine"]],
   "b3e4e57da36818d9": [
     ["service"],
@@ -10831,6 +10868,19 @@
     "Die Verknüpfung mit ",
     ["machine"],
     " wurde erneuert, bevor klar war, ob der Bot gestartet ist, und Yunoo kann es nicht herausfinden: Der Bot arbeitet dort vielleicht schon."
+  ],
+  "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
+  "550f7f21a563e59d": [
+    ["machine"],
+    " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread ist dort nicht mehr vorhanden, um weiterzumachen."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
   ],
   "22bcc71c34dd3ae7": [
     "Der Lauf wurde gestoppt, aber ",
@@ -25087,44 +25137,5 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
-  "3b18b924e0bbe898": [["machine"], " wurde neu gestartet und hat diesen Schritt unterbrochen."],
-  "d648db4ea330b610": "Beim Fortsetzen geht es im selben Thread weiter: Yunoo bittet den Agenten zu prüfen, was schon erledigt ist, und seine Frage erneut zu stellen, falls eine unbeantwortet blieb.",
-  "e57ee016b72b18aa": [
-    ["machine"],
-    " war insgesamt mehr als 7 Tage nicht erreichbar, und dieser Schritt läuft dort vielleicht noch."
-  ],
-  "c3624ddc409d3908": ["Beim Fortsetzen wird wieder auf ", ["machine"], " gewartet."],
-  "ec3dfc92e5d64016": [
-    "Der Thread dieses Schritts ist nicht mehr auf ",
-    ["machine"],
-    ", daher kann der Schritt dort nicht weitergehen."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "Der Thread dieses Schritts auf ",
-    ["machine"],
-    " hatte seit dem Neustart einen weiteren Durchgang, daher hat Yunoo dort nichts hinzugefügt."
-  ],
-  "1a69931315a84b87": [
-    "Sieh auf ",
-    ["machine"],
-    " nach, was schon erledigt ist, bevor du fortsetzt: Der Schritt beginnt dann in einem neuen Thread von vorn und kann dieselbe Arbeit ein zweites Mal machen."
-  ],
-  "04f2b5819429b0c7": [["machine"], " wurde neu gestartet, während der Bot arbeitete"],
-  "74842e39e1c36553": [["machine"], " ist seit Tagen nicht erreichbar"],
-  "dedd3b37dbfd36d5": ["der Thread des Bots ist nicht mehr auf ", ["machine"]],
-  "b9ad3aa45f6882e8": ["der Thread des Bots auf ", ["machine"], " ging ohne diesen Lauf weiter"],
-  "f22ae03612a00bed": [["machine"], " wurde neu gestartet, und der Bot wurde unterbrochen."],
-  "550f7f21a563e59d": [
-    ["machine"],
-    " war insgesamt mehr als 7 Tage nicht erreichbar. Der Bot arbeitet dort vielleicht noch."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread ist dort nicht mehr vorhanden, um weiterzumachen."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " wurde neu gestartet und hat den Bot unterbrochen, und sein Thread hatte seitdem einen weiteren Durchgang. Yunoo hat dort nichts hinzugefügt."
-  ]
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
 }

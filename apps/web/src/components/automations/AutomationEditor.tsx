@@ -25,7 +25,7 @@ import {
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { part, plural, T, useGT, useLocale } from "gt-react";
+import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
   EllipsisIcon,
@@ -60,6 +60,7 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import {
   CanvasView,
   NodeView,
@@ -93,6 +94,7 @@ import {
 import { AutomationStepPanel, useProblemText } from "./AutomationStepPanel";
 import { BotThreadLink, botStepRun, isBotGone, useStepBots } from "./AutomationBotStep";
 import { AutomationHistory } from "./AutomationHistory";
+import { useAccessWhenRun, useTaskInTab } from "./AutomationTaskFields";
 import { useInternetText } from "./AutomationInternet";
 import { AutomationReviewPanel, ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { AutomationLastRun, useNewestRun } from "./AutomationLastRun";
@@ -418,6 +420,7 @@ export function Editor(props: {
   const lostText = useLostText();
   const internetText = useInternetText(environmentId);
   const summary = listed.data?.automations.find((each) => each.id === automation.id);
+  const messages = useMessages();
   /** The list as it was at the last answer here: a newer one knows if the server paused it since. */
   const [listThen, setListThen] = useState(listed.data);
   const published =
@@ -461,6 +464,9 @@ export function Editor(props: {
     environmentId,
     graph.steps.some((step) => step.type === "bot" && step.bot !== undefined),
   );
+  const task = useTaskInTab(environmentId, summary, published.graph);
+  const promptStep = graph.steps.find((step) => step.type === "prompt");
+  const access = useAccessWhenRun(environmentId, bots, task, promptStep);
   const botName = useProposalBotName(bots, proposed?.proposal.botId ?? null);
   /** The change a bot proposes to this automation. */
   const offered = useAutomationProposals().find(
@@ -1136,6 +1142,8 @@ export function Editor(props: {
         !typing &&
         // Only on the canvas: the same keys in the panel or the sidebar are someone else's.
         canvas.current?.contains(document.activeElement) === true &&
+        // Over the history no step is marked, nor what would go with it said.
+        !showHistory &&
         selected !== null &&
         selected !== AUTOMATION_TRIGGER_ID
       ) {
@@ -1323,8 +1331,13 @@ export function Editor(props: {
                   ? "releasing"
                   : null;
   const { root, loose } = canvasTree(graph);
-  const textOf = (node: CanvasNode) =>
-    node.step === null ? text.trigger(graph.trigger) : text.step(node.step);
+  const textOf = (node: CanvasNode) => {
+    if (node.step === null) return text.trigger(graph.trigger);
+    const said = text.step(node.step);
+    return node.step === promptStep && access === "full-access"
+      ? { ...said, access: messages(runtimeModeConfig[access].label) }
+      : said;
+  };
   const nameOf = (step: AutomationStep) => text.step(step).name;
   // Nothing is held against a step just added, nor against a trigger not chosen yet.
   // Worked out at each change, as the server does: a step taken out shows at once what it breaks.
@@ -2032,6 +2045,7 @@ export function Editor(props: {
             bots={bots}
             run={runOf(open)}
             services={automation.services}
+            task={theirs ? null : task}
             graph={graph}
             selected={open}
             title={selectedTitle}
@@ -2048,6 +2062,13 @@ export function Editor(props: {
                 setFresh(new Set([...fresh].filter((each) => each !== step.id)));
               change(updateStep(graph, step), `step:${step.id}`);
             }}
+            // Of the graph as it is by then, in the history as the change it finishes.
+            onSettleStep={(stepId, settle) =>
+              setGraph((now) => {
+                const found = now.steps.find((each) => each.id === stepId);
+                return found?.type === "prompt" ? updateStep(now, settle(found)) : now;
+              })
+            }
             onRemove={remove}
             onClose={() => setSelected(null)}
           />

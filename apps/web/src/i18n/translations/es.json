@@ -499,6 +499,29 @@
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
   ],
+  "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
+  "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
+  "e57ee016b72b18aa": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
+  ],
+  "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
+  "ec3dfc92e5d64016": [
+    "El hilo de este paso ya no está en ",
+    ["machine"],
+    ", así que no puede seguir allí."
+  ],
+  "aa6a52cb16e5e3a7": [
+    "El hilo de este paso en ",
+    ["machine"],
+    " ha tenido otro turno desde el reinicio, así que Yunoo no le añadió nada."
+  ],
+  "1a69931315a84b87": [
+    "Mira en ",
+    ["machine"],
+    " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
+  ],
   "a172cee35d9c69a7": [
     "Puede que este paso siga ejecutándose en ",
     ["machine"],
@@ -9751,13 +9774,13 @@
   "9dda7f717294f8d2": ["Añadir un paso después de «", ["name"], "»"],
   "9dd9256953274e02": ["Añadir un paso en el camino «Sí» de «", ["name"], "»"],
   "83c3d51bd5425222": ["Añadir un paso en el camino «No» de «", ["name"], "»"],
+  "ebda38bf734e98b0": "Probar",
+  "bf4630b0adb59ac6": ["Prueba con ", ["item"]],
+  "d46d7eee281b314f": ["El borrador de ", ["name"]],
   "febd84e62be8d80e": "Mientras tanto, este borrador se decidió en otro lugar. Lo que has cambiado aquí no está guardado.",
   "ee7c5973a5af3a62": "Ruta de la automatización",
   "9265f66f94ed4c66": "Nombre de la automatización",
   "944e2e8c1bcfe80d": ["Cambiar el nombre de «", ["name"], "»"],
-  "ebda38bf734e98b0": "Probar",
-  "bf4630b0adb59ac6": ["Prueba con ", ["item"]],
-  "d46d7eee281b314f": ["El borrador de ", ["name"]],
   "2bf4139c9fadba38": [["name"], " cambió este borrador desde que lo abriste."],
   "3310304df7775e18": "Ver cómo instalarla",
   "54696ff0d5fe1b8e": "Conectar",
@@ -9838,11 +9861,11 @@
   "9136d176885f47ad": "Probar con este",
   "d6a2fed7345a37c6": "Hacerlo de verdad",
   "ab8d20793d6873ff": "Cerrar la prueba",
+  "1634284963571239": "Historial",
+  "16919c4ea289b112": "Probar",
   "e20c131d6ea42c01": "Tus cambios aún no se ejecutan",
   "3c23ca6d10f67270": "Aplicar los cambios",
   "a3bf9c945c7318bb": "Automatizaciones",
-  "1634284963571239": "Historial",
-  "16919c4ea289b112": "Probar",
   "f77d000c0710f066": "Activar",
   "2543655df54b5176": "Activa",
   "6e1cf7870eb5af9c": "En pausa",
@@ -10249,7 +10272,6 @@
   "09fcb908c10cf55d": "Madrid, Nueva York, Tokio…",
   "f2a9f9fb8133013b": "Ninguna zona horaria coincide.",
   "4c26900b7e4b9819": "Es una tarea programada: cámbiela en Ajustes, en Tareas programadas.",
-  "b5b7b65a9b57ffc6": "Abrir en Ajustes",
   "86d681e02962bb29": "Prompt",
   "c64ab020a8d1c210": "Modelo",
   "3595619162f4901e": "Cuando la lanzo",
@@ -10356,6 +10378,8 @@
   "bd63d2b3f6206fca": "Solo una tarea programada puede tener esto.",
   "2b9a90538d03767c": "La hora prevista ya pasó. Elige una futura.",
   "eb772925a2512995": "Tu organización no permite el acceso que tiene esta tarea programada.",
+  "0fc019abf2f3fa68": "La inician las llamadas: dele primero una dirección en Ajustes, y una clave secreta si comprueba firmas.",
+  "d1f2016813935ee7": "Puede iniciarse una vez por minuto como máximo.",
   "e65d38126fed2b8f": "Esta tarea programada no se puede activar por ahora.",
   "5ea29d7e4ac2bbc2": "Necesita una versión más reciente de Yunoo.",
   "ad5c83b638d8b5a2": "Aún no se puede activar así.",
@@ -10367,7 +10391,7 @@
   "2f98a75909f507f0": "Quitar estos datos",
   "e81e88b9f363a0fb": "Nombre del paso",
   "ad68c25dac616b51": "Quitar este paso",
-  "176e0600d7e520ef": ["Se quita con él: ", ["names"], "."],
+  "2182eed7318a9e6f": ["Esto también quita: ", ["names"], "."],
   "43bf8936159fc7ae": "Lo que hace una automatización no inicia ninguna otra.",
   "ee0d365eb4330a5f": "Esta prueba no pasó por este paso.",
   "0c18dc820b81c77d": "Los pasos siguientes usan las respuestas de la última ejecución.",
@@ -10375,6 +10399,15 @@
   "d356535efd6915eb": ["Vacío en este elemento: ", ["infos"]],
   "083fe4ba9f4a1fe1": "Un dato que usa viene de un paso que ya no existe: se omitió.",
   "b20ecb0c50fbe86d": "Probar el paso",
+  "b5b7b65a9b57ffc6": "Abrir en Ajustes",
+  "2b028c697b0e7858": "Una vez",
+  "0e3eec04d94fb300": ["Según el reloj de su servidor: ", ["zone"]],
+  "08f84137ff220fcd": "Fecha y hora",
+  "a865be967af4148c": "Su dirección y lo que se comprueba en ella se cambian en Ajustes.",
+  "6fd7810eac5963f1": "Continúa en este hilo. Elija otro en Ajustes.",
+  "c71404e40a85ea90": "Una vez aplicados los cambios, deja este hilo y abre uno nuevo.",
+  "161e5c93c3b8db97": "Su hilo conserva su propio modelo y sus permisos: cámbielos en ese hilo.",
+  "b0287be6ec6a5c05": "Su bot y su espacio de trabajo se cambian en Ajustes.",
   "14b670049af453a7": ["Automatización preparada por ", ["name"]],
   "cd5e9d5f31e4c9b9": [["name"], " está trabajando en ella"],
   "979236529d974fd5": "Automatización nueva, sin activar",
@@ -10542,6 +10575,7 @@
       }
     ]
   ],
+  "b3a38c5ed2df493a": "Las llamadas a su dirección ya no la iniciarán.",
   "4379c75c7454a452": [["count"], " ejecuciones esperan su turno, es el máximo."],
   "fcd46f3ceeff4934": [["count"], " ejecuciones están bloqueadas por un error, es el máximo."],
   "aed2b9bef990155b": [["count"], " ejecuciones están en espera, es el máximo."],
@@ -10673,6 +10707,10 @@
   "202b350fb6d6f55c": ["por comprobar en ", ["service"], " antes de reanudar"],
   "7ff6a654dbb50430": "necesita una versión más reciente de Yunoo",
   "55fdee55f7d2bcac": ["puede que el bot ya esté trabajando en ", ["machine"]],
+  "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
+  "74842e39e1c36553": [["machine"], " lleva días sin responder"],
+  "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
+  "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
   "87f29839b965cde7": ["puede que el bot siga trabajando en ", ["machine"]],
   "b3e4e57da36818d9": [["service"], " rechazó el paso: su cuenta ya no está conectada."],
   "089b55530c9397e7": [
@@ -10707,6 +10745,20 @@
     "El enlace con ",
     ["machine"],
     " se rehízo antes de saber si el bot había empezado, y Yunoo no puede averiguarlo: puede que el bot ya esté trabajando allí."
+  ],
+  "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
+  "550f7f21a563e59d": [
+    "No se pudo contactar con ",
+    ["machine"],
+    " durante más de 7 días en total. Puede que el bot siga trabajando allí."
+  ],
+  "4e01c92df121c841": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ya no está allí para continuar."
+  ],
+  "32eca91b4645b84e": [
+    ["machine"],
+    " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
   ],
   "22bcc71c34dd3ae7": [
     "La ejecución se detuvo, pero ",
@@ -24959,46 +25011,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
-  "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
-  "e57ee016b72b18aa": [
-    "No se pudo contactar con ",
-    ["machine"],
-    " durante más de 7 días en total, y puede que este paso siga ejecutándose allí."
-  ],
-  "c3624ddc409d3908": ["Al reanudar, se vuelve a esperar a ", ["machine"], "."],
-  "ec3dfc92e5d64016": [
-    "El hilo de este paso ya no está en ",
-    ["machine"],
-    ", así que no puede seguir allí."
-  ],
-  "aa6a52cb16e5e3a7": [
-    "El hilo de este paso en ",
-    ["machine"],
-    " ha tenido otro turno desde el reinicio, así que Yunoo no le añadió nada."
-  ],
-  "1a69931315a84b87": [
-    "Mira en ",
-    ["machine"],
-    " lo que ya está hecho antes de reanudar: al reanudar, este paso empieza de nuevo en otro hilo y puede hacer el mismo trabajo por segunda vez."
-  ],
-  "04f2b5819429b0c7": [["machine"], " se reinició mientras el bot trabajaba"],
-  "74842e39e1c36553": [["machine"], " lleva días sin responder"],
-  "dedd3b37dbfd36d5": ["el hilo del bot ya no está en ", ["machine"]],
-  "b9ad3aa45f6882e8": ["el hilo del bot en ", ["machine"], " siguió sin esta ejecución"],
-  "f22ae03612a00bed": [["machine"], " se reinició y el bot quedó interrumpido."],
-  "550f7f21a563e59d": [
-    "No se pudo contactar con ",
-    ["machine"],
-    " durante más de 7 días en total. Puede que el bot siga trabajando allí."
-  ],
-  "4e01c92df121c841": [
-    ["machine"],
-    " se reinició e interrumpió al bot, y su hilo ya no está allí para continuar."
-  ],
-  "32eca91b4645b84e": [
-    ["machine"],
-    " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
-  ]
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }

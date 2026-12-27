@@ -1,6 +1,7 @@
 import { type AutomationGraph, type AutomationSummary, automationWatches } from "@yunoo/contracts";
 import { part, plural, useGT, useLocale } from "gt-react";
 
+import { scheduleOf } from "./automationTask.logic";
 import { useClientSettings } from "~/hooks/useSettings";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 
@@ -51,16 +52,23 @@ export function useLostText() {
         ? gt`Of what came in meanwhile, only the starts already waiting can still go.`
         : gt`What came in meanwhile will start nothing.`;
     }
-    const count = summary?.heldStarts ?? 0;
-    return count === 0 || published === null || automationWatches(published.trigger) === watches
-      ? null
-      : gt`${plural(
-          { count },
-          {
-            one: part`What starts it changes: the ${{ count }} start that is waiting will be dropped.`,
-            other: part`What starts it changes: the ${{ count }} starts that are waiting will be dropped.`,
-          },
-        )}`;
+    const isCalled = (graph: AutomationGraph) => scheduleOf(graph.trigger)?.type === "webhook";
+    const stopsCalls = published !== null && isCalled(published) && !isCalled(next);
+    const count = stopsCalls ? (summary?.waitingCalls ?? 0) : (summary?.heldStarts ?? 0);
+    const isSame = published === null || automationWatches(published.trigger) === watches;
+    const dropped =
+      count === 0 || (isSame && !stopsCalls)
+        ? null
+        : gt`${plural(
+            { count },
+            {
+              one: part`What starts it changes: the ${{ count }} start that is waiting will be dropped.`,
+              other: part`What starts it changes: the ${{ count }} starts that are waiting will be dropped.`,
+            },
+          )}`;
+    return stopsCalls
+      ? [gt`Calls to its address will no longer start it.`, dropped].filter(Boolean).join(" ")
+      : dropped;
   };
 }
 

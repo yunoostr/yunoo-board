@@ -20,6 +20,9 @@ import {
   BotId,
   type EnvironmentId,
   ProjectId,
+  type ScheduledTask,
+  ScheduledTaskId,
+  ThreadId,
   type WorkflowRunDetail,
 } from "@yunoo/contracts";
 import type {
@@ -103,6 +106,14 @@ const server = vi.hoisted(() => ({
   heldAsked: [] as Array<string | undefined>,
   /** Set, a run for real waits for it. */
   runHeld: null as Promise<void> | null,
+  /** The scheduled tasks of its machine, and the thread they go on in. */
+  tasks: [] as ReadonlyArray<ScheduledTask>,
+  taskThread: null as Partial<EnvironmentThreadShell> | null,
+  /** False: a server older than the changes of a task in the tab. */
+  checksTasks: true,
+  /** The folders whose branches were read, and what the read waits for. */
+  branchesOf: [] as Array<string>,
+  branchesHeld: null as Promise<void> | null,
 }));
 
 const automation = (id = "a1"): Automation => ({
@@ -136,6 +147,13 @@ vi.mock(import("~/state/environments"), async (original) => {
   const { useSyncExternalStore } = await import("react");
   return {
     ...(await original()),
+    useEnvironment: ((environmentId: EnvironmentId) => ({
+      environmentId,
+      label: "Mac",
+      serverConfig: {
+        environment: { capabilities: server.checksTasks ? { automationTaskEdits: true } : {} },
+      },
+    })) as never,
     useConnectedEnvironmentIds: () =>
       useSyncExternalStore(
         (listener) => {
@@ -165,6 +183,19 @@ vi.mock(import("~/state/entities"), async (original) => ({
         } as EnvironmentThreadShell),
 }));
 
+vi.mock(import("~/state/scheduledTaskThread"), () => ({
+  useScheduledTaskThread: (_, threadId) =>
+    threadId === null ? null : (server.taskThread as EnvironmentThreadShell | null),
+}));
+vi.mock("~/state/use-atom-query-runner", () => ({
+  // Each project's own usual branch, once it is read.
+  useAtomQueryRunner: () => async (target: { readonly input: { readonly cwd: string } }) => {
+    server.branchesOf.push(target.input.cwd);
+    await server.branchesHeld;
+    return AsyncResult.success({ refs: [{ name: "trunk", isDefault: true }] });
+  },
+}));
+
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScopeDenied: () => !server.mayWrite,
@@ -178,6 +209,10 @@ vi.mock(import("~/state/query"), async (original) => {
     const label = String(atom?.label?.[0] ?? "");
     if (label.includes("automations:list") && server.list !== null) {
       return { ...view, data: server.list as typeof view.data };
+    }
+    if (label.includes("scheduled-tasks:live")) {
+      const data = { tasks: server.tasks, timeZone: "Europe/Paris" };
+      return { ...view, data: data as typeof view.data };
     }
     if (label.includes("workflows:live") && server.runDetail !== null) {
       return {
@@ -384,6 +419,11 @@ const freshServer = () => {
   server.updatedAt = "2026-12-20T09:00:00.000Z";
   server.services = { p: { issues: "github", pullRequests: "github" } };
   server.heldAsked = [];
+  server.tasks = [];
+  server.taskThread = null;
+  server.checksTasks = true;
+  server.branchesOf = [];
+  server.branchesHeld = null;
   connection.ids = ["mac" as EnvironmentId];
 };
 
@@ -1022,9 +1062,9 @@ it("keeps what a task sends when its condition goes, and says first what goes wi
   };
   await using screen = await render(editor());
   await openCard("tell");
-  await expect.element(screen.getByText(/^Taken out with it/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/^This also takes out/)).not.toBeInTheDocument();
   await openCard("if");
-  await expect.element(screen.getByText("Taken out with it: “Tell me”.")).toBeVisible();
+  await expect.element(screen.getByText("This also takes out: “Tell me”.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Take this step out" }));
   await expect.element(screen.getByRole("button", { name: /^Weekly report/ })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: /^Tell me/ })).not.toBeInTheDocument();
@@ -3651,4 +3691,260 @@ it.each([
   await expect.element(screen.getByText(told, { exact: false })).toBeVisible();
   await userEvent.click(forReal);
   await vi.waitFor(() => expect(server.ran).toEqual(["try-1", "try-1"]));
+});
+
+const TASK_PROMPT = {
+  id: "prompt",
+  title: "",
+  type: "prompt",
+  prompt: "Write the weekly report.",
+  threadTitle: "Weekly report",
+  project: "p",
+  threadMode: "continue",
+  workspaceStrategy: { type: "root" },
+  modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+  runtimeMode: "full-access",
+  interactionMode: "default",
+} as const satisfies AutomationGraph["steps"][number];
+type TaskPrompt = Extract<AutomationGraph["steps"][number], { type: "prompt" }>;
+const EVERY_HOUR = { type: "interval", everyMs: 3_600_000 };
+/** The automation of a scheduled task, as it runs, with its task in the settings. */
+const heldTask = (
+  given: {
+    readonly schedule?: Extract<AutomationGraph["trigger"], { type: "scheduledTask" }>["schedule"];
+    readonly prompt?: Partial<TaskPrompt>;
+    readonly threadId?: string;
+    readonly waitingCalls?: number;
+  } = {},
+) => {
+  freshServer();
+  published({
+    trigger: { type: "scheduledTask", schedule: given.schedule ?? EVERY_HOUR },
+    steps: [{ ...TASK_PROMPT, ...given.prompt }],
+    links: [{ from: "trigger", to: "prompt" }],
+  });
+  server.projects = ["p", "q"].map(
+    (id) =>
+      ({
+        id: ProjectId.make(id),
+        environmentId: "mac",
+        title: `Project ${id}`,
+        workspaceRoot: `/work/${id}`,
+      }) as EnvironmentProject,
+  );
+  const task = ScheduledTaskId.make("task");
+  const { draft: _draft, published: _published, services: _services, ...summary } = automation();
+  const { waitingCalls } = given;
+  server.list = {
+    automations: [{ ...summary, task, ...(waitingCalls === undefined ? {} : { waitingCalls }) }],
+  };
+  server.tasks = [
+    {
+      id: task,
+      projectId: "p",
+      threadId: given.threadId === undefined ? null : ThreadId.make(given.threadId),
+    } as ScheduledTask,
+  ];
+};
+const scheduleNow = () =>
+  server.graph.trigger?.type === "scheduledTask" ? server.graph.trigger.schedule : undefined;
+const promptNow = () => server.graph.steps.find((each) => each.type === "prompt");
+const choose = async (label: string, option: string) => {
+  await userEvent.click(page.getByRole("combobox", { name: label }));
+  await userEvent.click(page.getByRole("option", { name: option, exact: true }));
+};
+
+it("changes when a scheduled task runs, and gives back the schedule that runs", async () => {
+  heldTask({ schedule: { type: "fixed_time", timeOfDay: "9:05", weekdays: [1] } });
+  await using screen = await render(editor());
+  await openCard("trigger");
+  const time = screen.getByLabelText("At");
+  await expect.element(time).toHaveValue("09:05");
+  await expect.element(screen.getByText(/^On its server's clock/)).toBeVisible();
+  await userEvent.fill(time, "18:30");
+  await userEvent.click(screen.getByRole("button", { name: "Tue" }));
+  await vi.waitFor(() =>
+    expect(scheduleNow()).toEqual({ type: "fixed_time", timeOfDay: "18:30", weekdays: [1, 2] }),
+  );
+  // An address is given in the settings only.
+  await userEvent.click(screen.getByRole("combobox", { name: "What starts it" }));
+  await expect.element(screen.getByRole("option", { name: "Over and over" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("option", { name: "When a service calls it" }))
+    .not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("option", { name: "Over and over" }));
+  await userEvent.fill(screen.getByLabelText("Every so many minutes"), "30");
+  await vi.waitFor(() => expect(scheduleNow()).toEqual({ type: "interval", everyMs: 1_800_000 }));
+  await choose("What starts it", "Once");
+  await userEvent.fill(screen.getByLabelText("Date and time"), "2027-01-04T08:00");
+  await vi.waitFor(() =>
+    expect(scheduleNow()).toEqual({
+      type: "once",
+      runAt: new Date("2027-01-04T08:00").toISOString(),
+    }),
+  );
+  await choose("What starts it", "At a time");
+  await vi.waitFor(() =>
+    expect(scheduleNow()).toEqual({ type: "fixed_time", timeOfDay: "9:05", weekdays: [1] }),
+  );
+});
+
+it("changes what a scheduled task sends, where, and what it may do", async () => {
+  heldTask({ prompt: { workspaceStrategy: { type: "worktree", baseRef: "release" } } });
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("button", { name: /Full access/ })).toBeVisible();
+  await openCard("prompt");
+  // Emptied to write another, the rest stays to be changed.
+  const prompt = screen.getByRole("textbox", { name: "Prompt" });
+  await userEvent.clear(prompt);
+  await expect.element(screen.getByRole("combobox", { name: "Permissions" })).toBeVisible();
+  await userEvent.fill(prompt, "Write it in French.");
+  await choose("Permissions", "Auto-accept edits");
+  await expect
+    .element(screen.getByRole("button", { name: /^Weekly report/ }))
+    .not.toHaveTextContent("Full access");
+  await choose("Thread", "New thread each run");
+  await choose("Project", "Project q");
+  await vi.waitFor(() =>
+    expect(promptNow()).toEqual({
+      ...TASK_PROMPT,
+      prompt: "Write it in French.",
+      runtimeMode: "auto-accept-edits",
+      threadMode: "new_thread",
+      project: "q",
+      // From the usual branch of the new project, not the old one's.
+      workspaceStrategy: { type: "worktree", baseRef: "trunk", startFromOrigin: true },
+    }),
+  );
+});
+
+it("keeps what is typed while the branch of its new project is read", async () => {
+  heldTask({ prompt: { workspaceStrategy: { type: "worktree", baseRef: "release" } } });
+  const read = Promise.withResolvers<void>();
+  server.branchesHeld = read.promise;
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await choose("Project", "Project q");
+  await userEvent.fill(screen.getByRole("textbox", { name: "Prompt" }), "Typed since.");
+  await openCard("trigger");
+  expect(server.branchesOf).toEqual(["/work/q"]);
+  read.resolve();
+  await vi.waitFor(() =>
+    expect(promptNow()).toMatchObject({
+      project: "q",
+      prompt: "Typed since.",
+      workspaceStrategy: { type: "worktree", baseRef: "trunk", startFromOrigin: true },
+    }),
+  );
+});
+
+it("in its thread, a task runs as that thread does, until it leaves it", async () => {
+  heldTask({ threadId: "thread-1", prompt: { runtimeMode: "approval-required" } });
+  server.taskThread = {
+    title: "Reports",
+    runtimeMode: "full-access",
+    modelSelection: { instanceId: "claude", model: "opus" } as never,
+  };
+  await using screen = await render(editor());
+  await expect.element(screen.getByRole("button", { name: /Full access/ })).toBeVisible();
+  await openCard("prompt");
+  await expect.element(screen.getByText(/^It goes on in this thread/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Reports" }))
+    .toHaveAttribute("href", expect.stringContaining("/mac/thread-1"));
+  await expect.element(screen.getByText("opus")).toBeVisible();
+  await expect
+    .element(screen.getByRole("combobox", { name: "Permissions" }))
+    .not.toBeInTheDocument();
+  await choose("Project", "Project q");
+  await expect.element(screen.getByText(/^Once applied, it leaves this thread/)).toBeVisible();
+  await expect
+    .element(screen.getByRole("combobox", { name: "Permissions" }))
+    .toHaveTextContent("Supervised");
+  await expect.element(screen.getByText("Full access")).not.toBeInTheDocument();
+});
+
+it("offers no broader access than the bot of the task has", async () => {
+  heldTask({ prompt: { bot: "hugo" } });
+  server.bots = [{ ...bot("hugo", "Hugo"), permissions: "auto-accept-edits" }];
+  await using screen = await render(editor());
+  await openCard("prompt");
+  const permissions = screen.getByRole("combobox", { name: "Permissions" });
+  await expect.element(permissions).toHaveTextContent("Auto-accept edits");
+  await expect.element(screen.getByText("Full access")).not.toBeInTheDocument();
+  await userEvent.click(permissions);
+  await expect.element(screen.getByRole("option", { name: "Supervised" })).toBeVisible();
+  await expect.element(screen.getByRole("option", { name: "Full access" })).not.toBeInTheDocument();
+});
+
+it("only shows a scheduled task of a server that would not check its changes", async () => {
+  heldTask();
+  server.checksTasks = false;
+  await using screen = await render(editor());
+  await openCard("prompt");
+  await expect.element(screen.getByText(/change it in Settings/)).toBeVisible();
+  await expect.element(screen.getByText("Full access")).toBeVisible();
+  await expect.element(screen.getByRole("textbox", { name: "Prompt" })).not.toBeInTheDocument();
+});
+
+it.each([
+  ["past", "The time it was to run has passed. Choose one to come."],
+  ["tooOften", "It can start once a minute at most."],
+  ["address", /^Calls start it: give it an address in Settings first/],
+])("says why a scheduled task is not applied: %s", async (detail, said) => {
+  heldTask();
+  server.graph = {
+    ...server.graph,
+    trigger: { type: "scheduledTask", schedule: { ...EVERY_HOUR, everyMs: 60_000 } },
+  };
+  server.refuse = [{ code: "taskRefused", step: "trigger", detail, message: "No." }];
+  await using screen = await render(editor());
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await openCard("trigger");
+  const panel = screen.getByRole("complementary", { name: "Settings of the step" });
+  await expect.element(panel.getByText(said)).toBeVisible();
+});
+
+it.each([
+  { waitingCalls: undefined, dropped: "" },
+  {
+    waitingCalls: 2,
+    dropped: " What starts it changes: the 2 starts that are waiting will be dropped.",
+  },
+])("says that calls no longer start a task, and drop $waitingCalls", async (given) => {
+  heldTask({
+    schedule: { type: "webhook", signature: null },
+    ...(given.waitingCalls === undefined ? {} : { waitingCalls: given.waitingCalls }),
+  });
+  using host = confirmHost();
+  await using screen = await render(editor());
+  await openCard("trigger");
+  await expect
+    .element(screen.getByRole("link", { name: "Open in Settings" }))
+    .toHaveAttribute("href", expect.stringContaining("taskId=task"));
+  await choose("What starts it", "Over and over");
+  await userEvent.click(screen.getByRole("button", { name: "Apply the changes" }));
+  await vi.waitFor(() =>
+    expect(host.asked).toEqual([
+      `Apply the changes?\nCalls to its address will no longer start it.${given.dropped}`,
+    ]),
+  );
+  // Refused there, its address is back as it was.
+  await choose("What starts it", "When a service calls it");
+  await vi.waitFor(() => expect(scheduleNow()).toEqual({ type: "webhook", signature: null }));
+});
+
+it("takes no step out from the keyboard while the history hides which", async () => {
+  freshServer();
+  server.graph = step({
+    steps: [{ id: "tell", title: "Tell me", type: "notify", message: [] }],
+    links: [{ from: "trigger", to: "tell" }],
+  });
+  await using screen = await render(editor());
+  await openCard("tell");
+  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  const card = document.querySelector<HTMLElement>('[data-step="trigger"]');
+  act(() => card?.focus());
+  await userEvent.keyboard("{Delete}{Backspace}");
+  await expect.element(screen.getByRole("button", { name: /^Tell me/ })).toBeVisible();
 });
