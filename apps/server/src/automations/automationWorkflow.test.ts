@@ -4041,24 +4041,29 @@ it.effect("a message whose answer was lost stops nothing in its thread: a person
           assert.strictEqual((yield* studyOf(runId))[0], goesOff ? "running" : "failed");
 
           yield* workflows.cancel(runId).pipe(Effect.raceFirst(Effect.forever(pass(1))));
-          const saysToLook = Effect.gen(function* () {
+          const says = Effect.fnUntraced(function* (isLookedFor: boolean) {
             const { steps } = yield* workflows.get(runId);
             const study = steps.find((each) => each.name === "study");
             assert.deepStrictEqual(study?.failure, {
               code: "mayStillWork",
               name: "Mac",
               unsure: true,
-              notAsked: true,
+              ...(isLookedFor ? { notAsked: true } : {}),
             });
-            assert.include(study?.detail, "Look at its thread there");
+            assert.include(
+              study?.detail,
+              isLookedFor ? "Look at its thread there" : "did not confirm that it stopped",
+            );
             // The turn at work in that thread may be a person's.
             assert.deepStrictEqual(mac.stops, []);
           });
-          yield* saysToLook;
+          // Off, the Mac cannot say whether its thread has the message: it is asked once it is back.
+          yield* says(!goesOff);
           yield* pass(5);
+          yield* says(!goesOff);
           mac.on = true;
           yield* pass(5);
-          yield* saysToLook;
+          yield* says(true);
 
           yield* runs.sweep;
           const [said] = stillWorking(yield* inboxWhen((list) => stillWorking(list).length > 0));
