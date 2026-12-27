@@ -137,7 +137,7 @@ function OpenDialog(props: {
   readonly signsLater: boolean;
   readonly onHook: (hook: AutomationHook) => void;
   /** No answer came: what the server has now is read again. Null when that fails too. */
-  readonly onDoubt: () => Promise<AutomationHook | null>;
+  readonly onDoubt: () => Promise<AutomationInternet | null>;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -163,7 +163,7 @@ function OpenDialog(props: {
     }
     const failure = squashAtomCommandFailure(result);
     // Open after all, or not known: the panel says which. Only when it is closed can one try again.
-    if (!isInternetError(failure) && (await props.onDoubt())?.internet?.isOpen !== false) {
+    if (!isInternetError(failure) && (await props.onDoubt())?.isOpen !== false) {
       return props.onClose();
     }
     setRefused(isInternetError(failure) ? failure : "unanswered");
@@ -241,14 +241,14 @@ export function WhoCanCall(props: {
   readonly id: AutomationId;
   readonly machine: string;
   readonly internet: AutomationInternet;
-  readonly standing: ReturnType<typeof internetStanding>;
+  readonly standing: NonNullable<ReturnType<typeof internetStanding>>;
   readonly door: AutomationInternetDoor | null;
   readonly isSigned: boolean;
   readonly signsLater: boolean;
   /** Whether this device may let others in, which opening an address does. */
   readonly mayOpen: boolean;
   readonly onHook: (hook: AutomationHook) => void;
-  readonly onDoubt: () => Promise<AutomationHook | null>;
+  readonly onDoubt: () => Promise<AutomationInternet | null>;
 }) {
   const gt = useGT();
   const { door, environmentId, id, internet, machine, standing } = props;
@@ -259,9 +259,11 @@ export function WhoCanCall(props: {
   const [closing, setClosing] = useState(false);
   const [notClosed, setNotClosed] = useState(false);
   const [checking, setChecking] = useState(false);
-  // Opened or closed since, here or elsewhere: what was asked or said of it is past.
-  if (internet.isOpen && asking) setAsking(false);
-  if (!internet.isOpen && notClosed) setNotClosed(false);
+  const isInDoubt = standing === "lost" || standing === "unanswered";
+  const isOpen = internet.isOpen && !isInDoubt;
+  // Changed since, here or elsewhere, or no longer known: what was asked or said of it is past.
+  if (asking && standing !== "devices") setAsking(false);
+  if (notClosed && !isOpen) setNotClosed(false);
   const check = async () => {
     setChecking(true);
     await props.onDoubt();
@@ -280,12 +282,14 @@ export function WhoCanCall(props: {
     setNotClosed(false);
     const result = await setInternet({ environmentId, input: { id, isOpen: false } });
     if (result._tag === "Success") props.onHook(result.value);
-    else setNotClosed((await props.onDoubt())?.internet?.isOpen === true);
+    else setNotClosed((await props.onDoubt())?.isOpen === true);
     setClosing(false);
   };
   const said = ((): ReactNode => {
     switch (standing) {
-      case "doubted":
+      case "lost":
+        return gt`No connection to ${{ machine }}: whether this address is open to the Internet is not known.`;
+      case "unanswered":
         return gt`No answer came: this address may be open to the Internet.`;
       case "devices":
         return gt`Your devices only. An online service such as Stripe needs the Internet.`;
@@ -316,12 +320,12 @@ export function WhoCanCall(props: {
         <div role="status" className="min-w-0 flex-1 text-muted-foreground">
           {said}
         </div>
-        {!props.mayOpen ? null : standing === "doubted" ? (
+        {standing === "unanswered" ? (
           <Button variant="outline" size="sm" disabled={checking} onClick={() => void check()}>
             {checking ? <Spinner size="sm" /> : null}
             {gt`Check again`}
           </Button>
-        ) : internet.isOpen ? (
+        ) : standing === "lost" || !props.mayOpen ? null : isOpen ? (
           <Button variant="outline" size="sm" disabled={closing} onClick={() => void close()}>
             {gt`Close to the Internet`}
           </Button>
@@ -349,7 +353,7 @@ export function WhoCanCall(props: {
           {gt`The first time, it can take ten minutes before online services find it.`}
         </p>
       ) : null}
-      {internet.isOpen ? (
+      {isOpen ? (
         <p className="text-xs text-muted-foreground">
           {gt`${{ machine }} receives nothing while it sleeps or is off. For calls at any time, use a machine that stays on, such as a VPS.`}
         </p>

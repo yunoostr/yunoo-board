@@ -11,6 +11,10 @@ import {
   AuthAccessWriteScope,
   type EnvironmentId,
 } from "@yunoo/contracts";
+import type {
+  EnvironmentConnectionPhase,
+  EnvironmentPresentation,
+} from "@yunoo/client-runtime/connection";
 import * as Cause from "effect/Cause";
 import type * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -56,7 +60,10 @@ const server = vi.hoisted(() => ({
   isOtherOpen: false,
   /** The connection is lost: nothing is heard until the next one. */
   isCut: false,
+  /** Only goes up, as in the app, from one test to the next too. */
   connections: 1,
+  /** How the app stands with the machine; null for the one it runs on, which is always there. */
+  phase: null as EnvironmentConnectionPhase | null,
   heard: null as AutomationInternetDoor | null,
   /** What the door's subscription last brought: the same thing said again is no news. */
   hear() {
@@ -129,6 +136,29 @@ vi.mock(import("~/state/session"), async (original) => ({
   useEnvironmentScopeDenied: (_environmentId, scope) =>
     !(scope === AuthAccessWriteScope ? server.mayOpen : server.mayWrite),
 }));
+vi.mock(import("~/state/presentation"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    server.listeners.add(listener);
+    return () => server.listeners.delete(listener);
+  };
+  return {
+    ...(await original()),
+    useEnvironmentPresentation: () => {
+      const phase = useSyncExternalStore(subscribe, () => server.phase);
+      const presentation = {
+        entry: { target: { label: "Studio" } },
+        connection: { phase, error: null, traceId: null },
+        serverConfig: null,
+        refusedRouteIds: [],
+      };
+      return {
+        isReady: true,
+        presentation: phase === null ? null : (presentation as object as EnvironmentPresentation),
+      };
+    },
+  };
+});
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
   useBotsOf: (environmentId) => ({ environmentId, bots: [], loaded: true }),
@@ -304,7 +334,7 @@ const freshServer = (graph: AutomationGraph = CALLED) =>
     internetAsked: [],
     isOtherOpen: false,
     isCut: false,
-    connections: 1,
+    phase: null,
     heard: null,
     tokens: 1,
     changeLost: null,
@@ -795,6 +825,139 @@ it.each([
     await never(MAY_BE_OPEN);
   },
 );
+
+const cut = (phase: EnvironmentConnectionPhase) =>
+  server.set(() => Object.assign(server, { isCut: true, readsFail: true, phase }));
+const comeBack = (change: object = {}) =>
+  server.set(() => {
+    Object.assign(server, { isCut: false, readsFail: false, phase: "connected", ...change });
+    server.connections += 1;
+  });
+const NOT_KNOWN =
+  "No connection to Studio: whether this address is open to the Internet is not known.";
+const IS_OPEN = /^Open to the Internet\. Only calls signed/;
+const IS_CLOSED = /^Your devices only/;
+
+it.each([
+  ["closed, then opened elsewhere", PRIVATE, OPENED, IS_CLOSED, IS_OPEN],
+  ["open, then closed elsewhere", OPENED, PRIVATE, IS_OPEN, IS_CLOSED],
+  ["closed, and still so", PRIVATE, PRIVATE, IS_CLOSED, IS_CLOSED],
+])(
+  "claims nothing of an address while its machine is out of reach: %s",
+  async (_, before, after, saidBefore, saidAfter) => {
+    running(SIGNED, before);
+    Object.assign(server, { phase: "connected", door: REACHED });
+    await using _screen = await render(editor);
+    await openTrigger();
+    await says(saidBefore);
+    cut("reconnecting");
+    await says(NOT_KNOWN);
+    await never(saidBefore);
+    await never(/receives nothing while it sleeps/);
+    await never(/Its address on the Internet/);
+    await expect
+      .element(page.getByRole("button", { name: /to the Internet$|^Check again$/ }))
+      .not.toBeInTheDocument();
+    comeBack({ internet: after });
+    await says(saidAfter);
+    await never(NOT_KNOWN);
+  },
+);
+
+it("a device that may only look claims nothing either while the machine is out of reach", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { mayWrite: false, phase: "connected", door: REACHED });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(IS_CLOSED);
+  cut("offline");
+  await says(NOT_KNOWN);
+  comeBack({ internet: OPENED });
+  await says(IS_OPEN);
+});
+
+it("a short cut changes nothing on the screen", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: REACHED });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(IS_CLOSED);
+  const said: Array<string> = [];
+  const seen = new MutationObserver(() => said.push(document.body.textContent));
+  seen.observe(document.body, { childList: true, characterData: true, subtree: true });
+  cut("reconnecting");
+  await expect.element(openButton()).toBeVisible();
+  comeBack();
+  await vi.waitFor(() => expect(server.hooksRead).toBe(2));
+  await says(IS_CLOSED);
+  seen.disconnect();
+  expect(said.filter((each) => each.includes(NOT_KNOWN))).toEqual([]);
+});
+
+it("the machine is back but the address cannot be read: it may be open", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: REACHED });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await says(IS_CLOSED);
+  cut("offline");
+  await says(NOT_KNOWN);
+  comeBack({ readsFail: true });
+  await says(MAY_BE_OPEN);
+  server.readsFail = false;
+  await userEvent.click(page.getByRole("button", { name: "Check again" }));
+  await says(IS_CLOSED);
+});
+
+it("an answer lost with the machine keeps saying that the address may be open", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: { state: "closed" } });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  lose("lost");
+  await userEvent.click(goAhead());
+  await says(MAY_BE_OPEN);
+  cut("offline");
+  await expect.element(page.getByRole("button", { name: "Check again" })).toBeVisible();
+  await says(MAY_BE_OPEN);
+  await never(NOT_KNOWN);
+});
+
+it("puts the question away once the machine is out of reach", async () => {
+  running(SIGNED, PRIVATE);
+  Object.assign(server, { phase: "connected", door: { state: "closed" } });
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  await expect.element(goAhead()).toBeVisible();
+  cut("offline");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await says(NOT_KNOWN);
+});
+
+it("a change of address without an answer never brings back what the editor was loaded with", async () => {
+  running(SIGNED, PRIVATE);
+  server.door = REACHED;
+  using _host = confirming();
+  await using _screen = await render(editor);
+  await openTrigger();
+  await userEvent.click(openButton());
+  await userEvent.click(goAhead());
+  await says(IS_OPEN);
+  await userEvent.click(page.getByRole("button", { name: /^Notify me/ }));
+  await openTrigger();
+  await says(IS_OPEN);
+  await userEvent.click(page.getByRole("button", { name: "Advanced options" }));
+  lose("lost");
+  server.changeLost = "after";
+  await userEvent.click(page.getByRole("button", { name: "Change the address" }));
+  await says(MAY_BE_OPEN);
+  await never(IS_CLOSED);
+  server.changeLost = null;
+  connectAgain();
+  await says(IS_OPEN);
+});
 
 it("a closing whose answer is lost may still be open, until it is read again", async () => {
   running(SIGNED, OPENED);

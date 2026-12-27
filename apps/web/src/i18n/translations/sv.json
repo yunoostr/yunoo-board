@@ -9867,6 +9867,11 @@
   "f5591903c47b9e5c": "Stänga den här adressen mot internet?",
   "d58f7becc3934975": "Onlinetjänster kan inte längre anropa den. Dina enheter kan det fortfarande.",
   "2753f9e924d71656": "Stäng mot internet",
+  "032a9775bac866b1": [
+    "Ingen anslutning till ",
+    ["machine"],
+    ": det är inte känt om den här adressen är öppen mot internet."
+  ],
   "ea6f88ffa83196a2": "Inget svar kom: den här adressen kan vara öppen mot internet.",
   "f1527ae40a1f99aa": "Bara dina enheter. En onlinetjänst som Stripe behöver internet.",
   "c87a4df0c539351b": "Öppen mot internet så snart automatiseringen är på. Vänta på ett anrop ovan om du vill få adressen till din tjänst före det.",

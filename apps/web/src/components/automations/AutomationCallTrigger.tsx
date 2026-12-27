@@ -29,6 +29,7 @@ import { requestConfirmDialog } from "~/confirmDialog";
 import { environmentCatalog } from "~/connection/catalog";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useEnvironmentOutOfReach } from "~/hooks/useEnvironmentDisconnectDelay";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
@@ -45,8 +46,10 @@ import { Switch } from "../ui/switch";
 import {
   callInfoName,
   callPaths,
-  internetNow,
+  type AddressKnown,
   internetStanding,
+  isKnownOpen,
+  learnAddress,
   onlyItsComputerCalls,
   shownAddress,
 } from "./automationCall.logic";
@@ -502,15 +505,16 @@ export function CallTriggerFields(props: {
   const { id, mayWrite } = called;
   const readHook = useAtomCommand(automationEnvironment.hook, { reportFailure: false });
   const rotateHook = useAtomCommand(automationEnvironment.rotateHook, { reportFailure: false });
+  const read = useAtomCommand(automationEnvironment.read, { reportFailure: false });
   const [hook, setHook] = useState<AutomationHook | "reading" | "failed">("reading");
   const [changed, setChanged] = useState<"yes" | "no" | "unknown" | null>(null);
   const [changing, setChanging] = useState(false);
   const missing = use(Missing);
   const checks = trigger.verifySignature === true;
-  const known = typeof hook === "string" ? null : hook;
+  const hookRead = typeof hook === "string" ? null : hook;
   const [opened, setOpened] = useState<boolean | null>(null);
   // Publishing refused for want of a key opens the options: the field that settles it is there.
-  const open = missing.has("key") && known?.hasKey === false ? true : (opened ?? false);
+  const open = missing.has("key") && hookRead?.hasKey === false ? true : (opened ?? false);
   const baseUrl = useEnvironmentHttpBaseUrl(environmentId);
   const { presentation } = useEnvironmentPresentation(environmentId);
   const target = presentation?.entry.target;
@@ -528,79 +532,84 @@ export function CallTriggerFields(props: {
   /** The address before a change whose answer never came: the next one read says if it changed. */
   const [doubted, setDoubted] = useState<string | null>(null);
   // Only a server that can open the address says whether it did.
-  const answered = known?.internet ?? called.internet;
   const doorSays = useEnvironmentQuery(
-    answered === undefined
+    (hookRead?.internet ?? called.internet) === undefined
       ? null
       : automationEnvironment.internetDoor({ environmentId, input: {} }),
   );
-  /** What the door said when the last answer about it was asked for here. */
-  const [doorThen, setDoorThen] = useState<AutomationInternetDoor | null>(null);
-  /** Whether it is open is not known: neither an answer nor a new reading came. */
-  const [isUnanswered, setIsUnanswered] = useState(false);
-  const takeHook = (next: AutomationHook, then: AutomationInternetDoor | null) => {
-    setHook(next);
-    setDoorThen(then);
-    setIsUnanswered(false);
-  };
-  // Stable, for what the door said by the time the answer was given up on.
-  const noteUnanswered = useStableCallback(() => {
-    setDoorThen(doorSays.data);
-    setIsUnanswered(true);
+  // What the editor was loaded with is only for the first look: what is learned since replaces it.
+  const [learned, setLearned] = useState<AddressKnown>({
+    internet: called.internet,
+    list: null,
+    doubt: null,
   });
+  const isLost = useEnvironmentOutOfReach(
+    environmentId,
+    presentation?.connection.phase ?? "connected",
+  );
+  const listed = learnAddress(id, learned, { kind: "listed", door: doorSays.data });
+  const known = isLost ? learnAddress(id, listed, { kind: "lost" }) : listed;
+  if (known !== learned) setLearned(known);
+  const learnAnswer = (
+    internet: AutomationInternet | undefined,
+    since: AutomationInternetDoor | null,
+  ) => setLearned((now) => learnAddress(id, now, { kind: "answered", internet, since }));
+  const takeHook = (next: AutomationHook, since: AutomationInternetDoor | null) => {
+    setHook(next);
+    learnAnswer(next.internet, since);
+  };
   const askHook = useStableCallback(async (before: string | null = doubted) => {
     const result = await readHook({ environmentId, input: { id } });
     if (result._tag !== "Success") {
-      // Nothing read since this panel opened: it may have closed on an opening without an answer.
-      if (typeof hook === "string" && before === null) noteUnanswered();
+      setLearned((now) => learnAddress(id, now, { kind: "unanswered" }));
       // What was read before still stands, unless a change of address put it in doubt.
       setHook((now) => (typeof now === "string" ? "failed" : now));
       return null;
     }
-    takeHook(result.value, doorSays.data);
+    takeHook(result.value, known.list);
     if (before !== null) {
       setDoubted(null);
       setChanged(result.value.path === before ? "no" : "yes");
     }
     return result.value;
   });
-  const settleDoubt = async () => {
-    const now = await askHook();
-    if (now === null) noteUnanswered();
-    return now;
-  };
+  /** Reads who may call it. A device that may not see the address asks for the automation. */
+  const askInternet = useStableCallback(async () => {
+    if (mayWrite) return (await askHook())?.internet ?? null;
+    const result = await read({ environmentId, input: { id } });
+    if (result._tag !== "Success") {
+      setLearned((now) => learnAddress(id, now, { kind: "unanswered" }));
+      return null;
+    }
+    learnAnswer(result.value.internet, known.list);
+    return result.value.internet ?? null;
+  });
   const [listening, setListening] = useState(false);
   const wait = useWait(environmentId, id, listening);
   const mayOpen = !useEnvironmentScopeDenied(environmentId, AuthAccessWriteScope) && mayWrite;
-  // Newer than what was last answered here, it knows better: another window may have opened it.
-  const listed = doorSays.data === doorThen ? undefined : internetNow(doorSays.data, id);
-  const internet = listed ?? answered;
   const door = doorSays.error === null ? doorSays.data : null;
-  const standing =
-    internet === undefined
-      ? null
-      : internetStanding({
-          internet,
-          isInDoubt: isUnanswered && listed === undefined,
-          showsUnsigned: called.onCall === "shows" && !checks,
-          door,
-          takesCalls:
-            called.onCall !== "shows" ||
-            (listening && wait.error === null && wait.data?.kind === "waiting"),
-        });
+  const standing = internetStanding({
+    known,
+    door,
+    showsUnsigned: called.onCall === "shows" && !checks,
+    takesCalls:
+      called.onCall !== "shows" ||
+      (listening && wait.error === null && wait.data?.kind === "waiting"),
+  });
   // Again once another version runs, which may close it, and on each new connection.
   const connections = useAtomValue(environmentCatalog.sessionGenerationAtom(environmentId));
   const moment = `${called.version} ${connections}`;
   const askedAt = useRef<string | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server for a secret no cache may keep
   useEffect(() => {
-    if (!mayWrite || askedAt.current === moment) return;
+    if (isLost) askedAt.current = null;
+    if (isLost || askedAt.current === moment) return;
     askedAt.current = moment;
-    void askHook();
-  }, [mayWrite, askHook, moment]);
+    void askInternet();
+  }, [askInternet, isLost, moment]);
 
   const base = standing === "open" ? (door?.origin ?? null) : baseUrl;
-  const address = known === null || base === null ? null : new URL(known.path, base).href;
+  const address = hookRead === null || base === null ? null : new URL(hookRead.path, base).href;
   const here = onlyItsComputerCalls({
     baseUrl,
     target: target?._tag,
@@ -618,7 +627,7 @@ export function CallTriggerFields(props: {
     setChanging(true);
     const result = await rotateHook({ environmentId, input: { id } });
     if (result._tag === "Success") {
-      setHook(result.value);
+      takeHook(result.value, known.list);
       setChanged("yes");
     } else {
       setHook("reading");
@@ -673,7 +682,7 @@ export function CallTriggerFields(props: {
             </Button>
           </div>
         )}
-        {!mayWrite || internet?.isOpen !== true ? null : (
+        {!mayWrite || !isKnownOpen(known) ? null : (
           <p className="text-xs text-muted-foreground">
             {standing === "open"
               ? gt`This is its address on the Internet: give it to your service.`
@@ -709,7 +718,7 @@ export function CallTriggerFields(props: {
         {gt`See the history`}
       </Button>
       <Section title={gt`Who can call it`}>
-        {internet === undefined || standing === null ? (
+        {known.internet === undefined || standing === null ? (
           <p className="text-sm text-muted-foreground">
             {here
               ? gt`Only ${{ machine }} itself, unless you opened it to others yourself.`
@@ -720,14 +729,14 @@ export function CallTriggerFields(props: {
             environmentId={environmentId}
             id={id}
             machine={machine}
-            internet={internet}
+            internet={known.internet}
             standing={standing}
             door={door}
             isSigned={called.checksNow ?? checks}
             signsLater={called.checksNow === false && checks}
             mayOpen={mayOpen}
-            onHook={(next) => takeHook(next, doorSays.data)}
-            onDoubt={settleDoubt}
+            onHook={(next) => takeHook(next, known.list)}
+            onDoubt={askInternet}
           />
         )}
       </Section>
@@ -762,13 +771,13 @@ export function CallTriggerFields(props: {
                 </p>
               )}
             </div>
-            {known === null ? null : (
+            {hookRead === null ? null : (
               <KeyField
                 environmentId={environmentId}
                 called={called}
-                hook={known}
+                hook={hookRead}
                 checks={checks}
-                onHook={setHook}
+                onHook={(next) => takeHook(next, known.list)}
               />
             )}
             <label className="flex items-center justify-between gap-3 text-sm">
@@ -784,13 +793,13 @@ export function CallTriggerFields(props: {
               <Fact label={gt`Limit`}>{gt`60 calls a minute`}</Fact>
               <Fact label={gt`Runs on`}>{gt`${{ machine }}, which has to stay on`}</Fact>
             </dl>
-            {known === null ? null : (
+            {hookRead === null ? null : (
               <Button
                 variant="outline"
                 size="sm"
                 className="self-start"
                 disabled={changing}
-                onClick={() => void change(known.path)}
+                onClick={() => void change(hookRead.path)}
               >
                 {gt`Change the address`}
               </Button>

@@ -10007,6 +10007,11 @@
   "f5591903c47b9e5c": "Diese Adresse zum Internet schließen?",
   "d58f7becc3934975": "Onlinedienste können sie dann nicht mehr aufrufen. Deine Geräte weiterhin.",
   "2753f9e924d71656": "Zum Internet schließen",
+  "032a9775bac866b1": [
+    "Keine Verbindung zu ",
+    ["machine"],
+    ": Ob diese Adresse zum Internet geöffnet ist, ist nicht bekannt."
+  ],
   "ea6f88ffa83196a2": "Es kam keine Antwort: Vielleicht ist diese Adresse zum Internet geöffnet.",
   "f1527ae40a1f99aa": "Nur deine Geräte. Ein Onlinedienst wie Stripe braucht das Internet.",
   "c87a4df0c539351b": "Zum Internet geöffnet, sobald die Automatisierung aktiv ist. Um die Adresse für deinen Dienst schon vorher zu bekommen, warte oben auf einen Aufruf.",

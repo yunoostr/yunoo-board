@@ -9968,6 +9968,11 @@
   "f5591903c47b9e5c": "Fechar este endereço para a Internet?",
   "d58f7becc3934975": "Os serviços on-line não poderão mais chamá-lo. Seus dispositivos ainda poderão.",
   "2753f9e924d71656": "Fechar para a Internet",
+  "032a9775bac866b1": [
+    "Sem conexão com ",
+    ["machine"],
+    ": não se sabe se este endereço está aberto para a Internet."
+  ],
   "ea6f88ffa83196a2": "Nenhuma resposta chegou: este endereço pode estar aberto para a Internet.",
   "f1527ae40a1f99aa": "Só os seus dispositivos. Um serviço on-line como o Stripe precisa da Internet.",
   "c87a4df0c539351b": "Aberto para a Internet assim que a automação estiver ativa. Para obter antes disso o endereço para o seu serviço, espere uma chamada acima.",

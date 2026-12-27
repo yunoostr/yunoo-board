@@ -117,8 +117,9 @@ for as long as an open address can take a call:
   `Automation.internet`, and recalls the agreement when the owner accepts a bot's proposal.
 - **Screens follow the server.** The door's subscription carries its state and every open address
   (`AutomationInternetDoor.addresses`): the state alone does not move when another address already
-  keeps the door open. A screen shows the newer of that list and its own last answer, and reads the
-  address again on each new connection. When neither says, it shows that the address may be open.
+  keeps the door open. One function, `learnAddress`, decides what a screen knows: the last thing the
+  server said, until an answer is lost or the connection is. Only the server lifts that doubt, and
+  the screen asks again on each new connection.
 
 Yunoo asks for Tailscale 1.102 or later: before it, a request from the Internet could keep
 `tailscaled` busy for good.

@@ -33,6 +33,6 @@ If you apply a version that no longer checks signatures, or no longer starts on 
 - **The machine sleeps or is off.** It receives nothing, on Mac, Windows and Linux alike. For calls at any time, run Yunoo on a machine that stays on, such as a [VPS](./vps.md).
 - **Yunoo's data was copied, moved or restored.** Addresses that were not opened there are closed, and the history says so. Open them again if you need them.
 
-If the connection drops while you open or close an address, the panel says that it may be open to the Internet. It looks again by itself once the connection is back, or when you choose **Check again**.
+If the connection drops while you open or close an address, the panel says that it may be open to the Internet. It looks again by itself once the connection is back, or when you choose **Check again**. While the machine is out of reach, the panel does not say whether the address is open.
 
 Only a device that may manage access to Yunoo can open or close an address. An organization can forbid it with a [managed policy](./managed-policy.md).
