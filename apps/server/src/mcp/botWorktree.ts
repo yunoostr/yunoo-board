@@ -15,11 +15,11 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 const NON_REPOSITORY_FATAL =
   /^fatal: (?:not a git repository|gitfile does not point to a valid repository)/im;
 
-/** Branches from the checkout's current branch, as the composer does; a checkout with no commit or a detached HEAD stays shared. */
-export const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(function* (
+/** What the checkout is on: a branch, a commit without a branch (`branch: null`), or no commit at all (`undefined`). */
+const readCheckout = Effect.fn("mcp.readCheckout")(function* (
   workspaceRoot: string,
 ): Effect.fn.Return<
-  OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined,
+  { readonly branch: string | null } | undefined,
   OrchestratorMcpFailure,
   GitVcsDriver.GitVcsDriver
 > {
@@ -31,7 +31,7 @@ export const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(
   });
   const commit = yield* git
     .execute({
-      operation: "mcp.defaultWorktreeStrategy",
+      operation: "mcp.readCheckout",
       cwd: workspaceRoot,
       // Not peeled: a branch whose tip object is missing still resolves, so only an unborn HEAD exits 1.
       args: ["rev-parse", "--verify", "--quiet", "HEAD"],
@@ -39,24 +39,34 @@ export const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(
       timeoutMs: 5_000,
     })
     .pipe(Effect.orElseSucceed(() => null));
-  // Only Git saying "no commit yet" (exit 1) or "not a repository" keeps the launch shared.
+  // Only Git saying "no commit yet" (exit 1) or "not a repository" means there is no commit.
   if (commit?.exitCode === 1 || (commit !== null && NON_REPOSITORY_FATAL.test(commit.stderr)))
     return undefined;
   if (commit?.exitCode !== 0) return yield* unreadable;
   // symbolic-ref skips the index, so a held index lock cannot drop the launch into the shared checkout.
   const head = yield* git
     .execute({
-      operation: "mcp.defaultWorktreeStrategy",
+      operation: "mcp.readCheckout",
       cwd: workspaceRoot,
       args: ["symbolic-ref", "--quiet", "--short", "HEAD"],
       allowNonZeroExit: true,
       timeoutMs: 5_000,
     })
     .pipe(Effect.orElseSucceed(() => null));
-  if (head?.exitCode === 1) return undefined;
+  if (head?.exitCode === 1) return { branch: null };
   const branch = head?.exitCode === 0 ? head.stdout.trim() : "";
   if (branch.length === 0) return yield* unreadable;
-  return { type: "worktree" as const, baseRef: branch };
+  return { branch };
+});
+
+/** Branches from the checkout's current branch, as the composer does; a checkout with no commit or a detached HEAD stays shared. */
+export const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(function* (
+  workspaceRoot: string,
+) {
+  const checkout = yield* readCheckout(workspaceRoot);
+  return checkout === undefined || checkout.branch === null
+    ? undefined
+    : { type: "worktree" as const, baseRef: checkout.branch };
 });
 
 /** A bot's task that names no workspace, or `root`, would run in the project's main checkout. */
@@ -65,18 +75,21 @@ export const asksForMainCheckout = (
   strategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined,
 ) => botId !== undefined && (strategy === undefined || strategy.type === "root");
 
-/** A bot's thread that would use the main checkout gets a worktree of its own instead. */
+/**
+ * A bot's thread that would use the main checkout gets a worktree of its own instead. On a detached
+ * HEAD it starts from that commit, named `HEAD` as `botLaunch` does.
+ */
 export const botWorktreeStrategy = Effect.fn("mcp.botWorktreeStrategy")(function* (project: {
   readonly title: string;
   readonly workspaceRoot: string;
 }) {
-  const strategy = yield* defaultWorktreeStrategy(project.workspaceRoot);
-  if (strategy === undefined)
+  const checkout = yield* readCheckout(project.workspaceRoot);
+  if (checkout === undefined)
     return yield* new OrchestratorMcpFailure({
       code: "invalid_request",
       message: `A bot works in a worktree of its own, and "${project.title}" has no Git commit to start one from. No thread was created.`,
     });
-  return strategy;
+  return { type: "worktree" as const, baseRef: checkout.branch ?? "HEAD" };
 });
 
 /**
