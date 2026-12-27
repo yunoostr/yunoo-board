@@ -162,6 +162,10 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.include(prompt, "Put the question itself in `question`");
       assert.include(prompt, "Decide yourself what is technical or easy to undo");
       assert.include(prompt, "This never cancels what your instructions tell you to ask");
+      assert.include(
+        prompt,
+        "Merge a pull request only if your instructions or the user say you may.",
+      );
       assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
       // A thread writing a skill draft says what to do with the user's sentence.

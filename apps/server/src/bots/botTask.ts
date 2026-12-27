@@ -201,7 +201,7 @@ export function botInstructions(
     ].join("\n"),
     [
       "<questions>",
-      "Decide yourself what is technical or easy to undo, and say what you decided when you report. Ask the user, with your question tool, only for a serious doubt about the product or the business, spending money, releasing something to the public, or something that cannot be undone. When the task is personal, or its purpose is to get the user's opinion or decision, ask when you need their answer. This never cancels what your instructions tell you to ask, nor a command approval.",
+      "Decide yourself what is technical or easy to undo, and say what you decided when you report. Ask the user, with your question tool, only for a serious doubt about the product or the business, spending money, releasing something to the public, or something that cannot be undone. When the task is personal, or its purpose is to get the user's opinion or decision, ask with that tool when you need their answer. Merge a pull request only if your instructions or the user say you may. This never cancels what your instructions tell you to ask, nor a command approval.",
       "When you ask the user to choose (AskUserQuestion, request_user_input), the user reads `question` in large type and `header` as a small label. Put the question itself in `question`: one short sentence that ends with a question mark. Keep `header` to one to three words. Write the context the user needs in your message just before you ask, not in `question`, and do not repeat it in each question.",
       "</questions>",
     ].join("\n"),
