@@ -192,6 +192,22 @@ it.effect(
           }).busiest,
           [{ name: `Sort ${WITHHELD}`, count: 3 }],
         );
+        const source = { name: "hook-token-123456", scope: "acme/hook-token-123456" };
+        const hidden = { name: WITHHELD, scope: `acme/${WITHHELD}` };
+        assert.deepStrictEqual(
+          KnownSecrets.maskedAbout(on, {
+            code: "partlyFound",
+            ...source,
+            sources: [source, { name: "linear" }],
+            others: [source],
+          }),
+          {
+            code: "partlyFound",
+            ...hidden,
+            sources: [hidden, { name: "linear" }],
+            others: [hidden],
+          },
+        );
       }),
     ),
 );

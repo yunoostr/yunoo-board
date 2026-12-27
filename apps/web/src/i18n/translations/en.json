@@ -10595,6 +10595,161 @@
     " could not be read yet, what is created meanwhile will start it later"
   ],
   "e26bed9a34f43223": [["service"], " did not answer for ", ["project"]],
+  "9bc47c371866b504": [
+    "the repository ",
+    ["repository"],
+    " does not answer for ",
+    ["project"],
+    ": what it holds will start once it is back"
+  ],
+  "70d7ceeb24f933e9": [
+    "the Jira project ",
+    ["jiraProject"],
+    " does not answer for ",
+    ["project"],
+    ": what it holds will start once it is back"
+  ],
+  "1962c13c40d7200d": [
+    "the team ",
+    ["team"],
+    " does not answer for ",
+    ["project"],
+    ": what it holds will start once it is back"
+  ],
+  "5f67e067ffa8947f": [
+    "the repository ",
+    ["repository"],
+    " has not been found in ",
+    ["project"],
+    " for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then"
+  ],
+  "18b7874884eaf3b7": [
+    "the Jira project ",
+    ["jiraProject"],
+    " has not been found in ",
+    ["project"],
+    " for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then"
+  ],
+  "63872411c7503d85": [
+    "the team ",
+    ["team"],
+    " has not been found in ",
+    ["project"],
+    " for about an hour. What comes there starts nothing. If it comes back, the automation starts again from then"
+  ],
+  "cc569143bfdb6d41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " is not connected for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " are not connected for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "2ea64d327a5ec388": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " is not connected for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " are not connected for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "da8749027f59c841": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " was not found for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " were not found for ",
+          ["project"],
+          ": only pull requests from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "bd6666489ebc88eb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["sources"],
+          " was not found for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ],
+        "other": [
+          ["sources"],
+          " were not found for ",
+          ["project"],
+          ": only issues from ",
+          ["others"],
+          " start this automation"
+        ]
+      }
+    ]
+  ],
+  "f3f8d1c08a4e8115": [
+    "nothing can start this automation: neither ",
+    ["first"],
+    " nor ",
+    ["second"],
+    " can be read for ",
+    ["project"]
+  ],
+  "509cc63c20b91b0c": [
+    "nothing can start this automation: ",
+    ["sources"],
+    " cannot be read for ",
+    ["project"]
+  ],
+  "a261d1f326412f89": ["the repository ", ["repository"], " answers again for ", ["project"]],
+  "2834177aa234bcc2": ["the Jira project ", ["jiraProject"], " answers again for ", ["project"]],
+  "abb69e091f6eb732": ["the team ", ["team"], " answers again for ", ["project"]],
   "acc5e99b66a970b8": [["project"], " can be read again"],
   "b3c5588e814a0982": [["service"], " answers again for ", ["project"]],
   "9c568d78127faf6b": [["service"], " was not connected, so ", ["project"], " was not read"],

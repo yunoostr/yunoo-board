@@ -12,6 +12,7 @@ import {
   HistoryIcon,
   LoaderCircleIcon,
   MinusIcon,
+  TriangleAlertIcon,
   UserCheckIcon,
   XIcon,
 } from "lucide-react";
@@ -33,7 +34,14 @@ import {
   withOlder,
   withRead,
 } from "./automationHistory.logic";
-import { type LineTone, PHRASE, useEventLine, useMoments, useRunLine } from "./automationRunText";
+import {
+  eventTone,
+  type LineTone,
+  PHRASE,
+  useEventLine,
+  useMoments,
+  useRunLine,
+} from "./automationRunText";
 
 /** The column beside a canvas; over it in a narrow window, where both do not fit. */
 export const SIDE_PANEL =
@@ -63,6 +71,14 @@ function Mark(props: { readonly tone: LineTone }) {
       );
     case "waiting":
       return <UserCheckIcon aria-hidden className={cn(look, "text-warning-foreground")} />;
+    case "warning":
+      return (
+        <TriangleAlertIcon
+          role="img"
+          aria-label={gt`Warning`}
+          className={cn(look, "text-warning-foreground")}
+        />
+      );
     case "running":
       return (
         <LoaderCircleIcon aria-hidden className={cn(look, "motion-safe:animate-spin text-info")} />
@@ -177,9 +193,13 @@ function Lines(
                 </span>
               );
               if (entry.kind === "event") {
+                const tone = eventTone(entry.event);
                 return (
-                  <li key={`event:${entry.id}`} className={cn(LINE, "text-muted-foreground")}>
-                    <Mark tone="nothing" />
+                  <li
+                    key={`event:${entry.id}`}
+                    className={cn(LINE, tone === "nothing" && "text-muted-foreground")}
+                  >
+                    <Mark tone={tone} />
                     <span className="block min-w-0 flex-1 break-words">
                       {eventLine(entry.event)}
                     </span>
