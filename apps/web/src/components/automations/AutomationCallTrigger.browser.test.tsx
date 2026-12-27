@@ -393,12 +393,16 @@ it("turned on without a key, says which one it needs and where to put it", async
   await expect
     .element(screen.getByRole("alert"))
     .toHaveTextContent("Checking the signature of calls needs the secret key of your service.");
-  await userEvent.fill(screen.getByLabelText("Secret key"), "not-a-real-key");
+  await userEvent.fill(screen.getByLabelText("Secret key"), "whsec_short-key");
+  await userEvent.click(screen.getByRole("button", { name: "Save the key" }));
+  await expect.element(screen.getByText(/needs at least 16 characters/)).toBeVisible();
+  expect(server.key).toBeNull();
+  await userEvent.fill(screen.getByLabelText("Secret key"), "not-a-real-key-1");
   await userEvent.click(screen.getByRole("button", { name: "Save the key" }));
   await expect.element(screen.getByText(/^The key is saved/)).toBeVisible();
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
-  expect(server.key).toBe("not-a-real-key");
-  expect(document.documentElement.outerHTML).not.toContain("not-a-real-key");
+  expect(server.key).toBe("not-a-real-key-1");
+  expect(document.documentElement.outerHTML).not.toContain("not-a-real-key-1");
   await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
   await expect.element(screen.getByRole("button", { name: "Active" })).toBeVisible();
 });

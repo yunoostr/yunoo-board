@@ -8,6 +8,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import { isWebhookKeyTooShort, WEBHOOK_KEY_MIN_LENGTH } from "@yunoo/shared/webhookKey";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT } from "gt-react";
 import {
@@ -337,6 +338,11 @@ function KeyField(props: {
   const missing = use(Missing);
   const save = async (key: string | null) => {
     if (busy || key === "") return;
+    if (key !== null && isWebhookKeyTooShort(key)) {
+      return setError(
+        gt`This key is too short: it needs at least ${{ count: WEBHOOK_KEY_MIN_LENGTH }} characters, not counting “whsec_”. Make a longer one in your service.`,
+      );
+    }
     setBusy(true);
     const result = await setHookKey({
       environmentId: props.environmentId,

@@ -9499,6 +9499,11 @@
   "a68a54406d7d4ee6": "Låt din tjänst anropa adressen: det den skickar visas här. Automatiseringen är pausad, så anropet väntar med de andra.",
   "1d9ef16d355b9ebc": "Låt din tjänst anropa adressen: det den skickar visas här och startar ingenting.",
   "69499123eb9a57a7": "Vänta på ett anrop",
+  "8842dd35b9d3955d": [
+    "Nyckeln är för kort: den behöver minst ",
+    ["count"],
+    " tecken, ”whsec_” oräknat. Skapa en längre i din tjänst."
+  ],
   "acce5a4bdcdabaaf": "Automatiseringen som körs kontrollerar fortfarande anrop med den här nyckeln: tillämpa dina ändringar först.",
   "bec3ce5b274c15ea": "Nyckeln sparades inte. Försök igen.",
   "fe9ce31d81944caa": "En hemlig nyckel är fortfarande sparad.",
@@ -10159,6 +10164,7 @@
   "444da840c888fa49": "Det här tillståndet finns inte i projektets ärendehanterare.",
   "4ddcc7e653c70682": "Yunoo kan inte bevaka detta i projektets tjänst än.",
   "d209e9aa218a5e83": "För att kontrollera anropens signatur behövs din tjänsts hemliga nyckel.",
+  "46b279d9ecfd3c76": "Den hemliga nyckeln är för kort.",
   "4d8bc6b441713677": "Din organisation tillåter inte att en tjänst startar en automatisering.",
   "5ea29d7e4ac2bbc2": "Det kräver en nyare version av Yunoo.",
   "ad5c83b638d8b5a2": "Den kan inte slås på så här än.",
@@ -20611,6 +20617,7 @@
   "a401b88ac0ef40f3": "Ogiltigt filter",
   "c41d78e668dd462a": "Signeringshemlighet krävs",
   "7d244941d6f1de30": "Ange signaturrubriken och hemligheten.",
+  "4aaf906d6a1552ac": "Signeringshemligheten är för kort",
   "4f24fa4f183c947d": "Ogiltigt intervall",
   "20ff7cde5d7004c3": "Ange ett intervall på minst en minut.",
   "5e234c337a1af33b": "En gång är inte tillgängligt här",

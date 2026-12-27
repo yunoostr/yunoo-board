@@ -112,6 +112,10 @@
       "types": "./src/heldSecrets.ts",
       "import": "./src/heldSecrets.ts"
     },
+    "./webhookKey": {
+      "types": "./src/webhookKey.ts",
+      "import": "./src/webhookKey.ts"
+    },
     "./maskedCause": {
       "types": "./src/maskedCause.ts",
       "import": "./src/maskedCause.ts"

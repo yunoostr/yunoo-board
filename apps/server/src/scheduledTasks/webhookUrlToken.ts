@@ -11,3 +11,21 @@ const WEBHOOK_URL_TOKEN =
  */
 export const withoutWebhookUrlToken = (text: string) =>
   text.replace(WEBHOOK_URL_TOKEN, `$1${WITHHELD}`);
+
+/** A slash or a backslash, as it is or encoded as in an address, up to three times over. */
+const SLASH = "(?:[/\\\\]|%(?:25){0,3}(?:2f|5c))";
+/** What ends an address in a text, its query included. */
+const END = "\\s\"'<>";
+/** What names a hook, which its URL shows: no token starts like it. */
+const HOOK_ID = `(?:auto-|wf-|scheduled-task(?::|%(?:25){0,3}3a))(?:(?!${SLASH})[^${END}?#])*`;
+// Without its first part too: an address called with two slashes takes it for the host.
+const HOOK_PATH = new RegExp(
+  `((?:api${SLASH}+hooks${SLASH}+(?:${HOOK_ID}${SLASH}+)?)|(?:hooks${SLASH}+${HOOK_ID}${SLASH}+))[^${END}]+`,
+  "gi",
+);
+
+/**
+ * `text` with all that follows the id of a hook withheld in each address it holds, for logs and
+ * traces. No secret has to be known for it: an address replaced since is one no more.
+ */
+export const withoutHookAddresses = (text: string) => text.replace(HOOK_PATH, `$1${WITHHELD}`);
