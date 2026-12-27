@@ -1191,11 +1191,11 @@ export function Editor(props: {
     toItsPage();
   };
   /** Turned on from its proposal, it goes on at its own address. */
-  const toItsPage = (automationId = automation.id) => {
+  const toItsPage = (other?: AutomationId) => {
     if (proposed === undefined) return;
     void navigate({
       to: "/automations/$environmentId/$automationId",
-      params: { environmentId, automationId },
+      params: { environmentId, automationId: other ?? automation.id },
       replace: true,
       ignoreBlocker: true,
     });
