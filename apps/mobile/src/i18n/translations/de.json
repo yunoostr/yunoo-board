@@ -4746,6 +4746,12 @@
     ["machine"],
     " nach, bevor du fortsetzt, und stoppe die Arbeit dort, falls sie läuft: Beim Fortsetzen kann sie ein zweites Mal starten."
   ],
+  "c63c01251e211822": [
+    ["machine"],
+    " hat nicht bestätigt, dass dieser Schritt gestoppt wurde, daher läuft er dort vielleicht noch. Yunoo fragt von selbst erneut. Eine schreibgeschützte Verknüpfung mit ",
+    ["machine"],
+    " kann ihn nicht stoppen: Verknüpfe erneut mit mehr Zugriff oder stoppe die Arbeit dort."
+  ],
   "911942606f91a955": "der Dienst",
   "c1d271399b06019d": [["service"], " hat nicht gemeldet, ob dieser Schritt ausgeführt wurde."],
   "7595b3c16551e06c": [

@@ -4926,6 +4926,12 @@
     ["machine"],
     " i zatrzymaj tam pracę, jeśli trwa: wznowienie może uruchomić ją drugi raz."
   ],
+  "c63c01251e211822": [
+    ["machine"],
+    " nie potwierdza zatrzymania tego kroku, więc może on tam nadal działać. Yunoo samo ponawia prośbę. Połączenie tylko do odczytu z ",
+    ["machine"],
+    " nie może go zatrzymać: połącz ponownie z większym dostępem albo zatrzymaj pracę tam."
+  ],
   "911942606f91a955": "usługa",
   "c1d271399b06019d": [["service"], " nie podaje, czy ten krok się powiódł."],
   "7595b3c16551e06c": [

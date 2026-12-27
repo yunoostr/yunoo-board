@@ -495,6 +495,12 @@
     ["machine"],
     " antes de retomar e pare o trabalho lá se ele estiver em andamento: retomar pode iniciá-lo uma segunda vez."
   ],
+  "c63c01251e211822": [
+    ["machine"],
+    " não confirmou que esta etapa parou, então ela talvez ainda esteja em execução lá. O Yunoo pede de novo sozinho. Um vínculo somente leitura com ",
+    ["machine"],
+    " não pode pará-la: refaça o vínculo com mais acesso ou pare o trabalho lá."
+  ],
   "911942606f91a955": "o serviço",
   "c1d271399b06019d": [["service"], " não informou se esta etapa foi concluída."],
   "7595b3c16551e06c": [

@@ -494,6 +494,12 @@
     ["machine"],
     " innan du återupptar, och stoppa arbetet där om det pågår: att återuppta kan starta det en gång till."
   ],
+  "c63c01251e211822": [
+    ["machine"],
+    " har inte bekräftat att det här steget stoppades, så det kanske fortfarande körs där. Yunoo frågar igen av sig självt. En skrivskyddad länk till ",
+    ["machine"],
+    " kan inte stoppa det: länka igen med mer åtkomst eller stoppa arbetet där."
+  ],
   "911942606f91a955": "tjänsten",
   "c1d271399b06019d": [["service"], " sa inte om steget gick igenom."],
   "7595b3c16551e06c": [

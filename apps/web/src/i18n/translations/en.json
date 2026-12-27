@@ -465,6 +465,12 @@
     ["machine"],
     " before you resume, and stop the work there if it is under way: resuming can start it a second time."
   ],
+  "c63c01251e211822": [
+    ["machine"],
+    " has not confirmed that this step stopped, so it may still be running there. Yunoo asks again by itself. A read-only link to ",
+    ["machine"],
+    " cannot stop it: make the link again with more access, or stop the work there."
+  ],
   "911942606f91a955": "the service",
   "c1d271399b06019d": [["service"], " did not say whether this went through."],
   "7595b3c16551e06c": [

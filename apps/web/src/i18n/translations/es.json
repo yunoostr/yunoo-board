@@ -499,6 +499,12 @@
     ["machine"],
     " antes de reanudar y detén allí el trabajo si está en curso: al reanudar puede iniciarse por segunda vez."
   ],
+  "c63c01251e211822": [
+    ["machine"],
+    " no ha confirmado que este paso se detuviera, así que puede que siga ejecutándose allí. Yunoo vuelve a pedirlo por sí solo. Un enlace de solo lectura a ",
+    ["machine"],
+    " no puede detenerlo: vuelve a crear el enlace con más acceso o detén el trabajo allí."
+  ],
   "911942606f91a955": "el servicio",
   "c1d271399b06019d": [["service"], " no dijo si este paso se completó."],
   "7595b3c16551e06c": [
