@@ -16,6 +16,8 @@ import {
   isAutomationReferencePart,
   isAutomationStartedByOthers,
   isAutomationTextPart,
+  AutomationPromptResult,
+  ThreadId,
   TRIGGER_BODY,
   usesTriggerBody,
   whileRunningOf,
@@ -35,11 +37,13 @@ import {
   skip,
   step,
   stepLookingAgain,
+  stepOrStop,
   title,
   wait,
   wholeText,
   workflow,
   type WorkflowDefinition,
+  type WorkflowStop,
 } from "../workflows/workflow.ts";
 import { agent, ask } from "../workflows/workflowAgent.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
@@ -67,6 +71,7 @@ import {
   type Sending,
 } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
+import type { AutomationTasks } from "./AutomationTasks.ts";
 import { kindOf } from "./automationTry.ts";
 import {
   addressOf,
@@ -993,9 +998,10 @@ export const automationDefinition = (input: {
   readonly enabled: boolean;
   readonly graph: AutomationGraph;
   readonly inbox: AutomationInbox["Service"];
+  readonly tasks: AutomationTasks["Service"];
   readonly workflowOf: (name: string) => WorkflowDefinition | undefined;
 }): WorkflowDefinition => {
-  const { graph, inbox } = input;
+  const { graph, inbox, tasks } = input;
   const steps = new Map(graph.steps.map((each) => [each.id, each] as const));
   const next = (from: string, branch?: "yes" | "no") =>
     graph.links.find((link) => link.from === from && link.branch === branch)?.to;
@@ -1050,7 +1056,7 @@ export const automationDefinition = (input: {
     each: AutomationStep,
     results: ReadonlyMap<string, Schema.Json>,
     runId: string,
-  ): Effect.Effect<Outcome, never, InRun> => {
+  ): Effect.Effect<Outcome, WorkflowStop, InRun> => {
     const explain = explained(each, () => writtenBy(each, results));
     switch (each.type) {
       case "condition":
@@ -1296,6 +1302,24 @@ export const automationDefinition = (input: {
             ),
           );
           return { result };
+        });
+      case "prompt":
+        // A task that cannot send says so and is over: its next time comes round as it did.
+        return Effect.gen(function* () {
+          // Decided once: a run cut short sends again to the same place, where it is not repeated.
+          const threadId = yield* stepOrStop(
+            `${each.id}/thread`,
+            { returns: Schema.NullOr(ThreadId) },
+            tasks.threadFor(input.id, each),
+          );
+          const sent = yield* stepOrStop(
+            each.id,
+            { returns: AutomationPromptResult },
+            tasks
+              .send({ automationId: input.id, runId, step: each, threadId })
+              .pipe(Effect.map((to) => ({ threadId: to }))),
+          );
+          return { result: sent };
         });
       case "unsupported":
         return step(

@@ -55,6 +55,7 @@ import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, VIEWER } from "./testing/fakeTracker.ts";
 import { launch, triedRun } from "./testing/launch.ts";
+import { noTasks } from "./testing/noTasks.ts";
 
 const SECRET = "planted-9f27c1d4e8b05a63";
 const OTHER_SECRET = "planted-41d7a90be2c6385f";
@@ -267,7 +268,14 @@ const withAutomation = <A, E>(
       yield* automations.setEnabled({ id, enabled: true });
       const definitions = (yield* automations.runnable).flatMap((version) =>
         "graph" in version
-          ? [automationDefinition({ ...version, inbox, workflowOf: () => undefined })]
+          ? [
+              automationDefinition({
+                ...version,
+                inbox,
+                tasks: noTasks,
+                workflowOf: () => undefined,
+              }),
+            ]
           : [],
       );
       const forged = Layer.succeed(WorkflowForge, forge);

@@ -22,6 +22,7 @@ import {
   botOf,
   BotStepResult,
   botStepRun,
+  promptThread,
   BotThreadLink,
   type StepBots,
 } from "./AutomationBotStep";
@@ -168,6 +169,8 @@ const wrote = (step: AutomationStep, results: Results): string => {
       return written(step.message, results);
     case "approval":
       return written(step.question, results);
+    case "prompt":
+      return step.prompt ?? "";
     case "issue":
       return step.action === "comment"
         ? written(step.body, results)
@@ -344,7 +347,9 @@ export function AutomationRunStep(props: {
     draft: props.draft,
     onDraft: props.onDraft,
   });
-  const thread = run?.thread ?? null;
+  const thread =
+    run?.thread ??
+    (step?.type === "prompt" ? promptThread(main?.result, props.environmentId) : null);
   const paused = step !== null && state === "waiting" ? stepPausedLines(detail, step.id, m) : [];
   /** The run of the workflow the step started. */
   const started = detail.children?.find((child) => child.parentStep === step?.id);

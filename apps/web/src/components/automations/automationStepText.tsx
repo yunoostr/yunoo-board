@@ -11,6 +11,7 @@ import {
   type AutomationValue,
   type EnvironmentId,
   isAutomationTextPart,
+  scheduledTaskScheduleOf,
 } from "@yunoo/contracts";
 import { findProjectByPath } from "@yunoo/client-runtime/state/projects";
 import { isWindowsDrivePath } from "@yunoo/shared/path";
@@ -20,6 +21,7 @@ import {
   CodeIcon,
   HourglassIcon,
   InboxIcon,
+  MessageSquareIcon,
   PlayIcon,
   RepeatIcon,
   SplitIcon,
@@ -170,7 +172,7 @@ export function useStepText(
   const plain = (Icon: StepText["Icon"]) => ({ Icon, logo: false });
   // "1 heure", "2 heures": the locale's own words and plural for a length of time.
   const duration = (amount: number, unit: string) => {
-    const known = { minutes: "minute", hours: "hour", days: "day" }[unit];
+    const known = { seconds: "second", minutes: "minute", hours: "hour", days: "day" }[unit];
     return known === undefined
       ? `${amount} ${unit}`
       : new Intl.NumberFormat(locale, {
@@ -188,6 +190,66 @@ export function useStepText(
     return presentation === null ? plain(fallback) : { Icon: presentation.Icon, logo: true };
   };
 
+  const atTime = (time: string, days: ReadonlyArray<number>) =>
+    days.length === 0 || days.length === 7
+      ? gt`Every day at ${{ time: clock(time) }}`
+      : gt`Every ${{ days: list(days.map(weekday)) }} at ${{ time: clock(time) }}`;
+  const everyMs = (ms: number) =>
+    gt`Every ${{ duration: ms % 60_000 === 0 ? duration(ms / 60_000, "minutes") : duration(Math.round(ms / 1000), "seconds") }}`;
+  const newerTrigger = (): StepText => ({
+    name: gt`A trigger of a newer version`,
+    line: gt`Update Yunoo to change it`,
+    ...plain(WorkflowIcon),
+  });
+  /** When a scheduled task runs. Its hour is its machine's, which may not be this one's. */
+  const scheduled = (
+    value: Extract<AutomationTrigger, { readonly type: "scheduledTask" }>,
+  ): StepText => {
+    const schedule = scheduledTaskScheduleOf(value);
+    switch (schedule?.type) {
+      case "fixed_time":
+        return {
+          name: atTime(schedule.timeOfDay, [...new Set(schedule.weekdays ?? [])]),
+          line: gt`By the clock of its machine`,
+          ...plain(ClockIcon),
+        };
+      case "once":
+        return {
+          name: gt`Once, ${{
+            time: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short" }).format(
+              new Date(schedule.runAt),
+            ),
+          }}`,
+          line: gt`One time only`,
+          ...plain(ClockIcon),
+        };
+      case "interval":
+        return { name: everyMs(schedule.everyMs), line: gt`Over and over`, ...plain(RepeatIcon) };
+      case "webhook":
+        return {
+          name: gt`When a service calls it`,
+          line: gt`An address to call`,
+          ...plain(WebhookIcon),
+        };
+      case undefined:
+        return newerTrigger();
+    }
+  };
+
+  /** Which thread a scheduled task writes in. */
+  const sendsTo = (mode: string | undefined) => {
+    switch (mode) {
+      case "new_thread":
+        return gt`New thread each run`;
+      case "continue":
+        return gt`One thread, continuing the conversation`;
+      case "fresh_session":
+        return gt`One thread, fresh session each run`;
+      default:
+        return mode;
+    }
+  };
+
   const trigger = (value: AutomationTrigger | null): StepText => {
     if (value === null) {
       return {
@@ -201,13 +263,9 @@ export function useStepText(
         return { name: gt`When I start it`, line: gt`By hand`, ...plain(PlayIcon) };
       case "time": {
         const days = value.weekdays ?? [];
-        const at = clock(value.time ?? "09:00");
         const zone = (value.timeZone ?? "").split("/").at(-1)?.replaceAll("_", " ") ?? "";
         return {
-          name:
-            days.length === 0 || days.length === 7
-              ? gt`Every day at ${{ time: at }}`
-              : gt`Every ${{ days: list(days.map(weekday)) }} at ${{ time: at }}`,
+          name: atTime(value.time ?? "09:00", days),
           line: zone === "" ? gt`This computer's time` : gt`${{ zone }} time`,
           ...plain(ClockIcon),
         };
@@ -251,12 +309,10 @@ export function useStepText(
           line: gt`An address to call`,
           ...plain(WebhookIcon),
         };
+      case "scheduledTask":
+        return scheduled(value);
       default:
-        return {
-          name: gt`A trigger of a newer version`,
-          line: gt`Update Yunoo to change it`,
-          ...plain(WorkflowIcon),
-        };
+        return newerTrigger();
     }
   };
 
@@ -325,6 +381,21 @@ export function useStepText(
           brief,
           Icon: botIcon(bots.environmentId, bot),
           logo: true,
+        };
+      }
+      case "prompt": {
+        const bot = bots === undefined ? undefined : botOf(bots, value);
+        const where = sendsTo(value.threadMode);
+        const who =
+          bots !== undefined && isBotGone(bots, value) ? gt`This bot was deleted` : bot?.name;
+        return {
+          name: named(value, value.threadTitle || gt`Send a prompt`),
+          line: [who, where].filter((part) => part !== undefined).join(" · "),
+          ...(bot !== undefined && bots !== undefined
+            ? { Icon: botIcon(bots.environmentId, bot), logo: true }
+            : value.bot === undefined
+              ? plain(MessageSquareIcon)
+              : { Icon: AnyBot, logo: true }),
         };
       }
       case "wait": {
@@ -412,7 +483,7 @@ export function useStepText(
     }
   };
 
-  return { trigger, step, projectName, duration };
+  return { trigger, step, projectName, duration, sendsTo };
 }
 
 /**
@@ -436,6 +507,8 @@ export function useStepAction(bots: StepBots) {
         const name = botOf(bots, step)?.name ?? gt`A bot`;
         return item === null ? gt`${{ name }} works` : gt`${{ name }} works on ${{ item }}`;
       }
+      case "prompt":
+        return gt`Sends its prompt`;
       case "issue":
         switch (step.action) {
           case "read":
@@ -487,6 +560,8 @@ export function useStepDone() {
         return gt`Asked you in your inbox`;
       case "workflow":
         return gt`Ran the workflow ${{ workflow: step.workflow ?? "…" }}`;
+      case "prompt":
+        return gt`Sent its prompt`;
       case "issue":
         switch (step.action) {
           case "read":
@@ -559,7 +634,7 @@ export const writesElsewhere = (
   { step, tried }: ToWrite,
   trial: Pick<AutomationTryResult, "url">,
 ) => {
-  if (step.type === "bot" || step.type === "workflow") return true;
+  if (step.type === "bot" || step.type === "prompt" || step.type === "workflow") return true;
   if (step.type !== "issue" && step.type !== "pullRequest") return false;
   if (step.action === "read") return false;
   return tried?.on === undefined ? !isOnTrigger(step) : tried.on.url !== trial.url;
@@ -659,6 +734,7 @@ export function useToWrite(
       case "workflow":
         return said(`${textOfStep(step).name}: ${gt`a try does not start it, and it can write`}`);
       case "bot":
+      case "prompt":
         return said(
           `${textOfStep(step).name}: ${gt`works for real, and can write with its tools`}`,
         );

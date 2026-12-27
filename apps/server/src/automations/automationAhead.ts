@@ -426,7 +426,7 @@ const toldAhead = ({ met, later, end }: Path, known: Known): AutomationInboxAhea
   let fresh = true;
   let stoppedAt = met.length;
   for (const [index, { each, told }] of met.entries()) {
-    if (each.type === "bot" || each.type === "workflow" || each.type === "wait") fresh = false;
+    if (["bot", "prompt", "workflow", "wait"].includes(each.type)) fresh = false;
     if (!writes(each)) continue;
     const hasTarget = isReady(targetValueOf(each), results);
     const address = hasTarget && each.action !== "create" ? itemKey(each, results) : each.id;
@@ -492,8 +492,8 @@ const toldAhead = ({ met, later, end }: Path, known: Known): AutomationInboxAhea
   const reached = [...met.slice(0, stoppedAt).map(({ each }) => each), ...(stops ? [] : later)];
   const bots = new Map(
     reached.flatMap((each) => {
-      if (each.type !== "bot") return [];
-      const bot = botOf(each);
+      if (each.type !== "bot" && (each.type !== "prompt" || each.bot === undefined)) return [];
+      const bot = each.type === "bot" ? botOf(each) : { id: each.bot ?? "" };
       return [[JSON.stringify(bot), bot] as const];
     }),
   );
@@ -504,7 +504,11 @@ const toldAhead = ({ met, later, end }: Path, known: Known): AutomationInboxAhea
     targets: targets.map((each) => each.told),
     ...(bots.size === 0 ? {} : { bots: [...bots.values()] }),
     ...(workflows.size === 0 ? {} : { workflows: [...workflows] }),
-    ...(!stops && later.some(writes) ? { more: true } : {}),
+    // A prompt sent to no bot has no line of its own there.
+    ...((!stops && later.some(writes)) ||
+    reached.some((each) => each.type === "prompt" && each.bot === undefined)
+      ? { more: true }
+      : {}),
     ...(!stops && end === "asks" ? { asksAgain: true } : {}),
     ...(!stops && end === "undecided" && later.some((each) => each.type === "approval")
       ? { mayAskAgain: true }

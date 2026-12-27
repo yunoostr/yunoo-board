@@ -1151,6 +1151,37 @@ const written: ReadonlyArray<{
     },
   },
   {
+    part: { type: "scheduledTask", schedule: { type: "interval", everyMs: 90_000 } },
+    reads: { schedule: /When it starts: Every 90 seconds/ },
+  },
+  {
+    part: {
+      id: "it",
+      title: "It",
+      type: "prompt",
+      prompt: "zebra",
+      threadTitle: "giraffe",
+      project: "q",
+      bot: hugo.id,
+      threadMode: "fresh_session",
+      workspaceStrategy: { type: "root" },
+      modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+      runtimeMode: "full-access",
+      interactionMode: "plan",
+    },
+    reads: {
+      prompt: /Its prompt: zebra/,
+      threadTitle: /The title of its thread: giraffe/,
+      project: /Its project: Boutique/,
+      bot: /Its bot: Hugo/,
+      threadMode: /Where it writes: One thread, fresh session each run/,
+      workspaceStrategy: /Its workspace: .*root/,
+      modelSelection: /Its model: .*gpt-5\.4/,
+      runtimeMode: /Its permissions: it does everything without asking you first/,
+      interactionMode: /How it works: plan/,
+    },
+  },
+  {
     part: { id: "it", title: "It", type: "pullRequest", action: "label", labels: ["regression"] },
     reads: { labels: /regression/ },
   },
@@ -1567,7 +1598,8 @@ it("knows the service of a project named by its folder", async () => {
 
 it.each(
   written
-    .filter(({ part }) => part.type !== "manual")
+    // Neither has a place to type in.
+    .filter(({ part }) => part.type !== "manual" && part.type !== "scheduledTask")
     .map((each) => [each.part.type, Object.keys(each.reads).join(", "), each] as const),
 )(
   "typing in a proposed %s changes nothing of what it shows: %s",

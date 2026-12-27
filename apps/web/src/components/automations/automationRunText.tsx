@@ -190,6 +190,11 @@ export function useDidText() {
             other: part`${{ count }} messages sent`,
           },
         )}`;
+      case "prompt":
+        return gt`${plural(
+          { count },
+          { one: "prompt sent", other: part`${{ count }} prompts sent` },
+        )}`;
       case "workflow":
         return gt`${plural(
           { count },

@@ -36,6 +36,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 import { triedRun } from "./testing/launch.ts";
+import { madeOfTask, taskGraph } from "./testing/scheduledTask.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as Option from "effect/Option";
 
@@ -622,6 +623,75 @@ describe("AutomationRuns", () => {
         assert.deepStrictEqual(yield* codesFor("ghost", "project-1"), ["unknownBot"]);
         assert.deepStrictEqual(yield* codesFor("hugo", "project-2"), ["notBotProject"]);
         assert.deepStrictEqual(yield* codesFor("hugo", "project-1"), []);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("publishes the parts of a scheduled task only on an automation made of one", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const { id } = yield* automations.create({ name: "Rapport", graph: taskGraph() });
+        const publish = runs.publish({ id, baseVersion: null, revision: 0 }, false);
+        const refused = yield* Effect.flip(publish);
+        assert.deepStrictEqual(
+          refused._tag === "AutomationGraphError" &&
+            refused.problems.map(({ code, step }) => [code, step]),
+          [
+            ["notATask", "trigger"],
+            ["notATask", "prompt"],
+          ],
+        );
+        yield* madeOfTask(id, { nextRunAt: "2026-12-28T08:00:00.000Z" });
+        yield* publish;
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.sweep;
+        const listed = (yield* automations.list).automations.find((each) => each.id === id);
+        assert.strictEqual(listed?.nextRunAt, "2026-12-28T08:00:00.000Z");
+        assert.deepStrictEqual([listed?.trigger, listed?.steps], ["scheduledTask", ["prompt"]]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("never pauses a scheduled task for starting often, whatever steps it was given", () =>
+    Effect.gen(function* () {
+      const { started, layer } = yield* setup({ recordRuns: true });
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const automations = yield* Automations.Automations;
+        const graph = taskGraph({}, { type: "interval", everyMs: 60_000 });
+        const created = yield* automations.create({
+          name: "Rapport",
+          graph: {
+            ...graph,
+            steps: [
+              ...graph.steps,
+              {
+                id: "note",
+                title: "",
+                type: "issue",
+                action: "comment",
+                project: "project-1",
+                issue: [{ text: "https://linear.app/acme/issue/ACME-1" }],
+                body: [{ text: "Fait" }],
+              },
+            ],
+            links: [...graph.links, { from: "prompt", to: "note" }],
+          },
+        });
+        const { id } = created;
+        yield* madeOfTask(id);
+        yield* automations.publish({ id, baseVersion: null, revision: 0 });
+        yield* runs.setEnabled({ id, enabled: true });
+        for (let index = 0; index < 25; index++)
+          yield* runs.runNow(yield* triedRun({ id }), "test");
+        assert.lengthOf(started, 25);
+        assert.isTrue((yield* automations.find({ id })).enabled);
+        assert.deepStrictEqual(yield* events, []);
       }).pipe(Effect.provide(layer));
     }),
   );

@@ -410,6 +410,14 @@ const unknownValues = (graph: AutomationGraph) =>
     code === "unsupported" && detail !== undefined ? [{ step, detail }] : [],
   );
 
+/** What an automation made of a scheduled task has of the task, as text. */
+const taskParts = ({ trigger, steps }: AutomationGraph) =>
+  automationGraphText({
+    trigger: trigger?.type === "scheduledTask" ? trigger : null,
+    steps: steps.filter((step) => step.type === "prompt"),
+    links: [],
+  });
+
 /** Whether a mark that stands for a secret is in it: saved, it would take that secret's place. */
 const holdsMark = (change: ProposalChange) => JSON.stringify(change).includes(WITHHELD);
 
@@ -425,6 +433,11 @@ const oneChange = Effect.fnUntraced(function* (graph: AutomationGraph, change: P
     Effect.catchTags({ SchemaError: (error) => Effect.fail(invalid(error.message)) }),
   );
   if (next === graph) return next;
+  if (taskParts(next) !== taskParts(graph)) {
+    return yield* invalid(
+      "This automation is a scheduled task: only the owner changes when it starts and what it sends. Steps can be added around that.",
+    );
+  }
   const problems = automationProblems(next, { publishing: false });
   if (problems.length > 0) return yield* new AutomationGraphError({ problems });
   // One the owner's draft has already, from a newer version, is not the bot's to correct.

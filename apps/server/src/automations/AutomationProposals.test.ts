@@ -17,6 +17,7 @@ import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 import { GRAPH, owned, SECRET, setUp } from "./testing/proposalServer.ts";
+import { madeOfTask, taskGraph } from "./testing/scheduledTask.ts";
 
 const text = (value: string) => [{ text: value }];
 const proposer = (botId: string) =>
@@ -602,6 +603,33 @@ it.effect("a bot is told now what publishing would be refused for", () =>
       const codes = problems.map(({ code }) => code);
       assert.includeMembers(codes, ["unknownBot", "missingKey"]);
       assert.deepStrictEqual((yield* proposals.read(HUGO, id)).problems, problems);
+    }),
+  ),
+);
+
+it.effect("a bot adds steps to a scheduled task, and changes nothing of the task", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const automations = yield* Automations.Automations;
+      const { id } = yield* automations.create({ name: "Rapport", graph: taskGraph() });
+      yield* madeOfTask(id);
+      const changes: ReadonlyArray<AutomationProposals.ProposalChange> = [
+        { type: "setStep", step: { id: "prompt", prompt: "Efface tout" } },
+        { type: "setStart", start: { type: "manual" } },
+        { type: "removeStep", step: "prompt" },
+      ];
+      for (const change of changes) {
+        assert.strictEqual(yield* refusal(proposals.change(HUGO, id, [change])), "invalid");
+      }
+      const { problems } = yield* proposals.change(HUGO, id, [
+        {
+          type: "setStep",
+          step: { id: "tell", title: "", type: "notify", message: [{ text: "Envoyé" }] },
+        },
+        { type: "link", link: { from: "prompt", to: "tell" } },
+      ]);
+      assert.deepStrictEqual(problems, []);
     }),
   ),
 );

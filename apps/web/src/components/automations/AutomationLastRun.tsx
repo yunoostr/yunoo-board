@@ -19,7 +19,7 @@ import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { addressOf } from "./automationInfos";
-import { botOf, botStepRun, BotThreadLink, type StepBots } from "./AutomationBotStep";
+import { botOf, botStepRun, BotThreadLink, promptThread, type StepBots } from "./AutomationBotStep";
 import {
   commentUrl,
   ranResults,
@@ -199,7 +199,9 @@ export function AutomationLastRun(props: {
     const thread =
       step.type === "bot"
         ? (botStepRun(detail, step.id, props.environmentId)?.thread ?? null)
-        : null;
+        : step.type === "prompt"
+          ? promptThread(result, props.environmentId)
+          : null;
     const url = step.type === "bot" ? null : (commentUrl(detail, step) ?? touched?.url ?? null);
     return [{ id: step.id, action, status, inbox, thread, url }];
   });

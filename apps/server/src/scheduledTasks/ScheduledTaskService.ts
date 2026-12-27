@@ -50,17 +50,9 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
-import { botLaunch } from "../bots/botTask.ts";
-import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
-import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import {
-  OrchestratorDispatchError,
-  OrchestratorThreadMovedError,
-} from "../orchestration-v2/Orchestrator.ts";
-import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
+import { OrchestratorThreadMovedError } from "../orchestration-v2/Orchestrator.ts";
 import * as LogMask from "../observability/LogMask.ts";
 import * as KnownSecrets from "../secrets/KnownSecrets.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -75,6 +67,7 @@ import {
   isSameSchedule,
   nextScheduledRunAt,
 } from "./Schedule.ts";
+import * as taskLaunch from "./taskLaunch.ts";
 import {
   redactHeaders,
   redactQuery,
@@ -109,8 +102,6 @@ export const scheduledTaskIdForCommand = (commandId: CommandId) =>
 const directRunFireKey = (taskId: ScheduledTaskId, startedAt: DateTime.DateTime, trigger: string) =>
   `${taskId}:${DateTime.toEpochMillis(startedAt)}:${trigger}`;
 const isScheduledTaskError = Schema.is(ScheduledTaskError);
-const isOrchestratorDispatchError = Schema.is(OrchestratorDispatchError);
-const isThreadLaunchError = Schema.is(ThreadLaunchService.ThreadLaunchError);
 const isOrchestratorThreadMovedError = Schema.is(OrchestratorThreadMovedError);
 const PROMPT_TOO_LONG = "The filled-in prompt is too long.";
 const WEBHOOK_DELIVERY_RETENTION = 50;
@@ -377,32 +368,7 @@ function requireFutureOnce(
     : Effect.void;
 }
 
-function errorMessage(error: unknown): string {
-  const failure = Cause.isCause(error) ? Cause.squash(error) : error;
-  return failure instanceof Error ? failure.message : String(failure);
-}
-
-function dispatchErrorMessage(cause: Cause.Cause<unknown>): string {
-  const failure = Cause.squash(cause);
-  // Direct orchestration refusals are user-facing; nested defects can contain private data.
-  if (isOrchestratorDispatchError(failure) && typeof failure.cause === "string") {
-    return userFacingDispatchErrorMessage(failure.cause) ?? errorMessage(failure);
-  }
-  // A launch's string causes are its own short reasons, such as "Project no longer exists.";
-  // its message only names the command id and step.
-  if (isThreadLaunchError(failure) && typeof failure.cause === "string") {
-    return failure.cause;
-  }
-  return errorMessage(failure);
-}
-
-/** Every later run of a task whose bot is gone fails the same way, so the task is paused. */
-class ScheduledTaskBotGoneError extends Schema.TaggedError<ScheduledTaskBotGoneError>()(
-  "ScheduledTaskBotGoneError",
-  { message: Schema.String },
-) {}
-
-const isBotGone = Schema.is(ScheduledTaskBotGoneError);
+const isBotGone = Schema.is(taskLaunch.ScheduledTaskBotGoneError);
 
 function botGone(cause: Cause.Cause<unknown>): boolean {
   return isBotGone(Cause.squash(cause));
@@ -514,32 +480,16 @@ export const layer = Layer.effect(
     const random = yield* SecureRandom.SecureRandom;
     const digest = yield* Digest.Digest;
     const mac = yield* Mac.Mac;
-    const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const secrets = yield* KnownSecrets.mask;
     const refreshLogMask = yield* LogMask.refresh;
     const serviceScope = yield* Effect.scope;
-    const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
     const secretRequests = yield* SecretRequests.SecretRequests;
     const scheduler = yield* Scheduler.Scheduler;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
     // Optional like in RuntimePolicy: without bots on this server, no bot can be named.
     const bots = yield* Effect.serviceOption(Bots.Bots);
-    const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
-    // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
-    // Checked at fire time too: rows saved before this fallback, or whose folder has
-    // since stopped being a repository, still carry a worktree strategy. Selected tracked
-    // repositories get worktrees whether or not the project folder is a repository.
-    const resolveWorkspaceStrategy = Effect.fn("ScheduledTaskService.resolveWorkspaceStrategy")(
-      function* (projectId: ProjectId, strategy: ScheduledTask["workspaceStrategy"]) {
-        return strategy.type === "worktree" &&
-          ((yield* managedFolders.isScratchProject(projectId)) ||
-            ((strategy.repositories ?? []).length === 0 &&
-              (yield* threadLaunch.isNonGitProject(projectId))))
-          ? ({ type: "root" } as const)
-          : strategy;
-      },
-    );
+    const { resolveWorkspaceStrategy, send } = yield* taskLaunch.make;
     const webhookPolicyOrganization = ManagedPolicy.deniedBy(managedPolicy, "webhookTasks");
     // Existing webhook tasks stay stored but report why they do not run.
     const webhookPolicyBlock =
@@ -1114,51 +1064,6 @@ export const layer = Layer.effect(
         Effect.asVoid,
       );
 
-    /**
-     * A bot's run launches as a task of that bot, read again at each run: its model, effort and
-     * permissions, capped at the task's, in a worktree.
-     */
-    const launchSettings = Effect.fn("ScheduledTaskService.launchSettings")(function* (
-      task: ScheduledTask,
-    ) {
-      const botId = task.botId;
-      if (botId === undefined) {
-        return {
-          modelSelection: task.modelSelection,
-          runtimeMode: task.runtimeMode,
-          workspaceStrategy: yield* resolveWorkspaceStrategy(
-            task.projectId,
-            task.workspaceStrategy,
-          ),
-        };
-      }
-      const gone = new ScheduledTaskBotGoneError({
-        message: `Bot ${botId} no longer exists on this environment.`,
-      });
-      if (Option.isNone(bots)) return yield* gone;
-      const bot = yield* bots.value
-        .get(botId)
-        .pipe(Effect.catchTags({ BotNotFoundError: () => Effect.fail(gone) }));
-      const resolved = yield* botLaunch(
-        bot,
-        {
-          modelSelection: task.modelSelection,
-          runtimeMode: task.runtimeMode,
-          workspaceStrategy: task.workspaceStrategy,
-          ceiling: task.runtimeMode,
-        },
-        Option.isNone(providers) ? [] : yield* providers.value.getProviders,
-      );
-      return {
-        ...resolved,
-        workspaceStrategy: yield* resolveWorkspaceStrategy(
-          task.projectId,
-          resolved.workspaceStrategy,
-        ),
-        botId,
-      };
-    });
-
     const runTask = Effect.fn("ScheduledTaskService.runTask")(function* (
       task: ScheduledTask,
       trigger: "scheduled" | "manual" | "webhook",
@@ -1273,90 +1178,25 @@ export const layer = Layer.effect(
             : `${active.id}:webhook:${webhook.deliveryId}`;
         const commandId = CommandId.make(`scheduled-task:${fireKey}`);
         const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
-        const prompt = webhook?.prompt ?? active.prompt;
-        const threadMode = scheduledTaskThreadMode(active);
-
-        // A bound thread can move to another project (No project to a project) while
-        // this fires. Follow it; one move needs at most two retries. Same ids replay safely.
-        const sendBound = (
-          threadId: ThreadId,
-          projectId: ProjectId,
-          retries: number,
-        ): ReturnType<typeof threadManagement.sendToThread> =>
-          threadManagement
-            .sendToThread({
-              projectId,
-              commandId,
-              threadId,
-              messageId,
-              scheduledTaskId: active.id,
-              text: prompt,
-              attachments: [],
-              mode: "queue",
-              ...(threadMode === "fresh_session" ? { freshContext: true } : {}),
-              createdBy: active.createdBy,
-              creationSource: active.creationSource,
-            })
-            .pipe(
-              Effect.catchTags({
-                ThreadManagementThreadNotFoundError: (error) =>
-                  retries === 0
-                    ? Effect.fail(error)
-                    : threadManagement.getThreadShell(threadId).pipe(
-                        Effect.orElseSucceed(() => null),
-                        Effect.flatMap((shell) =>
-                          shell === null || shell.projectId === projectId
-                            ? Effect.fail(error)
-                            : sendBound(threadId, shell.projectId, retries - 1),
-                        ),
-                      ),
-              }),
-            );
-
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
-        const result =
-          active.threadId === null
-            ? yield* Effect.exit(
-                launchSettings(active).pipe(
-                  Effect.flatMap((settings) =>
-                    threadLaunch.launch({
-                      commandId,
-                      projectId: active.projectId,
-                      title: active.title,
-                      titleRenamed: true,
-                      ...settings,
-                      interactionMode: active.interactionMode,
-                      initialMessage: {
-                        messageId,
-                        scheduledTaskId: active.id,
-                        text: prompt,
-                        attachments: [],
-                      },
-                      createdBy: active.createdBy,
-                      creationSource: active.creationSource,
-                    }),
-                  ),
-                  Effect.map((launched) => launched.threadId),
-                  Effect.tap((threadId) =>
-                    threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
-                  ),
-                ),
-              )
-            : yield* Effect.exit(
-                // The stored selection only seeds fresh threads. A bound run
-                // follows the thread's current provider, so it passes none.
-                sendBound(ThreadId.make(active.threadId), active.projectId, 2).pipe(
-                  Effect.as(ThreadId.make(active.threadId)),
-                ),
-              );
-
+        const result = yield* Effect.exit(
+          send(
+            {
+              ...active,
+              prompt: webhook?.prompt ?? active.prompt,
+              threadMode: scheduledTaskThreadMode(active),
+            },
+            { commandId, messageId },
+            (threadId) => bindThread(active, threadId),
+          ),
+        );
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
         const lastRunError = runSucceeded
           ? null
-          : (yield* secrets).text(dispatchErrorMessage(result.cause));
+          : (yield* secrets).text(taskLaunch.dispatchErrorMessage(result.cause));
         const threadId = runSucceeded ? result.value : null;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
         const gone = result._tag === "Failure" && botGone(result.cause);
@@ -1438,7 +1278,7 @@ export const layer = Layer.effect(
             releaseStuckRun(
               task,
               startedAtIso,
-              mask.text(errorMessage(cause)),
+              mask.text(taskLaunch.errorMessage(cause)),
               webhook?.deliveryId,
             ),
           ),

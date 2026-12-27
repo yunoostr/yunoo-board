@@ -354,6 +354,9 @@ export const step = Object.assign(
 const LookAgain = Schema.Struct({ "yunoo/lookAgain": Schema.Literal(true) });
 const LOOK_AGAIN: typeof LookAgain.Type = { "yunoo/lookAgain": true };
 const isLookAgain = Schema.is(LookAgain);
+/** What it keeps of a step that failed and ends its run: the step is marked failed already. */
+const GaveUp = Schema.Struct({ "yunoo/gaveUp": Schema.String });
+const isGaveUp = Schema.is(GaveUp);
 
 const stepAs = <A, I, X, E>(
   claimed: Effect.Effect<RunContext["Service"], never, InRun>,
@@ -398,7 +401,7 @@ const stepAs = <A, I, X, E>(
           Effect.flatMap(
             Effect.catch(encodeResult(value), (error) => unstorable(error, value)),
             (json) =>
-              isLookAgain(value)
+              isLookAgain(value) || isGaveUp(value)
                 ? Effect.void
                 : Effect.andThen(
                     run.store.stepEnded(run.runId, name, "completed", null),
@@ -889,6 +892,35 @@ export const within = <A, E, R>(
 /** End the run by the workflow's own decision. It ends as `stopped`, which is not a failure. */
 export const stop = (reason: string): Effect.Effect<never, WorkflowStop> =>
   Effect.fail(new WorkflowStop({ reason }));
+
+/**
+ * As `step`, but a failure ends the run as `stopped`, the step marked failed, instead of pausing it:
+ * for what comes round again by itself, where a run left waiting would hold up the next ones.
+ */
+export const stepOrStop = Effect.fn("workflow.stepOrStop")(function* <A, I, E>(
+  name: string,
+  { returns }: { readonly returns: Schema.Codec<A, I> },
+  code: Effect.Effect<A, E, InStep>,
+): Effect.fn.Return<A, WorkflowStop, InRun> {
+  const ended = yield* stepAs(
+    claim(name),
+    name,
+    { returns: Schema.Union([GaveUp, returns]) },
+    code,
+    (tried, run) =>
+      Effect.catchCause(tried, (cause) => {
+        if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause as Cause.Cause<never>);
+        const error = Cause.squash(cause);
+        const said = isStepFailure(error) ? error : undefined;
+        const reason = wholeText(said?.reason ?? error);
+        return run.store.stepEnded(run.runId, name, "failed", reason, said?.failure).pipe(
+          Effect.andThen(run.store.cut(reason)),
+          Effect.map((cut): typeof GaveUp.Type => ({ "yunoo/gaveUp": cut })),
+        );
+      }),
+  ).pipe(Effect.orDie);
+  return isGaveUp(ended) ? yield* stop(ended["yunoo/gaveUp"]) : ended;
+});
 
 /**
  * End the run because it was not this workflow's to do: a webhook delivery it ignores, a pull

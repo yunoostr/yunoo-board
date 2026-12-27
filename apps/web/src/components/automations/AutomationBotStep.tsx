@@ -3,6 +3,7 @@ import {
   AUTOMATION_LIMITS,
   type AutomationBotAnswer,
   AutomationBotResult,
+  AutomationPromptResult,
   type AutomationReference,
   type AutomationStep,
   type AutomationValue,
@@ -71,7 +72,7 @@ export function useStepBots(environmentId: EnvironmentId, named: boolean): StepB
   return { environmentId, list: bots, layout: layout ?? NO_LAYOUT, loaded, skills };
 }
 
-export const botOf = (bots: StepBots, step: BotStep) =>
+export const botOf = (bots: StepBots, step: Pick<BotStep, "bot">) =>
   bots.list.find((bot) => bot.id === step.bot);
 
 /** The permissions of each step's bot itself; unknown for one this machine does not have. */
@@ -80,7 +81,10 @@ export const ownRightsIn = (bots: StepBots) => (step: BotStep) =>
 
 /** Whether the step names a bot that was deleted. */
 export const isBotGone = (bots: StepBots, step: AutomationStep) =>
-  step.type === "bot" && step.bot !== undefined && bots.loaded && botOf(bots, step) === undefined;
+  (step.type === "bot" || step.type === "prompt") &&
+  step.bot !== undefined &&
+  bots.loaded &&
+  botOf(bots, step) === undefined;
 
 /** What a bot has to answer that a reference reads, when it reads one still asked for. */
 export const answerAt = (graph: AutomationGraph, reference: AutomationReference | undefined) => {
@@ -149,6 +153,18 @@ export const botStepRun = (
     ms: worked.endedAt === null ? null : Date.parse(worked.endedAt) - Date.parse(worked.startedAt),
   };
 };
+
+const asPromptResult = Schema.decodeUnknownOption(AutomationPromptResult);
+
+/** The thread a scheduled task's prompt went to, once it did. */
+export const promptThread = (
+  result: Schema.Json | undefined,
+  environmentId: EnvironmentId,
+): BotStepRun["thread"] =>
+  Option.match(asPromptResult(result), {
+    onNone: () => null,
+    onSome: ({ threadId }) => ({ environmentId, threadId }),
+  });
 
 /** Opens the thread a bot worked in, to read it or to answer it. */
 export function BotThreadLink(props: {

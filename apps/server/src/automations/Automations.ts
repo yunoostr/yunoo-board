@@ -210,7 +210,13 @@ export const shownOf = (graph: AutomationGraph = EMPTY_AUTOMATION_GRAPH) => {
   return {
     trigger: trigger?.type ?? null,
     triggerProject: trigger?.project ?? null,
-    steps: [...new Set(steps.map((step) => step.type))],
+    steps: [
+      ...new Set(
+        graph.steps.map((step) =>
+          step.type === "prompt" && step.bot !== undefined ? "bot" : asWritten(step).type,
+        ),
+      ),
+    ],
     stepProjects: steps.filter((step) => step.type === "issue" || step.type === "pullRequest"),
     titles: new Map(graph.steps.map((step) => [String(step.id), step.title])),
   };
@@ -482,7 +488,7 @@ const make = Effect.gen(function* () {
           g.enabled = 0 AND g.paused_by IS NOT 'starts' AS "pausedByPerson",
           v.graph_json AS "published",
           g.draft_json AS "draft",
-          s.next_at AS "nextRunAt",
+          COALESCE(t.next_run_at, s.next_at) AS "nextRunAt",
           r.status AS "runStatus",
           r.started_at AS "runStartedAt",
           r.ended_at AS "runEndedAt",
@@ -502,6 +508,7 @@ const make = Effect.gen(function* () {
         LEFT JOIN automation_versions v
           ON v.automation_id = g.automation_id AND v.version = g.published_version
         LEFT JOIN automation_schedules s ON s.automation_id = g.automation_id
+        LEFT JOIN automation_tasks t ON t.automation_id = g.automation_id
         LEFT JOIN automation_failures f ON f.automation_id = g.automation_id
         -- ponytail: no index on (workflow, started_at), so each row scans the runs; add one
         -- with the engine's migrations if the list gets slow.

@@ -183,6 +183,13 @@ export const tryStep = Effect.fnUntraced(function* (
         result: answered ?? null,
         isGuess: true,
       };
+    case "prompt":
+      // It would write in a thread and put its agent to work.
+      return {
+        shown: { step, outcome: "held", text: each.prompt ?? "" },
+        result: null,
+        isGuess: true,
+      };
     case "notify": {
       const text = resolve(each.message, results);
       return { shown: { step, outcome: "held", text }, result: { text } };
@@ -649,7 +656,11 @@ export const tryGraph = Effect.fnUntraced(function* (
   // By hand or by the clock, who starts it and when are those of the run, not of the last one.
   const startedBy = graph.trigger?.type;
   const isTriggerGuess =
-    fired === null || startedBy === "manual" || startedBy === "time" || startedBy === "interval";
+    fired === null ||
+    startedBy === "manual" ||
+    startedBy === "time" ||
+    startedBy === "interval" ||
+    startedBy === "scheduledTask";
   const { walk, refusals } = walkerOf(graph, (each, results) =>
     tryStep(each, results, answered[each.id], (step, known) => writtenOn(step, known, fired)),
   );

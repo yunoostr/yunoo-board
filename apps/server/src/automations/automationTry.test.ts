@@ -79,6 +79,7 @@ const SAMPLES: { readonly [Type in AutomationStepType]: ReadonlyArray<Automation
   approval: [{ id: "s", title: "", type: "approval", question: text("Merge it?") }],
   workflow: [{ id: "s", title: "", type: "workflow", workflow: "deploy", payload: text("{}") }],
   bot: [{ id: "s", title: "", type: "bot", bot: "hugo", brief: text("Study it") }],
+  prompt: [{ id: "s", title: "", type: "prompt", prompt: "Write the report", project: "p" }],
   issue: AUTOMATION_ISSUE_ACTIONS.map((action) => ({
     id: "s",
     title: "",

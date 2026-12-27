@@ -21,6 +21,7 @@ import {
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -48,6 +49,7 @@ import * as ThreadIssueService from "../orchestration-v2/ThreadIssueService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
@@ -60,10 +62,13 @@ import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
+import * as AutomationTasks from "./AutomationTasks.ts";
 import { tryGraph } from "./automationTry.ts";
 import { automationDefinition, botBrief } from "./automationWorkflow.ts";
 import { fakeTracker, issueOf, pullRequestOf, VIEWER } from "./testing/fakeTracker.ts";
 import { launch, refusedCode, triedRun } from "./testing/launch.ts";
+import { noTasks } from "./testing/noTasks.ts";
+import { madeOfTask, taskGraph } from "./testing/scheduledTask.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 
@@ -76,6 +81,11 @@ const harness = Effect.fnUntraced(function* (
   threads: Layer.Layer<never> = Layer.empty,
   /** The project's own workflows, which a step can run. */
   children: ReadonlyArray<WorkflowDefinition<Schema.Json>> = [],
+  scheduled: Layer.Layer<
+    AutomationTasks.AutomationTasks,
+    never,
+    SqlClient.SqlClient
+  > = Layer.succeed(AutomationTasks.AutomationTasks, noTasks),
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -105,6 +115,7 @@ const harness = Effect.fnUntraced(function* (
     Effect.gen(function* () {
       const automations = yield* Automations.Automations;
       const inbox = yield* AutomationInbox.AutomationInbox;
+      const tasks = Context.get(yield* Layer.build(scheduled), AutomationTasks.AutomationTasks);
       const childOf = (name: string) => children.find((each) => each.name === name);
       const definitions = [
         ...(yield* automations.runnable).flatMap((version) =>
@@ -113,6 +124,7 @@ const harness = Effect.fnUntraced(function* (
                 automationDefinition({
                   ...version,
                   inbox,
+                  tasks,
                   workflowOf: () => undefined,
                   ...(children.length === 0 ? {} : { workflowOf: childOf }),
                 }),
@@ -5002,5 +5014,132 @@ it.effect("a paused workflow is told once its own tries are over, its secrets wi
         }
       }),
     ).pipe(Effect.provide(known));
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+type Launched = Parameters<ThreadLaunchService.ThreadLaunchService["Service"]["launch"]>[0];
+
+/** How a scheduled task sends, on a server where opening a thread does `launch`. */
+const scheduledBy = (
+  open: (input: Launched) => Effect.Effect<ThreadId, ThreadLaunchService.ThreadLaunchError>,
+) =>
+  AutomationTasks.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          launch: (input) =>
+            Effect.map(open(input), (threadId) => ({ threadId, resumed: false }) as never),
+        }),
+        // Going on in a thread is none of these tests': one that does fails.
+        Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+          namedProjectsRoot: "/projects",
+          isScratchProject: () => Effect.succeed(false),
+        }),
+      ),
+    ),
+  );
+
+const scheduledTask = Effect.fnUntraced(function* () {
+  const id = yield* automationWith(taskGraph());
+  yield* madeOfTask(id);
+  return id;
+});
+
+it.effect("a scheduled task cut short before or after its thread opened sends there again", () =>
+  Effect.gen(function* () {
+    const sent: Array<string> = [];
+    const opened = ThreadId.make("thread:opened");
+    const cut = yield* Deferred.make<void>();
+    const bound = yield* Deferred.make<void>();
+    const { boot, storage } = yield* harness(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      Layer.unwrap(
+        Effect.map(SqlClient.SqlClient, (sql) =>
+          scheduledBy(({ commandId }) =>
+            Effect.gen(function* () {
+              sent.push(commandId);
+              if (sent.length === 1) {
+                yield* Deferred.succeed(cut, undefined);
+                return yield* Effect.never;
+              }
+              if (sent.length === 2) {
+                // The thread is there and the task keeps it, but the run has not said so yet.
+                yield* sql`UPDATE automation_tasks SET thread_id = ${opened}`.pipe(Effect.orDie);
+                yield* Deferred.succeed(bound, undefined);
+                return yield* Effect.never;
+              }
+              return opened;
+            }),
+          ),
+        ),
+      ),
+    );
+    const id = yield* scheduledTask().pipe(Effect.provide(storage));
+    const { runId } = yield* boot(Effect.tap(launch({ id }), () => Deferred.await(cut)));
+    yield* boot(Deferred.await(bound));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* workflows.waitFor(runId, (run) => run.status === "completed");
+        const { steps } = yield* workflows.get(runId);
+        assert.deepStrictEqual(steps.find((each) => each.name === "prompt")?.status, "completed");
+      }),
+    );
+    // The same command each time: the thread service answers a repeat with the first one's thread.
+    assert.deepStrictEqual(sent, Array(3).fill(`scheduled-task:automation:${runId}:prompt`));
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a scheduled task that cannot send ends its run, and its next one goes", () =>
+  Effect.gen(function* () {
+    let isGone = true;
+    const { boot, storage } = yield* harness(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      scheduledBy(({ commandId, projectId }) =>
+        isGone
+          ? Effect.fail(
+              new ThreadLaunchService.ThreadLaunchError({
+                operation: "resolve-project",
+                commandId,
+                projectId,
+                cause: "Project no longer exists.",
+              }),
+            )
+          : Effect.succeed(ThreadId.make("thread:opened")),
+      ),
+    );
+    const id = yield* scheduledTask().pipe(Effect.provide(storage));
+    const failed = yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        const { runId } = yield* launch({ id });
+        const run = yield* workflows.waitFor(runId, (each) => each.endedAt !== null);
+        assert.deepStrictEqual([run.status, run.detail], ["stopped", "Project no longer exists."]);
+        const { steps } = yield* workflows.get(runId);
+        assert.deepStrictEqual(
+          steps.flatMap((each) => (each.name === "prompt" ? [each.status] : [])),
+          ["failed"],
+        );
+        return runId;
+      }),
+    );
+    isGone = false;
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        // What failed is over: a restart does not send it late.
+        assert.strictEqual((yield* workflows.get(failed)).run.status, "stopped");
+        const { runId } = yield* launch({ id });
+        yield* workflows.waitFor(runId, (each) => each.status === "completed");
+        assert.lengthOf((yield* inboxWhen(() => true)).items, 0);
+      }),
+    );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
