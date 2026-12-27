@@ -15846,5 +15846,9 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "dfaeab20c8c7069c": "Bot się zatrzymał lub tak zaznaczono.",
+  "a0860bb5ceacad51": ["Bot może nadal pracować na ", ["machine"]],
+  "07f42b7869e3f59d": ["Bot z kroku „", ["step"], "” może nadal pracować na ", ["machine"]],
+  "a45ce028110cf674": "Bot się zatrzymał"
 }

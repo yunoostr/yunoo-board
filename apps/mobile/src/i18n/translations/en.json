@@ -14418,5 +14418,14 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "dfaeab20c8c7069c": "The bot has stopped, or you said it has.",
+  "a0860bb5ceacad51": ["A bot may still be at work on ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "The bot of the step “",
+    ["step"],
+    "” may still be at work on ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "The bot has stopped"
 }

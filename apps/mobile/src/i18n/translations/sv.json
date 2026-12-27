@@ -14518,5 +14518,14 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "dfaeab20c8c7069c": "Boten har stoppats, eller så sa du att den har det.",
+  "a0860bb5ceacad51": ["En bot kanske fortfarande arbetar på ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Boten i steget ”",
+    ["step"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "Boten har stoppats"
 }

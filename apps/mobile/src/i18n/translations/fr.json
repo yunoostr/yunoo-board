@@ -14677,5 +14677,14 @@
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "dfaeab20c8c7069c": "Le bot s’est arrêté, ou vous avez dit qu’il l’était.",
+  "a0860bb5ceacad51": ["Un bot travaille peut-être encore sur ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Le bot de l’étape « ",
+    ["step"],
+    " » travaille peut-être encore sur ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "Le bot s’est arrêté"
 }

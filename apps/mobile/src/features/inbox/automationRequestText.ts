@@ -15,6 +15,9 @@ export function useOutcomeText(item: AutomationInboxItem) {
       ? null
       : gt`This message is put away: its run went on or was stopped, or you put it away.`;
   }
+  if (item.kind === "message" && item.mayStillWork !== undefined) {
+    return item.doneAt === null ? null : gt`The bot has stopped, or you said it has.`;
+  }
   if (item.kind === "message" && item.pausedWorkflow !== undefined) {
     return item.doneAt === null ? null : gt`This message is put away.`;
   }
@@ -54,6 +57,14 @@ export function useItemTitle({ environmentId, item }: EnvironmentAutomationItem)
     case "approval":
       return withheld(askedIn(item).title);
     case "message":
+      if (item.mayStillWork !== undefined) {
+        const { machine, stepTitle } = item.mayStillWork;
+        return withheld(
+          stepTitle === ""
+            ? gt`A bot may still be at work on ${{ machine }}`
+            : gt`The bot of the step “${{ step: stepTitle }}” may still be at work on ${{ machine }}`,
+        );
+      }
       if (item.pausedWorkflow === undefined) return withheld(item.text);
       return withheld(
         item.pausedWorkflow.stepTitle === ""

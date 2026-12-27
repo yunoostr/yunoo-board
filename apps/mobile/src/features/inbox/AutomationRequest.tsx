@@ -197,7 +197,11 @@ function PutAway({
       {state === "failed" ? <Problem text={gt`It was not put away. Try again.`} /> : null}
       <Button
         fullWidth
-        label={gt`Put away`}
+        label={
+          item.kind === "message" && item.mayStillWork !== undefined
+            ? gt`The bot has stopped`
+            : gt`Put away`
+        }
         loading={state === "sending"}
         disabled={isAway || !mayPutAway || state === "sending" || state === "sent"}
         onPress={() => void send()}
@@ -255,7 +259,11 @@ export function AutomationRequest(props: {
   const about = item.kind === "failure" ? undefined : item.about;
   const paused = item.kind === "message" ? item.pausedWorkflow : undefined;
   const run = { environmentId, automationId: item.automationId, runId: item.runId };
-  const hasRun = item.kind === "runFailed" || (item.kind === "approval" && item.outcome !== null);
+  const unstopped = item.kind === "message" ? item.mayStillWork : undefined;
+  const hasRun =
+    item.kind === "runFailed" ||
+    unstopped !== undefined ||
+    (item.kind === "approval" && item.outcome !== null);
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
@@ -289,6 +297,11 @@ export function AutomationRequest(props: {
       {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (
         <Text textRole="body">{stepFailure.long(item.failure)}</Text>
       ) : null}
+      {unstopped === undefined ? null : (
+        <Text textRole="body">
+          {stepFailure.long({ code: "mayStillWork", name: unstopped.machine })}
+        </Text>
+      )}
       {outcome === null && !hasLeft ? null : (
         <Text accessibilityLiveRegion="polite" textRole="body" className="text-foreground-muted">
           {outcome ?? gt`This request no longer waits for you.`}

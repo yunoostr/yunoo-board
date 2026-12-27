@@ -14637,5 +14637,14 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "dfaeab20c8c7069c": "El bot se ha detenido, o indicaste que lo hizo.",
+  "a0860bb5ceacad51": ["Puede que un bot siga trabajando en ", ["machine"]],
+  "07f42b7869e3f59d": [
+    "Puede que el bot del paso «",
+    ["step"],
+    "» siga trabajando en ",
+    ["machine"]
+  ],
+  "a45ce028110cf674": "El bot se ha detenido"
 }
