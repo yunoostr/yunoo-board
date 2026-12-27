@@ -496,6 +496,15 @@ describe("a message", () => {
       automationId: "a-1",
       runId: "run-1",
     });
+    const workflow = { name: "release", runId: "child-1" };
+    await lists({ ...unstopped, mayStillWork: { ...unstopped.mayStillWork, workflow } });
+    expect(screen.text()).toContain("“Ship” of the workflow “release” may still be at work");
+    expect(screen.button("See the run")).toBeUndefined();
+    await screen.tap("Open the workflow's run");
+    expect(server.navigate).toHaveBeenCalledWith("WorkflowRun", {
+      environmentId: "mac",
+      runId: "child-1",
+    });
     await screen.tap("The bot has stopped");
     expect(server.sent).toEqual([{ what: "done", input: { ids: [unstopped.id], putAway: true } }]);
     await lists({ ...unstopped, doneAt: at(9, 41) });

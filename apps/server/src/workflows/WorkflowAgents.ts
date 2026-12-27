@@ -57,7 +57,7 @@ export interface AgentLaunch {
 }
 
 /** A start sent to a linked machine, noted before it leaves: its answer may never come. */
-export const AgentSent = Schema.Struct({
+const Sent = Schema.Struct({
   /** The id the machine knows the start by. */
   request: Schema.String,
   /** The thread it continues; null for one that makes its own. */
@@ -75,6 +75,13 @@ export const AgentSent = Schema.Struct({
   isGuessed: Schema.optional(Schema.Boolean),
   /** The start refused because this one may be at work. A later one, once resumed, may go instead. */
   toldBy: Schema.optional(Schema.String),
+});
+export const AgentSent = Schema.Struct({
+  ...Sent.fields,
+  /** Those of the same step it went after, still without an answer: each may be at work too. */
+  earlier: Schema.optional(Schema.Array(Sent)),
+  /** Its run was cancelled and it stopped, while one of `earlier` may still be at work. */
+  stopped: Schema.optional(Schema.Boolean),
 });
 export type AgentSent = typeof AgentSent.Type;
 

@@ -109,7 +109,12 @@ function useItemTitle(item: AutomationInboxItem) {
       return withheld(askedIn(item).title);
     case "message":
       if (item.mayStillWork !== undefined) {
-        const { machine, stepTitle } = item.mayStillWork;
+        const { machine, stepTitle, workflow } = item.mayStillWork;
+        if (workflow !== undefined) {
+          return withheld(
+            gt`The bot of the step “${{ step: stepTitle }}” of the workflow “${{ workflow: workflow.name }}” may still be at work on ${{ machine }}`,
+          );
+        }
         return withheld(
           stepTitle === ""
             ? gt`A bot may still be at work on ${{ machine }}`
@@ -445,13 +450,15 @@ export function AutomationInboxDetail(props: {
     }
   };
   const isOver = item.doneAt !== null || props.closed;
-  const pausedRun =
-    item.kind === "message" && item.pausedWorkflow !== undefined ? (
+  const workflowRunId =
+    item.kind === "message"
+      ? (item.pausedWorkflow?.runId ?? item.mayStillWork?.workflow?.runId)
+      : undefined;
+  const workflowRun =
+    workflowRunId !== undefined ? (
       <Button
         variant={isOver ? "outline" : "default"}
-        render={
-          <Link to="/workflows" search={{ env: environmentId, run: item.pausedWorkflow.runId }} />
-        }
+        render={<Link to="/workflows" search={{ env: environmentId, run: workflowRunId }} />}
       >
         {gt`Open the workflow's run`}
       </Button>
@@ -552,7 +559,7 @@ export function AutomationInboxDetail(props: {
             </Link>
           </div>
         ) : null}
-        {isOver && pausedRun !== null ? <div className="flex">{pausedRun}</div> : null}
+        {isOver && workflowRun !== null ? <div className="flex">{workflowRun}</div> : null}
         {item.kind !== "approval" && !isOver ? (
           <div className="flex flex-wrap items-center gap-2">
             {item.kind === "failure" &&
@@ -575,9 +582,11 @@ export function AutomationInboxDetail(props: {
                 {gt`Edit the automation`}
               </Button>
             ) : null}
-            {pausedRun}
+            {workflowRun}
             {item.kind === "runFailed" ||
-            (item.kind === "message" && item.mayStillWork !== undefined) ? (
+            (item.kind === "message" &&
+              item.mayStillWork !== undefined &&
+              item.mayStillWork.workflow === undefined) ? (
               <Button
                 render={
                   <Link

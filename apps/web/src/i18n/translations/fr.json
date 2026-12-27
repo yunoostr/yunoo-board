@@ -25104,5 +25104,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " a redémarré et a coupé le bot, et son fil a eu un autre tour depuis. Yunoo n’y a rien ajouté."
+  ],
+  "f88372f272018497": [
+    "Le bot de l’étape « ",
+    ["step"],
+    " » du workflow « ",
+    ["workflow"],
+    " » travaille peut-être encore sur ",
+    ["machine"]
   ]
 }

@@ -14731,5 +14731,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " se reinició e interrumpió al bot, y su hilo ha tenido otro turno desde entonces. Yunoo no le añadió nada."
+  ],
+  "f88372f272018497": [
+    "Puede que el bot del paso «",
+    ["step"],
+    "» del flujo de trabajo «",
+    ["workflow"],
+    "» siga trabajando en ",
+    ["machine"]
   ]
 }

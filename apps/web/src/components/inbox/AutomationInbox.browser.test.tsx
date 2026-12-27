@@ -1292,6 +1292,17 @@ it("says where a bot may still be at work, how to stop it, and that a person sai
   await expect.element(screen.getByText(/Open that thread on Mac/)).toBeVisible();
   await expect.element(screen.getByText(/asks again by itself/)).not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "The bot has stopped" })).toBeVisible();
+  // In a workflow that the automation started, its run is on another page.
+  const workflow = { name: "ship", runId: "child-1" };
+  const inWorkflow = { machine: "Mac", stepTitle: "write", workflow };
+  await screen.rerender(detail({ ...working, mayStillWork: inWorkflow } as AutomationInboxItem));
+  await expect
+    .element(screen.getByRole("heading", { name: /“write” of the workflow “ship” may still/ }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open the workflow's run" }))
+    .toHaveAttribute("href", "/workflows?env=env&run=child-1");
+  await expect.element(screen.getByRole("link", { name: "See the run" })).not.toBeInTheDocument();
   await screen.rerender(detail({ ...working, doneAt: "2026-12-23T11:00:00.000Z" }));
   await expect.element(screen.getByText("The bot has stopped, or you said it has.")).toBeVisible();
 });

@@ -24995,5 +24995,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " reiniciou e interrompeu o bot, e a thread dele teve outro turno desde então. O Yunoo não acrescentou nada a ela."
+  ],
+  "f88372f272018497": [
+    "O bot da etapa “",
+    ["step"],
+    "” do workflow “",
+    ["workflow"],
+    "” talvez ainda esteja trabalhando em ",
+    ["machine"]
   ]
 }

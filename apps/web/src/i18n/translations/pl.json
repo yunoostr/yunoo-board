@@ -26691,5 +26691,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " uruchomiono ponownie, co przerwało pracę bota, a jego wątek miał od tego czasu kolejną turę. Yunoo nic do niego nie dodało."
+  ],
+  "f88372f272018497": [
+    "Bot z kroku „",
+    ["step"],
+    "” workflow „",
+    ["workflow"],
+    "” może nadal pracować na ",
+    ["machine"]
   ]
 }

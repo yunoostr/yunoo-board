@@ -105,6 +105,8 @@ interface RunningThread {
     readonly turnId?: string;
     readonly sent?: AgentSent;
   };
+  /** What it was asked for by, for one sent to a linked machine. */
+  readonly request?: string;
   /** Its owner says it has stopped. */
   readonly isSaidStopped: boolean;
   /** The row it was read from: one that changed since is another turn's. */
@@ -112,6 +114,21 @@ interface RunningThread {
 }
 const encodeSent = Schema.encodeSync(Schema.fromJsonString(AgentSent));
 const decodeSent = Schema.decodeUnknownOption(Schema.fromJsonString(AgentSent));
+/** `sent` as its step's note, with those of `earlier` that are not it. */
+const noteOf = (sent: AgentSent, earlier: ReadonlyArray<AgentSent>): AgentSent => {
+  const { earlier: _, ...own } = sent;
+  const others = earlier.flatMap(({ earlier: _, ...each }) =>
+    each.request === own.request ? [] : [each],
+  );
+  return others.length === 0 ? own : { ...own, earlier: others };
+};
+/** What to stop of a start whose answer never came: the thread it asked for, or a message in one. */
+const unansweredTurn = (sent: AgentSent): RunningThread["turn"] => ({
+  threadId: sent.thread ?? "",
+  environment: sent.environment,
+  ...(sent.thread === null ? { turnId: sent.request } : {}),
+  sent,
+});
 
 export interface StepRow {
   readonly name: string;
@@ -519,6 +536,7 @@ export class WorkflowStore extends Context.Service<
     /**
      * Notes a start about to leave for a linked machine. Gives back an earlier one to the same
      * place that has no answer yet, and then notes nothing unless this one goes `instead` of it.
+     * One without an answer that this one replaces stays noted beside it.
      */
     readonly stepSending: (
       runId: string,
@@ -528,6 +546,11 @@ export class WorkflowStore extends Context.Service<
     ) => Effect.Effect<AgentSent | undefined>;
     /** Forgets a start its machine turned down. */
     readonly stepUnsent: (runId: string, name: string, request: string) => Effect.Effect<void>;
+    /** Of a step with an agent that may still be at work, notes those that stopped. */
+    readonly turnsStopped: (
+      runId: string,
+      stopped: ReadonlyArray<RunningThread>,
+    ) => Effect.Effect<void>;
     /** The agents a cancelled run has to stop: those at work, and those that may be. */
     readonly runningThreads: (runId: string) => Effect.Effect<ReadonlyArray<RunningThread>>;
     /** Says of steps whose machine did not confirm a stop that they may still be at work. */
@@ -719,7 +742,10 @@ export const make = Effect.gen(function* () {
       Effect.asVoid,
     );
   const isUnanswered = sql`(
-    sent_json IS NOT NULL AND json_extract(sent_json, '$.answered') IS NOT 1
+    sent_json IS NOT NULL AND (
+      json_extract(sent_json, '$.answered') IS NOT 1
+      OR COALESCE(json_array_length(sent_json, '$.earlier'), 0) > 0
+    )
   )`;
   /** Cancelling its run ends the step, or its doubt; any other keeps how it ended. */
   const isOpenStep = sql`(
@@ -728,6 +754,8 @@ export const make = Effect.gen(function* () {
   )`;
   /** A step to stop once its run is cancelled: a start without an answer may work, however it ended. */
   const unstopped = sql`(${isOpenStep} OR ${isUnanswered})`;
+  /** It had its result, and only an earlier start of it kept it open. */
+  const isDone = sql`(result_json IS NOT NULL AND status != 'running')`;
   /** A step that changes once its run has ended moves the run: a screen reads it again on that. */
   const endedRunMoved = (runId: string, at: string) =>
     sql`UPDATE workflow_runs SET updated_at = ${at} WHERE run_id = ${runId} AND ended_at IS NOT NULL`;
@@ -1403,6 +1431,9 @@ export const make = Effect.gen(function* () {
               SET status = ${status}, detail = ${detail === null ? null : detailCut(mask.text(detail))},
                 failure_json = ${why}, ended_at = ${at}
               WHERE run_id = ${runId} AND name = ${name}
+                -- A start given up after the cancel: its step says already that it may be at work.
+                AND NOT (${status} = 'failed' AND ${isUnanswered}
+                  AND COALESCE(json_extract(failure_json, '$.code'), '') = ${MAY_STILL_WORK})
             `,
               // A step that finished is progress: the next pause is the first in a row again.
               status === "completed"
@@ -1695,10 +1726,12 @@ export const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const rows = yield* sql`
               UPDATE workflow_steps
-              SET status = CASE WHEN ${isOpenStep} THEN 'failed' ELSE status END,
-                detail = CASE WHEN ${isOpenStep} THEN 'cancelled' ELSE detail END,
+              SET status = CASE WHEN ${isDone} THEN 'completed'
+                  WHEN ${isOpenStep} THEN 'failed' ELSE status END,
+                detail = CASE WHEN ${isDone} THEN NULL
+                  WHEN ${isOpenStep} THEN 'cancelled' ELSE detail END,
                 failure_json = CASE WHEN ${isOpenStep} THEN NULL ELSE failure_json END,
-                ended_at = CASE WHEN ${isOpenStep} THEN ${at} ELSE ended_at END,
+                ended_at = CASE WHEN ${isOpenStep} AND NOT ${isDone} THEN ${at} ELSE ended_at END,
                 sent_json = NULL
               WHERE run_id = ${runId} AND ${unstopped} AND name != ${except}
                 AND (
@@ -1815,8 +1848,13 @@ export const make = Effect.gen(function* () {
                 isGuessed: true,
               }
             : undefined;
+        const replaced =
+          noted === undefined
+            ? []
+            : [...(noted.earlier ?? []), ...(noted.answered === true ? [] : [noted])];
+        const next = noteOf(guessed ?? sent, replaced);
         yield* sql`
-          UPDATE workflow_steps SET sent_json = ${encodeSent(guessed ?? sent)}
+          UPDATE workflow_steps SET sent_json = ${encodeSent(next)}
           WHERE run_id = ${runId} AND name = ${name}
         `;
         return guessed;
@@ -1826,14 +1864,46 @@ export const make = Effect.gen(function* () {
     stepUnsent: Effect.fn("WorkflowStore.stepUnsent")(function* (runId, name, request) {
       yield* write(
         runId,
-        sql`
-          UPDATE workflow_steps
-          SET sent_json = NULL, turn_id = CASE WHEN thread_id IS NULL THEN NULL ELSE turn_id END
-          WHERE run_id = ${runId} AND name = ${name}
-            AND json_extract(sent_json, '$.request') = ${request}
-        `,
+        sql.withTransaction(
+          Effect.gen(function* () {
+            const [row] = yield* sql<{ sent_json: string | null }>`
+              SELECT sent_json FROM workflow_steps
+              WHERE run_id = ${runId} AND name = ${name}
+                AND json_extract(sent_json, '$.request') = ${request}
+            `;
+            if (row === undefined) return;
+            // The latest of those it went after is again the one to ask for.
+            const earlier = Option.getOrUndefined(decodeSent(row.sent_json))?.earlier ?? [];
+            const last = earlier.at(-1);
+            const left = last === undefined ? null : encodeSent(noteOf(last, earlier));
+            yield* sql`
+              UPDATE workflow_steps
+              SET sent_json = ${left},
+                turn_id = CASE WHEN thread_id IS NULL THEN NULL ELSE turn_id END
+              WHERE run_id = ${runId} AND name = ${name}
+            `;
+          }),
+        ),
       );
     }),
+    turnsStopped: Effect.fn("WorkflowStore.turnsStopped")(function* (runId, stopped) {
+      for (const [name, threads] of Map.groupBy(stopped, (thread) => thread.name)) {
+        const isRow = sql`run_id = ${runId} AND name = ${name} AND ${turnRow} = ${threads[0]!.row}`;
+        const [row] = yield* sql<{ sent_json: string | null }>`
+          SELECT sent_json FROM workflow_steps WHERE ${isRow}
+        `;
+        const noted = Option.getOrUndefined(decodeSent(row?.sent_json));
+        if (noted === undefined) continue;
+        const requests = new Set(threads.map(({ request }) => request));
+        const left = noteOf(
+          requests.has(noted.request) ? { ...noted, answered: true, stopped: true } : noted,
+          (noted.earlier ?? []).filter(({ request }) => !requests.has(request)),
+        );
+        yield* sql`UPDATE workflow_steps SET sent_json = ${encodeSent(left)} WHERE ${isRow}`.pipe(
+          stored,
+        );
+      }
+    }, Effect.orDie),
     stopsUnconfirmed: Effect.fn("WorkflowStore.stopsUnconfirmed")(function* (runId, steps) {
       if (steps.length === 0) return [];
       const at = yield* now;
@@ -1858,7 +1928,8 @@ export const make = Effect.gen(function* () {
       const saying = sql<{ name: string }>`
         UPDATE workflow_steps
         SET status = 'failed', detail = json_extract(target.value, '$[2]'),
-          failure_json = json_extract(target.value, '$[3]'), ended_at = ${at}
+          failure_json = json_extract(target.value, '$[3]'),
+          ended_at = CASE WHEN result_json IS NULL THEN ${at} ELSE ended_at END
         FROM json_each(${targets}) AS target
         WHERE run_id = ${runId} AND workflow_steps.name = json_extract(target.value, '$[0]')
           AND ${unstopped} AND ${turnRow} = json_extract(target.value, '$[1]')
@@ -1888,9 +1959,10 @@ export const make = Effect.gen(function* () {
         sent_json: string | null;
         row: string;
         said: number | null;
+        is_over: number | bigint;
         run_started_at: string;
       }>`
-        SELECT name, thread_id, environment_id, turn_id, sent_json, ${turnRow} AS "row",
+        SELECT name, (${isDone} OR NOT ${isOpenStep}) AS is_over, thread_id, environment_id, turn_id, sent_json, ${turnRow} AS "row",
           (SELECT count FROM workflow_marks m
             WHERE m.run_id = workflow_steps.run_id AND m.name = ${stopSaidMark("")} || workflow_steps.name
           ) AS said,
@@ -1900,25 +1972,23 @@ export const make = Effect.gen(function* () {
         WHERE run_id = ${runId} AND ${unstopped}
           AND (thread_id IS NOT NULL OR environment_id IS NOT NULL OR ${isUnanswered})
       `.pipe(Effect.orDie);
-      return rows.map((row): RunningThread => {
+      return rows.flatMap((row): ReadonlyArray<RunningThread> => {
         const sent = Option.getOrUndefined(decodeSent(row.sent_json));
         const known = { name: row.name, row: row.row, isSaidStopped: row.said !== null };
-        // A start whose answer never came: the thread it asked for, or a message in one there was,
-        // of which no turn is known.
-        if (sent !== undefined && sent.answered !== true) {
-          const { environment, request, thread } = sent;
-          return {
-            ...known,
-            turn: {
-              threadId: thread ?? "",
-              environment,
-              ...(thread === null ? { turnId: request } : {}),
-              sent,
-            },
-          };
-        }
-        return {
+        const earlier = (sent?.earlier ?? []).map((each) => ({
           ...known,
+          request: each.request,
+          turn: unansweredTurn(each),
+        }));
+        if (sent !== undefined && sent.answered !== true) {
+          return [...earlier, { ...known, request: sent.request, turn: unansweredTurn(sent) }];
+        }
+        // Its own turn has ended, or was stopped: only an earlier start keeps the step here.
+        if (earlier.length > 0 && (Number(row.is_over) === 1 || sent?.stopped === true))
+          return earlier;
+        const own: RunningThread = {
+          ...known,
+          ...(sent === undefined ? {} : { request: sent.request }),
           turn: {
             threadId: row.thread_id ?? "",
             ...(row.environment_id === null ? {} : { environment: row.environment_id }),
@@ -1940,6 +2010,7 @@ export const make = Effect.gen(function* () {
                 : {}),
           },
         };
+        return [...earlier, own];
       });
     }),
     waitAt: Effect.fn("WorkflowStore.waitAt")(function* (address) {

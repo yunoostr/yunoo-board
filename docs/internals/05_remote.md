@@ -97,11 +97,14 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   - **Stop.** Cancelling a run stops each of its starts that has no answer, also when the step has
     failed or gone on since. A target that is off, refuses, or does not know who asks has not
     confirmed the stop. The step says so with the machine's name (`mayStillWork`), and after a minute so does the Inbox, for
-    an automation. A target that does not answer is asked again every 30 seconds; one that refused,
+    an automation or a workflow that one started. A target that does not answer is asked again every 30 seconds; one that refused,
     every hour or as soon as the link is made again. It ends once the target confirms, or the owner
     says that the bot has stopped. A stop only leaves if it names what this environment started: the
-    thread made for a launch, or the step's own turn. A message to a thread there was, without an
-    answer, has neither: the turn at work may be a person's, so the target is not asked (`notAsked`).
+    thread made for a launch, or the step's own turn. For a message to a thread there was, without an
+    answer, that turn is looked up in the thread by the id of the message, which holds the request.
+    Not found, the turn at work may be a person's, so the target is not asked (`notAsked`).
+    A start without an answer stays noted (`earlier`) when another goes after it, and the step is over
+    once all of them have stopped.
   - Known limit: a read-only link stops nothing, not even the engine's own steps. A new link with more
     access that proves the same key finds and stops them.
   - Known limit: a link refused at first keeps the name its first work was started under, also once

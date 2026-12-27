@@ -698,7 +698,41 @@ export const make = Effect.gen(function* () {
       readonly error: WorkflowAgentError;
     }
   >();
-  const interrupt = Effect.fn("WorkflowAgentLinks.interrupt")(function* (
+  /** The turn that a message `sent` to a thread started there: its id there holds our request. */
+  const turnOf = Effect.fn("WorkflowAgentLinks.turnOf")(function* (
+    threadId: string,
+    environment: string,
+    machine: string,
+    sent: AgentSent | undefined,
+  ) {
+    if (sent === undefined) return undefined;
+    const tool = "yunoo_thread_read";
+    const items = yield* callPeer(environment, tool, OrchestratorMcpThreadReadResult, {
+      threadId,
+      view: "messages",
+      limit: 100,
+      maxCharsPerItem: 1,
+    }).pipe(
+      Effect.map((read) => read.items),
+      Effect.catch((error) =>
+        isFinal(error)
+          ? Effect.succeed([])
+          : // Off, it is asked again once it is back.
+            new WorkflowAgentError({ reason: refused(environment, tool, error), machine }),
+      ),
+    );
+    const ending = `:thread-send:${encodeURIComponent(sent.request)}`;
+    return items.find(({ messageId }) => messageId?.endsWith(ending) === true)?.runId ?? undefined;
+  });
+  const interrupt: (
+    threadId: string,
+    environment: string,
+    runId?: string,
+    options?: Parameters<Service["interrupt"]>[1],
+    sent?: AgentSent,
+  ) => Effect.Effect<"stopped" | "ended", WorkflowAgentError> = Effect.fn(
+    "WorkflowAgentLinks.interrupt",
+  )(function* (
     threadId: string,
     environment: string,
     runId?: string,
@@ -712,6 +746,8 @@ export const make = Effect.gen(function* () {
     const machine = sent?.machine || link?.label || environment;
     // A message whose answer never came: the turn at work in its thread may be a person's.
     if (threadId !== "" && runId === undefined) {
+      const own = yield* turnOf(threadId, environment, machine, sent);
+      if (own !== undefined) return yield* interrupt(threadId, environment, own, options, sent);
       return yield* new WorkflowAgentError({
         reason: `The agent may be at work on ${machine}, but its turn there is not known.`,
         machine,

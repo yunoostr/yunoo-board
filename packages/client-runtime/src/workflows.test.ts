@@ -287,6 +287,10 @@ describe("workflowRunRefreshKey", () => {
     expect(isFinal({ status: "failed" })).toBe(true);
     expect(isFinal({ status: "running" })).toBe(false);
     expect(isFinal({ status: "failed", failure: { code: "mayStillWork" } })).toBe(false);
+    // A start without an answer: cancelling its run asks its machine, and then the step changes.
+    const maybeStarted = { status: "failed", failure: { code: "maybeStarted" } } as const;
+    expect(isFinal(maybeStarted, { status: "cancelled" })).toBe(false);
+    expect(isFinal(maybeStarted, { status: "stopped" })).toBe(true);
     expect(isFinal({}, { endedAt: null })).toBe(false);
   });
 });
@@ -508,6 +512,11 @@ describe("workflowPauseNote", () => {
 });
 
 describe("workflowBeatProblem", () => {
+  it("says that a step was cancelled in the screen's own words", () => {
+    // The server's word is "cancelled"; this one is a message the screen translates.
+    expect(workflowBeatProblem({ detail: "cancelled" } as WorkflowBeat)).toBe("Cancelled");
+  });
+
   it("says why a step failed: what became of its write, else its error", () => {
     const problem = (failure?: { code: string; service?: string; unsure?: boolean }) =>
       workflowBeatProblem({ detail: "createComment failed", failure } as WorkflowBeat);

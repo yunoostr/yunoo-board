@@ -597,21 +597,17 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
           name,
           `${at}/pause`,
           Schema.Void,
-          Effect.flatMap(run.store.mark(run.runId, `${at}/pause`), (arrivals) =>
-            arrivals > 1
-              ? Effect.void
-              : // It answers again: the pause is not time it was off.
-                Effect.andThen(
-                  run.store.runAway(run.runId, name, undefined, startedAt),
-                  Effect.fail(
-                    new StepFailure({
-                      reason: `${machine} restarted and cut the agent's turn short`,
-                      failure: { code: "agentCut", name: machine },
-                      held: true,
-                    }),
-                  ),
-                ),
-          ),
+          Effect.gen(function* () {
+            // It answers again: the pause is not time it was off. Said before the mark, which lets
+            // the turn go on: a server that stops in between must still wait for a person.
+            yield* run.store.runAway(run.runId, name, undefined, startedAt);
+            if ((yield* run.store.mark(run.runId, `${at}/pause`)) > 1) return;
+            return yield* new StepFailure({
+              reason: `${machine} restarted and cut the agent's turn short`,
+              failure: { code: "agentCut", name: machine },
+              held: true,
+            });
+          }),
         );
         const next = yield* started(
           `${at}/start`,

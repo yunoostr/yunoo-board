@@ -593,6 +593,51 @@ it.effect("a stop that cannot name a turn of ours is not sent", () =>
   }),
 );
 
+it.effect("a message without an answer is found by its request, and only its turn is stopped", () =>
+  Effect.gen(function* () {
+    const sent: AgentSent = {
+      request: "run 1/write/0",
+      thread: "thread-1",
+      environment: "env-b",
+      machine: "Box",
+      linkedAt: "2026-12-27T08:00:00.000Z",
+      requesterId: null,
+    };
+    const from = (messageId: string, runId: string) => ({
+      ...assistant(1, runId, "Go on."),
+      type: "user_message",
+      messageId: `message:mcp:client%3A1:${messageId}`,
+    });
+    const person = from("thread-send:other", "turn-person");
+    const own = from("thread-send:run%201%2Fwrite%2F0", "turn-own");
+    const stopOver = (read: object) => {
+      const there = peer({
+        yunoo_thread_read: [read],
+        yunoo_thread_interrupt: [{ status: "interrupt_requested" }],
+      });
+      const stop = Effect.flatMap(WorkflowAgentLinks.make, (links) =>
+        links.interrupt("thread-1", "env-b", undefined, { once: true }, sent),
+      ).pipe(Effect.provide(there.layer));
+      const stops = () => there.calls.filter(({ tool }) => tool === "yunoo_thread_interrupt");
+      return { stop, stops };
+    };
+    const found = stopOver(page([own, person]));
+    assert.equal(yield* found.stop, "stopped");
+    assert.deepInclude(found.stops()[0]?.arguments, { threadId: "thread-1", runId: "turn-own" });
+    // Not there, or not to be read: a person has to look.
+    for (const read of [page([person]), turnedDown]) {
+      const unknown = stopOver(read);
+      assert.isTrue((yield* Effect.flip(unknown.stop)).notAsked);
+      assert.lengthOf(unknown.stops(), 0);
+    }
+    // Off, it may be found once it is back.
+    const off = stopOver(lostReply);
+    const failure = yield* Effect.flip(off.stop);
+    assert.deepStrictEqual([failure.machine, failure.notAsked], ["Box", undefined]);
+    assert.lengthOf(off.stops(), 0);
+  }),
+);
+
 it.effect(
   "a start refused before its run could pause is refused again, and the next one goes",
   () =>

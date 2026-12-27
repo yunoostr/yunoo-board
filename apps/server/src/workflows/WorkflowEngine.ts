@@ -1640,13 +1640,25 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
         }),
       { concurrency: STOP_CONCURRENCY },
     );
+    // A step closes once each of its agents has stopped.
+    const isLeft = new Set(
+      threads.filter((each) => !stopped.includes(each)).map(({ name }) => name),
+    );
     yield* store.stepsCancelled(
       runId,
       END_STEP,
-      stopped,
+      stopped.filter(({ name }) => !isLeft.has(name)),
       idleBeforeStops && !link.inFlight.busy(runId),
     );
-    const told = yield* store.stopsUnconfirmed(runId, unconfirmed);
+    // Said once a step, and first of the one that only a person can look for.
+    const said = unconfirmed
+      .toSorted((left, right) => Number(right.notAsked) - Number(left.notAsked))
+      .filter((each, at, all) => all.findIndex((o) => o.thread.name === each.thread.name) === at);
+    const told = yield* store.stopsUnconfirmed(runId, said);
+    yield* store.turnsStopped(
+      runId,
+      stopped.filter(({ name }) => isLeft.has(name)),
+    );
     if (told.length > 0) {
       yield* Effect.logWarning("A linked machine did not confirm that an agent stopped", {
         runId,

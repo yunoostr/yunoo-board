@@ -24816,5 +24816,13 @@
   "32eca91b4645b84e": [
     ["machine"],
     " startade om och avbröt boten, och dess tråd har haft en ny omgång sedan dess. Yunoo lade inte till något i den."
+  ],
+  "f88372f272018497": [
+    "Boten i steget ”",
+    ["step"],
+    "” i arbetsflödet ”",
+    ["workflow"],
+    "” kanske fortfarande arbetar på ",
+    ["machine"]
   ]
 }
